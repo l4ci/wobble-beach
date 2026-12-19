@@ -55,14 +55,37 @@ export function endModel(mode: string, v: OnlineView, now?: number, rankedReady 
   return model;
 }
 
+/** The score line of a departure: sets won and the current points. */
+function departureScore(d: NonNullable<OnlineView['departureEnd']>): string {
+  return t('online.end.departure.score', { sets: `${d.sets[0]}:${d.sets[1]}`, score: `${d.score[0]}:${d.score[1]}` });
+}
+
+/** The note of a left or dropped opponent or seat: the counted win or loss with its score line; empty when nothing counted. */
+function departureNote(v: OnlineView): string {
+  const d = v.departureEnd;
+  return d ? `${t(d.winner === v.side ? 'online.end.departure.win' : 'online.end.departure.lose')} ${departureScore(d)}` : '';
+}
+
+/**
+ * The note of a give-up (#2412), from either side. The leaver reads the loss with the score line when a point or set was played,
+ * else that nothing is paid (a ranked 0:0 give-up still loses on the server, but pays nothing). The staying player reads the win
+ * with the score line when the departure counted, else that nothing counts.
+ */
+function giveUpNote(v: OnlineView): string {
+  const own = v.endReason === 'gaveUp';
+  if (!own && v.endReason !== 'peerGaveUp') return '';
+  const d = v.departureEnd;
+  const counted = !!d && (!own || [...d.sets, ...d.score].some(n => n > 0));
+  if (!d || !counted) return t(own ? 'online.end.gaveUp.none' : 'online.end.peerGaveUp.none');
+  return `${t(own ? 'online.end.gaveUp.lose' : 'online.end.peerGaveUp.win')} ${departureScore(d)}`;
+}
+
 function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, counted: OnlineCountedResult): OnlineEndModel {
   const result: OnlineEndResult = counted.winner === null ? 'void' : counted.winner === v.side ? 'win' : 'loss';
   const title = t(`online.end.title.${result}`), played = counted.kind === 'court';
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
-  const departure = v.departureEnd;
-  const departureNote = departure ? `${t(departure.winner === v.side ? 'online.end.departure.win' : 'online.end.departure.lose')} ${t('online.end.departure.score', { sets: `${departure.sets[0]}:${departure.sets[1]}`, score: `${departure.score[0]}:${departure.score[1]}` })}` : '';
-  const note = departureNote || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
+  const note = giveUpNote(v) || departureNote(v) || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
   // A ranked match is one pairing: no rematch (and no new room either, that would leave the queue behind); the way out stays.
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).

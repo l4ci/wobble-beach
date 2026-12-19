@@ -16,7 +16,7 @@ export function countedOnlineResult(
   switch (reason) {
     case 'over': court = courtWinner; break;
     case 'forfeit': case 'scoreless': case 'simultaneous': case 'afk': case 'desync':
-    case 'abandoned': case 'disconnected': case 'left': case null: break;
+    case 'abandoned': case 'disconnected': case 'left': case 'gaveUp': case 'peerGaveUp': case null: break;
     default: { const unclassified: never = reason; return unclassified; }
   }
   if (v.departureEnd) return { reason, kind: 'departure', winner: v.departureEnd.winner };

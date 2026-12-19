@@ -74,11 +74,13 @@ test('pause: the board X resumes like Escape and leaves nothing (#1204)', async 
   await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
 });
 
-test('pause: giving up an online match tells the other side before the link goes', async ({ page }) => {
+// #2412: online, Give up emits giveUp (the end screen opens by the match phase, the link stays); only over the result the button leaves.
+test('pause: giving up an online match ends it for both and does not leave the link', async ({ page }) => {
   const frame = await openCase(page, 'pause-online', { query: pristine });
   await frame.locator('#p-main').click();
-  await event(page, 'online.leave');
-  await event(page, 'match.toMainMenu');
+  await event(page, 'online.giveUp');
+  await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);
+  await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
 });
 
 test('tournament: start is disabled by an input conflict; abort and start emit their ports', async ({ page }) => {

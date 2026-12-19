@@ -254,6 +254,11 @@ function receive(app: AppState, msg: NetMsg): void {
       if (msg.match !== o.seed) break;
       finishDeparture(app, 'left', 'quit');
       break;
+    case 'giveUp':
+      // The sender loses; this side ends as the departure's winner. Only a live match takes it: after any end it is stale.
+      if (msg.match !== o.seed) break;
+      finishDeparture(app, 'peerGaveUp', 'quit');
+      break;
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
       // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.
@@ -349,7 +354,7 @@ export function quitDeparture(s: Pick<Session, 'online' | 'match'>): ScoredDepar
 }
 
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */
-function finishDeparture(app: AppState, reason: 'left' | 'disconnected', how: 'quit' | 'silent', winner = app.session.online.side): void {
+function finishDeparture(app: AppState, reason: 'left' | 'disconnected' | 'peerGaveUp' | 'gaveUp', how: 'quit' | 'silent', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
   if (!isLive(o.phase)) return;
   const departure = departureOf(o, match, how, winner as Side);
@@ -476,6 +481,22 @@ function leaveOnline(app: AppState): void {
   if (s.mode === 'online') { s.mode = o.prevMode; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; }   // the host's sky ends with the match: back to the menu look
 }
 
+/**
+ * Gives up (#2412): this side loses and ends the match as the departure the other side's `leave` would make, but keeps the link
+ * for the end screen and the rematch. The seat uploads its log and then stays silent on the ticket (rule R5 closes it as for a
+ * quit); the message goes after that, and a lost one leaves the other side to its link-loss path. False, and nothing done, when no
+ * match is live or the link is down (reconnecting): the message would be lost, so the caller leaves instead and the other side
+ * hears the departure as for any leave.
+ */
+function giveUpOnline(app: AppState): boolean {
+  const o = app.session.online;
+  if (!isLive(o.phase) || !o.connectionAlive) return false;
+  endVerify(app, true);
+  o.channel?.send({ t: 'giveUp', match: o.seed });
+  finishDeparture(app, 'gaveUp', 'quit', (1 - o.side) as Side);
+  return true;
+}
+
 /** The tick's end events (`OnlineEvent`). The caller must consume them: they are latched and never returned again. */
 export type { OnlineEvent };
 
@@ -556,8 +577,10 @@ export interface OnlineMatch {
   resume(): void;
   /** The active player ends an opponent's exhausted pause. */
   endPause(): void;
-  /** Gives up: the other side ends. Stops listening; the channel is the caller's to close. */
+  /** Leaves: tells the other side (`leave`), goes idle, stops listening; the channel is the caller's to close. */
   leave(): void;
+  /** Gives up (#2412): ends this match as a loss on both sides and keeps the link. False when no match is live. */
+  giveUp(): boolean;
   /** The transport link opens or closes. A close during a match is `linkLost`. */
   setLink(alive: boolean): void;
   linkLost(): void;
@@ -593,6 +616,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
       resume: () => resumeOnline(app),
       endPause: () => endForPause(app),
       leave: () => leaveOnline(app),
+      giveUp: () => giveUpOnline(app),
       setLink: alive => setLink(app.session.online, alive),
       linkLost: () => linkLost(app),
       linkRestored: channel => linkRestored(app, channel),

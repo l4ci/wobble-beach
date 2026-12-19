@@ -1,3 +1,5 @@
+import { toast } from '../ui/components/toast';
+import { t } from '../i18n';
 import { speedFactor } from '../config/rules';
 import { localInputCapabilities } from '../ui/device';
 import { DIFF } from '../config/difficulty';
@@ -75,7 +77,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
   // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens } = wireApp(core);
   // Test builds mount the late screens before the start menu (below); their code loads meanwhile, beside the boot reads.
   const mountEarly = __WB_DEBUG_HOOK__ && !new URLSearchParams(location.search).has('wblazy');
   if (mountEarly) warmScreens();
@@ -112,6 +114,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
   if (mountEarly) await Promise.all([preloadScreens(), gameView.load().catch(() => undefined)]);
   menu.openMenu('start');
+  // A stored match in progress that did not read or that this build cannot rebuild is closed; it has no score to settle (#2407).
+  const dropClosedMatches = (): void => { const lost = sweepOpenMatches(); if (lost.damaged + lost.unusable > 0) toast(t('screens.menu.openMatchLost')); };
+  dropClosedMatches();
   openRoomLink();
   // 5. Scaling, start positions, font, loop
   resize(canvas());
@@ -161,6 +166,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     S.profiles = collection.profiles;
     S.profile = collection.profiles.find(p => p.id === edits.activeId) ?? collection.profile;
     S.stats = stats;
+    dropClosedMatches();   // the records of profiles that this collection does not hold have no owner to continue them (#2407)
     for (const [level, value] of nextStreaks) streaks[level] = value;
     if (settings) S.inputPreferences = settings.inputPreferences;
     S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile?.id ?? null);

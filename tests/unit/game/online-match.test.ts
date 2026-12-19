@@ -345,6 +345,127 @@ describe('OnlineMatch', () => {
     channel.deliver({ t: 'leave', match: HS.seed });
     expect(m.view().phase).toBe('idle');
   });
+  describe('give up (#2412)', () => {
+    const setBreak = (h: ReturnType<typeof host>) => { h.app.session.match.sets = [1, 0]; h.app.session.match.setScores = [[15, 9]]; };
+
+    it('the giver ends as the loser, tells the other side, keeps the link and the match is no leave', () => {
+      const h = host(), { app, m, channel, tickDeps } = h;
+      app.session.match.score = [1, 3];
+      expect(m.giveUp()).toBe(true);
+      expect(channel.sent).toContainEqual({ t: 'giveUp', match: HS.seed });
+      expect(channel.sent.some(x => x.t === 'leave')).toBe(false);
+      expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'gaveUp', connectionAlive: true, departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } });
+      expect(m.tick(tickDeps)).toEqual([{ kind: 'departure', outcome: { kind: 'departure', id: '4242:departure', winner: 1, evidence: { sets: [0, 0], score: [1, 3], setScores: [] } } }]);
+      expect(m.tick(tickDeps)).toEqual([]);
+    });
+
+    it('the receiver wins the departure and reads that the opponent gave up', () => {
+      const { app, m, channel, tickDeps } = host();
+      app.session.match.score = [1, 3];
+      channel.deliver({ t: 'giveUp', match: 1 });   // another match: no effect
+      expect(m.view().phase).toBe('playing');
+      channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'peerGaveUp', connectionAlive: true, departureEnd: { winner: 0, score: [1, 3] } });
+      expect(m.tick(tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 0 } }]);
+    });
+
+    it('a give-up before the first point counts nothing on either side', () => {
+      const giver = host(), stayer = host();
+      expect(giver.m.giveUp()).toBe(true);
+      stayer.channel.deliver({ t: 'giveUp', match: HS.seed });
+      for (const h of [giver, stayer]) {
+        expect(h.m.view()).toMatchObject({ phase: 'ended', departureEnd: null });
+        expect(h.m.tick(h.tickDeps)).toEqual([]);
+      }
+      expect(giver.m.view().endReason).toBe('gaveUp');
+      expect(stayer.m.view().endReason).toBe('peerGaveUp');
+    });
+
+    it('a ranked 0:0 give-up counts for the server like a quit: the giver loses, the other seat wins', () => {
+      const giver = rankedHost(29), stayer = rankedHost(29);
+      giver.m.giveUp(); stayer.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(giver.m.tick(giver.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 1, evidence: { score: [0, 0] } } }]);
+      expect(stayer.m.tick(stayer.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { winner: 0 } }]);
+    });
+
+    it('in a set break the finished sets count, on both sides', () => {
+      const giver = host(), stayer = host();
+      setBreak(giver); setBreak(stayer);
+      giver.m.giveUp(); stayer.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(giver.m.tick(giver.tickDeps)).toMatchObject([{ outcome: { winner: 1, evidence: { sets: [1, 0], setScores: [[15, 9]] } } }]);
+      expect(stayer.m.tick(stayer.tickDeps)).toMatchObject([{ outcome: { winner: 0, evidence: { sets: [1, 0] } } }]);
+    });
+
+    it('in the countdown (nothing played yet) it ends uncounted', () => {
+      const { app, m, tickDeps } = host();
+      expect(app.session.match.score).toEqual([0, 0]);
+      m.giveUp();
+      expect(m.view()).toMatchObject({ phase: 'ended', departureEnd: null });
+      expect(m.tick(tickDeps)).toEqual([]);
+    });
+
+    it('while paused, the giver can give up; the paused stayer ends too', () => {
+      const giver = host(), stayer = host();
+      for (const h of [giver, stayer]) h.app.session.match.score = [2, 0];
+      giver.m.pause('menu'); stayer.m.pause('menu');
+      giver.m.giveUp(); stayer.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(giver.m.view()).toMatchObject({ phase: 'ended', endReason: 'gaveUp' });
+      expect(stayer.m.view()).toMatchObject({ phase: 'ended', endReason: 'peerGaveUp' });
+    });
+
+    it('is refused while the link is down: nothing sent, nothing ended, so the caller leaves and the other side hears a departure', () => {
+      const giver = host();
+      giver.app.session.match.score = [1, 3];
+      giver.m.linkLost();
+      expect(giver.m.view()).toMatchObject({ phase: 'reconnecting', connectionAlive: false });
+      giver.channel.sent.length = 0;
+      expect(giver.m.giveUp()).toBe(false);
+      expect(giver.channel.sent).toEqual([]);
+      expect(giver.m.view()).toMatchObject({ phase: 'reconnecting', departureEnd: null });
+      // The leave path (no message on a dead link; the room closes): the staying side's window ends on the departure, as with `leave` today.
+      giver.m.leave();
+      expect(giver.m.view().phase).toBe('idle');
+      const stayer = host(() => true, () => true);
+      stayer.app.session.match.score = [3, 1];
+      stayer.m.linkLost(); stayer.clock.ms = RECONNECT_MS;
+      expect(stayer.m.tick(stayer.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { kind: 'departure', winner: 0 } }]);
+      expect(stayer.m.view()).toMatchObject({ phase: 'ended' });
+    });
+
+    it('is ignored when no match is live: idle, ended, after a settled result', () => {
+      const idle = host(); idle.m.leave(); idle.channel.sent.length = 0;
+      expect(idle.m.giveUp()).toBe(false);
+      expect(idle.channel.sent).toEqual([]);
+      idle.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(idle.m.view().phase).toBe('idle');
+      const over = host();
+      over.app.session.online.phase = 'ended'; over.app.session.online.endReason = 'over';
+      over.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(over.m.view()).toMatchObject({ phase: 'ended', endReason: 'over', departureEnd: null });
+      expect(over.m.giveUp()).toBe(false);
+      expect(over.channel.sent.some(x => x.t === 'giveUp')).toBe(false);
+    });
+
+    it('both sides give up at once: each stays the loser of its own give-up, the late message changes nothing', () => {
+      const a = host(), b = host();
+      for (const h of [a, b]) h.app.session.match.score = [2, 1];
+      a.m.giveUp(); b.m.giveUp();
+      a.channel.deliver({ t: 'giveUp', match: HS.seed }); b.channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(a.m.view()).toMatchObject({ endReason: 'gaveUp', departureEnd: { winner: 1 } });
+      expect(b.m.view()).toMatchObject({ endReason: 'gaveUp', departureEnd: { winner: 1 } });
+      expect(a.m.tick(a.tickDeps)).toHaveLength(1);
+      expect(a.m.tick(a.tickDeps)).toEqual([]);
+    });
+
+    it('a give-up after the other side left changes nothing', () => {
+      const { m, channel, app } = host();
+      app.session.match.score = [1, 0];
+      channel.deliver({ t: 'leave', match: HS.seed });
+      channel.deliver({ t: 'giveUp', match: HS.seed });
+      expect(m.view()).toMatchObject({ endReason: 'left', departureEnd: { winner: 0 } });
+    });
+  });
+
   it('tick yields the forfeit exactly once over many ticks, with no sinks', () => {
     const { m, tickDeps, events } = forfeited();
     events.push(...[...Array(20)].flatMap(() => m.tick(tickDeps)));

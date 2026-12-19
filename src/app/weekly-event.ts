@@ -18,6 +18,10 @@ export function createWeeklyEventPorts(d: {
   now(): number;
   online: EventActions;
   startMatch(): void;
+  /** A match in progress closes the bot start and says why (#2407). */
+  startClosed?(): boolean;
+  /** Why the bot start is closed, or null. */
+  botBlocked?(): string | null;
   openEvent(): void;
   /** Opens the status board for an event search; the event card sits on the play screen, so both pass `play` (#1666). */
   openOnline(from: OnlineStatusOrigin): void;
@@ -36,6 +40,7 @@ export function createWeeklyEventPorts(d: {
   }
   const ports: WeeklyEventPorts = {
     now: d.now,
+    ...(d.botBlocked ? { botBlocked: d.botBlocked } : {}),
     async checkOnline() {
       supported = null;
       const reply = await d.online.currentEvent();
@@ -45,6 +50,7 @@ export function createWeeklyEventPorts(d: {
       return canonical;
     },
     startBot(event, level) {
+      if (d.startClosed?.()) return;
       const active = current(event);
       if (!active) return;
       selectWeeklyEvent(d.session, active, level);

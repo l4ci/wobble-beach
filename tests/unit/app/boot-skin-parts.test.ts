@@ -57,7 +57,7 @@ async function bootWith(drawnBy: 'registry' | 'frame') {
     step: vi.fn(), draw: vi.fn(),
     tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
     menu: { openMenu: vi.fn(() => { seen.openMenu = drawn(); }) } as unknown as Wired['menu'],
-    openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(), fpsVisible: () => true, warmScreens: vi.fn(), preloadScreens: vi.fn(async () => {}),
+    openRoomLink: vi.fn(), sweepOpenMatches: () => ({ damaged: 0, unusable: 0 }), prepareCollectionReload: vi.fn(), fpsVisible: () => true, warmScreens: vi.fn(), preloadScreens: vi.fn(async () => {}),
     startAccount: vi.fn(async () => {}), syncBoard: vi.fn(), sendReferral: vi.fn(), refreshAccountViews: vi.fn(),
   });
 

@@ -107,6 +107,13 @@ export interface LocalTickets {
   primeTournament(s: Session, seat: SeatOf): void;
   /** Fire and forget: uploads the finished match's log and logs the verdict. A log the server did not take goes to `unsent`. */
   ended(end: MatchTicketEnd): void;
+  /** What a ticket this module took remembers while its match runs, for the open match to keep (#2407); null for any other ticket. */
+  takenOf(ticketId: string): Taken | null;
+  /**
+   * Takes a ticket up again after a reload (#2407): the continued match ends on it, so its log is uploaded and settled for the
+   * account that took it, as if the page had never closed. Only this one ticket is held; an earlier one is forgotten, as `take` does.
+   */
+  restore(ticketId: string, t: Taken): void;
   /**
    * Registers a won tournament's podium (AC-7) once its uploads are done. Retries after `REGISTER_RETRY_MS` when the server cannot
    * settle it yet; a refusal is final. Resolves when done; never rejects, nothing is shown.
@@ -142,7 +149,7 @@ export interface LocalTicketsDeps {
 interface TicketWait { until: Promise<void>; cancel(): void }
 interface Spare { grant: MatchTicketGrant; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
-interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
+export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
 
 export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const { client, log } = deps;
@@ -364,6 +371,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       return wait ? { kind: 'wait', until: wait.until, resume, cancel: wait.cancel } : startNow(snap);
     },
     primeTournament,
+    takenOf: id => taken.get(id) ?? null,
+    restore(id, t) { taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
     ended(end) {
       const t = taken.get(end.id); taken.delete(end.id);
       const run = upload(end, t).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });

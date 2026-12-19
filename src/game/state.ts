@@ -13,6 +13,7 @@ import type { SeasonId } from '../data/seasons';
 import type { FxState } from '../config/fx-state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
+import type { ReplayRules } from '../sim/replay';
 import { newMatchState } from '../sim/match';
 import type { SimEvent } from '../sim/events';
 import type { Cosmetics, PauseReason } from '../net/protocol';
@@ -227,6 +228,11 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   /** What this bot match plays instead of the ordinary settings (#1824): a weekly event or a career opponent, never both; never persisted. */
   matchVariant: MatchVariant | null;
   /**
+   * The rules a continued match plays by (#2407): the stored ones of the match, never the live settings, which may have changed since
+   * the match started. Set by `adoptOpenMatch`, cleared by every new match and by leaving to the menu; null in every other match.
+   */
+  resumedRules: ReplayRules | null;
+  /**
    * A new player's first match (#2160), never persisted: `due` once onboarding created the profile in this page session,
    * `playing` from that first match start, null again from the next start.
    */
@@ -319,7 +325,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchVariant: null, firstMatch: null,
+    matchVariant: null, resumedRules: null, firstMatch: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],

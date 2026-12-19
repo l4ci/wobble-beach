@@ -100,7 +100,8 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
       const corner = { right: Math.round(innerWidth - back.right), top: Math.round(back.top), gearGap: Math.round(back.left - gear.right), gearTop: Math.round(gear.top) };
       return { corner, count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
         smallTarget: [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
-        groups: [...cards.children].map(c => c.id || c.className),
+        // The notice of a match in progress (#2407) is a hidden child until a match is open; the groups are the shown children.
+        groups: [...cards.children].filter(c => !(c as HTMLElement).hidden).map(c => c.id || c.className),
         sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
     expect(facts).toEqual({ corner: { right: 12, top: 12, gearGap: 8, gearTop: 12 }, count: 8, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });

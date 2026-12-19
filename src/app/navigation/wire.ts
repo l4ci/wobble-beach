@@ -41,7 +41,7 @@ type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<ProfileScreens, 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
-  Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
+  Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
   Pick<OnlineGroup, 'online'> &
   Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenHandles' | 'screenNav' | 'screenLeave'> &
   Pick<UiContextGroup, 'setLanguage' | 'uiCtx'> &
@@ -83,6 +83,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   return createScreenRoutes({
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
+    openMatchHeld: () => h.openMatches.view() !== null,
     screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
