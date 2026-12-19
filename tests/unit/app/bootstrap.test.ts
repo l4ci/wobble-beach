@@ -25,10 +25,12 @@ let app: ReturnType<typeof createAppState>, S: ReturnType<typeof createAppState>
 let accountCloud: { view: { scope: string; epoch: number } };
 const services = {
   onAccountCollectionChange: vi.fn<(handler: (reason: 'explicit' | 'incoming' | 'scope') => Promise<boolean> | boolean) => void>(),
-  saveProfile: vi.fn(),
+  saveProfile: vi.fn(), saveStatsOf: vi.fn<(id: string) => void>(), saveSettings: vi.fn(async () => ({ ok: true as const })), reportSave: vi.fn<(saved: Promise<unknown>) => void>(),
   initializeQuests: vi.fn(async () => {}), replaceQuestCollection: vi.fn(), activateQuestProfile: vi.fn(), observeQuestMatch: vi.fn(),
 };
-const { onAccountCollectionChange, saveProfile, initializeQuests, replaceQuestCollection, activateQuestProfile } = services;
+const { onAccountCollectionChange, saveProfile, saveStatsOf, saveSettings, reportSave, initializeQuests, replaceQuestCollection, activateQuestProfile } = services;
+/** Device settings as the persistence layer collects them; a case swaps it to act as a settings change. */
+let collect = defaultSettings;
 const core = async (): Promise<AppCore> => ({
   host: {
     app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
@@ -37,11 +39,19 @@ const core = async (): Promise<AppCore> => ({
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
     menuReady: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   },
-  persistence: { collectSettings: defaultSettings, saveProfile },
+  persistence: { collectSettings: () => collect(), saveProfile, saveStatsOf, saveSettings, reportSave },
   profiles: { profileById: (id: string | null) => S.profiles.find(p => p.id === id) ?? null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() },
   quests: { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch: services.observeQuestMatch },
 }) as unknown as AppCore;
 const start = (w: () => Wired) => boot(w, core);
+/** After boot: the registered hydration handler and a flag image whose decode holds the load open until `release()`. */
+function loadWindow() {
+  let release!: () => void;
+  const decoded = new Promise<void>(resolve => { release = resolve; });
+  const image = { src: '', decode: () => decoded };
+  vi.stubGlobal('Image', class { constructor() { return image; } });
+  return { handler: vi.mocked(onAccountCollectionChange).mock.lastCall![0], image, release: () => release() };
+}
 const wired = (): Wired => ({
   step: vi.fn(), draw: vi.fn(),
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
@@ -57,7 +67,7 @@ interface FakeEl { id: string; textContent: string; role?: string; style: Record
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
-  calls.length = 0; shown.length = 0; for (const f of Object.values(services)) f.mockClear();
+  calls.length = 0; shown.length = 0; collect = defaultSettings; for (const f of Object.values(services)) f.mockClear();
   app = createAppState({ createFxState, rng: seededRng(1) }); S = app.session; repo = new MemoryRepository(() => 'id');
   accountCloud = { view: { scope: 'account:test', epoch: 1 } };
   S.match.phase = 'menu'; S.tour.stage = 'setup';
@@ -137,6 +147,101 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(await hydrating).toBe(true);
     expect(S.profile?.country).toBe('FR');
     expect(labelMark({ kind: 'flag', code: 'FR' })?.image).toBe(image);
+  });
+  it('keeps a colour equipped while an incoming collection loads', async () => {
+    const w = wired(); await start(() => w);
+    let release!: () => void;
+    const decoded = new Promise<void>(resolve => { release = resolve; });
+    const image = { src: '', decode: () => decoded };
+    vi.stubGlobal('Image', class { constructor() { return image; } });
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'FR', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain', 'color:Raureif'] };
+    await repo.saveProfiles([mine], 'me');
+    S.profiles = [{ ...mine }]; S.profile = S.profiles[0]!;
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.profile.color = 'Raureif';   // what Equip writes while the fenced repository refuses the save
+    release();
+    const applied = await hydrating;
+    expect(applied ? S.profile?.color : 'Raureif').toBe('Raureif');
+    // The fenced save was refused; the edit is saved again behind the hydration callback.
+    expect(saveProfile).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(saveProfile).toHaveBeenCalledOnce());
+    expect(saveStatsOf).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+  it('keeps a purchase made while an incoming collection loads and pays it from the incoming gold (#2660)', async () => {
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'ES', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    S.profiles = [{ ...mine, inventory: [...mine.inventory] }]; S.profile = S.profiles[0]!;
+    S.stats = { me: { ...newProfileStats(), gold: 500, goldEarned: 1000 } };
+    // The incoming save: another device spent 100 gold, played 3 games and renamed the profile.
+    await repo.saveProfiles([{ ...mine, name: 'Renamed' }], 'me');
+    await repo.saveStats('me', { ...newProfileStats(), gold: 400, goldEarned: 1000, games: 3 });
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.profile.inventory.push('color:Raureif'); S.stats.me.gold -= 150;   // what a local purchase writes
+    release();
+    expect(await hydrating).toBe(true);
+    expect(S.profile?.inventory).toContain('color:Raureif');
+    expect(S.profile?.name).toBe('Renamed');
+    expect(S.stats.me).toMatchObject({ gold: 250, games: 3 });
+    await vi.waitFor(() => expect(saveStatsOf).toHaveBeenCalledWith('me'));
+    expect(saveProfile).toHaveBeenCalledOnce();
+  });
+  it('leaves out a purchase the incoming gold cannot pay (#2660)', async () => {
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'PT', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    S.profiles = [{ ...mine, inventory: [...mine.inventory] }]; S.profile = S.profiles[0]!;
+    S.stats = { me: { ...newProfileStats(), gold: 500, goldEarned: 1000 } };
+    await repo.saveProfiles([mine], 'me');
+    await repo.saveStats('me', { ...newProfileStats(), gold: 100, goldEarned: 1000 });
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.profile.inventory.push('color:Raureif'); S.stats.me.gold -= 150; S.profile.color = 'Raureif';
+    release();
+    expect(await hydrating).toBe(true);
+    expect(S.profile?.inventory).not.toContain('color:Raureif');
+    expect(S.profile?.color).toBe('Blau');
+    expect(S.stats.me.gold).toBe(100);
+    await vi.waitFor(() => expect(activateQuestProfile).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(saveStatsOf).not.toHaveBeenCalled();
+  });
+  it('saves a settings change made while an incoming collection loads (#2660)', async () => {
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    await repo.saveProfiles([{ id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'SE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] }], 'me');
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    const changed = { ...defaultSettings(), muted: true };
+    collect = () => changed;   // what the settings screen leaves in the session while the fenced save is refused
+    release();
+    expect(await hydrating).toBe(true);
+    expect(saveSettings).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledOnce());
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+  it('keeps a device choice made while an incoming collection loads (#2660)', async () => {
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DK', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    await repo.saveProfiles([mine], 'me');
+    await repo.setInputSelection('me', ['wasd']);
+    S.profiles = [{ ...mine }]; S.profile = S.profiles[0]!;
+    S.inputPreferences.choices['profile:me'] = ['wasd'];
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.inputPreferences.choices['profile:me'] = ['arrows'];
+    release();
+    expect(await hydrating).toBe(true);
+    expect(S.inputPreferences.choices['profile:me']).toEqual(['arrows']);
+    await vi.waitFor(() => expect(reportSave).toHaveBeenCalledOnce());
+    await vi.mocked(reportSave).mock.lastCall![0];
+    expect((await repo.loadSettings(defaultSettings()))?.inputPreferences.choices['profile:me']).toEqual(['arrows']);
   });
   it('rejects an incoming collection whose epoch changes while its flag decodes (#2229)', async () => {
     const w = wired(); await start(() => w);
