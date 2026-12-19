@@ -117,7 +117,7 @@ export interface OnlineMatchFields {
   delay: number;
   /** Seed and build id of the running match: what the input log needs besides the rules and the frames. */
   seed: number;
-  /** The host's sky of the running match: both sides show it, and the input log keeps it. */
+  /** The host's opening light. The input log keeps this even after the set changes. */
   daytime: Daytime;
   seasons: SeasonId[];
   build: string;
@@ -279,8 +279,12 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
+  /** A match keeps one arena through every set. Menus and onboarding use the original beach. */
+  arena?: import('../config/arenas').Arena;
   /** Time of day of the running set; noon (legacy look) in menu and setup. Not saved. */
   daytime: Daytime;
+  /** A single entry means the light is fixed. */
+  setDaytimes: Daytime[];
   /** Test hook (`__wbDebug.pinDaytime`): fixed time of day instead of random. Not saved. */
   daytimePin: Daytime | null;
   streaks: Record<number, Streak>;
@@ -329,6 +333,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     maxTouches: DEFAULT_MAX_TOUCHES,
     pausedFrom: null,
     daytime: 'noon',
+    setDaytimes: ['noon'],
     daytimePin: null,
     streaks: {},   // win streak per level; filled from the repository at boot() so the render path reads synchronously
     tour: newTournament(tourFormat),

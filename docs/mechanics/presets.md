@@ -4,6 +4,10 @@
 
 Standard, Turbo and set formats apply to matches, tournaments and online rooms. Custom remains separate.
 
+
+
+Standard matches draw one random arena per match, including single sets. Every set starts at a different time of day in the same arena. Custom matches can lock the arena and light independently. Each Career opponent has a fixed home arena and time of day, including all sets of a boss match. Purist keeps the visible light at noon.
+
 ## Presets
 
 | Preset | Speed factor | Target | Sets | Deuce | Gravity factor | Ball radius | Touches |
@@ -28,6 +32,8 @@ Between sets, the announcement names the winner and completed set number. After 
 
 | Option | Default | Choices |
 | --- | --- | --- |
+| Arena | Beach | Beach, City, Stadium, Jungle, Snow Mountain, Canyon, Lantern Lake, Moon Base, Coral Cove, Random |
+| Time of day | Random | Random, Dawn, Noon, Afternoon, Dusk, Night, Deep night |
 | Speed factor | 1 | 0.75, 1, 1.25, 1.5 |
 | Sets | 1 | 1, 3, 5 |
 | Target points | 15 | 5, 10, 15, 21, 25 |

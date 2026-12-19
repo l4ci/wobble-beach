@@ -4,10 +4,10 @@ export interface ChallengeRules { custom: CustomRules; turbo: boolean; setsMode:
 
 const SETS = [1, 3, 5] as const;
 // Version 1 fixes the table order and one ASCII digit per choice. Extend with a new version, never truncate indices.
-const supported = (): boolean => CUSTOM_KEYS.length === 15 && CUSTOM_KEYS.every(k => CUSTOM_FIELDS[k].choices.length > 0 && CUSTOM_FIELDS[k].choices.length <= 36);
+const supported = (): boolean => CUSTOM_KEYS.length === 17 && CUSTOM_KEYS.every(k => CUSTOM_FIELDS[k].choices.length > 0 && CUSTOM_FIELDS[k].choices.length <= 36);
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Validate every choice, then encode it in a constant 19-byte presence payload. Extra caller metadata is ignored. */
+/** Validate every choice, then encode it in a compact presence payload. Default scenery retains the original 19-byte encoding. Extra caller metadata is ignored. */
 export function encodeChallengeRules(value: unknown): string | null {
   if (!supported() || !record(value) || typeof value.turbo !== 'boolean' || !record(value.custom) || typeof value.custom.on !== 'boolean') return null;
   const custom = value.custom;
@@ -19,14 +19,15 @@ export function encodeChallengeRules(value: unknown): string | null {
     if (index < 0) return null;
     code += index.toString(36);
   }
-  return code;
+  return code.endsWith('00') ? code.slice(0, -2) : '2' + code.slice(1);
 }
 
-/** Untrusted codes must be exactly version 1 plus the canonical single-character choice indices. */
+/** Version 1 has 15 choices. Version 2 appends arena and time of day. */
 export function decodeChallengeRules(value: unknown): ChallengeRules | null {
-  if (!supported() || typeof value !== 'string' || value.length !== 19 || !/^1[01][012][01][0-9a-z]{15}$/.test(value)) return null;
-  const custom: Record<string, unknown> = { on: value[3] === '1' };
-  for (let i = 0; i < CUSTOM_KEYS.length; i++) {
+  if (!supported() || typeof value !== 'string' || !/^(?:1[01][012][01][0-9a-z]{15}|2[01][012][01][0-9a-z]{17})$/.test(value)) return null;
+  if (value[0] === '2' && value.endsWith('00')) return null;
+  const custom: Record<string, unknown> = { ...CUSTOM_DEFAULT, on: value[3] === '1' };
+  for (let i = 0; i < value.length - 4; i++) {
     const k = CUSTOM_KEYS[i]!;
     const choice = CUSTOM_FIELDS[k].choices[parseInt(value[i + 4]!, 36)];
     if (choice === undefined) return null;

@@ -22,6 +22,16 @@ export function replayLog(): InputLog {
 }
 
 describe('replay codec', () => {
+  it('accepts earlier skies and validates new arena and set lighting data', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    const sky = { daytime: 'dawn', seasons: [] };
+    const valid = (scenery: object) => codec.validateReplayDoc!({ ...doc, scenery });
+    expect(valid(sky)).toBe(true);
+    expect(valid({ ...sky, arena: 'snow', later: ['night', 'dusk'] })).toBe(true);
+    expect(valid({ ...sky, arena: 'unknown' })).toBe(false);
+    expect(valid({ ...sky, later: ['invalid'] })).toBe(false);
+    expect(valid({ ...sky, later: Array(5).fill('dusk') })).toBe(false);
+  });
   it('exports its persistence seam', () => {
     expect(codec.encodeReplay).toBeTypeOf('function');
     expect(storeModule.ReplayStore).toBeTypeOf('function');

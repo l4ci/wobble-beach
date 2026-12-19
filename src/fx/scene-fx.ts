@@ -9,6 +9,8 @@ import { sceneHits, type SceneEnv, type SceneHits } from './scene';
 import { rnd, type FxState } from './state';
 
 export interface SceneFxEnv {
+  /** Custom scenery replaces the beach cloud, sand and water reactions after foreground hit testing. */
+  backgroundTap?(): void;
   fx: FxFlags;
   viewY0: number;
   /** CSS pixels per world unit, including camera zoom (DPR is already excluded). */
@@ -64,6 +66,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
   if (fx.gimmicks && clickGimmicks(st, { st, rng, fx, x: wx, y: wy, scale, pad: (touch ? 6 : 3) / scale, touch, visibleBounds: env.visibleBounds,
     near: (x, y, r) => Math.hypot(wx - x, wy - y) < r })) return;
+  if (env.backgroundTap) { env.backgroundTap(); return; }
   if (fx.clouds) {
     const lift = Math.min(0, env.viewY0) * 0.75;
     const c = env.clouds.find(c => Math.abs(wx - c.x) < 120 * c.s && Math.abs(wy - (c.y + lift - 35 * c.s)) < 55 * c.s);

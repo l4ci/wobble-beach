@@ -135,6 +135,10 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? SAND_TOP : SEA_TOP; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
   if (fx.gimmicks && env.shells) drawShells(ctx, env.shells);
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(view.x0, GROUND - 1, view.x1 - view.x0, 2);
+  drawCourtBounds(ctx,view,shadow,frame,flagFlapT);
+}
+
+export function drawCourtBounds(ctx: CanvasRenderingContext2D, view: View, shadow: Shadow | null, frame: number, flagFlapT: FxState['flagFlapT']): void {
   // Court bounds: posts with pennants at the invisible walls, outer area slightly darkened
   if (view.x0 < 0 || view.x1 > W) {
     ctx.fillStyle = 'rgba(0,0,0,.10)';

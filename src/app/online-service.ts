@@ -1,3 +1,4 @@
+import { fixedDaytime } from '../config/arenas';
 import { weekendBonusAt } from '@wobble/shared';
 import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
@@ -199,7 +200,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}) });
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),

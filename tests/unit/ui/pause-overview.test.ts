@@ -259,7 +259,7 @@ it('translates facts each render without changing names or labelling Custom as T
   expect(overviewHtml({ ...f.ctx.query.matchOverview, maxSets: 7 })).toContain('Best of 7');
 });
 
-const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 1_000, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
+const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 1_000, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 };
 const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '').trim()]);
 it('lists every changed custom rule with the setup labels', () => {
   const f = fixture();

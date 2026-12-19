@@ -87,7 +87,7 @@ describe('decodeSettings', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
     expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings, uiVolume: D.uiVolume, musicVolume: D.musicVolume, fx: { ...retained.fx, screenShake: true },
-      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838, #1691 to #1698, #1967, #2299, #2315 and #2409: today's keys
+      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 } });   // the fixture predates #838, #1691 to #1698, #1967, #2299, #2315 and #2409: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);
@@ -137,7 +137,7 @@ describe('decodeSettings', () => {
   it('round-trips a valid Custom draft with every rule changed', () => {
     const settings = { ...D, custom: {
       on: true, speed: 0.75, sets: 5, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 99,
-      net: 0.7, bounce: 0.8, blob: 0.75, golden: true, time: 120, catchup: true, speedup: true, jump: 1.25,
+      net: 0.7, bounce: 0.8, blob: 0.75, golden: true, time: 120, catchup: true, speedup: true, jump: 1.25, arena: 8, daytime: 4,
     } };
     expect(decodeSettings(encodeSettings(settings), D)).toEqual(settings);
   });

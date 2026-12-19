@@ -21,6 +21,7 @@ admin-status composition
 admin-tracking composition
 back-control per-state-atom
 boot-error per-state-atom
+canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
 canvas-crabs single-sheet-atom
@@ -40,6 +41,7 @@ canvas-present-ball single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
+canvas-visitors single-sheet-atom
 canvas-winter single-sheet-atom
 career-complete composition
 career-fresh composition

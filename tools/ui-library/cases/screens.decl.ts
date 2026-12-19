@@ -43,7 +43,7 @@ export const caseDecls = [
   kase('setup-local-two-pads', 'pad-claim-idle', 'pad-claim', 'pad-claimed'),
   kase('setup-local-two-pads-claimed', 'pads-claimed'),
   kase('setup-tournament-match', 'tournament-match', 'custom-run-locked'),
-  kase('setup-custom-rules', 'environment-tab', 'special-tab', 'rule-help', 'changed-tabs', 'custom-rules', 'points-open', 'gravity-open', 'locked-controls', 'reset-disabled', 'reset-enabled', 'reset-locked'),
+  kase('setup-custom-rules', 'environment-tab', 'special-tab', 'rule-help', 'changed-tabs', 'custom-rules', 'points-open', 'arena-open', 'daytime-open', 'gravity-open', 'locked-controls', 'reset-disabled', 'reset-enabled', 'reset-locked'),
   kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'),
   kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'),
   kase('setup-vs-two-names', 'vs-two-names'),

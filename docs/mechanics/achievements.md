@@ -2,7 +2,7 @@
 
 # Achievements
 
-37 tiered achievements, each tier with threshold/title. Hidden achievements appear upon unlocking.
+44 tiered achievements, each tier with threshold/title. Hidden achievements appear upon unlocking.
 
 Wardrobe counts permanent non-starter cosmetics only. Seasonal/event items affect neither ownership progress nor maximum threshold; all tiers are reachable without seasonal purchases.
 
@@ -87,6 +87,15 @@ The list groups achievements by gold to claim, progress toward another tier, com
 | Played an online rematch | no | 1 | 1 | Again, Again! |
 | Won with custom rules | no | 1 | 1 | Rule Bender |
 | Opened a news post | no | 1 | 1 | Beach Gazette Reader |
+| Arenas played to the finish | no | 1 | 3 | Day Tripper |
+|  |  | 2 | 6 | Frequent Flyer |
+|  |  | 3 | 9 | World Tour |
+| Coconuts dropped | no | 1 | 5 | Palm Reader |
+|  |  | 2 | 10 | Coconut Shaker |
+|  |  | 3 | 200 | Coconut Tycoon |
+| Lanterns released | no | 1 | 5 | First Light |
+|  |  | 2 | 25 | Lantern Parade |
+|  |  | 3 | 100 | Festival of Lights |
 | Clicked the sun ten times | yes | 1 | 10 | Sunburn |
 | Clicked the logo ball twelve times | yes | 1 | 1 | Ball Boy |
 | Tapped the turtle | yes | 1 | 1 | Slow and Steady |
@@ -97,6 +106,10 @@ The list groups achievements by gold to claim, progress toward another tier, com
 | Lost a match to zero | yes | 1 | 1 | Character Building |
 | Read the credits | yes | 1 | 1 | Credits Watcher |
 | Changed the language | yes | 1 | 1 | Sand Polyglot |
+| Turned the lighthouse beam | yes | 1 | 1 | Lighthouse Keeper |
+| Sent a signal from the Moon | yes | 1 | 1 | Calling Earth |
+| Flipped five cactus arms | yes | 1 | 5 | Prickly Business |
+| Toggled lights in windows 20 times | yes | 1 | 20 | Night Shift |
 | Play time | no | 1 | 1 h 0 min | One Hour of Sand |
 |  |  | 2 | 5 h 0 min | Beach Holiday |
 |  |  | 3 | 24 h 0 min | A Whole Day |

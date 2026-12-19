@@ -85,8 +85,15 @@ describe('OnlineMatch', () => {
     const app = start();
     expect(app.session.daytime).toBe('dusk');
     expect(onlineSky(app.session)).toEqual({ daytime: 'dusk', seasons: ['winter'] });
-    pickSetDaytime(app, seededRng(3));   // the next set keeps the host's sky
-    expect(app.session.daytime).toBe('dusk');
+    const other = start();
+    for (const peer of [app, other]) {
+      peer.session.match.sets = [1, 0];
+      pickSetDaytime(peer);
+      expect(peer.session.daytime).not.toBe('dusk');
+      expect(peer.session.arena).toBe('jungle');  // 4242 % 9
+      expect(peer.session.online.daytime).toBe('dusk');  // the opening sky in the log
+    }
+    expect(onlineSky(app.session)).toEqual(onlineSky(other.session));
     app.session.online.phase = 'ended'; app.session.online.endReason = 'over';   // a settled game over
     expect(onlineSky(app.session)).toBeNull();
     const left = start();

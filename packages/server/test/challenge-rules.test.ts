@@ -4,15 +4,16 @@ import { CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, decodeChallengeRules, encod
 const standard = (): ChallengeRules => ({ custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
 const roundtrip = (rules: ChallengeRules) => {
   const code = encodeChallengeRules(rules);
-  expect(code).toMatch(/^[0-9a-z]{19}$/);
-  expect(Buffer.byteLength(code!)).toBe(19);
+  const extended = rules.custom.arena !== 0 || rules.custom.daytime !== 0;
+  expect(code).toMatch(extended ? /^2[0-9a-z]{20}$/ : /^1[0-9a-z]{18}$/);
+  expect(Buffer.byteLength(code!)).toBe(extended ? 21 : 19);
   expect(isChallengeRulesCode(code)).toBe(true);
   expect(decodeChallengeRules(code)).toEqual(rules);
 };
 
 describe('compact challenge rules', () => {
   it('pins version 1 field order and the standard code', () => {
-    expect(CUSTOM_KEYS).toEqual(['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump']);
+    expect(CUSTOM_KEYS).toEqual(['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump', 'arena', 'daytime']);
     expect(encodeChallengeRules(standard())).toBe('1000102000200000000');
     expect(encodeChallengeRules({ mode: 'online', ...standard() })).toBe(encodeChallengeRules(standard()));
   });
