@@ -13,6 +13,7 @@ import { toast } from '../../ui/components/toast';
 import { toastMatchStart } from '../../ui/components/match-start-notice';
 import { toastPadFallback } from '../../ui/components/pad-fallback-notice';
 import { ruleChanges } from '../../ui/components/rule-pills';
+import { loadArenaArt, arenaArt } from '../arena-load';
 import { gameView } from '../game-view-load';
 import { loadFailed } from '../load-failed';
 import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
@@ -143,7 +144,11 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
-    view: { ready: () => gameView.current() !== null, load: gameView.load, failed: loadFailed },
+    view: {
+      ready: () => gameView.current() !== null && (!G.customRulesOn(app) || !!arenaArt()),
+      load: () => Promise.all([gameView.load(), G.customRulesOn(app) ? loadArenaArt() : undefined]),
+      failed: loadFailed,
+    },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => lifecycle.started(mode, how),
@@ -225,8 +230,9 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
   if (!__WB_DEBUG_HOOK__ && !import.meta.env.DEV) return;
   debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
-    spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
-    if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
+    const before = fxState.gimmicks.length;
+    spawnGimmick(fxState, mathRng, { arena: S.arena, fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
+    if (x !== undefined && fxState.gimmicks.length > before) fxState.gimmicks[before]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
   debug.attach(coreDebugMembers(h.core));
 }

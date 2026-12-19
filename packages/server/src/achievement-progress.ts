@@ -1,5 +1,5 @@
 import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
-import { ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
+import { ARENAS, arenaOf, ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
@@ -30,8 +30,8 @@ export interface TicketGap { id: string; issuedAt: number; status: TicketStatus;
  * The achievements the server counts from verified tickets, and how a counter joins the baseline: a total adds, a best value
  * (most smashes in one game, longest win streak) takes the larger of the two.
  */
-export const COUNTED: Readonly<Record<string, 'sum' | 'max'>> = {
-  games: 'sum', wins: 'sum', points: 'sum', touches: 'sum', smashes: 'sum', smashgame: 'max', streak: 'max', bothard: 'sum',
+export const COUNTED: Readonly<Record<string, 'sum' | 'max' | 'union'>> = {
+  arenas: 'union', games: 'sum', wins: 'sum', points: 'sum', touches: 'sum', smashes: 'sum', smashgame: 'max', streak: 'max', bothard: 'sum',
   shutouts: 'sum', turbo: 'sum', bo3: 'sum', onlinewins: 'sum', houserules: 'sum', zero: 'sum', time: 'sum',
 };
 
@@ -41,7 +41,7 @@ const countersOf = (st: Stats): Stats => ({
   games: st.games, wins: st.wins, points: st.points, touches: st.touches, smashes: st.smashes, maxSmashGame: st.maxSmashGame,
   streak: st.streak, bestStreak: st.bestStreak, botWins: [st.botWins[0], st.botWins[1], st.botWins[2]], shutouts: st.shutouts,
   turboWins: st.turboWins, bo3Wins: st.bo3Wins, onlineWins: st.onlineWins ?? 0, seconds: st.seconds,
-  secret: { houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0 },
+  secret: { ...Object.fromEntries(ARENAS.filter(id => st.secret?.[`arena_${id}`]).map(id => [`arena_${id}`, 1])), houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0 },
 });
 /** Stored counters or a stored baseline, read back through the client's codec (missing fields read 0). */
 export const statsOf = (body: unknown): Stats => decodeStats(body === null || body === undefined ? null : JSON.stringify(body));
@@ -57,6 +57,10 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
   if (broken) st.streak = 0;
   // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
   if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
+  if (!result.ending || result.ending === 'one-receipt') {
+    const arena = t.rules.custom.on ? arenaOf(t.rules.custom.arena, t.seed) : 'beach';
+    st.secret[`arena_${arena}`] = 1;
+  }
   st.touches += result.touches?.[side] ?? 0;
   const key = { at: t.issuedAt, id: t.id };
   return { counters: countersOf(st), through: p?.through && before(key, p.through) ? p.through : key };
@@ -96,6 +100,10 @@ export function reachedTier(row: ProgressRow, purchased: readonly string[], id: 
   const base = row.baseline?.stats ?? newProfileStats();
   let value: number;
   if (a.fromInventory) value = a.val(base, ownedCounts([...new Set([...(row.baseline?.inventory ?? []), ...purchased])]));
+  else if (COUNTED[id] === 'union') {
+    const played = row.progress?.counters.secret;
+    value = a.val({ ...base, secret: { ...base.secret, ...played } });
+  }
   else {
     const join = COUNTED[a.id], own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
     value = join === 'sum' ? own + counted : join === 'max' ? Math.max(own, counted) : own;

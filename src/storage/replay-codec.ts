@@ -50,7 +50,7 @@ export interface ReplayDoc {
   ownSide?: Side;
   /** Bracket label at match start and zero-based position in the tournament order. */
   tournament?: { round: string; matchIndex: number };
-  /** The sky an online match showed (the host's); local replays keep the local sky and omit it. The scenery seed derives from `seed`. */
+  /** The host sky online or the starting light in a local custom arena. The scenery seed derives from `seed`. */
   scenery?: { daytime: Daytime; seasons: SeasonId[] };
 }
 /** The `publicIds` field of a new replay: absent when neither side has a public id, so such a replay keeps the old shape. */

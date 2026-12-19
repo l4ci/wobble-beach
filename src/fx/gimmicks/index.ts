@@ -1,3 +1,4 @@
+import { arenaAllows } from '../../config/arena-visitors';
 import { seededRng, type Rng } from '../../sim/rng';
 import { consumeScenery, peekScenery, resolveSceneryType, type SceneryEntry } from '../scenery-plan';
 import { createShells } from '../shells';
@@ -24,7 +25,7 @@ export function inLayer<L extends GimmickLayer>(g: Gimmick, layer: L): g is Extr
 
 /** The local rules: never two of the same kind, no sea gimmick without the sea effect. */
 const refused = (st: FxState, t: GimmickType, env: GimmickEnv): boolean =>
-  st.gimmicks.some(g => g.type === t) || (!env.fx.sea && needsSea(t));
+  !arenaAllows(env.arena, t) || st.gimmicks.some(g => g.type === t) || (!env.fx.sea && needsSea(t));
 
 /** Puts one gimmick on screen unless a local rule refuses it. */
 function place(st: FxState, t: GimmickType, dir: number, rng: Rng, env: GimmickEnv): void {
@@ -66,7 +67,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
   const { fx, view } = env;
   if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
   if (st.shells?.seed !== st.scenery.seed) st.shells = { seed: st.scenery.seed, items: createShells(seededRng(st.scenery.seed ^ 0x5e11), view) };
-  if (!fx.sea) retain(st.gimmicks, g => !needsSea(g.type));
+  if (env.arena || !fx.sea) retain(st.gimmicks, g => arenaAllows(env.arena, g.type) && (fx.sea || !needsSea(g.type)));
   const src = st.scenery;
   const now = tick ?? ++src.tick;
   if (!src.hold) {

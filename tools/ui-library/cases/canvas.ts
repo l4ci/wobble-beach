@@ -1,4 +1,6 @@
-import { decl } from './canvas.decl';
+import { artworkGroup } from './registry';
+import { ARENAS } from '../../../src/config/arenas';
+import { decl, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -197,6 +199,46 @@ const canvasHudLive: LibraryCase = {
 
 // ---------------------------------------------------------------- Daytime, season and face atoms
 const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
+const canvasArenas: LibraryCase = {
+  ...decl('canvas-arenas'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arenas and lighting', group: artworkGroup,
+  description: 'Each arena at all six times of day. The stills include the local visitor and the court boundaries.',
+  sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production layers frozen at the start of a set.',
+  expectations: decl('canvas-arenas').states.map(state=>({state,selector:`canvas[data-arena="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
+    const grid=sheet('Arenas'),owner=createFxState();
+    for(const id of ARENAS)for(const daytime of DAYTIME_IDS){
+      const {canvas,paint}=figure(grid,'arena',`${id}-${daytime}`,320,192);
+      paint.setTransform(.32,0,0,.32,32,0);
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],sandTex:canvas,rng:seededRng(490),daytime});
+      drawn(canvas);
+    }
+    forgetArena(owner);
+  },
+};
+
+const canvasVisitors: LibraryCase = {
+  ...decl('canvas-visitors'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena visitors', group: artworkGroup,
+  description: 'Every ambient, seasonal and nighttime visitor at its in-game pose.',
+  sources: [{ file: 'src/render/arenas/visitors.ts', symbol: 'visitorPainter' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Seeded production spawns, centred on each specimen.',
+  expectations: VISITORS.map(state=>({state,selector:`canvas[data-visitor="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{visitorPainter},{seededRng},{spawnGimmick}]=await Promise.all([import('../../../src/render/arenas/visitors'),import('../../../src/sim/rng'),import('../../../src/fx/gimmicks')]);
+    const grid=sheet('Arena visitors');
+    for(const id of VISITORS){
+      const {canvas,paint}=figure(grid,'visitor',id,264,140),state=createFxState(),rng=seededRng(35);
+      spawnGimmick(state,rng,{fx:{...BACKDROP_FX,gimmicks:true},view:fullView(1)},id);
+      const g=state.gimmicks[0];
+      g.x=132;g.y=90;g.t=id==='fish'?30:95;g.dir=1;
+      paint.fillStyle='#98ccdf';paint.fillRect(0,0,264,140);
+      visitorPainter(paint)(g,true,rng);
+      drawn(canvas);
+    }
+  },
+};
+
 const canvasDaytimes: LibraryCase = {
   ...decl('canvas-daytimes'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every daytime backdrop', group: 'Canvas',
   description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
@@ -755,7 +797,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasVisitors, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

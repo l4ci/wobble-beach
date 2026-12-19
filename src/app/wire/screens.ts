@@ -54,6 +54,7 @@ import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
 import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
+import { loadArenaArt } from '../arena-load';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
 import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
@@ -225,7 +226,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
   // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088).
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load(), loadArenaArt()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openReplay: ProfileScreens['openReplay'] = doc => {

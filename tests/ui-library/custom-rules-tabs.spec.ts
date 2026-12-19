@@ -9,20 +9,20 @@ const screens = [
   ['online', 'online-lobby', 'custom-rules', 'olcu-'],
 ] as const;
 
-test('solo help coverage has fifteen explanations', async ({ page }) => {
+test('solo help coverage has seventeen explanations', async ({ page }) => {
   await openVerifiedFrame(page, 'setup-custom-rules', 'custom-rules');
   const facts = await page.locator('#m-game').evaluate(el => ({ tips: el.querySelectorAll('.cu .helpbtn').length, tabs: el.querySelectorAll('[role=tab]').length }));
   console.log('BASE/BRANCH RULE COVERAGE', facts);
-  expect(facts.tips).toBe(15);
+  expect(facts.tips).toBe(17);
 });
 
 for (const [screen, id, state, prefix] of screens) {
-  test(`${screen} has three rule tabs, fifteen help tips and preserves picks`, async ({ page }) => {
+  test(`${screen} has three rule tabs, seventeen help tips and preserves picks`, async ({ page }) => {
     await openVerifiedFrame(page, id, state, 'noon', { locale: 'en' });
     const root = page.locator(`#rules-${prefix}`);
     await expect(root.getByRole('tab')).toHaveCount(3);
     await expect(root.getByRole('tab', { name: /^Basic/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(root.locator('.helpbtn')).toHaveCount(15);
+    await expect(root.locator('.helpbtn')).toHaveCount(17);
     await expect(root.locator('[role=tabpanel]:visible .row')).toHaveCount(5);
     const points = page.locator(`#${prefix}points [role=combobox]`);
     await points.press('Enter'); await points.press('End'); await points.press('Enter');
@@ -31,7 +31,7 @@ for (const [screen, id, state, prefix] of screens) {
     await expect(basic).toHaveAttribute('data-changed', 'true');
     await basic.press('ArrowRight');
     await expect(root.getByRole('tab', { name: /^Environment/ })).toBeFocused();
-    await expect(root.locator('[role=tabpanel]:visible .row')).toHaveCount(6);
+    await expect(root.locator('[role=tabpanel]:visible .row')).toHaveCount(8);
     await root.getByRole('tab', { name: /^Special/ }).click();
     await expect(root.locator('[role=tabpanel]:visible .row')).toHaveCount(4);
     const help = page.locator(`#r-${prefix}catchup .helpbtn`);

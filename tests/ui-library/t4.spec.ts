@@ -491,7 +491,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(sets).toContainText('Best of 5');
   await frame.locator('#ol-rules button').last().click();
   const custom = frame.locator('#ol-custom');
-  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(11);
+  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(13);
   await expect(custom.locator('.chips .chip')).toHaveCount(8);
   await expect(custom.locator('#reset-olcu-')).toHaveCount(1);
   const points = custom.getByRole('combobox', { name: /Punkte/ });
@@ -504,7 +504,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(frame.locator('#ol-sets [role=combobox]')).toContainText('Best of 5');
   await frame.locator('#ol-rules button').last().click();
   await expect(custom.getByRole('combobox', { name: /Punkte/ })).toContainText('bis 5');
-  // Keyboard, not a click: with fifteen custom rows the button lies below the catalog page's own viewport.
+  // Keyboard, not a click: with seventeen custom rows the button lies below the catalog page's own viewport.
   await frame.locator('#ol-create').press('Enter');
   await event(page, /online.host:.*"setsMode":5.*"on":true.*"points":5/);
 });

@@ -1,3 +1,4 @@
+import { ARENAS } from '../config/arenas';
 import type { ProfileStats } from '../config/types';
 import { completeSets } from './cosmetic-sets';
 import { ACH_HIDDEN_GOLD, ACH_TIER_GOLD, ACH_UNPAID } from './economy';
@@ -74,6 +75,9 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('rematch', [1], st => secret(st, 'rematch')),
   tiers('houserules', [1], st => secret(st, 'houserules')),
   tiers('newsreader', [1], st => secret(st, 'newsread')),
+  tiers('arenas', [3, 6, ARENAS.length], st => ARENAS.filter(id => secret(st, `arena_${id}`) > 0).length),
+  tiers('coconuts', [5, 10, 200], st => secret(st, 'coconuts')),
+  tiers('lanterns', [5, 25, 100], st => secret(st, 'lanterns')),
   // Hidden achievements: shown only once reached.
   tiers('sun', [10], st => secret(st, 'sun'), { hidden: true }),
   tiers('logoball', [1], st => secret(st, 'logoball'), { hidden: true }),
@@ -85,6 +89,10 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('zero', [1], st => secret(st, 'zero'), { hidden: true }),
   tiers('credits', [1], st => secret(st, 'credits'), { hidden: true }),
   tiers('polyglot', [1], st => secret(st, 'polyglot'), { hidden: true }),
+  tiers('beacon', [1], st => secret(st, 'beacon'), { hidden: true }),
+  tiers('radio', [1], st => secret(st, 'radio'), { hidden: true }),
+  tiers('cactus', [5], st => secret(st, 'cactus'), { hidden: true }),
+  tiers('windows', [20], st => secret(st, 'windows'), { hidden: true }),
   tiers('time', [3600, 5 * 3600, 24 * 3600], st => st.seconds),
   tiers('screensaver', [10 * 60, 30 * 60, 60 * 60], st => st.botWatchSeconds),
 ];

@@ -279,6 +279,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
+  /** Custom scenery is resolved once from the match seed and never changes the physics. */
+  arena?: import('../config/arenas').Arena;
   /** Time of day of the running set; noon (legacy look) in menu and setup. Not saved. */
   daytime: Daytime;
   /** Test hook (`__wbDebug.pinDaytime`): fixed time of day instead of random. Not saved. */

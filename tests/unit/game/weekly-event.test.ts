@@ -17,7 +17,7 @@ function setup() {
   const rng = seededRng(1);
   const app = createAppState({ createFxState, rng });
   app.session.mode = 'bot'; app.session.turbo = true; app.session.setsMode = 5;
-  app.session.custom = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 1.4, ball: 0.7, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
+  app.session.custom = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 1.4, ball: 0.7, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 };
   return { app, rng };
 }
 

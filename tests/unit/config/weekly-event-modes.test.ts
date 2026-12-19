@@ -52,7 +52,7 @@ const BLOCK_3 = ['giants', 'smash-court', 'heat-up', 'moon-wall', 'jupiter', 'bl
 const BLOCK_47 = ['moon-huge', 'mini', 'moon-wall', 'rubber-ball', 'moon', 'heat-up', 'slow-jupiter', 'trampoline', 'giants', 'blitz', 'smash-court', 'ants', 'slow-mini', 'jupiter'];
 
 /** Every field at the event default, then the changes of one mode (the issue table, Moon wall as decided on 2026-12-17). */
-const DEFAULTS = { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
+const DEFAULTS = { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 };
 const MODES = {
   'heat-up': { ...DEFAULTS, speedup: true },
   blitz: { ...DEFAULTS, time: 60, catchup: true },

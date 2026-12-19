@@ -103,7 +103,7 @@ export const registry: LibraryCase[] = [
     },
   },
   {
-    ...meta, ...decl('registry-achievements'), title: 'Registry · achievements', description: `All 37 achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
+    ...meta, ...decl('registry-achievements'), title: 'Registry · achievements', description: `All ${ACHIEVEMENTS.length} achievement glyphs, including hidden achievements. The six new drawings come first, beside the existing ball and medal for comparison. ${NOTE}`,
     sources: [{ file: 'src/data/achievements.ts', symbol: 'ACH' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph', selector: '.ach-glyph' }],
      obligations: ['Tiers, locked, hidden and progress states render in profile-achievements from stats.'], capabilities: 'Live ACH registry.', expectations: ACHIEVEMENTS.map(member),
     async mount({ card }) {
@@ -136,4 +136,5 @@ export const registry: LibraryCase[] = [
 ];
 
 /** Canonical group export consumed by manifest discovery. */
+export const artworkGroup = meta.group;
 export const catalogCases = registry;

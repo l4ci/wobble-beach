@@ -1,3 +1,4 @@
+import { arenaOf } from '../config/arenas';
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
 import { DEPARTURE_VERIFIED, OVER_GRACE_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
@@ -389,6 +390,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     phase: 'playing', rng, now, present, peerGone, channel: line, lockstep,
     delay: result.delay, seed: result.seed, build, daytime: result.daytime, seasons: [...result.seasons],
   } satisfies Partial<OnlineMatchFields>);
+  s.arena = o.rules.custom.on ? arenaOf(o.rules.custom.arena, result.seed) : undefined;
   s.daytime = result.daytime;   // the host's sky for the whole match (`onlineSky`)
   setLink(o, true);
   o.control = createPauseControl({
@@ -469,7 +471,7 @@ function leaveOnline(app: AppState): void {
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
   o.runner?.dispose(); o.stopControl?.();
   Object.assign(o, freshOnlineMatch());   // nothing of the match survives it: phase idle, no link, no result
-  if (s.mode === 'online') { s.mode = o.prevMode; s.daytime = 'noon'; }   // the host's sky ends with the match: back to the menu look
+  if (s.mode === 'online') { s.mode = o.prevMode; s.arena = undefined; s.daytime = 'noon'; }   // the host's sky ends with the match: back to the menu look
 }
 
 /** The tick's end events (`OnlineEvent`). The caller must consume them: they are latched and never returned again. */
