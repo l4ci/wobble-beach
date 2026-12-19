@@ -5,6 +5,7 @@
 // Size, colour and timing live in CSS (`--fade-size`, `--fade-duration`). On scroll only the edges are toggled; geometry
 // is placed when the area is resized or its screen changes.
 // The play screen never scrolls and is not covered: only the selectors below are bound.
+import { menuZoom } from '../zoom';
 
 /** The scrolling areas of the menu: the body of the board on both hosts (card, game overlay #1204), the wardrobe's category list and grid, the colour strip of the selected-item bar (#1556, #1683), and the sideways chip rows. */
 const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .board > .board-body, .inv-cats, .inv-grid, .item-bar-strip, .chip-row, .bracket';
@@ -16,10 +17,16 @@ const EDGES: readonly Edge[] = ['t', 'b', 'l', 'r'];
 /** Sub-pixel scroll positions count as the edge. */
 export const SCROLL_FADE_SLACK = 1;
 
+/**
+ * `scrollHeight` and `clientHeight` are whole numbers in the menu's own lengths while `scrollTop` is not, and in a zoomed menu (#2584)
+ * the last scroll position falls short of their difference by more than 1 (measured 255.83 of 257 at zoom 1.2). Above zoom 1 the edge is 2.
+ */
+export const SCROLL_FADE_SLACK_ZOOMED = 2;
+
 /** Whether content continues before and after the viewport along one axis. Pure, so it is unit-testable. */
-export function fadeEdges(scrollPos: number, scrollSize: number, clientSize: number): { start: boolean; end: boolean } {
+export function fadeEdges(scrollPos: number, scrollSize: number, clientSize: number, slack = SCROLL_FADE_SLACK): { start: boolean; end: boolean } {
   const max = scrollSize - clientSize;
-  return { start: max > SCROLL_FADE_SLACK && scrollPos > SCROLL_FADE_SLACK, end: max > SCROLL_FADE_SLACK && scrollPos < max - SCROLL_FADE_SLACK };
+  return { start: max > slack && scrollPos > slack, end: max > slack && scrollPos < max - slack };
 }
 
 const overlays = new WeakMap<HTMLElement, Record<Edge, HTMLElement>>();
@@ -43,7 +50,8 @@ function removeScrollFadeEdges(el: HTMLElement): void {
 
 /** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
 function updateScrollFadeEdges(el: HTMLElement): void {
-  const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth);
+  const slack = menuZoom(el) > 1 ? SCROLL_FADE_SLACK_ZOOMED : SCROLL_FADE_SLACK;
+  const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight, slack), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth, slack);
   const on: Record<Edge, boolean> = { t: v.start, b: v.end, l: h.start, r: h.end };
   const value = EDGES.filter(e => on[e]).join(' ');
   if (el.dataset.fade !== value) el.dataset.fade = value;

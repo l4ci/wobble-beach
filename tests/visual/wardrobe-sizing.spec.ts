@@ -7,6 +7,7 @@ import { deScreens } from '../../src/i18n/lang/de/screens';
 import { esScreens } from '../../src/i18n/lang/es/screens';
 import { waitForStable } from './wait-for-state';
 import { editProfiles } from './seed-save';
+import { expectPx } from '../support/menu-scale';
 
 // A real touch context covers the 44px target requirement, including tablet portrait.
 test.use({ hasTouch: true });
@@ -107,8 +108,9 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     await page.click('.inv-main[data-part="cap"]');
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-vbar .inv-sw, #inv-buybar')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, getComputedStyle(e).paddingLeft]; }), `the variant bar at ${width}x${height}`);
     const bar = await page.locator('#inv-vbar .inv-sw').first().evaluate(e => {
-      const r = e.getBoundingClientRect(), css = getComputedStyle(e);
-      return { target: Math.min(r.width, r.height), paint: r.width - 2 * Number.parseFloat(css.paddingLeft) };
+      const r = e.getBoundingClientRect(), css = getComputedStyle(e), z = Number.parseFloat(getComputedStyle(e.closest('#menu') ?? e).zoom) || 1;
+      // Window pixels for the target; the painted width is in the menu's own lengths, like its padding (#2584).
+      return { z, target: Math.min(r.width, r.height), paint: r.width / z - 2 * Number.parseFloat(css.paddingLeft) };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`items-${width}.png`) });
     samples.push({ width, height, colors, items, bar, chrome: before, buybar: await page.locator('#inv-buybar').boundingBox() });
@@ -130,21 +132,21 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   for (const s of samples) {
     expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
     expect(s.colors.gridHeight, 'the grid keeps its 180px minimum').toBeGreaterThanOrEqual(180);
-    expect(s.bar.target).toBe(32);
+    expectPx(s.bar.target, 32, s.bar.z, 'swatch target');   // measured at 1280x800: 38.390625 for 38.4; at 1024x768 37.375 for 37.38
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
     expect(s.items.resolution).toBeGreaterThanOrEqual(s.items.thumb);
     if (Math.min(s.width, s.height) < 600) {
       expect(s.items.thumb).toBe(64);
       expect(s.items.dot).toBe(9);
-      expect(s.bar.paint).toBe(32);
+      expect(s.bar.paint, 'painted swatch in menu lengths').toBeCloseTo(32, 1);
     } else {
       expect(s.colors.side).toBeGreaterThanOrEqual(64);
       expect(s.items.thumb).toBeGreaterThan(64);
       expect(s.items.thumb).toBeLessThanOrEqual(128);
       expect(s.items.label).toBeGreaterThan(13);
       expect(s.items.dot).toBeGreaterThan(9);
-      expect(s.bar.paint).toBe(32);
+      expect(s.bar.paint, 'painted swatch in menu lengths').toBeCloseTo(32, 1);
     }
   }
 });
@@ -183,7 +185,9 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory), clear: true });
   const consoleErrors = collectConsoleErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const [width, height, lower] of [[3840, 2160, 1300], [2560, 1440, 900], [1920, 1080, 700]]) {
+  // The lower height keeps the menu factor of the full one (cap 1.8 from 2.33 times the 960x600 base): the factor follows the window height since
+  // #2584, so any other height changes every size in window pixels and says nothing about the free area. 1920x1080 has no lower height at its factor.
+  for (const [width, height, lower] of [[3840, 2160, 1400], [2560, 1440, 1400], [1920, 1080, 0]]) {
     await page.setViewportSize({ width, height });
     await openMenu(page, consoleErrors);
     await page.click('#m-inv1');
@@ -197,6 +201,7 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
       // A short category (eyes) does not stretch its tiles over the row: the row keeps the shared column count.
       expect(size.columns, `${chip} at ${width}x${height} stretches`).toBeGreaterThan(1);
     }
+    if (!lower) continue;
     await page.setViewportSize({ width, height: lower });
     await page.click('[data-chip="color"]');
     const low = await tileSizes(page, `${width}x${lower}`);
@@ -241,7 +246,7 @@ for (const lang of ['de', 'es'] as const) {
       for (const part of ['lifeguardswimsuit', 'eastereggcostume']) {
         const name = LONG_NAMES[lang][`screens.item.${part}` as keyof typeof LONG_NAMES[typeof lang]] as string;
         const tile = page.locator(`#inv-grid .inv-main[data-part="${part}"]`);
-        const lines = await tile.locator('.cosmetic-name b').evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)));
+        const lines = await tile.locator('.cosmetic-name b').evaluate(b => Math.round(b.getBoundingClientRect().height / (parseFloat(getComputedStyle(b).lineHeight) * (Number.parseFloat(getComputedStyle(b.closest('#menu') ?? b).zoom) || 1))));   // the rect is in window pixels, the line height in menu lengths (#2584)
         expect(lines, `${lang} ${part} name lines at ${width}x${height}`).toBeLessThanOrEqual(2);
         // Soft hyphens may or may not reach the accessible name; the words must.
         const spoken = new RegExp(name.split('\u00ad').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\u00ad?'));

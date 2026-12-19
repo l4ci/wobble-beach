@@ -1,6 +1,6 @@
 /* Friends (#2326). The list shares the leaderboard rows (`playerRow`): one line with the small wobble, flag, name, level and one
    action (layout A). The whole row opens the profile: the name link stretches over the row, the action sits above it. */
-#menu:has(#m-friends:not([hidden])) .cardwrap{height:var(--app-height,100dvh)}
+#menu:has(#m-friends:not([hidden])) .cardwrap{height:var(--app-height,calc(100 * var(--dvh)))}
 #m-friends:not([hidden]){display:flex;flex-direction:column}
 #fr-tabs{margin:0 0 8px;flex-shrink:0}
 #fr-body{flex:1 0 auto}

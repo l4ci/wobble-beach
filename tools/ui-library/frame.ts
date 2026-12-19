@@ -43,9 +43,17 @@ async function mount(): Promise<void> {
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
-  // A device's bottom safe-area inset (#1556): the browser cannot fake env(), so the frame sets the token the rules read.
+  // A device's bottom safe-area inset (#1556): the browser cannot fake env(), so the frame sets the raw token the safe-area tokens (and the menu's divided copies, #2584) are built from.
   const insetBottom = cellState ? selected.viewports?.[cellState]?.insetBottom : undefined;
-  if (insetBottom) document.documentElement.style.setProperty('--safe-area-bottom', `${insetBottom}px`);
+  if (insetBottom) document.documentElement.style.setProperty('--safe-raw-bottom', `${insetBottom}px`);
+  // The menu grows with the window in the game (#2584, app/viewport.ts); the frame publishes the same factor for its own size.
+  const { uiScale } = await import('../../src/config/ui-scale');
+  const publishUiScale = () => {
+    // Isolated atoms sit in cells of their own size and keep it; screens and compositions grow like the game's menu.
+    const k = selected.presentation === 'atom' ? 1 : Math.round(uiScale(innerWidth, innerHeight) * 1000) / 1000;
+    document.body.style.setProperty('--ui-scale', String(k)); document.body.style.setProperty('--menu-height', innerHeight / k + 'px');
+  };
+  publishUiScale(); window.addEventListener('resize', publishUiScale);
   // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.
   await Promise.all([document.fonts.load('16px Fredoka'), document.fonts.load('32px "Luckiest Guy"')]);
   if (selected.group !== 'Canvas' && !whiteSheet) {

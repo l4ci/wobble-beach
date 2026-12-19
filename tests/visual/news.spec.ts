@@ -338,9 +338,11 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
       await expect(page.locator('#m-news-next')).toHaveText(next);
       for (const id of ['#m-news-prev', '#m-news-next']) {   // mockup SVG arrows: 14px, 2.8px round stroke, 6px gap
         const arrow = page.locator(`${id} svg.news-arrow`);
-        await expect(arrow).toHaveCSS('width', '14px');
-        await expect(arrow).toHaveCSS('stroke-width', '2.8px');
-        await expect(page.locator(id)).toHaveCSS('column-gap', '6px');
+        // Inside the zoomed menu (#2584) a computed length comes back as the layout rounding of length x zoom / zoom: within a hundredth of the CSS value.
+        const px = (loc: typeof arrow, prop: string) => loc.evaluate((el, p) => Number.parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
+        expect(await px(arrow, 'width')).toBeCloseTo(14, 1);
+        expect(await px(arrow, 'stroke-width')).toBeCloseTo(2.8, 1);
+        expect(await px(page.locator(id), 'column-gap')).toBeCloseTo(6, 1);
       }
     });
 

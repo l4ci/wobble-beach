@@ -44,11 +44,14 @@ for (const [selector, event] of [
     // Raw pointer input skips Playwright's wait for the moving tile to settle.
     const box = await frame.locator(selector).boundingBox();
     expect(box).not.toBeNull();
-    expect(await frame.locator(selector).evaluate(el => {
-      const box = el.getBoundingClientRect();
-      return el.contains(el.ownerDocument.elementFromPoint(box.x + box.width / 2, box.bottom - 16));
-    }), 'the press starts on the tile').toBe(true);
-    const point = { x: box!.x + box!.width / 2, y: box!.y + box!.height - 16 };
+    // The press goes 16px above the tile's bottom edge. On a scaled menu the lowest tile enters from below the window (its first frame lies
+    // 60px lower at 1280x800), so the point stays inside the window: the tile is still the thing under it (#2584).
+    const press = await frame.locator(selector).evaluate(el => {
+      const box = el.getBoundingClientRect(), y = Math.min(box.bottom - 16, innerHeight - 40);
+      return { y, hit: el.contains(el.ownerDocument.elementFromPoint(box.x + box.width / 2, y)), top: box.y };
+    });
+    expect(press.hit, 'the press starts on the tile').toBe(true);
+    const point = { x: box!.x + box!.width / 2, y: box!.y + press.y - press.top };
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
     await frame.locator('#m-sub').evaluate(root => { for (const a of root.getAnimations({ subtree: true })) a.finish(); });

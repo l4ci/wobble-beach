@@ -58,11 +58,12 @@
 .quest-footer .quest-reset-urgent{color:#b3261e;font-weight:600}
 
 .quest-footer .quest-reset{font-size:13px;font-variant-numeric:tabular-nums}
+/* The menu zoom (#2584) already scales this screen, so --qu is written in the zoomed menu's own lengths: it renders as before (a later slice drops --qu for the factor). */
 /* Desktop (#1575): from 1280px the quest screen grows with the viewport. --qu is one pixel of the size above: 1.3px at 1280px, growing linearly to 1.6px at 1920px, then fixed.
    Card width, the quest lines and their controls (help and claim via --ctl-h/--ctl-font) and the footer are multiples of it; 701-1279px and phones keep the sizes above.
    The tabs and the retry button keep the shared control size, so they still match the achievement popup. */
 @media(min-width:1280px){
-#menu:has(#m-quests-screen:not([hidden])) .cardwrap{--qu:clamp(1.3px,calc(.7px + .046875vw),1.6px);width:min(calc(640 * var(--qu)),100%)}
+#menu:has(#m-quests-screen:not([hidden])) .cardwrap{--qu:clamp(calc(1.3px / var(--ui-scale,1)),calc(.7px / var(--ui-scale,1) + .046875 * var(--vw,1vw)),calc(1.6px / var(--ui-scale,1)));width:min(calc(640 * var(--qu)),100%)}
 #m-quests-screen .quest-list{--ctl-font:calc(15 * var(--qu));--ctl-h:calc(32 * var(--qu))}
 #m-quests-screen .quest-main{height:auto;min-height:calc(36 * var(--qu));gap:calc(8 * var(--qu))}
 #m-quests-screen .quest-ico{width:calc(24 * var(--qu));height:calc(24 * var(--qu))}

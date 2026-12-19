@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { menuScale } from './scale';
 
 // #2317: the legal links keep one place on every onboarding view, the dice button sits on the name input's line and the
 // profile rows have room between them without making the card scroll where it fits today.
@@ -39,13 +40,14 @@ for (const size of [DESKTOP, PHONE]) {
 
   test(`the dice button stays on the name input's line at rest and pressed at ${size.width}x${size.height} (#2317)`, async ({ page }) => {
     await open(page, size, 'default');
-    const read = () => page.locator('#ob-profile').evaluate(() => {
+    const k = await menuScale(page);
+    const read = () => page.locator('#ob-profile').evaluate((_, k) => {
       const input = document.getElementById('ob-name')!.getBoundingClientRect(), dice = document.getElementById('ob-rnd')!;
       // Offsets of the one shadow (x, y, blur, spread) without its colour, which Chromium writes first and WebKit last.
       const box = dice.getBoundingClientRect(), ledge = getComputedStyle(dice).boxShadow.replace(/rgba?\([^)]*\)/, '').trim().split(/\s+/).map(parseFloat)[1] ?? 0;
-      // The painted button is its box plus the ledge its shadow draws below it.
-      return { inputTop: input.top, inputBottom: input.bottom, top: box.top, paintedBottom: box.bottom + ledge };
-    });
+      // The painted button is its box plus the ledge its shadow draws below it; the ledge is in the menu's own lengths, the boxes in window pixels (#2584).
+      return { inputTop: input.top, inputBottom: input.bottom, top: box.top, paintedBottom: box.bottom + ledge * k };
+    }, k);
     const rest = await read();
     console.log(`DICE-REST ${size.width}x${size.height} ${JSON.stringify(rest)}`);
     expect(rest.top, 'at rest the dice starts on the input top').toBeCloseTo(rest.inputTop, 0);
@@ -53,7 +55,7 @@ for (const size of [DESKTOP, PHONE]) {
     await page.locator('#ob-rnd').evaluate(dice => dice.classList.add('pressed'));
     const pressed = await read();
     console.log(`DICE-PRESSED ${size.width}x${size.height} ${JSON.stringify(pressed)}`);
-    expect(pressed.top - rest.top, 'pressed moves like every button').toBeCloseTo(3, 0);
+    expect(pressed.top - rest.top, 'pressed moves like every button').toBeCloseTo(3 * k, 0);
     expect(pressed.paintedBottom, 'pressed stays above the input bottom').toBeLessThanOrEqual(pressed.inputBottom + 0.5);
   });
 }

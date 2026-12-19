@@ -1,8 +1,8 @@
-  .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
+  .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,calc(92 * var(--vw)));display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
   .olcard .row[hidden]{display:none}
   #ol-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .olcard>.label{align-self:flex-start}
-  #ol-code{font:inherit;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(34px,8vw,52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
+  #ol-code{font:inherit;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(34px,calc(8 * var(--vw)),52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Lobby (#1204 T9): the shared menu board contains two small cards on sand. */
   #m-online .olcols{display:grid;gap:var(--space-4);align-items:start}
@@ -43,11 +43,11 @@
   #os-spinner .ws-msg{order:1}
   .os-spin .ws-ball{width:56px;height:56px}
   .os-spin .ws-msg{min-height:1.3em;max-width:none;font-size:14px;color:var(--text-hint);text-shadow:none}
-  .ostitle{font:400 clamp(20px,4.4vw,26px)/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;overflow-wrap:anywhere}
+  .ostitle{font:400 clamp(20px,calc(4.4 * var(--vw)),26px)/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;overflow-wrap:anywhere}
   .osdetail,.osrating{font-weight:600;font-size:14.5px;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .osdetail:empty{display:none}
   .osrating{font-weight:700;color:var(--ink)}
-  .oscode{padding:4px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink);font:400 clamp(34px,8vw,42px)/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.18em;user-select:all}
+  .oscode{padding:4px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink);font:400 clamp(34px,calc(8 * var(--vw)),42px)/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.18em;user-select:all}
   .osplayers{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:6px 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
   .osplayers small{font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--o)}
   .oslink{font-weight:600;font-size:14.5px;color:var(--text-hint)}
@@ -67,19 +67,19 @@
   /* The search indicator (#1719): one small pill in front of every screen, below the shared toolbar (z 22), above #menu (z 20).
      Menus: centred under the top control row, clear of the corner controls on both sides. A match (#menu hidden): the top-left
      corner beside the score, or centred under the score where the corner is too narrow (data-dock, online-quick-bar.ts). */
-  #online-quick-bar{position:fixed;z-index:21;top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 12px);left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:fit-content;margin-inline:auto;display:flex;align-items:center;gap:4px;box-sizing:border-box;max-width:calc(100% - 2 * (12px + var(--ctl-h) + 8px) - env(safe-area-inset-left) - env(safe-area-inset-right));padding:0 0 0 10px;border:3px solid var(--ink);border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 3px 0 var(--ink);font:700 14px/1 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);pointer-events:auto}
+  #online-quick-bar{position:fixed;z-index:21;top:calc(max(12px,var(--safe-area-top)) + var(--ctl-h) + 12px);left:var(--safe-area-left);right:var(--safe-area-right);width:fit-content;margin-inline:auto;display:flex;align-items:center;gap:4px;box-sizing:border-box;max-width:calc(100% - 2 * (12px + var(--ctl-h) + 8px) - var(--safe-area-left) - var(--safe-area-right));padding:0 0 0 10px;border:3px solid var(--ink);border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 3px 0 var(--ink);font:700 14px/1 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);pointer-events:auto}
   #online-quick-bar[hidden]{display:none}
   /* --oq-end: the first free line under the pill (its bottom plus the 8px gap; the pill is the control height plus 3px borders).
      Menu slot: under the top control row. Match, docked below: under the score. Docked in the corner it is unset: the pill ends
      above the toast stack (68px) and beside the centred boards, so nothing has to move. */
-  body:has(#online-quick-bar:not([hidden])){--oq-end:calc(max(12px,env(safe-area-inset-top)) + 2 * var(--ctl-h) + 26px)}
+  body:has(#online-quick-bar:not([hidden])){--oq-end:calc(max(12px,var(--safe-area-top)) + 2 * var(--ctl-h) + 26px)}
   body:has(#menu.hidden):has(#online-quick-bar[data-dock="below"]:not([hidden])){--oq-end:calc(var(--oq-score-bottom) + var(--ctl-h) + 22px)}
   body:has(#menu.hidden):has(#online-quick-bar[data-dock="corner"]:not([hidden])){--oq-end:initial}
   /* Toasts stack downwards from there (toast.css, app-controls.css), and a panel's title ribbon (18px above the panel's edge) starts there. */
   body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc(var(--oq-end,0px) + 18px)}
-  body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + env(safe-area-inset-top)),calc(var(--oq-end,0px) + 18px))}
-  body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,env(safe-area-inset-left)))}
-  body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + var(--safe-area-top)),calc(var(--oq-end,0px) + 18px))}
+  body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,var(--safe-area-top));left:max(12px,var(--safe-area-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,var(--safe-area-left)))}
+  body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - var(--safe-area-left) - var(--safe-area-right))}
   #online-quick-bar .oq-dot{flex:none;width:8px;height:8px;margin-right:2px;border-radius:50%;background:var(--o);animation:oq-pulse 1.2s ease-in-out infinite}
   #online-quick-bar:has(#oq-play:not([hidden])) .oq-dot{background:var(--ok-fill);animation:none}
   @keyframes oq-pulse{50%{opacity:.25}}
@@ -137,7 +137,7 @@
   /* With a menu card open (the player's own pause card, its settings, statistics): no second board and no second dim. The note
      keeps today's bottom corner, below the pause title and list on every layout; the settings editor variant below keeps its
      own top banner. The board's boxes give way (display:contents), so its lines and button sit in the note as before. */
-  body:has(#menu:not(.hidden)) #online-pause{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:21;pointer-events:none;background:rgba(255,255,255,.92);border:2px solid var(--ink);border-radius:10px;padding:5px 10px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(13px,2.4vw,16px);line-height:1.25;color:var(--ink);text-align:left;box-sizing:border-box;max-width:min(44vw,340px);inset:auto;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:block;overflow:visible;animation:none}
+  body:has(#menu:not(.hidden)) #online-pause{position:fixed;right:max(12px,var(--safe-area-right));bottom:max(12px,var(--safe-area-bottom));z-index:21;pointer-events:none;background:rgba(255,255,255,.92);border:2px solid var(--ink);border-radius:10px;padding:5px 10px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(13px,calc(2.4 * var(--vw)),16px);line-height:1.25;color:var(--ink);text-align:left;box-sizing:border-box;max-width:min(calc(44 * var(--vw)),340px);inset:auto;right:max(12px,var(--safe-area-right));bottom:max(12px,var(--safe-area-bottom));display:block;overflow:visible;animation:none}
   body:has(#menu:not(.hidden)) #online-pause > .board,body:has(#menu:not(.hidden)) #online-pause .board-body,body:has(#menu:not(.hidden)) #online-pause .board-foot{display:contents}
   body:has(#menu:not(.hidden)) #online-pause .ptitle{display:none}
   body:has(#menu:not(.hidden)) #online-pause :is(#op-note,#op-afk){margin:0;padding:0;border:0;border-radius:0;background:none;font:inherit;text-align:inherit}
@@ -150,7 +150,7 @@
   #oe-newroom[hidden]{display:none}
 
   /* The live pause budget stays above the editor and never covers its controls. */
-  body.settings-online-pause:has(#menu:not(.hidden)) #online-pause{left:50%;right:auto;bottom:auto;transform:translateX(-50%);text-align:center;top:max(68px,calc(env(safe-area-inset-top) + 68px));font-size:14px;line-height:1.35;max-width:min(680px,calc(100% - 48px));box-sizing:border-box}
-  body.settings-online-pause #menu:has(.cv:not([hidden])){padding-top:calc(var(--settings-pause-height,72px) + max(80px,calc(env(safe-area-inset-top) + 80px)));box-sizing:border-box}
-  body.settings-online-pause .cardwrap{max-height:calc(var(--app-height,100dvh) - var(--settings-pause-height,72px) - max(104px,calc(env(safe-area-inset-top) + 104px)))}
+  body.settings-online-pause:has(#menu:not(.hidden)) #online-pause{left:50%;right:auto;bottom:auto;transform:translateX(-50%);text-align:center;top:max(68px,calc(var(--safe-area-top) + 68px));font-size:14px;line-height:1.35;max-width:min(680px,calc(100% - 48px));box-sizing:border-box}
+  body.settings-online-pause #menu:has(.cv:not([hidden])){padding-top:calc(var(--settings-pause-height,72px) + max(80px,calc(var(--safe-area-top) + 80px)));box-sizing:border-box}
+  body.settings-online-pause .cardwrap{max-height:calc(var(--app-height,calc(100 * var(--dvh))) - var(--settings-pause-height,72px) - max(104px,calc(var(--safe-area-top) + 104px)))}
 

@@ -1,5 +1,5 @@
-  .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
-  .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
+  .screentitle{position:absolute;left:calc(5 * var(--vw));top:calc(9 * var(--vh));transform:rotate(-4deg);font-size:clamp(30px,calc(6 * var(--vw)),68px);pointer-events:none}
+  .mode-heading{position:absolute;left:calc(5 * var(--vw));right:calc(5 * var(--vw));top:max(calc(9 * var(--vh)),116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
   /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Online, Solo and Two on one device, one column at most 640 px wide.
      Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3). */
@@ -15,7 +15,7 @@
   /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
   #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Return: shorter and without offset */
-  @keyframes cardIn{from{transform:translateY(60px) rotate(2deg);opacity:0}}
+  @keyframes cardIn{from{transform:translateY(calc(60px / var(--ui-scale,1))) rotate(2deg);opacity:0}}
   @media (hover:hover){:is(.modebtn,.mode-career):hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .modebtn.locked{filter:grayscale(.8) opacity(.6)}
   :is(.modebtn,.mode-career):active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
@@ -56,14 +56,14 @@
      Keep the existing viewport anchors, with clearance for the corner controls. */
   #m-sub:not([hidden]){
     position:absolute;inset:0;display:grid;grid-template-rows:max-content minmax(0,1fr);
-    gap:16px;box-sizing:border-box;padding-top:max(9vh,calc(116px + env(safe-area-inset-top)));padding-bottom:calc(4vh + env(safe-area-inset-bottom));
-    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
+    gap:16px;box-sizing:border-box;padding-top:max(calc(9 * var(--vh)),calc(116px + var(--safe-area-top)));padding-bottom:calc(calc(4 * var(--vh)) + var(--safe-area-bottom));
+    padding-left:var(--safe-area-left);padding-right:var(--safe-area-right);
   }
-  #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
+  #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 calc(5 * var(--vw))}
   /* Back (#2309): the cards' close X at the top-right corner, as on the cards (maintainer's look); the gear moves left of it (app-controls.css). */
-  #m-sub > .pclose{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+  #m-sub > .pclose{top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right))}
   @media (max-width:700px){
-    #m-sub:not([hidden]){padding-top:max(9vh,calc(94px + env(safe-area-inset-top)))}
+    #m-sub:not([hidden]){padding-top:max(calc(9 * var(--vh)),calc(94px + var(--safe-area-top)))}
   }
 
   /* Event banner (#1439): one 48 px button with the event name and the countdown on one line, the badge on its top edge.
@@ -114,12 +114,12 @@
 
   /* Short landscape (844x390): the heading shrinks to its title so the banner and one row of tiles fit without scrolling. */
   @media (max-height:520px){
-    #m-sub:not([hidden]){padding-top:max(8vh,calc(84px + env(safe-area-inset-top)))}
+    #m-sub:not([hidden]){padding-top:max(calc(8 * var(--vh)),calc(84px + var(--safe-area-top)))}
     #m-sub .mode-heading .screentitle{font-size:28px}   /* the mockup's 26 px; the saved height keeps a clear gap between the rows */
     :is(.modebtn,.mode-career){height:68px}
     .modebtn .mode-art{font-size:26px}
     /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
-    .event-pop{padding-top:calc(52px + env(safe-area-inset-top))}
+    .event-pop{padding-top:calc(52px + var(--safe-area-top))}
     .event-board{width:min(660px,100%);padding-top:26px}
     .event-body h3{margin-bottom:4px;font-size:20px}
     .event-body p{margin-bottom:4px}

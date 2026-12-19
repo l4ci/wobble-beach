@@ -1,4 +1,5 @@
 import { NET_TOP } from '../../config/constants';
+import { menuZoom } from '../../ui/zoom';
 import { netTop } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { createMenuSceneLayout } from '../menu-scene-layout';
@@ -88,7 +89,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     if (!h.menu.menu.menuOpen()) return;
     const open = router.visible();
     if (open === 'm-inventory') wardrobe.reorient(); else if (screenCamera.isHome(open, match.phase)) homeCamera.reorient();
-  });
+  }, () => { const menu = document.getElementById('menu'); return menu ? menuZoom(menu) : 1; });
   const { reducedMotion } = h.match;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const screenCamera = createScreenCamera(S.camera, homeCamera);

@@ -1,4 +1,5 @@
 import { readSafeAreaInsets } from '../dom';
+import { menuZoom } from '../zoom';
 import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
 import { dismissStack } from '../dismiss-stack';
@@ -132,12 +133,12 @@ function placeFloating(panel: HTMLElement): boolean {
   s.position = s.left = s.width = s.maxHeight = ''; s.top = 'auto'; s.bottom = '0';
   const row = panel.offsetParent as HTMLElement | null;
   if (!row) { s.top = s.bottom = ''; return false; }
-  const box = panel.getBoundingClientRect(), r = row.getBoundingClientRect();
-  const rowTop = r.top + row.clientTop, rowBottom = rowTop + row.clientHeight;
+  const box = panel.getBoundingClientRect(), r = row.getBoundingClientRect(), z = menuZoom(panel), gap = TIP_GAP * z;   // rects are in window pixels, style lengths are multiplied by the menu zoom (#2584)
+  const rowTop = r.top + row.clientTop * z, rowBottom = rowTop + row.clientHeight * z;
   const clip = clipAncestor(row)?.getBoundingClientRect();
   const safe = readSafeAreaInsets(), viewportBottom = window.innerHeight - safe.bottom;
   const floor = Math.min(viewportBottom, clip?.bottom ?? Infinity), ceiling = Math.max(safe.top, clip?.top ?? 0);
-  const below = rowBottom + TIP_GAP, above = rowTop - TIP_GAP - box.height;
+  const below = rowBottom + gap, above = rowTop - gap - box.height;
   const fits = (top: number, lo: number, hi: number) => top >= lo && top + box.height <= hi;
   const up = !fits(below, ceiling, floor) && (fits(above, ceiling, floor)
     || (!fits(below, safe.top, viewportBottom) && (fits(above, safe.top, viewportBottom) || rowTop - safe.top > viewportBottom - rowBottom)));
@@ -145,12 +146,12 @@ function placeFloating(panel: HTMLElement): boolean {
   // A scrolling panel (the rarity filter) that fits on neither side takes the room on its side and scrolls inside it (#2607).
   let height = box.height;
   if (getComputedStyle(panel).overflowY !== 'visible') {
-    const room = Math.max(96, up ? rowTop - TIP_GAP - safe.top - 8 : viewportBottom - below - 8);
-    if (height > room) { height = room; s.maxHeight = `${room}px`; }
+    const room = Math.max(96, up ? rowTop - gap - safe.top - 8 : viewportBottom - below - 8);
+    if (height > room) { height = room; s.maxHeight = `${room / z}px`; }
   }
-  s.position = 'fixed'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px'; s.width = `${box.width}px`;
+  s.position = 'fixed'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px'; s.width = `${box.width / z}px`;
   const origin = panel.getBoundingClientRect();   // the fixed frame is not always the viewport (a transformed ancestor)
-  s.left = `${box.left - origin.left}px`; s.top = `${(up ? rowTop - TIP_GAP - height : below) - origin.top}px`;
+  s.left = `${(box.left - origin.left) / z}px`; s.top = `${((up ? rowTop - gap - height : below) - origin.top) / z}px`;
   return rowBottom > ceiling && rowTop < floor;
 }
 
@@ -194,8 +195,8 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
     chip.removeAttribute('aria-description'); chip.setAttribute('aria-describedby', panel.id);
   };
   const place = () => {
-    const gap = 10, margin = 8, safe = readSafeAreaInsets();
-    const maxW = Math.min(280, window.innerWidth - safe.left - safe.right - 2 * margin);
+    const gap = 10, margin = 8, safe = readSafeAreaInsets(), z = menuZoom(panel);
+    const maxW = Math.min(280, (window.innerWidth - safe.left - safe.right - 2 * margin) / z);
     panel.style.maxWidth = `${maxW}px`;
     panel.style.left = `${chip.offsetLeft}px`; panel.style.top = 'auto';
     const host = chip.offsetParent as HTMLElement;
@@ -209,9 +210,9 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
     let dx = 0;
     if (r.right > window.innerWidth - safe.right - margin) dx = window.innerWidth - safe.right - margin - r.right;
     if (r.left + dx < safe.left + margin) dx = safe.left + margin - r.left;
-    panel.style.left = `${chip.offsetLeft + dx}px`;
+    panel.style.left = `${chip.offsetLeft + dx / z}px`;
     const c = chip.getBoundingClientRect();
-    panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width - 14, c.left + c.width / 2 - (r.left + dx)))}px`);
+    panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width / z - 14, (c.left + c.width / 2 - (r.left + dx)) / z))}px`);
   };
   const close = bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
   return { refresh, close: () => { close(); } };

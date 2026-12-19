@@ -1,4 +1,5 @@
 import { openCase } from './open-case';
+import { menuScale } from './scale';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
@@ -246,7 +247,8 @@ for (const viewport of ['390x844', '1280x800']) {
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await settleFrame(frame);
     const height = await frame.locator('#weekly-event-toggle').evaluate(el => el.getBoundingClientRect().height);
-    expect(Math.abs(height - 48), `banner height ${height}`).toBeLessThanOrEqual(1);
+    const k = await menuScale(frame);   // the menu factor (#2584)
+    expect(Math.abs(height - 48 * k), `banner height ${height}`).toBeLessThanOrEqual(1);
     await frame.locator('#weekly-event-toggle').click();
     await expect(frame.locator('#weekly-event-details')).toBeVisible();
   });
@@ -288,7 +290,8 @@ test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, bann
   const desk = await layout('1280x800');
   const column = [desk.banner, desk.online, desk.solo, desk.local];
   for (let i = 1; i < column.length; i++) expect(column[i].top, 'one column').toBeGreaterThanOrEqual(column[i - 1].bottom);
-  for (const b of column) { expect(b.width).toBeLessThanOrEqual(640); expect(Math.abs(b.left - desk.solo.left)).toBeLessThanOrEqual(1); }
+  const k = await menuScale(preview(page));   // the menu factor (#2584) of the 1280x800 frame
+  for (const b of column) { expect(b.width).toBeLessThanOrEqual(640 * k); expect(Math.abs(b.left - desk.solo.left)).toBeLessThanOrEqual(1); }
 });
 
 // #1439: no wrapped button or heading, and the banner keeps the longest event name and its countdown on one line, in every language.
@@ -628,12 +631,14 @@ test('news: overlay shows the entry, the oldest post has Older disabled and the 
   // The Older/Newer arrows are the mockup SVGs: 14px, 2.8px round stroke, 6px gap to the label.
   for (const id of ['m-news-prev', 'm-news-next']) {
     const arrow = frame.locator(`#${id} svg.news-arrow`);
-    await expect(arrow).toHaveCSS('width', '14px');
-    await expect(arrow).toHaveCSS('height', '14px');
-    await expect(arrow).toHaveCSS('stroke-width', '2.8px');
+    // Inside the zoomed menu (#2584) a computed length is the layout rounding of length x zoom / zoom: within a hundredth of the CSS value.
+    const px = (loc: typeof arrow, prop: string) => loc.evaluate((el, p) => Number.parseFloat(getComputedStyle(el).getPropertyValue(p)), prop);
+    expect(await px(arrow, 'width')).toBeCloseTo(14, 1);
+    expect(await px(arrow, 'height')).toBeCloseTo(14, 1);
+    expect(await px(arrow, 'stroke-width')).toBeCloseTo(2.8, 1);
     await expect(arrow).toHaveCSS('stroke-linecap', 'round');
     await expect(arrow).toHaveCSS('stroke-linejoin', 'round');
-    await expect(frame.locator(`#${id}`)).toHaveCSS('column-gap', '6px');
+    expect(await px(frame.locator(`#${id}`), 'column-gap')).toBeCloseTo(6, 1);
   }
 });
 

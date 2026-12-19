@@ -68,6 +68,7 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 let showHomeRewards: (tiers: AchievementRewardTiers | null) => void;
+const LARGE_HOME_SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
 const homeCases: LibraryCase[] = [
   // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
@@ -148,6 +149,12 @@ const homeCases: LibraryCase[] = [
       // #2588: without the account service there is no leaderboard to open, so the rail ends with Replays.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
+  // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` as the game.
+  {
+    ...home('home-large', 'Home · large windows', 'The home with the logo, its tagline and the version line on windows of 1280x800, 1920x1080, 2560x1440 and 3840x2160. The menu grows with the window by the factor of src/config/ui-scale.ts, capped at 2.2; the logo block keeps its proportions.',
+      { profile: true }, LARGE_HOME_SIZES.map(([state]) => ({ state, selector: '#m-brand .menu-brand > #m-version.menu-version:not(:empty) + .logo[role="img"]' })), false, true),
+    viewports: Object.fromEntries(LARGE_HOME_SIZES.map(([state, width, height]) => [state, { width, height }])),
+  },
   home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the wardrobe showcase), version above the logo, wardrobe entry unlocked, no shop entry. Quick play shows Gegen Bot and Online beside the event chip (#1126). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). The duo-home-landscape state is the measured home-screen viewport: 867×669 CSS px, bottom safe area 34px, other insets 0 (#1611 device finding, 2026-11-27). Select either viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP. 640×360 and 844×390 use the short-screen brand (#1739).', { profile: true },
      [
       { state: 'duo-browser-landscape', selector: '#m-step1 .home-nav', also: '#m-playbig' },
