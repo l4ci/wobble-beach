@@ -76,11 +76,21 @@ describe('tap versus drag boundaries', () => {
   });
 
   it('co-op stick taps use the separate strict 180 ms threshold', () => {
-    const side = { moved: false, downT: 100 };
-    expect(stickTapJump(side, true, 279.9)).toBe(true);
-    expect(stickTapJump(side, true, 280)).toBe(false);
-    expect(stickTapJump(side, false, 110)).toBe(false);
-    expect(stickTapJump({ ...side, moved: true }, true, 110)).toBe(false);
+    const side = { moved: false, downT: 100 }, up = { type: 'pointerup' };
+    expect(stickTapJump(side, up, true, 279.9)).toBe(true);
+    expect(stickTapJump(side, up, true, 280)).toBe(false);
+    expect(stickTapJump(side, up, false, 110)).toBe(false);
+    expect(stickTapJump({ ...side, moved: true }, up, true, 110)).toBe(false);
+  });
+
+  it('a cancelled co-op stick contact never counts as a tap (#2650)', () => {
+    const side = { moved: false, downT: 100 }, cancel = { type: 'pointercancel' };
+    expect(stickTapJump(side, cancel, true, 200)).toBe(false);
+    expect(stickTapJump(side, cancel, true, 279.9)).toBe(false);
+    expect(stickTapJump(side, cancel, true, 280)).toBe(false);
+    expect(stickTapJump({ ...side, moved: true }, cancel, true, 200)).toBe(false);
+    expect(stickTapJump(side, cancel, false, 200)).toBe(false);
+    expect(stickTapJump(side, { type: 'pointerup' }, true, 200)).toBe(true);
   });
 });
 

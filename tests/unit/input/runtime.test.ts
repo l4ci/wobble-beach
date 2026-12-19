@@ -290,6 +290,92 @@ describe('input runtime', () => {
     expect(t.api.sample()).toMatchObject([{ axis: 0 }, { axis: 0 }]);
   });
 
+  describe('cancelled two-player stick contact (#2650)', () => {
+    const halves = [{ name: 'left', si: 0, x: 200 }, { name: 'right', si: 1, x: 600 }];
+    const idle = { axis: 0, jump: false, jumpPressed: false };
+    function twoPlayer() {
+      const t = setup(['touch'], undefined, { two: true });
+      const made = vi.spyOn(document, 'createElement');
+      // Each jump effect is one element created by the stick adapter.
+      return { ...t, effects: () => made.mock.calls.length };
+    }
+
+    it.each(halves)('$name half: a cancel at 100 ms releases the stick without a jump or effect; a release still taps', ({ si, x }) => {
+      const t = twoPlayer();
+      t.pointer('pointerdown', 1, x, 550);
+      vi.advanceTimersByTime(100);
+      t.pointer('pointercancel', 1, x, 550);
+      expect(t.api.sample()).toEqual([expect.objectContaining(idle), expect.objectContaining(idle)]);
+      expect(t.effects()).toBe(0);
+      t.pointer('pointerdown', 2, x, 550);
+      vi.advanceTimersByTime(100);
+      t.pointer('pointerup', 2, x, 550);
+      const tapped = t.api.sample();
+      expect(tapped[si]).toMatchObject({ axis: 0, jump: false, jumpPressed: true });
+      expect(tapped[1 - si]).toMatchObject(idle);
+      expect(t.effects()).toBe(1);
+      expect(t.api.sample()[si]).toMatchObject(idle);
+    });
+
+    it.each(halves)('$name half: a cancelled drag releases the stick without a jump', ({ si, x }) => {
+      const t = twoPlayer();
+      t.pointer('pointerdown', 1, x, 550);
+      t.pointer('pointermove', 1, x + 51, 550);
+      expect(t.api.sample()[si]).toMatchObject({ axis: 1 });
+      vi.advanceTimersByTime(100);
+      t.pointer('pointercancel', 1, x + 51, 550);
+      expect(t.api.sample()).toEqual([expect.objectContaining(idle), expect.objectContaining(idle)]);
+      expect(t.effects()).toBe(0);
+    });
+
+    it.each(halves)('$name half: the 180 ms boundary holds for a release, a cancel never jumps', ({ si, x }) => {
+      const t = twoPlayer();
+      const contact = (ms: number, end: string) => {
+        t.pointer('pointerdown', 1, x, 550);
+        vi.advanceTimersByTime(ms);
+        t.pointer(end, 1, x, 550);
+        return t.api.sample()[si].jumpPressed;
+      };
+      expect(contact(179, 'pointerup')).toBe(true);
+      expect(contact(180, 'pointerup')).toBe(false);
+      expect(contact(179, 'pointercancel')).toBe(false);
+      expect(contact(180, 'pointercancel')).toBe(false);
+      expect(t.effects()).toBe(1);
+    });
+
+    it.each(halves)('$name half: a second finger keeps its held jump through the cancel', ({ si, x }) => {
+      const t = twoPlayer();
+      t.pointer('pointerdown', 1, x, 550);
+      t.pointer('pointerdown', 2, x + 40, 500);
+      expect(t.api.sample()[si]).toMatchObject({ jump: true, jumpPressed: true });
+      expect(t.effects()).toBe(1);
+      vi.advanceTimersByTime(100);
+      t.pointer('pointercancel', 1, x, 550);
+      const held = t.api.sample();
+      expect(held[si]).toMatchObject({ axis: 0, jump: true, jumpPressed: false });
+      expect(held[1 - si]).toMatchObject(idle);
+      expect(t.effects()).toBe(1);
+      t.pointer('pointerup', 2, x + 40, 500);
+      expect(t.api.sample()[si]).toMatchObject(idle);
+    });
+
+    it.each(halves)('$name half: the other player keeps stick and jump through the cancel', ({ si, x }) => {
+      const t = twoPlayer();
+      const other = 1 - si, ox = 800 - x;
+      t.pointer('pointerdown', 1, ox, 550);
+      t.pointer('pointermove', 1, ox + 51, 550);
+      t.pointer('pointerdown', 2, ox + 20, 500);
+      expect(t.api.sample()[other]).toMatchObject({ axis: 1, jump: true, jumpPressed: true });
+      t.pointer('pointerdown', 3, x, 550);
+      vi.advanceTimersByTime(100);
+      t.pointer('pointercancel', 3, x, 550);
+      const after = t.api.sample();
+      expect(after[si]).toMatchObject(idle);
+      expect(after[other]).toMatchObject({ axis: 1, jump: true, jumpPressed: false });
+      expect(t.effects()).toBe(1);
+    });
+  });
+
   it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {
     const t = setup(); t.pad(0);
     t.keyDown('KeyA'); t.keyDown('ArrowLeft'); t.keyDown('KeyW'); t.keyDown('Space'); t.keyDown('ArrowUp');
