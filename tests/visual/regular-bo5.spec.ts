@@ -17,7 +17,8 @@ async function fits(locator: Locator): Promise<void> {
     // The content must stay inside the padding box. Not `scrollWidth`: on touch screens a chip's invisible hit-area extender
     // (#2014) overflows the chip and counts there.
     const range = document.createRange(); range.selectNodeContents(el);
-    const text = range.getBoundingClientRect(), inner = { left: r.left + el.clientLeft, right: r.left + el.clientLeft + el.clientWidth };
+    const z = Number.parseFloat(getComputedStyle(el.closest('#menu') ?? el).zoom) || 1;   // client sizes are the menu's lengths, rects window pixels (#2584)
+    const text = range.getBoundingClientRect(), inner = { left: r.left + el.clientLeft * z, right: r.left + (el.clientLeft + el.clientWidth) * z };
     return { left: r.left, right: r.right, viewport: innerWidth, textFits: text.left >= inner.left - 0.5 && text.right <= inner.right + 0.5 };
   });
   expect(metrics.left).toBeGreaterThanOrEqual(0);

@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles } from './seed-save';
+import { menuFactor } from './menu-scale';
 
 // Both input paths exercise the last locked ball, which can cost more than playerGold holds.
 const ballShopPreset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
@@ -22,9 +23,11 @@ for (const locale of ['de-DE', 'en-US']) {
         // #1122: the back action is the shared close X on the panel's top right corner, a 32px target.
         await expect(back).toBeInViewport({ ratio: 1 });
         const x = (await back.boundingBox())!, panel = (await page.locator('#cardwrap').boundingBox())!;
-        expect(Math.round(x.width)).toBe(32);
-        expect(x.x + x.width).toBeGreaterThan(panel.x + panel.width - 24);
-        expect(x.y).toBeLessThan(panel.y + 16);
+        // The menu factor times 32 (rounded to whole window pixels: 38 at 1280x800, 37 at 1024x768), 24 and 16.
+        const k = await menuFactor(page);
+        expect(Math.round(x.width)).toBe(Math.round(32 * k));
+        expect(x.x + x.width).toBeGreaterThan(panel.x + panel.width - 24 * k);
+        expect(x.y).toBeLessThan(panel.y + 16 * k);
         await page.locator('[data-chip="ball"]').click();
         const tile = page.locator('.inv-tile.locked .inv-main').last(); // unowned seasonal items are not listed (#1236)
         const part = await tile.getAttribute('data-part');

@@ -37,9 +37,12 @@ test.describe('interaction polish', () => {
       // Rasterized bounds cover every intersected CSS pixel; compare the pixel-sampled hit count in the same space.
       // The existing 1px rounding allowance still applies. Since #2014 a coarse pointer extends the hit area with an invisible
       // pseudo-element, up to 44 px (tests/ui-library/touch-hit-areas.spec.ts checks reach and overlap); it never shrinks.
+      const k = await menuScale(frame);
       for (const [hit, painted] of [[measured.hitWidth, measured.paintedWidth], [measured.hitHeight, measured.paintedHeight]]) {
         expect(hit).toBeGreaterThanOrEqual(painted - 1);
-        expect(hit).toBeLessThanOrEqual(Math.max(painted, 44) + 1);
+        // Above factor 1 the extender (its --hit-b border is 3 menu px) overshoots the border the browser snapped to whole window pixels:
+        // measured 125 hits for 123 painted at 1280x800, 0.6 px a side, so one more pixel than the existing allowance.
+        expect(hit).toBeLessThanOrEqual(Math.max(painted, 44 * k) + (k === 1 ? 1 : 2));
       }
       const before = await frame.locator(selector).count();
       const box = (await control.boundingBox())!;
