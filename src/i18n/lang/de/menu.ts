@@ -228,6 +228,7 @@ export const deMenu = {
   "menu.setup.notUsed": "Entfällt",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Kein Preis mit Golden Point oder Zeitlimit.",
+  "menu.tsetup.awardWins": "Der Turnierpreis braucht {n} Siege. Ein Freilos zählt nicht.",
   "menu.setup.speedup": "Rallye-Tempo",
   "menu.setup.jump": "Sprungkraft",
   "menu.setup.jump.normal": "Normal",

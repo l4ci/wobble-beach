@@ -77,15 +77,18 @@ it('a quest toast shows the icon of that quest (#1715)', () => {
     .toEqual(['quest:wins', 'quest:points']);
 });
 
-it('a tap on a finished-quest toast claims its gold; the paid toast only closes (#2162 AC-3)', () => {
+it('the action of a finished-quest toast claims its gold; the paid toast only closes (#2162 AC-3, #2646)', () => {
   const f = fixture();
   vi.mocked(toast).mockClear();
   f.emit({ kind: 'ready', profileId: 'p1', gold: 15, instanceIds: ['d-1', 'w-2'], typeIds: ['D09', 'W01'] });
   f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-3'], typeIds: ['D02'] });
   const [ready, credit] = vi.mocked(toast).mock.calls.map(([msg]) => msg as Exclude<typeof msg, string>);
-  ready!.open?.();
+  // Showing the toast claims nothing: the claim waits for the toast's own button.
+  expect(f.claim).not.toHaveBeenCalled();
+  expect(ready!.action?.label).toBeTruthy();
+  ready!.action?.run();
   expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]);
-  expect(credit!.open).toBeUndefined();
+  expect(credit!.action).toBeUndefined();
 });
 
 // Metadata follows event semantics, rather than a quest's icon or translated gold amount.
