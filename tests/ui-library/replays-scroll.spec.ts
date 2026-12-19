@@ -16,7 +16,7 @@ for (const viewport of ['1280x800', '390x844']) {
     const frame = await open(page, viewport);
     const body = frame.locator('#m-replays');
     const overflow = await body.evaluate(el => el.scrollHeight - el.clientHeight);
-    expect(overflow, 'the five entries are taller than the panel').toBeGreaterThan(40);
+    expect(overflow, 'the twenty entries are taller than the panel').toBeGreaterThan(40);
     const lastDelete = frame.locator('#replays-list article').last().locator('.replay-delete');
     await expect(lastDelete).not.toBeInViewport({ ratio: 1 });
     await frame.locator('#replays-list article').first().hover();
@@ -28,15 +28,18 @@ for (const viewport of ['1280x800', '390x844']) {
   });
 }
 
-test('replay entries have a divider and breathing room between their actions and the next date', async ({ page }) => {
+// #2612: a row is a bordered box of its own; rows do not touch, and each day has a heading before its first row.
+test('replay rows are bordered, apart from each other, and each group starts with its day', async ({ page }) => {
   const frame = await open(page, '390x844');
   const rows = await frame.locator('#replays-list article').evaluateAll(rows => rows.map(row => {
-    const css = getComputedStyle(row);
-    return { border: parseFloat(css.borderTopWidth), padding: parseFloat(css.paddingTop), margin: parseFloat(css.marginTop) };
+    const box = row.getBoundingClientRect();
+    return { border: parseFloat(getComputedStyle(row).borderTopWidth), top: box.top, bottom: box.bottom };
   }));
-  for (const row of rows.slice(1)) {
+  rows.forEach((row, i) => {
     expect(row.border).toBeGreaterThan(0);
-    expect(row.padding).toBeGreaterThan(0);
-    expect(row.margin).toBeGreaterThan(0);
-  }
+    if (i > 0) expect(row.top - rows[i - 1]!.bottom, `gap above row ${i}`).toBeGreaterThan(0);
+  });
+  const groups = await frame.locator('#replays-list .rp-group').evaluateAll(groups => groups.map(g => g.firstElementChild?.matches('h3.rp-day') && g.children[1]?.matches('article')));
+  expect(groups.length).toBeGreaterThan(0);
+  expect(groups.every(Boolean)).toBe(true);
 });

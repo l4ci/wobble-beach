@@ -431,12 +431,12 @@ describe('departure streak protection', () => {
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 8, games: 1, wins: 1 });
   });
 
-  it('records the local leaver loss without rewards, and a fresh page reads the reset', async () => {
+  it('records the local leaver loss with the reward for its point (#2411), and a fresh page reads the reset', async () => {
     const { S, repo, mine, settlement } = playing();
     S.match.score = [1, 0];
     await settlement.observe();
     await settlement.end(endOf({ kind: 'departure', id: 'match:departure', winner: 1, evidence: { sets: [0, 0], score: [1, 0], setScores: [] } }));
-    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 1, losses: 1, xp: 0, gold: 0, afkReceipts: ['match:departure'] });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 1, losses: 1, xp: 6, gold: 1, afkReceipts: ['match:departure'] });
     const reboot = playing();
     reboot.S.stats[mine.id] = await repo.loadStats(mine.id);
     await reboot.settlement.observe();
