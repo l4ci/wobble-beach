@@ -42,7 +42,7 @@ function surface(w: number) {
 }
 
 /** One bounded set of cached passes per active court. Coordinates are in a 1000 × 600 illustration. */
-export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000) {
+export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1) {
   const selected = settings.indexOf(key),
     timeId = skyIds.indexOf(daytime),
     light = [0, 1, 2, 1, 0, 2][timeId];
@@ -460,6 +460,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       s
     );
   }
+  // The backdrop spans the viewport, but the sun, moon and Earth stay round at any aspect ratio.
+  function roundSkyObject(x: number) {
+    ctx.translate(x, 0);
+    ctx.scale(1 / sceneScale, 1);
+    ctx.translate(-x, 0);
+  }
   function sky(x = 700, y = 205, r = 56, day = ['#318edc', '#72d5f7', '#fff6cb']) {
     const dawn = timeId === 3,
       late = timeId === 4,
@@ -480,6 +486,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     const size = deep ? 24 : dawn ? r * 0.76 : light === 2 ? 31 : light === 0 ? 36 : r;
     if (fx.sun) {
       sun = { x: sx, y: sy, r: size };
+      ctx.save();
+      roundSkyObject(sx);
       glow(sx, sy, light === 2 ? 130 : 285, tone('#fffccf95', '#ffcf748f', '#bac4ff64'));
       if (light !== 2) {
         for (let i = 0; i < 14; i++) local(sx, sy, 1, () => poly('#fff4c10a', 0, 0, -13, -395, 50, -395), (i * TAU) / 14);
@@ -494,6 +502,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
           [-4, -14, 2],
         ])
           dot(sx + a, sy + b, z, '#eeddb5');
+      ctx.restore();
     }
     for (let i = 0; i < 12; i++) {
       const cx = range(-70, 1040),
@@ -1518,6 +1527,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     for (let i = 0; i < 45; i++) glow(rand() * 1000, 200 + sin(i) * 184, range(32, 159), pick(['#1a78ff13', '#8148ff16', '#8b51f11a']));
     stars(389);
     local(732, 165, 1, () => {
+      roundSkyObject(0);
       glow(0, 0, 206, '#559eff91');
       dot(0, 0, 105, '#a8feff');
       dot(0, 0, 103, grad(-101, 101, '#63dcfe', '#257ae1', '#2232ab'));
@@ -1711,6 +1721,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     seed = prev;
     if (fx.sun) {
       sun = { x: sx, y: sy, r };
+      ctx.save();
+      roundSkyObject(sx);
       if (light !== 2) {
         for (let i = 0; i < 16; i++) local(sx, sy, 1, () => poly('#fff7b20d', 0, 0, -12, -460, 64, -460), (i * TAU) / 16);
       }
@@ -1726,6 +1738,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
           [-4, -14, 2],
         ])
           dot(sx + x, sy + y, z, '#eeddb5');
+      ctx.restore();
     }
     for (const [x, y, k, w] of [
       [5, 167, 2.4, 0.91],
@@ -2173,6 +2186,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   function movingClouds(t: number) {
     if (key === 'moon') {
       ctx.save();
+      roundSkyObject(732);
       ctx.beginPath();
       ctx.arc(732, 165, 102, 0, TAU);
       ctx.clip();
@@ -2372,7 +2386,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       case 'radio':
       case 'earth': {
         const out = e.kind === 'radio';
-        const x0 = out ? 869 : 789,
+        const x0 = out ? 869 : 732 + 57 / sceneScale,
           y0 = out ? 236 : 192;
         for (let j = 0; j < 3; j++) {
           const v = Math.max(0, Math.min(1, (u - 0.14 * j) * 1.44));
@@ -2387,8 +2401,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         alpha(sin(PI * u), () => {
           glow(869, 236, 38, '#74f3ffb0');
           dot(869, 236, 6, '#ebffff');
-          glow(790, 190, 43, '#affffcb0');
-          star(790, 190, 10, '#efffff');
+          glow(732 + 58 / sceneScale, 190, 43, '#affffcb0');
+          star(732 + 58 / sceneScale, 190, 10, '#efffff');
         });
         break;
       }
@@ -2458,7 +2472,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         break;
       case 6:
         if (inBox(833, 207, 990, 442)) return { kind: 'radio', x: 869, y: 236 };
-        if ((x - 732) ** 2 + (y - 165) ** 2 < 109 ** 2) return { kind: 'earth', x: 732, y: 165 };
+        if (((x - 732) * sceneScale) ** 2 + (y - 165) ** 2 < 109 ** 2) return { kind: 'earth', x: 732, y: 165 };
         break;
       case 7:
         if (inBox(775, 127, 860, 340)) return { kind: 'beacon', x: 818, y: 189 };

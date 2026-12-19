@@ -20,11 +20,11 @@ export const activeArena = (owner: FxState) => active.get(owner);
 export const forgetArena = (owner: FxState) => active.delete(owner);
 
 function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv, signature: string, width: number) {
-  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width);
+  const scale = (env.view.x1 - env.view.x0) / 1000;
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale);
   const visitors = visitorPainter(ctx);
   // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
-  let left = 0,
-    scale = 1;
+  let left = 0;
   return {
     ctx,
     signature,
@@ -51,7 +51,6 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
     draw(env: BackgroundEnv, reduced: boolean) {
       const { view, frame, fx, flagFlapT, shells } = env;
       left = view.x0;
-      scale = (view.x1 - left) / 1000;
       ctx.save();
       ctx.translate(left, 0);
       ctx.scale(scale, 1);
@@ -62,7 +61,8 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
       if (env.sunFlash > 0 && art.sun) {
         ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;
         ctx.beginPath();
-        ctx.arc(art.sun.x, art.sun.y, art.sun.r + 30 - env.sunFlash, 0, Math.PI * 2);
+        const r = art.sun.r + 30 - env.sunFlash;
+        ctx.ellipse(art.sun.x, art.sun.y, r / scale, r, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -83,7 +83,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   const { id, owner, identity, reduced } = scene,
     { fx, daytime } = env;
   const width = ctx.canvas.width > 1250 ? 1500 : 1000;
-  const signature = [identity, id, daytime, width, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks].join('/');
+  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks].join('/');
   let stage = active.get(owner);
   if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
     stage = makeStage(ctx, id, env, signature, width);
