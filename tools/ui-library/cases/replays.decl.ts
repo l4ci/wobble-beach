@@ -9,7 +9,7 @@ export const caseDecls = [
   kase('replays-one', 'one'),
   kase('replays-long', 'long'),
   kase('replays-full', 'full-store'),
-  kase('replays-rows', 'many', 'win', 'loss', 'neutral-winner', 'tournament', 'long-names', 'old-no-optional', 'focused'),
+  kase('replays-rows', 'many', 'win', 'loss', 'online-own-side', 'neutral-winner', 'tournament', 'long-names', 'old-no-optional', 'focused'),
   kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
   kase('replays-verdict', 'ok', 'checksum', 'invalid'),
   kase('replays-share-denied', 'ask', 'cancelled', 'clipboard-denied', 'copy-again'),

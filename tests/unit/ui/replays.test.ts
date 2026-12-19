@@ -307,10 +307,24 @@ describe('a row tells the result at a glance (#2612)', () => {
     expect(replayWinner(match('2p', [1, 1], [9, 15]))).toBe(1);
     expect(replayWinner(match('2p', [0, 0], [0, 0]))).toBeNull();
   });
-  it('gives win or loss only for a bot match, where the player is on the left', () => {
+  it('gives no result for a replay without an own side outside a bot match, where the player is on the left', () => {
     expect(replayResult(match('bot', [2, 0]))).toBe('win');
     expect(replayResult(match('bot', [0, 2]))).toBe('loss');
     for (const mode of ['online', '2p', 'bots', 'tournament'] as const) expect(replayResult(match(mode, [2, 0]))).toBeNull();
+  });
+  it('2641 gives win or loss from a stored own side in any mode, and nothing without one', () => {
+    for (const mode of ['online', 'tournament'] as const) {
+      expect(replayResult(match(mode, [2, 0], [0, 0], { ownSide: 0 }))).toBe('win');
+      expect(replayResult(match(mode, [2, 0], [0, 0], { ownSide: 1 }))).toBe('loss');
+      expect(replayResult(match(mode, [0, 2], [0, 0], { ownSide: 1 }))).toBe('win');
+      expect(replayResult(match(mode, [1, 1], [9, 9], { ownSide: 1 })), 'a level result').toBeNull();
+    }
+    expect(replayResult(match('2p', [2, 0]))).toBeNull();
+    expect(replayResult(match('bot', [0, 2], [0, 0], { ownSide: 1 }))).toBe('win');
+    setLang('en');
+    const row = replayList([match('online', [2, 0], [0, 0], { ownSide: 1 })]);
+    expect(row).toContain('rp-row rp-l'); expect(row).toContain('<span class="rp-res">Defeat</span>');
+    expect(replayList([match('online', [0, 2], [0, 0], { ownSide: 1 })])).toContain('rp-row rp-w');
   });
   it('shows a bot win with its stripe and word, and a neutral row with a trophy on the winner only', () => {
     setLang('en');

@@ -60,12 +60,12 @@ export function replayWinner(doc: ReplayDoc): 0 | 1 | null {
   return null;
 }
 /**
- * Win or loss from the player's side. The player is on the left only in a match against a bot; the replay stores no own side,
- * so every other mode has no result (the row marks the winning name instead).
+ * Win or loss from the player's side (#2641): the stored own side, or the left side in a bot match, where the player always is. A
+ * replay with neither (two players, bots only, recorded before #2641) has no result: the row marks the winning name instead.
  */
 export function replayResult(doc: ReplayDoc): 'win' | 'loss' | null {
-  const winner = doc.rules.mode === 'bot' ? replayWinner(doc) : null;
-  return winner === null ? null : winner === 0 ? 'win' : 'loss';
+  const own = doc.ownSide ?? (doc.rules.mode === 'bot' ? 0 : null), winner = own === null ? null : replayWinner(doc);
+  return winner === null ? null : winner === own ? 'win' : 'loss';
 }
 /** The headline score: sets, or the points when the match was one set (the sets then read 1 : 0 and say nothing). */
 export const replayScore = (doc: ReplayDoc): readonly [number, number] => (doc.rules.setsMode === 1 ? doc.score : doc.sets);
@@ -110,8 +110,8 @@ function sideName(doc: ReplayDoc, side: 0 | 1, mark: boolean): string {
 
 /**
  * One match as one row (#2612): a result stripe, both looks as they were worn, the opponent, mode and time, the score. The row is
- * one button that plays; Share and Delete sit at its end. A bot match shows win or loss (the player is on the left); every
- * other mode has a neutral stripe and a trophy on the winning name, because the replay stores no own side.
+ * one button that plays; Share and Delete sit at its end. A replay with a known own side shows win or loss; every other has a
+ * neutral stripe and a trophy on the winning name.
  */
 function replayRow(doc: ReplayDoc, i: number, unplayable: boolean, canOpen: boolean, canShare: boolean): string {
   const result = replayResult(doc), winner = replayWinner(doc), score = replayScore(doc);
