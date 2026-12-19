@@ -37,7 +37,7 @@ test('a late screen keeps the menu on show while it loads, then opens translated
   expect(`${label} ${text}`).not.toMatch(/\bscreens\.[a-zA-Z]+\.[a-zA-Z]/);
 });
 
-test('a screen that fails to load says so, and the notice's retry button tries again @desktop', async ({ page }, info) => {
+test('a screen that fails to load says so, and the retry button of the notice tries again @desktop', async ({ page }, info) => {
   // WebKit keeps the aborted module for the page and, under Playwright, even across the reload the app does on a repeated failure.
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await boot(page);
@@ -80,7 +80,7 @@ test('the first match waits for the game view behind the start wait, then starts
   await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
 });
 
-test('a game view that fails to load says so, and the notice's retry button starts the match @desktop', async ({ page }, info) => {
+test('a game view that fails to load says so, and the retry button of the notice starts the match @desktop', async ({ page }, info) => {
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await boot(page);
   await page.route(GAME_VIEW, route => route.abort('internetdisconnected'));
