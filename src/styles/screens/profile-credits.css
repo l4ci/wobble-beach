@@ -88,10 +88,12 @@
   }
   /* Short portrait screens (#1556): the sheet takes 60 % so one full row of items fits; the figure keeps the rest. */
   @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:calc(60% + var(--inv-row) + var(--inv-chip-row));height:calc(60% + var(--inv-row) + var(--inv-chip-row))}}
-  /* The second chip row (#2608) takes its height from the item grid. From 884px of height the sheet grows by that row, so the figure keeps main's size:
-     the figure scale follows the sheet's top edge (0.00586 per px) up to the width cap (0.004126 x width); a 414px phone reaches the cap at 883px
-     (390px at 848px, 360px at 803px). Below, the sheet keeps its old height and the grid is one chip row shorter. */
-  @media (orientation:portrait) and (min-height:884px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-chip-row:calc(var(--ctl-h) + 19px)}}
+  /* The second chip row (#2608) takes its height from the item grid. On a phone (under 540px wide) at 840px of height or more the sheet grows by that row,
+     so the figure keeps main's size; below that the sheet keeps its old height and the grid is one chip row shorter (180px minimum, the sheet scrolls).
+     The figure scale follows the sheet's top edge (0.00586 per px) up to a width cap (0.004126 x width). With the gain, measured against main:
+     390x844 1.601 vs 1.609 (-0.5 %), 393x852 equal, 414x896 equal; the rare 412x846 (1.606 vs 1.700) and 414x840 (1.589 vs 1.708) lose 5 to 7 %,
+     a 414px phone reaches the cap at 883px. A tablet keeps main's sheet: its figure is height-capped and the gain cost it 12 %. */
+  @media (orientation:portrait) and (min-height:840px) and (max-width:539px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-chip-row:calc(var(--ctl-h) + 19px)}}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
   /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
