@@ -207,7 +207,7 @@ test('header flow: visible content follows the complete title at every height @d
             controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, backRight: back.right, width: innerWidth, event,
             clearance: { titleBack: apart(title, back), titleSettings: apart(title, settings), backSettings: apart(back, settings) } };
         }, screen);
-        gaps.push(geometry.gap);
+        gaps.push(geometry.gap / geometry.k);   // the title gap is one length in the menu's own pixels: the window height changes the factor (#2584)
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36 * geometry.k);

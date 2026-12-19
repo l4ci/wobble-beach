@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
+import { menuScale, expectPx } from './scale';
 
 async function open(page: Page, id: string) {
   return navigateCase(page, id, { query: '&verify=off&view=whole' });
@@ -32,7 +33,7 @@ test.describe('interaction polish', () => {
       });
       console.log(`${selector}: ${JSON.stringify(measured)}`);
       if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
-      else expect(measured.height).toBe(32);
+      else expectPx(measured.height, 32, await menuScale(frame), 'chip height');   // measured at 1280x800: 38.390625 for 32 x 1.2 (0.01 px)
       // Rasterized bounds cover every intersected CSS pixel; compare the pixel-sampled hit count in the same space.
       // The existing 1px rounding allowance still applies. Since #2014 a coarse pointer extends the hit area with an invisible
       // pseudo-element, up to 44 px (tests/ui-library/touch-hit-areas.spec.ts checks reach and overlap); it never shrinks.
