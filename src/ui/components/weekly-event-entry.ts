@@ -79,6 +79,8 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     write('[data-event-status]', t(pending ? 'event.probing' : notice));
     const enabled = supported !== null && sameEventPlaylist(supported, displayed) && !pending;
     q<HTMLButtonElement>('#weekly-event-quick').disabled = !enabled; q<HTMLButtonElement>('#weekly-event-host').disabled = !enabled;
+    const botClosed = ports.botBlocked?.() ?? null, bot = q<HTMLButtonElement>('#weekly-event-bot');
+    bot.disabled = botClosed !== null; bot.title = botClosed ?? '';
     q<HTMLButtonElement>('#weekly-event-retry').disabled = pending;
     q('#weekly-event-retry').hidden = enabled;
   }

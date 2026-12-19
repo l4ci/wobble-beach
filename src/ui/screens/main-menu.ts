@@ -21,6 +21,8 @@ import { $ } from '../dom';
 import { toast } from '../components/toast';
 import { mountFullscreenOffer } from '../components/fullscreen-offer';
 import { mountReferralOffer } from '../components/referral-offer';
+import { mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
+import type { OpenMatchPorts } from '../contracts/open-match';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
@@ -139,6 +141,8 @@ export interface MainMenuPorts {
   fullscreen?: UiContext['fullscreen'];
   referralOffer?: UiContext['referralOffer'];
   weeklyEvent?: UiContext['weeklyEvent'];
+  /** The game in progress (#2407): the notice, and the quick entries it closes. Absent: none. */
+  openMatch?: OpenMatchPorts;
   deviceEnv: UiContext['deviceEnv'];
 }
 
@@ -146,6 +150,7 @@ export interface MainMenuPorts {
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
+  const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
   /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */
@@ -283,6 +288,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach(b => b.addEventListener('click', () => {
     // render() after show() focuses the target for pointer input too; the delayed keyboard refocus reads it through `primary`.
     // Career opens the career screen with the ladder and the next opponent; its Play starts the match (#2408).
+    const closed = b.dataset.quick === 'bot' || b.dataset.quick === 'career' ? openMatchReason(ctx.openMatch) : null;
+    if (closed) { toast(closed); return; }
     if (b.dataset.quick === 'career') { ctx.career?.open('menu'); return; }
     if (b.dataset.quick === 'online') { ctx.screens.modeSelect.returnFocus?.('oc-quick'); openPlay(); ctx.screens.modeSelect.render(); return; }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
@@ -322,7 +329,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       const html = `${modeIcon(mode)}<span data-i18n="${names[mode]}">${esc(t(names[mode]))}</span>`;
       button.dataset.quick = mode;
       if (quickHtml[i] !== html) { button.innerHTML = html; quickHtml[i] = html; }
-      const { locked, reason } = mode === '2p' ? twoPlayerLock(ctx.deviceEnv()) : { locked: false, reason: null };
+      const lock = mode === '2p' ? twoPlayerLock(ctx.deviceEnv()) : { locked: false, reason: null };
+      const closed = mode === 'bot' || mode === 'career' ? openMatchReason(ctx.openMatch) : null;   // a game in progress (#2407)
+      const locked = lock.locked || closed !== null, reason = lock.reason ?? closed;
       button.classList.toggle('locked', locked);
       button.setAttribute('aria-disabled', String(locked));
       button.title = reason ?? '';
@@ -366,6 +375,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
     renderNews();
+    openMatch?.render();
     renderQuickPlay();
     renderEvent();
     weekend.render();

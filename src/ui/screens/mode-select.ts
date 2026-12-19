@@ -1,6 +1,8 @@
 import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
+import { mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
+import type { OpenMatchPorts } from '../contracts/open-match';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
@@ -69,6 +71,8 @@ export interface ModeSelectPorts {
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
+  /** The game in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
+  openMatch?: OpenMatchPorts;
   cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -90,6 +94,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (entering) tile.setPointerCapture(e.pointerId);
   });
   const cards = el.querySelector<HTMLElement>('.cards')!;
+  const openMatch = ctx.openMatch ? mountOpenMatchNotice(cards, ctx.openMatch) : null;
   const events = ctx.weeklyEvent;
   const weeklyEvent = events ? mountWeeklyEventEntry(cards, {
     ...events,
@@ -120,6 +125,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
       return true;
     }
+    if (mode === 'bot') { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return false; } }   // a game in progress (#2407)
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
     const changed = s.mode !== mode || preparedMode !== mode;
     s.mode = mode;
@@ -141,20 +147,23 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
   const career = $('mode-career'), careerNext = $('mode-career-next'), careerArt = career.querySelector<HTMLCanvasElement>('canvas')!;
-  career.addEventListener('click', () => { returnFocus('mode-career'); ctx.career?.open(); });
+  career.addEventListener('click', () => { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-career'); ctx.career?.open(); });
   /** The card names the next opponent of the shown profile; Purist hides it, and so does a context without the career port. */
   function renderCareer(): void {
     career.hidden = !ctx.career || !ctx.query.features.career;
     if (career.hidden) return;
     const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
     careerNext.textContent = name;
+    const closed = openMatchReason(ctx.openMatch);
+    career.classList.toggle('locked', closed !== null); career.setAttribute('aria-disabled', String(closed !== null));
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
-    career.title = label;
+    career.title = closed ?? label;
     if (careerArt.dataset.thumb !== thumb) { careerArt.dataset.thumb = thumb; paintItemThumbs(career, CAREER_LOOK_COLOR, 32); }
   }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
   function render(): void {
+    openMatch?.render();
     weeklyEvent?.render();
     weekend.render();
     onlineCard.render();
@@ -163,6 +172,9 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');
     describeLock(b, $('m-sub-2p-reason'), reason);
+    const bot = el.querySelector<HTMLElement>('.modebtn[data-mode="bot"]')!, closed = openMatchReason(ctx.openMatch);
+    bot.classList.toggle('locked', closed !== null); bot.setAttribute('aria-disabled', String(closed !== null));
+    bot.title = closed ?? t('menu.mode.botSub');
     // Back from a search or the lobby: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();

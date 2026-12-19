@@ -245,6 +245,12 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },
+    /** A start that picks its bot variant first (a career opponent, the weekly event) asks before it does: true when a game in progress closes it, and says why (#2407). */
+    openClosesStart(): boolean {
+      if (!d.openMatch?.entry()) return false;
+      d.openMatch.refused();
+      return true;
+    },
     /** The player continues the open bot match from the notice (#2407): it opens on the pause screen at its stored tick. */
     continueOpenMatch(): void { reopen(false); },
     /** The player gives the open bot match up from the notice: it ends as a give-up with the score it had (#2410), settled once. */

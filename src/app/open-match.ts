@@ -2,17 +2,9 @@ import type { OpenMatchSink } from '../game/open-match';
 import { createOpenMatchStore, inspectOpenMatches, resumable, writeOpenMatches, OPEN_MATCH_LIFE_MS, type OpenMatch, type OpenMatchTicket } from '../storage/open-match';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { LocalTickets, Taken } from './local-tickets';
+import type { OpenMatchView } from '../ui/contracts/open-match';
 
-/** What the "game in progress" notice shows (#2407). `expired`: the time ran out, the match ends as a give-up when the player takes the result. */
-export interface OpenMatchView {
-  state: 'open' | 'expired';
-  opponent: string;
-  /** Sets and points at the stored tick. */
-  sets: readonly [number, number];
-  score: readonly [number, number];
-  /** When the player can no longer continue (ms since the epoch). */
-  expiresAt: number;
-}
+export type { OpenMatchView };
 
 export interface OpenMatchesDeps {
   kv: KeyValueStore;

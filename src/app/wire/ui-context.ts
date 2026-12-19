@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
 import { createFullscreen } from '../fullscreen';
@@ -38,7 +39,7 @@ interface UiContextInputs {
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'openMatches'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
@@ -64,6 +65,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       host: (rules, playlist) => h.online.onlineActions.host(rules, playlist),
     },
     startMatch: () => h.match.session.startMatch(),
+    startClosed: () => h.match.session.openClosesStart(),
+    botBlocked: () => (h.match.openMatches.view() ? t('screens.menu.openMatchBlocked') : null),
     openEvent: () => {
       if (S.match.phase !== 'menu') h.match.session.toMainMenu();
       h.routing.router.show('m-sub');
@@ -109,10 +112,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
+    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch() },
     // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {
-        if (!careerStartable(S, id)) return;
+        if (!careerStartable(S, id) || h.match.session.openClosesStart()) return;
         selectCareer(S, id);
         h.match.session.startMatch();
       },
