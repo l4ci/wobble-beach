@@ -1,3 +1,4 @@
+import type { Gap } from './types';
 import * as sfx from '../../src/audio/sfx';
 import { gameSounds } from '../../src/audio/game-sounds';
 import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
@@ -129,4 +130,22 @@ export function soundGaps(live: string[], entries: Pick<SoundEntry, 'code' | 'us
     stale: [...listed, ...Object.keys(internal)].filter(id => !liveSet.has(id)),
     duplicateCodes,
   };
+}
+
+/** Shared by the catalog inspector and the static checker. Audio has its own export inventory. */
+export function soundCoverageGaps(entries = SOUNDS, sequences = SEQUENCES): Gap[] {
+  const gaps: Gap[] = [];
+  const gap = (code: string, detail: string) => gaps.push({ kind: 'sound', key: `tools/ui-library/sound-catalog.ts#${code}`, detail });
+  const sequenceIds = sequences.map(seq => ({ code: seq.id, uses: [] }));
+  const { missing, stale, duplicateCodes } = soundGaps(liveSoundIds(), [...entries, ...sequenceIds], INTERNAL);
+  for (const id of missing) gap(id, 'Add a playable entry or document the internal helper.');
+  for (const id of stale) gap(id, 'This audio export no longer exists.');
+  for (const code of duplicateCodes) gap(code, 'Sound and sequence codes must be unique.');
+  const codes = new Set(entries.map(entry => entry.code));
+  for (const seq of sequences) {
+    if (!seq.steps.length) gap(seq.id, 'Add at least one step.');
+    const used = new Set(POINT_SOUND_STYLES.flatMap(style => sequenceSteps(seq, style).map(step => step.code)));
+    for (const code of used) if (!codes.has(code)) gap(seq.id, `Unknown sound ${code}`);
+  }
+  return gaps;
 }

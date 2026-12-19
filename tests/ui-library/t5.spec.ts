@@ -205,6 +205,9 @@ test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
 // Declaration/manifest parity is checked by tests/unit/ui-library/case-declarations.test.ts.
 test('the catalog leaves no unmapped candidate once the chrome cases are mapped', async ({ page }) => {
   await openCase(page, 'pause-overview');
+  await page.locator('#coverage-panel > summary').click();
+  await page.locator('#gaps > summary').click();
+  await expect(page.locator('#coverage-gaps li').first()).toBeVisible();
   await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);
 });
 

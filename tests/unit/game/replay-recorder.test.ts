@@ -1,9 +1,10 @@
+import { ReplayPlayer } from '../../../src/game/replay-player';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 
-import { gameOver, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, type SessionDeps } from '../../../src/game/session';
+import { gameOver, newGame, onMatchRestarted, pickSetDaytime, pauseGame, resumeGame, tickGame, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { ReplayRecorder } from '../../../src/game/replay-recorder';
 import { quantDrag } from '../../../src/sim/input-grid';
@@ -47,7 +48,7 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
     blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
     hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
-    onGameOver: winner => gameOver(app, winner, s.match.stats, deps), onNextSet: noop,
+    onGameOver: winner => gameOver(app, winner, s.match.stats, deps), onNextSet: () => pickSetDaytime(app),
     onMatchRestarted: () => onMatchRestarted(app, deps), onTournamentDue: noop,
   };
   // dragX follows the ball every tick, as a moving mouse does; sampling quantizes it to whole px.
@@ -81,6 +82,33 @@ describe('local match recording through tickGame', () => {
     const marks: ReplayDoc['marks'] = [];
     log.frames.forEach((frames, i) => { for (const e of stepMatch(m, cfg, frames, rng)) if (e.kind === 'point') marks.push({ tick: i + 1, side: e.winner, score: [...m.score] }); });
     expect(doc.marks).toEqual(marks); expect(marks.length).toBeGreaterThan(0);
+  });
+
+  it('replays a standard match with the same arena and lighting through breaks and backward seeks', async () => {
+    const { app, deps, docs, tick } = setup('bot'), s = app.session;
+    s.custom.on = false; s.setsMode = 3;
+    newGame(app, deps);
+    const { arena, daytime } = s;
+    let end = 0, next = 0;
+    for (let i = 1; i < 100_000 && !docs.length; i++) {
+      tick();
+      if (s.match.phase === 'setend' && !next) {
+        end = i;
+        expect(s.daytime).toBe(daytime);
+      } else if (end && !next) {
+        next = i;
+        expect(s.daytime).not.toBe(daytime);
+        expect(s.arena).toBe(arena);
+      }
+    }
+    expect(next).toBeGreaterThan(0);
+    const doc = docs[0], player = new ReplayPlayer();
+    expect(doc.scenery?.arena).toBe(arena);
+    await player.load(doc);
+    player.seek(doc.length); expect(player.daytime).toBe(s.daytime);
+    player.seek(next); expect(player.daytime).toBe(s.setDaytimes[1]);
+    player.seek(end); expect(player.daytime).toBe(daytime);
+    player.seek(0); expect(player.daytime).toBe(daytime);
   });
 
   it('records six finished matches, retains the latest five, and omits paused ticks', () => {

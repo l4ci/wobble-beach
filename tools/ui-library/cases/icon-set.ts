@@ -99,6 +99,13 @@ const achievementEmoji: Readonly<Record<string, string>> = {
   "rematch": "🔁",
   "houserules": "📜",
   "newsreader": "📰",
+  "arenas": "🌍",
+  "coconuts": "🥥",
+  "lanterns": "🏮",
+  "beacon": "🔦",
+  "radio": "📡",
+  "cactus": "🌵",
+  "windows": "💡",
   "sun": "🕶",
   "logoball": "🏐",
   "turtle": "🐢",
@@ -115,7 +122,7 @@ const achievementEmoji: Readonly<Record<string, string>> = {
 const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
 const iconSet: LibraryCase = {
-  ...decl('icon-set'), title: 'Icon set · approval contact sheet', group: 'Controls',
+  ...decl('icon-set'), title: 'Icon set · approval contact sheet', group: 'Assets',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
   description: 'Approved inventory drawings beside their source emoji, at 16 / 24 / 32 CSS px on sand and day surfaces. This slice establishes shared adapters; screen integration remains in slices 2–5. Achievement drawings are reused.',
   sources: [...files.map(file => ({ file: `src/render/icons/${file}-registry.ts`, symbol: 'registry' })), { file: 'src/render/icons/glyph-drawing.ts', symbol: 'glyphDrawing' }, { file: 'src/ui/components/icon.ts', symbol: 'icon' }, { file: 'src/ui/components/achievement-icons.ts', symbol: 'achievementGlyph' }],

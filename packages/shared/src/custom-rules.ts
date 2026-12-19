@@ -29,6 +29,9 @@ export const CUSTOM_FIELDS = {
   /** Each touch of a rally speeds the ball up (#1697); factor on the take-off speed of a jump (#1698). */
   speedup: field([false, true], false, true),
   jump: field([1, 0.75, 1.25], 1, true),
+  // Append-only indices into ARENAS (9 = choose once per match) and DAYTIMES (0 = automatic).
+  arena: field([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 0, true),
+  daytime: field([0, 1, 2, 3, 4, 5, 6], 0, true),
 };
 
 export type CustomField = keyof typeof CUSTOM_FIELDS;

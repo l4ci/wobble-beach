@@ -16,6 +16,8 @@ export interface MatchResult {
   setsMode: number;
   /** Played with custom rules that differ from the defaults (house-rules achievement). */
   houseRules?: boolean;
+  /** Set by the host for a completed match, including a resolved Random selection. */
+  arena?: import('../config/arenas').Arena;
   /** Local hour 0-23 at match end (owl secret). */
   hour: number;
 }
@@ -117,6 +119,7 @@ export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult)
   addObservedCounters(st, side, { points: r.score, stats: r.stats, playSeconds: r.playSeconds });
   if (r.mode === 'bot' && won) st.botWins[r.level] = (st.botWins[r.level] ?? 0) + 1;
   st.secret = st.secret || {};
+  if (r.arena) st.secret[`arena_${r.arena}`] = 1;
   if (r.hour < 5) st.secret.owl = 1;
   if (!won && r.score[side] === 0 && r.setsMode === 1) st.secret.zero = (st.secret.zero || 0) + 1;
   if (won && r.score[other] === 0 && r.setsMode === 1) st.shutouts++;

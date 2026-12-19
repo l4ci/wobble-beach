@@ -48,7 +48,7 @@ const scrollTo = (area: Locator, axis: 'top' | 'left', where: 'start' | 'mid' | 
 
 test('the fade case at the top, in the middle and at the end verifies with verification on', async ({ page }) => {
   await open(page, 'panel-fade', '1280x800');
-  await expect(page.locator('#expectations')).toContainText(/fade-top: pass[\s\S]*fade-mid: pass[\s\S]*fade-end: pass/);
+  await expect(page.locator('#expectations li[data-status="pass"]')).toHaveText(['fade-top', 'fade-mid', 'fade-end']);
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
 });
 

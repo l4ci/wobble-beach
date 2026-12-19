@@ -1,3 +1,4 @@
+import { daytimeAtSet, type Daytime } from '../data/daytime';
 import { configFromRules, type InputLog } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
@@ -21,6 +22,8 @@ export class ReplayPlayer {
   faces: ReplayDoc['faces'] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   tick = 0;
   playing = false;
+  private setDaytimes: Daytime[] = [];
+  get daytime(): Daytime | undefined { return this.setDaytimes.length ? daytimeAtSet(this.setDaytimes, this.match) : undefined; }
   private ready = false;
   private disposed = false;
   private log: InputLog | null = null;
@@ -34,6 +37,7 @@ export class ReplayPlayer {
   async load(doc: ReplayDoc): Promise<void> {
     this.ready = false; this.playing = false; this.disposed = false;
     this.log = decodeReplay(doc); this.doc = structuredClone(doc);
+    this.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [];
     this.rng = seededRng(doc.seed); this.tick = 0; this.hud = createHud(); this.faces = structuredClone(doc.faces);
     this.match = newMatchState(doc.colors, doc.names); this.match.frame = doc.initialFrame ?? 0;
     this.config = configFromRules(this.log.rules, doc.names);

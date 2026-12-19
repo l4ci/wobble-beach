@@ -12,8 +12,8 @@ const generation = params.get('generation') ?? '';
 /** `sheet=white` renders an atom alone on a white sheet; `state` limits the frame to one declared state of it. */
 const whiteSheet = params.get('sheet') === 'white';
 const cellState = params.get('state');
-// WebKit throttles rAF in offscreen state cells. Settle sheet geometry on the visible shell's real frame clock.
-const frameClock = whiteSheet ? parent : window;
+// WebKit throttles offscreen cells, including multi-viewport screen comparisons.
+const frameClock = whiteSheet || cellState ? parent : window;
 const afterFrame = () => new Promise<void>(resolve => frameClock.requestAnimationFrame(() => resolve()));
 function send(message: FrameMessage): void { parent.postMessage(message, location.origin); }
 const gate = gateEmit((event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event }));

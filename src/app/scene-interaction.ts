@@ -13,6 +13,7 @@ import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarg
 
 /** What clicks into the scene need. Every read is a live object or thunk; the sim stays untouched. */
 export interface SceneInteractionDeps {
+  arena?(): ReturnType<typeof import('../render/arenas').activeArena>;
   view: { ox: number; oy: number; s: number; y0: number; x0?: number; x1?: number; y1?: number };
   fx: FxFlags;
   fxState: FxState;
@@ -43,6 +44,10 @@ export interface SceneInteraction {
   sceneClick(canvasX: number, canvasY: number, click: SceneClick): void;
 }
 
+const ARENA_COUNTERS: Record<string, string> = {
+  fruit: 'coconuts', window: 'windows', beacon: 'beacon', radio: 'radio', flip: 'cactus', lantern: 'lanterns',
+};
+
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */
   const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
@@ -67,7 +72,19 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
   return {
     sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false }) {
       const [wx, wy] = world(canvasX, canvasY);
-      const env = fxEnv(sunHit(), pointerType), hits = sceneHit(d.fxState, env, wx, wy);
+      const arena = menu ? undefined : d.arena?.();
+      const env = fxEnv(arena ? arena.sun() : sunHit(), pointerType);
+      if (arena) {
+        env.secretSun = false;
+        env.fx = { ...env.fx, sea: arena.sea, gimmicks: env.fx.gimmicks && !d.session.purist };
+        env.backgroundTap = () => {
+          const reaction = arena.tap(wx, wy, ground);
+          if (!reaction || !d.session.profile || d.menuOpen()) return;
+          const counter = ARENA_COUNTERS[reaction];
+          if (counter) d.secret(counter);
+        };
+      }
+      const hits = sceneHit(d.fxState, env, wx, wy);
       if (menu) {
         // Home shows only blob 0, in the middle (#1126), and `env.blobs` matches it whenever the menu ball shows.
         if (env.menuBall && d.rerollPicks) { if (hits.menuBall) d.rerollPicks(['ball']); else if (hits.blob) d.rerollPicks(['color']); }

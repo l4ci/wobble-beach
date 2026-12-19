@@ -191,7 +191,9 @@ describe('CLI checker', () => {
   });
   let strict: Run;
   let progress: Run;
-  beforeAll(async () => { [strict, progress] = await Promise.all([run(), run('--progress')]); });
+  // Each spawn needs about 2.5 s alone. In the full unit run every core is busy, and the two spawns passed the 10 s default hook
+  // timeout (4 red runs on 2026-12-19). The budget covers process start under that load; the assertions below judge the output.
+  beforeAll(async () => { [strict, progress] = await Promise.all([run(), run('--progress')]); }, 60_000);
   it('strict mode exits 0 exactly when no gap remains, and otherwise names every gap', () => {
     const r = strict;
     const open = /remaining gaps\s+(\d+)/i.exec(r.stdout)?.[1];

@@ -7,6 +7,8 @@ import { scanCandidates } from '../../../tools/ui-library/scan';
 import { REGISTRY_CASES } from '../../ui-library/t3-contract';
 import { COLOR_NAMES, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { COSMETICS } from '../../../src/data/cosmetic-records';
 import { ITEMS as ITEMS_RUNTIME, ITEM_SLOT_ORDER } from '../../../src/data/items';
 import { COUNTRY_CODES } from '../../../src/data/countries';
@@ -74,6 +76,8 @@ describe('Menu, profile and registry owners are mapped source -> family -> state
 describe('Registry selectors enumerate every live member (computed producers included)', () => {
   const live: Record<(typeof REGISTRY_CASES)[number], readonly string[]> = {
     'registry-colors': COLOR_NAMES, 'registry-balls': BALL_IDS, 'registry-items': ITEMS_RUNTIME.map(i => i.id),
+    'registry-career': CAREER_OPPONENTS.map(o => o.id),
+    'registry-sets': COSMETIC_SETS.map(set => set.id),
     'registry-countries': [...COUNTRY_CODES], 'registry-achievements': ACH.map(a => a.id), 'registry-devices': INPUT_ORDER,
   };
   it.each(REGISTRY_CASES)('%s declares one state per member', id => {
