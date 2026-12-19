@@ -1,0 +1,46 @@
+import { t } from '../../../src/i18n';
+import { decl } from './open-match.decl';
+export { order } from './open-match.decl';
+import type { LibraryCase } from '../types';
+import type { OpenMatchPorts, OpenMatchView } from '../../../src/ui/contracts/open-match';
+import { screenModel } from '../screen-fixture';
+import { serviceModel } from '../net-fixture';
+import { mountHomeMenu } from '../case-setup';
+
+const NOW = Date.parse('2026-12-14T12:00:00Z');
+const view = (state: OpenMatchView['state']): OpenMatchView => ({ state, opponent: 'Mia', sets: [1, 0], score: [7, 5], expiresAt: NOW + (state === 'open' ? 5 * 3_600_000 + 20 * 60_000 : -60_000) });
+/** Fixture ports: the notice reads a fixed game in progress; the actions change nothing. */
+const ports = (state: OpenMatchView['state']): OpenMatchPorts => ({ view: () => view(state), now: () => NOW, continue() {}, giveUp() {} });
+
+const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['open', 'expired'] as const).map(state => ({
+  ...decl(`open-match-${screen}-${state}`), title: `Game in progress · ${screen} · ${state}`, group: 'Screens',
+  description: 'The notice for a started bot game on the home and the play screen: opponent, score, the time left, Continue and Give up (after a confirmation). Past the limit it offers the result. The play screen also shows the bot and career tiles closed with the reason.',
+  sources: [{ file: 'src/ui/components/open-match-notice.ts', symbol: 'mountOpenMatchNotice' }, { file: `src/ui/screens/${screen === 'home' ? 'main-menu' : 'mode-select'}.ts`, symbol: screen === 'home' ? 'mountMainMenu' : 'mountModeSelect' }],
+  owners: [screen === 'home' ? 'm-step1' : 'm-sub'],
+  capabilities: 'Production screen and notice with fixed fixture ports; no store, ticket or sim.',
+  expectations: state === 'open' ? [
+    { state, selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.openMatchTitle') },
+    { state, selector: '[data-om-continue]', text: () => t('screens.menu.openMatchContinue') },
+    { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
+    { state, selector: '[data-om-sure][hidden]' },
+    ...(screen === 'play' ? [{ state, selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]' }, { state, selector: '#mode-career.locked[aria-disabled="true"]' }] : []),
+    { state: 'confirm', selector: '[data-om-sure]:not([hidden]) [data-om-sure-text]', text: () => t('screens.menu.openMatchSure'), act: () => document.querySelector<HTMLButtonElement>('[data-om-giveup]')!.click() },
+    { state: 'confirm', selector: '[data-om-yes]', text: () => t('menu.pause.giveUp') },
+    { state: 'confirm', selector: '[data-om-cancel]', text: () => t('screens.common.cancel') },
+  ] : [
+    { state, selector: '[data-om-time]', text: () => t('screens.menu.openMatchExpired') },
+    { state, selector: '[data-om-continue]', text: () => t('screens.menu.openMatchResult') },
+    { state, selector: '[data-om-giveup][hidden]' },
+  ],
+  async mount(fixture) {
+    const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true }) : await screenModel(fixture, { profile: true });
+    model.ctx.openMatch = ports(state);
+    const root = document.getElementById('menu')!;
+    const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
+    if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);
+    model.ctx.router.show(handle.def.id); handle.render();
+  },
+})));
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = cases;
