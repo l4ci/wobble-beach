@@ -12,8 +12,8 @@ Length limits that have not been measured in the real layout are advisory. They 
 | --- | --- | --- | --- |
 | Game name | Wobble Beach | Wobble Beach | Never translated. |
 | Start button on the main menu | SPIELEN | PLAY | Verb, upper case. The same word starts every match; see "One word per concept". |
-| Single player mode | Singleplayer | Single player | |
-| Local multiplayer mode | Lokaler Multiplayer | Local multiplayer | Two players on one device. |
+| Solo mode group | Allein | Solo | Group heading on mode selection. |
+| Local mode group | Zu zweit an einem Gerät | Two on one device | Group heading on mode selection. |
 | Two players on one device | 2 Spieler | 2 Players | Sub text: "On one device". |
 | Bot match | Gegen Bot | Vs Bot | Human against a computer player. |
 | Bot against bot | Bot vs Bot | Bot vs Bot | Watch only. |
@@ -22,7 +22,6 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Single elimination | Single Elimination | Single Elimination | Loanword in German; keep the term. |
 | Double elimination | Double Elimination | Double Elimination | Loanword in German; keep the term. |
 | Online mode | Online | Online | |
-| Online match by code | Online Match | Online Match | Join or create with a room code. |
 | Quick match (online) | Quick-Match | Quick match | Matchmaking without a code. |
 | Room (online) | Raum | Room | "Create room". |
 | Rematch | Rematch | Rematch | Button after an online game. |
@@ -58,7 +57,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Speed modes | Langsam · Normal · Turbo · Hyper | Slow · Normal · Turbo · Hyper | Names stay in Latin script; add a local word only if natural. |
 | Gravity modes | Normal · Mond · Jupiter | Normal · Moon · Jupiter | |
 | Ball size modes | Normal · Riesig · Mini | Normal · Huge · Mini | |
-| House rules | Eigene Regeln | Custom rules | Player-made rule set. |
+| House rules | Custom-Regeln | Custom rules | Player-made rule set. Quest goals say "Eigener Modus" / "Custom mode". |
 | Reaction | Reaktion | Reaction | Emoji sent in an online match. |
 | Account | Konto | Account | Optional sign-in that syncs a profile. Say "sign in", never "log in". |
 | Code from the email | Code aus der Mail | Code from the mail | 6 digits, sent by email, valid in this browser only. |
@@ -118,4 +117,4 @@ Turkish puts no plural suffix after a number ("5 puan"). Suffixes follow vowel h
 
 ### Danish (da)
 
-Informal **du**, direct buttons and a friendly, playful gaming voice. Use **kamp**, **duel** (rally), **serv** (serve, reserved), **sæt**, **matchbold**, **fejl** (fault), **berøring** (ball contact) and **smash**. The default four-touch fault is **fire berøringer**; custom rules can change the limit. Currency is **guld**, the wardrobe is **Garderobe**, a quest is a **mission**, a tournament is a **turnering**, and an online room is a **rum**. Keep the brand, technical codes and saved colour ids unchanged. Danish compounds can get long: prefer the shorter natural word on buttons. Shouts stay upper case; adapt puns instead of copying German word order.
+Informal **du**, direct buttons and a friendly, playful gaming voice. Use **kamp**, **duel** (rally), **serv** (serve, reserved), **sæt**, **matchbold**, **fejl** (fault), **berøring** (ball contact) and **smash**. The default four-touch fault is **4-berøringsfejl**; custom rules can change the limit. Currency is **guld**, the wardrobe is **Garderobe**, a quest is a **mission**, a tournament is a **turnering**, and an online room is a **rum**. Keep the brand, technical codes and saved colour ids unchanged. Danish compounds can get long: prefer the shorter natural word on buttons. Shouts stay upper case; adapt puns instead of copying German word order.

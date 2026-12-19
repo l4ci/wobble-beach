@@ -128,6 +128,18 @@ describe('replay codec', () => {
     expect(codec.validateReplayDoc!(legacy)).toBe(true);
     expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
   });
+  it('2641 round-trips the own side; an old replay without it still loads, a broken value does not', () => {
+    for (const side of [0, 1] as const) {
+      const doc = codec.encodeReplay!(replayLog(), { ...replayMeta(), ownSide: side });
+      expect(doc.ownSide).toBe(side);
+      expect(codec.validateReplayDoc!(JSON.parse(JSON.stringify(doc)))).toBe(true);
+    }
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    expect(doc.ownSide).toBeUndefined();
+    expect(codec.validateReplayDoc!(doc)).toBe(true);
+    for (const bad of [2, -1, '0', null, [0], 0.5, true])
+      expect(codec.validateReplayDoc!({ ...doc, ownSide: bad }), String(bad)).toBe(false);
+  });
   it('refuses analog values off the sampling grid instead of rounding them', () => {
     const log = replayLog(), [a, b] = log.frames[2];
     expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0.123456789 }, b]] }, replayMeta())).toThrow();
