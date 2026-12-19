@@ -102,11 +102,11 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       const message = t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n: event.gold });
       // The icon of the quest itself (#1715); several quests finished together show the first one's.
       const [first] = event.typeIds;
-      // A tap on "claim N gold" claims it where the toast shows, the result board included (#2162); the paid toast only closes.
+      // The toast's own button claims the gold where the toast shows, the result board included (#2162). Closing the toast claims nothing (#2646); the paid toast only closes.
       const claim = event.kind === 'ready' ? () => {
         for (const id of event.instanceIds) void ctx.quests?.claim(event.profileId, id).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
       } : undefined;
-      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, open: claim, sound: event.kind === 'credit' ? 'gold' : 'quest', merge: { kind: `${event.kind === 'credit' ? 'gold-credit' : 'quest-ready'}:${event.profileId}`, amount: event.gold, title: n => t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n }) } });
+      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, action: claim && { label: t('screens.common.noticeClaim'), run: claim }, sound: event.kind === 'credit' ? 'gold' : 'quest', merge: { kind: `${event.kind === 'credit' ? 'gold-credit' : 'quest-ready'}:${event.profileId}`, amount: event.gold, title: n => t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n }) } });
     }
   });
   return {

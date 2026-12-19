@@ -33,11 +33,18 @@ async function attachment(page: Page, info: TestInfo, name: string) {
 async function whiteShipPixels(page: Page) {
   return page.evaluate(() => {
     const c = document.querySelector('canvas')!, ctx = c.getContext('2d')!;
-    const v = window.__wbDebug!.sceneView(), data = ctx.getImageData(0, 0, c.width, c.height).data;
+    const api = window.__wbDebug!, v = api.sceneView(), ship = api.gimmicks();
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    // The waves also have white crests. Compare with the same frame without the ship.
+    api.setGimmicks([]);
+    const sea = ctx.getImageData(0, 0, c.width, c.height).data;
+    api.setGimmicks(ship);
+    const white = (pixels: Uint8ClampedArray, i: number) =>
+      pixels[i] > 220 && pixels[i + 1] > 220 && pixels[i + 2] > 220 && Math.abs(pixels[i] - pixels[i + 2]) < 10;
     let count = 0;
     for (let y = 390; y < 440; y += 0.5) for (let x = 470; x < 730; x += 0.5) {
       const i = (Math.floor((v.oy + y * v.s) * v.dpr) * c.width + Math.floor((v.ox + x * v.s) * v.dpr)) * 4;
-      if (data[i] > 220 && data[i + 1] > 220 && data[i + 2] > 220 && Math.abs(data[i] - data[i + 2]) < 10) count++;
+      if (white(data, i) && !white(sea, i)) count++;
     }
     return count;
   });

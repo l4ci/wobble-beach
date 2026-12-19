@@ -1,3 +1,4 @@
+import { arenaLabel, daytimeLabel } from './custom-rule-rows';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
 import { TOUCHES_UNLIMITED } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
@@ -39,6 +40,8 @@ function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
     ...(c.time ? [[pill(t('online.rule.time', { n: c.time })), true] as const] : []),
     ...(c.catchup ? [[pill(t('menu.setup.catchup')), true] as const] : []),
     ...(c.speedup ? [[pill(t('menu.setup.speedup')), true] as const] : []),
+    ...(c.arena ? [[pill(arenaLabel(c.arena)), true] as const] : []),
+    ...(c.daytime ? [[pill(daytimeLabel(c.daytime)), true] as const] : []),
     ...(c.jump !== d.jump ? [[pill(t('online.rule.jump', { n: c.jump })), true] as const] : []),
   ];
 }

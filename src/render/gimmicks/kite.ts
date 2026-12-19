@@ -2,7 +2,8 @@ import { KITE_BOAT_Y, kiteBoatX, kiteGeometry, splitCurve, type Curve } from '..
 import type { Gimmick, GimmickOf } from '../../fx/gimmicks/types';
 import type { SkyEnv } from './types';
 
-export function drawKite(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, { sea }: SkyEnv): void {
+/** Draw the anchored or severed string and position the canvas at the moving kite. */
+export function drawKiteString(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, sea: boolean): void {
   // Stunt kite: sways in the wind; with sea the string runs to the distant boat (drawKiteBoats), else diagonally down out of the frame
   const geometry = kiteGeometry(g, sea), cut = g.cut;
   const elapsed = cut?.elapsed ?? 0, dx = cut ? (g.v + .9) * g.dir * elapsed : 0, dy = cut ? -1.7 * elapsed : 0;
@@ -28,6 +29,10 @@ export function drawKite(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, { 
     }
   }
   ctx.translate(kx, ky); ctx.rotate((cut?.angle ?? geometry.angle) + (cut ? g.dir * elapsed * .006 : 0));
+}
+
+export function drawKite(ctx: CanvasRenderingContext2D, g: GimmickOf<'kite'>, { sea }: SkyEnv): void {
+  drawKiteString(ctx, g, sea);
   // tail with bows
   ctx.strokeStyle = g.col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 18);
   for (let i = 1; i <= 6; i++) ctx.lineTo(Math.sin(g.t * 0.2 + i) * 6, 18 + i * 9); ctx.stroke();

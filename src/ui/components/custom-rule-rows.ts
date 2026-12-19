@@ -1,3 +1,5 @@
+import { ARENAS } from '../../config/arenas';
+import { DAYTIMES } from '../../config/sky';
 import { ruleLabel } from './rule-icons';
 import type { ChipOption } from './chips';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../config/rules';
@@ -5,6 +7,9 @@ import { DEUCE_MARGIN, TOUCHES_UNLIMITED } from '../../config/constants';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 import { modifierKeys, setupSpeedKey } from '../text-keys';
+
+export const arenaLabel = (index: number): string => t(`menu.setup.arena.${ARENAS[index] ?? 'random'}`);
+export const daytimeLabel = (index: number): string => index > 0 ? t(`menu.setup.daytime.${DAYTIMES[index - 1]}`) : t('menu.setup.arena.random');
 
 export interface RuleRow { readonly label: string; readonly value: string; readonly icon?: ChipOption<unknown>['icon'] }
 
@@ -40,6 +45,8 @@ export function changedRuleRows(r: CustomRules): RuleRow[] {
   if (r.catchup) rows.push({ label: t('menu.setup.catchup'), value: t('menu.setup.on') });
   if (r.speedup) rows.push({ label: t('menu.setup.speedup'), value: t('menu.setup.on') });
   if (r.jump !== d.jump) rows.push({ label: t('menu.setup.jump'), value: t(modifierKeys('jump')[idx(CC.jump, r.jump)]) });
+  if (r.arena) rows.push({ label: t('menu.setup.arena'), value: arenaLabel(r.arena) });
+  if (r.daytime) rows.push({ label: t('menu.setup.daytime'), value: daytimeLabel(r.daytime) });
   return rows;
 }
 

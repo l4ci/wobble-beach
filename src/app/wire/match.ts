@@ -2,6 +2,7 @@ import { weekendBonusAt } from '@wobble/shared';
 import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
+import { createSessionWait } from '../session-wait';
 import { createDebugSession } from '../debug-session';
 import { coreDebugMembers, createDebugApi } from '../debug-hook';
 import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
@@ -114,6 +115,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   // Signed-in bot, 2p and tournament matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
   const tickets = createLocalTickets({
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
+    // #2671: a start between page load and the first session read waits for that read, only on a device that holds an account.
+    sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: ({ participants, ...e }) => h.account.resultQueue?.enqueue(unsentResult({ ...e, participants: participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) })),
@@ -140,7 +143,11 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
-    view: { ready: () => gameView.current() !== null, load: gameView.load, failed: loadFailed },
+    view: {
+      ready: () => gameView.current() !== null,
+      load: gameView.load,
+      failed: loadFailed,
+    },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => lifecycle.started(mode, how),
@@ -149,7 +156,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
     skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
-    partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }),
+    partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng, tickets, unpaid: () => session.unpaid() });
@@ -187,7 +194,8 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
     showTournamentUi, ticketEnded: end => h.tickets.ended(end),
-    flashControlHint: humans => h.screens.showControlHint(humans),
+    // The help line under the court names the devices of this match (#2645): the start may have changed them.
+    flashControlHint: humans => { h.menu.menu.refreshHelp(); h.screens.showControlHint(humans); },
   };
 }
 
@@ -207,7 +215,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onMatchEnd: e => { void endMatch(e); releasePointerLock(); },
     trackOnlineStreak,
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),
-    onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app); },
     // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
     onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
     onTournamentDue: () => h.session.showTournament(),
@@ -222,8 +230,9 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
   if (!__WB_DEBUG_HOOK__ && !import.meta.env.DEV) return;
   debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
-    spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
-    if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
+    const before = fxState.gimmicks.length;
+    spawnGimmick(fxState, mathRng, { arena: S.arena, fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
+    if (x !== undefined && fxState.gimmicks.length > before) fxState.gimmicks[before]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
   debug.attach(coreDebugMembers(h.core));
 }

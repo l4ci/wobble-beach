@@ -15,6 +15,7 @@ import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
 import { cardRoot, mountHomeMenu, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
+import { PODIUM_MIN_WINS } from '../../../src/config/rules';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
@@ -517,6 +518,8 @@ const setupCases: LibraryCase[] = [
       { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
       { state: 'changed-tabs', selector: '#tab-cu-environment[data-changed=true]', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; api.render(); } },
       { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-basic')!.click(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
+      { state: 'arena-open', selector: '#cu-arena .dd.open [role=option]', act: () => { document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-arena .dd-btn')!.click(); } },
+      { state: 'daytime-open', selector: '#cu-daytime .dd.open [role=option]', act: () => { document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-daytime .dd-btn')!.click(); } },
       { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
       // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
@@ -561,7 +564,7 @@ const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidd
 const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
   ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
-  description: `Two, four and eight players, long names and open rule/input dropdowns on the production board. The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
+  description: `Two, three, four and eight players, long names and open rule/input dropdowns on the production board. With three players in single elimination a line above Start says the tournament prize needs two wins and a bye does not count (#2670). The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / drawTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
@@ -578,11 +581,14 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
       act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
+    // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
+    { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),
+      act: () => { const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },
   ],
   mount: tourSetup,
 }, {
   ...decl('tournament-rules-popup'), title: 'Tournament setup · Custom rules popup', group: 'Screens',
-  description: `"Change rules" under the pill line opens a popup with the fifteen shared rule controls grouped into Basic, Environment and Special tabs (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
+  description: `"Change rules" under the pill line opens a popup with the shared rule controls grouped into Basic, Environment and Special tabs (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / openRules', '#m-tour > #t-rules-pop'), { file: 'src/ui/components/custom-rule-controls.ts', symbol: 'customRuleRowsHtml / renderCustomRuleControls', selector: '#t-rules-pop .sect' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#t-pills' }],
   owners: ['m-tour'], obligations: [], capabilities: 'Real tournament-setup factory and rule controls; the rule set lives in the fixture session.',
   expectations: [

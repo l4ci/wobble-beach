@@ -6,6 +6,7 @@ import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
+import { dismissStack } from '../dismiss-stack';
 import { emptyState } from '../components/empty-state';
 import { icon } from '../components/icon';
 import { flagIcon } from '../components/participant-mark';
@@ -23,6 +24,21 @@ import { REPLAYS_DEF } from './defs';
 const HTML = `<div id="m-replays" class="cv" hidden>
   <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
   <p id="replays-offline" role="status" hidden data-i18n="screens.replays.offline"></p>
+  <div id="rp-share" class="rp-share" role="group" aria-labelledby="rp-share-title" hidden>
+    <h3 id="rp-share-title" class="rp-share-title" data-i18n="screens.replays.shareTitle"></h3>
+    <p id="rp-share-match" class="rp-share-match"></p>
+    <p id="rp-share-text" class="rp-share-text" data-i18n="screens.replays.shareExplain"></p>
+    <div id="rp-share-made" class="rp-share-made" hidden>
+      <span id="rp-share-link" class="rp-share-link"></span>
+      <p id="rp-share-status" class="rp-share-status" role="status"></p>
+    </div>
+    <div class="rp-share-row">
+      <button id="rp-share-cancel" type="button" class="btn" data-i18n="screens.common.cancel"></button>
+      <button id="rp-share-go" type="button" class="btn primary" data-i18n="screens.replays.shareGo"></button>
+      <button id="rp-share-copy" type="button" class="btn primary" data-i18n="screens.replays.copy" hidden></button>
+      <button id="rp-share-done" type="button" class="btn" data-i18n="screens.replays.shareDone" hidden></button>
+    </div>
+  </div>
   <div id="replays-list" aria-live="polite"></div>
   <p id="replays-keeps" class="rp-keeps"></p>
   ${closeButton('m-replays-back', 'screens.common.close')}
@@ -68,6 +84,11 @@ const dayKey = (at: number): string => { const d = new Date(at); return `${d.get
 const SVG = (paths: string): string => `<svg class="rp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const SHARE_ICON = SVG('<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>');
 const TRASH_ICON = SVG('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>');
+/** The match in plain words, "vs Ocean" or "Marlin vs Skipper": the row's name and the share panel's subject. */
+function matchName(doc: ReplayDoc): string {
+  const vs = t('screens.replays.vs');
+  return doc.rules.mode === 'bot' ? `${vs} ${doc.names[1]}` : `${doc.names[0]} ${vs} ${doc.names[1]}`;
+}
 const MODE_ICON: Record<ReplayDoc['rules']['mode'], ModeIconId> = { bot: 'bot', '2p': '2p', bots: 'bots', tournament: 'tournament', online: 'online' };
 const MODE_KEY: Record<ReplayDoc['rules']['mode'], TextKey> = {
   bot: 'menu.mode.bot', '2p': 'menu.mode.2p', bots: 'menu.mode.bots', tournament: 'menu.main.quickTour', online: 'menu.main.online',
@@ -101,7 +122,7 @@ function replayRow(doc: ReplayDoc, i: number, unplayable: boolean, canOpen: bool
     ? `<span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${sideName(doc, 1, false)}`
     : `${sideName(doc, 0, winner === 0)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${sideName(doc, 1, winner === 1)}`;
   // The row's name is the action and the match: "Play: vs Ocean". The score and the time stay out of the name.
-  const vs = t('screens.replays.vs'), plain = doc.rules.mode === 'bot' ? `${vs} ${doc.names[1]}` : `${doc.names[0]} ${vs} ${doc.names[1]}`;
+  const plain = matchName(doc);
   const main = `<span class="rp-looks" aria-hidden="true"><canvas class="rp-look"></canvas><canvas class="rp-look"></canvas></span>`
     + `<span class="rp-mid"><b class="rp-title">${title}</b>`
     + `<small class="rp-sub"><time datetime="${new Date(doc.createdAt).toISOString()}">${esc(time)}</time> · ${esc(formatTicks(doc.length))} · <span class="rp-mode">${modeIcon(MODE_ICON[doc.rules.mode])}${esc(modeLabel(doc))}</span></small>`
@@ -150,7 +171,83 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
   let shown: string[] = [];
   let drawn = '';
+  /**
+   * Sharing (#2644). `asked` is the replay the share panel is open for. Publishing waits for the player's yes in that panel.
+   * `links` keeps the link of each replay published while this screen lives: every later copy, and a second Share on the same
+   * row, reuses it and publishes nothing. `sharing` holds the ids with a publish request under way.
+   */
+  let asked: string | null = null;
+  let copyStatus: TextKey | null = null;
+  const links = new Map<string, string>();
   const sharing = new Set<string>();
+  /** Writes the share panel from its state. The panel takes the place of the list while it is open. */
+  function showShare(): void {
+    const doc = asked === null ? undefined : ctx.replays.list().find(d => d.id === asked);
+    // A replay that left the list (deleted on another device) has nothing to publish; a link already made stays to copy.
+    if (asked !== null && !doc && !links.has(asked)) { asked = null; copyStatus = null; offStack(); }
+    const open = asked !== null, link = asked === null ? undefined : links.get(asked), busy = asked !== null && sharing.has(asked);
+    $('rp-share').hidden = !open;
+    $('replays-list').hidden = open; $('replays-keeps').hidden = open;
+    $('rp-share-match').textContent = doc ? matchName(doc) : '';
+    $('rp-share-made').hidden = !link;
+    $('rp-share-link').textContent = link ?? '';
+    $('rp-share-status').textContent = copyStatus ? t(copyStatus) : '';
+    $('rp-share-status').hidden = !copyStatus;
+    const cancel = $<HTMLButtonElement>('rp-share-cancel'), go = $<HTMLButtonElement>('rp-share-go');
+    cancel.hidden = !!link; go.hidden = !!link;
+    cancel.disabled = busy; go.disabled = busy;
+    $('rp-share-copy').hidden = !link; $('rp-share-done').hidden = !link;
+  }
+  // Back (Escape, gamepad B) closes the open panel before the screen (#2221): the panel is a layer on the dismiss stack.
+  let leaveStack: (() => void) | null = null;
+  const offStack = (): void => { leaveStack?.(); leaveStack = null; };
+  function askShare(id: string): void {
+    asked = id; copyStatus = null;
+    offStack();
+    // A panel left behind by a closed screen uses up no Back.
+    leaveStack = dismissStack.push({ close: () => { const seen = asked !== null && !el.hidden; closeShare(); return seen; } });
+    showShare();
+    $(links.has(id) ? 'rp-share-copy' : 'rp-share-cancel').focus();
+  }
+  function closeShare(): void {
+    const id = asked;
+    asked = null; copyStatus = null;
+    offStack();
+    showShare();
+    [...$('replays-list').querySelectorAll<HTMLElement>('[data-replay-share]')].find(button => button.dataset.replayShare === id)?.focus();
+  }
+  /** Copies the link of the open panel. A refused clipboard says so and leaves the link on screen: the share exists. */
+  async function copyLink(): Promise<void> {
+    const id = asked, link = id === null ? undefined : links.get(id);
+    if (!link) return;
+    let copied = true;
+    try { await navigator.clipboard.writeText(link); } catch { copied = false; }
+    if (asked !== id) return;
+    copyStatus = copied ? 'screens.replays.shared' : 'screens.replays.copyFailed';
+    showShare();
+  }
+  /** The player's yes: publishes once, shows the link, then tries the clipboard. */
+  async function publish(): Promise<void> {
+    const id = asked;
+    if (id === null || sharing.has(id) || links.has(id) || !ctx.replays.share) return;
+    sharing.add(id);
+    showShare();
+    try {
+      links.set(id, await ctx.replays.share(id));
+    } catch (error) {
+      const status = error && typeof error === 'object' && 'status' in error ? error.status : null;
+      toast(t(status === 413 ? 'screens.replays.tooLarge' : status === 429 ? 'screens.replays.tryLater' : 'screens.replays.shareFailed'));
+      sharing.delete(id);
+      if (asked === id) closeShare();
+      return;
+    }
+    sharing.delete(id);
+    // The panel was closed meanwhile: the link stays in `links`, the next Share on this row shows it.
+    if (asked !== id) return;
+    showShare();
+    $('rp-share-copy').focus();
+    await copyLink();
+  }
   // Re-simulation is costly: a verdict stays valid while id and final checksum are unchanged.
   const verdicts = new Map<string, ReplayVerdict>();
   const verdictOf = (d: ReplayDoc): ReplayVerdict => {
@@ -182,6 +279,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     // Identical markup keeps its nodes, their wiring and the drawn looks: a background read re-renders the screen.
     const html = replayList(docs, verdictOf, !!ctx.replays.open, !!ctx.replays.share);
     shown = docs.map(d => d.id);
+    showShare();
     if (html === drawn) return;
     drawn = html;
     $('replays-list').innerHTML = html;
@@ -195,33 +293,27 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   }
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);
+    asked = null; copyStatus = null;
+    offStack();
     render();
     setCardTitle(t('screens.title.replays'));
     void ctx.replays.refresh?.().then(() => render());
-  }
-  async function share(id: string): Promise<void> {
-    if (sharing.has(id) || !ctx.replays.share) return;
-    sharing.add(id);
-    try {
-      const link = await ctx.replays.share(id);
-      await navigator.clipboard.writeText(link);
-      toast(t('screens.replays.shared'));
-    } catch (error) {
-      const status = error && typeof error === 'object' && 'status' in error ? error.status : null;
-      toast(t(status === 413 ? 'screens.replays.tooLarge' : status === 429 ? 'screens.replays.tryLater' : 'screens.replays.shareFailed'));
-    } finally { sharing.delete(id); }
   }
   $('replays-list').addEventListener('click', e => {
     const shareId = closestTarget(e, '[data-replay-share]')?.dataset.replayShare;
     if (shareId !== undefined) {
       const doc = ctx.replays.list().find(doc => doc.id === shareId);
-      if (doc && verdictOf(doc) === 'ok') void share(shareId);
+      if (doc && verdictOf(doc) === 'ok' && ctx.replays.share) askShare(shareId);
       return;
     }
     const id = closestTarget(e, '[data-replay-open]')?.dataset.replayOpen;
     const doc = ctx.replays.list().find(doc => doc.id === id);
     if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
   });
+  $('rp-share-cancel').addEventListener('click', closeShare);
+  $('rp-share-done').addEventListener('click', closeShare);
+  $('rp-share-go').addEventListener('click', () => { void publish(); });
+  $('rp-share-copy').addEventListener('click', () => { void copyLink(); });
   $('m-replays-back').addEventListener('click', () => ctx.home.to('m-step1'));
   render();
   return { el, def: REPLAYS_DEF, render, open };

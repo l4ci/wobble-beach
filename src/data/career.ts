@@ -1,3 +1,5 @@
+import type { Arena } from '../config/arenas';
+import type { Daytime } from '../config/sky';
 import type { BotPersonalityId } from '../config/bot-personality';
 import { CUSTOM_DEFAULT, type CustomRules } from '../config/rules';
 import type { SkinRef } from '../config/types';
@@ -14,6 +16,9 @@ export interface CareerOpponent {
   /** Text key of the opponent's name: `career.opponent.<id>`. */
   nameKey: TextKey;
   skin: SkinRef;
+  /** Home court, including every set of a boss match. Independent of the gameplay rules. */
+  arena: Arena;
+  daytime: Daytime;
   personality: BotPersonalityId;
   /** Bot level (index into `DIFF`). */
   level: number;
@@ -42,36 +47,36 @@ const BO3 = { sets: 3 } as const;
 
 export const CAREER: readonly CareerLeague[] = [
   { id: 'rookie', opponents: [
-    regular({ id: 'sunny', parts: ['heartglasses', 'camera', 'stripedswimsuit'], personality: 'classic', level: 0, firstWinGold: 40 }),
-    regular({ id: 'remy', parts: ['chefhat', 'pencil', 'apron'], personality: 'lobber', level: 0, firstWinGold: 40 }),
-    regular({ id: 'bubbles', parts: ['divingmask', 'snorkel', 'wetsuit'], personality: 'trickster', level: 0, firstWinGold: 40 }),
-    regular({ id: 'kai', parts: ['surferhair', 'shellnecklace', 'boardshorts'], personality: 'sprinter', level: 0, firstWinGold: 40 }),
+    regular({ id: 'sunny', arena: 'beach', daytime: 'noon', parts: ['heartglasses', 'camera', 'stripedswimsuit'], personality: 'classic', level: 0, firstWinGold: 40 }),
+    regular({ id: 'remy', arena: 'city', daytime: 'afternoon', parts: ['chefhat', 'pencil', 'apron'], personality: 'lobber', level: 0, firstWinGold: 40 }),
+    regular({ id: 'bubbles', arena: 'cove', daytime: 'noon', parts: ['divingmask', 'snorkel', 'wetsuit'], personality: 'trickster', level: 0, firstWinGold: 40 }),
+    regular({ id: 'kai', arena: 'beach', daytime: 'dawn', parts: ['surferhair', 'shellnecklace', 'boardshorts'], personality: 'sprinter', level: 0, firstWinGold: 40 }),
     // D3: high net.
-    boss({ id: 'coral', parts: ['pirate', 'eyepatch', 'walrus', 'piratebelt'], personality: 'smasher', level: 1, firstWinGold: 150, rules: { ...BO3, net: 1.3 } }),
+    boss({ id: 'coral', arena: 'cove', daytime: 'dusk', parts: ['pirate', 'eyepatch', 'walrus', 'piratebelt'], personality: 'smasher', level: 1, firstWinGold: 150, rules: { ...BO3, net: 1.3 } }),
   ] },
   { id: 'pro', opponents: [
-    regular({ id: 'doc', parts: ['headmirror', 'stethoscope', 'whitecoat'], personality: 'wall', level: 1, firstWinGold: 60 }),
-    regular({ id: 'inspector', parts: ['deerstalker', 'pipe', 'checkedcoat'], personality: 'lobber', level: 1, firstWinGold: 60 }),
-    regular({ id: 'blaze', parts: ['firehelmet', 'firejacket'], personality: 'sprinter', level: 1, firstWinGold: 60 }),
-    regular({ id: 'ace', parts: ['aviatorcap', 'whitescarf'], personality: 'trickster', level: 1, firstWinGold: 60 }),
+    regular({ id: 'doc', arena: 'jungle', daytime: 'afternoon', parts: ['headmirror', 'stethoscope', 'whitecoat'], personality: 'wall', level: 1, firstWinGold: 60 }),
+    regular({ id: 'inspector', arena: 'city', daytime: 'night', parts: ['deerstalker', 'pipe', 'checkedcoat'], personality: 'lobber', level: 1, firstWinGold: 60 }),
+    regular({ id: 'blaze', arena: 'canyon', daytime: 'afternoon', parts: ['firehelmet', 'firejacket'], personality: 'sprinter', level: 1, firstWinGold: 60 }),
+    regular({ id: 'ace', arena: 'moon', daytime: 'dawn', parts: ['aviatorcap', 'whitescarf'], personality: 'trickster', level: 1, firstWinGold: 60 }),
     // D3: catch-up on (the leader runs slower).
-    boss({ id: 'ragnar', parts: ['vikinghelmet', 'chevron', 'furvest'], personality: 'smasher', level: 1, firstWinGold: 200, rules: { ...BO3, catchup: true } }),
+    boss({ id: 'ragnar', arena: 'snow', daytime: 'dawn', parts: ['vikinghelmet', 'chevron', 'furvest'], personality: 'smasher', level: 1, firstWinGold: 200, rules: { ...BO3, catchup: true } }),
   ] },
   { id: 'star', opponents: [
-    regular({ id: 'hana', parts: ['headband', 'ninjasuit'], personality: 'trickster', level: 1, firstWinGold: 80 }),
-    regular({ id: 'cleo', parts: ['nemes', 'cateyes', 'goldcollar'], personality: 'lobber', level: 1, firstWinGold: 80 }),
-    regular({ id: 'maximus', parts: ['laurelwreath', 'toga'], personality: 'wall', level: 2, firstWinGold: 80 }),
-    regular({ id: 'dash', parts: ['sunglasses', 'goldchain', 'tracksuit'], personality: 'sprinter', level: 2, firstWinGold: 80 }),
+    regular({ id: 'hana', arena: 'jungle', daytime: 'night', parts: ['headband', 'ninjasuit'], personality: 'trickster', level: 1, firstWinGold: 80 }),
+    regular({ id: 'cleo', arena: 'canyon', daytime: 'noon', parts: ['nemes', 'cateyes', 'goldcollar'], personality: 'lobber', level: 1, firstWinGold: 80 }),
+    regular({ id: 'maximus', arena: 'stadium', daytime: 'afternoon', parts: ['laurelwreath', 'toga'], personality: 'wall', level: 2, firstWinGold: 80 }),
+    regular({ id: 'dash', arena: 'city', daytime: 'dusk', parts: ['sunglasses', 'goldchain', 'tracksuit'], personality: 'sprinter', level: 2, firstWinGold: 80 }),
     // D3: speed-up rally.
-    boss({ id: 'takeshi', parts: ['kabuto', 'samuraiarmor'], personality: 'trickster', level: 2, firstWinGold: 250, rules: { ...BO3, speedup: true } }),
+    boss({ id: 'takeshi', arena: 'lake', daytime: 'dusk', parts: ['kabuto', 'samuraiarmor'], personality: 'trickster', level: 2, firstWinGold: 250, rules: { ...BO3, speedup: true } }),
   ] },
   { id: 'legend', opponents: [
-    regular({ id: 'rex', parts: ['pompadour', 'starglasses', 'jumpsuit'], personality: 'smasher', level: 2, firstWinGold: 100 }),
-    regular({ id: 'colt', parts: ['cowboyhat', 'handlebar', 'cowboyvest'], personality: 'lobber', level: 2, firstWinGold: 100 }),
-    regular({ id: 'percival', parts: ['knighthelmet', 'knightarmor'], personality: 'wall', level: 2, firstWinGold: 100 }),
-    regular({ id: 'ashby', parts: ['tophat', 'bowtie', 'blacksuit'], personality: 'trickster', level: 2, firstWinGold: 100 }),
+    regular({ id: 'rex', arena: 'moon', daytime: 'deepnight', parts: ['pompadour', 'starglasses', 'jumpsuit'], personality: 'smasher', level: 2, firstWinGold: 100 }),
+    regular({ id: 'colt', arena: 'canyon', daytime: 'dusk', parts: ['cowboyhat', 'handlebar', 'cowboyvest'], personality: 'lobber', level: 2, firstWinGold: 100 }),
+    regular({ id: 'percival', arena: 'snow', daytime: 'noon', parts: ['knighthelmet', 'knightarmor'], personality: 'wall', level: 2, firstWinGold: 100 }),
+    regular({ id: 'ashby', arena: 'lake', daytime: 'night', parts: ['tophat', 'bowtie', 'blacksuit'], personality: 'trickster', level: 2, firstWinGold: 100 }),
     // D3: to 21 points at speed 1.25 with jump power 1.25; Classic, the bot without a weakness.
-    boss({ id: 'goldie', parts: ['visor', 'goldmedal', 'volleyballjersey'], personality: 'classic', level: 2, firstWinGold: 400, rules: { ...BO3, points: 21, speed: 1.25, jump: 1.25 } }),
+    boss({ id: 'goldie', arena: 'stadium', daytime: 'night', parts: ['visor', 'goldmedal', 'volleyballjersey'], personality: 'classic', level: 2, firstWinGold: 400, rules: { ...BO3, points: 21, speed: 1.25, jump: 1.25 } }),
   ] },
 ];
 

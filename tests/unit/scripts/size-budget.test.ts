@@ -8,8 +8,8 @@ import { checkSizeBudget, measureFirstLoads, measureStages } from '../../../scri
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
-type Limits = { menu: number; 'game-view': number; screen: number; language: number; parts: number };
-const LIMITS: Limits = { menu: 1000, 'game-view': 0, screen: 1000, language: 1000, parts: 1000 };
+type Limits = { menu: number; 'game-view': number; arenas: number; screen: number; language: number; parts: number };
+const LIMITS: Limits = { menu: 1000, 'game-view': 0, arenas: 0, screen: 1000, language: 1000, parts: 1000 };
 
 /** The CSS of a two-subset font family, latin declared last as the build emits it. */
 const FONT_CSS = '@font-face{font-family:F;src:url(./ext.woff2) format("woff2");unicode-range:U+0100-02BA}'
@@ -19,7 +19,7 @@ function manifest(dist: string, extra: Record<string, unknown> = {}): void {
   writeFileSync(join(dist, '.vite/first-load.json'), JSON.stringify({
     version: 2, production: true,
     entries: [{ name: 'index.html (de)', lang: 'de', files: ['index.html', 'main.js', 'font.woff2', 'main.js'] }],
-    stages: { 'game-view': [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
+    stages: { 'game-view': [], arenas: [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
     unstaged: [],
     ...extra,
   }));
@@ -96,7 +96,7 @@ describe('first-load gzip budget per stage', () => {
         { name: 'fr/index.html (browser pl)', lang: 'fr', files: ['index.html', 'main.css', 'fr.js', 'pl.js'] },
         { name: 'pl/index.html', lang: 'pl', files: ['index.html', 'main.css', 'pl.js'] },
       ],
-      stages: { 'game-view': [], screen: [], language: [{ name: 'fr', files: ['fr.js'] }, { name: 'pl', files: ['pl.js'] }] },
+      stages: { 'game-view': [], arenas: [], screen: [], language: [{ name: 'fr', files: ['fr.js'] }, { name: 'pl', files: ['pl.js'] }] },
     });
     const [fr, pl] = measureFirstLoads(dist).map(e => e.files.map(f => f.file).sort());
     expect(fr).toEqual(['bg.png', 'fr.js', 'index.html', 'latin.woff2', 'main.css', 'pl.js']);

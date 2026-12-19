@@ -105,18 +105,45 @@ test('replays: unplayable entries disable open and share, playable open emits, d
   await expect(frame.locator('#replays-list p')).toBeVisible();
 });
 
-test('replays: share failures surface as toasts and nothing reaches the network or the real clipboard', async ({ page }) => {
+test('replays: share asks first, a server refusal is a toast, a denied clipboard keeps the link, nothing reaches the network or the real clipboard', async ({ page }) => {
   const escaped: string[] = [];
   page.on('request', request => { if (/\/api(?:\/|$)/.test(request.url())) escaped.push(request.url()); });
-  for (const id of ['replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']) {
-    const frame = await openCase(page, id, { query: pristine });
+  const shares = page.locator('#events li', { hasText: 'replays.share' });
+  // #2644: Share opens the panel and publishes nothing; Cancel returns to the list.
+  let frame = await openCase(page, 'replays-share-denied', { query: pristine });
+  await frame.locator('[data-replay-share]').first().click();
+  await expect(frame.locator('#rp-share-text')).toBeVisible();
+  await expect(frame.locator('#replays-list')).toBeHidden();
+  await frame.locator('#rp-share-cancel').click();
+  await expect(frame.locator('#rp-share')).toBeHidden();
+  await expect(frame.locator('[data-replay-share]').first()).toBeVisible();
+  await expect(shares).toHaveCount(0);
+  for (const id of ['replays-share-too-large', 'replays-share-try-later']) {
+    frame = await openCase(page, id, { query: pristine });
     await frame.locator('[data-replay-share]').first().click();
+    await frame.locator('#rp-share-go').click();
     await expect(frame.locator('#toast.show'), id).toBeVisible();
+    await expect(frame.locator('#rp-share'), id).toBeHidden();
     await event(page, 'replays.share');
   }
+  // The yes publishes once; the frame denies the clipboard, so the link stays on screen and each copy reuses it.
   await openCase(page, 'replays-share-denied', { query: pristine });
-  await preview(page).locator('[data-replay-share]').first().click();
-  await event(page, 'denied: "clipboard.writeText"');
+  frame = preview(page);
+  // Counted from here: the event list may still hold the cases before.
+  const denied = page.locator('#events li', { hasText: 'denied: "clipboard.writeText"' });
+  const sharesBefore = await shares.count(), deniedBefore = await denied.count();
+  await frame.locator('[data-replay-share]').first().click();
+  await frame.locator('#rp-share-go').click();
+  await expect(denied).toHaveCount(deniedBefore + 1);
+  await expect(frame.locator('#rp-share-status')).toBeVisible();
+  const link = await frame.locator('#rp-share-link').textContent();
+  expect(link).toMatch(/\/replay\/r-ok$/);
+  await frame.locator('#rp-share-copy').click();
+  await expect(denied).toHaveCount(deniedBefore + 2);
+  await expect(frame.locator('#rp-share-link')).toHaveText(link!);
+  await expect(shares).toHaveCount(sharesBefore + 1);
+  await frame.locator('#rp-share-done').click();
+  await expect(frame.locator('#replays-list')).toBeVisible();
   expect(escaped).toEqual([]);
 });
 
@@ -464,7 +491,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(sets).toContainText('Best of 5');
   await frame.locator('#ol-rules button').last().click();
   const custom = frame.locator('#ol-custom');
-  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(11);
+  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(13);
   await expect(custom.locator('.chips .chip')).toHaveCount(8);
   await expect(custom.locator('#reset-olcu-')).toHaveCount(1);
   const points = custom.getByRole('combobox', { name: /Punkte/ });
@@ -477,7 +504,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(frame.locator('#ol-sets [role=combobox]')).toContainText('Best of 5');
   await frame.locator('#ol-rules button').last().click();
   await expect(custom.getByRole('combobox', { name: /Punkte/ })).toContainText('bis 5');
-  // Keyboard, not a click: with fifteen custom rows the button lies below the catalog page's own viewport.
+  // Keyboard, not a click: with seventeen custom rows the button lies below the catalog page's own viewport.
   await frame.locator('#ol-create').press('Enter');
   await event(page, /online.host:.*"setsMode":5.*"on":true.*"points":5/);
 });
@@ -507,7 +534,7 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
         }
       }
     }
-    expect(total).toBe(11);
+    expect(total).toBe(13);
   });
 }
 

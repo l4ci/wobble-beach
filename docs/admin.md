@@ -14,7 +14,7 @@ For `GET /api/admin/stats` (including the optional `tracking` section of `AdminS
 
 ## Totals (`GET /api/admin/stats`)
 
-Totals only: activated accounts, known unlinked guest devices, new accounts/devices in the last 7/30 days, and separate counts plus bytes for documents, deletion markers, accounts and restore backups.
+Totals only: activated accounts, known unlinked guest devices, new accounts/devices in the last 7/30 days, and separate counts plus bytes for documents, deletion markers and account documents.
 
 Guests are devices, not people; offline-only guests are missing. New devices include linked ones. Counts are current stock, so deletions can lower them. Migration 006 records the first activation of new accounts; unconfirmed sign-in links do not count. Historical accounts without a provable time show separately as unknown and are missing from the 7/30-day values. The memory adapter reports the database size as unavailable.
 

@@ -33,7 +33,7 @@ export const feedback: LibraryCase[] = [
     description: 'Production toast() with an icon, title and optional second line. A gain toast shows the icon of the thing gained (achievement, quest, item category, set); a notice shows a warning or info mark. Three slots share one FIFO queue.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .toast-item' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
     owners: ['global'],
-    capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
+    capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. A popup that offers an action (#2646) has an action button and a close button: only the action button runs the action, and each fixture button counts the runs in data-ran. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
       ...([['ticket-version', 'screens.menu.ticketVersionMismatch'], ['ticket-refused', 'screens.menu.ticketRefused'], ['ticket-offline', 'screens.menu.offlineNoReward'], ['ticket-busy', 'online.err.queue-full'], ['ticket-blocked-refused', 'screens.menu.ticketStartRefused'], ['ticket-server-error', 'screens.menu.ticketRefused']] as const).map(([kind, key]) => ({
@@ -61,6 +61,12 @@ export const feedback: LibraryCase[] = [
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
       { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },
       { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
+      // #2646: an offered action has its own button; the × closes and runs nothing, also for a merged group.
+      { state: 'action-toast', selector: '#toast.show .toast-offer .toast-action', role: 'button', text: () => t('screens.common.noticeRetry'), act: () => click('button[data-toast="action"]') },
+      { state: 'action-closed', selector: 'button[data-toast="action"][data-ran="0"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action"]'); click('#toast button.toast-close'); } },
+      { state: 'action-run', selector: 'button[data-toast="action"][data-ran="1"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action"]'); click('#toast .toast-action'); } },
+      { state: 'action-merged-toast', selector: '#toast.show .toast-offer:only-child .toast-action', role: 'button', text: () => t('screens.common.noticeClaim'), act: () => click('button[data-toast="action-merged"]') },
+      { state: 'action-merged-closed', selector: 'button[data-toast="action-merged"][data-ran="0"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action-merged"]'); click('#toast button.toast-close'); } },
     ],
     async mount({ card }) {
       const [{ toast, holdToastTimers }, { unlockToastNote }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/components/achievement-row')]);
@@ -68,11 +74,14 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['pad-fallback-keyboard', 'Show absent gamepad, keyboard'], ['pad-fallback-pad', 'Show absent gamepad, free pad'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['result-not-saved', 'Show result not saved'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['pad-fallback-keyboard', 'Show absent gamepad, keyboard'], ['pad-fallback-pad', 'Show absent gamepad, free pad'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['result-not-saved', 'Show result not saved'], ['merged', 'Show merged rewards'], ['action', 'Show retry action'], ['action-merged', 'Show merged claim actions'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
-          for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
+          // Every popup has one .toast-close: the × glyph inside a plain popup, the close button of one with an action. It runs no action.
+          for (let el = document.querySelector<HTMLElement>('#toast .toast-close'); el; el = document.querySelector<HTMLElement>('#toast .toast-close')) el.click();
+          const ran = () => { button.dataset.ran = String(Number(button.dataset.ran) + 1); };
+          if (kind === 'action' || kind === 'action-merged') button.dataset.ran = '0';
           if (kind in TICKET_NOTICES) {
             const [refusal, blocked, wait] = TICKET_NOTICES[kind as keyof typeof TICKET_NOTICES];
             toastMatchStart(refusal, blocked, wait);
@@ -87,6 +96,8 @@ export const feedback: LibraryCase[] = [
           else if (kind === 'rarity') toast({ gain: SETS_ICON, title: t('rarity.unlocked', { name: t('rarity.shell') }), sub: '' });
           else if (kind === 'level-required') toast({ notice: 'mark:warning', title: t('screens.shop.levelRequired', { n: 10 }), sub: 'Cap' });
           else if (kind === 'merged') for (const amount of [20, 50]) toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: amount }), sub: 'Fixture', merge: { kind: 'gold-credit:fixture', amount, title: gold => t('screens.ach.claimedTitle', { gold }) } });
+          else if (kind === 'action') toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: ran } });
+          else if (kind === 'action-merged') for (const sub of ['Wins', 'Points']) toast({ gain: 'quest:wins', title: 'Quest complete', sub, action: { label: t('screens.common.noticeClaim'), run: ran }, merge: { kind: 'quest-ready:fixture' } });
           else if (kind === 'warning') toast({ notice: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
           // #1715: a purchase shows the icon of the bought item's category; a set shows the shop's Sets icon.
           else if (kind === 'purchase') toast({ gain: 'cosmetic:cap', title: 'Purchased', sub: 'Cap' });

@@ -26,7 +26,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Shared scenery
 
-Peers see identical gimmick types at identical ticks under the same sky. The host sends `daytime` and active `seasons` in `hello`; its clock applies throughout the match. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
+Peers see identical gimmick types at identical ticks under the same sky. The host sends the opening `daytime` and active `seasons` in `hello`. Both peers use the match seed to pick the same arena and shuffle the remaining times of day. The arena lasts the whole match. Each new set gets a different light unless Custom fixes it. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
 
 `src/fx/scenery-plan.ts` derives type, tick, direction and spawn parameters solely from seed/tick. `sceneryFrom` derives the scenery seed from the match seed; handshake needs no extra randomness. Each device computes the plan; prediction, rollback and reconnection never duplicate spawns. Local filters apply only at spawn: disabling sea effects removes water gimmicks, reduced motion replaces fireworks/fireflies with the simple motif, disabling gimmicks removes everything. A second gimmick of the same type never appears.
 
@@ -46,7 +46,7 @@ Leaving after one confirmed point is a loss. Ranked 0:0 also counts once the ser
 
 This covers Leave, closing/reloading tabs and proven signalling departures without timely reconnection. The remaining player wins at the confirmed score even when behind. The result screen reports departure and score ("Opponent left: win awarded").
 
-Winners receive ordinary online XP for actual points/smashes, game/win bonuses, and gold for actual points, won sets and match victory. No points/sets are invented. Winning continues the reward streak; leavers receive nothing and lose their streak. Receipt and credit save together, preventing duplicate payouts even after reload.
+Winners receive ordinary online XP for actual points/smashes, game/win bonuses, and gold for actual points, won sets and match victory. No points/sets are invented. Winning continues the reward streak; leavers are paid what they played by the give-up rule (points, won sets and smashes; no game XP, win bonus or match gold; nothing before the first point) and lose their streak. Receipt and credit save together, preventing duplicate payouts even after reload.
 
 After the first confirmed point, storage provisionally resets the streak so closing a tab cannot preserve it. The live page retains the previous value: timely reconnection resumes, scored settlement uses it, unscored settlement restores it. Ranked 0:0 has no provisional reset: closing the tab preserves the streak despite a server-scored loss. Checksum desync remains unscored and restores it. Persistence requires working device storage.
 

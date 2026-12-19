@@ -52,7 +52,7 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
 
 /** The reward toast at the next visit (`unseen` paid invitations); a tap opens the invite tab. `show` hides it in Purist. */
 export function referralRewardToast(unseen: number, open: () => void, show: () => boolean): GainToast {
-  return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), open, show };
+  return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), action: { label: t('screens.common.noticeView'), run: open }, show };
 }
 
 export interface ReferralPorts { cloud?: { referrals: ReferralUi } | null }

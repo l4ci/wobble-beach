@@ -111,6 +111,7 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
 const HTML = boardHtml({
   id: 'online-end', titleKey: 'online.end.title.void',
   body: `<div class="go-score" hidden></div>
+      <div class="go-notice" hidden></div>
       <p class="go-stats" hidden></p>
       <p class="onote" id="oe-note" hidden></p>
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
@@ -150,7 +151,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
-  const scoreFloor = createScoreFloor();
+  const scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const event = el.querySelector<HTMLElement>('.oe-event')!, eventName = el.querySelector<HTMLElement>('.oe-event-name')!;
   const eventRules = el.querySelector<HTMLElement>('.rule-pills')!;
   const friendRow = el.querySelector<HTMLElement>('#oe-friend-row')!, friendButton = el.querySelector<HTMLButtonElement>('#oe-friend')!;
@@ -215,7 +216,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
       score.innerHTML = played ? setScoreHtml(ctx.query.matchScore, ctx.query.matchOverview.maxSets) : ''; score.hidden = !played;
       stats.innerHTML = played ? statsHtml(ctx.query.matchScore) : ''; stats.hidden = !played;
     }
-    scoreFloor(played ? score : null);
+    scoreFloor(played ? score : null, noticeRow);
     const eventKey = m.event ? JSON.stringify(m.event) : '';
     if (eventKey !== shownEvent) {
       shownEvent = eventKey;

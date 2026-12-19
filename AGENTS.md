@@ -19,8 +19,8 @@ pnpm test:visual:refs  # regenerate refs (intended look change only, own commit)
 pnpm test:engines # sim harness: checksums compared in chromium, webkit, Node; online app specs need `pnpm build:test && pnpm build:cloud:test`
 pnpm lint         # ESLint (typescript-eslint): floating promises, `any` without `// legacy:` comment, `.only` in tests; no format rules
 pnpm check        # typecheck, lint, licences, generated-file checks, test, build, server typecheck + test, check:int
-pnpm test:assets  # node --test: asset scripts and part images (serial, share port 5199)
-pnpm test:deploy  # production Caddyfile vs built `dist` (language paths, redirect, cache headers, preview forwarding; needs Caddy or Docker, `pnpm test:deploy:build` builds first) + broken-Caddyfile counter-check
+pnpm test:assets  # node --test, 4 files at a time: asset scripts and part images (11 ports from `ROTA_PORT_BASE`, default 5199)
+pnpm test:deploy  # production Caddyfile vs built `dist` (language paths, redirect, cache headers, preview forwarding; needs Caddy or Docker, `pnpm test:deploy:build` builds first) + broken-Caddyfile counter-check, backup script test, third-party notices, edge redirects
 pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; after test:visual and test:engines, own ports and build dirs
 pnpm gate         # full gate: builds dist and dist-cloud once, independent steps parallel (--jobs N, --serial: shortest steps first, --plan); logs in tests/visual/__out__/gate
 pnpm gate:changed # gate, only steps hit by changed paths (rules in scripts/gate-lib.mjs; unknown path: all; --base REF)
@@ -41,9 +41,9 @@ UI pixel rule: a change that can alter pixels or UI-library output shows in the 
 
 ## Module rules
 
-- Import direction (architecture test `tests/unit/architecture/import-direction.test.ts` fails on violation): `config data sim storage tournament profile game` import nothing at runtime from `render ui audio fx input app` (exceptions in the test). `ui` never imports `game`. `render fx audio input` never import `ui` or `game`. Only `src/main.ts` imports `app/`.
+- Import direction (architecture test `tests/unit/architecture/import-direction.test.ts` fails on violation): `config data sim storage tournament profile game i18n` import nothing at runtime from `render ui audio fx input app` (no exceptions). `ui` never imports `game`. `render fx audio input` never import `ui` or `game`. Only `src/main.ts` imports `app/`.
 - Layer order (rank table in the same test): `i18n` < `config` < `sim` < `data` < `tournament` < `profile` < `storage` < `net` < `game` < `audio` < `fx` < `render` < `input` < `ui` < `app` < `main.ts`. A layer imports only equal or lower ranks; exceptions with reasons are in the test. `net` imports only `net`, `sim`, `config` and `@wobble/shared`.
-- The client imports the wire contract via `@wobble/shared`, `@wobble/shared/protocol` or `@wobble/shared/text`, never by relative path into `packages/`.
+- The client imports the wire contract via `@wobble/shared` or a `@wobble/shared/<subpath>` export (`protocol`, `text`, `languages`, `match`), never by relative path into `packages/`.
 - `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` are browser-free: no `document`, `window`, `localStorage`. `game/loop.ts` may use `requestAnimationFrame`.
 - `Math.random`, `new Date`, `setTimeout` etc. are banned in `src/{config,data,sim,storage,tournament,profile,game}`. Exceptions: `sim/rng.ts` (random source), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). The sim draws randomness only from the injected `Rng`.
 - `src/sim` uses engine-dependent `Math` functions (`sin`, `hypot`, `pow` etc.) only via `sim/math.ts`.

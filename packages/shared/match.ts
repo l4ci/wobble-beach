@@ -45,6 +45,7 @@ export { setPrice } from '../../src/profile/cosmetic-sets';
 export { activeSeasons } from '../../src/data/seasons';
 export type { SeasonId } from '../../src/data/seasons';
 // Achievement claims (#1409): the client's tier table, reached tier and tier gold, so the server books a claim with the same numbers.
+export { ARENAS, matchArena } from '../../src/config/arenas';
 export { ACH_TIERS, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
 // The tournament podium (#1346 T6): the server books the winner's award with the client's own rule.
 export { levelRewards, tournamentAward } from '../../src/profile/economy';

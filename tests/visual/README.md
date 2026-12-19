@@ -1,8 +1,8 @@
 # Visual regression harness
 
-311 pixel scenarios (208 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 620 comparisons (208 in desktop, 207 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 795 PNGs in all (265 desktop, 263 webkit, 134 mobile, 133 webkit-mobile).
-Inventory: 2026-11-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
+337 pixel scenarios (226 desktop, 111 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 671 comparisons (226 in desktop, 224 in webkit, 111 in mobile, 110 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 837 PNGs in all (281 desktop, 279 webkit, 139 mobile, 138 webkit-mobile).
+Inventory: 2026-12-19. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
@@ -24,7 +24,7 @@ The seven `impact-*` scenarios capture real fixed-tick player, ground, wall and 
 
 `set-card-leprechaun`, `set-card-easterbunny`, `set-card-gingerbread`, `set-card-frog` and `set-card-giraffe` crop the real wardrobe set thumbnails with the sets owned, so their availability is independent of the sale calendar. They cover the patterned body previews (#2251, #2291, #2398), in Chromium and WebKit. The UI-library case `canvas-set-thumbnails` shows each at card and detail size.
 
-The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
+The `wobble-hair-a` through `wobble-hair-h` scenarios cover 15 of the 16 hairstyles (not `surferhair`) on game
 blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
 `inventory-tablet-hair` captures the wardrobe tiles. Run these checks with
 `pnpm exec playwright test tests/visual/compare.spec.ts --grep "wobble-hair|inventory-tablet-hair"`.
@@ -147,14 +147,15 @@ before its reference is renewed; a drift without a cause is a new noise source a
 Google Fonts answers the same CSS request with different Fredoka builds (a different stylesheet and a different
 woff2 file, roughly 1 in 10 requests). The glyph advances differ slightly, so text-heavy screens such as `credits`
 drifted by a ratio of 0.005889 against the stored refs. The font-loading wait was not at fault: the harness
-already handled late and failed fonts. `compare.spec.ts` therefore serves the pinned copies in `fonts/` for the
-Google Fonts CSS and font requests made by the build. These routes remain required by `index.html`. To refresh them, fetch the CSS with the
-Playwright Chromium user agent, keep the build the refs were made with, and regenerate all refs.
+already handled late and failed fonts. The app now self-hosts these pinned files (`src/styles/fonts/`): the build
+makes no Google Fonts request, and `compare.spec.ts` has no font route. `fonts/` stays only for the UI library
+(`tools/ui-library/vite.config.ts`) and `scripts/gen-seo-assets.mjs`.
 
 ## WebKit determinism
 
-Font pinning and the determinism script run under WebKit as well as Chromium. The 155 WebKit PNG refs
-cover both desktop and mobile projects. No scenario is excluded for WebKit. If one turns flaky, add a per-scenario
+Font pinning and the determinism script run under WebKit as well as Chromium. The 417 WebKit PNG refs
+cover both desktop and mobile projects. Three scenarios skip WebKit (`chromiumOnly`: the two streak crops and
+`main-menu-duo-browser-landscape`). If one turns flaky, add a per-scenario
 skip with a written reason; never raise the tolerance.
 
 ## Interactive gimmick reactions (#288)

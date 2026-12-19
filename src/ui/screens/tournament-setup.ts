@@ -3,7 +3,7 @@ import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../conte
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';
-import type { TourPlayer } from '../../tournament/model';
+import type { TourFormat, TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';
 import { dedupeTourColors, tourRandomColors, type ColorPoolOf } from '../../tournament/bracket';
 import { ownedColors } from '../../profile/colors';
@@ -18,7 +18,8 @@ import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel, setsChoices } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
-import { PRIZE_MIN_POINTS, endsSetsEarly, podiumCounts, type CustomRules } from '../../config/rules';
+import { TOURNAMENT_PLAYERS_MIN } from '@wobble/shared/protocol';
+import { PODIUM_MIN_WINS, PRIZE_MIN_POINTS, endsSetsEarly, podiumCanMiss, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
 import { localCoopDeviceOptions } from '../components/device-options';
 import { deviceSelectionChips } from '../components/input-selection';
@@ -41,6 +42,7 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     <div class="t-rules-more" id="t-rules-more" hidden><button type="button" class="chip" id="t-rules-edit" aria-haspopup="dialog" aria-expanded="false" aria-controls="t-rules-pop" data-i18n="menu.tsetup.changeRules"></button><p class="hint" id="t-noprize" hidden></p></div>
     <div class="label" data-i18n="menu.setup.players"></div>
     <div class="slots" id="t-players"></div>
+    <p class="hint" id="t-award-hint" hidden></p>
     <div class="actions"><button class="btn primary big" id="t-start"></button></div>
     ${closeButton('t-back', 'menu.back')}
     <div class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
@@ -74,6 +76,15 @@ export interface TournamentSetupPorts extends DevicePorts {
 export function noPrizeHint(custom: Pick<CustomRules, 'on' | 'points'> & Partial<Pick<CustomRules, 'golden' | 'time'>>): string | null {
   if (podiumCounts(custom)) return null;
   return endsSetsEarly(custom) ? t('menu.tsetup.noPrizeShort') : t('menu.tsetup.noPrize', { n: PRIZE_MIN_POINTS });
+}
+/**
+ * The setup's hint that the champion of this bracket can end without the podium award (#2670): shown for a field that can start,
+ * whose rules pay a podium at all (else `noPrizeHint` speaks) and whose shortest champion path is below the award's won matches
+ * (`podiumCanMiss`, the award rule itself).
+ */
+export function awardHint(players: number, format: TourFormat, custom: Parameters<typeof podiumCounts>[0]): string | null {
+  if (players < TOURNAMENT_PLAYERS_MIN || !podiumCounts(custom) || !podiumCanMiss(players, format)) return null;
+  return t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS });
 }
 
 export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {
@@ -171,13 +182,16 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       box.appendChild(slot);
     });
     const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', () => addTourPlayer()); box.appendChild(add);
-    $<HTMLButtonElement>('t-start').disabled = n < 3;
-    $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
+    const award = awardHint(n, tour.format, custom);
+    $('t-award-hint').hidden = award === null;
+    $('t-award-hint').textContent = award ?? '';
+    $<HTMLButtonElement>('t-start').disabled = n < TOURNAMENT_PLAYERS_MIN;
+    $('t-start').textContent = t(n < TOURNAMENT_PLAYERS_MIN ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
   $('t-back').addEventListener('click', () => ctx.home.to('m-sub'));
   $('t-start').addEventListener('click', () => {
-    if (tour.players.length < 3) return;
+    if (tour.players.length < TOURNAMENT_PLAYERS_MIN) return;
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng, s.custom); ctx.actions.showTournament();
   });
 
