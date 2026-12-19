@@ -26,8 +26,8 @@ function longDocs(count = 20): ReplayDoc[] {
 /** The most this device keeps (MAX_ENTRIES in storage/replay-store.ts): five rows, the store is full. */
 function fullDocs(): ReplayDoc[] { return longDocs(5).map(doc => ({ ...doc, id: doc.id.replace('long', 'full') })); }
 /**
- * One row of every kind (#2612), ten minutes apart so they share a day: a bot win and loss (stripe and word), an online match with
- * flags and a neutral stripe, a tournament match, two very long names, and an old replay that cannot play and carries none of the
+ * One row of every kind (#2612), ten minutes apart so they share a day: a bot win and loss (stripe and word), an online match that
+ * stores the player's side (a loss), an online match without it with flags and a neutral stripe, a tournament match, two very long names, and an old replay that cannot play and carries none of the
  * optional data (no countries, no public ids).
  */
 function rowDocs(): ReplayDoc[] {
@@ -38,6 +38,7 @@ function rowDocs(): ReplayDoc[] {
     row('r-win', 0, { names: ['Sunny', 'Ocean'], rules: rules('bot', 1), sets: [2, 0], score: [21, 9] }),
     row('r-loss', 1, { names: ['Sunny', 'Ocean'], rules: rules('bot', 2), sets: [0, 2], score: [12, 21] }),
     row('r-neutral', 2, { names: ['Marlin', 'Skipper'], rules: rules('online'), countries: ['DE', 'NL'], sets: [1, 2], score: [18, 21] }),
+    row('r-online-own', 2.5, { names: ['Marlin', 'Skipper'], rules: rules('online'), countries: ['DE', 'NL'], sets: [2, 1], score: [21, 17], ownSide: 1 }),
     row('r-tour', 3, { names: ['Sunny', 'Coral'], rules: rules('tournament'), tournament: { round: 'Semifinal', matchIndex: 0 }, sets: [2, 1], score: [21, 17] }),
     row('r-long-names', 4, { names: ['Extraordinarily Long Player Name', 'Another Remarkably Long Opponent Name'], rules: rules('2p'), sets: [2, 1], score: [21, 19] }),
     row('r-old', 5, { names: ['Sunny', 'Ocean'], rules: rules('bot', 0), sets: [2, 0], score: [21, 3] }),
@@ -73,11 +74,12 @@ const replayCases: LibraryCase[] = [
     [{ state: 'long', selector: '#replays-list .rp-group:last-child article:last-child' }, { state: 'long', selector: '#replays-keeps.full', text: key('screens.replays.keepsAccount', { n: 20 }) }]),
   listCase('replays-full', 'Replays · full device store', 'Five recordings, the most this device keeps: the note under the list says so and is set apart, because the oldest goes when the next match ends.', { docs: fullDocs(), verdicts: VERDICTS },
     [{ state: 'full-store', selector: '#replays-keeps.full', text: key('screens.replays.keepsLocal', { n: 5 }) }]),
-  listCase('replays-rows', 'Replays · every kind of row', 'A list of rows: a bot win and loss, a neutral online row with flags and a trophy on the winner, a tournament match, very long names and an old replay under its own heading.', { docs: rowDocs(), verdicts: VERDICTS },
+  listCase('replays-rows', 'Replays · every kind of row', 'A list of rows: a bot win and loss, an online replay that knows the own side and shows a loss (#2641), a neutral online row of an older replay with flags and a trophy on the winner, a tournament match, very long names and an old replay under its own heading.', { docs: rowDocs(), verdicts: VERDICTS },
     [
       { state: 'many', selector: '#replays-list .rp-group:nth-child(2) .rp-day', text: key('screens.replays.groupOld') },
       { state: 'win', selector: '[data-replay-open="r-win"] .rp-res', text: key('screens.replays.win'), absent: '[data-replay-open="r-win"] .rp-won' },
       { state: 'loss', selector: '.rp-row.rp-l [data-replay-open="r-loss"] .rp-res', text: key('screens.replays.loss') },
+      { state: 'online-own-side', selector: '.rp-row.rp-l [data-replay-open="r-online-own"] .rp-res', text: key('screens.replays.loss') },
       { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .rp-title .rp-name:last-child .rp-won', absent: '[data-replay-open="r-neutral"] .rp-res, [data-replay-open="r-neutral"] .rp-name:first-child .rp-won' },
       { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .flag-icon' },
       { state: 'tournament', selector: '[data-replay-open="r-tour"] .rp-mode', text: () => `${t('menu.main.quickTour')} · ${t('screens.replays.round', { round: 'Semifinal', n: 1 })}` },

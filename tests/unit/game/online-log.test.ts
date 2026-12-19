@@ -256,6 +256,16 @@ describe('finished online replays (#380)', () => {
     expect(validateReplayDoc(JSON.parse(JSON.stringify(doc)))).toBe(true);
   });
 
+  it('2641 stores the local side of an online match in the replay; a log from the other seat stores the other side', () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+    play(link, peers, ended);
+    expect(replayFromOnlineLog(logOf(peers[0]!))?.ownSide).toBe(0);
+    const guest = replayFromOnlineLog(logOf(peers[1]!));
+    expect(guest?.ownSide).toBe(1);
+    expect(validateReplayDoc(JSON.parse(JSON.stringify(guest)))).toBe(true);
+  });
+
   it('2365 carries the handshake public ids into the replay doc, and nothing else of an account', () => {
     const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
     const hs = result(SHORT);

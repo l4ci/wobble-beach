@@ -88,7 +88,7 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   const match = newMatchState(colors, log.names), recorder = new ReplayRecorder();
   match.frame = log.initialFrame ?? 0;
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
-    initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
+    ownSide: log.side, initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: legacyBallIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
     ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}),
     ...replayPublicIds([log.cosmetics[0].publicId ?? null, log.cosmetics[1].publicId ?? null]) }, rng);
