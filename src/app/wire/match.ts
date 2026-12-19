@@ -2,6 +2,7 @@ import { weekendBonusAt } from '@wobble/shared';
 import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
+import { createSessionWait } from '../session-wait';
 import { createDebugSession } from '../debug-session';
 import { coreDebugMembers, createDebugApi } from '../debug-hook';
 import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
@@ -114,6 +115,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   // Signed-in bot, 2p and tournament matches take a server ticket (#1346, shadow); without an account client every start stays synchronous.
   const tickets = createLocalTickets({
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
+    // #2671: a start between page load and the first session read waits for that read, only on a device that holds an account.
+    sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: ({ participants, ...e }) => h.account.resultQueue?.enqueue(unsentResult({ ...e, participants: participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) })),

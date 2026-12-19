@@ -135,8 +135,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     for (let si = 0; si < 2; si++) {
       const sd = sides[si];
       if (e.pointerId === sd.stickId) {
-        // a short tap without dragging = jump (in 2-player mode)
-        if (stickTapJump(sd, twoHumans(), performance.now())) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
+        // a short tap without dragging = jump (in 2-player mode); a cancelled contact only releases the stick
+        if (stickTapJump(sd, e, twoHumans(), performance.now())) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
         stickRelease(si);
       }
       const touchJump = jumpAfterPointerRelease(sd.extra, e.pointerId, sd.stickHeld);

@@ -1,5 +1,5 @@
 import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, GROUND, NET_TOP, TICK_HZ } from './constants';
-import { CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT, type CustomRules, type TournamentFormat } from '@wobble/shared/protocol';
 
 // Custom mode (local coop, bot, tournament and online): rules are free to choose. Fields, choosable values (the UI only adds labels)
 // and defaults live once in `@wobble/shared` (#1948).
@@ -29,6 +29,24 @@ export const PODIUM_MIN_WINS = 2;
  * `PODIUM_MIN_WINS` matches won at the end. The one rule of the client award, the client registration and the server registration.
  */
 export function podiumWinsEnough(wins: number, givenUpWins: number): boolean { return wins - givenUpWins >= PODIUM_MIN_WINS; }
+/**
+ * The fewest matches the champion of a bracket of `players` entrants in `format` can have won at the end, with no give-up. With
+ * `rounds = ceil(log2(players))`: every bye sits in the first winners round, so one seat plays one match less when the field is no
+ * power of two. Single elimination: the champion wins every round it plays. Double elimination: the shortest path wins every
+ * winners round and the grand final; a path with a loss wins more. Pinned against real brackets in
+ * `tests/unit/tournament/champion-wins.test.ts`.
+ */
+export function fewestChampionWins(players: number, format: TournamentFormat): number {
+  if (players < 2) return 0;
+  let rounds = 0, size = 1;
+  while (size < players) { size *= 2; rounds++; }
+  return rounds - (size > players ? 1 : 0) + (format === 'double' ? 1 : 0);
+}
+/**
+ * True when a bracket of `players` entrants in `format` can end with a champion that gets no podium award although nobody gave up
+ * (#2670): its shortest champion path is below `podiumWinsEnough`. The setup's hint reads this, so the text follows the award rule.
+ */
+export function podiumCanMiss(players: number, format: TournamentFormat): boolean { return !podiumWinsEnough(fewestChampionWins(players, format), 0); }
 /** True when `r` differs from the default rules in any field other than `on` (the play-time choice that counts for house rules). */
 export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);
