@@ -4,8 +4,9 @@ import type { Side } from '../sim/types';
 /**
  * How a match started. `new` and `rematch` are a player's action in any mode (an online rematch is a new handshake, `new`).
  * `auto` is the automatic bot-vs-bot restart; `attract` is the onboarding scenery match (#1240) and its restarts.
+ * `resume` is a bot match continued after a reload (#2407): it was counted as played when it began, so only the parts a running match needs run again.
  */
-export type MatchStartKind = 'new' | 'rematch' | 'auto' | 'attract';
+export type MatchStartKind = 'new' | 'rematch' | 'auto' | 'attract' | 'resume';
 
 /** What the host does around a match; the lifecycle decides which of them run and in which order. */
 export interface MatchLifecyclePorts {
@@ -35,7 +36,7 @@ export function createMatchLifecycle(p: MatchLifecyclePorts): MatchLifecycle {
   return {
     started(mode, how) {
       if (how === 'attract') return;   // scenery: no play, no quest, no visit
-      p.recordPlay();
+      if (how !== 'resume') p.recordPlay();
       p.startQuests();
       if (how !== 'auto') p.visitStart(mode);   // the automatic bot-vs-bot restart is not a visitor action (#948)
     },

@@ -45,18 +45,33 @@ function diff(prev: Track, f: InputFrame): string {
   return out;
 }
 
-export function encodeInputBody(frames: InputLog['frames']): string {
-  const state = fresh(), tokens: string[] = [];
-  let last = '', count = 0;
-  const flush = (): void => { if (count) tokens.push(count > 1 ? `${last}*${count}` : last); };
-  for (const pair of frames) {
-    const a = diff(state[0], pair[0]), b = diff(state[1], pair[1]);
-    const record = b ? `${a}/${b}` : a || '=';
-    if (record === last && count) count++; else { flush(); last = record; count = 1; }
+/**
+ * Encodes a log that only grows: each call takes up at the tick the last one stopped, so a recorder that writes its log at every
+ * point end pays for the new ticks, not for the whole match (#2407). Hand it the same array, appended to; a shorter or other log needs a new encoder.
+ */
+export class BodyEncoder {
+  private state = fresh();
+  private head = '';
+  private last = '';
+  private count = 0;
+  private done = 0;
+  private flush(): void {
+    if (!this.count) return;
+    this.head += `${this.head ? ',' : ''}${this.count > 1 ? `${this.last}*${this.count}` : this.last}`;
   }
-  flush();
-  return tokens.join(',');
+  encode(frames: InputLog['frames']): string {
+    for (; this.done < frames.length; this.done++) {
+      const pair = frames[this.done]!, a = diff(this.state[0], pair[0]), b = diff(this.state[1], pair[1]);
+      const record = b ? `${a}/${b}` : a || '=';
+      if (record === this.last && this.count) this.count++; else { this.flush(); this.last = record; this.count = 1; }
+    }
+    // The run in progress is part of the text but may still grow: it is not folded into `head` yet.
+    if (!this.count) return this.head;
+    return `${this.head}${this.head ? ',' : ''}${this.count > 1 ? `${this.last}*${this.count}` : this.last}`;
+  }
 }
+
+export const encodeInputBody = (frames: InputLog['frames']): string => new BodyEncoder().encode(frames);
 
 /** Visits each distinct record once with its repeat count; returns the tick total, or -1 for a malformed body. */
 function walkBody(body: string, limit: number, visit: (sides: string[], count: number) => boolean): number {

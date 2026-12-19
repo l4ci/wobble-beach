@@ -2,6 +2,7 @@ import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
 import type { ReferralOfferUi } from './contracts/referral-offer';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
+import type { OpenMatchPorts } from './contracts/open-match';
 import type { HomeReturn, ScreenRouter } from './router';
 import type { ProfileStats } from '../config/types';
 import type { CareerPorts } from './screens/career-model';
@@ -37,6 +38,8 @@ export interface UiContext extends DevicePorts {
   sets?: CosmeticSetUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
+  /** The open bot match of the shown profile (#2407): the notice on the home and play screens. Absent: none. */
+  openMatch?: OpenMatchPorts;
   /** Starts a career match (#1725); absent, the career screen offers no Play. */
   career?: CareerPorts;
   replayViewer?: ReplayViewerUi;

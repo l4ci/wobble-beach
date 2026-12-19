@@ -32,6 +32,8 @@ export interface Wired {
   tournamentSetup: ReturnType<typeof mountTournamentSetup>;
   /** `?room=CODE` in the address, if any: joins that waiting room, after the onboarding when there is no profile yet. */
   openRoomLink(): void;
+  /** Boot: drops the open bot matches that did not read or that this build cannot rebuild (#2407); returns how many, so the player is told. */
+  sweepOpenMatches(): { damaged: number; unusable: number };
   startAccount(): Promise<void>;
   /**
    * Hands a kept invite code to the server (#1703), then asks a guest about an invite link's code (#1806); after the cloud
@@ -151,6 +153,7 @@ export function wire(core: AppCore): Wired {
       history.replaceState(history.state, '', url);
     },
     fpsVisible: () => fpsOverlayVisible(h.menu.menuOpen(), h.router.visible()),
+    sweepOpenMatches: () => h.openMatches.sweep(),
     warmScreens: () => { h.lazy.warm(); },
     preloadScreens: () => h.lazy.preload(),
   };

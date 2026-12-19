@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { InputFrame } from '../../../src/sim/types';
-import { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
+import { LIVE_INPUT_BOUNDS, MAX_TICKS, BodyEncoder, encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
 import { decodeReplay, encodeReplay, validateReplayDoc, MAX_TICKS as REEXPORTED, type ReplayMeta } from '../../../src/storage/replay-codec';
 import { driveLog } from '../../fixtures/conformance/conformance';
 
@@ -100,5 +100,21 @@ describe('input body', () => {
     let taken = 1;
     for (const _ of gen) if (++taken === 1000) break;
     expect(taken).toBe(1000);
+  });
+
+  it('encodes a growing log tick by tick to the text of the whole log at every length (#2407)', () => {
+    // runs that stop and start again, a change in the middle of a run, a drag that appears and goes
+    const frames: [InputFrame, InputFrame][] = [];
+    for (let i = 0; i < 400; i++) frames.push([f({ left: i % 90 < 40, jump: i % 7 === 0, dragX: i % 130 < 20 ? (i % 130) * 3 : null, axis: i % 50 < 10 ? 0.5 : 0 }), f({ right: i % 33 === 0 })]);
+    const encoder = new BodyEncoder(), grown: [InputFrame, InputFrame][] = [];
+    for (const frame of frames) {
+      grown.push(frame);
+      expect(encoder.encode(grown)).toBe(encodeInputBody(grown));
+      expect(encoder.encode(grown)).toBe(encodeInputBody(grown));   // a second call with no new tick changes nothing
+    }
+    expect(scanInputBody(encoder.encode(grown), grown.length)).toBe(true);
+    // jumps of several ticks at once
+    const jumpy = new BodyEncoder(), part: [InputFrame, InputFrame][] = [];
+    for (let end = 0; end <= frames.length; end += 37) { part.length = 0; part.push(...frames.slice(0, end)); expect(jumpy.encode(part)).toBe(encodeInputBody(part)); }
   });
 });

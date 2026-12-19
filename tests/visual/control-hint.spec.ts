@@ -272,6 +272,8 @@ test('fixed setting leaves keyboard hint placement unchanged @desktop', async ({
   await expect(page.locator('#hintL .kbonly')).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
   const other = await context.newPage();
+  // Both pages share the storage: the first page's started bot match would close the start of the second (#2407).
+  await other.addInitScript(() => { localStorage.removeItem('bv.openMatch.v1'); });
   await start(other, 'button', false);
   await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
   expect(fixed).toEqual(await hintRects(other));
@@ -289,6 +291,8 @@ for (const input of ['pad', 'tilt'] as const) test(`fixed setting leaves ${input
   await expect(page.locator(`#hintR .${kind}`)).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
   const other = await context.newPage();
+  // Both pages share the storage: the first page's started bot match would close the start of the second (#2407).
+  await other.addInitScript(() => { localStorage.removeItem('bv.openMatch.v1'); });
   await start(other, 'stick', false, false, false, input);
   await expect(other.locator('#ctrlhint')).toHaveClass(new RegExp(`\\b${input}\\b`));
   await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
