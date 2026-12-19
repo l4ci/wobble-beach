@@ -4,7 +4,8 @@ import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { COLORS, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS, DEFAULT_BALL } from '../../../src/data/balls';
-import { questInventory, questDepartureResult, questParticipants, questResult } from '../../../src/app/quest-context';
+import { questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
+import { questDepartureResult } from '../../../src/profile/settle';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { clearMatchVariant } from '../../../src/game/match-variant';
@@ -128,7 +129,7 @@ it('names the weekly event on a bot event match and on an online playlist, and o
 it('reads an online departure as the server does (#2694): open set, no touches, the local smashes', () => {
   const evidence = { sets: [1, 0] as [number, number], score: [6, 9] as [number, number], setScores: [[15, 11]] as [number, number][] };
   const stats = { longest: 0, rally: 0, smashes: [4, 2] as [number, number], faults: [0, 0] as [number, number], touches: [41, 37] as [number, number] };
-  const outcome = { kind: 'departure' as const, id: '1:departure', winner: 1 as const, evidence };
+  const outcome = { kind: 'departure' as const, id: '1:departure', winner: 1 as const, evidence };   // the settlement passes its `ScoredDeparture`
   expect(questDepartureResult(outcome, stats)).toEqual({ endKind: 'giveup', winner: 1, setScores: [[15, 11]], open: [6, 9], touches: [0, 0], smashes: [4, 2] });
   // A set break reads as an open 0-0.
   expect(questDepartureResult({ ...outcome, evidence: { ...evidence, score: [15, 11] } }, stats).open).toEqual([0, 0]);

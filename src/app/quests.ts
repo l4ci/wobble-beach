@@ -5,8 +5,9 @@ import { matchLiveness } from '../game/match-liveness';
 import type { Session } from '../game/state';
 import type { ScoredDeparture } from '../game/online-terminal';
 import type { SaveRepository, SaveResult } from '../storage/repository';
+import { questDepartureResult } from '../profile/settle';
 import { createQuestService } from './quest-service';
-import { questDepartureResult, questGiveUpResult, questInventory, questParticipants, questResult } from './quest-context';
+import { questGiveUpResult, questInventory, questParticipants, questResult } from './quest-context';
 
 export interface QuestsDeps {
   S: Session;

@@ -1,7 +1,6 @@
 import type { Profile } from '../config/types';
 import type { QuestCaptureInput, QuestMatchResult } from '../config/quests';
 import type { Session } from '../game/state';
-import type { ScoredDeparture } from '../game/online-terminal';
 import type { MatchStats, Side } from '../sim/types';
 import { ruleInputs } from '../game/session';
 import { atSetBreak } from '../profile/settle';
@@ -38,14 +37,4 @@ export function questResult(s: Session, winner: Side, stats: MatchStats): QuestM
 export function questGiveUpResult(s: Session, giver: Side | null, stats: MatchStats): QuestMatchResult {
   const { score, setScores } = s.match, open: [number, number] = atSetBreak({ score, setScores }) ? [0, 0] : [score[0], score[1]];
   return { endKind: 'giveup', winner: giver === 1 ? 0 : 1, setScores: setScores.map(p => [p[0], p[1]]), open, touches: [...stats.touches], smashes: [...stats.smashes] };
-}
-
-/**
- * An online early end (give-up, leave or lost connection, #2694), read as the server reads its departure result (`questResultOf`):
- * the finished sets, the running set (0-0 during a set break), the local smashes, and no touches (a departure result carries none).
- * Both seats settle it; no match played or won.
- */
-export function questDepartureResult(o: ScoredDeparture, stats: Pick<MatchStats, 'smashes'>): QuestMatchResult {
-  const { score, setScores } = o.evidence, open: [number, number] = atSetBreak({ score, setScores }) ? [0, 0] : [score[0], score[1]];
-  return { endKind: 'giveup', winner: o.winner, setScores: setScores.map(p => [p[0], p[1]]), open, touches: [0, 0], smashes: [...stats.smashes] };
 }

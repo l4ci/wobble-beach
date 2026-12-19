@@ -7,7 +7,7 @@ import type { Outcome } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
 import { ZONE, finishedOf, profileBody } from './quest-fixtures';
 import { createQuestService } from '../../../src/app/quest-service';
-import { questDepartureResult } from '../../../src/app/quest-context';
+import { questDepartureResult } from '../../../src/profile/settle';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
@@ -106,7 +106,7 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
     if (s.departure) {
       // The client's own quest result of an online early end (`questDepartureResult`), from the evidence its game read at the end.
       const d = departureResult('x', s.departure);
-      await svc.settle(questDepartureResult({ kind: 'departure', id: 'x:departure', winner: d.winner, evidence: { sets: d.sets, score: d.score, setScores: d.setScores } }, { smashes: d.smashes }));
+      await svc.settle(questDepartureResult({ winner: d.winner, evidence: { score: d.score, setScores: d.setScores } }, { smashes: d.smashes }));
       await claimAll();
       continue;
     }
