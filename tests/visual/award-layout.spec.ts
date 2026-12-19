@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
+import { contrast, parseColor, type Rgb } from '../support/contrast';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
@@ -51,6 +52,43 @@ for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [
     const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));
     expect(clipped, 'reward blocks fit their columns').toBe(false);
     await page.screenshot({ path: info.outputPath('result-layout.png') });
+    // #2647: the notice of the scenario (first win, finished quest) has its own row under the score. It covers no score,
+    // stats line, reward card or button, and the buttons keep their place when it leaves.
+    await expect(page.locator('#toast .toast-item'), 'the scenario shows one notice on the board').toHaveCount(1);
+    const measureNotice = () => page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const item = document.querySelector('#toast .toast-item'), toast = item && !document.getElementById('toast')!.hidden ? rect(item) : null;
+      const body = rect(document.querySelector('#gameover .board-body')!), row = document.querySelector<HTMLElement>('#gameover .go-notice')!;
+      // What the scrolling body clips is not on show: only the visible part of a line counts.
+      const covered = toast ? [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-stats, .award), #gameover .board-foot button')].filter(el => {
+        const r = rect(el), inBody = !!el.closest('.board-body');
+        const top = inBody ? Math.max(r.top, body.top) : r.top, bottom = inBody ? Math.min(r.bottom, body.bottom) : r.bottom;
+        return bottom > top && toast.top < bottom - 0.5 && toast.bottom > top + 0.5 && toast.left < r.right && toast.right > r.left;
+      }).map(el => el.id || el.className) : [];
+      return { covered, toast: toast && { top: toast.top, bottom: toast.bottom }, rowHidden: row.hidden, row: { top: rect(row).top, bottom: rect(row).bottom },
+        buttons: [...document.querySelectorAll('#gameover .board-foot button')].map(el => rect(el).top) };
+    });
+    const withNotice = await measureNotice();
+    expect(withNotice.covered, 'the notice covers no result line, reward card or button').toEqual([]);
+    expect(withNotice.rowHidden).toBe(false);
+    expect(withNotice.toast!.top).toBeGreaterThanOrEqual(withNotice.row.top - 2);
+    expect(withNotice.toast!.bottom).toBeLessThanOrEqual(withNotice.row.bottom + 2);
+    // Small level lines on the light reward card: 4.5:1 against the card over the darker of the two panel tones.
+    const levelLines = await page.locator('#gameover .award .awline:is(.levelup, .levelgold, .levelitem)').evaluateAll(nodes => nodes.map(el => ({
+      color: getComputedStyle(el).color, card: getComputedStyle(el.closest('.award')!).backgroundColor,
+      panel: getComputedStyle(document.documentElement).getPropertyValue('--panel-shade').trim(),
+    })));
+    expect(levelLines.length, 'the scenario shows a level-up line').toBeGreaterThan(0);
+    for (const line of levelLines) {
+      const panel = [1, 3, 5].map(i => parseInt(line.panel.slice(i, i + 2), 16)) as unknown as Rgb;
+      expect(contrast(parseColor(line.color), parseColor(line.card, panel)), `level line ${line.color} on ${line.card} over ${line.panel}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The notice leaves (its reading time, a tap): the row closes and the buttons have not moved.
+    await page.evaluate(() => { document.getElementById('toast')!.hidden = true; window.__tick(2); });
+    const without = await measureNotice();
+    expect(without.rowHidden).toBe(true);
+    expect(without.buttons.length).toBe(withNotice.buttons.length);
+    without.buttons.forEach((top, i) => expect(Math.abs(top - withNotice.buttons[i]!), 'button keeps its place when the notice leaves').toBeLessThanOrEqual(2));
     await page.locator('#go-exit').tap();
     await page.evaluate(() => window.__tick(2));
     await expect(page.locator('#gameover')).toBeHidden();
