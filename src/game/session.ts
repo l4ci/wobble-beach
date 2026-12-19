@@ -36,6 +36,7 @@ import { careerMatch } from './career';
 import { clearMatchVariant } from './match-variant';
 import { careerRuleInputs } from '../profile/career';
 import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
+import { keepOpenMatch, type OpenMatchSink } from './open-match';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
@@ -81,6 +82,8 @@ export interface SessionDeps {
   ticket?: MatchTicketGrant | null;
   /** A ticketed match is over: its input log and the checksum of the state after its last tick. Never called for an abandoned match. */
   ticketEnded?(end: MatchTicketEnd): void;
+  /** Keeps the open bot match of the profile (#2407): written at the start, at each point end, at each pause and on leaving. Absent: nothing is kept. */
+  openMatch?: OpenMatchSink;
 }
 
 /** The modes whose local matches play on a server ticket (#1346): against a bot, between two players, in a tournament. Never bot-vs-bot, the attract match or online. */
@@ -94,15 +97,15 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords' | 'openMatch'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
-export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded'>;
+export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded' | 'openMatch'>;
 /** A local give-up: the settlement of the end, streak, and the closing of the pause menu. */
-export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu' | 'ticketEnded'>;
+export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu' | 'ticketEnded' | 'openMatch'>;
 /** Leaving a match for the main menu. */
-export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
+export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime' | 'openMatch'>;
 
 /** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. A career match dresses the bot as its opponent (#1725). */
 export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity): void {
@@ -174,6 +177,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     padNotices = fallback.notices;
     padDevices = fallback.devices;
   }
+  s.resumedRules = null;   // a new match plays by the live settings, never by the rules of a continued one (#2407)
   // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
   s.personality = startPersonality(s, s.personalityDraws[0]);
@@ -220,6 +224,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
+  keepOpenMatch(app, deps.openMatch);   // a reload before the first point continues from here (#2407)
   return true;
 }
 /** Countdown zoom text; equipment is snapshotted by the match start. A career boss names its rules under it (#1725) in the rule pills' words (#1823). */
@@ -229,7 +234,7 @@ function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void
   if (career && words.length) showReason(app.session.hud, [t(career.nameKey), ...words].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'weekendFactor' | 'ruleWords'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'weekendFactor' | 'ruleWords' | 'openMatch'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }
@@ -239,6 +244,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   const s = app.session;
   if (s.mode === 'online') s.replayRecorder = null;
   const ticket = s.ticketLog; s.ticketLog = null;
+  if (s.mode === 'bot' && !s.attract) deps.openMatch?.clear();   // the match is finished: nothing is open any more (#2407)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
   if (s.replayRecorder) {
     const recorder = s.replayRecorder; s.replayRecorder = null;
@@ -290,6 +296,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
   s.giveUp = { giver: by };
+  if (s.mode === 'bot') deps.openMatch?.clear();   // a given-up match is no open match (#2407)
   s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
   const ticket = s.ticketLog; s.ticketLog = null;
   s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
@@ -330,6 +337,8 @@ export interface TickDeps {
   /** Events of a local (non-online) tick, before the effects run; cosmetic observers only, they must not touch the sim. */
   onEvents?(events: readonly SimEvent[]): void;
   sinks: EffectSinks;
+  /** Keeps the open bot match at each point end (#2407). */
+  openMatch?: Pick<OpenMatchSink, 'write'>;
 }
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
@@ -351,6 +360,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     try { app.session.replayRecorder?.record(inputs, events, match); }
     catch (error) { replayFailed(app.session, error); }
     app.session.ticketLog?.frames.push([{ ...inputs[0] }, { ...inputs[1] }]);
+    if (events.some(e => e.kind === 'point' && e.ends !== 'game')) keepOpenMatch(app, deps.openMatch);
     deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
   }
@@ -358,7 +368,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   syncPendingZoom(hud, match.phase, match.timer);
 }
 
-export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
+export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu' | 'openMatch'>, reason: PauseReason = 'menu'): void {
   const s = app.session;
   if (s.attract) return;   // the attract match is scenery: nothing to pause
   if (s.mode === 'online') {   // a net event over the runner: `match.phase` stays, it is in the checksum
@@ -368,6 +378,7 @@ export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, re
   }
   if (!isPausableOffline(s.match.phase)) return;
   s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
+  keepOpenMatch(app, deps.openMatch);   // a hidden tab pauses: a reload or a closed tab then finds the exact tick (#2407)
 }
 export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>): void {
   const s = app.session;
@@ -404,6 +415,8 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
+  keepOpenMatch(app, deps.openMatch);   // leaving a running bot match keeps it open, the notice offers to continue (#2407)
+  app.session.resumedRules = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
