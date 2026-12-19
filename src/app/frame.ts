@@ -9,6 +9,7 @@ import { blobK, netTop, ruleFlags } from '../config/rules';
 import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
 import * as G from '../game/session';
+import type { OpenMatchSink } from '../game/open-match';
 import { isLive } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { HOME_BLOB_X, stepCamera } from '../game/camera';
@@ -73,6 +74,8 @@ export interface FrameDeps {
   menuBallPlacement?(screen: ScreenId, blobX: number): MenuBallPlacement;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
+  /** Keeps the open bot match at each point end (#2407). */
+  openMatch?: Pick<OpenMatchSink, 'write'>;
   /** Per tick: update the tilt buttons and the hint variant. */
   syncTiltUi(): void;
   /** Updates the game-over and online overlays. */
@@ -185,7 +188,7 @@ export function createFrame(d: FrameDeps) {
     }
     if (S.matchIdentity !== reactionMatch) { reactionMatch = S.matchIdentity; S.reactions.clear(); botReactions?.reset(); }   // a new match starts with a clean gate and no bubble
     G.tickGame(app, {
-      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks,
+      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks, openMatch: d.openMatch,
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play

@@ -374,9 +374,9 @@ test('quests browser Back and Forward retain the paused match @desktop @mobile',
   await page.reload();
   await expect(page.locator('#m-quests-screen')).toBeVisible();
   await page.click('#quest-close');
-  // The old pause entry has no in-memory match after reload: normal expired-match fallback.
-  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
-  await expect(page).toHaveURL(/#\/play\/bot$/);
+  // The old pause entry has no in-memory match after reload, but the started match is held (#2407): the home screen offers it.
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-step1 [data-open-match]')).toBeVisible();
 });
 
 test('pad B closes quests and restores the opener @desktop', async ({ page }) => {

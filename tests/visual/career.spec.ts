@@ -111,6 +111,8 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   const normal = await camera();
   expect(normal.camera).toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
 
+  // A new load keeps the started match open (#2407; leaving pauses it and stores it again); this spec starts another one, so the next document begins without it.
+  await page.addInitScript(() => localStorage.removeItem('bv.openMatch.v1'));
   await page.goto('/dist/en/index.html?wbdebug=1');
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });

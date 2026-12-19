@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+import { createAppState } from '../../../src/game/state';
+import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { adoptOpenMatch, rebuildMatch, REBUILD_CHUNK, snapshotOpenMatch, type OpenMatchSnapshot } from '../../../src/game/open-match';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { quantDrag } from '../../../src/sim/input-grid';
+import { mathRng, seededRng } from '../../../src/sim/rng';
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
+
+const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const noop = () => {};
+const turn = async () => undefined;
+const GRANT = { id: 'ticket-1', seed: 424242, initialFrame: 5, weekendFactor: 1 };
+
+/** One local bot match with every outside effect recorded. `custom.points` keeps the match short. */
+function rig(opts: { points?: number; sets?: 1 | 3 } = {}) {
+  const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
+  s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.turbo = false; s.level = 1; s.setsMode = opts.sets ?? 1;
+  s.custom.on = true; s.custom.points = opts.points ?? 3; s.custom.deuce = false; s.custom.sets = opts.sets ?? 1;
+  const docs: ReplayDoc[] = [], ends: MatchTicketEnd[] = [], writes: OpenMatchSnapshot[] = [];
+  let cleared = 0, settled = 0, given = 0, menus: string[] = [];
+  const deps: SessionDeps = {
+    rng, profileOf: () => null, ticket: GRANT,
+    burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: () => { settled++; }, recordGiveUp: () => { given++; }, saveStreak: noop,
+    openMenu: kind => { menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: doc => { docs.push(doc); } },
+    ticketEnded: end => { ends.push(end); },
+    openMatch: { write: w => { writes.push(w); }, clear: () => { cleared++; } },
+  };
+  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+    blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
+    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+    buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
+    onGameOver: winner => gameOver(app, winner, s.match.stats, deps), onNextSet: noop,
+    onMatchRestarted: () => onMatchRestarted(app, deps), onTournamentDue: noop };
+  // The scripted human follows the ball, so rallies, points and set breaks happen; it reads only the sim state.
+  const controls = () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y > 300 }, idle] as const;
+  const tick = (n = 1) => { for (let i = 0; i < n && s.match.phase !== 'over'; i++) tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks, openMatch: deps.openMatch }); };
+  const toEnd = () => { for (let i = 0; i < 200_000 && s.match.phase !== 'over'; i++) tick(); };
+  return { app, deps, docs, ends, writes, tick, toEnd, counts: () => ({ cleared, settled, given, menus }) };
+}
+
+/** The match in `from` is stored, then rebuilt into a new app, which plays on. */
+async function continued(from: ReturnType<typeof rig>, ...more: Parameters<typeof rig>) {
+  const last = from.writes[from.writes.length - 1]!;
+  const to = rig(...more);
+  const rebuilt = await rebuildMatch(last.replay, turn);
+  expect(rebuilt).not.toBeNull();
+  adoptOpenMatch(to.app, { profileOf: () => null, records: true, openMenu: kind => { to.counts().menus.push(kind); } }, last.replay, rebuilt!, last.variant,
+    { daytime: last.daytime, weekendFactor: last.weekendFactor, bot: last.bot, ticketId: last.ticketId });
+  return { to, rebuilt: rebuilt!, last };
+}
+
+describe('an open bot match (#2407)', () => {
+  it('starts a match with a snapshot at once, a stored match of zero ticks', () => {
+    const a = rig();
+    expect(newGame(a.app, a.deps)).toBe(true);
+    expect(a.writes).toHaveLength(1);
+    expect(a.writes[0]!.replay.length).toBe(0);
+    expect(a.writes[0]!.ticketId).toBe('ticket-1');
+    expect(a.writes[0]!.replay.rules.mode).toBe('bot');
+  });
+
+  it('reaches the same state, replay and ticket log as a match without a break', async () => {
+    for (const cut of [1, 80, 450, 1500, 3000]) {
+      const whole = rig();
+      newGame(whole.app, whole.deps); whole.toEnd();
+      const broken = rig();
+      newGame(broken.app, broken.deps); broken.tick(cut);
+      if (broken.app.session.match.phase === 'over') continue;
+      pauseGame(broken.app, broken.deps);
+      const { to } = await continued(broken);
+      const s = to.app.session;
+      expect(s.match.phase).toBe('paused');
+      expect(to.counts().menus).toEqual(['pause']);
+      // the pause itself is no tick: the stored state is the state at the cut
+      expect(checksumMatch({ ...s.match, phase: s.pausedFrom! })).toBe(checksumMatch({ ...broken.app.session.match, phase: broken.app.session.pausedFrom! }));
+      resumeGame(to.app, to.deps); to.toEnd();
+      expect(checksumMatch(to.app.session.match)).toBe(checksumMatch(whole.app.session.match));
+      expect(to.app.session.match.score).toEqual(whole.app.session.match.score);
+      expect(to.docs).toHaveLength(1);
+      expect(to.docs[0]).toEqual(whole.docs[0]);
+      expect(to.ends).toEqual(whole.ends);
+      expect(to.counts().settled).toBe(1);
+    }
+  });
+
+  it('continues a match with several sets across a set break', async () => {
+    const whole = rig({ points: 2, sets: 3 });
+    newGame(whole.app, whole.deps); whole.toEnd();
+    const broken = rig({ points: 2, sets: 3 });
+    newGame(broken.app, broken.deps);
+    let cut = 0;
+    while (broken.app.session.match.phase !== 'setend' && broken.app.session.match.phase !== 'over' && cut++ < 100_000) broken.tick();
+    expect(broken.app.session.match.phase).toBe('setend');
+    pauseGame(broken.app, broken.deps);
+    const { to } = await continued(broken, { points: 2, sets: 3 });
+    expect(to.app.session.pausedFrom).toBe('setend');
+    resumeGame(to.app, to.deps); to.toEnd();
+    expect(checksumMatch(to.app.session.match)).toBe(checksumMatch(whole.app.session.match));
+    expect(to.docs[0]).toEqual(whole.docs[0]);
+  });
+
+  it('plays by the stored rules, not by the settings of the reloaded page', async () => {
+    const a = rig({ points: 5 });
+    newGame(a.app, a.deps); a.tick(200); pauseGame(a.app, a.deps);
+    const { to, last } = await continued(a, { points: 11, sets: 3 });
+    expect(to.app.session.custom.points).toBe(11);
+    expect(to.app.session.resumedRules?.custom.points).toBe(5);
+    expect(snapshotOpenMatch(to.app)!.replay.rules).toEqual(last.replay.rules);
+    resumeGame(to.app, to.deps); to.toEnd();
+    expect(to.docs[0]!.rules.custom.points).toBe(5);
+    // the next match plays by the live settings again
+    newGame(to.app, to.deps);
+    expect(to.app.session.resumedRules).toBeNull();
+    expect(to.writes[to.writes.length - 1]!.replay.rules.custom.points).toBe(11);
+  });
+
+  it('keeps the match at a point end and at a pause, and clears it at the end, a give-up or a leave', () => {
+    const a = rig();
+    newGame(a.app, a.deps);
+    const afterStart = a.writes.length;
+    let guard = 0;
+    while (a.app.session.match.score[0] + a.app.session.match.score[1] === 0 && guard++ < 100_000) a.tick();
+    expect(a.writes.length).toBeGreaterThan(afterStart);
+    const atPoint = a.writes.length;
+    a.tick(3); pauseGame(a.app, a.deps);
+    expect(a.writes.length).toBe(atPoint + 1);
+    expect(a.counts().cleared).toBe(0);
+    giveUp(a.app, { ...a.deps }, 0);
+    expect(a.counts().cleared).toBe(1);
+    expect(a.counts().given).toBe(1);
+
+    const b = rig();
+    newGame(b.app, b.deps); b.tick(100);
+    const before = b.writes.length;
+    toMainMenu(b.app, { rng: b.deps.rng, openMenu: noop, openMatch: b.deps.openMatch });
+    expect(b.writes.length).toBe(before);   // leaving abandons the match as before: nothing is kept
+    expect(b.counts().cleared).toBe(1);
+    expect(b.app.session.resumedRules).toBeNull();
+
+    const c = rig();
+    newGame(c.app, c.deps); c.toEnd();
+    expect(c.counts().cleared).toBe(1);
+    expect(c.docs).toHaveLength(1);
+    // a finished match writes no more
+    const n = c.writes.length;
+    toMainMenu(c.app, { rng: c.deps.rng, openMenu: noop, openMatch: c.deps.openMatch });
+    expect(c.writes.length).toBe(n);
+  });
+
+  it('keeps nothing for another mode or the attract match', () => {
+    const a = rig();
+    a.app.session.mode = '2p';
+    newGame(a.app, a.deps); a.tick(50); pauseGame(a.app, a.deps);
+    expect(a.writes).toHaveLength(0);
+  });
+
+  it('refuses a stored match that does not rebuild to its stored state', async () => {
+    const a = rig();
+    newGame(a.app, a.deps); a.tick(300); pauseGame(a.app, a.deps);
+    const doc = a.writes[a.writes.length - 1]!.replay;
+    expect(await rebuildMatch({ ...doc, finalChecksum: (doc.finalChecksum + 1) >>> 0 }, turn)).toBeNull();
+    expect(await rebuildMatch({ ...doc, body: 'garbage' }, turn)).toBeNull();
+    expect(await rebuildMatch(doc, turn)).not.toBeNull();
+  });
+
+  it('plays in chunks and hands the event loop back after each one', async () => {
+    const a = rig({ points: 99, sets: 3 });
+    newGame(a.app, a.deps); a.tick(2 * REBUILD_CHUNK + 500); pauseGame(a.app, a.deps);
+    const doc = a.writes[a.writes.length - 1]!.replay, reported: number[] = [];
+    expect(doc.length).toBeGreaterThan(2 * REBUILD_CHUNK);
+    let turns = 0;
+    expect(await rebuildMatch(doc, async () => { turns++; }, played => { reported.push(played); })).not.toBeNull();
+    // a turn after every chunk that does not reach the end of the log, with the progress at each of them
+    expect(turns).toBe(Math.ceil(doc.length / REBUILD_CHUNK) - 1);
+    expect(turns).toBeGreaterThanOrEqual(2);
+    expect(reported).toEqual(Array.from({ length: turns }, (_, i) => (i + 1) * REBUILD_CHUNK));
+  });
+});

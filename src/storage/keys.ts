@@ -28,4 +28,6 @@ export const KEYS = {
   referral: 'bv.referral.v1',
   /** Presence pass requests and reconnect backoff `{ sent, fails, next }` (#2327); device-local, never synced. */
   presence: 'bv.presence.v1',
+  /** The open bot match of each profile, as far as it was played (#2407); device-local, never synced. */
+  openMatch: 'bv.openMatch.v1',
 } as const;

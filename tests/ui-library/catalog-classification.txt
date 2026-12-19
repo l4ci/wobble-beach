@@ -394,3 +394,7 @@ wardrobe-sets-zero-saving composition
 wardrobe-rarity-unlocked composition
 wardrobe-rarity-locked composition
 wardrobe-rarity-enabled composition
+open-match-home-expired composition
+open-match-home-open composition
+open-match-play-expired composition
+open-match-play-open composition

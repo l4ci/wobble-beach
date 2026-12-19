@@ -2,7 +2,7 @@ import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { newMatchState, restartMatch, stepMatch } from './match';
-import { seededRng, type Rng } from './rng';
+import { seededRng, type SeededRng } from './rng';
 import type { InputFrame, MatchConfig, MatchState, Side } from './types';
 
 /**
@@ -33,7 +33,7 @@ export function configFromRules(r: ReplayRules, names: [string, string] = ['P1',
   };
 }
 
-function startReplay(log: ReplayHead): { m: MatchState; cfg: MatchConfig; rng: Rng } {
+function startReplay(log: ReplayHead): { m: MatchState; cfg: MatchConfig; rng: SeededRng } {
   const cfg = configFromRules(log.rules);
   const rng = seededRng(log.seed);
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
@@ -60,6 +60,8 @@ export type ReplayHead = Omit<InputLog, 'frames'>;
 /** A replay stepped in budgeted chunks. `state` is live and moves with each `advance`. */
 export interface ReplayCursor {
   readonly state: MatchState;
+  /** The match's random source at the tick reached: a continued live match plays on with exactly this object (#2407). */
+  readonly rng: SeededRng;
   /** Frames stepped so far. */
   readonly ticks: number;
   /** Steps at most `budget` more frames; the finish once the first game over happened or the frames ran out, else null. Never steps past a finish. */
@@ -71,6 +73,7 @@ export function replayCursor(head: ReplayHead, frames: Iterator<FramePair>): Rep
   let ticks = 0, done: ReplayFinish | null = null;
   return {
     get state() { return m; },
+    get rng() { return rng; },
     get ticks() { return ticks; },
     advance(budget) {
       if (done) return done;

@@ -20,6 +20,10 @@ describe('a match started (#2095)', () => {
     const { lifecycle, calls } = mk(); lifecycle.started(mode, 'new');
     expect(calls).toEqual(['play', 'quests', `visit-start:${mode}`]);
   });
+  it('a continued bot match (#2407) is no new play: the quests and the visit run again, the play history does not', () => {
+    const { lifecycle, calls } = mk(); lifecycle.started('bot', 'resume');
+    expect(calls).toEqual(['quests', 'visit-start:bot']);
+  });
   it('online: a handshake opens a match like any other start', () => {
     const { lifecycle, calls } = mk(); lifecycle.started('online', 'new');
     expect(calls).toEqual(['play', 'quests', 'visit-start:online']);
