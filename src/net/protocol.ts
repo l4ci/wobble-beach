@@ -57,7 +57,7 @@ export type NetMsg =
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
   /** Host to guest, first message: everything the match is built from. */
   | { t: 'hello'; build: string; rules: RuleInputs; seed: number; cosmetics: Cosmetics;
-      /** The host's sky: both sides show it for the whole match, so the shared scenery looks the same. */
+      /** The host's opening light and the seasons for the match. */
       daytime: Daytime; seasons: SeasonId[];
       /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
       invite?: string; playlist?: EventPlaylist;

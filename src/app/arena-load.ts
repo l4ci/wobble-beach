@@ -1,4 +1,4 @@
-/** The illustrated courts load only for a custom start, an online join or the replay viewer.
+/** The illustrated courts load alongside the game view for every match and replay.
  * The same start gate that waits for the match chunk handles retries and cancellation. */
 type Artwork = typeof import('../render/arenas');
 let current: Artwork | undefined;

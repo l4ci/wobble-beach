@@ -252,6 +252,8 @@ function build({ ARENAS, DAYTIMES, C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t })
   out['presets.md'] = page(
     'Rule presets',
     'Standard, Turbo and set formats apply to matches, tournaments and online rooms. Custom remains separate.',
+    '',
+    'Standard matches draw one random arena per match, including single sets. Every set starts at a different time of day in the same arena. Custom matches can lock the arena and light independently. Each Career opponent has a fixed home arena and time of day, including all sets of a boss match. Purist keeps the visible light at noon.',
     '## Presets',
     table(['Preset', 'Speed factor', 'Target', 'Sets', 'Deuce', 'Gravity factor', 'Ball radius', 'Touches'], [
       preset('Standard', base({})),

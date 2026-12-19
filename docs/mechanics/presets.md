@@ -4,6 +4,10 @@
 
 Standard, Turbo and set formats apply to matches, tournaments and online rooms. Custom remains separate.
 
+
+
+Standard matches draw one random arena per match, including single sets. Every set starts at a different time of day in the same arena. Custom matches can lock the arena and light independently. Each Career opponent has a fixed home arena and time of day, including all sets of a boss match. Purist keeps the visible light at noon.
+
 ## Presets
 
 | Preset | Speed factor | Target | Sets | Deuce | Gravity factor | Ball radius | Touches |

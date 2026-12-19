@@ -59,6 +59,17 @@ describe('1481 achievement progress: what the server counts', () => {
     ['zero', () => count(1, () => lost({ score: [0, 15], setScores: [[0, 15]] })), () => count(1, () => lost())],
     ['time', () => count(2, () => won({ playSeconds: 1800 })), () => count(2, () => won({ playSeconds: 1799 }))],
   ];
+  it('counts seeded standard arenas and the career opponent’s home arena once each', () => {
+    let progress: AchievementProgress | null = null;
+    for (const seed of [1, 10, 5]) {
+      progress = advanceProgress(progress, { ...ticketOf(String(seed)), seed }, 0, won(), null, false);
+    }
+    expect(tier(row(progress), 'arenas')).toBe(0);
+    const career = { ...ticketOf('ragnar'), career: { id: 'ragnar', next: true } };
+    progress = advanceProgress(progress, career, 0, won(), null, false);
+    expect(tier(row(progress), 'arenas')).toBe(1);
+    expect(progress?.counters.secret).toMatchObject({ arena_city: 1, arena_canyon: 1, arena_snow: 1 });
+  });
   it('joins distinct arenas across baseline and verified tickets, skipping repeats and early endings', () => {
     const base = baseline({ secret: { arena_beach: 1, arena_city: 1 } });
     const city = count(1, () => won(), { custom: { ...custom, on: true, arena: 1 } });

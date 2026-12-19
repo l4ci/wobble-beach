@@ -99,7 +99,7 @@ export interface HostOptions {
   build: string;
   rules: RuleInputs;
   seed: number;
-  /** The host's sky for the whole match, shown by both sides. */
+  /** The host's opening light. Both sides shuffle later sets with the match seed. */
   daytime: Daytime;
   seasons: readonly SeasonId[];
   cosmetics: Cosmetics;

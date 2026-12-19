@@ -233,7 +233,7 @@ export function createFrame(d: FrameDeps) {
     const hud = d.hud?.() ?? null;
     if (hud) scene.drawHud = hud.drawHudLayer;
     const doc = S.replayPlayer?.doc;
-    const id = doc ? (doc.rules.custom.on ? arenaOf(doc.rules.custom.arena, doc.seed) : undefined) : S.arena;
+    const id = doc ? doc.scenery?.arena ?? (doc.rules.custom.on ? arenaOf(doc.rules.custom.arena, doc.seed) : undefined) : S.arena;
     const art = arenaArt();
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
       scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
@@ -289,7 +289,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(doc.scenery?.daytime ?? (doc.rules.custom.on ? fixedDaytime(doc.rules.custom.daytime) : undefined) ?? S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(player.daytime ?? (doc.rules.custom.on ? fixedDaytime(doc.rules.custom.daytime) : undefined) ?? S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },

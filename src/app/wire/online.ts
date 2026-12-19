@@ -1,7 +1,6 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
-import { loadArenaArt } from '../arena-load';
 import { gameView } from '../game-view-load';
 import { saveFile } from '../download';
 import * as G from '../../game/session';
@@ -57,7 +56,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     profileChannel: debug.profileChannel,
     app,
     iceServers: ICE_SERVERS,
-    matchCode: () => Promise.all([gameView.load(), loadArenaArt()]),
+    matchCode: gameView.load,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),

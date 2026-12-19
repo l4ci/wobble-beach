@@ -13,7 +13,6 @@ import { toast } from '../../ui/components/toast';
 import { toastMatchStart } from '../../ui/components/match-start-notice';
 import { toastPadFallback } from '../../ui/components/pad-fallback-notice';
 import { ruleChanges } from '../../ui/components/rule-pills';
-import { loadArenaArt, arenaArt } from '../arena-load';
 import { gameView } from '../game-view-load';
 import { loadFailed } from '../load-failed';
 import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
@@ -145,8 +144,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
     view: {
-      ready: () => gameView.current() !== null && (!G.customRulesOn(app) || !!arenaArt()),
-      load: () => Promise.all([gameView.load(), G.customRulesOn(app) ? loadArenaArt() : undefined]),
+      ready: () => gameView.current() !== null,
+      load: gameView.load,
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
@@ -215,7 +214,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onMatchEnd: e => { void endMatch(e); releasePointerLock(); },
     trackOnlineStreak,
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),
-    onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app); },
     // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
     onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
     onTournamentDue: () => h.session.showTournament(),

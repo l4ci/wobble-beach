@@ -1,5 +1,5 @@
 import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
-import { ARENAS, arenaOf, ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
+import { ARENAS, careerOpponent, matchArena, ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
@@ -58,7 +58,7 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
   // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
   if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
   if (!result.ending || result.ending === 'one-receipt') {
-    const arena = t.rules.custom.on ? arenaOf(t.rules.custom.arena, t.seed) : 'beach';
+    const arena = (t.career && careerOpponent(t.career.id)?.arena) ?? matchArena(t.rules.custom, t.seed);
     st.secret[`arena_${arena}`] = 1;
   }
   st.touches += result.touches?.[side] ?? 0;

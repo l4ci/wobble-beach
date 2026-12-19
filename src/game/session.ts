@@ -1,10 +1,10 @@
-import { arenaOf, fixedDaytime } from '../config/arenas';
+import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, padFallback, type InputEnvironment, type PadFallbackFacts, type PadFallbackNotice } from '../profile/player-slots';
 import * as R from '../config/rules';
 import { COLORS, fallbackColor, type ColorName } from '../data/colors';
-import { pickDaytime, type Daytime } from '../data/daytime';
+import { daytimeAtSet, pickDaytime, setDaytimes, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { levelFor, shownEconomy } from '../profile/economy';
 import { pointPlayed } from '../profile/settle';
@@ -151,14 +151,14 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
 }
 
 /** Set start: new time of day (or the test pin); stays fixed until the set ends. */
-export function pickSetDaytime(app: AppState, rng: Rng): void {
-  const s = app.session, rules = ruleInputs(s);
-  s.daytime = s.daytimePin ?? onlineSky(s)?.daytime ?? (R.customOn(rules) ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(rng);
+export function pickSetDaytime(app: AppState): void {
+  const s = app.session;
+  s.daytime = s.daytimePin ?? daytimeAtSet(s.setDaytimes, s.match);
 }
 
 /** The host's sky while an online match runs; null in any other state, so every end of the match gives the local sky back. */
 export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly SeasonId[] } | null {
-  return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.online.daytime, seasons: s.online.seasons } : null;
+  return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.daytime, seasons: s.online.seasons } : null;
 }
 
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
@@ -204,7 +204,8 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
   const replayRules = matchReplayRules(s);
-  s.arena = R.customOn(replayRules) ? arenaOf(replayRules.custom.arena, seed) : undefined;
+  const career = careerMatch(s);
+  s.arena = s.attract ? undefined : career?.arena ?? matchArena(replayRules.custom, seed);
   s.matchIdentity++;
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
   s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];
@@ -213,10 +214,12 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null]; s.giveUp = null;
   newGameFx(app, deps);
-  pickSetDaytime(app, deps.rng);
+  const fixed = s.daytimePin ?? career?.daytime;
+  s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
+  pickSetDaytime(app);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), ...(s.arena ? { scenery: { daytime: s.daytime, seasons: [] } } : {}), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
+    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       ...tournamentOwnSide(s, deps.profileOf),
@@ -412,7 +415,7 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
   s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // an abandoned ticket just expires: nothing is uploaded, nothing booked
   s.giveUp = null;
-  s.match.phase = phase; s.arena = undefined; s.daytime = 'noon'; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
+  s.match.phase = phase; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
   // stepMatch returns early in menu/tourney: cosmetics never decay there, so zero them here.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
