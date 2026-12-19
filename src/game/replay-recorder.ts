@@ -2,8 +2,8 @@ import { checksumMatch } from '../sim/checksum';
 import type { SimEvent } from '../sim/events';
 import type { ReplayRules } from '../sim/replay';
 import type { Rng, SeededRng } from '../sim/rng';
-import type { InputFrame, MatchState } from '../sim/types';
-import { encodeReplay, type ReplayDoc, type ReplayMeta } from '../storage/replay-codec';
+import type { InputFrame, MatchState, Phase } from '../sim/types';
+import { decodeReplay, encodeReplay, type ReplayDoc, type ReplayMeta } from '../storage/replay-codec';
 
 export type ReplayStartMeta = Omit<ReplayMeta, 'marks' | 'finalChecksum' | 'score' | 'sets'>;
 
@@ -30,6 +30,29 @@ export class ReplayRecorder {
     for (const event of events) if (event.kind === 'point') {
       this.marks.push({ tick: this.frames.length, side: event.winner, score: [...match.score] });
     }
+  }
+
+  /**
+   * The replay of the match as far as it went: a valid document whose checksum, score and sets are those of the state now. A
+   * paused match passes the phase it holds the pause from (`asPhase`): the pause is no tick and no part of the replayed state (#2407).
+   */
+  snapshot(match: MatchState, asPhase: Phase = match.phase): ReplayDoc {
+    if (!this.rules || !this.meta || !this.rng) throw new Error('Replay recording has not started');
+    const held = match.phase; match.phase = asPhase;
+    try {
+      return encodeReplay({ seed: this.seed, rules: this.rules, initialFrame: this.meta.initialFrame ?? 0, frames: this.frames }, {
+        ...this.meta, marks: this.marks, finalChecksum: checksumMatch(match), score: [...match.score], sets: [...match.sets],
+      });
+    } finally { match.phase = held; }
+  }
+
+  /** Takes a recording up again where `doc` stopped (a continued match, #2407): `rng` is the random source at that tick. */
+  static resume(doc: ReplayDoc, rng: SeededRng): ReplayRecorder {
+    const log = decodeReplay(doc), r = new ReplayRecorder();
+    const { version: _v, seed: _s, rules: _r, length: _l, body: _b, marks, finalChecksum: _c, score: _sc, sets: _se, ...meta } = doc;
+    r.seed = doc.seed; r.rules = log.rules; r.meta = structuredClone(meta);
+    r.rng = rng; r.frames = log.frames.map(([a, b]) => [{ ...a }, { ...b }]); r.marks = structuredClone(marks);
+    return r;
   }
 
   finish(match: MatchState): ReplayDoc {
