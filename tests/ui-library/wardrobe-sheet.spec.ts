@@ -191,7 +191,9 @@ test('one footer height with and without the colour strip, the same on showcase 
   const colours = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
-    return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
+    const gain = getComputedStyle(document.querySelector('.cardwrap')!).getPropertyValue('--inv-chip-row').trim() !== '0px';
+    const scrolls = document.querySelector('#m-inventory')!.scrollHeight > document.querySelector('#m-inventory')!.clientHeight;
+    return { foot: Math.round(foot.height), gain, scrolls, rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
       oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2,
       // The bar stays a real box (catalog.spec.ts screenshots it, sizeGrid reads its offsetHeight) and holds the price and both buttons.
       barHolds: (() => { const bar = r('#inv-buybar'); return bar.width > 0 && bar.height > 0 && ['#inv-buy-price', '#inv-buy', '#inv-no'].every(s => {
@@ -202,7 +204,9 @@ test('one footer height with and without the colour strip, the same on showcase 
   expect(colours.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
   expect(colours.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
   expect(colours.foot, 'the footer of a part with colours: caption plus one row').toBe(82);
-  expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
+  // #2608: a full row shows above the footer where the sheet has the chip row; on a shorter screen the grid keeps its 180px minimum and the sheet scrolls.
+  if (colours.gain) expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
+  else expect(colours.scrolls, 'a two-row category scrolls the sheet').toBe(true);
   expect(colours.oneRow, 'the strip and the buttons share one row').toBe(true);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
   const strip = await page.locator('#inv-vbar').evaluate(el => {
