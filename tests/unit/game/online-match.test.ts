@@ -406,6 +406,25 @@ describe('OnlineMatch', () => {
       expect(stayer.m.view()).toMatchObject({ phase: 'ended', endReason: 'peerGaveUp' });
     });
 
+    it('is refused while the link is down: nothing sent, nothing ended, so the caller leaves and the other side hears a departure', () => {
+      const giver = host();
+      giver.app.session.match.score = [1, 3];
+      giver.m.linkLost();
+      expect(giver.m.view()).toMatchObject({ phase: 'reconnecting', connectionAlive: false });
+      giver.channel.sent.length = 0;
+      expect(giver.m.giveUp()).toBe(false);
+      expect(giver.channel.sent).toEqual([]);
+      expect(giver.m.view()).toMatchObject({ phase: 'reconnecting', departureEnd: null });
+      // The leave path (no message on a dead link; the room closes): the staying side's window ends on the departure, as with `leave` today.
+      giver.m.leave();
+      expect(giver.m.view().phase).toBe('idle');
+      const stayer = host(() => true, () => true);
+      stayer.app.session.match.score = [3, 1];
+      stayer.m.linkLost(); stayer.clock.ms = RECONNECT_MS;
+      expect(stayer.m.tick(stayer.tickDeps)).toMatchObject([{ kind: 'departure', outcome: { kind: 'departure', winner: 0 } }]);
+      expect(stayer.m.view()).toMatchObject({ phase: 'ended' });
+    });
+
     it('is ignored when no match is live: idle, ended, after a settled result', () => {
       const idle = host(); idle.m.leave(); idle.channel.sent.length = 0;
       expect(idle.m.giveUp()).toBe(false);

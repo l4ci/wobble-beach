@@ -49,8 +49,9 @@ const overview = (patch: OverviewPatch) => (): void => {
   setPadLoss([null, null]);
   render();
 };
-const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots' | 'online'): StateExpectation['act'] => () => {
-  const { ctx, render } = cur(); (ctx.session as Mutable<UiContext['session']>).pausedFrom = pausedFrom; ctx.session.mode = mode; render();
+const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots' | 'online', linkUp = true): StateExpectation['act'] => () => {
+  const { ctx, render } = cur(); (ctx.session as Mutable<UiContext['session']>).pausedFrom = pausedFrom; ctx.session.mode = mode;
+  (ctx.query.online as { connectionAlive: boolean }).connectionAlive = linkUp; render();
 };
 async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
   const [{ mountPause }, svc] = await Promise.all([import('../../../src/ui/screens/pause'), serviceModel(fixture, { paused: true, ...options })]);
@@ -124,12 +125,14 @@ const pauseWho: LibraryCase = {
 };
 const pauseOnline: LibraryCase = {
   ...pauseMeta, ...decl('pause-online'), title: 'Pause · online match',
-  description: `Giving up a running online match emits online.giveUp: both players get the online end screen and the link stays for a rematch (#2412). Over the result the button reads Leave and emits online.leave, then returns to the menu. ${NOTE}`,
+  description: `Giving up a running online match emits online.giveUp: both players get the online end screen and the link stays for a rematch (#2412). Over the result, or while the link is down, the button reads Leave and emits online.leave, then returns to the menu. ${NOTE}`,
    obligations: ['The transport that carries the giveUp and leave messages is covered by the net tests.'],
   capabilities: 'Real pause factory with the online action port captured as events.',
   expectations: [
     { state: 'online-leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'online') },
     { state: 'online-give-up', selector: '#p-main', text: key('menu.pause.giveUp'), act: phaseAndMode(null, 'online') },
+    // The link is down (reconnecting): a give-up message would be lost, so the button leaves like it does over the result.
+    { state: 'online-link-down', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode(null, 'online', false) },
   ],
   mount: fixture => mountPauseCase(fixture, { mode: 'online', sessionMode: 'online' }),
 };

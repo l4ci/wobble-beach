@@ -712,7 +712,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     giveUp() {
       // The link, the attempt and the ticket watch stay: the end screen and the rematch handshake run on them. Settlement
       // of the leaver's partial reward goes through the departure event of the tick, as for the staying side.
-      if (match.giveUp()) d.changed();
+      if (!match.giveUp()) return false;
+      d.changed();
+      return true;
     },
     leave() {
       d.leaving?.();

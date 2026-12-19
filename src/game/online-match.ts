@@ -480,11 +480,13 @@ function leaveOnline(app: AppState): void {
 /**
  * Gives up (#2412): this side loses and ends the match as the departure the other side's `leave` would make, but keeps the link
  * for the end screen and the rematch. The seat uploads its log and then stays silent on the ticket (rule R5 closes it as for a
- * quit); the message goes after that, and a lost one leaves the other side to its link-loss path. False when no match is live.
+ * quit); the message goes after that, and a lost one leaves the other side to its link-loss path. False, and nothing done, when no
+ * match is live or the link is down (reconnecting): the message would be lost, so the caller leaves instead and the other side
+ * hears the departure as for any leave.
  */
 function giveUpOnline(app: AppState): boolean {
   const o = app.session.online;
-  if (!isLive(o.phase)) return false;
+  if (!isLive(o.phase) || !o.connectionAlive) return false;
   endVerify(app, true);
   o.channel?.send({ t: 'giveUp', match: o.seed });
   finishDeparture(app, 'gaveUp', 'quit', (1 - o.side) as Side);

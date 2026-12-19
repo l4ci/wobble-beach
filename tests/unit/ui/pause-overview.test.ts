@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOUCHES_UNLIMITED } from '../../../src/config/constants';
 import { COLORS } from '../../../src/data/colors';
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { overviewHtml, mountPause, padLossHtml } from '../../../src/ui/screens/pause';
 import { stubDocument } from './fake-dom';
 import type { GameMode } from '../../../src/config/rules';
 import { fakePorts } from './fake-ports';
 import type { PausePorts } from '../../../src/ui/screens/pause';
 
-function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null], pausedFrom = 'play') {
+function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null], pausedFrom = 'play', linkUp = true, giveUpDone = true) {
   const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void; focus: ReturnType<typeof vi.fn> }>();
   let markup = '';
   const root = {
@@ -24,9 +24,9 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   };
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(), addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn(), giveUp: vi.fn() } };
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn(), giveUp: vi.fn(() => giveUpDone) } };
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
-    query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
+    query: { features: { achievements: !purist }, online: { connectionAlive: linkUp }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
       maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true,
     } },
@@ -118,6 +118,28 @@ describe('online give up', () => {
     expect(f.actions.online.leave).toHaveBeenCalledOnce();
     expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
     expect(f.actions.online.giveUp).not.toHaveBeenCalled();
+  });
+  it('a dead link (reconnecting) leaves: the button reads Leave and never sends a give-up', () => {
+    const f = fixture('online', false, [null, null], 'play', false);
+    f.screen.render();
+    expect(f.nodes.get('p-main')!.textContent).toBe(t('menu.pause.leave'));
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.online.giveUp).not.toHaveBeenCalled();
+    expect(f.actions.online.leave).toHaveBeenCalledOnce();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+  });
+  it('reads Give up while the link is up and Leave over the result', () => {
+    const up = fixture('online'); up.screen.render();
+    expect(up.nodes.get('p-main')!.textContent).toBe(t('menu.pause.giveUp'));
+    const over = fixture('online', false, [null, null], 'over'); over.screen.render();
+    expect(over.nodes.get('p-main')!.textContent).toBe(t('menu.pause.leave'));
+  });
+  it('falls back to leave when the match has already ended and the give-up does nothing', () => {
+    const f = fixture('online', false, [null, null], 'play', true, false);
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.online.giveUp).toHaveBeenCalledOnce();
+    expect(f.actions.online.leave).toHaveBeenCalledOnce();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
   });
 });
 

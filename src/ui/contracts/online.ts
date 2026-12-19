@@ -30,8 +30,8 @@ export interface OnlineActions {
   endPause(): void;
   /** Closes the room or link and forgets the match; the screens decide where to go next. */
   leave(): void;
-  /** Gives up the running match (#2412): this side loses, both see the online end screen, the link stays for a rematch (unranked). No-op when no match is live. */
-  giveUp(): void;
+  /** Gives up the running match (#2412): this side loses, both see the online end screen, the link stays for a rematch (unranked). False, and nothing done, when no match is live or the link is down: the caller leaves instead. */
+  giveUp(): boolean;
 }
 
 /** The own rating as the ranked search shows it: `unrated` before the first rated game; `error` hides the line (no session, network, 5xx, 401, timeout, invalid reply). */
