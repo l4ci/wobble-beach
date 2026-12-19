@@ -61,11 +61,14 @@ function keyboardHelp(e: HelpEnv): string {
   return t(e.two ? 'menu.help.kb.two.custom' : 'menu.help.kb.solo.custom', keys);
 }
 
-/** Move and jump of one device as a fragment of a line. Touch names the player's own court half, as two people share the screen. */
-function devicePart(device: Device, b: Readonly<Bindings>): string {
+/**
+ * Move and jump of one device as a fragment of a line. Touch names the player's own court half, as two people share the
+ * screen. `paired` fragments follow "P1: ", so they carry no label and no colon of their own.
+ */
+function devicePart(device: Device, b: Readonly<Bindings>, paired = false): string {
   if (device === 'wasd' || device === 'arrows') return t('menu.help.keys', { move: moveKeys(b[device]), jump: jumpKeys(b[device]) });
   if (device === 'gamepad') return t('menu.help.keys', { move: t('menu.ctrl.stickPad'), jump: padJump(b) });
-  if (device === 'mouse') return t('menu.help.mouse');
+  if (device === 'mouse') return t(paired ? 'menu.help.mousePart' : 'menu.help.mouse');
   return t('menu.help.touchPart');
 }
 /** The pause control the players in `devices` have at hand: Esc with a keyboard or mouse, Start on a pad, none on touch (the menu button). */
@@ -82,7 +85,7 @@ function soloLine(e: HelpEnv, device: Device): string {
 /** Two people at one device: each side names its own controls; two touch players keep the line about the two halves. */
 function localLine(e: HelpEnv, humans: readonly Device[]): string {
   if (humans.every(d => d === 'touch')) return t(e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two');
-  const parts = humans.map(d => devicePart(d, e.bindings));
+  const parts = humans.map(d => devicePart(d, e.bindings, humans.length === 2));
   const line = parts.length === 2 ? t('menu.help.two', { p1: parts[0], p2: parts[1] }) : parts[0];
   return [line, ...pausePart(humans)].join(SEP);
 }

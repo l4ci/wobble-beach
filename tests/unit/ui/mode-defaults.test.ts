@@ -122,7 +122,7 @@ describe('controlHelpText', () => {
     // Swapped sides swap the texts: the line follows the assignment, not the player number.
     expect(local('arrows', 'wasd').kb).toMatch(/P1: ← →.*P2: A D/);
     const mixed = local('mouse', 'wasd').kb;
-    expect(mixed).toBe(`${t('menu.help.two', { p1: t('menu.help.mouse'), p2: t('menu.help.keys', { move: 'A D', jump: `W ${space()}` }) })} · ${pause('Esc')}`);
+    expect(mixed).toBe(`${t('menu.help.two', { p1: t('menu.help.mousePart'), p2: t('menu.help.keys', { move: 'A D', jump: `W ${space()}` }) })} · ${pause('Esc')}`);
     expect(mixed).not.toMatch(/←|↑/);
   });
   it('mixed pairs without a keyboard name the pad pause, touch pairs keep the two-halves line (#2645)', () => {
@@ -160,6 +160,8 @@ describe('controlHelpText', () => {
         // One line of the 12 px help text on a 844 px phone holds about 130 characters; the longest pair may wrap once.
         expect(line.length).toBeLessThanOrEqual(190);
       }
+      // Each player's part has one colon, the one after the player label; the pause part has none.
+      for (const line of [local('mouse', 'touch').kb, local('touch', 'mouse').kb, local('mouse', 'gamepad').kb]) expect(line.match(/:/g)).toHaveLength(2);
       expect(solo('wasd').kb.length).toBeLessThanOrEqual(70);
     } finally { setLang('de'); }
   });

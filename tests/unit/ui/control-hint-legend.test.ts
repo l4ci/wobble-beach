@@ -71,7 +71,7 @@ describe('side legend for two people at one device (#2645)', () => {
   it('mouse, touch and tilt each show their own two actions', () => {
     expect(sideLegend('mouse', 1, D)).toMatch(/menu\.ctrl\.hold.*menu\.ctrl\.move.*menu\.ctrl\.leftClick.*menu\.ctrl\.jump/);
     expect(sideLegend('touch', 0, D)).toMatch(/menu\.ctrl\.drag.*menu\.ctrl\.move.*menu\.ctrl\.tap.*menu\.ctrl\.jump/);
-    expect(sideLegend('touch', 0, D)).not.toContain('class="key">');
+    expect(sideLegend('touch', 0, D)).not.toMatch(/class="key">[^<]/);   // no plain keycap such as "A"
     expect(sideLegend('tilt', 0, D)).toMatch(/menu\.ctrl\.tiltMove.*menu\.ctrl\.tap/);
   });
   it('has no legend for a side nobody steers; auto shows the default of the side', () => {
