@@ -257,6 +257,8 @@ describe('a row tells the result at a glance (#2612)', () => {
     const row = replayList([match('online', [2, 0], [0, 0], { ownSide: 1 })]);
     expect(row).toContain('rp-row rp-l'); expect(row).toContain('<span class="rp-res">Defeat</span>');
     expect(replayList([match('online', [0, 2], [0, 0], { ownSide: 1 })])).toContain('rp-row rp-w');
+    expect(replayList([match('tournament', [2, 1], [0, 0], { ownSide: 0 })])).toContain('rp-row rp-w');
+    expect(replayList([match('tournament', [2, 1], [0, 0])]), 'no side stored: neutral row').not.toMatch(/rp-row rp-[wl]|rp-res/);
   });
   it('shows a bot win with its stripe and word, and a neutral row with a trophy on the winner only', () => {
     setLang('en');
