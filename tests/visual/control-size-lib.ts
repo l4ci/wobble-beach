@@ -33,7 +33,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
-  { selector: '.modebtn, .mode-career, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist', reason: 'card, tile and display-type buttons: layout, not menu controls (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
+  { selector: '.modebtn, .mode-career, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist, .rp-main', reason: 'card, tile and display-type buttons: layout, not menu controls (.rp-main is a whole replay row, #2612) (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
   { selector: '.go, .slot.add', reason: 'display-type call-to-action buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
 ];
 
@@ -43,6 +43,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; 
   { selector: '#ob-lang', height: 44, reason: 'shared onboarding language dropdown (#2318 AC-6): the phone touch target is at least 44px; clipping, text and spacing checks still apply' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
+  { selector: '.rp-act .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of .rp-act)' },
   { selector: '#ob-rnd', height: 28, reason: 'onboarding dice beside the name input (#2317): its 28px box plus the 4px chip ledge spans the 32px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-quests-screen .quest-list button', height: 'ctl-h', reason: 'quest lines (#1575): from 1280px the help and claim buttons grow with the line, 32px times 1.3 at 1280px up to 1.6 at 1920px; 32px below 1280px' },
 ];
