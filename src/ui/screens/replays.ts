@@ -6,6 +6,7 @@ import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
+import { dismissStack } from '../dismiss-stack';
 import { emptyState } from '../components/empty-state';
 import { icon } from '../components/icon';
 import { flagIcon } from '../components/participant-mark';
@@ -183,7 +184,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function showShare(): void {
     const doc = asked === null ? undefined : ctx.replays.list().find(d => d.id === asked);
     // A replay that left the list (deleted on another device) has nothing to publish; a link already made stays to copy.
-    if (asked !== null && !doc && !links.has(asked)) { asked = null; copyStatus = null; }
+    if (asked !== null && !doc && !links.has(asked)) { asked = null; copyStatus = null; offStack(); }
     const open = asked !== null, link = asked === null ? undefined : links.get(asked), busy = asked !== null && sharing.has(asked);
     $('rp-share').hidden = !open;
     $('replays-list').hidden = open; $('replays-keeps').hidden = open;
@@ -197,14 +198,21 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     cancel.disabled = busy; go.disabled = busy;
     $('rp-share-copy').hidden = !link; $('rp-share-done').hidden = !link;
   }
+  // Back (Escape, gamepad B) closes the open panel before the screen (#2221): the panel is a layer on the dismiss stack.
+  let leaveStack: (() => void) | null = null;
+  const offStack = (): void => { leaveStack?.(); leaveStack = null; };
   function askShare(id: string): void {
     asked = id; copyStatus = null;
+    offStack();
+    // A panel left behind by a closed screen uses up no Back.
+    leaveStack = dismissStack.push({ close: () => { const seen = asked !== null && !el.hidden; closeShare(); return seen; } });
     showShare();
     $(links.has(id) ? 'rp-share-copy' : 'rp-share-cancel').focus();
   }
   function closeShare(): void {
     const id = asked;
     asked = null; copyStatus = null;
+    offStack();
     showShare();
     [...$('replays-list').querySelectorAll<HTMLElement>('[data-replay-share]')].find(button => button.dataset.replayShare === id)?.focus();
   }
@@ -286,6 +294,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);
     asked = null; copyStatus = null;
+    offStack();
     render();
     setCardTitle(t('screens.title.replays'));
     void ctx.replays.refresh?.().then(() => render());
@@ -305,8 +314,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   $('rp-share-done').addEventListener('click', closeShare);
   $('rp-share-go').addEventListener('click', () => { void publish(); });
   $('rp-share-copy').addEventListener('click', () => { void copyLink(); });
-  // Close and Back leave the share panel first, then the screen.
-  $('m-replays-back').addEventListener('click', () => { if (asked !== null) closeShare(); else ctx.home.to('m-step1'); });
+  $('m-replays-back').addEventListener('click', () => ctx.home.to('m-step1'));
   render();
   return { el, def: REPLAYS_DEF, render, open };
 }

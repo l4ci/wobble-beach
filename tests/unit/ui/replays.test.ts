@@ -10,6 +10,7 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang, t } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import { dismissStack } from '../../../src/ui/dismiss-stack';
 import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 import { fakePorts } from './fake-ports';
 import type { ReplaysPorts } from '../../../src/ui/screens/replays';
@@ -25,7 +26,8 @@ function context(purist = false) {
 }
 // #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-19T12:00:00Z')); });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLang('de'); });
+// An open share panel is a layer whose close reads the document: empty the stack before the document stub goes.
+afterEach(() => { while (dismissStack.back()); vi.unstubAllGlobals(); vi.useRealTimers(); setLang('de'); });
 describe('local replay list (#377)', () => {
   it('exposes replay visibility alongside the other purist features', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
@@ -290,11 +292,25 @@ describe('share a replay (#383)', () => {
     expect(writeText).not.toHaveBeenCalled();
     expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
   });
-  it('2644 Close leaves the share panel first and the screen second', () => {
+  it('2644 Back closes the share panel through the dismiss stack first; the next Back goes to the screen', () => {
     const { d, c, ask } = sharing(vi.fn(async () => LINK), vi.fn().mockResolvedValue(undefined));
-    ask(); d.get('m-replays-back').fire('click');
-    expect(d.get('rp-share').hidden).toBe(true); expect(c.to).not.toHaveBeenCalled();
+    d.get('m-replays').hidden = false;
+    expect(dismissStack.back(), 'no panel, no layer').toBe(false);
+    ask();
+    expect(dismissStack.back()).toBe(true);
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+    expect(dismissStack.back(), 'the panel left the stack').toBe(false);
+    // Cancel takes the layer off too.
+    ask(); d.get('rp-share-cancel').fire('click'); expect(dismissStack.back()).toBe(false);
+    // The close button is the screen's own Back (the app routes it through history): it never closes only the panel.
     d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledWith('m-step1');
+  });
+  it('2644 a panel left open by a closed screen uses up no Back', () => {
+    const { d, ask } = sharing(vi.fn(async () => LINK), vi.fn().mockResolvedValue(undefined));
+    d.get('m-replays').hidden = false; ask();
+    d.get('m-replays').hidden = true;
+    expect(dismissStack.back()).toBe(false);
+    expect(d.get('rp-share').hidden).toBe(true);
   });
 });
 

@@ -33,7 +33,7 @@ Signed-in accounts retain up to 20 replays. Failed uploads stay local, retrying 
 
 ## Sharing
 
-**Share** on a playable entry opens a panel in place of the list. It names the match and says what becomes public: anyone with the link can watch, the replay shows the recorded names and looks, and the link works for 30 days, also after the replay or the account is deleted. **Cancel** (or Close/Back) returns to the list and publishes nothing. **Create link** creates a separate public copy, shows `https://wobble-beach.gg/#replay=<shareId>` as selectable text and copies it to the clipboard. Sharing requires configured cloud service and a device key.
+**Share** on a playable entry opens a panel in place of the list. It names the match and says what becomes public: anyone with the link can watch, the replay shows the recorded names and looks, and the link works for 30 days, also after the replay or the account is deleted. **Cancel**, Escape or gamepad B returns to the list and publishes nothing; the close button leaves the Replays screen, also without publishing. **Create link** creates a separate public copy, shows `https://wobble-beach.gg/#replay=<shareId>` as selectable text and copies it to the clipboard. Sharing requires configured cloud service and a device key.
 
 If the browser refuses the clipboard, the panel says that the link exists and keeps it on screen. **Copy link** copies the same link again; it never publishes a second copy. While the Replays screen stays loaded, **Share** on the same entry shows that link again instead of creating a new one.
 
