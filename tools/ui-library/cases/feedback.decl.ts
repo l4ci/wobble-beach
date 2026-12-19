@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 9;
 export const caseDecls = [
-  kase('feedback-toast', 'text-toast', 'ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast', 'ticket-busy-toast', 'ticket-blocked-refused-toast', 'ticket-server-error-toast', 'ticket-wait-toast', 'ticket-career-wait-toast', 'pad-fallback-keyboard-toast', 'pad-fallback-pad-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'rarity-toast', 'level-required-toast', 'warning-toast', 'purchase-toast', 'purchase-set-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'result-not-saved-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed'),
+  kase('feedback-toast', 'text-toast', 'ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast', 'ticket-busy-toast', 'ticket-blocked-refused-toast', 'ticket-server-error-toast', 'ticket-wait-toast', 'ticket-career-wait-toast', 'pad-fallback-keyboard-toast', 'pad-fallback-pad-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'rarity-toast', 'level-required-toast', 'warning-toast', 'purchase-toast', 'purchase-set-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'result-not-saved-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed', 'action-toast', 'action-closed', 'action-run', 'action-merged-toast', 'action-merged-closed'),
   kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),
   kase('feedback-start-wait', 'waiting', 'input-blocked', 'cancel-ready', 'cancelled'),
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
@@ -21,7 +21,7 @@ export const obligations: readonly Obligation[] = [
   // #2511: a result whose save kept failing for about 10 minutes; app/match-settlement.ts decides when it shows.
   at(`${C}result-notice.ts`, 'ui-module', 'result not saved notice', ['result-not-saved-toast'], ['feedback-toast']),
   at(`${C}start-wait.ts`, 'control:create:button@mountStartWait', 'cancel a waiting match start', ['cancel-ready', 'cancelled'], ['feedback-start-wait']),
-  at(`${C}toast.ts`, 'control:create:button@mountQueue', 'dismiss a notification', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'rarity-toast', 'level-required-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed'], ['feedback-toast']),
+  at(`${C}toast.ts`, 'control:create:button@build', 'dismiss a notification; run its action on a separate button (#2646)', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'rarity-toast', 'level-required-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed', 'action-toast', 'action-closed', 'action-run', 'action-merged-toast', 'action-merged-closed'], ['feedback-toast']),
   // #1715: a toast that reports no gain shows a notice mark; gain toasts show the icon of the thing (one state each in feedback-toast).
   at(`${C}toast.ts`, 'state:NoticeIconId.mark:info', 'plain notice mark', ['text-toast'], ['feedback-toast']),
   at(`${C}toast.ts`, 'state:NoticeIconId.mark:warning', 'warning notice mark', ['warning-toast', 'needs-connection-toast'], ['feedback-toast']),
