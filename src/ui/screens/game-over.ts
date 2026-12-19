@@ -66,15 +66,61 @@ export function setScoreHtml(score: MatchScore, maxSets: number): string {
  * Toasts start under the result score, so a reward or quest note never covers it (#2162): one board publishes the line
  * (`--result-score-end`, read by `styles/toast.css`) while it shows and releases only the value it set.
  */
-export function createScoreFloor(): (score: HTMLElement | null) => void {
-  let shown = '';
-  return score => {
-    const value = score ? `${layoutBottom(score) + 8}px` : '';
+export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElement | null) => void {
+  let shown = '', measured = '', lift = 0, open: { row: HTMLElement; board: HTMLElement | null } | null = null;
+  const publish = (value: string): void => {
     if (value === shown) return;
     shown = value;
     if (value) document.documentElement.style.setProperty('--result-score-end', value);
     else document.documentElement.style.removeProperty('--result-score-end');
   };
+  const closeRow = (): void => {
+    if (!open) return;
+    open.row.hidden = true; open.row.style.height = '';
+    if (open.board) { open.board.style.maxHeight = ''; open.board.style.translate = ''; }
+    open = null; measured = ''; lift = 0;
+  };
+  /**
+   * The notice row (#2647): while a notice shows, `row` (first under the score) is as tall as the toast stack plus a gap, so
+   * the notice covers no stats line and no reward card. A board with room grows upward by that row, so its footer and
+   * buttons stay where they were; a board without room keeps its size and its body scrolls.
+   */
+  return (score, row = null) => {
+    if (!score) { closeRow(); publish(''); return; }
+    const need = row ? noticeHeight() : 0;
+    if (!row || !(need > 0)) { closeRow(); publish(`${layoutBottom(score) + 8}px`); return; }
+    const board = row.closest<HTMLElement>('.board'), body = row.parentElement;
+    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}`;
+    if (key() !== measured) {
+      // Measure the board without the row, then with it: the difference in its bottom edge is what the row pushed down.
+      row.hidden = true;
+      if (board) { board.style.maxHeight = ''; board.style.translate = ''; }
+      const host = board?.parentElement, roof = host ? parseFloat(getComputedStyle(host).paddingTop) || 0 : 0;
+      const bottom = board ? board.offsetTop + board.offsetHeight : 0;
+      // An even height: the centred board then grows by whole pixels on both sides and nothing lands on a half pixel.
+      const height = need + NOTICE_GAP;
+      row.style.height = `${height + height % 2}px`; row.hidden = false;
+      if (board) {
+        // Never taller than from the host's top padding to the old bottom edge: the rest of the row scrolls in the body.
+        board.style.maxHeight = `${bottom - roof}px`;
+        lift = Math.max(0, board.offsetTop + board.offsetHeight - bottom);
+        board.style.translate = lift ? `0 ${-lift}px` : '';
+      }
+      open = { row, board }; measured = key();
+    }
+    // The toast is fixed: it follows the row while the body scrolls and stops at the body's top edge.
+    const top = body ? Math.max(layoutTop(row) - body.scrollTop, layoutTop(body)) : layoutTop(row);
+    publish(`${top - lift}px`);
+  };
+}
+
+/** Free space under a notice on a result board, as under the score. */
+const NOTICE_GAP = 8;
+
+/** Height of the visible toast stack; 0 while it is empty or hidden. */
+function noticeHeight(): number {
+  const stack = document.getElementById('toast');
+  return stack && !stack.hidden ? stack.offsetHeight : 0;
 }
 
 /** Bottom edge in the viewport from layout offsets: unlike `getBoundingClientRect`, it ignores the board's entrance transform. */
@@ -82,6 +128,13 @@ function layoutBottom(el: HTMLElement): number {
   let bottom = el.offsetHeight;
   for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) bottom += at.offsetTop;
   return bottom;
+}
+
+/** Top edge in the viewport from layout offsets, with the borders of the boxes it sits in (`offsetTop` starts inside them). */
+function layoutTop(el: HTMLElement): number {
+  let top = el.offsetTop;
+  for (let at = el.offsetParent as HTMLElement | null; at; at = at.offsetParent as HTMLElement | null) top += at.offsetTop + (at.clientTop || 0);
+  return top;
 }
 
 // The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),
@@ -98,6 +151,7 @@ export function statsHtml(score: MatchScore): string {
 const HTML = boardHtml({
   id: 'gameover', titleKey: 'screens.go.winner',
   body: `<div class="go-score"></div>
+      <div class="go-notice" hidden></div>
       <p class="go-note" hidden></p>
       <p class="go-stats"></p>
       <div class="awards"></div>`,
@@ -117,7 +171,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
   const stats = el.querySelector<HTMLElement>('.go-stats')!, note = el.querySelector<HTMLElement>('.go-note')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
-  const scoreFloor = createScoreFloor();
+  const scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
     'go-exit': () => ctx.actions.exitToMenu(),
@@ -173,7 +227,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         score.innerHTML = setScoreHtml(result, overview.maxSets);
         stats.innerHTML = statsHtml(result);
       }
-      scoreFloor(score);
+      scoreFloor(score, noticeRow);
       if (shownMode !== mode) {
         shownMode = mode;
         // Labelled buttons in the footer row. The DOM keeps today's order, so the first Tab stop stays the primary button;

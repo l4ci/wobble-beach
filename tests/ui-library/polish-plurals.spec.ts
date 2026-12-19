@@ -13,7 +13,8 @@ for (const viewport of ['1280x800', '390x844']) {
       return rect.left >= 0 && rect.right <= innerWidth && element.scrollWidth <= element.clientWidth;
     })).toBe(true);
     await frame.locator('body').screenshot({ path: test.info().outputPath(`polish-referral-${viewport}.png`) });
-    await toast.click();
+    // #2646: the toast's own button opens the tab; a press on the toast itself does not.
+    await toast.locator('.toast-action').click();
     await expect(frame.locator('#pf-tab-invite')).toHaveAttribute('aria-selected', 'true');
   });
 }

@@ -133,3 +133,50 @@ for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
     }
   });
 }
+
+// #2647: a notice on the online end board has its own row under the score, as on the local result board. The notice is put
+// into the toast stack by hand (the board reads only the stack's height), in the longest shape a toast has: three lines.
+for (const [width, height] of [[390, 664], [844, 390]] as const) for (const lang of ['de', 'fr'] as const) {
+  test(`ranked end (${lang}): a notice covers no result line or button at ${width}x${height} @mobile`, async ({ browser }, info) => {
+    const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked-mobile')!;
+    const preset = { ...PRESETS[scenario.preset], 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS[scenario.preset]['bv.settings']), lang }) };
+    const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height }, preset });
+    const measure = () => page.evaluate(() => {
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+      const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
+      const body = box(document.querySelector('#online-end .board-body')!), item = document.querySelector<HTMLElement>('#toast .toast-item.probe');
+      // What the scrolling body clips is not on show: only the visible part of a line counts.
+      const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-stats > span, #oe-note, #oe-rating, .award)')].filter(shown)
+        .map(el => { const b = box(el); return { text: el.textContent ?? '', ...b, top: Math.max(b.top, body.top), bottom: Math.min(b.bottom, body.bottom) }; })
+        .filter(b => b.bottom > b.top);
+      const row = document.querySelector<HTMLElement>('#online-end .go-notice')!;
+      return { lines, toast: item ? box(item) : null, rowHidden: row.hidden, row: box(row),
+        buttons: [...document.querySelectorAll<HTMLElement>('#online-end .board-foot button')].filter(shown).map(box) };
+    });
+    try {
+      await finishAnimations(page);
+      const before = await measure();
+      expect(before.rowHidden, 'no notice: no row').toBe(true);
+      await page.evaluate(() => {
+        const stack = document.getElementById('toast')!, item = document.createElement('button');
+        for (const old of stack.querySelectorAll('.toast-item')) old.remove();
+        item.type = 'button'; item.className = 'toast-item achtoast probe';
+        item.innerHTML = '<span class="toast-copy"><span class="tt">Erster Sieg</span><span class="ts">Volker · Siege · 1</span><span class="ts tn">Belohnung bereit: 20 Gold</span></span>';
+        stack.append(item); stack.hidden = false; stack.classList.add('show');
+        window.__tick(2);
+      });
+      // The stack slides in by 12px (`#toast.show`): measure its resting place.
+      await finishAnimations(page);
+      const m = await measure();
+      expect(m.rowHidden, 'the row opens with the notice').toBe(false);
+      expect(m.toast!.top).toBeGreaterThanOrEqual(m.row.top - 2);
+      expect(m.toast!.bottom).toBeLessThanOrEqual(m.row.bottom + 2);
+      for (const line of m.lines) expect(overlaps(m.toast!, { ...line, top: line.top + 0.5, bottom: line.bottom - 0.5 }), `notice ${JSON.stringify(m.toast)} covers "${line.text}" ${JSON.stringify(line)}`).toBe(false);
+      for (const button of m.buttons) expect(overlaps(m.toast!, button), 'notice covers a button').toBe(false);
+      expect(m.buttons.length).toBe(before.buttons.length);
+      m.buttons.forEach((button, i) => expect(Math.abs(button.top - before.buttons[i]!.top), 'button keeps its place when the notice shows').toBeLessThanOrEqual(2));
+    } finally {
+      await context.close();
+    }
+  });
+}

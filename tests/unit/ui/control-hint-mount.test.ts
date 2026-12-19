@@ -42,6 +42,33 @@ describe('control hint mount', () => {
     expect(d.get('hintL .kbonly').innerHTML).toContain('<div class="key">←</div>');
     expect(d.get('hintR .padonly').innerHTML).toContain(' A</div>');
   });
+  it('two people: one legend per side with the controls of that side, the boxes return on null (#2645)', () => {
+    const d = fakeDom();
+    const hint = mountControlHint();
+    hint.setSides(['wasd', 'gamepad'], DEFAULT_BINDINGS);
+    expect(hint.el.classList.contains('two')).toBe(true);
+    expect(d.get('hintP1').innerHTML).toContain('<div class="key">A</div><div class="key">D</div>');
+    expect(d.get('hintP1').innerHTML).not.toMatch(/←|menu\.ctrl\.hold|stickPad/);
+    expect(d.get('hintP2').innerHTML).toContain('menu.ctrl.stickPad');
+    expect(d.get('hintP2').innerHTML).not.toMatch(/>A<\/div><div class="key">D</);
+    expect(d.get('hintP1').hidden).toBe(false);
+    expect(d.get('hintP2').hidden).toBe(false);
+    // A side nobody steers here has no legend.
+    hint.setSides(['arrows', null], DEFAULT_BINDINGS);
+    expect(d.get('hintP1').innerHTML).toContain('←');
+    expect(d.get('hintP2').innerHTML).toBe('');
+    expect(d.get('hintP2').hidden).toBe(true);
+    hint.setSides(null, DEFAULT_BINDINGS);
+    expect(hint.el.classList.contains('two')).toBe(false);
+    expect(d.get('hintP1').hidden).toBe(true);
+    expect(d.get('hintP1').innerHTML).toBe('');
+  });
+  it('passes the court zoom of the match to the layout', () => {
+    fakeDom();
+    const hint = mountControlHint();
+    hint.setCourtZoom(0.75);
+    expect((hint.el.style as unknown as Record<string, string>)['--court-zoom']).toBe('0.75');
+  });
   it('flash shows the hint and hides it for bot-vs-bot', () => {
     const d = fakeDom();
     vi.useFakeTimers();

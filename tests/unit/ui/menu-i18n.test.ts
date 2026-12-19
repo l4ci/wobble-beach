@@ -35,7 +35,7 @@ describe('menu texts follow the language', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
   });
   it('control help and device names', () => {
-    const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false, bindings: DEFAULT_BINDINGS };
+    const base = { mode: 'bot', two: false, touchJump: 'tap', devices: ['auto', null] as ['auto', null], tiltDenied: false, bindings: DEFAULT_BINDINGS };
     expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
     expect(DEV_LABEL.mouse).toBe('Maus');
     setLang('en');

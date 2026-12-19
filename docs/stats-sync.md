@@ -17,7 +17,8 @@ Every `ProfileStats` field has a policy in `src/profile/stats-merge-policies.ts`
 adding a field requires choosing one. Storage applies the policies with one merge
 function (`mergeStats` in `src/storage/sync-core.ts`). Ordinary fields use
 last-write-wins, including gold, lifetime gold, XP and quest data. Invite joins use a
-bounded union. Achievement claims use the per-id maximum, capped by the losing
+bounded union. `firstWinGold` and `careerStep` use the maximum; neither pays gold in
+a merge. Achievement claims use the per-id maximum, capped by the losing
 document's own reached tier; inventory achievements keep the catalogue-tier cap
 because the stats document does not hold inventory. Unknown winner fields survive.
 

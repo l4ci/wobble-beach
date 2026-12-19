@@ -49,3 +49,16 @@ button.rp-main:disabled{cursor:default;opacity:.6}
 .rp-empty{margin:0;color:var(--ink);font-size:15px;line-height:1.4}
 .rp-keeps{margin:var(--space-3) 0 0;font-size:13px;color:var(--text-hint);text-align:center}
 .rp-keeps.full{font-weight:700;color:var(--ink)}
+/* Share (#2644): the panel takes the list's place. It says what becomes public and asks; after the yes it shows the link to
+   select and copy. No element here has a global [hidden] rule to rely on. */
+#replays-list[hidden],.rp-keeps[hidden],.rp-share[hidden],.rp-share-made[hidden],.rp-share-status[hidden]{display:none}
+.rp-share{display:flex;flex-direction:column;gap:var(--space-3);box-sizing:border-box;padding:14px;border:2px solid var(--panel-line);border-radius:12px;background:var(--panel-light);color:var(--ink)}
+.rp-share-title{margin:0;font-size:17px;font-weight:700}
+.rp-share-match{margin:0;font-size:14px;font-weight:700;color:var(--text-hint);overflow-wrap:anywhere}
+.rp-share-text{margin:0;font-size:15px;line-height:1.4}
+.rp-share-made{display:flex;flex-direction:column;gap:6px}
+.rp-share-link{display:block;padding:8px 10px;border:2px dashed var(--panel-line);border-radius:8px;background:#fff;font-size:14px;font-weight:700;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.rp-share-status{margin:0;font-size:14px;font-weight:700}
+.rp-share-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ctl-gap)}
+.rp-share .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.rp-share .btn:disabled{opacity:.45;cursor:default}

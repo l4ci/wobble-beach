@@ -50,6 +50,14 @@ test('replay row confirmation hides browsing actions and restores them on cancel
   // The idle Delete is a quiet icon button in the danger colour; the final button is the red one.
   await expect(idle).toHaveCSS('color', 'rgb(168, 38, 21)');
   await assertLayout();
+  // #2644: Share asks in a panel. Escape closes the panel and keeps the screen; the next Escape closes the screen.
+  await activate('[data-replay-share]');
+  await expect(page.locator('#rp-share-text')).toBeVisible(); await expect(page.locator('#replays-list')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#rp-share')).toBeHidden(); await expect(page.locator('#m-replays')).toBeVisible(); await assertIdle();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-replays')).toBeHidden();
+  await activate('#m-replays1'); await assertIdle();
   await activate('#rp-del-0');
   await expect(play).toBeHidden(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
   await expect(cancel).toBeVisible(); await expect(go).toBeVisible();

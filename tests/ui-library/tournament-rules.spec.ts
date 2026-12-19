@@ -99,6 +99,39 @@ test('below 15 points the setup says this tournament pays no tournament prize; a
   await expect(page.locator('#t-rules-edit')).toBeHidden();
 });
 
+// #2670: with three players in single elimination one seat has a bye, so the champion can end with one won match and no award.
+test('three players in single elimination: the setup says the prize needs two wins; double elimination or a fourth player: no hint', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openVerifiedFrame(page, 'tournament-setup', 'award-hint', 'noon', { locale: 'de' });
+  const hint = page.locator('#t-award-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText('Der Turnierpreis braucht 2 Siege. Ein Freilos zählt nicht.');
+  await page.locator('#t-format .chip').nth(1).click();   // Double
+  await expect(hint).toBeHidden();
+  await page.locator('#t-format .chip').first().click();   // Single
+  await expect(hint).toBeVisible();
+  await page.locator('#t-players > .slot.add').click();   // four players: no bye
+  await expect(page.locator('#t-players > .slot:not(.add)')).toHaveCount(4);
+  await expect(hint).toBeHidden();
+});
+
+test('the award hint stays inside the card at 320x568 in all 8 languages', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const locale of LOCALES) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openVerifiedFrame(page, 'tournament-setup', 'award-hint', 'noon', { locale });
+    const hint = page.locator('#t-award-hint');
+    await hint.scrollIntoViewIfNeeded();
+    const facts = await hint.evaluate(el => {
+      const box = el.getBoundingClientRect(), card = document.getElementById('m-tour')!.getBoundingClientRect();
+      return { inside: box.left >= card.left - 0.5 && box.right <= card.right + 0.5, wide: el.scrollWidth > el.clientWidth + 1, text: el.textContent ?? '' };
+    });
+    expect(facts.inside, `${locale}: hint inside the card`).toBe(true);
+    expect(facts.wide, `${locale}: hint text not cut`).toBe(false);
+    expect(facts.text, `${locale}: hint names the two wins`).toContain('2');
+  }
+});
+
 test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages without a cut control', async ({ page }) => {
   test.setTimeout(240_000);
   for (const locale of LOCALES) for (const size of VIEWPORTS) {
