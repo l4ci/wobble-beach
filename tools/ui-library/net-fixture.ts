@@ -160,7 +160,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     retry: action('online.retry'), retryReach: action('online.retryReach', () => { online.reach = 'ok'; }),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
-    endPause: action('online.endPause'), leave: action('online.leave'),
+    endPause: action('online.endPause'), leave: action('online.leave'), giveUp: action('online.giveUp'),
   };
   return {
     ctx, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },

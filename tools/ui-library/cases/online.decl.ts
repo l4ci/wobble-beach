@@ -28,8 +28,9 @@ export const caseDecls = [
   kase('online-end-ranked', 'ranked-again'),
   kase('online-end-friend', 'add-friend', 'friend-sent', 'friend-refused', 'already-friends', 'request-out'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),
+  kase('online-end-give-up', 'gave-up-points', 'gave-up-nothing', 'peer-gave-up-win', 'peer-gave-up-nothing', 'gave-up-rematch-asked', 'gave-up-ranked'),
   kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
-  kase('online-end-reasons', 'over', 'desync', 'disconnected', 'abandoned', 'left', 'scoreless', 'simultaneous', 'forfeit', 'afk')
+  kase('online-end-reasons', 'over', 'desync', 'disconnected', 'abandoned', 'left', 'gaveUp', 'peerGaveUp', 'scoreless', 'simultaneous', 'forfeit', 'afk')
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -68,15 +69,15 @@ export const obligations: readonly Obligation[] = [
   // Add friend (#2326) for an account opponent with a confirmed public id.
   at(E, 'control:button#oe-friend', 'overlay button', ['add-friend', 'friend-sent', 'friend-refused', 'request-out'], ['online-end-friend']),
   at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
-  at(E, 'state:OnlineEndResult.win', 'ribbon: win', ['rematch-available', 'ranked-rated', 'departure-win', 'scored-win'], ['online-end', 'online-end-departure', 'online-end-afk']),
-  at(E, 'state:OnlineEndResult.loss', 'ribbon: loss', ['match-lost', 'departure-loss', 'scored-loss'], ['online-end', 'online-end-departure', 'online-end-afk']),
-  at(E, 'state:OnlineEndResult.void', 'ribbon: no result', ['aborted', 'unscored-untouched'], ['online-end', 'online-end-afk']),
+  at(E, 'state:OnlineEndResult.win', 'ribbon: win', ['rematch-available', 'ranked-rated', 'departure-win', 'scored-win', 'peer-gave-up-win'], ['online-end', 'online-end-departure', 'online-end-afk', 'online-end-give-up']),
+  at(E, 'state:OnlineEndResult.loss', 'ribbon: loss', ['match-lost', 'departure-loss', 'scored-loss', 'gave-up-points'], ['online-end', 'online-end-departure', 'online-end-afk', 'online-end-give-up']),
+  at(E, 'state:OnlineEndResult.void', 'ribbon: no result', ['aborted', 'unscored-untouched', 'gave-up-nothing'], ['online-end', 'online-end-afk', 'online-end-give-up']),
   ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
   ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
   ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'signin', 'unreachable'], 'connection failure', 'online-status-failures'),
   ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
   ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
-  ...same(OV, 'OnlineEndReason', ['forfeit', 'scoreless', 'simultaneous', 'over', 'afk', 'desync', 'abandoned', 'disconnected', 'left'], 'session end reason', 'online-end-reasons'),
+  ...same(OV, 'OnlineEndReason', ['forfeit', 'scoreless', 'simultaneous', 'over', 'afk', 'desync', 'abandoned', 'disconnected', 'left', 'gaveUp', 'peerGaveUp'], 'session end reason', 'online-end-reasons'),
   at(`${U}online-status.ts`, 'control:input#os-url-box', 'readonly field', ['host-waiting'], ['online-status-views']),
   at(`${U}online-status.ts`, 'control:button#os-copy', 'button', ['host-waiting'], ['online-status-views']),
 ];

@@ -51,6 +51,11 @@ export function givesUp(phase: string, mode: GameMode): boolean {
   return mode !== 'bots' && mode !== 'online' && phase !== 'over';
 }
 
+/** Whether the footer button of an online pause gives up (#2412): the match is not over; over, it leaves. */
+export function givesUpOnline(phase: string): boolean {
+  return phase !== 'over';
+}
+
 export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
 
 export function overviewHtml(view: MatchOverview): string {
@@ -100,8 +105,12 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
     const { mode } = ctx.session;
-    // Online, giving up tells the other side (`leave`) before the link goes.
-    if (mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); return; }
+    // Online (#2412): a running match is given up, both sides get the online end screen and the link stays. After the result there is only Leave.
+    if (mode === 'online') {
+      if (givesUpOnline(ctx.session.pausedFrom ?? ctx.query.phase)) ctx.actions.online.giveUp();
+      else { ctx.actions.online.leave(); ctx.actions.toMainMenu(); }
+      return;
+    }
     if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
     if (mode === 'tournament') ask(true, 'who'); else ctx.actions.giveUp();
   });

@@ -24,7 +24,7 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   };
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(), addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn() } };
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn(), giveUp: vi.fn() } };
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
@@ -97,9 +97,28 @@ it.each(['2p', 'bot', 'tournament', 'online'] as const)('%s uses semantic resume
   f.nodes.get('p-resume')!.click();
   expect(f.actions.resumeGame).toHaveBeenCalledOnce();
   expect(() => f.nodes.get('p-main')!.click()).not.toThrow();
-  // Online leaves the link (that is #2412); a local match is given up and ends with a result (#2410), never a jump to the menu.
-  expect(f.actions.toMainMenu).toHaveBeenCalledTimes(mode === 'online' ? 1 : 0);
-  expect(f.actions.online.leave).toHaveBeenCalledTimes(mode === 'online' ? 1 : 0);
+  // A local match is given up and ends with a result (#2410), never a jump to the menu; an online one gives up (#2412), below.
+  expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+  expect(f.actions.online.leave).not.toHaveBeenCalled();
+});
+
+// #2412: online, Give up ends the match for both players on the online end screen and keeps the link; only after the result Leave closes it.
+describe('online give up', () => {
+  it('a running match is given up: no leave, no jump to the menu (the end board opens by the match phase)', () => {
+    const f = fixture('online');
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.online.giveUp).toHaveBeenCalledOnce();
+    expect(f.actions.online.leave).not.toHaveBeenCalled();
+    expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+  });
+  it('a match whose court is over leaves as before', () => {
+    const f = fixture('online', false, [null, null], 'over');
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.online.leave).toHaveBeenCalledOnce();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+    expect(f.actions.online.giveUp).not.toHaveBeenCalled();
+  });
 });
 
 // #2410: Give up ends a local match as a result; a tournament first asks which of its two players gives up.

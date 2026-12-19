@@ -973,6 +973,26 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     return { host, guest, run };
   }
 
+  // #2412: giving up keeps the link; the other side hears `giveUp` (not `leave`), both end, and each side can ask for the rematch.
+  it('a give-up ends both sides on a link that stays open, and the rematch starts when both ask', async () => {
+    const { host, guest, run } = await pair();
+    await run(6_000);
+    host.svc.start(); await run(1_000);
+    for (const peer of [host, guest]) { expect(peer.app.session.online.phase).toBe('playing'); peer.app.session.match.score = [2, 1]; }
+    guest.svc.giveUp(); await run(1_000);
+    expect(guest.app.session.online).toMatchObject({ phase: 'ended', endReason: 'gaveUp', connectionAlive: true, departureEnd: { winner: 0 } });
+    expect(host.app.session.online).toMatchObject({ phase: 'ended', endReason: 'peerGaveUp', connectionAlive: true, departureEnd: { winner: 0 } });
+    await run(1_000);   // far past the leave grace: nothing closed the link
+    for (const peer of [host, guest]) expect(peer.app.session.online.connectionAlive).toBe(true);
+    host.svc.giveUp();   // a second give-up after the end changes nothing
+    expect(host.app.session.online.endReason).toBe('peerGaveUp');
+    guest.svc.rematch(); await run(500);
+    expect(guest.app.session.online.conn.rematch.mine).toBe(true);
+    host.svc.rematch(); await run(6_000);
+    expect([host.rematches.n, guest.rematches.n]).toEqual([1, 1]);
+    for (const peer of [host, guest]) expect(peer.app.session.online.phase).toBe('playing');
+  });
+
   it('273 distinct owned balls reach both sessions on initial match and rematch', async () => {
     const { host, guest, run } = await pair({ logoBall: true });
     await run(6_000);
