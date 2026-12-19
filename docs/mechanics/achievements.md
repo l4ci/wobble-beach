@@ -109,7 +109,7 @@ The list groups achievements by gold to claim, progress toward another tier, com
 | Turned the lighthouse beam | yes | 1 | 1 | Lighthouse Keeper |
 | Sent a signal from the Moon | yes | 1 | 1 | Calling Earth |
 | Flipped five cactus arms | yes | 1 | 5 | Prickly Business |
-| Switched 20 window lights | yes | 1 | 20 | Night Shift |
+| Toggled lights in windows 20 times | yes | 1 | 20 | Night Shift |
 | Play time | no | 1 | 1 h 0 min | One Hour of Sand |
 |  |  | 2 | 5 h 0 min | Beach Holiday |
 |  |  | 3 | 24 h 0 min | A Whole Day |

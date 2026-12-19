@@ -1,3 +1,4 @@
+import { drawReindeerLegs } from './reindeer';
 import type { GimmickOf } from '../../fx/gimmicks/types';
 
 export function drawSanta(ctx: CanvasRenderingContext2D, g: GimmickOf<'santa'>): void {
@@ -5,9 +6,8 @@ export function drawSanta(ctx: CanvasRenderingContext2D, g: GimmickOf<'santa'>):
   ctx.strokeStyle = '#d4b572'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(5, 0); ctx.quadraticCurveTo(50, 8, 93, -4); ctx.stroke();
   for (const x of [43, 82]) {
-    const step = Math.sin(g.t * 0.08 + x) * 4;
-    ctx.strokeStyle = '#74513c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    for (const leg of [-7, 7]) { ctx.beginPath(); ctx.moveTo(x + leg, -1); ctx.lineTo(x + leg - 4, 9 + step); ctx.lineTo(x + leg + 1, 11 + step); ctx.stroke(); }
+    ctx.save(); ctx.translate(x, 0); drawReindeerLegs(ctx, g.t * 0.08 + x); ctx.restore();
+    ctx.lineCap = 'round';
     ctx.fillStyle = '#a47b56'; ctx.beginPath(); ctx.ellipse(x, -5, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x + 7, -6); ctx.lineTo(x + 10, -18); ctx.lineTo(x + 16, -15); ctx.lineTo(x + 18, -7); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#765740'; ctx.lineWidth = 1.5;

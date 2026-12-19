@@ -57,7 +57,7 @@ export const enData = {
   "ach.radio.t0": "Calling Earth",
   "ach.cactus.name": "Flipped five cactus arms",
   "ach.cactus.t0": "Prickly Business",
-  "ach.windows.name": "Switched 20 window lights",
+  "ach.windows.name": "Toggled lights in windows 20 times",
   "ach.windows.t0": "Night Shift",
   'ach.newsreader.name': 'Opened a news post', 'ach.newsreader.t0': 'Beach Gazette Reader',
   'ach.sun.name': 'Clicked the sun ten times', 'ach.sun.t0': 'Sunburn',

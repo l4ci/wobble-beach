@@ -99,3 +99,22 @@ test('palm drops only available coconuts and saves the real count @desktop', asy
   await expect.poll(count).toBe(5);
   expect(errors).toEqual([]);
 });
+
+for (const [arena, counter, x, y] of [
+  [1, 'windows', 65, 263],
+  [5, 'cactus', 205, 360],
+  [6, 'lanterns', 163, 124],
+  [7, 'radio', 892, 257],
+  [8, 'beacon', 818, 189],
+] as const) {
+  test(`arena tap records one discovery for ${counter} @desktop`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await start(page, arena, 5, 'keyboard');
+    await page.mouse.click(x, y);
+    const count = () =>
+      page.evaluate((id) => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').secret?.[id] ?? 0, counter);
+    await expect.poll(count).toBe(1);
+    expect(errors).toEqual([]);
+  });
+}

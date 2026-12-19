@@ -1,3 +1,5 @@
+import { drawOar } from '../gimmicks/rowing';
+import { drawReindeerLegs } from '../gimmicks/reindeer';
 import type { Gimmick, GimmickOf, GimmickType, CrabVariant } from '../../config/gimmick-state';
 import { kiteGeometry, octopusGeometry, quadraticPoint } from '../../fx/gimmick-geometry';
 import { drawKite } from '../gimmicks/kite';
@@ -251,6 +253,7 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
       const s = sin(t * 0.08);
       wake(-14, 9, 21, t);
       local(0, s * 1.5, 1, () => {
+        drawOar(ctx, t, 'far');
         local(2 - s * 3, -12, 1, () => {
           rect(-5, 2, 10, 11, '#1a78d6', 2, navy, 1);
           line(white, 1.4, -5, 6, 5, 6);
@@ -261,11 +264,7 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
         });
         path('M-23 -3 Q-3 0 23 -4 L16 7Q0 10 -16 7Z', grad(-4, 8, '#feb858', '#c55e2d', '#74303f'), navy, 1.1);
         path('M-22 -2 Q0 1 22 -3', null, white, 1.8);
-        for (const x of [-2, 6]) {
-          const a = x - 12 - s * 10;
-          line('#6c3e32', 2, x, 0, a, 9);
-          line('#d78335', 3, a + 2, 7, a - 2, 10);
-        }
+        drawOar(ctx, t, 'near');
       });
     },
     sail({ t }) {
@@ -822,11 +821,7 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
       path('M5 0Q50 8 93 -4', null, amber, 1.3);
       for (const x of [43, 82])
         local(x, 0, 1, () => {
-          for (const s of [-1, 1]) {
-            const k = sin(t * 0.08 + x) * s * 4;
-            line('#cd8547', 3, 7 * s, -4, 5 * s + k, 7 + k, 5 * s + 3 + k, 10 + k);
-            dot(5 * s + 3 + k, 10 + k, 1.75, navy);
-          }
+          drawReindeerLegs(ctx, t * 0.08 + x);
           oval(0, -5, 13, 6.8, '#b66a40', 0, navy, 1);
           path('M4 -7L9 -16Q17 -22 20 -10Q23 -5 11 -7L9 -2Z', '#e59751', navy, 1);
           line('#e9b46b', 2, 12, -16, 9, -26, 4, -29);
