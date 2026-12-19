@@ -1,3 +1,4 @@
+import { arenaLabel, daytimeLabel } from './custom-rule-rows';
 import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
@@ -12,13 +13,14 @@ import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
 /**
- * The fifteen Custom rule controls (#1667): one implementation for solo setup, tournament rules and the online lobby.
+ * The shared Custom rule controls (#1667): one implementation for solo setup, tournament rules and the online lobby.
  * Each screen places the rows with `customRuleRowsHtml(prefix)` and fills them with `renderCustomRuleControls`; the prefix
  * keeps the ids apart while both screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`,
  * label `l-<prefix><key>`, control host `<prefix><key>`.
  */
 const RULE_ROWS: readonly (readonly [key: string, label: TextKey, help: TextKey])[] = [
   ['speed', 'menu.setup.speed', 'menu.setup.help.speed'], ['sets', 'menu.setup.sets', 'menu.setup.help.sets'], ['points', 'menu.setup.points', 'menu.setup.help.points'], ['deuce', 'menu.setup.lead', 'menu.setup.help.deuce'],
+  ['arena', 'menu.setup.arena', 'menu.setup.help.arena'], ['daytime', 'menu.setup.daytime', 'menu.setup.help.daytime'],
   ['grav', 'menu.setup.gravity', 'menu.setup.help.grav'], ['ball', 'menu.setup.ballSize', 'menu.setup.help.ball'], ['touch', 'menu.setup.touches', 'menu.setup.help.touch'],
   ['net', 'menu.setup.net', 'menu.setup.help.net'], ['bounce', 'menu.setup.bounce', 'menu.setup.help.bounce'], ['wobble', 'menu.setup.wobble', 'menu.setup.help.wobble'],
   ['golden', 'menu.setup.golden', 'menu.setup.help.golden'], ['time', 'menu.setup.time', 'menu.setup.help.time'], ['catchup', 'menu.setup.catchup', 'menu.setup.help.catchup'],
@@ -46,7 +48,7 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 /** Groups follow the common settings first; keys map to the unchanged persisted CustomRules fields. */
 const GROUPS = {
   basic: ['speed', 'sets', 'points', 'deuce', 'touch'],
-  environment: ['grav', 'ball', 'net', 'bounce', 'wobble', 'jump'],
+  environment: ['arena', 'daytime', 'grav', 'ball', 'net', 'bounce', 'wobble', 'jump'],
   special: ['golden', 'time', 'catchup', 'speedup'],
 } as const;
 type RuleTab = keyof typeof GROUPS;
@@ -141,6 +143,8 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
     ruleDropdown('points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), rules.points, v => rules.points = v);
     chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => { rules.deuce = v; onChange(); }, locked, true);
   }
+  ruleDropdown('arena', labeled(CC.arena, CC.arena.map(arenaLabel)), rules.arena, v => rules.arena = v);
+  ruleDropdown('daytime', labeled(CC.daytime, CC.daytime.map(daytimeLabel)), rules.daytime, v => rules.daytime = v);
   ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
   ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);
   ruleDropdown('touch', labeled(CC.touches, ['1', '2', '3', '∞']), rules.touches, v => rules.touches = v);

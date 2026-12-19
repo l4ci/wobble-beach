@@ -12,7 +12,12 @@ test('coverage summary keeps discovered, declared, rendered and verified apart a
   expect(rendered).toBeGreaterThanOrEqual(verified);
   expect(rendered).toBeGreaterThan(0);
   expect(gaps).toBeGreaterThan(0);
-  await expect(page.locator('#coverage-summary')).toContainText('Strict coverage: failing');
+  await page.locator('#coverage-panel > summary').click();
+  await expect(page.locator('#coverage-summary')).toContainText(`rendered ${rendered} and verified ${verified}`);
+  await expect(page.locator('#coverage')).toContainText(`${declared - rendered} awaiting previews`);
+  await expect(page.locator('#coverage')).toContainText('0 mapping issues');
+  await expect(page.locator('#coverage-gaps li')).toHaveCount(0);
+  await page.locator('#gaps > summary').click();
   await expect(page.locator('#coverage-gaps li')).toHaveCount(gaps);
   // Every gap names its kind and links to the source candidate; none is a bare file badge.
   const first = page.locator('#coverage-gaps li').first();

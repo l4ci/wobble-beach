@@ -14,7 +14,7 @@ const sky = (page: Page) => page.evaluate(() => {
 });
 const tick = (page: Page) => page.evaluate(() => window.__tick(1));
 
-test('Purist toggles pinned night to menu noon during a paused match @desktop @mobile', async ({ page }) => {
+test('Purist toggles pinned night to arena noon during a paused match @desktop @mobile', async ({ page }) => {
   const errors = collectErrors(page);
   const preset = { ...PRESETS.twoPlayersScenery };
   preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']!), mode: 'bot', devs: ['auto', 'arrows'] });
@@ -22,30 +22,28 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-  // The Lobby home zooms the camera on the wobble, so (5,5) is a different crop of the sky gradient there than in a match.
-  // Noon needs a baseline for the same camera as the match: the menu's Play screen shows the unzoomed menu noon (Settings keeps the home zoom, #1244).
+  // The lobby and the illustrated court have different skies. Sample noon once in each.
   await page.evaluate(() => window.__tick(60));   // the home camera tween has settled
   const homeNoon = await sky(page);
   expect(homeNoon[3], 'the home baseline must be a painted frame').toBe(255);
-  await page.click('#m-playbig');
-  await page.evaluate(() => window.__tick(60));
-  const menuNoon = await sky(page);
-  expect(menuNoon[3], 'the noon baseline must be a painted frame').toBe(255);
-  await page.click('#m-sub-back');
-  await page.evaluate(() => window.__wbDebug!.pinDaytime('night'));
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(220));
+  const arenaNoon = await sky(page);
+  expect(arenaNoon[3], 'the arena baseline must be a painted frame').toBe(255);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('night'));
+  await tick(page);
   const regularNight = await sky(page);
-  expect(regularNight).not.toEqual(menuNoon);
+  expect(regularNight).not.toEqual(arenaNoon);
   await page.keyboard.press('Escape');
   await page.click('#p-settings');
   const before = await page.evaluate(() => window.__wbDebug!.online.world());
   await page.locator('#c-purist .swt').click();
   expect(await page.evaluate(() => window.__wbDebug!.online.world())).toEqual(before);
   await tick(page);
-  expect(await sky(page)).toEqual(menuNoon);
+  expect(await sky(page)).toEqual(arenaNoon);
   await page.click('#h-purist .helpbtn');
   await expect(page.locator('#h-purist .helppanel')).toContainText('Mittagslicht');
   await pickLang(page, 'English');
@@ -53,7 +51,7 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await page.click('#m-settings-back');
   await page.click('#p-resume');
   await tick(page);
-  expect(await sky(page)).toEqual(menuNoon);
+  expect(await sky(page)).toEqual(arenaNoon);
   await page.keyboard.press('Escape');
   await page.click('#p-main');
   await page.evaluate(() => window.__tick(60));
@@ -62,7 +60,7 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await tick(page);
-  expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(menuNoon);
+  expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(arenaNoon);
   await page.keyboard.press('Escape');
   await page.click('#p-settings');
   await page.locator('#c-purist .swt').click();

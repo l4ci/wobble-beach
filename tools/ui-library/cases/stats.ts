@@ -59,13 +59,25 @@ export const stats: LibraryCase[] = [
     mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
   },
   {
-    ...meta, ...decl('stats-achievement-rows'), title: 'Stats · achievement rows', description: `The three row states of the achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). A reached row carries a check and a label, not colour alone. ${NOTE}`,
+    ...meta, ...decl('stats-achievement-rows'), title: 'Stats · achievement rows', description: `The three row states of the achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). Arena discoveries show progress toward the next tier and reveal the four hidden achievements. ${NOTE}`,
      obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
       { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .mark svg.lk', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pips i.on' },
       { state: 'row-done', selector: '#pf-ach .achr:not(.locked)[data-ach="games"] .mark[aria-label]', absent: '#pf-ach .achr[data-ach="games"] .pbar' },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { stats.games = 5000; }),
+      ...['arenas', 'coconuts', 'lanterns'].map(id => ({
+        state: 'row-discoveries', selector: `#pf-ach [data-ach="${id}"]:not(.locked) .pbar`,
+      })),
+      ...['beacon', 'radio', 'cactus', 'windows'].map(id => ({
+        state: 'row-discoveries', selector: `#pf-ach [data-ach="${id}"]:not(.locked) .mark`,
+      })),
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => {
+      stats.games = 5000;
+      Object.assign(stats.secret, {
+        arena_beach: 1, arena_lake: 1, arena_moon: 1, arena_cove: 1,
+        coconuts: 10, lanterns: 9, beacon: 1, radio: 1, cactus: 5, windows: 20,
+      });
+    }),
   },
   {
     ...meta, ...decl('stats-achievement-claim'), title: 'Stats · achievement rewards to claim',
@@ -152,7 +164,7 @@ export const stats: LibraryCase[] = [
       { state: 'order-progress', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="points"] .pbar' },
       { state: 'order-complete', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },
       { state: 'order-untouched', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="replays"].locked' },
-      { state: 'order-undiscovered', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="polyglot"]:last-child' },
+      { state: 'order-undiscovered', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="windows"].locked:last-child' },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => {
       stats.games = 1000;
       stats.achClaims = { games: 4, points: 1 };

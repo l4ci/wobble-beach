@@ -6,7 +6,7 @@ import { replayToFinish, type FramePair, type ReplayRules } from '../../../src/s
 import { IDLE, decodeFrames, driveLog, encodeFrames, observe, type ConformanceFixture, type Opening } from '../../fixtures/conformance/conformance';
 
 const FILE = new URL('../../fixtures/conformance/matches.json', import.meta.url);
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } as const;
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 } as const;
 const rules = (r: Partial<ReplayRules> & Pick<ReplayRules, 'mode'>): ReplayRules => ({ custom, turbo: false, setsMode: 1, ...r });
 const loadFixtures = (): ConformanceFixture[] => (JSON.parse(readFileSync(FILE, 'utf8')) as { fixtures: ConformanceFixture[] }).fixtures;
 

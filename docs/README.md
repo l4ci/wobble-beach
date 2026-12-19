@@ -18,7 +18,7 @@
 - [Account operations, mail and recovery](account-operations.md)
 - [Admin metrics](admin.md)
 - [Development](development.md)
-- [UI library](ui-library.md)
+- [UI library](ui-library.md) with [artwork](ui-library.md#finding-artwork-and-audio) and [sounds](ui-library.md#sound-library)
 - [Translation glossary](i18n-glossary.md)
 - [Licences](licences.md)
 - [Online latency](online-latency.md)

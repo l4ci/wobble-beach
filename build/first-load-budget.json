@@ -2,6 +2,7 @@
   "version": 2,
   "stages": {
     "menu": { "gzipBytes": 562800 },
+    "arenas": { "gzipBytes": 42000 },
     "game-view": { "gzipBytes": 11000 },
     "screen": { "gzipBytes": 10000 },
     "language": { "gzipBytes": 34000 },

@@ -1,6 +1,9 @@
 import './catalog.css';
+import { mountNavigation } from './navigation';
+import { mountPreviewSizing, wrapFrame } from './preview-size';
 import { cases, findCase, assertTracerCases } from './manifest';
 import candidates from 'virtual:ui-library-candidates';
+import { soundCoverageGaps } from './sound-catalog';
 import { evaluateCoverage } from './reconcile';
 import { obligations as sourceObligations } from './obligations';
 import type { Obligation, FrameMessage, LibraryCase, StateVerification } from './types';
@@ -12,7 +15,10 @@ function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return target as T;
 }
 assertTracerCases(cases);
-const search = element<HTMLInputElement>('search');
+const preview = element('preview');
+const fit = element<HTMLInputElement>('fit');
+const sizePreview = mountPreviewSizing(preview, fit);
+const checks = element('check-summary');
 const locale = element<HTMLSelectElement>('locale');
 const viewport = element<HTMLSelectElement>('viewport');
 const view = element<HTMLSelectElement>('view');
@@ -25,7 +31,8 @@ const requestedLocale = params.get('locale');
 locale.value = isCompleteLang(requestedLocale) ? requestedLocale : DEFAULT_LANG;
 if (Array.from(viewport.options).some(option => option.value === params.get('viewport'))) viewport.value = params.get('viewport')!;
 if (params.get('view') === 'whole') view.value = 'whole';
-let selected: LibraryCase = findCase(params.get('case')) ?? cases[0];
+fit.checked = params.get('fit') !== 'off';
+let selected: LibraryCase = findCase(params.get('case')) ?? findCase('home-profile') ?? cases[0];
 let generation = 0;
 // State verifiers may focus controls inside their frame. Keep the user's place in
 // the shell, but release it when they deliberately enter a preview.
@@ -50,29 +57,6 @@ let cellsOfRender: Cell[] = [];
 let renderVerification = new Map<string, StateVerification[]>();
 const usesStateCells = (item: LibraryCase) => (!!item.viewports || item.presentation === 'atom' && item.atomLayout !== 'single-sheet') && view.value !== 'whole';
 const rendered = new Set<string>(), verified = new Set<string>();
-function updateSelection(): void {
-  for (const button of element('case-list').querySelectorAll<HTMLButtonElement>('button')) {
-    if (button.dataset.caseId === selected.id) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-}
-function list(): void {
-  const root = element('case-list'); root.replaceChildren();
-  const query = search.value.toLocaleLowerCase();
-  const matches = cases.filter(item => [item.title, item.description, item.group, ...item.owners, ...item.states, ...item.sources.map(source => `${source.file} ${source.symbol}`)].join(' ').toLocaleLowerCase().includes(query));
-  for (const group of ['Foundations', 'Controls', 'Feedback', 'Screens', 'Canvas']) {
-    const members = matches.filter(item => item.group === group);
-    if (!members.length) continue;
-    const heading = document.createElement('h3'); heading.textContent = group; root.append(heading);
-    for (const item of members) {
-      const button = document.createElement('button'); button.type = 'button'; button.textContent = item.title;
-      button.dataset.caseId = item.id;
-      button.addEventListener('click', () => { button.focus({ preventScroll: true }); selected = item; render(); }); root.append(button);
-    }
-  }
-  element('no-results').hidden = !!matches.length;
-  updateSelection();
-}
 const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string> = {}): HTMLLIElement => {
   const item = document.createElement('li'); item.textContent = text;
   for (const [name, value] of Object.entries(attrs)) item.setAttribute(name, value);
@@ -80,21 +64,35 @@ const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string
 };
 const declarations = Object.values(import.meta.glob<{ obligations?: readonly Obligation[] }>('./cases/*.decl.ts', { eager: true }));
 const obligations = [...sourceObligations, ...declarations.flatMap(group => group.obligations ?? [])];
+function sourceLabel(key: string, text: string): HTMLElement {
+  // Static previews ship compiled assets only. Raw files are available on the development server.
+  const label = document.createElement(import.meta.env.DEV ? 'a' : 'code');
+  label.textContent = text;
+  if (label instanceof HTMLAnchorElement) {
+    label.href = `/${key.split('#')[0]}?raw`;
+    label.target = '_blank';
+    label.rel = 'noopener';
+  }
+  return label;
+}
 function coverage(): void {
-  const declared = cases.map(item => ({ id: item.id, states: item.states }));
   // Runtime evidence is per visit: only cases rendered here count as rendered, only fully passing ones as verified.
-  const report = evaluateCoverage({ candidates, obligations, cases: declared, rendered, verified });
+  const report = evaluateCoverage({ candidates, obligations, cases, rendered, verified });
+  report.gaps.push(...soundCoverageGaps());
   const total = report.gaps.length;
   const { counts } = report;
   const summary = element('coverage-summary');
   for (const [name, value] of Object.entries({ ...counts, gaps: total })) summary.dataset[name] = String(value);
-  summary.textContent = `Strict coverage: ${total ? 'failing' : 'passing'} · discovered ${counts.discovered} source candidates · declared ${counts.declared} mapped (case + states exist) · rendered ${counts.rendered} in this visit · behavior verified ${counts.verified} in this visit · ${total} open gaps.`;
-  element('coverage').textContent = `Open: ${total} source candidates, states or runtime proofs for this visit. Declared is not rendered, and rendered is not behavior verified; a case with several state frames counts as rendered when every frame rendered and as verified when every state passed. Counts are per source occurrence, never per file; no owner is claimed complete. Not yet done: the parity run against the running game, the maintainer consistency review across screens, and the library-first rule for new UI.`;
+  const unopened = counts.declared - counts.rendered;
+  const unverified = counts.rendered - counts.verified;
+  const issues = total - unopened - unverified;
+  summary.textContent = `${counts.discovered} source entries found, ${counts.declared} mapped. This visit has rendered ${counts.rendered} and verified ${counts.verified}.`;
+  element('coverage').textContent = `${unopened} awaiting previews, ${unverified} awaiting verification, ${issues} mapping issues. Each entry needs all its cases to render and all their states to pass.`;
   const list = element('coverage-gaps'); list.replaceChildren();
+  if (!element<HTMLDetailsElement>('gaps').open) return;
   for (const gapItem of report.gaps) {
     const item = addItem(list, ` · ${gapItem.kind} · ${gapItem.detail}`, { 'data-kind': gapItem.kind, 'data-key': gapItem.key });
-    const link = document.createElement('a'); link.href = `/${gapItem.key.split('#')[0]}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = gapItem.key;
-    item.prepend(link);
+    item.prepend(sourceLabel(gapItem.key, gapItem.key));
   }
 }
 /** Specimen cells are narrow by default; compositions keep the desktop viewport. A cell is resized to its content once it rendered. */
@@ -115,6 +113,7 @@ function makeFrame(state: string | null): HTMLIFrameElement {
   frame.setAttribute('allow', "clipboard-write 'none'; clipboard-read 'none'");
   const size = state ? selected.viewports?.[state] : undefined;
   [frame.width, frame.height] = size ? [String(size.width), String(size.height)] : frameSize();
+  if (selected.fluidSize && viewport.value === 'auto') frame.dataset.fluid = '';
   frame.dataset.generation = String(generation);
   const frameParams = new URLSearchParams({ case: selected.id, locale: locale.value, generation: String(generation) });
   if (selected.presentation === 'atom') frameParams.set('sheet', 'white');
@@ -123,38 +122,46 @@ function makeFrame(state: string | null): HTMLIFrameElement {
   frame.dataset.url = new URL(`./frame.html?${frameParams}`, location.href).href;
   return frame;
 }
-function render(): void {
-  if (document.activeElement instanceof HTMLElement && !element('preview').contains(document.activeElement)) shellFocus = document.activeElement;
+function updateUrl(): void {
   const nextParams = new URLSearchParams({ case: selected.id, locale: locale.value, viewport: viewport.value });
   if (view.value === 'whole') nextParams.set('view', 'whole');
   if (params.get('verify') === 'off') nextParams.set('verify', 'off');
+  if (!fit.checked) nextParams.set('fit', 'off');
+  element<HTMLAnchorElement>('assets').href = `?case=registry-items&locale=${locale.value}`;
+  element<HTMLAnchorElement>('sounds').href = `?case=sounds&locale=${locale.value}`;
   history.replaceState(null, '', `${location.pathname}?${nextParams}`);
+}
+
+function render(): void {
+  if (document.activeElement instanceof HTMLElement && !preview.contains(document.activeElement)) shellFocus = document.activeElement;
+  updateUrl();
   element('case-title').textContent = selected.title;
+  element('case-id').textContent = selected.id;
   element('case-description').textContent = selected.description;
   element('capabilities').textContent = selected.capabilities;
   element('frame-facts').textContent = '';
   element('owners').textContent = `Owning contexts: ${selected.owners.join(', ')}`;
-  element('states').textContent = `Declared states: ${selected.states.join(', ')}. Inapplicable states are not synthesized.`;
   const sources = element('sources'); sources.replaceChildren();
   for (const source of selected.sources) {
-    const item = document.createElement('li'), link = document.createElement('a');
-    link.href = `/${source.file}?raw`; link.textContent = `${source.file} · ${source.symbol}`; link.target = '_blank'; link.rel = 'noopener';
+    const item = document.createElement('li');
+    const link = sourceLabel(source.file, `${source.file} · ${source.symbol}`);
     item.append(link, document.createTextNode(source.selector ? ` · ${source.selector}` : '')); sources.append(item);
   }
-  const variants = element('variants'); variants.replaceChildren();
-  for (const state of selected.states) {
-    const item = addItem(variants, state, { 'data-state': state }), first = selected.sources[0];
-    if (first) { const link = document.createElement('a'); link.href = `/${first.file}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = ` · ${first.file}`; item.append(link); }
-  }
   const later = element('obligations'); later.replaceChildren();
-  for (const text of selected.obligations ?? ['No contextual obligation recorded for this case.']) addItem(later, text);
+  for (const text of selected.obligations ?? []) addItem(later, text);
+  checks.textContent = '';
+  delete checks.dataset.result;
   element('expectations').replaceChildren();
   element('events').replaceChildren(); element('accessibility').replaceChildren(); element('diagnostics').textContent = '';
   element('preview-state').textContent = 'Loading';
   renderVerification = new Map();
   const stateCells = usesStateCells(selected);
   view.disabled = !selected.viewports && (selected.presentation !== 'atom' || selected.atomLayout === 'single-sheet');
-  const preview = element('preview');
+  element('view-control').hidden = view.disabled;
+  viewport.options[0].text = selected.fluidSize ? 'Auto (fit panel)' : stateCells ? (selected.viewports ? 'Case sizes' : 'Auto (360 wide)') : 'Auto (1280×800)';
+  fit.parentElement!.hidden = !!selected.fluidSize && viewport.value === 'auto';
+  viewport.disabled = stateCells && !!selected.viewports && selected.states.every(state => selected.viewports?.[state]);
+  preview.scrollLeft = 0;
   preview.classList.toggle('cells', stateCells);
   ++generation;
   cellsOfRender = (stateCells ? selected.states : [null]).map(state => ({ frame: makeFrame(state), state, done: false, started: false }));
@@ -163,11 +170,11 @@ function render(): void {
       const figure = document.createElement('figure'), caption = document.createElement('figcaption');
       const size = selected.viewports?.[cell.state!];
       figure.dataset.state = cell.state!; caption.textContent = size ? `${cell.state!} · ${size.width}×${size.height}${size.insetBottom ? ` · bottom inset ${size.insetBottom}px` : ''}` : cell.state!;
-      figure.append(caption, cell.frame); return figure;
+      figure.append(caption, wrapFrame(cell.frame)); return figure;
     }));
-  } else preview.replaceChildren(cellsOfRender[0].frame);
+  } else preview.replaceChildren(wrapFrame(cellsOfRender[0].frame));
+  sizePreview();
   startNext();
-  updateSelection(); coverage();
 }
 window.addEventListener('message', event => {
   if (event.origin !== location.origin) return;
@@ -184,14 +191,24 @@ window.addEventListener('message', event => {
     else if (selected.presentation === 'atom' && selected.atomLayout === 'single-sheet' && selected.fitContent) {
       cell.frame.height = String(Math.max(message.height + 2, Number(cell.frame.height)));
     }
+    sizePreview();
     for (const text of message.accessibility) addItem(element('accessibility'), cell.state ? `[${cell.state}] ${text}` : text);
     if (!cellsOfRender.every(item => item.done) || cellsOfRender.some(item => item.failed)) return;
     element('preview-state').textContent = 'Rendered';
     rendered.add(selected.id);
     const results = (cellsOfRender[0].state ? selected.states.flatMap(state => renderVerification.get(state) ?? []) : renderVerification.get('') ?? []);
-    for (const result of results) addItem(element('expectations'), `${result.state}: ${result.status}${result.failures.length ? ` — ${result.failures.join('; ')}` : ''}`, { 'data-state': result.state, 'data-status': result.status });
-    // A case is behavior-verified only when every declared state has a passing expectation in every frame.
-    if (results.length && results.every(result => result.status === 'pass')) verified.add(selected.id); else verified.delete(selected.id);
+    const states = element('expectations');
+    for (const result of results) {
+      const label = result.status === 'pass' ? result.state : `${result.state} — ${result.failures.join('; ') || 'No check defined'}`;
+      addItem(states, label, { 'data-state': result.state, 'data-status': result.status });
+    }
+    const passed = results.filter(result => result.status === 'pass').length;
+    const failed = results.filter(result => result.status === 'fail').length;
+    if (!results.length) for (const state of selected.states) addItem(states, state, { 'data-state': state });
+    checks.textContent = !results.length ? 'Checks off' : failed ? `${failed} failed` : `${passed}/${selected.states.length} passed`;
+    const complete = passed > 0 && passed === selected.states.length;
+    checks.dataset.result = failed ? 'fail' : complete ? 'pass' : 'unchecked';
+    if (complete) verified.add(selected.id); else verified.delete(selected.id);
     coverage();
   } else if (message.type === 'event') {
     const item = document.createElement('li'); item.textContent = `${message.event.name}${message.event.value === undefined ? '' : `: ${JSON.stringify(message.event.value)}`}`;
@@ -202,8 +219,10 @@ window.addEventListener('message', event => {
     element('preview-state').textContent = 'Error'; element('diagnostics').textContent += `${message.error}\n`;
   }
 });
-search.addEventListener('input', list);
+element('gaps').addEventListener('toggle', coverage);
+fit.addEventListener('change', updateUrl);
 locale.addEventListener('change', render); viewport.addEventListener('change', render); view.addEventListener('change', render);
 element('reset').addEventListener('click', render);
-list();
+mountNavigation(cases, selected, item => { selected = item; render(); });
+coverage();
 render();

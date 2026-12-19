@@ -1,0 +1,23 @@
+<div class="mixer">
+  <label>Effects volume <input id="volume" type="range" min="0" step="1"><output id="volume-readout" for="volume"></output></label>
+  <label>Menu sound volume <input id="ui-volume" type="range" min="0" step="1"><output for="ui-volume"></output></label>
+  <label>Music volume <input id="music-volume" type="range" min="0" step="1"><output for="music-volume"></output></label>
+  <label>Point and set-end style <select id="point-style"></select></label>
+</div>
+<section id="music" aria-labelledby="music-title">
+  <h2 id="music-title">Menu music</h2>
+  <button id="music-play" type="button">Play</button>
+  <button id="music-loop" type="button" title="Listen from eight seconds before the loop">Jump to loop</button>
+  <button id="music-stop" type="button">Stop</button>
+  <span id="music-status" role="status"></span>
+</section>
+<div class="sound-filters">
+  <input id="sound-search" type="search" aria-label="Search sounds" placeholder="Search sounds or codes">
+  <select id="sound-group" aria-label="Sound group"><option value="">All groups</option></select>
+  <output id="sound-count"></output>
+  <span id="last-played" role="status"></span>
+</div>
+<div id="sound-list">
+  <h2>Rally sequences</h2><ul id="sequences" data-group="sequences"></ul>
+  <div id="groups"></div>
+</div>

@@ -12,7 +12,7 @@ export interface FixtureContext {
 export interface LibraryCase {
   id: string;
   title: string;
-  group: 'Foundations' | 'Controls' | 'Feedback' | 'Screens' | 'Canvas';
+  group: 'Foundations' | 'Controls' | 'Feedback' | 'Screens' | 'Canvas' | 'Assets';
   description: string;
   sources: readonly SourceRef[];
   owners: readonly string[];
@@ -32,6 +32,8 @@ export interface LibraryCase {
   atomLayout?: 'per-state' | 'single-sheet';
   /** Grow an opted-in atom single sheet to its full content height; the selected viewport still sets its width. */
   fitContent?: boolean;
+  /** A scrollable asset gallery can fill the available space in Auto. */
+  fluidSize?: boolean;
   /**
    * A composition whose states are device sizes (#1556): one frame per declared state at that state's size, with an optional
    * bottom safe-area inset the frame sets through the `--safe-area-bottom` token. States not listed take the selected viewport.
@@ -97,7 +99,7 @@ export interface CoverageInput {
 }
 export type GapKind =
   | 'unmapped-candidate' | 'stale-obligation' | 'unknown-case' | 'missing-state' | 'no-case'
-  | 'weak-exclusion' | 'bad-alias' | 'unrendered' | 'unverified' | 'ledger';
+  | 'weak-exclusion' | 'bad-alias' | 'unrendered' | 'unverified' | 'ledger' | 'sound';
 export interface Gap { kind: GapKind; key: string; detail: string }
 export interface CoverageReport {
   gaps: Gap[];

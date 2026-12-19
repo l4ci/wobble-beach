@@ -21,6 +21,7 @@ admin-status composition
 admin-tracking composition
 back-control per-state-atom
 boot-error per-state-atom
+canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
 canvas-crabs single-sheet-atom
@@ -40,6 +41,7 @@ canvas-present-ball single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
+canvas-visitors single-sheet-atom
 canvas-winter single-sheet-atom
 career-complete composition
 career-fresh composition
@@ -261,10 +263,12 @@ reaction-picker-touch per-state-atom
 referral-offer per-state-atom
 registry-achievements single-sheet-atom
 registry-balls single-sheet-atom
+registry-career single-sheet-atom
 registry-colors single-sheet-atom
 registry-countries single-sheet-atom
 registry-devices single-sheet-atom
 registry-items single-sheet-atom
+registry-sets single-sheet-atom
 replay-viewer composition
 replays-empty composition
 replays-full composition
@@ -302,6 +306,7 @@ setup-paused composition
 setup-tournament-match composition
 setup-vs-bot-names composition
 setup-vs-two-names composition
+sounds single-sheet-atom
 stats-achievement-claim composition
 stats-achievement-filter composition
 stats-achievement-filter-empty composition

@@ -1,0 +1,94 @@
+import type { Arena } from '../../config/arenas';
+import { arenaAllows, hasSea } from '../../config/arena-visitors';
+import type { FxState } from '../../fx/state';
+import { inLayer } from '../../fx/gimmicks';
+import { drawKiteBoats } from '../gimmicks';
+import { drawCourtBounds, type BackgroundEnv } from '../background';
+import { drawShells } from '../shells';
+import { createIllustration } from './illustration';
+import { visitorPainter } from './visitors';
+
+export interface ArenaScene {
+  id: Arena;
+  owner: FxState;
+  identity: number | string;
+  reduced: boolean;
+}
+type Stage = ReturnType<typeof makeStage>;
+const active = new WeakMap<FxState, Stage>();
+export const activeArena = (owner: FxState) => active.get(owner);
+export const forgetArena = (owner: FxState) => active.delete(owner);
+
+function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv, signature: string, width: number) {
+  const scale = (env.view.x1 - env.view.x0) / 1000;
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale);
+  const visitors = visitorPainter(ctx);
+  // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
+  let left = 0;
+  return {
+    ctx,
+    signature,
+    sea: env.fx.sea && hasSea(id),
+    sun: () => art.sun && { x: left + art.sun.x * scale, y: art.sun.y },
+    tap: (x: number, y: number, ground: boolean) => art.tap((x - left) / scale, y, ground),
+    layer(env: BackgroundEnv, sand: boolean) {
+      const { fx, gimmicks } = env;
+      if (!fx.gimmicks) return;
+      const sea = fx.sea && hasSea(id);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const g of gimmicks) {
+        if (inLayer(g, 'sand') !== sand || !arenaAllows(id, g.type) || (!sea && inLayer(g, 'sea'))) continue;
+        ctx.save();
+        if (sand) art.objectShadow(g);
+        visitors(g, sea);
+        ctx.restore();
+      }
+      if (!sand && sea) drawKiteBoats(ctx, gimmicks, true);
+      ctx.restore();
+    },
+    draw(env: BackgroundEnv, reduced: boolean) {
+      const { view, frame, fx, flagFlapT, shells } = env;
+      left = view.x0;
+      ctx.save();
+      ctx.translate(left, 0);
+      ctx.scale(scale, 1);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      art.extend(view.y0, view.y1);
+      art.paintFrame(frame / 60, reduced);
+      if (env.sunFlash > 0 && art.sun) {
+        ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;
+        ctx.beginPath();
+        const r = art.sun.r + 30 - env.sunFlash;
+        ctx.ellipse(art.sun.x, art.sun.y, r / scale, r, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      if (fx.gimmicks && shells && (id === 'beach' || id === 'cove')) {
+        for (const s of shells) art.groundCast(s.x, s.y + 2, 7 * s.size, 5 * s.size);
+        drawShells(ctx, shells);
+      }
+      this.layer(env, false);
+      const shadow = fx.shadows ? art.shadow : null;
+      drawCourtBounds(ctx, view, shadow, frame, flagFlapT);
+      return shadow;
+    },
+  };
+}
+
+/** Reuse the static sky, water and foreground between ticks. Replacing the entry releases the previous scene. */
+export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: BackgroundEnv) {
+  const { id, owner, identity, reduced } = scene,
+    { fx, daytime } = env;
+  const width = ctx.canvas.width > 1250 ? 1500 : 1000;
+  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks].join('/');
+  let stage = active.get(owner);
+  if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
+    stage = makeStage(ctx, id, env, signature, width);
+    active.set(owner, stage);
+  }
+  const shadow = stage.draw(env, reduced);
+  return { shadow, foreground: () => stage.layer(env, true) };
+}

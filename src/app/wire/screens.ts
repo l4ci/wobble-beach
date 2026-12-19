@@ -10,7 +10,7 @@ import { mountOnlineLobby } from '../../ui/screens/online-lobby';
 import { mountOnlineStatus } from '../../ui/screens/online-status';
 import { mountOnlineEnd } from '../../ui/screens/online-end';
 import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
-import { fitView } from '../../render/view';
+import { effectiveCourtZoom, fitView } from '../../render/view';
 import { createHudPresentation, type HudPresentation } from '../hud-presentation';
 import * as G from '../../game/session';
 import { ruleFlags } from '../../config/rules';
@@ -288,7 +288,14 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
     if (S.firstMatch !== 'due' || S.mode !== 'bot') return undefined;
     return () => S.match.stats.touches[0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
   };
-  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null, S.bindings); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease()); };
+  const showControlHint: MatchScreens['showControlHint'] = humans => {
+    const hint = controlHint, two = twoHumans();
+    hint.setSelectedDevice(!two && devs[0] !== 'auto' ? devs[0] : null, S.bindings);
+    // Two people at one device: each court half shows the controls of its own device (#2645).
+    hint.setSides(two ? [devs[0], devs[1]] : null, S.bindings);
+    hint.setCourtZoom(effectiveCourtZoom(S.viewZoom ?? 1, fitView.s));
+    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
+  };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);

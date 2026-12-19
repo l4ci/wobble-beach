@@ -518,6 +518,8 @@ const setupCases: LibraryCase[] = [
       { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
       { state: 'changed-tabs', selector: '#tab-cu-environment[data-changed=true]', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; api.render(); } },
       { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-basic')!.click(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
+      { state: 'arena-open', selector: '#cu-arena .dd.open [role=option]', act: () => { document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-arena .dd-btn')!.click(); } },
+      { state: 'daytime-open', selector: '#cu-daytime .dd.open [role=option]', act: () => { document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-daytime .dd-btn')!.click(); } },
       { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
       // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
@@ -586,7 +588,7 @@ const tournamentCases: LibraryCase[] = [{
   mount: tourSetup,
 }, {
   ...decl('tournament-rules-popup'), title: 'Tournament setup · Custom rules popup', group: 'Screens',
-  description: `"Change rules" under the pill line opens a popup with the fifteen shared rule controls grouped into Basic, Environment and Special tabs (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
+  description: `"Change rules" under the pill line opens a popup with the shared rule controls grouped into Basic, Environment and Special tabs (one implementation, custom-rule-controls.ts). A pick shows at once in the pill line; below 15 points the setup says the run pays no tournament prize. The popup traps focus, closes on Escape, the X or a tap on the dim, and gives the focus back to "Change rules". ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / openRules', '#m-tour > #t-rules-pop'), { file: 'src/ui/components/custom-rule-controls.ts', symbol: 'customRuleRowsHtml / renderCustomRuleControls', selector: '#t-rules-pop .sect' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#t-pills' }],
   owners: ['m-tour'], obligations: [], capabilities: 'Real tournament-setup factory and rule controls; the rule set lives in the fixture session.',
   expectations: [
