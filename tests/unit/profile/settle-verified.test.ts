@@ -35,7 +35,6 @@ describe('settleVerified: a server-verified result settled with the client rules
       const weekend = settleVerified(newProfileStats(), result, online, side, { ...ctx, weekendFactor: 2 })!;
       expect(weekend.award?.xp).toBe(weekday.award!.xp * 2);
       expect(weekend.award?.gold).toBe(weekday.award!.gold * 2);
-      if (ending === 'departure' && side === 1) expect(weekend.view).not.toHaveProperty('weekendExtraGold');
     }
   });
 
@@ -59,9 +58,16 @@ describe('settleVerified: a server-verified result settled with the client rules
     expect(st).toMatchObject({ xp: 114, gold: 70 });
   });
 
-  it('the leaver of a departure earns nothing and its reward streak breaks', () => {
+  it('the leaver of a departure earns the points played, not a game, and its reward streak breaks', () => {
     const st = { ...newProfileStats(), rewardStreak: 4 };
     const s = settleVerified(st, facts({ ending: 'departure', score: [1, 3] }), online, 1, ctx);
+    expect(s?.award).toMatchObject({ gold: 3, xp: 8 });
+    expect(st).toMatchObject({ xp: 8, gold: 3, rewardStreak: 0 });
+  });
+
+  it('a scoreless departure pays the leaver nothing', () => {
+    const st = { ...newProfileStats(), rewardStreak: 4 };
+    const s = settleVerified(st, facts({ ending: 'departure', score: [0, 0] }), online, 1, ctx);
     expect(s?.award).toMatchObject({ gold: 0, xp: 0 });
     expect(st).toMatchObject({ gold: 0, xp: 0, rewardStreak: 0 });
   });

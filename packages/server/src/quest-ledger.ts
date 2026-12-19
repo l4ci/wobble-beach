@@ -109,11 +109,12 @@ export function closeAtOpening(previous: QuestState | null, profileId: string, d
 }
 
 /**
- * The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for
- * no quest; a local give-up (#2410) counts its points (the running set read as 0-0 during a set break), sets, touches and smashes.
+ * The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK counts for no quest;
+ * a give-up (#2410) and an online departure (#2411) count their points (the running set read as 0-0 during a set break), sets,
+ * touches and smashes, for both seats, and no match played or won. A departure result carries no touches, so they count 0.
  */
 export function questResultOf(result: VerifiedResult): QuestMatchResult {
-  const endKind = result.ending === 'afk' ? 'afk' : result.ending === 'departure' ? 'abandoned' : result.ending === 'giveup' ? 'giveup' : 'normal';
+  const endKind = result.ending === 'afk' ? 'afk' : result.ending === 'departure' || result.ending === 'giveup' ? 'giveup' : 'normal';
   const setScores = result.setScores.map(s => [s[0], s[1]] as [number, number]);
   const open: [number, number] = atSetBreak({ score: result.score, setScores }) ? [0, 0] : [result.score[0], result.score[1]];
   return {
