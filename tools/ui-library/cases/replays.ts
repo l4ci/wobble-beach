@@ -63,9 +63,15 @@ const listCase = (id: string, title: string, description: string, options: Servi
 });
 const flag = (patch: { refused?: boolean; offline?: boolean }) => (): void => { Object.assign(cur().flags, patch); cur().render(); };
 
-const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', state: string, text: TextKey, extra: string): LibraryCase => listCase(id, `Replays · share ${state}`, `Share outcome: ${extra}`,
-  { docs: docs(1), verdicts: VERDICTS, replayFlags: { share: mode } }, [{ state, selector: '#toast.show', text: key(text), act: async () => { click('[data-replay-share]'); await wait(150); } }],
-  ['A successful copy toast is unreachable by design: the fixture denies the real clipboard, so the production share handler reports the failure.']);
+// Share (#2644): the row's Share opens the panel; only the panel's yes reaches the share port. Each act works from a closed or an open panel.
+const shown = (selector: string): boolean => !(document.querySelector(selector) as HTMLElement).hidden;
+const askShare = (): void => { if (!shown('#rp-share')) click('[data-replay-share]'); };
+const publish = async (): Promise<void> => { askShare(); if (shown('#rp-share-go')) click('#rp-share-go'); await wait(150); };
+const shareLink = (): string => `${location.origin}/replay/r-ok`;
+const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', expectations: StateExpectation[], extra: string): LibraryCase => listCase(id, `Replays · share ${expectations.at(-1)!.state}`, `Share outcome: ${extra}`,
+  { docs: docs(1), verdicts: VERDICTS, replayFlags: { share: mode } }, expectations,
+  ['A successful copy is unreachable by design: the fixture denies the real clipboard, so the production share panel reports the failed copy.']);
+const shareToast = (state: string, text: TextKey): StateExpectation[] => [{ state, selector: '#toast.show', text: key(text), absent: '#rp-share:not([hidden])', act: publish }];
 
 const replayCases: LibraryCase[] = [
   listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list p' }]),
@@ -105,9 +111,17 @@ const replayCases: LibraryCase[] = [
       { state: 'checksum', selector: '#replays-list article[data-unplayable] [data-replay-open="r-checksum"]:disabled' },
       { state: 'invalid', selector: '#replays-list article[data-unplayable] [data-replay-share="r-invalid"]:disabled' },
     ]),
-  shareCase('replays-share-denied', 'ok', 'clipboard-denied', 'screens.replays.shareFailed', 'the link resolves but the real clipboard is denied by the frame, so the production handler shows the failure toast.'),
-  shareCase('replays-share-too-large', 'too-large', 'too-large', 'screens.replays.tooLarge', 'the server answers 413.'),
-  shareCase('replays-share-try-later', 'try-later', 'try-later', 'screens.replays.tryLater', 'the server answers 429.'),
+  shareCase('replays-share-denied', 'ok', [
+    { state: 'ask', selector: '#rp-share:not([hidden]) #rp-share-text', text: key('screens.replays.shareExplain'), absent: '#rp-share-made:not([hidden]), #replays-list:not([hidden])', act: askShare },
+    { state: 'ask', selector: '#rp-share-go:not([hidden]):not(:disabled)', text: key('screens.replays.shareGo') },
+    { state: 'cancelled', selector: '#replays-list:not([hidden]) [data-replay-share]', absent: '#rp-share:not([hidden])', act: () => { askShare(); click('#rp-share-cancel'); } },
+    { state: 'clipboard-denied', selector: '#rp-share-status:not([hidden])', text: key('screens.replays.copyFailed'), absent: '#rp-share-go:not([hidden])', act: publish },
+    { state: 'clipboard-denied', selector: '#rp-share-link', text: shareLink },
+    { state: 'copy-again', selector: '#rp-share-copy:not([hidden])', text: key('screens.replays.copy'), act: async () => { await publish(); click('#rp-share-copy'); await wait(50); } },
+    { state: 'copy-again', selector: '#rp-share-link', text: shareLink },
+  ], 'the panel explains what becomes public and asks; Cancel publishes nothing. After the yes the link resolves but the frame denies the real clipboard, so the panel says the link exists and keeps it to select or copy again.'),
+  shareCase('replays-share-too-large', 'too-large', shareToast('too-large', 'screens.replays.tooLarge'), 'the server answers 413 after the yes.'),
+  shareCase('replays-share-try-later', 'try-later', shareToast('try-later', 'screens.replays.tryLater'), 'the server answers 429 after the yes.'),
 ];
 
 // ---------------------------------------------------------------- Viewer

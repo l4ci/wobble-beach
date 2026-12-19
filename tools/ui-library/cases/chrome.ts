@@ -12,6 +12,7 @@ import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 
 /**
@@ -486,15 +487,16 @@ const reactionPickerTouch: LibraryCase = {
 };
 
 let hint: import('../../../src/ui/screens/control-hint').ControlHintHandle | null = null;
-const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; held?: boolean; off?: boolean } = {}) => (): void => {
+const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; held?: boolean; off?: boolean; sides?: import('../../../src/ui/screens/control-hint').HintSides } = {}) => (): void => {
   const h = hint!;
+  h.setSides(state.sides ?? null, DEFAULT_BINDINGS);
   h.setGamepad(!!state.pad); h.setTilt(!!state.tilt); h.setTouchJump(state.stick ? 'stick' : 'button'); h.setTouchLayout(!!state.fixed);
   h.el.classList.toggle('held', !!state.held);
   h.el.classList.toggle('off', !!state.off);
 };
 const controlHint: LibraryCase = {
   ...decl('control-hint'), title: 'Control hint · start-of-match overlay', group: 'Screens',
-  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout, the first match of a new player (held until the first touch: larger, on a dark plate, both boxes on the own half) and the faded-out state. It is one fixed layer, so the states switch the production classes.',
+  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout, the first match of a new player (held until the first touch: larger, on a dark plate, both boxes on the own half), two people at one device (one legend per court half with the controls of the device on that side: two keyboard sets, and a pad beside a touch player) and the faded-out state. It is one fixed layer, so the states switch the production classes.',
   sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint')], owners: ['ctrlhint'],
 
   obligations: ['The 3 s auto fade and the first-match release check are timers in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
@@ -506,6 +508,8 @@ const controlHint: LibraryCase = {
     { state: 'stick-jump', selector: '#ctrlhint.tj-stick .tjs', act: hintState({ stick: true }) },
     { state: 'fixed-layout', selector: '#ctrlhint.fixedctl', act: hintState({ fixed: true }) },
     { state: 'first-match', selector: '#ctrlhint.held:not(.off) .kbonly .key', act: hintState({ held: true }) },
+    { state: 'two-players', selector: '#ctrlhint.two #hintP2:not([hidden]) .hintrow .key', act: hintState({ sides: ['wasd', 'arrows'] }) },
+    { state: 'two-mixed', selector: '#ctrlhint.two #hintP2:not([hidden]) .key .inline-icon svg[aria-hidden="true"]', act: hintState({ sides: ['gamepad', 'touch'] }) },
     { state: 'off', selector: '#ctrlhint.off', act: hintState({ off: true }) },
   ],
   async mount() {

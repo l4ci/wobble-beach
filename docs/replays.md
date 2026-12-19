@@ -33,7 +33,11 @@ Signed-in accounts retain up to 20 replays. Failed uploads stay local, retrying 
 
 ## Sharing
 
-**Share** on a playable entry creates a separate public copy and copies `https://wobble-beach.gg/#replay=<shareId>` to the clipboard. It requires configured cloud service and a device key; success confirms copying. JSON over 512 KiB shows **Too large to share**. After ten requests/device/hour: **Please try again later**. Network/clipboard failures show errors.
+**Share** on a playable entry opens a panel in place of the list. It names the match and says what becomes public: anyone with the link can watch, the replay shows the recorded names and looks, and the link works for 30 days, also after the replay or the account is deleted. **Cancel**, Escape or gamepad B returns to the list and publishes nothing; the close button leaves the Replays screen, also without publishing. **Create link** creates a separate public copy, shows `https://wobble-beach.gg/#replay=<shareId>` as selectable text and copies it to the clipboard. Sharing requires configured cloud service and a device key.
+
+If the browser refuses the clipboard, the panel says that the link exists and keeps it on screen. **Copy link** copies the same link again; it never publishes a second copy. While the Replays screen stays loaded, **Share** on the same entry shows that link again instead of creating a new one.
+
+A refused publication closes the panel with a message: JSON over 512 KiB shows **Too large to share**; after ten requests/device/hour **Please try again later**; any other fault says the link could not be created.
 
 Anyone with the link can watch without signing in. The browser removes the address-bar token, loads/verifies the replay and opens playback, including links opened in a running game. Unknown, expired or unverifiable links show **Replay no longer available** and return to the menu.
 

@@ -190,7 +190,8 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
     showTournamentUi, ticketEnded: end => h.tickets.ended(end),
-    flashControlHint: humans => h.screens.showControlHint(humans),
+    // The help line under the court names the devices of this match (#2645): the start may have changed them.
+    flashControlHint: humans => { h.menu.menu.refreshHelp(); h.screens.showControlHint(humans); },
   };
 }
 

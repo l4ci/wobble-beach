@@ -81,7 +81,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
         }
       }
       if (h.input.settingsUi.matchStarted()) return;
-      h.menu.menu.closeMenu(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
+      h.menu.menu.closeMenu(); h.menu.menu.refreshHelp(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
     changed: () => {
       if (!h.menuScreens.onlineStatus.el.hidden) h.menuScreens.onlineStatus.render();
       // Let an explicit lobby action publish its destination before automatic room/status replacement.
