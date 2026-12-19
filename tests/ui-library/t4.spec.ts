@@ -534,7 +534,7 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
         }
       }
     }
-    expect(total).toBe(11);
+    expect(total).toBe(13);
   });
 }
 
