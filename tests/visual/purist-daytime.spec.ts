@@ -7,10 +7,14 @@ import { pickLang } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
-// Sample the canvas itself: menus are DOM overlays, and this sky point has no clouds, HUD or sun.
+// Sample the canvas itself: menus are DOM overlays, and this sky point has no clouds, HUD or sun. Tall screens fade the sky out
+// into the page above the art, so the sample sits 30 rows below the first fully opaque row of its column.
 const sky = (page: Page) => page.evaluate(() => {
-  const canvas = document.querySelector('canvas')!;
-  return Array.from(canvas.getContext('2d')!.getImageData(5, 5, 1, 1).data);
+  const canvas = document.querySelector('canvas')!, c = canvas.getContext('2d')!;
+  const column = c.getImageData(5, 0, 1, canvas.height).data;
+  let row = 0;
+  while (row < canvas.height - 31 && column[row * 4 + 3] !== 255) row++;
+  return Array.from(c.getImageData(5, row + 30, 1, 1).data);
 });
 const tick = (page: Page) => page.evaluate(() => window.__tick(1));
 
