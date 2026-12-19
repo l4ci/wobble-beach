@@ -154,7 +154,7 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();
   h.menu.menu.syncButton();   // the X names what it does on the screen now visible
-  h.menu.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
+  h.menu.menu.kbRefocus(id, true);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
   h.match.navigation.schedule();
   clearQuickReturn(id);   // only replay(el, true) right after show sets the quick return
 }

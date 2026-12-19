@@ -8,7 +8,7 @@ import { dropdownAction } from './components/dropdown';
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
   menuAction(action: MenuAction): void;
-  kbRefocus(preserveScreen?: string): void;
+  kbRefocus(preserveScreen?: string, onlyWhileShowing?: boolean): void;
   /** Last input kind. Pointer input (mouse, touch) never gets automatic focus; everything else does. */
   noteInput(kind: 'pointer' | 'other'): void;
 }
@@ -38,13 +38,16 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     return typeof p === 'function' ? p(v) : $opt(p);
   }
   // After a view change without pointer (keyboard, screen reader, switch): focus on the main element of the new view
-  function kbRefocus(preserveScreen?: string): void {
+  function kbRefocus(preserveScreen?: string, onlyWhileShowing = false): void {
     if (pointerInput) return;
     const scheduledOn = document.activeElement;
     setTimeout(() => {
       // The menu may have closed, or a pointer may have taken over, during the delay: never steal focus from the game then.
       if (pointerInput || menuEl.classList.contains('hidden')) return;
       const v = visibleView(); if (!v) return;
+      // A refocus for one screen's show (`onlyWhileShowing`) is stale once that screen is gone: a stalled page can run an Escape
+      // before the timer, and the late timer would spend the return target the Back already used (#2703).
+      if (onlyWhileShowing && preserveScreen && isScreenId(preserveScreen) && !router.isVisible(preserveScreen)) return;
       const items = menuFocusables(v);
       // Settings Back may already have restored the shared gear; keep that focus.
       if ($opt('app-controls')?.contains(document.activeElement) && items.includes(document.activeElement as HTMLElement)) return;
