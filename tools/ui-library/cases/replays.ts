@@ -18,12 +18,32 @@ function docs(count = 3): ReplayDoc[] {
   const marks = [{ tick: 60, side: 0 as const, score: [1, 0] as [number, number] }, { tick: 150, side: 1 as const, score: [1, 1] as [number, number] }];
   return ['r-ok', 'r-checksum', 'r-invalid'].slice(0, count).map((id, i) => ({ ...doc, id, createdAt: doc.createdAt - i * 3_600_000, marks, names: [['Sunny', 'Ocean'], ['Ada', 'Bo'], ['Cy', 'Di']][i] as [string, string] }));
 }
-/** The longest list the local store keeps (MAX_ENTRIES in storage/replay-store.ts): five playable entries an hour apart, taller than the panel. */
-function longDocs(count = 5): ReplayDoc[] {
+/** The longest list a signed-in account keeps (ACCOUNT_REPLAY_MAX): twenty playable rows ten minutes apart, far taller than the panel. */
+function longDocs(count = 20): ReplayDoc[] {
   const [base] = docs(1);
-  return Array.from({ length: count }, (_, i) => ({ ...base!, id: `r-long-${i}`, createdAt: base!.createdAt - i * 3_600_000 }));
+  return Array.from({ length: count }, (_, i) => ({ ...base!, id: `r-long-${i}`, createdAt: base!.createdAt - i * 600_000 }));
 }
-const VERDICTS: Record<string, ReplayVerdict> = { 'r-ok': 'ok', 'r-checksum': 'checksum', 'r-invalid': 'invalid' };
+/** The most this device keeps (MAX_ENTRIES in storage/replay-store.ts): five rows, the store is full. */
+function fullDocs(): ReplayDoc[] { return longDocs(5).map(doc => ({ ...doc, id: doc.id.replace('long', 'full') })); }
+/**
+ * One row of every kind (#2612), ten minutes apart so they share a day: a bot win and loss (stripe and word), an online match with
+ * flags and a neutral stripe, a tournament match, two very long names, and an old replay that cannot play and carries none of the
+ * optional data (no countries, no public ids).
+ */
+function rowDocs(): ReplayDoc[] {
+  const [base] = docs(1), at = (n: number) => base!.createdAt - n * 600_000;
+  const row = (id: string, n: number, patch: Partial<ReplayDoc>): ReplayDoc => ({ ...base!, id, createdAt: at(n), ...patch });
+  const rules = (mode: ReplayDoc['rules']['mode'], level?: number): ReplayDoc['rules'] => ({ ...base!.rules, mode, ...(level === undefined ? {} : { level }) });
+  return [
+    row('r-win', 0, { names: ['Sunny', 'Ocean'], rules: rules('bot', 1), sets: [2, 0], score: [21, 9] }),
+    row('r-loss', 1, { names: ['Sunny', 'Ocean'], rules: rules('bot', 2), sets: [0, 2], score: [12, 21] }),
+    row('r-neutral', 2, { names: ['Marlin', 'Skipper'], rules: rules('online'), countries: ['DE', 'NL'], sets: [1, 2], score: [18, 21] }),
+    row('r-tour', 3, { names: ['Sunny', 'Coral'], rules: rules('tournament'), tournament: { round: 'Semifinal', matchIndex: 0 }, sets: [2, 1], score: [21, 17] }),
+    row('r-long-names', 4, { names: ['Extraordinarily Long Player Name', 'Another Remarkably Long Opponent Name'], rules: rules('2p'), sets: [2, 1], score: [21, 19] }),
+    row('r-old', 5, { names: ['Sunny', 'Ocean'], rules: rules('bot', 0), sets: [2, 0], score: [21, 3] }),
+  ];
+}
+const VERDICTS: Record<string, ReplayVerdict> = { 'r-ok': 'ok', 'r-checksum': 'checksum', 'r-invalid': 'invalid', 'r-old': 'checksum' };
 
 async function mountReplays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
   const [{ mountReplays }, svc] = await Promise.all([import('../../../src/ui/screens/replays'), serviceModel(fixture, options)]);
@@ -48,9 +68,24 @@ const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', state: st
 const replayCases: LibraryCase[] = [
   listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list p' }]),
   listCase('replays-one', 'Replays · one replay', 'A single playable recording.', { docs: docs(1), verdicts: VERDICTS },
-    [{ state: 'one', selector: '#replays-list article:only-child [data-replay-open]:not(:disabled)' }]),
-  listCase('replays-long', 'Replays · long list', 'Five recordings, the most the device keeps: more than the panel holds, so the panel body scrolls to the last one.', { docs: longDocs(), verdicts: VERDICTS },
-    [{ state: 'long', selector: '#replays-list article:nth-child(5)' }]),
+    [{ state: 'one', selector: '#replays-list article:only-of-type [data-replay-open]:not(:disabled)' }]),
+  listCase('replays-long', 'Replays · long list', 'Twenty recordings, the most a signed-in account keeps: more than the panel holds, so the panel body scrolls to the last one. The note under the list says the account keeps twenty and is full.', { docs: longDocs(), verdicts: VERDICTS, replayFlags: { account: true } },
+    [{ state: 'long', selector: '#replays-list .rp-group:last-child article:last-child' }, { state: 'long', selector: '#replays-keeps.full', text: key('screens.replays.keepsAccount', { n: 20 }) }]),
+  listCase('replays-full', 'Replays · full device store', 'Five recordings, the most this device keeps: the note under the list says so and is set apart, because the oldest goes when the next match ends.', { docs: fullDocs(), verdicts: VERDICTS },
+    [{ state: 'full-store', selector: '#replays-keeps.full', text: key('screens.replays.keepsLocal', { n: 5 }) }]),
+  listCase('replays-rows', 'Replays · every kind of row', 'A list of rows: a bot win and loss, a neutral online row with flags and a trophy on the winner, a tournament match, very long names and an old replay under its own heading.', { docs: rowDocs(), verdicts: VERDICTS },
+    [
+      { state: 'many', selector: '#replays-list .rp-group:nth-child(2) .rp-day', text: key('screens.replays.groupOld') },
+      { state: 'win', selector: '[data-replay-open="r-win"] .rp-res', text: key('screens.replays.win'), absent: '[data-replay-open="r-win"] .rp-won' },
+      { state: 'loss', selector: '.rp-row.rp-l [data-replay-open="r-loss"] .rp-res', text: key('screens.replays.loss') },
+      { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .rp-title .rp-name:last-child .rp-won', absent: '[data-replay-open="r-neutral"] .rp-res, [data-replay-open="r-neutral"] .rp-name:first-child .rp-won' },
+      { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .flag-icon' },
+      { state: 'tournament', selector: '[data-replay-open="r-tour"] .rp-mode', text: () => `${t('menu.main.quickTour')} · ${t('screens.replays.round', { round: 'Semifinal', n: 1 })}` },
+      { state: 'long-names', selector: '[data-replay-open="r-long-names"] .rp-title' },
+      { state: 'old-no-optional', selector: 'article[data-unplayable] [data-replay-open="r-old"]:disabled', absent: 'article[data-unplayable] .flag-icon' },
+      { state: 'old-no-optional', selector: 'article[data-unplayable] .rp-old', text: key('screens.replays.unplayable') },
+      { state: 'focused', selector: '[data-replay-open="r-win"]', focused: true, act: () => { (document.querySelector('[data-replay-open="r-win"]') as HTMLElement).focus(); } },
+    ]),
   listCase('replays-list', 'Replays · list, notices and delete confirmation', 'Playable entries with open, share and a delete that arms a countdown.', { docs: docs(2), verdicts: VERDICTS },
      [
       { state: 'playable', selector: '[data-replay-open]:not(:disabled)' },
@@ -62,9 +97,9 @@ const replayCases: LibraryCase[] = [
     ], ['The five second delete countdown is fast-forwarded 50x only while a state is verified; t4.spec.ts exercises the real timer.']),
   listCase('replays-verdict', 'Replays · verdicts', 'Re-simulation verdicts ok, checksum (sim changed) and invalid: unplayable entries get a notice and disabled open/share.', { docs: docs(3), verdicts: VERDICTS },
      [
-      { state: 'ok', selector: '#replays-list article:nth-child(1):not([data-unplayable])' },
-      { state: 'checksum', selector: '#replays-list article:nth-child(2)[data-unplayable] [data-replay-open]:disabled' },
-      { state: 'invalid', selector: '#replays-list article:nth-child(3)[data-unplayable] [data-replay-share]:disabled' },
+      { state: 'ok', selector: '#replays-list article:not([data-unplayable]) [data-replay-open="r-ok"]:not(:disabled)' },
+      { state: 'checksum', selector: '#replays-list article[data-unplayable] [data-replay-open="r-checksum"]:disabled' },
+      { state: 'invalid', selector: '#replays-list article[data-unplayable] [data-replay-share="r-invalid"]:disabled' },
     ]),
   shareCase('replays-share-denied', 'ok', 'clipboard-denied', 'screens.replays.shareFailed', 'the link resolves but the real clipboard is denied by the frame, so the production handler shows the failure toast.'),
   shareCase('replays-share-too-large', 'too-large', 'too-large', 'screens.replays.tooLarge', 'the server answers 413.'),

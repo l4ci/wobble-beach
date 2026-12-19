@@ -23,7 +23,7 @@ export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'>
   admin?: Partial<Writable<AdminView>>;
   docs?: readonly ReplayDoc[];
   verdicts?: Readonly<Record<string, ReplayVerdict>>;
-  replayFlags?: { refused?: boolean; offline?: boolean; share?: 'ok' | 'denied' | 'too-large' | 'try-later' | 'failed' };
+  replayFlags?: { refused?: boolean; offline?: boolean; /** Signed in with the account list: the screen names the account's limit. */ account?: boolean; share?: 'ok' | 'denied' | 'too-large' | 'try-later' | 'failed' };
   online?: OnlineOverride;
   sessionMode?: 'online' | 'bot';
   length?: number;
@@ -134,7 +134,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   ctx.replays = {
     list: () => docs, verify: doc => options.verdicts?.[doc.id] ?? 'ok',
     remove: id => { emit('replays.remove', id); docs = docs.filter(doc => doc.id !== id); return true; },
-    refresh: async () => emit('replays.refresh'), source: () => (flags.offline ? 'local' : 'account'), signedIn: () => !!flags.offline,
+    refresh: async () => emit('replays.refresh'), source: () => (flags.offline ? 'local' : 'account'), signedIn: () => !!flags.offline || !!flags.account,
     open: doc => emit('replays.open', doc.id), get refused() { return !!flags.refused; },
     share: async id => {
       emit('replays.share', id);

@@ -1,4 +1,5 @@
-import { COLOR_NAMES, DEFAULT_COLOR, PALETTES, type ColorName } from '../../data/colors';
+import { COLOR_NAMES, DEFAULT_COLOR, PALETTES, paletteFor, type ColorName } from '../../data/colors';
+import type { SkinRef } from '../../config/types';
 import { colorOfItem, itemById, normSkinRef } from '../../data/items';
 import { ballById } from '../../data/balls';
 import { DEFAULT_BALL } from '../../config/balls';
@@ -81,4 +82,29 @@ export async function drawProfileWobble(canvas: HTMLCanvasElement, look: WornLoo
   const ball = ballById(look.ball) ?? ballById(DEFAULT_BALL)!;
   // Inside the round slot the card clips the canvas to: centre 60 px from the middle, 16 px radius.
   drawBall(ctx, { x: 122, y: 120, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 16, null, BALL_STYLES[ball.id]);
+}
+
+/**
+ * One side of a stored replay, as it was worn (#2612): the skin and the fill colour the match recorded, without the ball. Unknown
+ * parts drop out as in `drawProfileWobble`; a fill that is no palette colour draws in the default colour. Resolves once drawn.
+ */
+export async function drawReplayWobble(canvas: HTMLCanvasElement, skin: SkinRef, fill: string): Promise<void> {
+  const ref = normSkinRef({ id: skin.id, parts: [...skin.parts] });
+  await loadSkinParts([ref]);
+  canvas.width = canvas.height = PROFILE_WOBBLE_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, PROFILE_WOBBLE_SIZE, PROFILE_WOBBLE_SIZE);
+  const palette = paletteFor(fill);
+  // The full figure (hats reach about 135 above the feet), centred.
+  ctx.translate(12, 16);
+  ctx.scale(0.85, 0.85);
+  const blob = mkBlob(80, palette.base, palette.shade, '');
+  blob.y = 144;
+  drawBlob(ctx, blob, 0, {
+    shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+    look: { x: blob.x + 100, y: blob.y - 70 },
+    ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    skin: resolveSkin(ref),
+  });
 }

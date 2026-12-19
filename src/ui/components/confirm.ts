@@ -26,8 +26,11 @@ export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKe
 }
 
 /** Markup of an inline confirm row: the red trigger, then a hidden cancel and a hidden, disabled go button beside it (the go label comes from the countdown). Wire it with `setupConfirm(id, goKey, …)` without `box`. `triggerClass` adds classes to the trigger only. */
-export function confirmButtons(id: string, labelKey: TextKey, triggerClass = ''): string {
-  return `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}">${esc(t(labelKey))}</button>`
+export function confirmButtons(id: string, labelKey: TextKey, triggerClass = '', triggerIcon = ''): string {
+  // An icon trigger (drawn markup, `aria-hidden`) keeps the label as its accessible name.
+  const trigger = triggerIcon ? `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}" aria-label="${esc(t(labelKey))}">${triggerIcon}</button>`
+    : `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}">${esc(t(labelKey))}</button>`;
+  return trigger
     + `<button id="${id}-cancel" class="btn" hidden>${esc(t('screens.common.cancel'))}</button>`
     + `<button id="${id}-go" class="btn danger" hidden disabled></button>`;
 }

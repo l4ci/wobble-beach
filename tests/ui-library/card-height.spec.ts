@@ -48,7 +48,8 @@ test(`keyboard focus reaches the last replay of a card held at ${LIMIT}px`, asyn
   await expect(lastDelete).not.toBeInViewport({ ratio: 1 });
   await frame.locator('#replays-list article').first().locator('button').first().focus();
   const isFocused = () => lastDelete.evaluate(el => el === document.activeElement);
-  for (let i = 0; i < 60 && !(await isFocused()); i++) await page.keyboard.press('Tab');
+  // Each entry has three stops (the row, Share, Delete) and the list holds twenty entries.
+  for (let i = 0; i < 80 && !(await isFocused()); i++) await page.keyboard.press('Tab');
   expect(await isFocused(), 'Tab reaches the last delete button').toBe(true);
   await expect(lastDelete).toBeInViewport({ ratio: 1 });
 });

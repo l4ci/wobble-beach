@@ -7,7 +7,8 @@ import { validateReplayDoc, type ReplayDoc } from './replay-codec';
 // Measured: a 10-minute (36,000 tick) match where both sides change dragX and axis every tick
 // (random walk, the densest input) is about 859 KB in UTF-16 (about 430 KB of UTF-8); one moving side or a calmer hand is about half.
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
-const MAX_ENTRIES = 5;
+/** Most replays this device keeps; the Replays screen names the number. */
+export const MAX_ENTRIES = 5;
 const RESERVE_KEY = KEYS.replaysReserve;
 // Hold this while writing, then release it for subsequent profile/settings saves.
 const PROFILE_RESERVE = ' '.repeat(512 * 1024 / 2);
