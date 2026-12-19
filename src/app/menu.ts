@@ -8,8 +8,9 @@ import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { installScrollFade } from '../ui/components/scroll-fade';
 import { installTextFit } from '../ui/components/text-fit';
 import { enterScreen, type PreparedScreenHandle, type ScreenHandle } from '../ui/screens/types';
-import { isMatchLive } from '../sim/phase-class';
+import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import type { AppCore } from './core';
+import type { Device } from '../config/types';
 
 /** What the menu needs from the wiring. The screens attach only after setup, hence thunks. */
 export interface MenuDeps {
@@ -96,7 +97,12 @@ export function createMenu(d: MenuDeps): Menu {
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...localInputCapabilities(),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
-  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied(), bindings: S.bindings });
+  /** The devices the help line names (#2645): none on the tournament overview, where the bracket sets them per match. */
+  const helpDevices = (): [Device | null, Device | null] => {
+    if (S.mode === 'tournament' && !isMatchPresent(match.phase)) return [null, null];
+    return twoHumans() ? [devs[0], devs[1]] : [devs[0], null];
+  };
+  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, devices: helpDevices(), tiltDenied: d.tiltDenied(), bindings: S.bindings });
   menuBtn.addEventListener('click', e => {
     if (match.phase === 'menu') openMenu('start');
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings

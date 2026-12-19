@@ -1,8 +1,9 @@
 import { emptyInputPreferences } from '../../../src/profile/input-selection';
 import { describe, expect, it, vi } from 'vitest';
-import { applyModeDefaults, controlHelpText } from '../../../src/ui/mode-defaults';
-import { setLang, t } from '../../../src/i18n';
+import { applyModeDefaults, controlHelpText, type HelpEnv } from '../../../src/ui/mode-defaults';
+import { loadLang, setLang, t } from '../../../src/i18n';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
+import type { Device } from '../../../src/config/types';
 
 function env(over: { mode?: string; two?: boolean; profile?: { id: string } | null; devs?: string[]; hasFine?: boolean; coop0?: unknown } = {}) {
   const session = { inputPreferences: emptyInputPreferences(), mode: over.mode ?? 'bot', profile: over.profile ?? null, coopProf: [over.coop0 ?? undefined, undefined], devs: over.devs ?? ['auto', 'auto'] };
@@ -58,41 +59,110 @@ describe('applyModeDefaults (#162 AC-2)', () => {
 });
 
 describe('controlHelpText', () => {
-  const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false, bindings: DEFAULT_BINDINGS };
-  it('keeps the default lines while the keyboard sets are unchanged, names rebound keys otherwise (#838)', () => {
+  type Dev = Device | null;
+  const base: HelpEnv = { mode: 'bot', two: false, touchJump: 'tap', devices: ['auto', null], tiltDenied: false, bindings: DEFAULT_BINDINGS };
+  const solo = (device: Device, over: Partial<HelpEnv> = {}) => controlHelpText({ ...base, devices: [device, null], ...over });
+  const local = (a: Dev, b: Dev, over: Partial<HelpEnv> = {}) => controlHelpText({ ...base, mode: '2p', two: true, devices: [a, b], ...over });
+  const pause = (key: string): string => t('menu.help.pause', { key });
+  const space = (): string => t('menu.ctrl.space');
+
+  it('a side on auto keeps the lines that name every device, with rebound keys named (#838)', () => {
     expect(controlHelpText(base).kb).toBe(t('menu.help.kb.solo'));
-    expect(controlHelpText({ ...base, two: true }).kb).toBe(t('menu.help.kb.two'));
+    expect(local('auto', 'auto').kb).toBe(t('menu.help.kb.two'));
     const b = cloneBindings(DEFAULT_BINDINGS); b.wasd.jump = 'KeyJ';
-    const keys = { wasdMove: 'A D', wasdJump: `J ${t('menu.ctrl.space')}`, arrowsMove: '← →', arrowsJump: '↑' };
+    const keys = { wasdMove: 'A D', wasdJump: `J ${space()}`, arrowsMove: '← →', arrowsJump: '↑' };
     expect(controlHelpText({ ...base, bindings: b }).kb).toBe(t('menu.help.kb.solo.custom', keys));
-    expect(controlHelpText({ ...base, two: true, bindings: b }).kb).toBe(t('menu.help.kb.two.custom', keys));
-    expect(controlHelpText({ ...base, two: true, bindings: b }).kb).toContain('J');
+    expect(local('auto', 'auto', { bindings: b }).kb).toBe(t('menu.help.kb.two.custom', keys));
     // A rebound gamepad changes no keyboard line.
     const pad = cloneBindings(DEFAULT_BINDINGS); pad.pad.jump = 2;
     expect(controlHelpText({ ...base, bindings: pad }).kb).toBe(t('menu.help.kb.solo'));
-  });
-  it('tournament and bot vs bot', () => {
-    expect(controlHelpText({ ...base, mode: 'tournament' }).kb).toContain('Turnier');
-    expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
-  });
-  it('tilt only while not denied', () => {
-    expect(controlHelpText({ ...base, device0: 'tilt' }).touch).toContain('kippen');
-    expect(controlHelpText({ ...base, device0: 'tilt', tiltDenied: true }).touch).toContain('Linke Hälfte');
-  });
-  it('two humans and stick jump', () => {
-    expect(controlHelpText({ ...base, two: true }).kb).toContain('P1');
-    expect(controlHelpText({ ...base, two: true, touchJump: 'stick' }).touch).toContain('nach oben ziehen');
     expect(controlHelpText({ ...base, touchJump: 'tap', touchFixed: false }).touch).toContain('Rechte Hälfte');
+  });
+  it('tournament overview and bot vs bot name no device', () => {
+    expect(controlHelpText({ ...base, mode: 'tournament', two: true, devices: [null, null] }).kb).toContain('Turnier');
+    expect(controlHelpText({ ...base, mode: 'bots', devices: ['wasd', 'arrows'] }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
+    expect(controlHelpText({ ...base, mode: 'bots', devices: ['wasd', 'arrows'] }).kb).toBe(t('menu.help.kb.bots'));
+  });
+  it('a single player reads only the controls of the chosen device, on both surfaces (#2645)', () => {
+    const wasd = solo('wasd');
+    expect(wasd.kb).toBe(`${t('menu.help.keys', { move: 'A D', jump: `W ${space()}` })} · ${pause('Esc')}`);
+    expect(wasd.touch).toBe(wasd.kb);
+    expect(wasd.kb).not.toMatch(/←|→|↑|Maus/);
+    const arrows = solo('arrows').kb;
+    expect(arrows).toBe(`${t('menu.help.keys', { move: '← →', jump: '↑' })} · ${pause('Esc')}`);
+    expect(arrows).not.toMatch(/A D|Maus/);
+    const mouse = solo('mouse').kb;
+    expect(mouse).toBe(`${t('menu.help.mouse')} · ${pause('Esc')}`);
+    expect(mouse).not.toMatch(/A D|←/);
+    const pad = solo('gamepad').kb;
+    expect(pad).toBe(`${t('menu.help.keys', { move: t('menu.ctrl.stickPad'), jump: 'A' })} · ${pause('Start')}`);
+    expect(pad).not.toMatch(/Esc|A D|←|Maus/);
+  });
+  it('names remapped keys and pad buttons of the chosen device (#2645)', () => {
+    const b = cloneBindings(DEFAULT_BINDINGS); b.wasd.left = 'KeyJ'; b.wasd.jump2 = null; b.pad.jump = 2; b.pad.jump2 = 5;
+    expect(solo('wasd', { bindings: b }).kb).toBe(`${t('menu.help.keys', { move: 'J D', jump: 'W' })} · ${pause('Esc')}`);
+    expect(solo('gamepad', { bindings: b }).kb).toContain(t('menu.help.keys', { move: t('menu.ctrl.stickPad'), jump: 'X RB' }));
+    // The other keyboard set is not part of a WASD line, so its change shows nowhere.
+    const other = cloneBindings(DEFAULT_BINDINGS); other.arrows.jump = 'KeyK';
+    expect(solo('wasd', { bindings: other }).kb).toBe(solo('wasd').kb);
+  });
+  it('tilt only while not denied; after denial the touch line, on both surfaces', () => {
+    expect(solo('tilt').touch).toContain('kippen');
+    expect(solo('tilt').kb).toBe(solo('tilt').touch);
+    const denied = solo('tilt', { tiltDenied: true });
+    expect(denied.touch).toBe(t('menu.help.touch.solo'));
+    expect(denied.kb).toBe(denied.touch);
+    expect(denied.touch).not.toContain('kippen');
+  });
+  it('two local players each read the controls of their own side (#2645)', () => {
+    const keys = local('wasd', 'arrows').kb;
+    expect(keys).toBe(`${t('menu.help.two', { p1: t('menu.help.keys', { move: 'A D', jump: `W ${space()}` }), p2: t('menu.help.keys', { move: '← →', jump: '↑' }) })} · ${pause('Esc')}`);
+    expect(keys).not.toContain('Maus');
+    expect(local('wasd', 'arrows').touch).toBe(keys);
+    // Swapped sides swap the texts: the line follows the assignment, not the player number.
+    expect(local('arrows', 'wasd').kb).toMatch(/P1: ← →.*P2: A D/);
+    const mixed = local('mouse', 'wasd').kb;
+    expect(mixed).toBe(`${t('menu.help.two', { p1: t('menu.help.mousePart'), p2: t('menu.help.keys', { move: 'A D', jump: `W ${space()}` }) })} · ${pause('Esc')}`);
+    expect(mixed).not.toMatch(/←|↑/);
+  });
+  it('mixed pairs without a keyboard name the pad pause, touch pairs keep the two-halves line (#2645)', () => {
+    const padTouch = local('gamepad', 'touch').kb;
+    expect(padTouch).toBe(`${t('menu.help.two', { p1: t('menu.help.keys', { move: t('menu.ctrl.stickPad'), jump: 'A' }), p2: t('menu.help.touchPart') })} · ${pause('Start')}`);
+    expect(padTouch).not.toContain('Esc');
+    expect(local('gamepad', 'gamepad').kb).toContain(pause('Start'));
+    expect(local('touch', 'touch').kb).toBe(t('menu.help.touch.two'));
+    expect(local('touch', 'touch').touch).toBe(t('menu.help.touch.two'));
+    expect(local('touch', 'touch', { touchJump: 'stick' }).touch).toContain('nach oben ziehen');
+    expect(local('touch', 'wasd').kb).toContain(`P1: ${t('menu.help.touchPart')}`);
+  });
+  it('a tournament match names the devices of its two players', () => {
+    const line = controlHelpText({ ...base, mode: 'tournament', two: true, devices: ['arrows', 'gamepad'] }).kb;
+    expect(line).not.toContain('Turnier');
+    expect(line).toMatch(/P1: ← →.*P2: Stick/);
   });
   it.each(['de', 'en'] as const)('explains whole-screen solo stick starts and stick-only jumps in %s (#429)', lang => {
     setLang(lang);
     try {
       for (const touchFixed of [true, false]) {
-        const help = controlHelpText({ ...base, touchJump: 'stick', touchFixed }).touch;
+        const help = solo('touch', { touchJump: 'stick', touchFixed }).touch;
         expect(help).toContain(lang === 'de' ? 'Überall auf dem Bildschirm' : 'Anywhere on the screen');
         expect(help).toContain(lang === 'de' ? 'Nur Stick nach oben' : 'Only stick up');
         expect(help).not.toMatch(/Tippen|tap|Zweiter Finger|Second finger/);
       }
+    } finally { setLang('de'); }
+  });
+  it.each(['de', 'en', 'fr', 'es', 'it', 'pl', 'da', 'tr'] as const)('fills every placeholder of the composed lines in %s (#2645)', async lang => {
+    await loadLang(lang);
+    setLang(lang);
+    try {
+      for (const line of [solo('wasd').kb, solo('gamepad').kb, solo('mouse').kb, local('wasd', 'arrows').kb, local('gamepad', 'touch').kb, local('mouse', 'touch').kb]) {
+        expect(line).not.toMatch(/[{}]|menu\./);
+        // One line of the 12 px help text on a 844 px phone holds about 130 characters; the longest pair may wrap once.
+        expect(line.length).toBeLessThanOrEqual(190);
+      }
+      // Each player's part has one colon, the one after the player label; the pause part has none.
+      for (const line of [local('mouse', 'touch').kb, local('touch', 'mouse').kb, local('mouse', 'gamepad').kb]) expect(line.match(/:/g)).toHaveLength(2);
+      expect(solo('wasd').kb.length).toBeLessThanOrEqual(70);
     } finally { setLang('de'); }
   });
 });
