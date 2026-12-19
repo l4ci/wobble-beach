@@ -325,12 +325,13 @@ test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the
 
 for (const [date, seasons] of [
   ['2026-07-01', []], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
-] as const) test(`wardrobe tabs: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
+] as const) test(`wardrobe level 1: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
   await boot(page);
   await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#m-inventory')).toBeVisible();
-  const expected = ['featured', ...seasons.map(id => `seasonal:${id}`), 'sets', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+  // #2608: New, Seasons (while one runs), Sets, Ball and Wobble. Only Wobble, and Seasons with two running, open a second row.
+  const expected = ['featured', ...seasons.length ? ['seasons'] : [], 'sets', 'ball', 'wobble'];
   await expect(page.locator('#inv-cats [data-chip]')).toHaveCount(expected.length);
   await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'featured');
   await page.locator('#inv-cats [data-chip="featured"]').focus();
@@ -341,9 +342,31 @@ for (const [date, seasons] of [
     await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', id);
     await expect(page.locator('.inv-tile .inv-countdown')).toHaveCount(0);
     const countdown = page.locator('#inv-grid > .inv-countdown');
-    await expect(countdown).toHaveCount(id.startsWith('seasonal:') ? 1 : 0);
-    if (id.startsWith('seasonal:')) await expect(countdown).toHaveAttribute('data-season', id.slice('seasonal:'.length));
+    await expect(countdown).toHaveCount(id === 'seasons' ? 1 : 0);
+    if (id === 'seasons') await expect(countdown).toHaveAttribute('data-season', seasons[0]!);
+    await expect(page.locator('#inv-subcats .chip')).toHaveCount(id === 'wobble' ? 8 : id === 'seasons' && seasons.length > 1 ? seasons.length : 0);
   }
+});
+
+test('wardrobe second row: pad down reaches it, right moves within it, B leaves the wardrobe (#2608) @desktop', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-07-01T12:00:00Z'));
+  await boot(page);
+  await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  await page.locator('#inv-cats [data-chip="wobble"]').focus();
+  await tap(page, 0);
+  await expect(page.locator('#inv-subcats')).toBeVisible();
+  await tap(page, 13);   // D-pad down: from Wobble to the row below it, in visual order
+  expect(await page.evaluate(() => document.activeElement?.closest('#inv-subcats') !== null), 'focus is on the second row').toBe(true);
+  await tap(page, 15);
+  const focused = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.chip);
+  await tap(page, 0);
+  await expect(page.locator('#inv-subcats .on')).toHaveAttribute('data-chip', focused!);
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'wobble');
+  await tap(page, 12);   // D-pad up: back to level 1
+  expect(await page.evaluate(() => document.activeElement?.closest('#inv-cats') !== null), 'focus is back on level 1').toBe(true);
+  await tap(page, 1);    // B leaves the wardrobe from either row, as it does today
+  await expect(page.locator('#m-inventory')).toBeHidden();
 });
 
 test('wardrobe season tab: pad focus reaches the set tiles before the items, in reading order (#2491) @desktop', async ({ page }) => {
@@ -351,9 +374,9 @@ test('wardrobe season tab: pad focus reaches the set tiles before the items, in 
   await boot(page);
   await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#m-inventory')).toBeVisible();
-  await page.locator('#inv-cats [data-chip="seasonal:winter"]').focus();
+  await page.locator('#inv-cats [data-chip="seasons"]').focus();
   await tap(page, 0);
-  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'seasonal:winter');
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'seasons');
   await expect(page.locator('#inv-grid > #inv-season-sets')).toHaveCount(1);
   // Reading order in the DOM: every set button precedes every item button.
   const order = await page.locator('#inv-grid button').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.part ?? ''));

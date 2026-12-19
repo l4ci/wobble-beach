@@ -16,6 +16,7 @@ async function assertIconBoxAndPaint(glyph: Locator): Promise<void> {
 
 const cases = [
   ['wardrobe-categories', 'chip-order', '#inv-cats .ci svg'],
+  ['wardrobe-categories', 'second-row-order', '#inv-subcats .ci svg'],
   ['wardrobe-colors', 'price:Pink', '.inv-lock svg'],
   ['wardrobe-random-ball', 'random-ball', '.inv-dice svg'],
   ['wardrobe-variant-bar', 'bar-level-lock', '#inv-vbar small svg'],

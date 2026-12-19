@@ -7,6 +7,7 @@ import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLang, setLang, t } from '../../src/i18n';
+import { pickTab } from '../visual/wardrobe-tabs';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -517,13 +518,16 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('wardrobe showcase New coexists with seasons, Sets and category tabs', async ({ page }) => {
+test('wardrobe showcase New coexists with Seasons, Sets, Ball and Wobble', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-seasonal');
   await frame.locator('#inv-cats [data-chip="featured"]').click();
   await expect(frame.locator('#m-inventory')).toBeVisible();
   await expect(frame.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
-  await expect(frame.locator('#inv-cats [data-chip="color"]')).toHaveCount(1);
+  await expect(frame.locator('#inv-cats [data-chip="seasons"]')).toHaveCount(1);
+  await expect(frame.locator('#inv-cats [data-chip="wobble"]')).toHaveCount(1);
+  await frame.locator('#inv-cats [data-chip="wobble"]').click();
+  await expect(frame.locator('#inv-subcats [data-chip="color"]')).toHaveCount(1);
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {
@@ -702,7 +706,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     // Fit the portrait iframe in the host viewport for native corner clicks.
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'wardrobe-variant-bar', { query: `&viewport=${viewport}&verify=off` });
-    await frame.locator('[data-chip="head-top"]').click();
+    await pickTab(frame, 'head-top');
     await frame.locator('.inv-main[data-part="cap"]').click();
     const target = frame.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
     const id = await target.getAttribute('data-id');

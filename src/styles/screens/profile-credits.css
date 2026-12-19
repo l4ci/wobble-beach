@@ -80,14 +80,20 @@
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-w:min(60%,calc(43% * var(--ui-scale,1)));--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 var(--inv-w);width:var(--inv-w);align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:calc(34px + var(--inv-row)) var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-chip-row:0px;--inv-w:min(60%,calc(43% * var(--ui-scale,1)));--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 var(--inv-w);width:var(--inv-w);align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:calc(34px + var(--inv-row)) var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 calc(52% + var(--inv-row));height:calc(52% + var(--inv-row));width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 calc(52% + var(--inv-row) + var(--inv-chip-row));height:calc(52% + var(--inv-row) + var(--inv-chip-row));width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
   /* Short portrait screens (#1556): the sheet takes 60 % so one full row of items fits; the figure keeps the rest. */
-  @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:calc(60% + var(--inv-row));height:calc(60% + var(--inv-row))}}
+  @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:calc(60% + var(--inv-row) + var(--inv-chip-row));height:calc(60% + var(--inv-row) + var(--inv-chip-row))}}
+  /* The second chip row (#2608) takes its height from the item grid. On a phone (under 540px wide) at 840px of height or more the sheet grows by that row,
+     so the figure keeps main's size; below that the sheet keeps its old height and the grid is one chip row shorter (180px minimum, the sheet scrolls).
+     The figure scale follows the sheet's top edge (0.00586 per px) up to a width cap (0.004126 x width). With the gain, measured against main:
+     390x844 1.601 vs 1.609 (-0.5 %), 393x852 equal, 414x896 equal; the rare 412x846 (1.606 vs 1.700) and 414x840 (1.589 vs 1.708) lose 5 to 7 %,
+     a 414px phone reaches the cap at 883px. A tablet keeps main's sheet: its figure is height-capped and the gain cost it 12 %. */
+  @media (orientation:portrait) and (min-height:840px) and (max-width:539px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-chip-row:calc(var(--ctl-h) + 19px)}}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
   /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
@@ -96,6 +102,9 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
+  #inv-cats.icons .chip{font-size:0;gap:0;padding-inline:10px}   /* level 1 on a phone: the icons alone fit five entries in every language; the names are the chips' accessible names (#2608) */
+  #m-inventory .inv-cats .chip.on .ci{color:var(--ink)}   /* the drawings take their ink from the text colour: white on the selected fill would blank the clock and the ball (#2608) */
+  #m-inventory.inv-two-rows{--inv-body-min:calc(180px + 2 * (var(--ctl-h) + 19px))}   /* the second chip row (#2608) */
   /* Showcase and category tabs share one scrolling row at every size (#2296). */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
   @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }

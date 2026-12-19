@@ -879,7 +879,9 @@ for (const id of ['wardrobe-preview-purchase', 'wardrobe-categories']) {
   test(`${id}: every chip a click selects is fully in view (fr, 390x844)`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, id, { query: '&view=whole&locale=fr&viewport=390x844' });
-    const row = frame.locator('#inv-cats');
+    // Level 1 fits without scrolling (wardrobe-levels.spec.ts); the second row of Wobble's categories is the one that scrolls (#2608).
+    await frame.locator('#inv-cats [data-chip="wobble"]').click();
+    const row = frame.locator('#inv-subcats');
     const ids = await row.locator('[data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
     expect(ids.length).toBeGreaterThan(4);
     for (const chip of [...ids].reverse()) {

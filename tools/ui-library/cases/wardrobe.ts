@@ -6,7 +6,7 @@ import type { InventoryTab } from '../../../src/ui/contracts/inventory';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './wardrobe.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
-import { click } from '../acts';
+import { click, pickTab } from '../acts';
 import { t } from '../../../src/i18n';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
@@ -78,7 +78,7 @@ const wardrobeShowcases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Christmas · owned and unowned',
     description: `Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
-      { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasonal:christmas"].on' },
+      { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasons"].on', absent: '#inv-subcats:not([hidden])' },
       { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="christmas"]', text: '3d 04:12:09' },
       { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
       { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
@@ -102,10 +102,11 @@ const wardrobeShowcases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-season-overlap'), title: 'Wardrobe · Christmas and Winter',
     description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's sets and items and one countdown. ${NOTE}`,
     expectations: [
-      { state: 'season-tabs', selector: '#inv-cats [data-chip="featured"] + [data-chip="seasonal:christmas"] + [data-chip="seasonal:winter"] + [data-chip="sets"]' },
-      { state: 'winter-isolated', selector: '#inv-grid [data-part="icingoutfit"]', absent: '#inv-grid [data-part="treestar"]', act: () => click('#inv-cats [data-chip="seasonal:winter"]') },
-      { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="icingoutfit"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
-      { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="santa"]', absent: '#inv-grid .inv-set[data-set="gingerbread"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
+      { state: 'level-one', selector: '#inv-cats > [data-chip="featured"]:first-child + [data-chip="seasons"].on + [data-chip="sets"] + [data-chip="ball"] + [data-chip="wobble"]' },
+      { state: 'season-tabs', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:christmas"]:first-child + [data-chip="seasonal:winter"]:last-child', act: () => pickTab('seasons') },
+      { state: 'winter-isolated', selector: '#inv-grid [data-part="icingoutfit"]', absent: '#inv-grid [data-part="treestar"]', act: () => pickTab('seasonal:winter') },
+      { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="icingoutfit"]', act: () => pickTab('seasonal:christmas') },
+      { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="santa"]', absent: '#inv-grid .inv-set[data-set="gingerbread"]', act: () => pickTab('seasonal:christmas') },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
   },
@@ -113,7 +114,7 @@ const wardrobeShowcases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-season-no-sets'), title: 'Wardrobe · Valentine · season without sets',
     description: `A season without sets (#2491 AC-3) shows its countdown and single items only: no Sets or Items heading and no empty set section. ${NOTE}`,
     expectations: [
-      { state: 'valentine-tab', selector: '#inv-cats [data-chip="seasonal:valentine"].on' },
+      { state: 'valentine-tab', selector: '#inv-cats [data-chip="seasons"].on', absent: '#inv-subcats:not([hidden])' },
       { state: 'no-set-section', selector: '#inv-grid > .inv-countdown[data-season="valentine"] + .inv-tile', absent: '#inv-season-sets, #inv-season-items, #inv-grid > h2, #inv-grid .inv-set' },
       { state: 'season-items', selector: '#inv-grid .inv-tile [data-part="heartantennae"]' },
     ],
@@ -139,7 +140,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
 let footerParts = { cheap: '', dear: '' };
 function openVariantBar(): void {
   if ((document.getElementById('inv-vbar')?.hidden ?? true)) {
-    click('#inv-cats [data-chip="head-top"]');
+    pickTab('head-top');
     click('#inv-grid .inv-main[data-part="cap"]');
   }
 }
@@ -156,7 +157,7 @@ const wardrobeLive = (id: string, state: string, title: string, what: string, la
   ],
   async mount(fixture) {
     await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }, false, live);
-    click('#inv-cats [data-chip="head-top"]');
+    pickTab('head-top');
     click('#inv-grid .inv-main[data-part="cap"]');
   },
 });
@@ -170,10 +171,10 @@ const WARDROBE_SIZES = {
 const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase'] as const;
 const FOOT_SIZES = { '386x534': { width: 386, height: 534 }, '382x678': { width: 382, height: 678, insetBottom: 34 } } as const;
 /** Head-top category with the cap's colour strip open; idempotent, so every state frame can run it on its own. */
-function openCapStrip(): void { click('#inv-cats [data-chip="head-top"]'); openVariantBar(); }
+function openCapStrip(): void { pickTab('head-top'); openVariantBar(); }
 /** One footer state: the worn cap colour, an owned colour, a colour with a price, a colour behind a level, or a part without colours. */
 function footState(kind: typeof FOOT_KINDS[number]): void {
-  if (kind === 'purchase') { click('#inv-cats [data-chip="head-top"]'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
+  if (kind === 'purchase') { pickTab('head-top'); click('#inv-grid .inv-tile.locked:not(:has(.inv-dots.hint)) .inv-main'); return; }
   openCapStrip();
   if (kind === 'owned') click('#inv-vbar .inv-sw[data-id="cap"]');
   if (kind === 'lock-price') click('#inv-vbar .vsw:has(small:not(:empty)) .inv-sw.dim:not([data-id="cap:gold"])');
@@ -220,7 +221,7 @@ const wardrobe: LibraryCase[] = [
 
     obligations: ['The figure, camera return and native touch gestures are covered in wardrobe-dismiss.spec.ts in the running game.'],
     expectations: [
-      { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => click('#inv-cats [data-chip="ball"]') },
+      { state: 'inside-stays-open', selector: '#m-inventory:not([hidden])', act: () => pickTab('ball') },
       { state: 'outside-closes', selector: '#m-inventory[hidden]', act: () => {
         const canvas = document.getElementById('c')!;
         for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: 10, clientY: 160 }));
@@ -236,7 +237,7 @@ const wardrobe: LibraryCase[] = [
       { state: 'close-x', selector: '#m-inventory > #inv-back.pclose', absent: '#m-inventory .actions' },
       { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); pickTab('head-top'); },
   },
   {
     ...invMeta, ...decl('wardrobe-variant-bar'), title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the footer's colour row: worn, owned and locked colours (lock and price or level); a locked pick shows the Cancel button (#671). ${NOTE}`,
@@ -260,7 +261,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
-      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-chip="hair"]'); click(firstLocked); } },
+      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); pickTab('hair'); click(firstLocked); } },
       { state: 'purchase-confirm', selector: '#inv-foot:not([hidden])' },
       { state: 'cancel', selector: '#inv-foot.item-bar[hidden]', absent: '#inv-foot .item-bar-row', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
@@ -270,7 +271,7 @@ const wardrobe: LibraryCase[] = [
       const { itemById } = await import('../../../src/data/items');
       const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
       await mountWardrobe(fixture, { inventory: ['bumps'], gold });
-      click('#inv-cats [data-chip="head-top"]');
+      pickTab('head-top');
     },
   },
   {
@@ -296,7 +297,7 @@ const wardrobe: LibraryCase[] = [
         .sort((a, b) => a.price - b.price);
       footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part };
       await mountWardrobe(fixture, { inventory, skinParts: ['cap:rot'], gold: locked[0]!.price });
-      click('#inv-cats [data-chip="head-top"]');
+      pickTab('head-top');
     },
   },
   {
@@ -304,15 +305,19 @@ const wardrobe: LibraryCase[] = [
      obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
       // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
-      { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { click('#inv-cats [data-chip="hair"]'); } },
-      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-chip="${slot}"]` })),
+      { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { pickTab('hair'); } },
+      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: slot === 'ball' ? '#inv-cats [data-chip="ball"]' : `#inv-subcats:not([hidden]) [data-chip="${slot}"]`, act: () => pickTab(slot) })),
       // Single items are bought here since #1684: every category lists locked tiles with their price (the rarity bands of src/data/rarity.ts).
       ...(['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((cat): StateExpectation => ({
-        state: `offer-${cat}`, selector: '#inv-grid .inv-tile.locked .inv-main .inv-lock', act: () => { click(`#inv-cats [data-chip="${cat}"]`); },
+        state: `offer-${cat}`, selector: '#inv-grid .inv-tile.locked .inv-main .inv-lock', act: () => { pickTab(cat); },
       })),
-      { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { click('#inv-cats [data-chip="eyes"]'); } },
+      { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { pickTab('eyes'); } },
       // #2296: New leads the row, before the existing category order.
-      { state: 'chip-order', selector: ['featured', 'sets', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      // #2608: level 1 is New, Sets, Ball and Wobble (Seasons only while one runs); Wobble opens a second row with the other categories, Ball and the rest open none.
+      { state: 'chip-order', selector: ['featured', 'sets', 'ball', 'wobble'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-subcats:not([hidden]) > ${sel}:first-child`), '') + ':last-child', act: () => pickTab('hair') },
+      { state: 'wobble-selected', selector: '#inv-cats [data-chip="wobble"].on[aria-selected="true"]', act: () => pickTab('hair') },
+      { state: 'no-second-row', selector: '#inv-cats [data-chip="ball"].on', absent: '#inv-subcats:not([hidden])', act: () => pickTab('ball') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
@@ -328,13 +333,13 @@ const wardrobe: LibraryCase[] = [
         return { state, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock svg[role="img"]` };
       }),
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); pickTab('color'); },
   },
   {
     ...invMeta, ...decl('wardrobe-random-ball'), title: 'Wardrobe · Random ball tile', description: `Ball category (#577): the leading Random tile shows the current ball with a dice on top; it is always owned and free. ${NOTE}`,
      obligations: ['Equipping and rerolling Random is covered by tests/visual/random-pick.spec.ts.'],
     expectations: [{ state: 'random-ball', selector: '#inv-grid .inv-tile .inv-main[data-part="random"][aria-pressed] .inv-dice' }],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-chip="ball"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); pickTab('ball'); },
   },
   {
     ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. Focus (#2321): the first owned tile and the worn tile carry the stylesheet's .focus helper, so their border takes the magenta focus colour; the worn tile keeps its blue halo and check. ${NOTE}`,
@@ -348,7 +353,7 @@ const wardrobe: LibraryCase[] = [
       { state: 'tile-worn-focus', selector: '#inv-grid .inv-tile.on > .inv-main.focus' },
     ],
     async mount(fixture) {
-      await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]');
+      await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); pickTab('color');
       for (const sel of ['#inv-grid .inv-tile:not(.on):not(.locked) > .inv-main[data-part]:not([data-part="random"])', '#inv-grid .inv-tile.on > .inv-main']) document.querySelector(sel)?.classList.add('focus');
     },
   },
@@ -365,7 +370,7 @@ const wardrobe: LibraryCase[] = [
       { state: 'sheet-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]' },
       { state: 'sheet-locked', selector: '#inv-grid .inv-tile.locked .inv-lock' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); pickTab('head-top'); },
   },
   {
     ...invMeta, ...decl('wardrobe-rarity-help'), title: 'Wardrobe · rarity filter',
@@ -378,7 +383,7 @@ const wardrobe: LibraryCase[] = [
     ],
     async mount(fixture) {
       await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 });
-      click('#inv-cats [data-chip="head-top"]');
+      pickTab('head-top');
       click('#inv-rarity-help .helpbtn');
     },
   },
@@ -409,7 +414,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
       } },
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
-    click('#inv-cats [data-chip="ball"]');
+    pickTab('ball');
     if (state === 'owned') { click('#inv-grid .inv-main[data-part="ball:present"]'); click('#inv-buy'); }   // select previews, Equip wears (#1237)
   },
 }));
@@ -433,7 +438,7 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
     Object.assign(model.ctx.query, { itemSeasons: () => activeSeasons(2026, 7, 1) });
     const screen = mountInventory(cardRoot(), model.ctx);
     model.ctx.router.register(screen.def, screen.el); screen.show();
-    click('#inv-cats [data-chip="color"]');
+    pickTab('color');
     if (state === 'owned') click('#inv-grid .inv-main[data-part="Schneemann"]');
   },
 }));
@@ -483,7 +488,7 @@ const wardrobeSetCases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-all-owned'), title: 'Wardrobe · all owned',
     description: `New retains every owned item, and Sets retains every complete set. ${NOTE}`,
     expectations: [{ state: 'owned-kept', selector: '#inv-grid .inv-tile:not(.locked)', absent: '#inv-grid .inv-tile.locked' },
-      { state: 'all-set-cards', selector: '#inv-grid .inv-set.complete', act: () => click('#inv-cats [data-chip="sets"]') },
+      { state: 'all-set-cards', selector: '#inv-grid .inv-set.complete', act: () => pickTab('sets') },
       ...COSMETIC_SETS.map(set => ({ state: 'all-set-cards', selector: invSet(set.id, '.complete') })),
     ],
     async mount(fixture) {
@@ -563,7 +568,7 @@ function showItemBar(screen: BarScreen, content: BarContent, state: BarState): v
   if (screen === 'showcase') { bar.inventory.show({ tab: bar.showcaseTab(id) }); click(`#inv-grid .inv-main[data-part="${barTile(screen, id)}"]`); }
   else {
     bar.inventory.show();
-    click(`#inv-cats [data-chip="${bar.chip(id)}"]`);
+    pickTab(bar.chip(id));
     // A worn item without colours has no bar: a tap would take it off (part) or wear it again (colour, ball), so the frame only shows its tile.
     if (state !== 'worn' || content === 'part-colours') click(`#inv-grid .inv-main[data-part="${barTile(screen, id)}"]`);
   }
@@ -646,7 +651,7 @@ const rarityCases: LibraryCase[] = [
       { state: 'some-locked', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="false"]', act: () => click('#inv-rarity-help .helpbtn') },
       { state: 'level-requirement', selector: '.rarity-filter [data-rarity="pearl"] small:not([hidden])', text: () => t('rarity.fromLevel', { n: 30 }) },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps', 'knightarmor'], gold: 1000 }, true, { mode: 'live', xp: 0 }); click('#inv-cats [data-chip="body"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps', 'knightarmor'], gold: 1000 }, true, { mode: 'live', xp: 0 }); pickTab('body'); },
   },
   {
     ...invMeta, ...decl('wardrobe-rarity-enabled'), title: 'Wardrobe · locked Pearl switched on',
@@ -655,7 +660,7 @@ const rarityCases: LibraryCase[] = [
       { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="true"]' },
       { state: 'locked-grid', selector: '#inv-grid .inv-tile.locked[data-rarity="pearl"]' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold: 1000 }); click('#inv-cats [data-chip="body"]'); click('#inv-rarity-help .helpbtn'); click('[data-filter-rarity="pearl"]'); },
+    async mount(fixture) { await mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold: 1000 }); pickTab('body'); click('#inv-rarity-help .helpbtn'); click('[data-filter-rarity="pearl"]'); },
   },
 ];
 

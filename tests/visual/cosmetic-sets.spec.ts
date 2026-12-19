@@ -5,6 +5,7 @@ import { cosmeticSetById } from '../../src/data/cosmetic-sets';
 import { activeSeasons } from '../../src/data/seasons';
 import { setOffer } from '../../src/profile/cosmetic-sets';
 import { editProfiles, ownOnly } from './seed-save';
+import { pickTab } from './wardrobe-tabs';
 
 // #1282 T5: the game passes the sets ports, so the Sets tab of the wardrobe works in the built game.
 const DECEMBER = new Date(2026, 11, 15, 12), NOVEMBER = new Date(2026, 10, 15, 12);
@@ -67,7 +68,7 @@ test('2610 an unowned set is tried on as a whole and the trial ends with the cat
   // The set's parts replace their slots; the worn sunglasses stay (a trial keeps other slots, unlike wearing an owned set).
   await expect.poll(figure).toEqual(['sunglasses', ...SANTA.items].sort());
   expect((await storedProfile(page)).skin.parts).toEqual(['sunglasses']);
-  await page.locator('#inv-cats [data-chip="head-top"]').click();
+  await pickTab(page, 'head-top');
   await expect.poll(figure).toEqual(['sunglasses']);
 });
 
@@ -137,7 +138,25 @@ test('out-of-season partly owned sets are hidden, the owned part stays a single 
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await expect(page.locator('#inv-grid .inv-set').first()).toBeVisible();
   await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveCount(0);
-  await page.locator('#inv-cats [data-chip="head-top"]').click();
+  await pickTab(page, 'head-top');
   await expect(page.locator('#inv-grid .inv-tile:not(.locked) [data-part="santahat"]')).toBeVisible();
   expect(await storedGold(page)).toBe(1000);
 });
+
+// A colour equipped after a set was tried on or worn is the colour the profile keeps, the figure wears and a reload shows.
+for (const variant of ['tried on', 'worn'] as const) {
+  test(`set ${variant}, then another colour is equipped: it is saved and shown after reload @desktop`, async ({ page }) => {
+    const set = cosmeticSetById('gingerbread')!;
+    await boot(page, DECEMBER, { gold: 2000, owned: ['color:Raureif', ...variant === 'worn' ? set.items : []], hook: true });
+    await page.locator('#m-inv1').click();
+    await page.locator('#inv-cats [data-chip="sets"]').click();
+    await page.locator(`#inv-grid [data-${variant === 'worn' ? 'wear' : 'buy'}-set="gingerbread"]`).click();
+    await page.locator('#inv-cats [data-chip="seasonal:winter"]').click();
+    await page.locator('#inv-grid [data-part="Raureif"]').click();
+    await page.locator('#inv-foot #inv-buy').click();
+    await expect.poll(async () => (await storedProfile(page)).color).toBe('Raureif');
+    expect(await page.evaluate(() => window.__wbDebug!.session().resolvedColor[0])).toBe('Raureif');
+    await page.reload();
+    expect((await storedProfile(page)).color).toBe('Raureif');
+  });
+}

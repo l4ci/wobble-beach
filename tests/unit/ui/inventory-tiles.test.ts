@@ -261,6 +261,9 @@ describe('ball inventory', () => {
 });
 
 
+/** The two chip rows (#2608): level 1 holds New, Seasons, Sets, Ball and Wobble; every other tab sits on the second row. */
+const rowOf = (chip: string): 'inv-cats' | 'inv-subcats' => ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(chip) ? 'inv-cats' : 'inv-subcats';
+
 function mount(state: { color: Profile['color']; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const { get } = fakeDom();
   vi.stubGlobal('devicePixelRatio', 1);
@@ -276,12 +279,12 @@ function mount(state: { color: Profile['color']; inventory: string[]; skin?: Ski
   // Match the real screen lifecycle and leave these tile/action fixtures unconstrained by rarity.
   screen.show();
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-  if (pick) get('inv-cats').fire('click', target({ chip: pick }));
+  if (pick) get(rowOf(pick)).fire('click', target({ chip: pick }));
   // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.
   const press = (id: string) => get('inv-foot').fire('click', { target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
-  return { screen, get, live, profile, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire('click', target({ part })),
+  return { screen, get, live, profile, cats: get('inv-cats'), subcats: get('inv-subcats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire('click', target({ part })),
     tapSet: (id: string, complete = false) => get('inv-grid').fire('click', target(complete ? { wearSet: id } : { buySet: id })),
-    select: (id: string) => get('inv-cats').fire('click', target({ chip: id })),
+    select: (id: string) => get(rowOf(id)).fire('click', target({ chip: id })),
     no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, equipRandom, buyItem };
 }
 /** Reads the wardrobe's selected-item bar from its markup: the strip, the primary button and Cancel. */
@@ -348,13 +351,23 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBeNull();
   });
 
-  it('keeps the first category as its usual start after showcase tabs were added (#2296)', () => {
-    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'body');
+  it('opens on Wobble with its first category, then where the player left it (#2608)', () => {
+    const on = (html: string) => [...html.matchAll(/class="chip on"[^>]*data-chip="([^"]+)"/g)].map(x => x[1]);
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, null);
+    expect(/data-chip="([^"]+)"/.exec(m.cats.innerHTML)![1]).toBe('featured');
+    expect(on(m.cats.innerHTML)).toEqual(['wobble']);
+    expect(on(m.subcats.innerHTML)).toEqual(['color']);
+    m.select('body');
     m.screen.show();
-    const first = /data-chip="([^"]+)"/.exec(m.cats.innerHTML)![1];
-    const active = [...m.cats.innerHTML.matchAll(/class="chip on"[^>]*data-chip="([^"]+)"/g)].map(x => x[1]);
-    expect(first).toBe('featured');
-    expect(active).toEqual(['color']);
+    expect(on(m.subcats.innerHTML)).toEqual(['body']);
+    m.select('ball');
+    m.screen.show();
+    expect(on(m.cats.innerHTML)).toEqual(['ball']);
+    expect(m.subcats.hidden).toBe(true);
+    m.select('wobble');
+    expect(on(m.subcats.innerHTML)).toEqual(['body']);   // Wobble returns to its own last category
+    m.screen.show({ tab: 'sets' });                      // an entry point that names a tab wins
+    expect(on(m.cats.innerHTML)).toEqual(['sets']);
   });
 });
 
@@ -549,7 +562,8 @@ it('season expiry clears its trial, falls through to the next active season, and
   seasons = ['winter']; remaining = 119000;
   vi.advanceTimersByTime(1000);
   expect(m.clearPreview).toHaveBeenCalledOnce();
-  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasonal:winter"/);
+  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasons"/);   // one season left: no second row
+  expect(m.grid.innerHTML).toContain('data-season="winter"');
   m.buy();
   expect(m.buyItem).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1000);
@@ -583,7 +597,8 @@ it('no New release opens the first active season, then Sets when none are active
     newUpTo: '0.0.0', query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'] },
   });
   winter.screen.show({ tab: 'featured' });
-  expect(winter.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasonal:winter"/);
+  expect(winter.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasons"/);
+  expect(winter.grid.innerHTML).toContain('data-season="winter"');
   expect(winter.cats.innerHTML).not.toContain('data-chip="featured"');
   const none = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, { newUpTo: '0.0.0' });
   none.screen.show({ tab: 'featured' });

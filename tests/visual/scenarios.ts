@@ -128,10 +128,18 @@ const click = async (page: Page, sel: string) => {
   await finishAnimations(page);
   await page.locator(sel).click();
 };
-/** Wardrobe opens on the first tab (#667); the head-parts references were taken with the head tab active and scrolled into view. */
+/** Selects a wardrobe tab through its two levels (#2608): its level 1 entry, then its tab on the second row (Wobble categories, or the seasons while two run). */
+const pickTab = async (page: Page, tab: string) => {
+  const group = ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(tab) ? tab : tab.startsWith('seasonal:') ? 'seasons' : 'wobble';
+  const second = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
+  if (tab !== group && !await page.locator(second).count()) await click(page, `#inv-cats [data-chip="${group}"]`);
+  if (await page.locator(second).count()) await click(page, second);
+  else if (tab === group) await click(page, `#inv-cats [data-chip="${group}"]`);
+};
+/** Wardrobe opens on Wobble's first category (#2608); the head-parts references were taken with the head tab active and scrolled into view. */
 const headTab = async (page: Page) => {
-  await click(page, '[data-chip="head-top"]');
-  await page.evaluate(() => document.querySelector('#inv-cats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  await pickTab(page, 'head-top');
+  await page.evaluate(() => document.querySelector('#inv-subcats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
 };
 
 const settleMenuScene = async (page: Page) => {
@@ -571,7 +579,7 @@ export const SCENARIOS: Scenario[] = [
   }))),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
     { name: `gold-wardrobe-${viewport}`, preset: 'wardrobeMetallic', viewport, compare: 'ref', run: async page => {
-      await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="color"]'); await tick(page, 2);
+      await click(page, '#m-inv1'); await settleMenuScene(page); await pickTab(page, 'color'); await tick(page, 2);
     } },
     { name: `gold-match-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
       await startMatch(page, 'bot'); await tick(page, 10);
@@ -780,7 +788,7 @@ export const SCENARIOS: Scenario[] = [
     preset: 'wardrobeDonut',
     viewport: 'desktop',
     compare: 'ref',
-    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="ball"]'); await tick(page, 2); },
+    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await pickTab(page, 'ball'); await tick(page, 2); },
   },
   {
     name: 'play-ball-donut',
@@ -1405,7 +1413,7 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await click(page, '#m-inv1');
       await settleMenuScene(page);
-      await click(page, '[data-chip="body"]');
+      await pickTab(page, 'body');
       await settleMenuScene(page);
       await click(page, '.inv-main[data-part="herocape"]');
       await tick(page, 2);
@@ -1415,7 +1423,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'inventory-earning-hint', preset: 'wardrobeUnbought', viewport: 'desktop', compare: 'ref', run: async page => {
     await click(page, '#m-inv1');
     await settleMenuScene(page);
-    await click(page, '[data-chip="body"]');
+    await pickTab(page, 'body');
     await settleMenuScene(page);
     await click(page, '.inv-main[data-part="herocape"]');
     await tick(page, 2);
@@ -1424,7 +1432,7 @@ export const SCENARIOS: Scenario[] = [
     name: `inventory-ball-preview-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
-      await click(page, '[data-chip="ball"]');
+      await pickTab(page, 'ball');
       await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
     },
   })),
@@ -1432,7 +1440,7 @@ export const SCENARIOS: Scenario[] = [
     name: `inventory-colors-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page);
-      await click(page, '[data-chip="color"]');
+      await pickTab(page, 'color');
       await click(page, '.inv-main[data-part="Pink"]'); await tick(page, 2);   // a locked swatch: caption with price, Buy/No dock
     },
   })),
@@ -1440,7 +1448,7 @@ export const SCENARIOS: Scenario[] = [
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
-    await click(page, '[data-chip="ball"]');
+    await pickTab(page, 'ball');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
   ...(['head-top', 'color', 'hair'] as const).map((category): Scenario => ({
@@ -1474,22 +1482,22 @@ export const SCENARIOS: Scenario[] = [
   ...(['desktop', 'mobile'] as const).flatMap(viewport => [
     { name: `wardrobe-season-winter-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await openShowcase(page);
-      await click(page, '#inv-cats [data-chip="seasonal:winter"]');
+      await pickTab(page, 'seasonal:winter');
       await tick(page, 2);
     } },
     { name: `wardrobe-showcase-sets-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await openShowcase(page);
-      await click(page, '#inv-cats [data-chip="sets"]');
+      await pickTab(page, 'sets');
       await tick(page, 2);
     } },
     { name: `wardrobe-snowman-${viewport}`, preset: 'wardrobeSnowman', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await click(page, '#m-inv1');
-      await click(page, '#inv-cats [data-chip="sets"]');
+      await pickTab(page, 'sets');
       await settleMenuScene(page);
     } },
     { name: `inventory-sets-${viewport}`, preset: 'wardrobeSets', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await click(page, '#m-inv1');
-      await click(page, '#inv-cats [data-chip="sets"]');
+      await pickTab(page, 'sets');
       await settleMenuScene(page);
     } },
   ]),
@@ -1510,7 +1518,7 @@ const cropOf = (base: string, name: string, crop: string): Scenario => {
 /** A permanent colour bought in its wardrobe category; independent of the newest release. */
 const wardrobeBuyToast = async (page: Page) => {
   await click(page, '#m-inv1'); await settleMenuScene(page);
-  await click(page, '[data-chip="color"]');
+  await pickTab(page, 'color');
   await tick(page, 2);
   await click(page, '.inv-main[data-part="Pfirsich"]');
   await tick(page, 2);
@@ -1540,8 +1548,8 @@ SCENARIOS.push(
   { name: 'crop-award-streak-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
   cropOf('wardrobe-new-desktop', 'crop-wardrobe-showcase-tabs', '#inv-cats'),
   cropOf('wardrobe-new-mobile', 'crop-wardrobe-showcase-tabs-mobile', '#inv-cats'),
-  cropOf('inventory', 'crop-wardrobe-categories', '#inv-cats'),
-  cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-cats'),
+  cropOf('inventory', 'crop-wardrobe-categories', '#inv-subcats'),
+  cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-subcats'),
   cropOf('inventory-hats', 'crop-wardrobe-lock', '.inv-lock'),
   cropOf('inventory-hats-mobile', 'crop-wardrobe-lock-mobile', '.inv-lock'),
   cropOf('gold-wardrobe-desktop', 'crop-wardrobe-dice', '.inv-tile:has(.inv-dice)'),
