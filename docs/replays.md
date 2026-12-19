@@ -4,9 +4,9 @@
 
 ## Recordings
 
-The main menu's film icon, between Inventory and Achievements, opens completed matches with date, mode, names and final score, newest first. Tournament and bot-v-bot matches record separately; round/match numbers distinguish same-round tournament games. Pauses record no input and disappear in playback.
+The home screen's film icon, in the icon rail below News, opens completed matches as rows under day headings, playable ones newest first, then those that cannot play any more. A row shows both looks as worn, the names, time, length, mode and final score, with win or loss when the own side is known, else a trophy on the winner's name. Tournament and bot-v-bot matches record separately; round/match numbers distinguish same-round tournament games. Pauses record no input and disappear in playback.
 
-Devices retain up to five matches, replacing the oldest. Sampled mouse/touch/tilt/gamepad input rounds to a fixed grid (whole-pixel mouse positions, 1/1024 axes), stored as compact changes. A roughly 10-minute tournament match (36,000 ticks), even moving every tick, needs at most about 0.85 MB, usually half; each replay allows 1 MB. Oversize recordings, scarce or blocked storage prevent saving. The list shows a warning until the next successful save. Under storage pressure, older replays disappear earlier or new recordings are discarded to protect profiles/saves. Recording failures never interrupt play, results or rewards.
+Devices retain up to five matches, replacing the oldest. Sampled mouse/touch/tilt/gamepad input rounds to a fixed grid (whole-pixel mouse positions, 1/1024 axes), stored as compact changes. A roughly 10-minute tournament match (36,000 ticks), even moving every tick, needs at most about 0.85 MB, usually half; each replay allows 512 KiB of JSON (about 1 MB in device storage). Oversize recordings, scarce or blocked storage prevent saving. The list shows a warning until the next successful save. Under storage pressure, older replays disappear earlier or new recordings are discarded to protect profiles/saves. Recording failures never interrupt play, results or rewards.
 
 Purist mode hides the button but keeps recording. Back/Escape returns to the main menu.
 

@@ -104,12 +104,12 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     '## Gold',
     table(['Source', 'Gold'], [
       ['Own point (cap 15/set, Turbo 10)', E.GOLD_PER_POINT],
-      ['Won set (both sides)', E.SET_EXTRA],
+      ['Won set (both sides), by points target', Object.entries(E.SET_EXTRA_BY_TARGET).map(([target, gold]) => `${gold} at ${target}`).join(', ')],
       ['Match win', E.GAME_EXTRA],
       ['Tournament win (place 1)', E.GOLD_TOURNAMENT_WIN],
     ]),
-    `Gold = own points (cap 15/set, Turbo 10) × ${E.GOLD_PER_POINT} + ${E.SET_EXTRA} per won set + ${E.GAME_EXTRA} for match win, then multiply by bot factor and round. Losers also earn point/set gold. Regular Best-of-3 wins with 15:0 sets pay ${30 * E.GOLD_PER_POINT + 2 * E.SET_EXTRA + E.GAME_EXTRA}; Best-of-5 pays ${45 * E.GOLD_PER_POINT + 3 * E.SET_EXTRA + E.GAME_EXTRA}, before factors. Results show components before factors/streaks and the credited total, including online.`,
-    'Eligible bot/online wins multiply all gold (points, sets, match) by the streak after the bot factor. Losses have no streak bonus and reset the streak. Only full matches qualify: at least 15 points/set, with Turbo 10 counted as full. Tournament matches use factor 1; place 1 also earns the fixed tournament prize. Giving up pays nothing. Existing gold remains.',
+    `Gold = own points (cap 15/set, Turbo 10) × ${E.GOLD_PER_POINT} + set extra per won set (${E.SET_EXTRA} at 15 points, see table) + ${E.GAME_EXTRA} for match win, then multiply by bot factor and round. Losers also earn point/set gold. Regular Best-of-3 wins with 15:0 sets pay ${30 * E.GOLD_PER_POINT + 2 * E.SET_EXTRA + E.GAME_EXTRA}; Best-of-5 pays ${45 * E.GOLD_PER_POINT + 3 * E.SET_EXTRA + E.GAME_EXTRA}, before factors. Results show components before factors/streaks and the credited total, including online.`,
+    `Eligible bot/online wins multiply all gold (points, sets, match) by the streak after the bot factor. Losses have no streak bonus and reset the streak. Only full matches qualify: at least 15 points/set, with Turbo 10 counted as full. Tournament matches use factor 1; place 1 also earns the fixed tournament prize when the champion won at least ${R.PODIUM_MIN_WINS} matches; a bye and a match won by the other player's give-up do not count. A give-up after the first played point pays both sides the points, won sets and smashes played, with the bot factor, but no participation XP, win bonus or match gold; before the first point it pays nothing. Online, the player who stays is paid the match so far as a played game. Existing gold remains.`,
     '## First-win bonus',
     `A profile earns ${E.FIRST_WIN_GOLD} extra gold once, on its first completed win against a bot (including career) or online. Any difficulty and ruleset counts. Local two-player, local tournaments, bot-versus-bot, losses, AFK, departure and forfeit endings do not. This flat bonus is separate from difficulty, streak, Weekend Bonus and career-opponent rewards. The result card labels it separately.`,
     'Guest profiles save the receipt with their stats. Account profiles receive a separate first-win ledger receipt, unique per profile and booked with the verified match. Replayed submissions and simultaneous wins cannot pay it twice; held and pre-opening tickets do not consume it. A paid guest receipt brought into an account is retained as a zero-gold ledger entry, so deleting or replacing its stats document cannot pay it again. Existing profiles without a receipt can earn it on their next qualifying win; no balance is granted retroactively.',
@@ -131,7 +131,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     'Purchases remain owned; price changes never refund/recharge. See Items for individual prices.',
     'Seasonal items sell only in season, with a notice such as "Winter only". Winter is December through February; every other season lasts at least 14 days ([windows](../cosmetics.md#seasonal-visitors)). Overlaps give each active season its own wardrobe tab and countdown. Ownership/equipment persist year-round. Out-of-season milestone items wait until the next completed game in season; level gold pays immediately. Wardrobe randomization draws only owned balls/colors. Purchases/rewards use the local calendar, independently of online scenery/debug season.',
     '## Sets',
-    `Wardrobe Sets: ${CS.COSMETIC_SETS.map(set => `${t(`screens.cosmeticSet.${set.id}`)} (${set.items.length} parts)`).join(', ')}. Price is the missing parts\' sum minus ${CS.SET_DISCOUNT_PERCENT} %, rounded down to whole gold. Owned parts reduce it. Buying charges once and adds every missing part; insufficient gold changes nothing. Individual parts retain normal prices. Sets sell only while every part sells, so seasonal sets are season-only (Mummy/Vampire at Halloween). Seasonal set cards appear only in season or when at least one part is owned; out-of-season owned sets show no price or Buy action. Completed sets count toward "${t('ach.sets.name')}".`,
+    `Wardrobe Sets: ${CS.COSMETIC_SETS.map(set => `${t(`screens.cosmeticSet.${set.id}`)} (${set.items.length} parts)`).join(', ')}. Price is the missing parts\' sum minus ${CS.SET_DISCOUNT_PERCENT} %, rounded down to whole gold. Owned parts reduce it. Buying charges once and adds every missing part; insufficient gold changes nothing. Individual parts retain normal prices. Sets sell only while every part sells, so seasonal sets are season-only (Mummy/Vampire at Halloween). Seasonal set cards appear only in season or, out of season, when every part is owned; a partly owned set is then hidden and its owned parts stay in the item tabs. Out-of-season owned sets show no price or Buy action. Completed sets count toward "${t('ach.sets.name')}".`,
   );
 
   // Levels
@@ -178,6 +178,8 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     '## Body colors',
     'Snowman has grainy snow material; disabling color effects shows its base color. Winter-only purchase; ownership/equipment persist.',
     table(['ID', 'Price', 'Season', 'Image'], [I.cosmeticById('color:Schneemann')].map(it => [it.id, it.price, it.season, `![${it.id}](${itemImageMarkdownPath(it.id)})`])),
+    'Plain colors have no image. Price 0 means always owned.',
+    table(['ID', 'Price', 'Rarity'], I.COLOR_ITEMS.filter(c => !K.texturedColor(c.color)).map(it => [it.id, it.price, rarityName(it)])),
     ...patternSection(I, K),
     '## Balls',
     'Balls are separate equipment per profile. Renderer indices preserve historical saves/replays. Purchases use character-item gold/ownership rules.',
