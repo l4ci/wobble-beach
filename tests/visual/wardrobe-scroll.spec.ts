@@ -37,7 +37,7 @@ async function selection(page: Page) {
     previewName: document.querySelector('#inv-buy-name')?.textContent,
     variants: document.querySelector('#inv-vbar')?.hasAttribute('hidden') ?? true,
     variant: document.querySelector('#inv-vbar .inv-sw.on')?.getAttribute('data-id') ?? null,
-    category: document.querySelector('#inv-cats .chip.on')?.getAttribute('data-chip'),
+    category: [...document.querySelectorAll('#inv-cats .chip.on, #inv-subcats .chip.on')].map(chip => chip.getAttribute('data-chip')).join('>'),
   }));
 }
 
@@ -73,11 +73,11 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await strip.evaluate(el => { el.scrollLeft = 0; });
   await drag(page, page.locator('#inv-vbar .inv-sw').nth(1), -120, 0);
   await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-  await expect(page.locator('#inv-cats [data-chip="hair"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#inv-subcats [data-chip="hair"]')).toHaveAttribute('aria-selected', 'true');
   expect(await selection(page)).toEqual(before);
-  const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);
+  const catsStart = await page.locator('#inv-subcats').evaluate(el => el.scrollLeft);   // the second row scrolls (#2608); level 1 fits
   await drag(page, page.locator('[data-chip="hair"]'), -120, 0);
-  await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
+  await expect.poll(() => page.locator('#inv-subcats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
   expect(await selection(page)).toEqual(before);
   await expect(page.locator('#m-inventory')).toBeVisible();
 });
@@ -87,6 +87,7 @@ test('touch policy and native taps preserve selection in both engines @mobile', 
   await expect(page.locator('.inv-main[data-part="cap"] canvas')).toHaveCSS('touch-action', 'auto');
   await expect(page.locator('#inv-grid')).toHaveCSS('touch-action', 'pan-y');
   await expect(page.locator('#inv-cats')).toHaveCSS('touch-action', 'pan-x');
+  await expect(page.locator('#inv-subcats')).toHaveCSS('touch-action', 'pan-x');
   await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
   await page.locator('.inv-main[data-part="cap"]').tap();
   await expect(page.locator('#inv-vbar')).toBeVisible();

@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
+import { pickTab } from '../visual/wardrobe-tabs';
 
 // #1894: on a phone the three-column showcase and category grids show every item name in full (a second line, never an
 // ellipsis), in English and German. Tiles of one row keep one height, and their prices sit on one line.
@@ -59,11 +60,15 @@ for (const locale of ['en', 'de']) for (const viewport of VIEWPORTS) {
 
   test(`wardrobe grid names are readable in full in every category at ${viewport} (${locale})`, async ({ page }) => {
     await open(page, 'wardrobe-categories', locale, viewport);
-    const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    const ids = (row: string) => page.locator(`${row} [data-chip]`).evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    // Level 1 entries (Wobble itself opens its second row), then every Wobble category (#2608).
+    const first = (await ids('#inv-cats')).filter(id => id !== 'wobble');
+    await pickTab(page, 'wobble');
+    const chips = [...first, ...await ids('#inv-subcats')];
     expect(chips.length, 'wardrobe categories').toBeGreaterThan(1);
     for (const chip of chips) {
-      await page.locator(`#inv-cats [data-chip="${chip}"]`).click();
-      await expect(page.locator(`#inv-cats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
+      await pickTab(page, chip);
+      await expect(page.locator(`#inv-cats [data-chip="${chip}"], #inv-subcats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
       check(await tiles(page, '#inv-grid', '.inv-tile', '.inv-lock'), `wardrobe ${chip} ${viewport} ${locale}`);
     }
   });

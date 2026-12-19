@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openCase } from './open-case';
 import { setSeason } from '../../src/profile/cosmetic-sets';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../src/data/cosmetic-sets';
+import { pickTab } from '../visual/wardrobe-tabs';
 
 async function open(page: Page, id: string, viewport = '390x844') {
   await page.setViewportSize({ width: 1600, height: 1600 });
@@ -63,24 +64,24 @@ test('buying an incomplete set charges once, retains its complete card and wears
   await elf.locator('[data-wear-set="elf"]').click();
   await expect(elf).toHaveClass(/\bon\b/);
   await expect(elf.locator('[data-wear-set="elf"]')).toBeFocused();
-  await frame.locator('#inv-cats [data-chip="head-top"]').click();
+  await pickTab(frame, 'head-top');
   await expect(frame.locator('.inv-tile.on [data-part="elfhat"]')).toHaveCount(1);
 });
 
 test('complete sets wear their whole look and reset uncovered slots', async ({ page }) => {
   const frame = await open(page, 'wardrobe-sets');
-  await frame.locator('#inv-cats [data-chip="hair"]').click();
+  await pickTab(frame, 'hair');
   await expect(frame.locator('.inv-tile.on [data-part="curls"]')).toHaveCount(1);
   await frame.locator('#inv-cats [data-chip="sets"]').click();
   await frame.locator('[data-wear-set="santa"]').click();
   for (const [tab, part] of [['head-top', 'santahat'], ['mouth', 'santabeard'], ['body', 'santaoutfit']]) {
-    await frame.locator(`#inv-cats [data-chip="${tab}"]`).click();
+    await pickTab(frame, tab);
     await expect(frame.locator(`.inv-tile.on [data-part="${part}"]`)).toHaveCount(1);
   }
-  await frame.locator('#inv-cats [data-chip="hair"]').click();
+  await pickTab(frame, 'hair');
   await expect(frame.locator('.inv-tile.on [data-part="curls"]')).toHaveCount(0);
   for (const tab of ['neck', 'eye-line']) {
-    await frame.locator(`#inv-cats [data-chip="${tab}"]`).click();
+    await pickTab(frame, tab);
     await expect(frame.locator('.inv-tile.on [data-none]')).toHaveCount(1);
   }
 });
@@ -102,7 +103,7 @@ test('all owned retains New tiles and complete Sets instead of an empty tab', as
   await expect(frame.locator('#inv-grid .inv-set.complete')).toHaveCount(COSMETIC_SETS.length);
 });
 
-for (const [id, first] of [['wardrobe-no-new', 'sets'], ['wardrobe-no-new-season', 'seasonal:winter']]) {
+for (const [id, first] of [['wardrobe-no-new', 'sets'], ['wardrobe-no-new-season', 'seasons']]) {
   test(`${id} falls back to ${first} with no New release`, async ({ page }) => {
     const frame = await open(page, id);
     await expect(frame.locator('#inv-cats [data-chip="featured"]')).toHaveCount(0);
@@ -145,7 +146,7 @@ test('selecting a partly owned set tries on every set part, in the Sets tab and 
   const all = '["santahat","santabeard","santaoutfit"]';
   let frame = await open(page, 'wardrobe-set-bar-some-owned');
   await expect(page.locator('#events')).toContainText(`profile.preview: ${all}`);
-  await frame.locator('#inv-cats [data-chip="head-top"]').click();
+  await pickTab(frame, 'head-top');
   await expect(page.locator('#events')).toContainText('profile.clearPreview');
   frame = await open(page, 'wardrobe-seasonal');
   await frame.locator('#inv-grid [data-buy-set="santa"]').click();
@@ -168,9 +169,9 @@ test('variant choices update the card rarity and Cancel restores it', async ({ p
 
 test('free and level items have no rarity tier; paid tiers translate', async ({ page }) => {
   let frame = await open(page, 'wardrobe-owned');
-  await frame.locator('#inv-cats [data-chip="color"]').click();
+  await pickTab(frame, 'color');
   for (const part of ['Rot', 'Gold']) await expect(frame.locator(`.inv-tile:has([data-part="${part}"])`)).not.toHaveAttribute('data-rarity');
-  await frame.locator('#inv-cats [data-chip="head-top"]').click();
+  await pickTab(frame, 'head-top');
   await frame.locator('#inv-grid [data-part="cap"]').click();
   await frame.locator('#inv-vbar [data-id="cap:gold"]').click();
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).not.toHaveAttribute('data-rarity');
