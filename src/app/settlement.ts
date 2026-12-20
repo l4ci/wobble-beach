@@ -36,7 +36,7 @@ export interface Booked {
 }
 
 export interface SettlementDeps {
-  session: Pick<Session, 'arena' | 'stats' | 'weekendFactor' | 'lastAwards' | 'profile'>;
+  session: Pick<Session, 'arena' | 'stats' | 'weekendFactor' | 'lastAwards' | 'profile' | 'matchIdentity'>;
   repo: Pick<SaveRepository, 'saveStats'>;
   /** The local hour of the result (hour feats); read once per seat, so each side keeps its own reading. */
   hour: () => number;
@@ -52,9 +52,25 @@ export interface SettlementDeps {
 
 export type SettlementService = ReturnType<typeof createSettlement>;
 
-/** The gold and XP a queued result expects for `side` (#1346): the end card of the last settled result, else nothing. */
-export function estimateFor(session: Pick<Session, 'lastAwards'>, side: Side): { gold: number; xp: number } {
-  const award = session.lastAwards[side];
+/** The rewards of one match, empty until its result settles. A later match gets its own object, so a held one never changes to its rewards. */
+export interface MatchAwards { readonly identity: number; views: Booked['views'] }
+const courtAwards = new WeakMap<object, MatchAwards>();
+
+/**
+ * The rewards of the match on court (#2716). A match hands its log over before or after its result settles, so the log keeps this
+ * object from the match end on: the settlement fills it, and an upload that fails later reads it instead of the session.
+ */
+export function matchAwards(session: Pick<Session, 'matchIdentity'>): MatchAwards {
+  const known = courtAwards.get(session);
+  if (known?.identity === session.matchIdentity) return known;
+  const awards: MatchAwards = { identity: session.matchIdentity, views: [null, null] };
+  courtAwards.set(session, awards);
+  return awards;
+}
+
+/** The gold and XP a queued result expects for `side` (#1346): the reward its own match settled with, else nothing. */
+export function estimateFor(awards: MatchAwards, side: Side): { gold: number; xp: number } {
+  const award = awards.views[side];
   return { gold: award?.gold ?? 0, xp: award?.xp ?? 0 };
 }
 
@@ -100,6 +116,7 @@ export function createSettlement(d: SettlementDeps) {
       if (view?.levelItems) d.saveProfile();   // the milestone items are in the inventory now
       views[side] = view; settled.push({ p, unlocks, rarities: d.economy.awardsLocally(p.id) ? raritiesOpened : [] });
     }
+    matchAwards(S).views = views;
     const forfeit = seats.some(s => s.input.kind === 'forfeit');
     return {
       views,

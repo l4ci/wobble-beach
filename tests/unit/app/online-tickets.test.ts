@@ -6,6 +6,12 @@ import { createOnlineService } from '../../../src/app/online-service';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { onlineMatch } from '../../../src/game/online-match';
+import { newGame, ruleInputs } from '../../../src/game/session';
+import { createSettlement } from '../../../src/app/settlement';
+import { newProfileStats } from '../../../src/profile/model';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { normProfile } from '../../../src/storage/profile-codec';
+import { economyPortOf } from './support/economy-port';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import type { NetMsg } from '../../../src/net/protocol';
@@ -16,9 +22,10 @@ import type { createMatchSeat } from '../../../src/app/online/match-ticket';
 
 // Every seat the service creates, with the deps it got: a test can play the seat's end without running the sim to frames.
 const seats = vi.hoisted(() => [] as Parameters<typeof createMatchSeat>[0][]);
+const made = vi.hoisted(() => [] as ReturnType<typeof createMatchSeat>[]);
 vi.mock('../../../src/app/online/match-ticket', async load => {
   const real = await load<typeof import('../../../src/app/online/match-ticket')>();
-  return { ...real, createMatchSeat: (d: Parameters<typeof createMatchSeat>[0]) => { seats.push(d); return real.createMatchSeat(d); } };
+  return { ...real, createMatchSeat: (d: Parameters<typeof createMatchSeat>[0]) => { seats.push(d); const seat = real.createMatchSeat(d); made.push(seat); return seat; } };
 });
 
 // #1329: online matches take a server ticket (seat 0 issues, seat 1 joins) before the handshake; without the routes
@@ -253,9 +260,64 @@ describe('guest: joins before welcome', () => {
     await flush();
     expect(t.app.session.online.phase).toBe('playing');
     who = 'acc-B';   // an account switch (or a sign-out) while the match runs
-    seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
+    seats.at(-1)!.onEnded!(); seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
     expect(unsent).toHaveBeenCalledTimes(1);
     expect(unsent.mock.calls[0]![0], 'expected the account captured at seat creation').toMatchObject({ accountId: 'acc-A', participants: [expect.objectContaining({ profileId: 'p1' })], ticketId: 'T1' });
+  });
+
+  describe('#2716: a log the server never took keeps the reward of its own match', () => {
+    const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+    /** A guest whose match ends while every upload fails; `settleWith` settles the match on court with that many points of this side (the guest's). */
+    async function failingMatch() {
+      const unsent = vi.fn(), submit = vi.fn(() => Promise.resolve(refused(0, 'network')));
+      const t = setup(fakeTickets({ submit }), { account: () => 'acc-A', unsent }), S = t.app.session;
+      const mine = normProfile({ name: 'Ada', color: 'Blau', country: 'DE' }, () => 'p1')!;
+      S.profile = mine; S.profiles = [mine]; S.stats[mine.id] = newProfileStats();
+      const noop = () => {};
+      const settlement = createSettlement({ session: S, repo: new MemoryRepository(() => 'p1'), hour: () => 12, reportSave: noop, saveProfile: noop, announceUnlocks: noop, refreshProfileButton: noop, economy: economyPortOf({ S, persistence: { saveProfile: noop, saveStatsOf: noop } }) });
+      const settleWith = (points: number) => {
+        const booked = settlement.settle([{ p: mine, side: 1, input: { kind: 'departure', winner: 1, end: { sets: [0, 0], score: [0, points], setScores: [], smashes: [0, 0] }, rules: ruleInputs(S), stats: S.match.stats, playSeconds: 30, receiptId: `${points}:departure` } }]);
+        booked.publish();
+        return { gold: booked.views[1]!.gold, xp: booked.views[1]!.xp };
+      };
+      const link = await guestHello(t, { ticket: 'T1' });
+      link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+      await flush();
+      expect(S.online.phase).toBe('playing');
+      const ended = () => made.at(-1)!.ended({ frames: [[idle, idle]], checksum: 1, leaving: false });
+      const nextMatch = () => {
+        onlineMatch(t.app).leave(); S.mode = 'bot';
+        newGame(t.app, { rng: seededRng(3), profileOf: () => null, generateBot: () => ({ name: 'Bot', skin: { id: 'bumps', parts: [] } }) } as unknown as Parameters<typeof newGame>[1]);
+        expect(S.lastAwards).toEqual([null, null]);
+      };
+      const giveUpUpload = async () => {
+        expect(unsent).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(submit).toHaveBeenCalledTimes(4);
+        expect(unsent).toHaveBeenCalledTimes(1);
+        return unsent.mock.calls[0]![0].participants;
+      };
+      return { settleWith, ended, nextMatch, giveUpUpload };
+    }
+
+    it('after the next match started', async () => {
+      const m = await failingMatch();
+      const first = m.settleWith(8);
+      m.ended(); await flush();
+      m.nextMatch();
+      expect(first.gold).toBeGreaterThan(0);
+      expect(await m.giveUpUpload()).toEqual([{ profileId: 'p1', estimate: first }]);
+    });
+
+    it('after the next match settled too, with a first result that settled after its log went out', async () => {
+      const m = await failingMatch();
+      m.ended(); await flush();
+      const first = m.settleWith(8);
+      m.nextMatch();
+      const second = m.settleWith(3);
+      expect(second).not.toEqual(first);
+      expect(await m.giveUpUpload()).toEqual([{ profileId: 'p1', estimate: first }]);
+    });
   });
 
   it('2370 asks the server about the host\'s hello public id on the seat\'s ticket, and never without a ticket', async () => {
@@ -281,7 +343,7 @@ describe('guest: joins before welcome', () => {
     const link = await guestHello(t, { ticket: 'T1' });
     link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
-    seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
+    seats.at(-1)!.onEnded!(); seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
     expect(unsent).not.toHaveBeenCalled();
   });
 
