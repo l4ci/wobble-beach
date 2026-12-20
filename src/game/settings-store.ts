@@ -1,6 +1,6 @@
 import { defaultSettings } from '../storage/settings-codec';
 import { AUDIO_FIELDS, type AudioField, type Settings } from '../config/types';
-import type { AppState } from './state';
+import { chosenDevices, type AppState } from './state';
 
 /** The audio module's mutable state (audio/context `audio`); passed in to keep game/ free of audio imports. */
 export type MuteFlag = Pick<Settings, AudioField>;
@@ -15,7 +15,7 @@ const fields = (): (keyof Settings)[] => Object.keys(defaultSettings()) as (keyo
 export function collectSettings(app: AppState, audio: MuteFlag): Settings {
   const s = app.session as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const k of fields()) out[k] = isAudioField(k) ? audio[k] : k === 'tourFormat' ? app.session.tour.format : k === 'mode' && app.session.attract ? app.session.attract.prevMode : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' and the attract match's 'bots' are never saved
+  for (const k of fields()) out[k] = isAudioField(k) ? audio[k] : k === 'tourFormat' ? app.session.tour.format : k === 'devs' ? chosenDevices(app.session) : k === 'mode' && app.session.attract ? app.session.attract.prevMode : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' and the attract match's 'bots' are never saved; nor is a pad stand-in (#2715)
   return out as unknown as Settings;
 }
 

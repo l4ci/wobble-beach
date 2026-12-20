@@ -31,7 +31,7 @@ import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins, showsMenuFigure } from './skins';
-import type { AppState, Session } from './state';
+import { restoreDeviceChoice, type AppState, type Session } from './state';
 import { effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
 import { clearMatchVariant } from './match-variant';
@@ -171,6 +171,7 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
 
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
+  restoreDeviceChoice(s);   // #2715: a stand-in of the last start is no choice; this start runs the fallback again
   let padNotices: readonly PadFallbackNotice[] = [], padDevices: readonly [Device, Device] | null = null;
   if (twoHumans(app)) {
     const chosen = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] as const : [devs[0], devs[1]] as const;
@@ -197,7 +198,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
-  if (padDevices) { devs[0] = padDevices[0]; devs[1] = padDevices[1]; }
+  if (padDevices) for (const i of [0, 1] as const) if (padDevices[i] !== devs[i]) { s.padStandIn[i] = { chosen: devs[i], played: padDevices[i] }; devs[i] = padDevices[i]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
   resetFaces(s.faces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
@@ -445,6 +446,7 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
+  restoreDeviceChoice(app.session);   // the setup shows the saved choice, not the stand-in of the left match (#2715)
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app, deps.rng);
   deps.openMenu('start');

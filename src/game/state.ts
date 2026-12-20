@@ -26,7 +26,7 @@ import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
-import type { AudioField, Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
+import type { AudioField, Device, Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
@@ -219,6 +219,19 @@ export type MatchVariant =
   | { readonly kind: 'event'; readonly event: WeeklyEventDescriptor; readonly level: number }
   | { readonly kind: 'career'; readonly opponent: string };
 
+/** #2715: a side whose saved pad was absent at the start plays `played`; `chosen` is the saved device it stands in for. */
+export interface PadStandIn { chosen: Device; played: Device }
+/** The device choice to save (#2715): a side still on its pad stand-in keeps its saved device; a device picked since then counts. */
+export function chosenDevices(s: Pick<Session, 'devs' | 'padStandIn'>): [Device, Device] {
+  const side = (i: 0 | 1): Device => { const x = s.padStandIn[i]; return x && s.devs[i] === x.played ? x.chosen : s.devs[i]; };
+  return [side(0), side(1)];
+}
+/** Puts the device choice back in `devs` once no match plays on a stand-in (#2715). */
+export function restoreDeviceChoice(s: Session): void {
+  [s.devs[0], s.devs[1]] = chosenDevices(s);
+  s.padStandIn = [null, null];
+}
+
 /**
  * All mutable game state. Objects/arrays held by screens, render and input (`match`, `fxState`, `hud`, `tour`,
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
@@ -232,6 +245,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
    * the match started. Set by `adoptOpenMatch`, cleared by every new match and by leaving to the menu; null in every other match.
    */
   resumedRules: ReplayRules | null;
+  /** Per side, the saved device a pad fallback replaced for this match (#2715); never persisted, see `chosenDevices`. */
+  padStandIn: [PadStandIn | null, PadStandIn | null];
   /**
    * A new player's first match (#2160), never persisted: `due` once onboarding created the profile in this page session,
    * `playing` from that first match start, null again from the next start.
@@ -325,7 +340,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchVariant: null, resumedRules: null, firstMatch: null,
+    matchVariant: null, resumedRules: null, padStandIn: [null, null], firstMatch: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],
