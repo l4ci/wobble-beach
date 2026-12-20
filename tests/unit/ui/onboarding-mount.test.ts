@@ -340,6 +340,20 @@ describe('onboarding mount', () => {
         expect(resend.disabled).toBe(true);
         expect(resend.textContent).toBe(t('screens.onboard.resendIn', { seconds: 60 }));
       });
+      it('starts the cooldown of the address when the mail answer arrives after Back (#2710)', async () => {
+        vi.useFakeTimers();
+        const { d, flags, settle, requestLink } = pendingLogin();
+        submit(d);
+        d.get('ob-login-back').fire('click');
+        await settle();
+        expect(flags()).toEqual({ start: false, profile: true, login: true });
+        expect(d.get('ob-mail').hidden).toBe(true);
+        await vi.advanceTimersByTimeAsync(5000);
+        d.get('ob-login').fire('click'); submit(d);
+        expect(requestLink).toHaveBeenCalledOnce();
+        expect(d.get('ob-mail').hidden).toBe(false);
+        expect(d.get('ob-resend').textContent).toBe(t('screens.onboard.resendIn', { seconds: 55 }));
+      });
       it('names the address the mail went to and lets the player change it', async () => {
         vi.useFakeTimers();
         const { d, settle } = pendingLogin();
@@ -472,6 +486,48 @@ describe('onboarding mount', () => {
         await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
         enter(d, '123456');
         await vi.waitFor(() => expect(a.open).toHaveBeenCalledOnce());
+      });
+      describe('answer after Back (#2710)', () => {
+        /** A code check that stays open while the player presses Back; `answer` lets the reply arrive. */
+        async function backDuringCheck(opts: Parameters<typeof sentLogin>[0]) {
+          const m = sentLogin(opts), reply = m.account.actions.submitCode;
+          m.screen.render();
+          await vi.waitFor(() => expect(m.d.get('ob-mail').hidden).toBe(false));
+          let release = (): void => {};
+          const held = new Promise<void>(resolve => { release = resolve; });
+          m.account.actions.submitCode = vi.fn(async () => { await held; await reply(); });
+          enter(m.d, '123456');
+          m.d.get('ob-login-back').fire('click');
+          return { ...m, answer: async () => { release(); await new Promise(resolve => setTimeout(resolve)); } };
+        }
+        it('loads the account profile after a good code', async () => {
+          const { d, saves, account, answer } = await backDuringCheck({ session: true, saves: { status: 'device-bound' } });
+          await answer();
+          expect(saves!.actions.newDevice).toHaveBeenCalledOnce();
+          expect(account.open).not.toHaveBeenCalled();
+          expect(d.get('ob-login-status').textContent).toBe('');
+        });
+        it('opens the account tab when the sync does not become ready', async () => {
+          const { account, answer } = await backDuringCheck({ session: true, saves: { status: 'conflict' } });
+          await answer();
+          expect(account.open).toHaveBeenCalledOnce();
+        });
+        it('registers the device but does not leave the game for the account tab once a profile was created', async () => {
+          const { d, saves, account, answer } = await backDuringCheck({ session: true, saves: { status: 'device-bound', after: 'conflict' } });
+          d.get('ob-new').fire('click'); d.get('ob-go').fire('click');
+          await answer();
+          expect(saves!.actions.newDevice).toHaveBeenCalledOnce();
+          expect(account.open).not.toHaveBeenCalled();
+        });
+        it.each(['wrong-code', 'code-locked', 'code-expired'] as const)('shows no text and moves no focus after %s', async code => {
+          const { d, flags, answer } = await backDuringCheck({ code });
+          const focus = vi.spyOn(d.get('ob-code'), 'focus');
+          await answer();
+          expect(flags()).toEqual({ start: false, profile: true, login: true });
+          expect(focus).not.toHaveBeenCalled();
+          d.get('ob-login').fire('click');
+          expect(d.get('ob-login-status').textContent).toBe('');
+        });
       });
     });
     it('creating the profile returns the card to the start view for the next visit', () => {

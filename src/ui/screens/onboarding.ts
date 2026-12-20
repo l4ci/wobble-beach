@@ -239,13 +239,14 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     const account = ctx.cloud?.account;
     sending = true; paintSend();
     try { await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
-    if (view !== 'login') return;
     const status = account?.view.status;
+    // After Back a sent mail still starts its cooldown; every text stays in the login view (#2710).
+    if (status !== 'sent' && view !== 'login') return;
     if (status === 'sent') {
       // A resend mails a new code: the digits of the old one go.
       if (!$('ob-mail').hidden) code.clear();
       startWait(email, RESEND_COOLDOWN_S * 1000, true, false);
-      showSent(email);
+      if (view === 'login') showSent(email);
     } else if (status === 'rate-limited') {
       // Refused: the address waits as long as the server said, and the status line counts it down. A refused resend
       // keeps the mail that went before, so the address keeps its mail view.
@@ -271,12 +272,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     setStatus(() => `${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim());
   }
   async function signInWithCode(raw: string): Promise<void> {
-    const account = ctx.cloud?.account;
+    const account = ctx.cloud?.account, started = draft;
     code.setBusy(true);
     try { await account?.actions.submitCode(raw); } finally { code.setBusy(false); }
-    if (view !== 'login') return;
     const status = account?.view.status;
-    if (account?.view.session && status === 'idle') { await finishSignIn(); return; }
+    // The session exists in every view, so Back does not stop its completion (#2710); the texts below belong to the login view.
+    if (account?.view.session && status === 'idle') { await finishSignIn(started); return; }
+    if (view !== 'login') return;
     if (status === 'wrong-code') { say('wrong-code'); code.retry(); return; }
     if (status === 'code-locked' || status === 'code-expired') {
       // The code is dead: back to the e-mail form, which asks for a new mail; its mail is spent, so the address waits no more.
@@ -287,14 +289,15 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   /**
    * A signed-in player without a local profile gets the account profile, not the profile form: the sync adopts the
    * account save on its own when this device holds nothing, and the page reloads with it. If the sync does not become
-   * ready (a conflict, a paused cloud), the account tab opens, as a sign-in link does.
+   * ready (a conflict, a paused cloud), the account tab opens, as a sign-in link does; not once the player created a
+   * profile in the meantime (`started` is no longer the draft), because the tab would then cover the menu or a match.
    */
-  async function finishSignIn(): Promise<void> {
+  async function finishSignIn(started: OnboardDraft | null): Promise<void> {
     const account = ctx.cloud?.account;
-    setStatus(() => t('screens.onboard.signedIn'));
+    if (view === 'login') setStatus(() => t('screens.onboard.signedIn'));
     if (await pickSoleProfileSave(account?.saves)) return;
     setStatus('');
-    account?.open?.();
+    if (draft === started) account?.open?.();
   }
   /** The country the browser locale names, or none (#2161); never one fixed country for everyone. */
   function browserCountry(): string {
