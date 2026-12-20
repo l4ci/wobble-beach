@@ -24,9 +24,10 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
   const box = main.getBoundingClientRect(), n = name.getBoundingClientRect(), p = prog.getBoundingClientRect();
   // Icon, name, gold and help always share the first line; on desktop the progress block does too.
   const first = [...main.children].filter(c => c !== prog).map(c => c.getBoundingClientRect());
+  const z = Number.parseFloat(getComputedStyle(row.closest('#menu')!).zoom) || 1;   // rects are in window pixels, computed lengths in the menu's own (#2584)
   const centres = [...first, ...(p.top < n.bottom - 1 ? [p] : [])].map(r => r.top + r.height / 2);
   return {
-    need: name.scrollWidth, have: name.clientWidth, lines: Math.round(n.height / parseFloat(getComputedStyle(name).lineHeight)), font: parseFloat(getComputedStyle(name).fontSize), line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
+    need: name.scrollWidth, have: name.clientWidth, lines: Math.round(n.height / (parseFloat(getComputedStyle(name).lineHeight) * z)), font: parseFloat(getComputedStyle(name).fontSize), line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
     outside: [...main.children].some(c => { const r = c.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; }),
     clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, ellipsis: getComputedStyle(name).textOverflow, text: name.textContent ?? '', hidden: q('.quest-ico').getAttribute('aria-hidden'),
     under: p.top >= n.bottom - 1, barLeft: bar.getBoundingClientRect().left, nameLeft: n.left, countRight: count.getBoundingClientRect().right, progRight: p.right,
