@@ -9,6 +9,8 @@ export type GimmickLayer = 'sky' | 'sea' | 'sand';
 
 export interface GimmickEnv {
   arena?: import('../../config/arenas').Arena;
+  /** The arena painted right now: its water carries the sea gimmicks. Absent while the plain backdrop shows. */
+  shown?: import('../../config/arenas').Arena;
   fx: Pick<FxFlags, 'gimmicks' | 'sea' | 'particles'>;
   view: { x0: number; x1: number; y0: number };
   /** At night the random pick swaps gulls/swallows/herons for bats and the turtle for a hedgehog. */

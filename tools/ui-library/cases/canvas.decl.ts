@@ -1,5 +1,7 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
 import { ARENAS } from '../../../src/config/arenas';
+import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
+import { GIMMICKS } from '../../../src/fx/gimmicks/table';
 import { caseDeclaration, kase } from '../case-declaration.ts';
 import { DAYTIMES as DAYS, SEASON_IDS as SEASONS } from '../../../src/config/sky';
 import { PATTERN_IDS, C, at, members } from '../obligations.ts';
@@ -8,6 +10,8 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 19;
 export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'fish', 'jellyfish', 'octopus', 'worm', 'crab', 'clam', 'starfish', 'hermitCrab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'bats', 'hedgehog', 'pumpkins', 'fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa', 'partyCrab', 'bunny', 'snowman'] as const;
+/** Arena and sea gimmick pairs, one state each: the kind at its three distances in the water of the arena. */
+export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
 export const caseDecls = [
@@ -22,6 +26,7 @@ export const caseDecls = [
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-edges', ...ARENAS, 'beach-wide'),
   kase('canvas-visitors', ...VISITORS),
+  kase('canvas-sea-distances', ...SEA_DISTANCE_STATES),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
   kase('canvas-beach', 'urchin', 'sand-dollar', 'hermit-walking', 'hermit-retracting', 'hermit-hidden', 'hermit-peeking', 'hermit-resumed', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'),
   kase('canvas-octopus', 'rising', 'waving', 'sinking', 'tapped'),

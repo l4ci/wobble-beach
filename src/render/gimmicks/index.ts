@@ -36,6 +36,7 @@ import { drawUfo } from './ufo';
 import { drawWhale } from './whale';
 import { drawWorm } from './worm';
 import { drawKite, drawKiteBoats } from './kite';
+import { scaleToDistance } from './distance';
 import type { SandEnv, SeaEnv, SkyEnv } from './types';
 
 export { drawKiteBoats };
@@ -108,6 +109,7 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
   for (const g of gimmicks) {
     if (!inLayer(g, 'sea')) continue;
     ctx.save();
+    scaleToDistance(ctx, g);
     drawOf(SEA, g)(ctx, g, env);
     ctx.restore();
   }

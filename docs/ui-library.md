@@ -233,6 +233,12 @@ The sand-creature pool has 26 weighted spawn slots. Clam, starfish and hermit cr
 
 Adding each weighted creature changes the mapping from a raw random draw to a type. `gimmicks.test.ts` pins the current 26-slot mapping using fixed draws; it does not claim to preserve the legacy mapping. Night and seasonal swaps continue to map the selected base slots, so their derived shares follow the same denominator change.
 
+## Distance of sea gimmicks
+
+Cruise ship, sailboat, rowing boat, whale, dolphin, fish, jellyfish and octopus each pick one of three distances when they enter. The draw is the last one from the seed of their plan entry, so the same match gives the same distance on every device. `src/fx/sea-depth.ts` holds the size range of each kind and the water band of each arena. Size, height on the water, speed, splash and tap area follow from the distance. A new sea gimmick needs a row in `REACH`; a new arena with water needs a row in `WATER`.
+
+The waterline and everything painted below it stay between the horizon line and the shore. Masts, decks and jumps may rise above the horizon, as the ship's decks did before. In the cove, far gimmicks pass behind the rocks. `canvas-sea-distances` shows each kind at its three distances in every arena that has it.
+
 ## Ambient creature lifetimes and planner occupancy
 
 A jellyfish expires at 720 decor ticks (12 seconds). An octopus arm expires at 300 ticks (5 seconds), or within 24 ticks (0.4 seconds) after a tap. Both are shorter than the existing clam and starfish visits, which expire once their age exceeds 3000 ticks (50 seconds; removal on tick 3001).

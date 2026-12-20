@@ -1,5 +1,6 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_X } from '../config/constants';
 import type { Gimmick } from './gimmicks';
+import { seaSize } from './sea-depth';
 
 export type SceneTarget = 'sun' | 'post' | 'ball' | 'turtle' | 'fish';
 /** First scene target under a click; `ref` is the hit turtle or fish. */
@@ -50,7 +51,7 @@ export function sceneHits(wx: number, wy: number, env: SceneEnv): SceneHits {
   let pet: SceneHit | null = null;
   for (const g of env.gimmicks) {
     if (g.type === 'turtle' && near(g.x, g.y, 26)) { pet = { target: 'turtle', ref: g }; break; }
-    if (g.type === 'fish' && near(g.x, g.y - 30, 40)) { pet = { target: 'fish', ref: g }; break; }
+    if (g.type === 'fish' && near(g.x, g.y - 30 * seaSize(g), 40 * seaSize(g))) { pet = { target: 'fish', ref: g }; break; }
   }
   const effect: SceneHit | null = sun && env.sunOn ? { target: 'sun' } : post ? { target: 'post' } : menuBall || deadBall ? { target: 'ball' } : pet;
   const secret: SceneTarget | null = sun ? 'sun' : post ? 'post' : deadBall ? 'ball' : pet?.target ?? null;

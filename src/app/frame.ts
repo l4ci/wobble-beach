@@ -1,5 +1,5 @@
 import { arenaArt, homeArenaHeld, releaseHomeArena } from './arena-load';
-import { arenaOf, fixedDaytime } from '../config/arenas';
+import { arenaOf, fixedDaytime, type Arena } from '../config/arenas';
 import { createImpactMotion } from '../fx/impact-motion';
 import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0 } from '../config/constants';
@@ -135,6 +135,8 @@ export function createFrame(d: FrameDeps) {
     isBot: side => G.isBot(app, side),
   }) : null;
   let reactionMatch = -1;
+  /** The arena the last frame painted: its water carries the sea gimmicks. */
+  let shownArena: Arena | undefined;
   const impact = createImpactMotion();
   let impactSource: MatchState | null = null, impactIdentity = -1, impactFrame = -1;
   let impactReplayHud: Scene['hud'] | null = null;
@@ -196,7 +198,7 @@ export function createFrame(d: FrameDeps) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) restartScenery(fxState, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(clouds, fxRng, view);
-        updateGimmicks(fxState, fxRng, { arena: S.arena, fx: shownFlags(), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
+        updateGimmicks(fxState, fxRng, { arena: S.arena, shown: shownArena, fx: shownFlags(), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces, celebrates: side => !G.deviceLost(app, side) });
       },
@@ -248,6 +250,7 @@ export function createFrame(d: FrameDeps) {
       if (!scene.lobby) releaseHomeArena();   // another scene is up: the late art may take the home next time
       art?.forgetArena(fxState);
     }
+    shownArena = scene.arena?.id;
     if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;
