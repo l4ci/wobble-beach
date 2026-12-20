@@ -260,24 +260,36 @@ describe('one queued local ticket owns its participants', () => {
     expect(readResultQueue(kv).entries).toEqual([]);
   });
 
-  it('keeps a give-up past its ticket for the stated time and sends it then; a finished log ends with its ticket (#2683)', async () => {
+  it('keeps a bot give-up past its ticket for the stated time and sends it then; every other log ends with its ticket (#2683)', async () => {
     let now = 5000, online = false;
     const q = localQueue({ now: () => now, submit: async () => online ? ACCEPTED : failure(0, 'offline') });
     const giveUp = { ...localEntry, submission: { ...localEntry.submission, giveUp: { seat: 0 as const } } };   // its ticket expired at 1000
     q.queue.enqueue({ ...localEntry, ticketId: 'finished' });
-    q.queue.enqueue(giveUp);
+    q.queue.enqueue({ ...giveUp, ticketId: 'tournament' });   // a give-up the server takes only before the expiry
+    q.queue.enqueue({ ...giveUp, lateGiveUp: true });
     await q.queue.drain();
-    expect(q.notBooked.map(e => e.ticketId)).toEqual(['finished']);
+    expect(q.notBooked.map(e => e.ticketId)).toEqual(['finished', 'tournament']);
+    expect(readResultQueue(q.kv).entries).toMatchObject([{ ticketId: 'local', expiresAt: 1000, keepUntil: 5000 + GIVE_UP_KEEP_MS }]);
     expect(q.queue.pending('p1')).toBe(30);
     now += GIVE_UP_KEEP_MS - 1; online = true;
     await q.queue.drain();
     expect(q.booked).toEqual(['p1', 'p2']);
     // not sent in that time: gone, and reported
-    online = false; q.queue.enqueue(giveUp);
+    online = false; q.queue.enqueue({ ...giveUp, lateGiveUp: true });
     await q.queue.drain();
     now += GIVE_UP_KEEP_MS; await q.queue.drain();
     expect(readResultQueue(q.kv).entries).toEqual([]);
-    expect(q.notBooked.map(e => e.ticketId)).toEqual(['finished', 'local']);
+    expect(q.notBooked.map(e => e.ticketId)).toEqual(['finished', 'tournament', 'local']);
+  });
+
+  it('a full store drops the other account\'s result whose ticket ends first, also when that is a kept give-up (#2683)', async () => {
+    const q = localQueue(), half = 'x'.repeat(MAX_QUEUE_BYTES / 2);
+    const other = { ...localEntry, accountId: 'other' }, body = (b: string) => ({ ...localEntry.submission, body: b });
+    q.queue.enqueue({ ...other, ticketId: 'give-up', submission: { ...body(half), giveUp: { seat: 0 as const } }, lateGiveUp: true });
+    q.queue.enqueue({ ...other, ticketId: 'finished', expiresAt: 2000, submission: body(half.slice(1000)) });
+    q.queue.enqueue({ ...localEntry, ticketId: 'mine', submission: body('x'.repeat(2000)) });
+    await q.queue.drain();
+    expect(readResultQueue(q.kv).entries.map(e => e.ticketId)).toEqual(['finished', 'mine']);
   });
 
   it('includes rollback compatibility fields in the storage byte limit', async () => {

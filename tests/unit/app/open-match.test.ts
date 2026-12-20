@@ -15,6 +15,7 @@ import { mathRng, seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
 
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const DAY = 24 * 60 * 60_000;   // the epoch is a Thursday
 const noop = () => {};
 const settle = () => new Promise<void>(r => setTimeout(r, 5));
 const PROFILE = { id: 'p1', name: 'Ann', skin: { id: 's', parts: [] }, color: 'Orange', country: 'DE' } as never;
@@ -134,9 +135,10 @@ describe('the open bot match across a reload (#2407)', () => {
   it('sends the log of a match past its limit as a give-up on its ticket, so the server books what the device shows (#2683)', async () => {
     const { kv, clock } = await started();
     const store = createOpenMatchStore(kv), m = store.get('p1')!;
-    store.put({ ...m, ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: m.expiresAt }, weekendFactor: 1 });
-    clock.now = m.expiresAt + 1;
-    const b = page(kv, clock, { weekendFactor: 2 });
+    const saturday = 2 * DAY + 5;   // the ticket ran out on a Saturday, the player takes the result on the Monday
+    store.put({ ...m, expiresAt: saturday, ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: saturday }, weekendFactor: 1 });
+    clock.now = 4 * DAY + 5;
+    const b = page(kv, clock);
     b.facade.continueOpenMatch();
     await settle();
     expect(b.restored).toEqual(['t1']);
@@ -144,10 +146,23 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(b.ended[0]).toMatchObject({ id: 't1', checksum: m.replay.finalChecksum, giveUp: { seat: 0 } });
     expect(b.calls.given).toBe(1);
     expect(b.facade.unpaid()).toBe(false);
-    expect(b.s.weekendFactor).toBe(2);   // the server books with the factor of now, not of the start
+    expect(b.s.weekendFactor).toBe(2);   // the server books with the factor of the expiry, not of the start or of now
+    expect(b.s.giveUp).toEqual({ giver: 0, ticketId: 't1' });
     b.facade.continueOpenMatch();
     await settle();
     expect(b.ended).toHaveLength(1);
+  });
+
+  it('gives no weekend factor to a match whose ticket ran out on a weekday, also when its result is taken on a weekend (#2683)', async () => {
+    const { kv, clock } = await started();
+    const store = createOpenMatchStore(kv), m = store.get('p1')!, friday = DAY + 5;
+    store.put({ ...m, expiresAt: friday, ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: friday }, weekendFactor: 1 });
+    clock.now = 2 * DAY + 5;
+    const b = page(kv, clock, { weekendFactor: 2 });
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(b.s.match.phase).toBe('over');
+    expect(b.s.weekendFactor).toBe(1);
   });
 
   it('closes a match that does not rebuild, with a message and no result', async () => {

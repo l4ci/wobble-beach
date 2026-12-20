@@ -18,8 +18,8 @@ export interface ServerEconomyDeps {
   schedule(ms: number, fn: () => void): void;
   /** The cached numbers changed: screens that show them re-render. */
   changed(): void;
-  /** Tell the player that a result was not booked. */
-  notBooked(): void;
+  /** Tell the player that the result of this ticket was not booked. */
+  notBooked(ticketId: string): void;
   /** Confirmed match receipt, after re-reading the booked economy. */
   booked?(profileId: string, xpBefore: number, xpAfter: number): void;
   careerWon?(profileId: string, opponentId: string): void;
@@ -69,7 +69,7 @@ export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomySer
     onBooked: booked,
     onNotBooked: e => {
       for (const p of e.participants) before.delete(keyOf(e.accountId, p.profileId));
-      if (d.session()?.accountId === e.accountId && e.participants.some(p => economy.live(p.profileId))) d.notBooked();
+      if (d.session()?.accountId === e.accountId && e.participants.some(p => economy.live(p.profileId))) d.notBooked(e.ticketId);
     },
   });
   // Shadow career tickets still retry to confirm their step, without estimating rewards.

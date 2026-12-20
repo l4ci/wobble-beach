@@ -1,6 +1,7 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, atSetBreak, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
+import { weekendBonusAt } from '@wobble/shared';
 import { MATCH_TICKET_TTL_MS, ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
@@ -41,6 +42,7 @@ careerContract('memory', async (economy, epoch = true) => {
   return accountHarness(store, auth);
 });
 
+const DAY = 24 * 60 * 60_000;
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
@@ -162,6 +164,29 @@ describe('shadow ledger: a local give-up (#2410)', () => {
       expect(res.json()).toEqual({ error: 'ticket-expired' });
     }
     expect(await won.r.store.ledger.entries(won.a.id)).toEqual([]);
+  });
+
+  it.each([
+    { name: 'expires on a Friday, booked on the Saturday', issueAfter: 0, wait: 2 * DAY, factor: 1 },
+    { name: 'expires on a Saturday, booked on the Monday', issueAfter: DAY, wait: 3 * DAY, factor: 2 },
+  ])('a late give-up takes the weekend factor of the ticket expiry, which the device shows: $name (#2683)', async ({ issueAfter, wait, factor }) => {
+    const fx = fixtureOf('bot-hard-win'), cut = cutOf(fx, Math.floor(decodeFrames(fx.frames).length * 0.75));
+    const r = await setup();
+    r.advance(issueAfter);   // the clock starts on a Thursday
+    const a = await r.account('giveup-weekend');
+    await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
+    const t = (await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' })).json() as { id: string; expiresAt: number };
+    r.advance(wait);
+    expect((await r.post(a, resultUrl(t.id), cut.submission)).json()).toMatchObject({ status: 'accepted', result: { ending: 'giveup' } });
+    // What the device settles and shows with the factor of the expiry (`reopen` in session-facade.ts).
+    expect(weekendBonusAt(t.expiresAt).factor).toBe(factor);
+    const s = cut.outcome.state, end = { sets: s.sets, setScores: s.setScores, score: s.score, smashes: s.stats.smashes };
+    const st = newProfileStats();
+    const { view } = settleGame(st, { kind: 'giveup', name: '', side: 0, giver: 0, result: matchResultOf({ winner: 1, state: s, stats: s.stats }, { mode: 'bot', rules: fx.rules, botLevel: fx.rules.level ?? 1 }),
+      base: giveUpBase(end, 0, fx.rules, 'bot', fx.rules.level ?? 1, atSetBreak(end) ? [0, 0] : end.score), full: true, counted: true }, { hour: 12, inventory: [], weekendFactor: weekendBonusAt(t.expiresAt).factor });
+    expect(await r.store.ledger.balance(a.id, 'p1')).toMatchObject({ gold: st.gold, xp: st.xp });
+    const weekend = (await r.store.ledger.entries(a.id)).filter(e => e.source === 'weekend').map(e => [e.gold, e.xp]);
+    expect(weekend).toEqual(factor === 1 ? [] : [[view!.weekendExtraGold, view!.weekendExtraXp]]);
   });
 
   it('refuses a give-up log with no point played: no verdict result, no ledger row, no game', async () => {

@@ -2,6 +2,7 @@ import type { VerifiedResult } from '@wobble/shared/protocol';
 import { readResultQueue, resultQueueSize, writeResultQueue, type QueuedResult } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { TicketClient } from './online/match-ticket';
+import type { UnsentResult } from './unsent-result';
 import { uploadOutcome, verifiedCareerWin, type UploadOutcome } from './match-upload';
 
 /** Match results the server has not taken yet (#1346 T4): a finished match whose upload failed is sent later, from here. */
@@ -12,7 +13,7 @@ export interface ResultQueue {
    * (its account's places are full, the bytes are full of its own, or the store refused the write) gets one direct send; only
    * when that fails is it reported through `onNotBooked`, never lost silently.
    */
-  enqueue(e: Omit<QueuedResult, 'state'> & { state?: QueuedResult['state'] }): void;
+  enqueue(e: UnsentResult): void;
   /** Sends the signed-in account's results, one at a time; a call while a drain runs joins it. Never rejects. */
   drain(): Promise<void>;
   /** The gold estimate of the signed-in account's waiting results of one profile. */
@@ -42,8 +43,9 @@ export const MAX_QUEUE_ENTRIES = 20;
 export const MAX_QUEUE_BYTES = 2_000_000;
 
 /**
- * How long a give-up waits from the time it is queued. The server takes the give-up of a bot match after the ticket's expiry too
- * (#2683), so the ticket does not end the wait; this bound only keeps an entry that is never sent from staying for good.
+ * How long a bot give-up waits from the time it is queued. The server takes it after the ticket's expiry too (#2683), so the
+ * ticket does not end the wait; this bound only keeps an entry that is never sent from staying for good. Every other result,
+ * the give-ups of a tournament or of two players included, ends with its ticket.
  */
 export const GIVE_UP_KEEP_MS = 30 * 24 * 60 * 60_000;
 
@@ -57,6 +59,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   const { kv, client } = deps;
   let running: Promise<void> | null = null, delay = RETRY_FIRST_MS, timerSet = false;
   const same = (a: QueuedResult, b: QueuedResult): boolean => a.accountId === b.accountId && a.ticketId === b.ticketId;
+  const over = (e: QueuedResult): boolean => deps.now() >= (e.keepUntil ?? e.expiresAt);
   const mine = (e: QueuedResult): boolean => e.accountId === deps.account();
 
   /** A queued entry: send the log. A stored log (pending, or `ticket-used`) leaves only its verdict to read. */
@@ -88,8 +91,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   }
   /** Expired entries of other accounts go without a word: their ticket is closed, and that account may never sign in here again. */
   function evicted(entries: QueuedResult[]): QueuedResult[] {
-    const now = deps.now();
-    return entries.filter(x => mine(x) || now < x.expiresAt);
+    return entries.filter(x => mine(x) || !over(x));
   }
 
   async function pass(): Promise<void> {
@@ -100,7 +102,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       const e = readResultQueue(kv).entries.find(x => same(x, snapshot));
       if (!e) continue;
       if (!mine(e)) continue;   // another account's results wait for that account
-      if (deps.now() >= e.expiresAt) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
+      if (over(e)) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
       const { step, result } = await (e.state === 'queued' ? submit(e) : read(e));
       if (!mine(e)) continue;   // the account changed while the request ran: the answer is still true, nothing else is touched
       if (step === 'keep') continue;
@@ -132,8 +134,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
 
   /**
    * The queue with `entry` added, or null when it cannot hold it. The count is per account, so other accounts' waiting results
-   * never take the signed-in account's places. Over the byte bound, other accounts' entries go first, the one that expires first
-   * first; only then is `entry` refused.
+   * never take the signed-in account's places. Over the byte bound, other accounts' entries go first, the one whose ticket expires
+   * first first; only then is `entry` refused.
    */
   function room(entries: QueuedResult[], entry: QueuedResult): QueuedResult[] | null {
     if (entries.filter(x => x.accountId === entry.accountId).length >= MAX_QUEUE_ENTRIES) return null;
@@ -169,9 +171,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   }
 
   return {
-    enqueue(e) {
-      const expiresAt = e.submission.giveUp ? Math.max(e.expiresAt, deps.now() + GIVE_UP_KEEP_MS) : e.expiresAt;
-      const entry: QueuedResult = { ...e, expiresAt, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: e.state ?? 'queued' };
+    enqueue({ lateGiveUp, ...e }) {
+      const entry: QueuedResult = { ...e, ...(lateGiveUp ? { keepUntil: deps.now() + GIVE_UP_KEEP_MS } : {}), participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: e.state ?? 'queued' };
       if (!entry.participants.length) return;
       const q = readResultQueue(kv);
       if (q.entries.some(x => same(x, entry)) || [...directEntries].some(x => same(x, entry))) return;

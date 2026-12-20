@@ -140,14 +140,17 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
+  const bonusAt = t.mode === 'bot' ? Math.min(at, t.expiresAt) : at;
   for (const side of [0, 1] as const) {
     const [accountId, profileId] = seats[side];
     if (accountId === null || profileId === null) continue;
     const before = balanceOf(accountId, profileId) ?? EMPTY_BALANCE;
     const st = { ...newProfileStats(), gold: before.gold, xp: before.xp, goldEarned: before.goldEarned, rewardStreak: before.rewardStreak, rewardLevel: before.rewardLevel };
     // The hour feeds only a secret counter, the inventory only milestone items: neither is booked (gold and XP only).
-    // The server's trusted ticket close/booking time decides the bonus, including online grace periods (#1865).
-    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], firstWinGold: !firstWinPaid(accountId, profileId), weekendFactor: weekendBonusAt(at).factor, ...(idle ? { idle } : {}) });
+    // The server's trusted ticket close/booking time decides the bonus, including online grace periods (#1865). A bot ticket books
+    // after its expiry only as a late give-up (#2683), whose sender picks the moment: there the expiry decides. No other bonus
+    // of a late give-up reads a clock: it is a loss, so it gets no streak extra and no first-win gold.
+    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], firstWinGold: !firstWinPaid(accountId, profileId), weekendFactor: weekendBonusAt(bonusAt).factor, ...(idle ? { idle } : {}) });
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
     const weekendGold = view?.weekendExtraGold ?? 0, weekendXp = view?.weekendExtraXp ?? 0, firstWinGold = view?.firstWinGold ?? 0;

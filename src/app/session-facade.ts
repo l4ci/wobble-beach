@@ -1,3 +1,4 @@
+import { weekendBonusAt } from '@wobble/shared';
 import type { AppState } from '../game/state';
 import type * as Game from '../game/session';
 import type { SessionDeps } from '../game/session';
@@ -192,8 +193,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     withView(() => withParts(() => hold(rebuild(), () => {
       if (!rebuilt) { open.close(); open.unusable(); announce(); return; }
       const ticket = entry.ticket, deps = d.deps();
-      // The server books with the weekend factor of the booking time: long after the start only the factor of now shows what it books.
-      const weekendFactor = expired && ticket ? deps.weekendFactor?.() ?? entry.weekendFactor : entry.weekendFactor;
+      // A late give-up is booked with the weekend factor of the ticket's expiry, whenever its log arrives (`bookingsOf`): the card shows the same.
+      const weekendFactor = expired && ticket ? weekendBonusAt(ticket.expiresAt).factor : entry.weekendFactor;
       adoptOpenMatch(app, { profileOf: deps.profileOf, serverEconomy: deps.serverEconomy, records: !!deps.replay, openMenu: deps.openMenu }, entry.replay, rebuilt, entry.variant,
         { daytime: entry.daytime, weekendFactor, bot: entry.bot, ticketId: ticket?.id ?? null });
       if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}) });
