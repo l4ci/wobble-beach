@@ -134,7 +134,7 @@ describe('canonical match boundary', () => {
     });
   });
 
-  it('derives the played rules as the client does: online takes the effective sets, custom hides Turbo', () => {
+  it('derives the played rules as the client does: every mode takes the effective sets, custom hides Turbo', () => {
     const f = { winner: 0 as const, state: { score: [0, 0] as [number, number], sets: [2, 1] as [number, number], setScores: [], maxDeficit: [0, 0] as [number, number], playSeconds: 1 }, stats: { longest: 0, rally: 0, smashes: [0, 0] as [number, number], faults: [0, 0] as [number, number], touches: [0, 0] as [number, number] } };
     const online = { mode: 'online' as const, rules: { mode: 'online' as const, custom: { ...custom, on: true, sets: 3, points: 11 }, turbo: true, setsMode: 1 as const }, botLevel: 1 };
     expect(boundary.matchResultOf(f, online)).toMatchObject({ turbo: false, setsMode: 3, houseRules: true });
@@ -142,6 +142,11 @@ describe('canonical match boundary', () => {
     const turbo = { mode: 'bot' as const, rules: { mode: 'bot' as const, custom, turbo: true, setsMode: 3 as const }, botLevel: 0 };
     expect(boundary.matchResultOf(f, turbo)).toMatchObject({ turbo: true, setsMode: 3, houseRules: false, level: 0 });
     expect(boundary.gameResultOf(f, turbo)).toMatchObject({ target: 10, pointsToWin: 10, botLevel: 0 });
+    // #2712: the sets a match is played with, in every mode: Custom sets with Custom on, else the menu's choice.
+    for (const mode of ['bot', '2p', 'tournament', 'online'] as const) {
+      const setsOf = (on: boolean, sets: number, setsMode: 1 | 3 | 5) => boundary.matchResultOf(f, { mode, rules: { mode, custom: { ...custom, on, sets }, turbo: false, setsMode }, botLevel: 1 }).setsMode;
+      expect([setsOf(true, 3, 1), setsOf(true, 1, 3), setsOf(false, 3, 1), setsOf(false, 1, 3)], mode).toEqual([3, 1, 1, 3]);
+    }
   });
 });
 

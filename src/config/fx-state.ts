@@ -4,12 +4,14 @@ import type { Gimmick, GimmickType, ShellDecoration } from './gimmick-state';
 export interface Particle {
   x: number; y: number; vx: number; vy: number; life: number; color: string;
   size?: number; sand?: boolean; drop?: boolean; floor?: number;
+  /** Size of a plain (not sand) dot against the usual one; absent is 1. */
+  scale?: number;
 }
 export interface ConfettiPiece {
   x: number; y: number; vx: number; vy: number; rot: number; vr: number; w: number; h: number; color: string; life: number;
 }
 export interface Puff { x: number; t: number }
-export interface Ripple { x: number; y: number; t: number }
+export interface Ripple { x: number; y: number; t: number; scale?: number }
 
 /** All mutable decor state. Arrays are mutated in place (never reassigned), so the renderer can hold stable references. */
 export interface FxState {

@@ -1507,6 +1507,51 @@ it('holds a signed-in unverified career win at the current opponent in the saved
   expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(0);
 });
 
+// #2712: a Custom match is judged by the sets it was played with, not by the sets choice the menu holds.
+describe('2712 Custom matches count by their own sets', () => {
+  const player = (r: ReturnType<typeof hostFixture>, name: string, color: string) =>
+    r.createProfile({ name, color, inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  /** Ends a match of three sets whose last one stands 15:0 (or 0:15). */
+  const endBo3 = (r: ReturnType<typeof hostFixture>, winner: 0 | 1) => {
+    r.S.match.setScores = winner === 0 ? [[15, 10], [12, 15], [15, 0]] : [[10, 15], [15, 12], [0, 15]];
+    r.S.match.score = winner === 0 ? [15, 0] : [0, 15]; r.S.match.sets = winner === 0 ? [2, 1] : [1, 2]; r.S.match.playSeconds = 120;
+    r.recordProfileGame(winner, ST);
+  };
+
+  it('a career boss won 15:10, 12:15, 15:0 is one best-of-3 win and no shutout', () => {
+    const r = hostFixture(), p = player(r, 'Career', 'Blau'), boss = CAREER_OPPONENTS.find(o => o.rules.sets === 3)!;
+    r.S.mode = 'bot'; r.S.setsMode = 1; selectCareer(r.S, boss.id);
+    endBo3(r, 0);
+    expect(r.S.stats[p.id]).toMatchObject({ wins: 1, bo3Wins: 1, shutouts: 0 });
+  });
+
+  it('a lost last set of 0:15 is no match lost without a point', () => {
+    const r = hostFixture(), p = player(r, 'Custom', 'Blau');
+    r.S.mode = 'bot'; r.S.setsMode = 1; r.S.custom = { ...CUSTOM_DEFAULT, on: true, sets: 3 };
+    endBo3(r, 1);
+    expect(r.S.stats[p.id]).toMatchObject({ losses: 1, bo3Wins: 0 });
+    expect(r.S.stats[p.id]!.secret.zero ?? 0).toBe(0);
+  });
+
+  it.each([
+    { name: 'Custom best of 3, menu at one set', setsMode: 1 as const, rules: { on: true, sets: 3 }, score: '2:1 (15:0)' },
+    { name: 'Custom one set, menu at best of 3', setsMode: 3 as const, rules: { on: true, sets: 1 }, score: '15:0' },
+    { name: 'no Custom, menu at best of 3', setsMode: 3 as const, rules: { on: false, sets: 1 }, score: '2:1 (15:0)' },
+    { name: 'no Custom, menu at one set', setsMode: 1 as const, rules: { on: false, sets: 3 }, score: '15:0' },
+  ])('tournament bracket, $name: $score', ({ setsMode, rules, score }) => {
+    const r = hostFixture();
+    r.S.mode = 'tournament'; r.S.setsMode = setsMode; r.tour.format = 'single';
+    r.tour.players.splice(0, r.tour.players.length,
+      { name: 'Ida', color: 'Blau', device: 'wasd', profileId: null, stats: newPlayerStats() },
+      { name: 'Jan', color: 'Pink', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    startRun(r.tour, seededRng(3), { ...CUSTOM_DEFAULT, ...rules });
+    const m = nextMatch(r.tour)!.m;
+    r.S.match.score = [15, 0]; r.S.match.sets = score === '15:0' ? [1, 0] : [2, 1];
+    r.tourRecord(0, ST);
+    expect(m.score).toBe(score);
+  });
+});
+
 // Remote replies are controlled; profile persistence, ticket capture, retries and restart snapshots are real collaborators.
 it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win before the next start snapshots its opponent', async route => {
   const r = hostFixture(true), S = r.S;

@@ -74,7 +74,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
   if (!scene.lobby) drawNet(ctx, shadow, false, rules.netTop);
-  for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; const d = 4 * (p.scale ?? 1); ctx.fillRect(p.x - d / 2, p.y - d / 2, d, d); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
@@ -127,9 +127,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const r of ripples) {
     if (r.t < 0) continue;
-    const q = r.t / 40;
+    const q = r.t / 40, k = r.scale ?? 1;
     ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + q * 42, 1.5 + q * 9, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, (4 + q * 42) * k, (1.5 + q * 9) * k, 0, 0, Math.PI * 2); ctx.stroke();
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;

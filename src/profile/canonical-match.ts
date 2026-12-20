@@ -41,7 +41,7 @@ export function matchResultOf(f: FinishedMatch, p: PlayedMatch): Omit<MatchResul
     winner: f.winner, score: f.state.score, sets: f.state.sets, stats: f.stats, maxDeficit: f.state.maxDeficit, playSeconds: f.state.playSeconds,
     level: p.botLevel, mode: p.mode, houseRules: custom && customDiffers(r.custom),
     // Custom hides the speed row, so a stale Turbo choice never counts, local or online
-    turbo: !custom && r.turbo, setsMode: p.mode === 'online' ? effSets(r) : r.setsMode,
+    turbo: !custom && r.turbo, setsMode: effSets(r),
   };
 }
 

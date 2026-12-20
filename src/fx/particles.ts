@@ -22,14 +22,16 @@ export function sandSpray(st: FxState, rng: Rng, enabled: boolean, x: number, n:
   if (big) st.puffs.push({ x, t: 0 });
 }
 
-export function spawnSplash(st: FxState, rng: Rng, enabled: boolean, x: number, y: number): void {
+export function spawnSplash(st: FxState, rng: Rng, enabled: boolean, x: number, y: number, scale = 1): void {
   if (!enabled) return;
-  for (let i = 0; i < 10; i++) st.particles.push({ x, y, vx: rnd(rng, -2.5, 2.5), vy: rnd(rng, -5, -1), life: 25, color: '#bfe8ff' });
+  const k = Math.sqrt(scale);   // flight height and width grow with the square of the start speed
+  for (let i = 0; i < 10; i++) st.particles.push({ x, y, vx: rnd(rng, -2.5, 2.5) * k, vy: rnd(rng, -5, -1) * k, life: 25 * k, color: '#bfe8ff', scale });
 }
 
 /** One whale-spout droplet (shared by the whale gimmick tick and the whale click). Caller checks the particles flag. */
-export function whaleBlowParticle(st: FxState, rng: Rng, gx: number, gy: number): void {
-  st.particles.push({ x: gx + 6 + rnd(rng, -3, 3), y: gy - 14, vx: rnd(rng, -0.6, 0.6), vy: -rnd(rng, 2.5, 4), life: 24, color: 'rgba(230,245,255,.85)' });
+export function whaleBlowParticle(st: FxState, rng: Rng, gx: number, gy: number, scale = 1): void {
+  const k = Math.sqrt(scale);
+  st.particles.push({ x: gx + (6 + rnd(rng, -3, 3)) * scale, y: gy - 14 * scale, vx: rnd(rng, -0.6, 0.6) * k, vy: -rnd(rng, 2.5, 4) * k, life: 24 * k, color: 'rgba(230,245,255,.85)', scale });
 }
 
 export function updateParticles(st: FxState): void {

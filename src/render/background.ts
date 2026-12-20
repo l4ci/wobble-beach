@@ -10,6 +10,7 @@ import type { FxFlags } from '../config/types';
 import { drawClouds } from './clouds';
 import { daytimeLook, glitterSource, type DaytimeLook, STAR_FIELD, sunPosition, type Shadow } from './daytime';
 import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { farToNear } from './gimmicks/distance';
 import { roundPostGradient } from './net';
 import { bandRect, LayerCache, type LayerKey } from './layer-cache';
 import type { View } from './view';
@@ -81,7 +82,6 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   const x0 = view.x0, x1 = view.x1;
   layers.sea.draw(ctx, [...base, fx.sea, look.seaTint], bandRect(m, cv, SEA_TOP, SEA_BOTTOM), c => drawSeaBase(c, x0, x1, fx.sea, look.seaTint), m);
   if (fx.sea) {
-  drawSeaGimmicks(ctx, gimmicks, true);
   drawKiteBoats(ctx, gimmicks, true);
   // Sun glitter around the sun position, at night moon glitter below the moon
   if (fx.sun) {
@@ -109,7 +109,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
     }
     ctx.stroke();
   }
-  drawSeaGimmicks(ctx, gimmicks, false);
+  for (const g of farToNear(gimmicks)) for (const far of [true, false]) drawSeaGimmicks(ctx, [g], far);
   }
   // Sand
   layers.sand.draw(ctx, [...base, sandTex], bandRect(m, cv, SAND_TOP, view.y1), c => drawSand(c, view, sandTex), m);
