@@ -59,7 +59,7 @@
 
 .quest-footer .quest-reset{font-size:13px;font-variant-numeric:tabular-nums}
 /* #1586: deadline of an event quest and the "ended" state */
-.quest-event-ends{margin:2px 0 0;font-variant-numeric:tabular-nums}
+.quest-event-ends{margin:2px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
 .quest-event-ends.quest-reset-urgent{color:#b3261e;font-weight:600}
 .quest-row[data-quest-status=ended] .quest-gold{font-weight:600;opacity:.6}
 .quest-line[data-quest-status=ended] .quest-name,.quest-line[data-quest-status=ended] .quest-ico{opacity:.6}

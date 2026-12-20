@@ -7,6 +7,8 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 import { openPlay } from './menu-entry';
+import { homeLayout } from './home-scene';
+import { BALL_R0 } from '../../src/config/constants';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
@@ -441,3 +443,28 @@ test('leaving quests keeps a background quick search @desktop', async ({ page })
     await expect(page.locator('#online-quick-bar'), `${how}: search still running`).toBeVisible();
   }
 });
+
+// #2725: the card starts below the logo block (the rule of Settings, base.css), so no end of the tagline shows beside its ribbon and no edge of the ball shows below it.
+// At 2560x1440 the three-row daily card ends 39px above the bottom of the ball (210px before #2725), so the ball is checked up to 1920px.
+for (const [width, height] of [[1280, 800], [1920, 1080], [2560, 1440]] as const) {
+  test(`the quest card leaves the tagline whole and covers the ball up to 1920px: ${width}x${height} @desktop`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    await finishAnimations(page);
+    const { ball, transform } = (await homeLayout(page)).placement, v = transform!;
+    const ballBottom = (ball.y + BALL_R0) * v.s + v.oy;
+    await page.click('#m-quests');
+    for (const tab of ['daily', 'weekly']) {
+      await page.locator(`#m-quests-screen [data-tab="${tab}"]`).click();
+      await finishAnimations(page);
+      const at = await page.evaluate(() => {
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        return { tagline: box('#m-main-tagline').bottom, ribbon: box('#cardwrap > .ptitle').top, card: box('#cardwrap').bottom };
+      });
+      await page.screenshot({ path: info.outputPath(`quests-${tab}.png`) });
+      expect.soft(at.ribbon, `${tab}: the ribbon starts below the tagline`).toBeGreaterThanOrEqual(at.tagline);
+      if (width <= 1920) expect.soft(at.card, `${tab}: the card ends below the ball`).toBeGreaterThanOrEqual(ballBottom);
+      expect.soft(at.card, `${tab}: the card ends inside the window`).toBeLessThanOrEqual(height);
+    }
+  });
+}

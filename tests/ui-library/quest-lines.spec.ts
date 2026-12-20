@@ -108,12 +108,14 @@ test('small desktop 900x600 keeps today\'s sizes', async ({ page }) => {
   const at = await scaleOf(await open(page, 'quests-daily-in-progress-mobile', '900x600'));
   for (const key of Object.keys(BASE) as (keyof typeof BASE)[]) expect(at[key], key).toBeCloseTo(BASE[key], 1);
 });
-test('the deadline of an event quest keeps its size at factor 1 and takes the menu factor above', async ({ page }) => {
+test('the deadline of an event quest is 12px times the menu factor, smaller than the quest name', async ({ page }) => {
   await page.setViewportSize({ width: 2100, height: 1300 });
   for (const [viewport, factor] of [['390x844', 1], ['900x600', 1], ['1920x1080', 1.48]] as const) {
     const frame = await open(page, 'quests-event-open', viewport);
-    const font = await frame.locator('#m-quests-screen .quest-event-ends').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    expect(font * await menuScale(frame), viewport).toBeCloseTo(16 * factor, 1);
+    const size = (selector: string) => frame.locator(`#m-quests-screen ${selector}`).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const deadline = await size('.quest-event-ends');
+    expect(deadline * await menuScale(frame), viewport).toBeCloseTo(12 * factor, 1);
+    expect(deadline, `${viewport}: smaller than the quest name`).toBeLessThan(await size('.quest-name'));
   }
 });
 
@@ -129,8 +131,8 @@ for (const viewport of ['1280x800', '2560x1440']) {
           expect(f.outside, `${locale} ${id}: ${f.text}`).toBe(false);
           expect(f.spread, `${locale} ${id}: ${f.text} stays on its line`).toBeLessThanOrEqual(1);
           expect(f.under, `${locale} ${id}: progress stays on the line`).toBe(false);
-          // As on phones (#1377): a long name wraps to two lines, then shrinks to 12px, and only then ends in the ellipsis.
-          expect(f.lines, `${locale} ${id}: ${f.text}`).toBeLessThanOrEqual(2);
+          // A name stays on one line above 700px: a long one shrinks to 12px and only then ends in the ellipsis (#1377; only phones wrap it).
+          expect(f.lines, `${locale} ${id}: ${f.text}`).toBe(1);
           if (id === 'quests-normal-names') expect(f.clipped, `${locale}: ${f.text} is cut at ${f.font}px`).toBe(false);
           else if (f.clipped) expect(f.font, `${locale} ${id}: ${f.text} cut before it shrank`).toBe(12);
         }
