@@ -15,12 +15,13 @@
 // One step at a time (`--serial`, or no room for the parallel ports), the steps run shortest first as far as their needs allow,
 // visual last (`serialOrder`), so a short suite fails within minutes. A failed step stops the start of further steps either way.
 // Usage: node scripts/gate.mjs [--changed [--base REF]] [--jobs N] [--serial] [--plan]
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { selectSteps, STEPS, gateGroups, portPlan, serialOrder, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
+import { changedFiles } from './affected-specs-files.mjs';
 import { keepFolder } from './gate-keep.mjs';
 import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs';
 
@@ -33,15 +34,11 @@ const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0
 const scripts = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')).scripts;
 const script = name => { if (!scripts[name]) throw new Error(`package.json has no script "${name}"`); return scripts[name]; };
 
-function git(...a) { return execFileSync('git', a, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean); }
-
 /** Steps to run: all, or the ones the changed paths need. Any trouble reading git means all. */
 function chooseSteps() {
   if (!flag('--changed')) return { steps: [...STEPS], reason: 'full gate' };
   try {
-    const base = option('--base', 'origin/main');
-    const [mergeBase] = git('merge-base', 'HEAD', base);
-    const files = [...new Set([...git('diff', '--name-only', mergeBase), ...git('ls-files', '--others', '--exclude-standard')])];
+    const files = changedFiles(root, option('--base', 'origin/main'));
     return { ...selectSteps(files), files };
   } catch (error) {
     return { steps: [...STEPS], reason: `git failed (${String(error.message).split('\n')[0]}): full gate` };
