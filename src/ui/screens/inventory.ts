@@ -122,10 +122,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let shown = new Set<Rarity>();
   const legend = rarityFilter($('inv-rarity-help'), { shown: () => shown, level: () => filterLevel, change: (rarity, enabled) => {
     if (enabled) shown.add(rarity); else shown.delete(rarity);
-    dropPreview(); picked = null; selectedSet = null; render();
+    choices++; dropPreview(); picked = null; selectedSet = null; render();
   } });
   let selectedSet: string | null = null;
   let visit = 0;   // counts wardrobe visits: a purchase answer belongs to the visit that started it (#2576)
+  let choices = 0;   // counts the player's own selection changes; a render that drops a bought set is none (#2714)
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
   let trialSet: CosmeticSet | null = null;   // set not fully owned that the figure wears on trial: all its parts, colour and ball (#2610); never saved
 
@@ -377,7 +378,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     dropPreview(); picked = null; selectedSet = id;
     const set = ctx.sets?.list.find(set => set.id === id); if (!set) return;
     trialSet = set;
-    ctx.profileActions.preview(setLoadoutIds(set).parts);
+    dressTrial();
+  }
+  /** The figure wears the current trial, if there is one. A colour or ball has its own preview. */
+  function dressTrial(): void {
+    if (trialSet) ctx.profileActions.preview(setLoadoutIds(trialSet).parts);
+    else if (preview && !colorOfItem(preview)) ctx.profileActions.preview([preview]);
   }
   function show(options?: WardrobeOpenOptions): void {
     visit++;
@@ -395,6 +401,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   function selectTab(next: InventoryTab): void {
+    choices++;
     dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
@@ -424,6 +431,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
+    choices++;
     // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
     if (cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
       const id = b.dataset.wearSet;
@@ -445,7 +453,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       const t = tapFor(tile, swatch, preview);
       if (t.kind === 'random') { dropPreview(); ctx.profileActions.equipRandom(t.slot); }
-      else if (t.kind === 'locked' || t.kind === 'preview') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview([t.id]); }
+      else if (t.kind === 'locked' || t.kind === 'preview') { previewOrigin = tileFocus(b); preview = t.id; dressTrial(); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);
@@ -460,7 +468,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-foot').addEventListener('click', e => {
     const id = closestTarget(e, 'button')?.id;
     if (id === 'inv-buy') onFoot();
-    else if (id === 'inv-no') { dropPreview(); render(); focusTile(previewOrigin); }
+    else if (id === 'inv-no') { choices++; dropPreview(); render(); focusTile(previewOrigin); }
     else if (closestTarget(e, '.item-bar-strip button')) onPick(e);
   });
   function onFoot(): void {
@@ -474,7 +482,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       if (!own || setBuyStatus(p, { ...own, gold, xp }, set, seasons).kind !== 'buyable') return;
       const button = liveButton({ label: '', disabled: false }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false);
       if (button.disabled) return;
-      runPurchase(ctx.sets.buySet(set.id), { pending: () => render(), done: () => { render(); focusTile({ part: `set:${set.id}` }); } });
+      const buySet = ctx.sets.buySet;
+      purchase(() => buySet(set.id), () => { render(); focusTile({ part: `set:${set.id}` }); });
       return;
     }
     const act = footAction; if (!act) return;
@@ -484,21 +493,25 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     const id = preview; if (!id || act.action !== 'buy') return;
-    const visitAtStart = visit;
-    const finish = (): void => {
-      // The answer can come after the wardrobe closed and opened again: that visit has its own trial and focus.
-      if (visit !== visitAtStart) return;
-      preview = null;
-      // `buyItem` wears what was bought on the profile that bought it (or leaves it unworn); the screen only drops its trial.
-      ctx.profileActions.clearPreview();
-      render();
-      focusTile(previewOrigin);
-    };
-    runPurchase(a.buyItem(id), { pending: () => render(), done: finish });   // the button shows "Buying…" until the server answers
+    // `buyItem` wears what was bought on the profile that bought it (or leaves it unworn); the screen only drops its trial.
+    purchase(() => a.buyItem(id), () => { dropPreview(); render(); focusTile(previewOrigin); });
+  }
+  const selection = (): string | null => selectedSet ? `set:${selectedSet}` : preview;
+  /**
+   * One completion for item and set purchases (#2714): `finish` runs only while the selection that started the purchase is still the
+   * current one, in the same wardrobe visit. Otherwise the answer shows the new ownership and leaves the later selection and the
+   * focus alone; wearing the bought item redressed the figure, so it puts the later trial back on.
+   */
+  function purchase(buy: () => boolean | Promise<boolean>, finish: () => void): void {
+    const started = { visit, choices, selection: selection() };
+    runPurchase(buy(), { pending: () => render(), done: () => {   // the button shows "Buying…" until the server answers
+      if (visit === started.visit && (choices === started.choices || selection() === started.selection)) { finish(); return; }
+      dressTrial(); render();
+    } });
   }
   function close(): void {
     legend.close();
-    dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
+    choices++; dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
   // The drawer owns gestures that start in it. Close only after an outside tap
