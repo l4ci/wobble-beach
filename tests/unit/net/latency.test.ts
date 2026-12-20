@@ -16,6 +16,10 @@ describe('prediction at high and rising RTT (#1880)', () => {
     expect(result.drained).toBe(true);
   });
 
+  it('fails as soon as the peers desync', () => {
+    expect(() => measureLatency(LATENCY_PROFILES[0], 600, false, [1, 2])).toThrow(/desync at \d+/);
+  });
+
   for (const profile of LATENCY_PROFILES) {
     it(`measures ${profile.name} for one minute`, () => {
       const result = measureLatency(profile);

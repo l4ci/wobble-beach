@@ -58,13 +58,15 @@ const percentile = (values: readonly number[], p: number) => {
 export interface ExperiencePeerOptions {
   side: Side; delay: number; turbo: boolean; rules: RuleInputs; seed: number; channel: Channel; now: () => number;
   input?: (tick: number) => InputFrame;
+  /** Default: nothing, the caller reads `lockstep.state`. */
+  onDesync?: (tick: number) => void;
 }
 
 export type ExperiencePeer = ReturnType<typeof createExperiencePeer>;
 export interface ExperienceRun { result: ReturnType<ExperiencePeer['result']>; through: number; confirmed: number; state: string; sums: [number, number][] }
 
 /** The host calls `tick()` for every due simulation tick and `draw(at)` once per frame, as `startLoop` does. */
-export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side) }: ExperiencePeerOptions) {
+export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side), onDesync = () => {} }: ExperiencePeerOptions) {
   const cfg = configFromRules({ ...rules, mode: 'online', setsMode: 5, turbo }), rng = seededRng(seed);
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
   restartMatch(match, cfg, rng);
@@ -87,7 +89,7 @@ export function createExperiencePeer({ side, delay, turbo, rules, seed, channel,
       lastInput = frame;
       return frame;
     },
-    onDesync() {},   // `lockstep.state` tells; callers check it
+    onDesync,
     onEvents(_events, tick) {
       // Confirmation may pass the drawn tick before the next draw.
       if (tick + 1 === shown?.through) shown.confirmed = positions(match);

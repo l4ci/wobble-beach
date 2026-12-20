@@ -1,14 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
+import { manualOff } from '../../scripts/affected-specs-lib.mjs';
 import { playwrightPorts } from '../support/playwright-ports';
 
 const { port: PORT, workers } = playwrightPorts('engines');
 
-const manual = [...(process.env.WB_STALLS ? [] : [/online-stalls\.spec/]), ...(process.env.WB_EXPERIENCE ? [] : [/online-experience\.spec/])];
+const manual = manualOff(process.env).map(m => `**/${m.path}`);
 
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1.
+  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1. The list is MANUAL_SPECS.
   testIgnore: manual,
   fullyParallel: true,
   workers,
