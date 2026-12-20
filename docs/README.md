@@ -22,6 +22,7 @@
 - [Translation glossary](i18n-glossary.md)
 - [Licences](licences.md)
 - [Online latency](online-latency.md)
+- [Frame pacing](frame-pacing.md)
 - [Stats sync and claim gold](stats-sync.md)
 
 ## References
