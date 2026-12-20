@@ -13,10 +13,11 @@ export const caseDecls = [
 export const decl = caseDeclaration(caseDecls);
 
 const all = caseDecls.map(c => c.id);
-const NOTICE = `${C}open-match-notice.ts`;
-/** The match-in-progress notice (#2407): the notice module and its buttons, on the home and the play screen. */
+const NOTICE = `${C}open-match-notice.ts`, CONFIRM = `${C}give-up-confirm.ts`;
+/** The match-in-progress notice (#2407): the notice module and its buttons, on the home and the play screen. The confirmation is shared with the pause (#2734). */
 export const obligations: readonly Obligation[] = [
-  ...['ui-module', 'control:button.btn', 'control:button.btn@2', 'control:button.btn@3', 'control:button.btn@4'].map(id => at(NOTICE, id, 'match in progress notice', ['open', 'confirm', 'expired'], all)),
+  ...['ui-module', 'control:button.btn', 'control:button.btn@2'].map(id => at(NOTICE, id, 'match in progress notice', ['open', 'confirm', 'expired'], all)),
+  ...['ui-module', 'control:button.btn', 'control:button.btn@2'].map(id => at(CONFIRM, id, 'give-up confirmation', ['confirm'], [...all.filter(c => c.endsWith('-open')), 'pause-give-up'])),
   at('src/ui/contracts/open-match.ts', 'state:OpenMatchView.state.open', 'match in progress notice', ['open'], all.filter(id => id.endsWith('-open'))),
   at('src/ui/contracts/open-match.ts', 'state:OpenMatchView.state.expired', 'match in progress notice', ['expired'], all.filter(id => id.endsWith('-expired'))),
 ];

@@ -89,6 +89,13 @@ it('preserves restored tile focus after native Enter stays on the same screen', 
   expect(document.activeElement).toBe(t.tile);
 });
 
+it('keeps the focus a pad Back placed when the screen stays, as the pause does when it closes a question (#2734)', () => {
+  const t = setup(() => t.tile.focus());
+  t.keyboard.menuAction('back');
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.tile);
+});
+
 it('still focuses the primary for direct keyboard refocus', () => {
   vi.useFakeTimers();
   const t = setup();

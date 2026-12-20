@@ -34,6 +34,8 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await frame.locator('#p-stats').click();
   await event(page, 'stats.show');
   await frame.locator('#p-main').click();
+  await expect(page.locator('#events li', { hasText: 'match.giveUp' })).toHaveCount(0);   // a bot match asks once (#2734)
+  await frame.locator('#p-sure [data-om-yes]').click();
   await event(page, 'match.giveUp');   // a local match is given up, not left (#2410)
   await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
   await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);

@@ -188,6 +188,7 @@ panel-outside-tap composition
 panel-short composition
 panel-transition composition
 pause-actions composition
+pause-give-up composition
 pause-online composition
 pause-overview composition
 pause-who composition

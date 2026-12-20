@@ -111,7 +111,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     menuEl.classList.add('kb');
     if (action === 'back' || action === 'pause') {
       if (dismissStack.back()) return;   // an open tip, popup or dialog takes Back (and Start) first (#2221)
-      if (action === 'back' || v.id === 'm-pause') { back(); kbRefocus(); }
+      if (action === 'back' || v.id === 'm-pause') { back(); kbRefocus(v.id); }   // a Back that stays on the screen placed the focus itself (#2734)
       return;
     }
     if (action === 'confirm') {
