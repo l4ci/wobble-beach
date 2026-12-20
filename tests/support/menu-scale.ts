@@ -20,3 +20,12 @@ export function expectPx(actual: number | undefined, local: number, k: number, m
   if (k === 1) expect(actual, message).toBe(local);
   else expect(Math.abs((actual ?? Number.NaN) - local * k), `${message ?? 'size'}: ${actual} vs ${local} x ${k}`).toBeLessThanOrEqual(tolerance);
 }
+
+/**
+ * The factor of the home's logo block and bottom rows (`--home-k`, app/menu-scene-layout.ts): the menu factor, lowered where the wobble would
+ * shrink. Without the property (factor 1, or a page that never settled a home layout) it is the menu factor.
+ */
+export async function homeFactor(scope: { locator(selector: string): Locator }): Promise<number> {
+  const home = await scope.locator('#menu').evaluate(menu => Number.parseFloat(menu.style.getPropertyValue('--home-k')));
+  return Number.isFinite(home) && home > 0 ? home : menuScale(scope);
+}

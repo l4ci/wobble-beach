@@ -3,13 +3,13 @@ import { screenMeta, type ScreenId } from '../config/screens';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
 /** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the quick-play rows give way before it shrinks more (#2584). */
-const WOBBLE_FLOOR = 0.9;
+export const WOBBLE_FLOOR = 0.9;
 /**
  * The factor for the home logo block and bottom rows: the menu factor `k`, lowered until the free stage between them keeps the wobble at
  * `WOBBLE_FLOOR` of its size at factor 1. `brandBottom` and `quickBelow` (distance from the window's bottom edge to the quick row) are
  * measured at factor 1; both grow in proportion to the factor.
  */
-function homeScale(k: number, m: { width: number; height: number }, brandBottom: number, quickBelow: number): number {
+export function homeScale(k: number, m: { width: number; height: number }, brandBottom: number, quickBelow: number): number {
   const wobble = (f: number): number => {
     const top = brandBottom * f + 4, bottom = m.height - quickBelow * f - 8;
     return homeTarget(HOME_BLOB_X, { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } }).zoom;

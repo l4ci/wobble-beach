@@ -186,9 +186,10 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory), clear: true });
   const consoleErrors = collectConsoleErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // The lower height keeps the menu factor of the full one (cap 1.8 from 2.33 times the 960x600 base): the factor follows the window height since
-  // #2584, so any other height changes every size in window pixels and says nothing about the free area. 1920x1080 has no lower height at its factor.
-  for (const [width, height, lower] of [[3840, 2160, 1400], [2560, 1440, 1400], [1920, 1080, 0]]) {
+  // The other height keeps the menu factor of the full one (cap 1.8 from 2.33 times the 960x600 base): the factor follows the window height since
+  // #2584, so a height with another factor changes every size (columns too: measured 5 columns at 2560x1440, 7 at 2560x900) and says nothing about the free
+  // area. At 3840 and 2560 wide the cap holds from 1400 high up: 1400 against 2160 (a third lower) and 2160 against 1440 (a half taller). 1920x1080 has no other height at its factor.
+  for (const [width, height, lower] of [[3840, 2160, 1400], [2560, 1440, 2160], [1920, 1080, 0]]) {
     await page.setViewportSize({ width, height });
     await openMenu(page, consoleErrors);
     await page.click('#m-inv1');

@@ -3,7 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { openPlay } from './menu-entry';
-import { menuFactor, expectPx } from './menu-scale';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await seedPage(page, { preset });
@@ -42,11 +41,13 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
     await expect(gear).toBeFocused();
   }
   await page.click('#m-playbig'); await finishAnimations(page);
-  // The play screen's Back X holds the corner (#2309): the gear steps left by the X (32 px) and the toolbar gap (8 px).
-  // The step is the X (32) plus the gap (8) in the menu's lengths: times the menu factor. Measured at 1280x800: 48.8 for 48 (0.8 px).
+  // The play screen's Back X holds the corner (#2309) and the gear sits left of it, 8 px (the toolbar gap) from its edge. The X is a zoomed
+  // menu control, the gear is not, so the step is no fixed multiple of the factor (#2584): the invariant is the 8 px gap in window pixels.
   const onPlay = await gearBounds(page);
   expect({ ...onPlay, x: home.x }).toEqual(home);
-  expectPx(home.x - onPlay.x, 40, await menuFactor(page), 'gear step left on the Play screen', 1);
+  expect(onPlay.x, 'gear steps left').toBeLessThan(home.x);
+  const back = (await page.locator('#m-sub-back').boundingBox())!;
+  expect(back.x - (onPlay.x + onPlay.width), 'gap between the gear and the Back X').toBeCloseTo(8, 0);
   await page.click('[data-mode="bot"]'); await finishAnimations(page);
   const setup = await gearBounds(page);
   expect(setup).toEqual(home);

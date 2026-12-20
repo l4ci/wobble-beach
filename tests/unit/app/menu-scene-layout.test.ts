@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMenuSceneLayout } from '../../../src/app/menu-scene-layout';
+import { createMenuSceneLayout, homeScale, WOBBLE_FLOOR } from '../../../src/app/menu-scene-layout';
+import { homeTarget, HOME_BLOB_X } from '../../../src/game/camera';
+import { uiScale } from '../../../src/config/ui-scale';
 
 /** Records observers so a test can fire a resize by hand. */
 class FakeResizeObserver {
@@ -184,5 +186,25 @@ describe('layout observer (#2584)', () => {
     fire();
     vi.runAllTimers();
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('home factor and the wobble floor (#2584)', () => {
+  // Brand bottom and the room under the quick row at factor 1, in window pixels: what the game measures on the home of a 1280x800 window.
+  const brandBottom = 150, quickBelow = 170;
+  const wobble = (f: number, w: number, h: number) => {
+    const top = brandBottom * f + 4, bottom = h - quickBelow * f - 8;
+    return homeTarget(HOME_BLOB_X, { width: w, height: h, stage: { left: 0, top: Math.min(top, bottom - 80), right: w, bottom } }).zoom;
+  };
+  it.each([[1280, 800], [1920, 1080], [2560, 1440], [3840, 2160]])('at %ix%i the wobble keeps %s of its factor 1 size', (w, h) => {
+    const k = uiScale(w, h), f = homeScale(k, { width: w, height: h }, brandBottom, quickBelow);
+    expect(f).toBeGreaterThanOrEqual(1);
+    expect(f).toBeLessThanOrEqual(k);
+    expect(wobble(f, w, h)).toBeGreaterThanOrEqual(WOBBLE_FLOOR * wobble(1, w, h) - 1e-9);
+    // Not lower than needed: a bigger factor would break the floor, unless the full factor already holds.
+    if (f < k) expect(wobble(Math.min(k, f + 0.01), w, h)).toBeLessThan(WOBBLE_FLOOR * wobble(1, w, h) + 1e-3);
+  });
+  it('keeps the menu factor when the wobble does not shrink below the floor', () => {
+    expect(homeScale(1.2, { width: 1280, height: 800 }, 10, 10)).toBe(1.2);
   });
 });

@@ -29,8 +29,8 @@ for (const viewport of ['1280x800', '844x390', '320x568']) {
       const title = document.querySelector<HTMLElement>('.ptitle')!, h1 = document.getElementById('m-title')!;
       const panel = card.getBoundingClientRect(), ribbon = title.getBoundingClientRect();
       return {
-        overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: `${Math.round(parseFloat(css.borderTopWidth) * (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1))}px`,   // borders snap to whole window pixels (#2584)
-        radius: css.borderTopLeftRadius,
+        overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: `${Math.round(parseFloat(css.borderTopWidth) * (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1))}px`,   // the layout snapped the 4px border times the factor down to whole window pixels; the computed value is that over the zoom (#2584)
+        k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1, radius: css.borderTopLeftRadius,
         overlay: dim.backgroundColor, blur: [dim.backdropFilter, css.backdropFilter, dim.filter], ribbonAbove: ribbon.top < panel.top, ribbonInside: ribbon.left >= panel.left && ribbon.right <= panel.right,
         panelTop: panel.top, panelBottom: panel.bottom, viewport: innerHeight,
         titleColor: getComputedStyle(h1).color, ribbonFill: getComputedStyle(h1).backgroundColor, bodyColor: getComputedStyle(document.querySelector('#m-credits p:not(.big)')!).color,
@@ -38,7 +38,7 @@ for (const viewport of ['1280x800', '844x390', '320x568']) {
     });
     expect(facts.overflowY, '#cardwrap is the frame, not the scroller').toBe('visible');
     expect(facts.backgroundImage).toContain('rgb(244, 226, 184)');
-    expect(facts.edge).toBe('4px');
+    expect(facts.edge, 'the 4px border floors to whole window pixels at the factor').toBe(`${Math.floor(4 * facts.k)}px`);
     expect(facts.radius).toBe('22px');
     expect(facts.overlay).toBe('rgba(18, 24, 52, 0.55)');
     for (const f of facts.blur) expect(f === 'none' || f === '' || f === undefined).toBe(true);
@@ -331,7 +331,7 @@ test.describe('home bottom bar touch geometry', () => {
           labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),
         }));
         const css = getComputedStyle(nav);
-        return { k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1, viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom) * (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1), buttons,
+        return { k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1, homeK: Number.parseFloat(document.getElementById('menu')!.style.getPropertyValue('--home-k')) || 0, viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom) * (Number.parseFloat(document.getElementById('menu')!.style.getPropertyValue('--home-k')) || Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1), buttons,
           sideHeight: Math.max(...buttons.filter(b => b.id !== 'm-playbig').map(b => b.height)) };
       });
       console.log('HOME #1611', name, JSON.stringify(facts));
@@ -339,9 +339,10 @@ test.describe('home bottom bar touch geometry', () => {
       await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       expect(facts.viewport).toEqual([width, height]);
       // A device inset is window pixels: the zoomed menu does not enlarge it (#2584); above factor 1 the computed padding x factor carries float noise.
-      if (facts.k === 1) expect(facts.bottomInset).toBe(inset); else expect(facts.bottomInset).toBeCloseTo(inset, 3);
+      if ((facts.homeK || facts.k) === 1) expect(facts.bottomInset).toBe(inset); else expect(facts.bottomInset).toBeCloseTo(inset, 3);
       // Measured at 1280x800 (k 1.2) and 867x669: bar, side and Play heights and the bottom distance are within 0.0125 px of the factor times the menu value.
-      expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.k, 'bar distance from the bottom');
+      // The bottom bar belongs to the home block: it follows --home-k, the menu factor lowered to keep the wobble large (#2584).
+      expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.homeK || facts.k, 'bar distance from the bottom');
       expect(facts.buttons).toHaveLength(4);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
@@ -361,10 +362,10 @@ test.describe('home bottom bar touch geometry', () => {
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
       // The bar sizes are the menu's own lengths times the factor (#2584).
-      expectPx(facts.bar.height - inset, barHeight - inset, facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
-      expectPx(facts.sideHeight, sideHeight, facts.k, 'side button height');
-      expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.height, goHeight, facts.k, 'Play button height');
-      if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * facts.k + inset);
+      expectPx(facts.bar.height - inset, barHeight - inset, facts.homeK || facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
+      expectPx(facts.sideHeight, sideHeight, facts.homeK || facts.k, 'side button height');
+      expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.height, goHeight, facts.homeK || facts.k, 'Play button height');
+      if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * (facts.homeK || facts.k) + inset);
     });
   }
 

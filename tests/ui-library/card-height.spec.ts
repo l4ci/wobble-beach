@@ -40,7 +40,8 @@ for (const viewport of ['1920x1080', '2560x1440']) for (const [id, body, entry] 
     const k = await menuScale(frame);
     for (let i = 0; i < Math.ceil(overflow * k / 400) + 1; i++) await page.mouse.wheel(0, 400);
     // Above factor 1 the zoomed end of the range is fractional: measured 339.86 of 340 and 269.44 of 270 (0.56 px) at 1920x1080 and 2560x1440.
-    await expect.poll(() => cv.evaluate((el, o) => Math.abs(el.scrollTop - o), overflow)).toBeLessThanOrEqual(1);
+    if (k === 1) await expect.poll(() => cv.evaluate(el => el.scrollTop)).toBe(overflow);
+    else await expect.poll(() => cv.evaluate((el, o) => Math.abs(el.scrollTop - o), overflow)).toBeLessThanOrEqual(1);
     await expect(last).toBeInViewport();
     expect(await fixedParts(frame, body), 'ribbon, close X, head row and footer stay in place').toEqual(before);
   });

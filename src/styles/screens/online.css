@@ -76,7 +76,7 @@
   body:has(#menu.hidden):has(#online-quick-bar[data-dock="below"]:not([hidden])){--oq-end:calc(var(--oq-score-bottom) + var(--ctl-h) + 22px)}
   body:has(#menu.hidden):has(#online-quick-bar[data-dock="corner"]:not([hidden])){--oq-end:initial}
   /* Toasts stack downwards from there (toast.css, app-controls.css), and a panel's title ribbon (18px above the panel's edge) starts there. */
-  body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc(var(--oq-end,0px) + 18px)}
+  body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc((var(--oq-end,0px) + 18px) / var(--ui-scale,1))}
   body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + var(--safe-area-top)),calc(var(--oq-end,0px) + 18px))}
   body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,var(--safe-area-top));left:max(12px,var(--safe-area-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,var(--safe-area-left)))}
   body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - var(--safe-area-left) - var(--safe-area-right))}

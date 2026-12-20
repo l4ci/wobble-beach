@@ -223,7 +223,7 @@ test('header flow: visible content follows the complete title at every height @d
           if (!screen.mode) {
             expect(geometry.width - geometry.backRight, `${at} X in the corner`).toBeLessThanOrEqual(24 * geometry.k);
             expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
-          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24 * geometry.k);
+          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);   // the gear is outside #menu and keeps its 12 px corner offset at every factor
           if (!screen.mode) {
             expect(geometry.event!.actualFirstChild).toBe(true);
             expect(geometry.event!.inScrollSurface).toBe(true);

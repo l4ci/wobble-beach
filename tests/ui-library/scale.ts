@@ -1,1 +1,1 @@
-export { menuScale, expectPx } from '../support/menu-scale';
+export { menuScale, homeFactor, expectPx } from '../support/menu-scale';

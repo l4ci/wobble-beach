@@ -74,6 +74,14 @@ async function mount(): Promise<void> {
     render(); window.addEventListener('resize', render);
   }
   await selected.mount({ locale, card, emit });
+  // The home logo block and bottom rows use the game's inner factor (`--home-k`, #2584): the same layout code settles it here, now and on every resize.
+  const sceneCanvas = document.getElementById('c');
+  if (selected.presentation !== 'atom' && !whiteSheet && sceneCanvas instanceof HTMLCanvasElement) {
+    const [{ createMenuSceneLayout }, { menuZoom }] = await Promise.all([import('../../src/app/menu-scene-layout'), import('../../src/ui/zoom')]);
+    const menu = document.getElementById('menu')!;
+    const layout = createMenuSceneLayout(() => sceneCanvas, () => {}, () => menuZoom(menu));
+    layout.settle(); window.addEventListener('resize', () => layout.settle());
+  }
   // The tournament board is a sibling of #menu, just as in app/menu.ts.
   const tour = document.getElementById('tour');
   if (tour) installScrollFade(tour);

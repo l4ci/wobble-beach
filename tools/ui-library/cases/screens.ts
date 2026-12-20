@@ -150,9 +150,9 @@ const homeCases: LibraryCase[] = [
       // #2588: without the account service there is no leaderboard to open, so the rail ends with Replays.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
-  // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` as the game.
+  // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` and `--home-k` as the game.
   {
-    ...home('home-large', 'Home · large windows', 'The home with the logo, its tagline and the version line on windows of 1280x800, 1920x1080, 2560x1440 and 3840x2160. The menu grows with the window by the factor of src/config/ui-scale.ts, capped at 2.2; the logo block keeps its proportions.',
+    ...home('home-large', 'Home · large windows', 'The home with the logo, its tagline and the version line on windows of 1280x800, 1920x1080, 2560x1440 and 3840x2160. The menu grows with the window by the factor of src/config/ui-scale.ts, capped at 1.8; the logo block and the bottom rows follow the inner factor of the game, lowered until the wobble keeps 90 % of its size.',
       { profile: true }, LARGE_HOME_SIZES.map(([state]) => ({ state, selector: '#m-brand .menu-brand > #m-version.menu-version:not(:empty) + .logo[role="img"]' })), false, true),
     viewports: Object.fromEntries(LARGE_HOME_SIZES.map(([state, width, height]) => [state, { width, height }])),
   },

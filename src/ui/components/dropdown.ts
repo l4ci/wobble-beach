@@ -103,7 +103,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, safe = readSafeAreaInsets(), z = menuZoom(list);
     anchor.top = r.top; anchor.left = r.left;
     const below = vh - safe.bottom - r.bottom - MARGIN, above = r.top - safe.top - MARGIN;
-    const up = below < Math.min(list.scrollHeight, 220) && above > below;
+    const up = below < Math.min(list.scrollHeight, 220) * z && above > below;   // the list's own lengths against window pixels (#2584)
     const room = Math.max(96, up ? above : below);
     const width = Math.min(Math.max(r.width, 160), vw - safe.left - safe.right - 2 * MARGIN);
     const left = Math.max(safe.left + MARGIN, Math.min(r.left, vw - safe.right - MARGIN - width));
