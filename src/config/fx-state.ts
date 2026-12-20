@@ -1,3 +1,4 @@
+import type { ArenaActor } from './arena-actors';
 import type { Gimmick, GimmickType, ShellDecoration } from './gimmick-state';
 
 export interface Particle {
@@ -19,6 +20,8 @@ export interface FxState {
   flagFlapT: [number, number];
   sunFlash: number;
   gimmicks: Gimmick[];
+  /** Background actors of the arena that take a turn now. Their turns come from the same scenery plan as the gimmicks. */
+  actors: ArenaActor[];
   /** Still foreground decoration from its own scenery-derived fx stream. */
   shells?: { seed: number; items: ShellDecoration[] };
   /** Cursor into the seeded scenery plan: when the next gimmick enters. */

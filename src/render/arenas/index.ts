@@ -16,12 +16,16 @@ export interface ArenaScene {
 }
 type Stage = ReturnType<typeof makeStage>;
 const active = new WeakMap<FxState, Stage>();
+/** The match whose message bottle was opened. Only the match counts, so a new stage for the same match (resize, setting) keeps it. */
+const openedBottle = new WeakMap<FxState, number | string>();
 export const activeArena = (owner: FxState) => active.get(owner);
 export const forgetArena = (owner: FxState) => active.delete(owner);
 
-function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv, signature: string, width: number) {
+function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: BackgroundEnv, signature: string, width: number) {
+  const { id, owner, identity } = scene;
+  const bottle = { spent: () => openedBottle.get(owner) === identity, spend: () => openedBottle.set(owner, identity) };
   const scale = (env.view.x1 - env.view.x0) / 1000;
-  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale);
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle);
   const visitors = visitorPainter(ctx);
   // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
   let left = 0;
@@ -56,8 +60,16 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
       ctx.scale(scale, 1);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      art.extend(view.y0, view.y1);
-      art.paintFrame(frame / 60, reduced);
+      art.paintBack(frame / 60, reduced, view.y0);
+      ctx.restore();
+      // The sky and sea gimmicks are painted behind the beach and the foreground.
+      this.layer(env, false);
+      ctx.save();
+      ctx.translate(left, 0);
+      ctx.scale(scale, 1);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      art.paintFront(view.y0, view.y1, env.actors);
       if (env.sunFlash > 0 && art.sun) {
         ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;
         ctx.beginPath();
@@ -70,7 +82,6 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
         for (const s of shells) art.groundCast(s.x, s.y + 2, 7 * s.size, 5 * s.size);
         drawShells(ctx, shells);
       }
-      this.layer(env, false);
       const shadow = fx.shadows ? art.shadow : null;
       drawCourtBounds(ctx, view, shadow, frame, flagFlapT);
       return shadow;
@@ -86,7 +97,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks].join('/');
   let stage = active.get(owner);
   if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
-    stage = makeStage(ctx, id, env, signature, width);
+    stage = makeStage(ctx, scene, env, signature, width);
     active.set(owner, stage);
   }
   const shadow = stage.draw(env, reduced);

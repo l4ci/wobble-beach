@@ -4,7 +4,7 @@ import { openVerifiedFrame } from './verified-frame';
 import { ARENAS } from '../../src/config/arenas';
 import { DAYTIMES } from '../../src/config/sky';
 import { GIMMICKS } from '../../src/fx/gimmicks/table';
-import { VISITORS } from '../../tools/ui-library/cases/canvas.decl';
+import { ACTOR_STATES, VISITORS } from '../../tools/ui-library/cases/canvas.decl';
 
 test('arena catalog draws every setting in every light', async ({ page }) => {
   await openVerifiedFrame(page, 'canvas-arenas', 'beach-dawn', 'noon');
@@ -12,6 +12,60 @@ test('arena catalog draws every setting in every light', async ({ page }) => {
   await expect(sheets).toHaveCount(ARENAS.length * DAYTIMES.length);
   const images = await sheets.evaluateAll((nodes) => new Set(nodes.map((el) => (el as HTMLCanvasElement).toDataURL())).size);
   expect(images).toBe(ARENAS.length * DAYTIMES.length);
+});
+
+test('actor catalog paints each actor into its arena', async ({ page }) => {
+  await openVerifiedFrame(page, 'canvas-arena-actors', ACTOR_STATES[0]!, 'noon');
+  const sheets = page.locator('canvas[data-arena-actor][data-drawn]');
+  await expect(sheets).toHaveCount(ACTOR_STATES.length);
+  expect(ACTOR_STATES.length).toBeGreaterThanOrEqual(9);
+  const images = await sheets.evaluateAll((nodes) => new Set(nodes.map((el) => (el as HTMLCanvasElement).toDataURL())).size);
+  expect(images).toBe(ACTOR_STATES.length);
+});
+
+test('edge catalog fades the scene into the page without a line at the art edge', async ({ page }) => {
+  await openVerifiedFrame(page, 'canvas-arena-edges', ARENAS[0]!, 'noon');
+  const sheets = page.locator('canvas[data-arena-edge][data-drawn]:not([data-arena-edge="beach-wide"])');
+  await expect(page.locator('canvas[data-arena-edge][data-drawn]')).toHaveCount(ARENAS.length + 1);
+  await expect(sheets).toHaveCount(ARENAS.length);
+  const faults = await sheets.evaluateAll((nodes) => nodes.flatMap((node) => {
+    const canvas = node as HTMLCanvasElement, c = canvas.getContext('2d')!;
+    const pixel = (x: number, y: number) => c.getImageData(x, y, 1, 1).data;
+    // At scale 0.3 on a 400 px tall canvas the art spans rows 110 to 290.
+    const top = 110, bottom = 290, out: string[] = [];
+    for (const x of [20, 60, 90, 130, 160]) {
+      if (pixel(x, 0)[3] !== 0 || pixel(x, 399)[3] !== 0) out.push(`${canvas.dataset.arenaEdge}: edge of the canvas is not clear at ${x}`);
+      for (const row of [top, bottom]) {
+        const above = pixel(x, row - 3), below = pixel(x, row + 3);
+        const step = Math.max(...[0, 1, 2, 3].map((i) => Math.abs(above[i]! - below[i]!)));
+        if (row === top && step > 40) out.push(`${canvas.dataset.arenaEdge}: top step ${step} at ${x}`);
+        if (row === bottom && step > 40) out.push(`${canvas.dataset.arenaEdge}: bottom step ${step} at ${x}`);
+      }
+    }
+    return out;
+  }));
+  expect(faults).toEqual([]);
+});
+
+test('edge catalog fades wide art smoothly at the bottom and the top', async ({ page }) => {
+  await openVerifiedFrame(page, 'canvas-arena-edges', 'beach-wide', 'noon');
+  const worst = await page.locator('canvas[data-arena-edge="beach-wide"][data-drawn]').evaluate((node) => {
+    const canvas = node as HTMLCanvasElement, c = canvas.getContext('2d')!;
+    const alphaAt = (x: number, y: number) => c.getImageData(x, y, 1, 1).data[3]!;
+    // Scale 0.65, canvas 1300 x 780: the art lies between the rows given by the view: y0 = (600 - 780 / 0.65) / 2.
+    const y0 = (600 - 780 / 0.65) / 2, artTop = Math.round(-y0 * 0.65), artBottom = Math.round((600 - y0) * 0.65);
+    let step = 0, last = 255, rise = 0;
+    for (const x of [200, 650, 1100]) {
+      last = 255;
+      for (let y = artBottom + 2; y < canvas.height; y++) { const a = alphaAt(x, y); step = Math.max(step, Math.abs(a - last)); rise = Math.max(rise, a - last); last = a; }
+      last = 0;
+      for (let y = 0; y < artTop - 2; y++) { const a = alphaAt(x, y); step = Math.max(step, Math.abs(a - last)); rise = Math.max(rise, last - a); last = a; }
+    }
+    return { step, rise, bottomEdge: alphaAt(650, canvas.height - 1), topEdge: alphaAt(650, 0) };
+  });
+  expect(worst.bottomEdge).toBe(0);
+  expect(worst.topEdge).toBe(0);
+  expect(worst.step, 'no step in the fade (clouds in the sky may add a few)').toBeLessThan(30);
 });
 
 test('visitor catalog covers the full production spawn table', async ({ page }) => {

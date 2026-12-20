@@ -1,6 +1,6 @@
 import { artworkGroup } from './registry';
 import { ARENAS } from '../../../src/config/arenas';
-import { decl, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, decl, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -211,7 +211,55 @@ const canvasArenas: LibraryCase = {
     for(const id of ARENAS)for(const daytime of DAYTIME_IDS){
       const {canvas,paint}=figure(grid,'arena',`${id}-${daytime}`,320,192);
       paint.setTransform(.32,0,0,.32,32,0);
-      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],sandTex:canvas,rng:seededRng(490),daytime});
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime});
+      drawn(canvas);
+    }
+    forgetArena(owner);
+  },
+};
+
+const canvasArenaEdges: LibraryCase = {
+  ...decl('canvas-arena-edges'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena top and bottom edges', group: artworkGroup,
+  description: 'Each arena on a tall screen, on the dark page behind the canvas. The sky above and the ground below extend past the art and fade into the page, with no straight line where the art ends.',
+  sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers on a portrait view, drawn over the page colour.',
+  expectations: [...ARENAS,'beach-wide'].map(state=>({state,selector:`canvas[data-arena-edge="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
+    const grid=sheet('Arena edges'),owner=createFxState();
+    for(const id of ARENAS){
+      const {canvas,paint}=figure(grid,'arenaEdge',id,180,400);
+      canvas.style.background='#0b1a2a';
+      const s=.3,vh=400/s,y0=(600-vh)/2;
+      paint.setTransform(s,0,0,s,0,-y0*s);
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{s,ox:0,oy:-y0*s,x0:0,x1:180/s,y0,y1:y0+vh,dpr:1},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+      drawn(canvas);
+    }
+    // Art on a canvas over 1250 px wide is built at 1500 and painted through a scale: its edges must fade the same way.
+    const {canvas,paint}=figure(grid,'arenaEdge','beach-wide',1300,780);
+    canvas.style.background='#0b1a2a';canvas.style.width='650px';canvas.style.height='390px';
+    const s=.65,vh=780/s,y0=(600-vh)/2;
+    paint.setTransform(s,0,0,s,325,-y0*s);
+    drawArena(paint,{id:'beach',owner,identity:1,reduced:false},{view:{s,ox:325,oy:-y0*s,x0:-500,x1:1500,y0,y1:y0+vh,dpr:1},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+    drawn(canvas);
+    forgetArena(owner);
+  },
+};
+
+const canvasArenaActors: LibraryCase = {
+  ...decl('canvas-arena-actors'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena actors', group: artworkGroup,
+  description: 'The train, rover, stadium wave, toucan, monkey, cable car, skier, hay bale chase and paper lanterns, each shown midway through its turn. In the game an actor takes a turn when the scenery plan gives it one and is absent in between.',
+  sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }, { file: 'src/fx/arena-actors.ts', symbol: 'actorTurn' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers with the actor placed at the middle of its turn.',
+  expectations: ACTOR_STATES.map(state=>({state,selector:`canvas[data-arena-actor="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng},{ARENA_ACTORS,ACTOR_TICKS_PER_SECOND}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng'),import('../../../src/config/arena-actors')]);
+    const grid=sheet('Arena actors'),owner=createFxState();
+    for(const id of ARENAS)for(const actor of ARENA_ACTORS[id]??[]){
+      const {canvas,paint}=figure(grid,'arenaActor',`${id}-${actor.id}`,320,192);
+      paint.setTransform(.32,0,0,.32,32,0);
+      const t=Math.round(actor.seconds*ACTOR_TICKS_PER_SECOND*(actor.id==='lanterns'?.3:actor.id==='monkey'?.5:.5));
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[{id:actor.id,t}],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
       drawn(canvas);
     }
     forgetArena(owner);
@@ -252,7 +300,7 @@ const canvasDaytimes: LibraryCase = {
     for (const daytime of DAYTIME_IDS) {
       const { canvas, paint } = figure(grid, 'daytime', daytime, W * scale, H * scale);
       paint.setTransform(scale, 0, 0, scale, 0, 0);
-      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], sandTex, rng: seededRng(490), daytime });
+      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], actors: [], sandTex, rng: seededRng(490), daytime });
       drawn(canvas);
     }
   },
@@ -360,7 +408,7 @@ const canvasSeasons: LibraryCase = {
       const { canvas, paint } = figure(grid, 'season', season, W * scale, H * scale);
       canvas.dataset.gimmick = gimmick.type;
       paint.setTransform(scale, 0, 0, scale, 0, 0);
-      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: state.gimmicks, sandTex, rng: seededRng(490), daytime });
+      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: state.gimmicks, actors: [], sandTex, rng: seededRng(490), daytime });
       sand.drawSandGimmicks(paint, state.gimmicks, { frame: 240 });   // sand-layer decor is drawn by drawFrame, after the backdrop
       drawn(canvas);
     }
@@ -797,7 +845,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasVisitors, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

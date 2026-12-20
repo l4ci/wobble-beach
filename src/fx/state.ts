@@ -2,7 +2,7 @@ import type { FxState } from '../config/fx-state';
 export type { Particle, ConfettiPiece, Puff, Ripple, FxState } from '../config/fx-state';
 
 export function createFxState(): FxState {
-  return { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], scenery: { seed: 1, tick: 0, hold: false, next: null, draws: null } };
+  return { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], actors: [], scenery: { seed: 1, tick: 0, hold: false, next: null, draws: null } };
 }
 
 /** In-place `arr = arr.filter(pred)`. */
