@@ -123,7 +123,7 @@ Judge the `unexplained` lines first. The report computes level gold in the clien
 
 ### Integration tests
 
-One command for the PostgreSQL integration tests: `pnpm check:int` starts a disposable `postgres:16-alpine` container on a free loopback port, sets `DATABASE_URL` and `RESTORE_PG_CONTAINER`, runs `pnpm -F @wobble/server test:int` and removes the container. It is part of `pnpm check` and so of the gate. Without Docker it stops with a clear message; it skips nothing. `WB_INT_REQUIRE_RESTORE=1` (set by the script) makes the `pg_dump` restore tests fail when `RESTORE_PG_CONTAINER` is missing.
+One command for the PostgreSQL integration tests: `pnpm check:int` starts a disposable `postgres:16-alpine` container on a free loopback port, sets `DATABASE_URL` and `RESTORE_PG_CONTAINER`, runs `pnpm -F @wobble/server test:int` and removes the container with its data volume, also after a red run or an abort (Ctrl-C, SIGTERM). It fails with `left behind: …` if one of the two is still there. It is part of `pnpm check` and so of the gate. Without Docker it stops with a clear message; it skips nothing. `WB_INT_REQUIRE_RESTORE=1` (set by the script) makes the `pg_dump` restore tests fail when `RESTORE_PG_CONTAINER` is missing.
 
 By hand, with your own container (use a port from your worker block):
 

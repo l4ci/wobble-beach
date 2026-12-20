@@ -1,12 +1,13 @@
 import { artworkGroup } from './registry';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, decl, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, decl, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
 import type { SeasonId } from '../../../src/data/seasons';
 import type { FaceKind } from '../../../src/game/faces';
 import type { Decor, Scene } from '../../../src/render/draw';
+import type { Gimmick } from '../../../src/fx/gimmicks';
 import type { View } from '../../../src/render/view';
 import type { BallState } from '../../../src/sim/types';
 import { W, H } from '../../../src/config/constants';
@@ -284,6 +285,35 @@ const canvasVisitors: LibraryCase = {
       visitorPainter(paint)(g,true);
       drawn(canvas);
     }
+  },
+};
+
+const canvasSeaDistances: LibraryCase = {
+  ...decl('canvas-sea-distances'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Sea gimmicks by distance', group: artworkGroup,
+  description: 'Each gimmick of the water at its three distances, in every arena that shows it. A near one is larger, lower on the water and in front.',
+  sources: [{ file: 'src/fx/sea-depth.ts', symbol: 'setDepth / seaSize' }, { file: 'src/render/arenas/index.ts', symbol: 'drawArena' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production spawns and arena layers with a fixed place across the view; no simulation.',
+  expectations: SEA_DISTANCE_STATES.map(state=>({state,selector:`canvas[data-sea-distance="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng},{GIMMICKS},{setDepth}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng'),import('../../../src/fx/gimmicks/table'),import('../../../src/fx/sea-depth')]);
+    const grid=sheet('Sea gimmicks · far, between and near'),owner=createFxState();
+    const fx={...BACKDROP_FX,gimmicks:true,clouds:true},scale=.64,view={...fullView(scale),ox:100*scale,x0:-100,x1:900};
+    for(const id of ARENAS)for(const type of VISITORS){
+      const state=`${id}-${type}`;
+      if(!SEA_DISTANCE_STATES.includes(state))continue;
+      const {canvas,paint}=figure(grid,'seaDistance',state,640,180);
+      paint.setTransform(scale,0,0,scale,view.ox,-250*scale);
+      const gimmicks=([0,.5,1] as const).map((depth,i)=>{
+        const spawn=GIMMICKS[type].spawn as (base:object,rng:ReturnType<typeof seededRng>,env:object)=>Gimmick;
+        const g=spawn({type,dir:1,t:0,x:0,done:false},seededRng(35),{fx,view,arena:id});
+        g.x=[270,430,620][i]!;g.t=type==='fish'?30:type==='whale'?130:115;
+        setDepth(g,depth,id,view);
+        return g;
+      });
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view,fx,frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks,actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+      drawn(canvas);
+    }
+    forgetArena(owner);
   },
 };
 
@@ -845,7 +875,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

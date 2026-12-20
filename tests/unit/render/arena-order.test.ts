@@ -10,7 +10,7 @@ vi.mock('../../../src/render/arenas/illustration', () => ({
     bottles.push(bottle);
     return {
       shadow: null, sun: undefined, objectShadow: () => log.push('shadow'), groundCast() {}, tap: () => null,
-      paintBack: () => log.push('back'), paintFront: () => log.push('front'),
+      paintBack: () => log.push('back'), paintHeadlands: () => log.push('headlands'), paintFront: () => log.push('front'),
     };
   },
 }));
@@ -39,6 +39,25 @@ describe('draw order of an arena', () => {
     expect(log.indexOf('gimmick:cruise')).toBeLessThan(log.indexOf('front'));
     expect(log.indexOf('gimmick:gulls')).toBeLessThan(log.indexOf('front'));
     expect(log).not.toContain('gimmick:crab');   // sand gimmicks stand on the beach and come with the foreground pass
+  });
+
+  it('paints a near sea gimmick over a far one, whatever entered first, and both over the sky gimmicks', () => {
+    const { ctx } = recordingCanvas({ width: 1000, height: 600 });
+    const near = { ...gimmick('cruise'), y: 433, depth: 1 } as Gimmick, far = { ...gimmick('sail'), y: 403, depth: 0 } as Gimmick;
+    for (const order of [[near, far, gimmick('gulls')], [gimmick('gulls'), far, near]]) {
+      log.length = 0;
+      drawArena(ctx, { id: 'beach', owner: createFxState(), identity: 1, reduced: false }, env(order));
+      expect(log.filter(l => l.startsWith('gimmick:'))).toEqual(['gimmick:gulls', 'gimmick:sail', 'gimmick:cruise']);
+      expect(log.indexOf('gimmick:cruise')).toBeLessThan(log.indexOf('front'));
+    }
+  });
+
+  it('paints the rocks of the cove over a gimmick behind them and under one in front of them', () => {
+    const { ctx } = recordingCanvas({ width: 1000, height: 600 });
+    const near = { ...gimmick('row'), y: 436, depth: 1 } as Gimmick, far = { ...gimmick('sail'), y: 398, depth: 0 } as Gimmick;
+    drawArena(ctx, { id: 'cove', owner: createFxState(), identity: 1, reduced: false }, env([near, far]));
+    expect(log.indexOf('gimmick:sail')).toBeLessThan(log.indexOf('headlands'));
+    expect(log.indexOf('headlands')).toBeLessThan(log.indexOf('gimmick:row'));
   });
 
   it('paints the sand gimmicks only in the foreground pass, after the beach', () => {

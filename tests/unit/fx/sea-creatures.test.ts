@@ -46,7 +46,7 @@ describe('octopus', () => {
     expect(SPAWN_POOL).toContain('octopus');
     const st = spawn('octopus'), g = st.gimmicks[0]!;
     expect(g.x).toBeGreaterThanOrEqual(275); expect(g.x).toBeLessThanOrEqual(525);
-    expect(g.y).toBe(460);
+    expect(g.y).toBeGreaterThan(440); expect(g.y).toBeLessThanOrEqual(460);   // the sea strip of the plain backdrop; the height follows the distance
     const x = g.x; tick(st, 150); expect(g.x).toBe(x);
     expect(st.gimmicks).toHaveLength(1);
     tick(st, 150); expect(st.gimmicks).toEqual([]);

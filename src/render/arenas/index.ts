@@ -1,8 +1,10 @@
 import type { Arena } from '../../config/arenas';
 import { arenaAllows, hasSea } from '../../config/arena-visitors';
 import type { FxState } from '../../fx/state';
-import { inLayer } from '../../fx/gimmicks';
+import { inLayer, type Gimmick } from '../../fx/gimmicks';
+import { HEADLAND_FOOT } from '../../fx/sea-depth';
 import { drawKiteBoats } from '../gimmicks';
+import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';
 import { createIllustration } from './illustration';
@@ -35,40 +37,53 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
     sea: env.fx.sea && hasSea(id),
     sun: () => art.sun && { x: left + art.sun.x * scale, y: art.sun.y },
     tap: (x: number, y: number, ground: boolean) => art.tap((x - left) / scale, y, ground),
-    layer(env: BackgroundEnv, sand: boolean) {
-      const { fx, gimmicks } = env;
+    layer(env: BackgroundEnv, sand: boolean, only: (g: Gimmick) => boolean = () => true) {
+      const { fx } = env;
       if (!fx.gimmicks) return;
+      const gimmicks = farToNear(env.gimmicks).filter(only);
       const sea = fx.sea && hasSea(id);
       ctx.save();
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
+      // A distant boat: over the sky with its kite string, under every sea gimmick.
+      let boats = !sand && sea;
+      const paintBoats = () => {
+        if (boats) drawKiteBoats(ctx, gimmicks, true);
+        boats = false;
+      };
       for (const g of gimmicks) {
+        if (inLayer(g, 'sea')) paintBoats();
         if (inLayer(g, 'sand') !== sand || !arenaAllows(id, g.type) || (!sea && inLayer(g, 'sea'))) continue;
         ctx.save();
         if (sand) art.objectShadow(g);
+        scaleToDistance(ctx, g);
         visitors(g, sea);
         ctx.restore();
       }
-      if (!sand && sea) drawKiteBoats(ctx, gimmicks, true);
+      paintBoats();
       ctx.restore();
     },
     draw(env: BackgroundEnv, reduced: boolean) {
       const { view, frame, fx, flagFlapT, shells } = env;
       left = view.x0;
-      ctx.save();
-      ctx.translate(left, 0);
-      ctx.scale(scale, 1);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
+      const fitted = () => {
+        ctx.save();
+        ctx.translate(left, 0);
+        ctx.scale(scale, 1);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+      };
+      fitted();
       art.paintBack(frame / 60, reduced, view.y0);
       ctx.restore();
-      // The sky and sea gimmicks are painted behind the beach and the foreground.
-      this.layer(env, false);
-      ctx.save();
-      ctx.translate(left, 0);
-      ctx.scale(scale, 1);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
+      // The sky and sea gimmicks are painted behind the beach and the foreground. In the cove the far ones pass behind the rocks.
+      const behindRocks = (g: Gimmick) => id === 'cove' && inLayer(g, 'sea') && g.y < HEADLAND_FOOT;
+      this.layer(env, false, behindRocks);
+      fitted();
+      art.paintHeadlands();
+      ctx.restore();
+      this.layer(env, false, (g) => !behindRocks(g));
+      fitted();
       art.paintFront(view.y0, view.y1, env.actors);
       if (env.sunFlash > 0 && art.sun) {
         ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;

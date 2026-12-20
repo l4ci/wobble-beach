@@ -2,6 +2,7 @@ import { arenaAllows } from '../../config/arena-visitors';
 import { seededRng, type Rng } from '../../sim/rng';
 import { ageActors, startActor } from '../arena-actors';
 import { consumeScenery, peekScenery, resolveSceneryType, type SceneryEntry } from '../scenery-plan';
+import { drawDepth, floatAt, setDepth } from '../sea-depth';
 import { createShells } from '../shells';
 import { retain, type FxState } from '../state';
 import type { Gimmick, GimmickDef, GimmickEnv, GimmickLayer, GimmickType, SpawnBase } from './types';
@@ -32,7 +33,9 @@ const refused = (st: FxState, t: GimmickType, env: GimmickEnv): boolean =>
 function place(st: FxState, t: GimmickType, dir: number, rng: Rng, env: GimmickEnv): void {
   if (refused(st, t, env)) return;
   const base: SpawnBase<GimmickType> = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
-  st.gimmicks.push((GIMMICKS[t] as GimmickDef<GimmickType>).spawn(base, rng, env));
+  const g = (GIMMICKS[t] as GimmickDef<GimmickType>).spawn(base, rng, env);
+  if (needsSea(t)) setDepth(g, drawDepth(rng), env.arena, env.view);   // the last draw: the fields before it keep their values
+  st.gimmicks.push(g);
 }
 
 /** The flashy season types a reduced-motion player gets in their night or plain form instead. */
@@ -84,6 +87,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
   const step = { st, rng, fx, view };
   for (const g of st.gimmicks) {
     g.t++;
+    floatAt(g, env.shown);
     if (g.scare! > 0) g.scare!--;
     if (g.wave! > 0) g.wave!--;
     const def = defOf(g);

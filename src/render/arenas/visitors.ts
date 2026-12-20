@@ -31,6 +31,12 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
       oval(x + dx * w * 0.64, y + i * 0.92, w * (0.3 + 0.06 * i), 0.55, '#eefffcad');
     }
   }
+  /** A jumper breaks the surface: nothing of it shows below its waterline. */
+  function aboveWater() {
+    ctx.beginPath();
+    ctx.rect(-100, -120, 200, 120);
+    ctx.clip();
+  }
   function wing(t: number, small = false) {
     const k = sin(t);
     for (const s of [-1, 1])
@@ -274,6 +280,7 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
       );
     },
     fish({ t }) {
+      aboveWater();
       const p = t / 60;
       local(
         (p - 0.5) * 50,
@@ -324,6 +331,7 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
     dolphin({ t }) {
       const p = (t % 80) / 70;
       if (p >= 1) return;
+      aboveWater();
       local(
         (p - 0.5) * 60,
         -48 * sin(p * PI),

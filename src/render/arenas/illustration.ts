@@ -2282,6 +2282,9 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.drawImage(layers.water, 0, 0, 1000, 600);
       if (fx.sea) wavelets(t);
     }
+    if (key !== 'cove') drawMid();
+  }
+  function drawMid() {
     if (layers.mid) ctx.drawImage(layers.mid, 0, 0, 1000, 600);
   }
   /** The beach and the foreground, painted over the gimmicks of the sky and the sea. */
@@ -2676,7 +2679,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       if (!fx.sea && ['water', 'fish'].includes(hit.kind)) return null;
       return activateSpot(hit, x, y);
     },
-    /** Sky, clouds and water. The sea and sky gimmicks go over this and under `paintFront`. */
+    /** Sky, clouds and water, without the rocks of the cove (`paintHeadlands`). The sea and sky gimmicks go over this and under `paintFront`. */
     paintBack(seconds: number, reduced: boolean, y0: number) {
       still = reduced;
       agePulses(Math.max(0, seconds - clock));
@@ -2691,6 +2694,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         }
       }
       drawBack(reduced ? 0 : clock);
+    },
+    /** The rocks on both sides of the cove, over the water and over what floats behind them. The other arenas have them in the back. */
+    paintHeadlands() {
+      if (key === 'cove') drawMid();
     },
     /** The beach and foreground, then the actors that cross the scene and the taps. */
     paintFront(y0: number, y1: number, actors: readonly ArenaActor[]) {
