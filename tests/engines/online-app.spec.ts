@@ -601,6 +601,8 @@ test.describe('online duel in the app', () => {
   });
 
   test('222 disconnected end offers a new room and preserves the unscored reason', async ({ browser }) => {
+    // #2749: 601 driven 100 ms steps of rAF and timers took 31 to 54 s at load 10 to 16 and 1.2 to 1.6 min at load 50 to 55.
+    test.setTimeout(240_000);
     const [a, b] = await pauseMatch(browser, 'code');
     const before = await storedResult(a.page);
     await b.page.context().setOffline(true);
@@ -1025,6 +1027,8 @@ test.describe('online duel in the app', () => {
   });
 
   test('2412 a lost connection after points still reads as a lost connection, not as a give-up', async ({ browser }) => {
+    // #2749: 601 driven 100 ms steps of rAF and timers took 31 to 54 s at load 10 to 16 and 1.2 to 1.6 min at load 50 to 55.
+    test.setTimeout(240_000);
     const [a, b] = await pauseMatch(browser, 'code');
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([3, 2]));
     await b.page.context().setOffline(true);
