@@ -89,6 +89,10 @@ describe('1481 achievement progress: what the server counts', () => {
     });
   }
 
+  it('counts a Custom best of 3 with a 15:0 last set as a best-of-3 win, not as a shutout (#2712)', () => {
+    const p = count(1, () => won({ score: [15, 0], sets: [2, 1], setScores: [[15, 10], [12, 15], [15, 0]] }), { custom: { ...custom, on: true, sets: 3 } });
+    expect(p!.counters).toMatchObject({ bo3Wins: 1, shutouts: 0 });
+  });
   it('counts the seat\'s own side: an online ticket won by side 1 counts for the profile on side 1', () => {
     const p = advanceProgress(null, ticketOf('o', { mode: 'online' }), 1, won({ mode: 'online', winner: 1, score: [3, 15], setScores: [[3, 15]] }), null, false);
     expect(tier(row(p), 'onlinewins')).toBe(1);
