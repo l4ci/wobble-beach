@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { COMMON_TOKEN_SPECS, MANUAL_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, isTokenSource, lineTokens, manualLines, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
 
@@ -179,6 +180,42 @@ describe('rule f: a manual spec is reported as not run while its variable is uns
       expect(config.testIgnore).toEqual(globs);
       expect(config.projects!.find(p => p.name === 'webkit')!.testIgnore).toEqual(expect.arrayContaining(globs));
     } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+describe('rule g: a changed test helper selects the specs that import it', () => {
+  const specs = [
+    spec('tests/visual/direct.spec.ts', "import { reply } from '../support/cloud-api';"),
+    spec('tests/accounts/through.spec.ts', "import {\n  boot,\n} from '../visual/boot';"),
+    spec('tests/ui-library/lazy.spec.ts', "const m = await import('../support/cloud-api.ts');"),
+    spec('tests/visual/named-only.spec.ts', "import { x } from '../support/cloud-api-v2'; // tests/support/cloud-api.ts"),
+    spec('tests/engines/online-stalls.spec.ts', "import '../support/cloud-api';"),
+  ];
+  const helpers = [
+    { path: 'tests/visual/boot.ts', text: "export { reply } from './mid';" },
+    // The two import each other: the walk must end.
+    { path: 'tests/visual/mid.ts', text: "import { boot } from './boot'; import { reply } from '../support/cloud-api';" },
+    { path: 'tests/support/cloud-api.ts', text: '' },
+    { path: 'tests/support/alone.ts', text: '' },
+  ];
+
+  it('selects direct importers and importers through other helpers, in any suite', () => {
+    const r = selectSpecs({ changed: ['tests/support/cloud-api.ts'], diff: '', specs, helpers });
+    expect(paths(r)).toEqual(['tests/visual/direct.spec.ts', 'tests/ui-library/lazy.spec.ts', 'tests/accounts/through.spec.ts']);
+    expect(r.selected[0].reasons).toEqual([{ rule: 'changed helper', tokens: [] }]);
+    expect(r.manual).toEqual([{ path: 'tests/engines/online-stalls.spec.ts', env: 'WB_STALLS' }]);
+  });
+
+  it('selects nothing for a helper no spec imports', () => {
+    expect(paths(selectSpecs({ changed: ['tests/support/alone.ts'], diff: '', specs, helpers }))).toEqual([]);
+  });
+
+  it('selects every spec of this repo that imports tests/support/cloud-api.ts', () => {
+    const importers = readdirSync('tests', { recursive: true }).map(f => `tests/${String(f).replaceAll('\\', '/')}`)
+      .filter(f => /^tests\/(visual|engines|ui-library|accounts)\/[^_].*\.spec\.ts$/.test(f) && /from '[^']*support\/cloud-api'/.test(readFileSync(f, 'utf8')));
+    expect(importers.length).toBeGreaterThan(0);
+    const out = execFileSync(process.execPath, ['scripts/affected-specs.mjs', '--json', '--base', 'HEAD', 'tests/support/cloud-api.ts'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    expect(paths(JSON.parse(out))).toEqual(expect.arrayContaining(importers));
   });
 });
 

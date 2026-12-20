@@ -1,6 +1,12 @@
 import { uiScale } from '../config/ui-scale';
 import { readViewportMetrics, type ViewportMetrics } from '../render/view';
 
+/** Firefox before 126 has no CSS `zoom`: the menu keeps factor 1 there, and so must every length divided by the factor (#2723). */
+function menuFactor(width: number, height: number): number {
+  if (typeof CSS !== 'undefined' && !CSS.supports('zoom', '2')) return 1;
+  return Math.round(uiScale(width, height) * 1000) / 1000;   // rounded so a drag does not rewrite styles for tiny steps
+}
+
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
@@ -18,9 +24,10 @@ export function attachViewport(resize: () => void): () => void {
     const style = document.body.style;
     style.width = next.width + 'px'; style.height = next.height + 'px';
     style.transform = `translate(${next.left}px, ${next.top}px)`;
-    // Published for CSS `zoom` on the menu (#2584); rounded so a drag does not rewrite styles for tiny steps.
-    style.setProperty('--ui-scale', String(Math.round(uiScale(next.width, next.height) * 1000) / 1000));
-    style.setProperty('--menu-height', next.height / uiScale(next.width, next.height) + 'px');
+    // Published for CSS `zoom` on the menu (#2584); the height is the window's in the zoomed menu's own lengths.
+    const k = menuFactor(next.width, next.height);
+    style.setProperty('--ui-scale', String(k));
+    style.setProperty('--menu-height', next.height / k + 'px');
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
     if (dimensionsChanged) resize();

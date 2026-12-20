@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { matchesGlob } from 'node:path';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, matchesGlob } from 'node:path';
 import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
-import { PATH_RULES } from '../../../scripts/affected-specs-lib.mjs';
+import { PATH_RULES, specsImporting } from '../../../scripts/affected-specs-lib.mjs';
+import { readTestModules } from '../../../scripts/affected-specs-files.mjs';
 import { KEEP_NAMES } from '../../../scripts/gate-keep.mjs';
 import { ASSET_SLOTS } from '../../assets/asset-port.mjs';
 
@@ -123,16 +125,22 @@ describe('selectSteps', () => {
 
 describe('rota small tier', () => {
   const root = new URL('../../../', import.meta.url);
-  const riskyPaths = (JSON.parse(readFileSync(new URL('.rota/config.json', root), 'utf8')) as { change: { riskyPaths: string[] } }).change.riskyPaths;
+  const { riskyPaths, smallPaths } = (JSON.parse(readFileSync(new URL('.rota/config.json', root), 'utf8')) as { change: { riskyPaths: string[]; smallPaths: string[] } }).change;
+  const { specs, helpers } = readTestModules('.');
+  const repo = { smallGlobs: smallPaths, selects: (p: string) => specsImporting([p], specs, helpers).length > 0 };
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 
   it('classes every file the gate sends to engines or visual as risky, unless its rule says why not', () => {
     const probes = ['src/sim/new.ts', 'src/net/new.ts', 'packages/server/src/new.ts'];
-    expect(smallTierGaps([...tracked, ...probes], riskyPaths)).toEqual([]);
+    expect(smallTierGaps([...tracked, ...probes], riskyPaths, RULES, repo)).toEqual([]);
+  });
+
+  it('names a new helper that no spec imports and no rule explains', () => {
+    expect(smallTierGaps(['tests/support/new-helper.js', 'tests/support/cloud-api.ts'], riskyPaths, RULES, repo)).toEqual(['tests/support/new-helper.js']);
   });
 
   it('lets src/game wait for the full gate on main, with the engine harness run by affected-specs.mjs in the small tier', () => {
-    expect(smallTierGaps(['src/game/new.ts'], riskyPaths)).toEqual([]);
+    expect(smallTierGaps(['src/game/new.ts'], riskyPaths, RULES, repo)).toEqual([]);
     expect(riskyPaths.some(glob => matchesGlob('src/game/new.ts', glob))).toBe(false);
     expect(RULES.find(r => r.test('src/game/new.ts'))!.small).toMatch(/affected-specs\.mjs/);
     // The reason holds only while the script itself selects the engine specs for it, and its own files are risky.
@@ -142,9 +150,15 @@ describe('rota small tier', () => {
 
   it('reports a path class the rules send to engines that no risky glob covers', () => {
     const rules = [{ name: 'online', test: (p: string) => p.startsWith('src/online/'), steps: ['engines'] }];
-    expect(smallTierGaps(['src/online/a.ts', 'src/other/b.ts'], ['src/sim/**'], rules)).toEqual(['src/online/a.ts']);
-    expect(smallTierGaps(['src/online/a.ts'], ['src/online/**'], rules)).toEqual([]);
-    expect(smallTierGaps(['src/online/a.ts'], [], [{ ...rules[0], small: 'accepted' }])).toEqual([]);
+    expect(smallTierGaps(['src/online/a.ts', 'src/other/b.ts'], ['src/sim/**'], rules, { ...repo, smallGlobs: [] })).toEqual(['src/online/a.ts']);
+    expect(smallTierGaps(['src/online/a.ts'], ['src/online/**'], rules, { ...repo, smallGlobs: [] })).toEqual([]);
+    expect(smallTierGaps(['src/online/a.ts'], [], [{ ...rules[0], small: 'accepted' }], { ...repo, smallGlobs: [] })).toEqual([]);
+  });
+
+  it('reports a small path that no rule matches and no spec selection covers', () => {
+    const tier = { smallGlobs: ['tests/**', 'src/**'], selects: (p: string) => p === 'tests/support/imported.ts' };
+    const files = ['tests/support/imported.ts', 'tests/support/served.js', 'src/new-area/a.ts', 'src/new-area/risky.ts', 'package.json'];
+    expect(smallTierGaps(files, ['src/new-area/risky.ts'], RULES, tier)).toEqual(['tests/support/served.js', 'src/new-area/a.ts']);
   });
 
   it('gives every browser rule without a reason for the small tier a risky glob', () => {
@@ -237,6 +251,32 @@ describe('gate --plan step order', () => {
 
   it('keeps the declared order for a parallel gate', () => {
     expect(planned(['--jobs', '2'], { PORT: '4173' })).toEqual(['build-dist', 'build-cloud', 'visual', 'engines', 'check', 'ui-library', 'accounts', 'assets', 'deploy']);
+  });
+});
+
+describe('the changed files of both scripts', () => {
+  it('holds both paths of a renamed file and the untracked files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wb-changed-'));
+    try {
+      const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'] });
+      const write = (path: string, text: string) => { mkdirSync(join(dir, path, '..'), { recursive: true }); writeFileSync(join(dir, path), text); };
+      cpSync('scripts', join(dir, 'scripts'), { recursive: true });
+      cpSync('package.json', join(dir, 'package.json'));
+      for (const suite of ['visual', 'engines', 'ui-library', 'accounts']) write(`tests/${suite}/a.spec.ts`, '');
+      write('src/game/rules.ts', 'export const rules = 1;\n'.repeat(20));
+      run('git', 'init', '-q');
+      run('git', 'add', '.');
+      run('git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'base');
+      mkdirSync(join(dir, 'docs'));
+      run('git', 'mv', 'src/game/rules.ts', 'docs/rules.ts');
+      // The old path alone asks for the engine harness; the new one is a text path.
+      expect(run(process.execPath, 'scripts/gate.mjs', '--plan', '--changed', '--base', 'HEAD')).toContain('gate: steps check, visual, engines;');
+      const selected = () => (JSON.parse(run(process.execPath, 'scripts/affected-specs.mjs', '--json', '--base', 'HEAD')) as { selected: { path: string }[] }).selected.map(s => s.path);
+      expect(selected()).toEqual(['tests/engines/a.spec.ts']);
+      write('tests/accounts/new.spec.ts', '');
+      expect(selected()).toEqual(['tests/engines/a.spec.ts', 'tests/accounts/new.spec.ts']);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

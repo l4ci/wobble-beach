@@ -9,7 +9,7 @@ export interface GateGroup { name: string; commands: string[]; needs: string[]; 
 export function gateGroups(steps: string[], script: (name: string) => string, ports: ReturnType<typeof portPlan>): GateGroup[];
 export interface GateRule { name: string; test: (path: string) => boolean; steps: string[]; small?: string }
 export const RULES: GateRule[];
-export function smallTierGaps(files: string[], riskyGlobs: string[], rules?: GateRule[]): string[];
+export function smallTierGaps(files: string[], riskyGlobs: string[], rules: GateRule[], tier: { smallGlobs: string[]; selects: (path: string) => boolean }): string[];
 export const SHARED_BUILDS: string[];
 export const PORT_BLOCKS: Record<string, [number, number]>;
 export const PORT_SPAN: number;

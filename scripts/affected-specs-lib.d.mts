@@ -20,7 +20,8 @@ export function lineTokens(text: string, css?: boolean): string[];
 export function tokensOf(diffText: string): string[];
 export interface SpecFile { path: string; text: string }
 export interface Selected { path: string; suite: string | null; reasons: { rule: string; tokens: string[] }[] }
-export function selectSpecs(input: { changed: string[]; diff: string; specs: SpecFile[]; env?: Record<string, string | undefined> }): { selected: Selected[]; manual: ManualSpec[]; dropped: number };
+export function specsImporting(changed: string[], specs: SpecFile[], helpers: SpecFile[]): string[];
+export function selectSpecs(input: { changed: string[]; diff: string; specs: SpecFile[]; helpers?: SpecFile[]; env?: Record<string, string | undefined> }): { selected: Selected[]; manual: ManualSpec[]; dropped: number };
 export function bySuite(selected: Selected[]): { suite: string; files: string[] }[];
 export function reasonLines(selected: Selected[]): string[];
 export function manualLines(manual: ManualSpec[]): string[];
