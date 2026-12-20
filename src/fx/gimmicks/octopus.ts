@@ -1,6 +1,7 @@
 import { splash } from '../../audio/sfx';
 import { nearestCurvePoint, octopusGeometry } from '../gimmick-geometry';
 import { spawnSplash } from '../particles';
+import { seaSize } from '../sea-depth';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
@@ -18,8 +19,8 @@ export const octopus = {
     if (!(up > .1 && c.y <= g.y + c.pad && nearest.distance <= 9 - nearest.u * 6 + c.pad)) return false;
     if (g.sink === undefined) {
       g.sink = 0;
-      spawnSplash(c.st, c.rng, c.fx.particles, g.x, g.y);
-      c.st.ripples.push({ x: g.x, y: g.y, t: 0 });
+      spawnSplash(c.st, c.rng, c.fx.particles, g.x, g.y, seaSize(g));
+      c.st.ripples.push({ x: g.x, y: g.y, t: 0, scale: seaSize(g) });
       splash();
     }
     return true;

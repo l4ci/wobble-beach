@@ -5,6 +5,7 @@ import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
 import { GIMMICKS } from './gimmicks/table';
 import type { GimmickClick, GimmickDef, GimmickType } from './gimmicks/types';
+import { seaSize } from './sea-depth';
 import { sceneHits, type SceneEnv, type SceneHits } from './scene';
 import { rnd, type FxState } from './state';
 
@@ -36,12 +37,20 @@ export function sceneHit(st: FxState, env: SceneFxEnv, wx: number, wy: number): 
     viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
 }
 
+/** The click in the gimmick's own units: a kind's hit geometry describes the artwork at size 1, whatever its distance. */
+function atSize(c: GimmickClick, g: FxState['gimmicks'][number]): GimmickClick {
+  const k = seaSize(g);
+  if (k === 1) return c;
+  const x = g.x + (c.x - g.x) / k, y = g.y + (c.y - g.y) / k;
+  return { ...c, x, y, scale: c.scale * k, pad: c.pad / k, near: (cx, cy, r) => Math.hypot(x - cx, y - cy) < r };
+}
+
 /** True when a live gimmick took the click: its kind's `onClick` from the gimmick table, in list order, thin targets last. */
 function clickGimmicks(st: FxState, c: GimmickClick): boolean {
   for (const late of [false, true]) {
     for (const g of st.gimmicks) {
       const def = GIMMICKS[g.type] as GimmickDef<GimmickType>;
-      if (!g.done && !!def.clickAfterBodies === late && def.onClick?.(g, c)) return true;
+      if (!g.done && !!def.clickAfterBodies === late && def.onClick?.(g, atSize(c, g))) return true;
     }
   }
   return false;

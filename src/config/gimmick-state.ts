@@ -45,6 +45,8 @@ export interface GimmickBase {
   dir: number; t: number; x: number; y: number; done: boolean;
   /** Absent until the first interaction, as in legacy decor state. */
   scare?: number; wave?: number;
+  /** Distance of a sea gimmick: 0 at the horizon, 1 close to the beach (`fx/sea-depth.ts`). Absent on the others. */
+  depth?: number;
 }
 interface GimmickFields {
   gulls: GullsFields;
