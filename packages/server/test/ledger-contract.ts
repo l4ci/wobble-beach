@@ -287,10 +287,34 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await m.commit(f.proof, f.device, 'dp1', input(1, { ok: true, result: null, end: left }, { now: 300 }));
       expect(await m.status(f.proof, f.device, 'dp1', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0 } });
       const stayed = ofTicket(await l.entries(me), 'dp1'), leaver = ofTicket(await l.entries(b.proof.accountId), 'dp1');
-      expect(stayed.find(e => e.source === 'departure')!.gold).toBeGreaterThan(0);
+      // Seat 0 stayed at 4:2: four points and its smash as a won game.
+      expect(stayed).toContainEqual(expect.objectContaining({ source: 'departure', gold: 14, xp: 90 }));
       // Seat 1 left at 4:2: two points and its smashes, no game amount and no win extras.
       expect(leaver).toEqual([expect.objectContaining({ source: 'departure', gold: 2, xp: 8 })]);
       expect(leaver[0]!.xp).toBeLessThan(stayed.find(e => e.source === 'departure')!.xp);
+    });
+
+    // Maintainer decision on #2672: before the first point the staying seat gets 10 gold and 80 XP, the leaving seat nothing. Only a
+    // ranked ticket counts a 0:0 departure (#1332). The client's half: match-settlement.test.ts "a departure before the first point".
+    it.each([true, false])('2672 a departure at 0:0 books the staying seat 10 gold and 80 XP when ranked, else nothing (ranked=%s)', async ranked => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId, id = 'dp0';
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'guest-z', 'p2'), t = { ...ticket(id, 'online', 'p1'), ranked };
+      if (ranked) {
+        expect(await m.issueRanked({ proof: f.proof, device: f.device, profileId: 'p1', declared }, { proof: b.proof, device: b.device, profileId: 'p2', declared }, t, 200, limits)).toMatchObject({ kind: 'ok' });
+      } else {
+        await m.issue(f.proof, f.device, t, limits);
+        await m.join(b.proof, b.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      }
+      expect(await m.checkpoint(b.proof, b.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+      const left = seatEnd(120, { events: [], end: { ...facts(120, [0, 0], [0, 0], 1120), evidence: { sets: [0, 0], score: [0, 0], setScores: [] }, smashes: [0, 0] } });
+      await m.commit(f.proof, f.device, id, input(1, { ok: true, result: null, end: left }, { now: 300, length: 120 }));
+      expect(await m.status(f.proof, f.device, id, 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject(ranked
+        ? { status: 'settled', result: { ending: 'departure', winner: 0, score: [0, 0] } } : { status: 'void', reason: 'untouched' });
+      const stayed = ofTicket(await l.entries(me), id), leaver = ofTicket(await l.entries(b.proof.accountId), id);
+      expect(stayed.filter(e => e.source === 'departure').map(e => [e.gold, e.xp])).toEqual(ranked ? [[10, 80]] : []);
+      if (!ranked) expect(stayed).toEqual([]);
+      expect([sum(leaver, 'gold'), sum(leaver, 'xp')]).toEqual([0, 0]);
     });
 
     it('deletes an account\'s entries and balances; the other seat of a shared ticket keeps its own', async () => {
