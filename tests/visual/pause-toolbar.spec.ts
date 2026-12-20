@@ -66,8 +66,8 @@ test('Settings sits in the pause list and returns to the paused match @desktop',
   await boot(page);
   await startBotMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
-  const order = await page.locator('#m-pause button').evaluateAll(list => list.map(b => b.id));
-  expect(order).toEqual(['p-settings', 'p-stats', 'p-quests', 'p-who-0', 'p-who-1', 'p-who-back', 'p-close', 'p-main', 'p-resume']);
+  const order = await page.locator('#m-pause button').evaluateAll(list => list.map(b => b.id || Object.keys((b as HTMLElement).dataset)[0]));
+  expect(order).toEqual(['p-settings', 'p-stats', 'p-quests', 'p-who-0', 'p-who-1', 'p-who-back', 'omCancel', 'omYes', 'p-close', 'p-main', 'p-resume']);
   await page.click('#p-settings');
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.click('#m-settings-back');

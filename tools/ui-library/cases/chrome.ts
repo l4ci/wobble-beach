@@ -108,6 +108,23 @@ const pauseActions: LibraryCase = {
   ],
   mount: fixture => mountPauseCase(fixture, {}),
 };
+/** Opens the confirmation of a bot match: presses Give up on the pause board. */
+const askSure = (): void => { cur().ctx.session.mode = 'bot'; document.getElementById('p-main')!.click(); };
+const pauseGiveUp: LibraryCase = {
+  ...pauseMeta, ...decl('pause-give-up'), title: 'Pause · give up (bot, career, weekly event)',
+  sources: [...pauseMeta.sources, src('src/ui/components/give-up-confirm.ts', 'giveUpConfirmHtml / bindGiveUpConfirm', '#p-sure')],
+  description: `Give up in a match against a bot asks once (#2734), with the confirmation of the match-in-progress card: the warning, Cancel and Give up. Cancel and the X (Escape, pad B) return to the list with the focus on Give up. ${NOTE}`,
+  obligations: ['Online and local two-player matches give up at once; the unit tests of the pause cover them.'],
+  capabilities: 'Real pause factory; each state presses Give up in a bot match; the second Give up emits match.giveUp.',
+  expectations: [
+    { state: 'confirm', selector: '#p-sure:not([hidden]) [data-om-sure-text]', text: key('screens.menu.openMatchSure'), absent: '#p-list:not([hidden]), #p-main:not([hidden])', act: askSure },
+    { state: 'confirm', selector: '#p-sure [data-om-yes].danger', role: 'button', text: key('menu.pause.giveUp') },
+    { state: 'confirm', selector: '#p-sure [data-om-cancel]:focus', role: 'button', text: key('screens.common.cancel') },
+    { state: 'cancelled', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.querySelector<HTMLElement>('#p-sure [data-om-cancel]')!.click(); } },
+    { state: 'closed-x', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.getElementById('p-close')!.click(); } },
+  ],
+  mount: fixture => mountPauseCase(fixture, {}),
+};
 /** Opens the tournament's question: presses Give up on the pause board. */
 const askWho = (): void => { cur().ctx.session.mode = 'tournament'; document.getElementById('p-main')!.click(); };
 const pauseWho: LibraryCase = {
@@ -648,7 +665,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 

@@ -9,15 +9,16 @@ import { fakePorts } from './fake-ports';
 import type { PausePorts } from '../../../src/ui/screens/pause';
 
 function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null], pausedFrom = 'play', linkUp = true, giveUpDone = true) {
-  const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void; focus: ReturnType<typeof vi.fn> }>();
+  const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void; focus: ReturnType<typeof vi.fn>; querySelector?(selector: string): unknown }>();
   let markup = '';
   const root = {
     querySelector: () => null,
     insertAdjacentHTML(_where: string, html: string) {
       markup = html;
-      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
+      // By id, and the parts of the shared give-up confirmation by their data attribute (`[data-om-yes]`).
+      for (const [, id, data] of html.matchAll(/\sid="([^"]+)"|\s(data-om-[a-z-]+)/g)) {
         let handler = () => {};
-        nodes.set(id, { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(),
+        nodes.set(id ?? `[${data}]`, { textContent: '', innerHTML: '', querySelectorAll: () => [], querySelector: selector => nodes.get(selector) ?? null, focus: vi.fn(),
           addEventListener(_event, fn) { handler = fn; }, click() { handler(); } });
       }
     },
@@ -155,7 +156,7 @@ describe('give up before the first point', () => {
     expect(f.nodes.get('p-who')!.hidden).not.toBe(false);
   });
   it('one played point gives up again', () => {
-    const f = fixture('bot');
+    const f = fixture('2p');
     f.nodes.get('p-main')!.click();
     expect(f.actions.giveUp).toHaveBeenCalledOnce();
     expect(f.actions.toMainMenu).not.toHaveBeenCalled();
@@ -163,11 +164,56 @@ describe('give up before the first point', () => {
 });
 
 describe('give up', () => {
-  it.each(['bot', '2p'] as const)('%s: one press gives up, with no seat named', mode => {
-    const f = fixture(mode);
+  it('2p: one press gives up, with no seat named', () => {
+    const f = fixture('2p');
     f.nodes.get('p-main')!.click();
     expect(f.actions.giveUp).toHaveBeenCalledExactlyOnceWith();
     expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+  });
+  // #2734: a bot match (free, career or weekly event: all run in mode `bot`) asks once, as the match-in-progress card does.
+  describe('bot match', () => {
+    const asked = () => { const f = fixture('bot'); f.screen.render(); f.nodes.get('p-main')!.click(); return f; };
+    const onList = (f: ReturnType<typeof fixture>) => {
+      expect(f.nodes.get('p-sure')!.hidden).toBe(true);
+      expect(f.nodes.get('p-list')!.hidden).toBe(false);
+      expect(f.nodes.get('p-main')!.hidden).toBe(false);
+    };
+    it('asks first, with the focus on Cancel, and gives up nothing yet', () => {
+      const f = asked();
+      expect(f.actions.giveUp).not.toHaveBeenCalled();
+      expect(f.nodes.get('p-sure')!.hidden).toBe(false);
+      expect(f.nodes.get('p-list')!.hidden).toBe(true);
+      expect(f.nodes.get('p-main')!.hidden).toBe(true);
+      expect(f.nodes.get('[data-om-sure-text]')!.textContent).toBe(t('screens.menu.openMatchSure'));
+      expect(f.nodes.get('[data-om-yes]')!.textContent).toBe(t('menu.pause.giveUp'));
+      expect(f.nodes.get('[data-om-cancel]')!.focus).toHaveBeenCalledOnce();
+    });
+    it('confirm gives up once, with no seat named', () => {
+      const f = asked();
+      f.nodes.get('[data-om-yes]')!.click();
+      expect(f.actions.giveUp).toHaveBeenCalledExactlyOnceWith();
+      expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+      onList(f);
+    });
+    it.each(['[data-om-cancel]', 'p-close'])('%s (the X is Escape and pad B) returns to the list with the focus on Give up', button => {
+      const f = asked();
+      f.nodes.get(button)!.click();
+      onList(f);
+      expect(f.nodes.get('p-main')!.focus).toHaveBeenCalledOnce();
+      expect(f.actions.giveUp).not.toHaveBeenCalled();
+      expect(f.actions.resumeGame).not.toHaveBeenCalled();
+    });
+    it('the next pause opens on the list', () => {
+      const f = asked();
+      f.screen.prepare();
+      onList(f);
+    });
+  });
+  it.each(['2p', 'tournament', 'online'] as const)('%s: never opens the bot confirmation', mode => {
+    const f = fixture(mode);
+    f.screen.render();
+    f.nodes.get('p-main')!.click();
+    expect(f.nodes.get('p-sure')?.hidden ?? true).toBe(true);
   });
   it('tournament: asks "Wer gibt auf?" with both player names and gives up nothing yet', () => {
     const f = fixture('tournament');

@@ -155,6 +155,83 @@ test('giving the match up from the notice ends it with its score and frees the s
   await expect(page.locator('#m-step1 [data-quick="bot"]')).toHaveAttribute('aria-disabled', 'false');
 });
 
+// #2734: Give up on the pause screen of a bot match asks once, like the notice.
+async function pausedAfterAPoint(page: Page): Promise<void> {
+  await boot(page, { sets: 1, points: 5 });
+  await startBotMatch(page);
+  await tickUntil(page, 'm.score[0] + m.score[1] >= 1');
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+}
+const givenUp = (page: Page) => page.evaluate(() => window.__wbDebug!.session().giveUp);
+async function expectCancelled(page: Page): Promise<void> {
+  await expect(page.locator('#p-sure')).toBeHidden();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await expect(page.locator('#p-main')).toBeFocused();
+  expect(await givenUp(page)).toBeNull();
+}
+async function expectGivenUp(page: Page): Promise<void> {
+  await page.evaluate(() => window.__tick(5));
+  await expect(page.locator('#gameover')).toBeVisible();
+  expect(await givenUp(page)).toEqual({ giver: 0 });
+  expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
+}
+
+test('the pause asks before it gives a bot match up: keyboard @desktop', async ({ page }) => {
+  test.setTimeout(120_000);
+  await pausedAfterAPoint(page);
+  const cancel = page.locator('#p-sure [data-om-cancel]'), yes = page.locator('#p-sure [data-om-yes]');
+  for (const key of ['Escape', 'Enter']) {
+    await page.locator('#p-main').focus();
+    await page.keyboard.press('Enter');
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press(key);
+    await expectCancelled(page);
+  }
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await expect(yes).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expectGivenUp(page);
+});
+
+test('the pause asks before it gives a bot match up: touch @mobile', async ({ page }) => {
+  test.setTimeout(120_000);
+  await pausedAfterAPoint(page);
+  await page.locator('#p-main').tap();
+  await page.locator('#p-sure [data-om-cancel]').tap();
+  await expectCancelled(page);
+  await page.locator('#p-main').tap();
+  await page.locator('#p-sure [data-om-yes]').tap();
+  await expectGivenUp(page);
+});
+
+test('the pause asks before it gives a bot match up: gamepad @desktop', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const pad = { index: 0, id: 'pad', mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.assign(window, { menuPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await pausedAfterAPoint(page);
+  const tap = (button: number) => page.evaluate(b => {
+    const key = (window as unknown as { menuPad: { buttons: { pressed: boolean; value: number }[] } }).menuPad.buttons[b];
+    key.pressed = true; key.value = 1; window.__tick(2);
+    key.pressed = false; key.value = 0; window.__tick(2);
+  }, button);
+  await page.evaluate(() => window.__tick(2));
+  await page.locator('#p-main').focus();
+  await tap(0);
+  await expect(page.locator('#p-sure [data-om-cancel]')).toBeFocused();
+  await tap(1);
+  await expectCancelled(page);
+  await tap(0);
+  await tap(15);
+  await expect(page.locator('#p-sure [data-om-yes]')).toBeFocused();
+  await tap(0);
+  await expectGivenUp(page);
+});
+
 test('a damaged stored match does not break the boot and is closed with a message @desktop', async ({ page }) => {
   await boot(page, null);
   await page.evaluate(() => localStorage.setItem('bv.openMatch.v1', '{"version":1,"entries":[{"profileId":"prof0001","replay":42}]}'));

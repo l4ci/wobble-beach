@@ -13,6 +13,7 @@ import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
+import { bindGiveUpConfirm, giveUpConfirmHtml } from '../components/give-up-confirm';
 import { insertScreen, type PreparedScreenHandle } from './types';
 
 const HTML = boardHtml({
@@ -35,6 +36,7 @@ const HTML = boardHtml({
             <button class="btn" id="p-who-back" type="button" data-i18n="screens.common.back"></button>
           </div>
         </section>
+        ${giveUpConfirmHtml('p-sure')}
       </div>`,
   foot: `<div class="left"><button id="p-main" class="danger" type="button"></button></div>
         <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
@@ -88,20 +90,24 @@ export interface PausePorts {
 export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode, true);
-  // A tournament asks which of its two players gives up (#2410); the question closes with the pause.
-  let asking = false;
-  const ask = (on: boolean, focus?: 'who' | 'main'): void => {
-    asking = on;
-    $('p-who').hidden = !on; $('p-main').hidden = on;
-    $('p-list').hidden = on;
-    if (focus === 'who') $('p-who-0').focus(); else if (focus === 'main') $('p-main').focus();
+  // A question takes the place of the list and closes with the pause: a tournament asks which of its two players gives up (#2410),
+  // a match against a bot (free, career, weekly event) asks once whether to give up (#2734).
+  let asking: 'who' | 'sure' | null = null;
+  const sure = bindGiveUpConfirm($('p-sure'), { cancel: () => back(), confirm() { ask(null); ctx.actions.giveUp(); } });
+  const ask = (question: 'who' | 'sure' | null): void => {
+    asking = question;
+    $('p-main').hidden = question !== null; $('p-list').hidden = question !== null;
+    $('p-who').hidden = question !== 'who';
+    sure.open(question === 'sure');
+    if (question === 'who') $('p-who-0').focus();
   };
-  const resume = (): void => { ask(false); ctx.actions.resumeGame(); };
+  const back = (): void => { ask(null); $('p-main').focus(); };
+  const resume = (): void => { ask(null); ctx.actions.resumeGame(); };
   $('p-quests').addEventListener('click', () => { ctx.actions.showQuests('pause', $('p-quests')); });
   $('p-resume').addEventListener('click', resume);
   // The X is the registered back button (Escape and pad B click it, #1204); like every back button it owns its action.
   // While the question is open it steps back to the list, as Back does; otherwise it resumes the match.
-  $('p-close').addEventListener('click', () => { if (asking) ask(false, 'main'); else resume(); });
+  $('p-close').addEventListener('click', () => { if (asking) back(); else resume(); });
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
@@ -114,14 +120,14 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       return;
     }
     if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
-    if (mode === 'tournament') ask(true, 'who'); else ctx.actions.giveUp();
+    if (mode === 'tournament') ask('who'); else if (mode === 'bot') ask('sure'); else ctx.actions.giveUp();
   });
-  for (const seat of [0, 1] as const) $(`p-who-${seat}`).addEventListener('click', () => { ask(false); ctx.actions.giveUp(seat); });
-  $('p-who-back').addEventListener('click', () => { ask(false, 'main'); });
+  for (const seat of [0, 1] as const) $(`p-who-${seat}`).addEventListener('click', () => { ask(null); ctx.actions.giveUp(seat); });
+  $('p-who-back').addEventListener('click', back);
   return {
     el, def: PAUSE_DEF,
     // Every opening of the pause starts on the list: a resume that did not use the pause buttons (`startMatch`) leaves the question open.
-    prepare() { ask(false); },
+    prepare() { ask(null); },
     render() {
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
@@ -129,7 +135,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
       ctx.query.matchOverview.participants.forEach((p, seat) => { $(`p-who-${seat}`).textContent = p.name; });
-      $('p-who').hidden = !asking;
+      $('p-who').hidden = asking !== 'who'; sure.render();
       const pads = padLossHtml(ctx.padClaim.lost());
       $('p-pads').innerHTML = pads; $('p-pads').hidden = pads === '';
     },
