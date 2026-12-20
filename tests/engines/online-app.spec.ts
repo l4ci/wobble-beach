@@ -14,7 +14,7 @@ import { submitOnboarding } from '../support/onboarding';
 import { signalingUrl, test } from './signaling';
 import { appUrl, closeOpenedPages, openApp, openPage, type Build, type Side } from './online-player';
 import {
-  advancePeers as advanceBoth, drivePeersUntil as driveUntil, freezePeers as freezeBoth,
+  advancePeers as advanceBoth, drivePeersUntil as driveUntil, drivePeersWithin as driveWithin, freezePeers as freezeBoth,
   installPeerClock as installPauseClock, settlePeerDelivery,
 } from './controlled-peers';
 
@@ -1049,7 +1049,8 @@ test.describe('online duel in the app', () => {
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
     if (controlled) {
-      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(ticks))).every(t => t > 120));
+      // No wall limit: 120 ticks need about 26 driven steps, and a busy machine took over 5 s for them (#2696).
+      await driveWithin([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(ticks))).every(t => t > 120), 10_000);
     } else {
       for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
     }
@@ -1616,17 +1617,21 @@ test.describe('online duel in the app', () => {
 test('260 bounded rollback is visible through a profiled real WebRTC channel', async ({ browser }) => {
   test.setTimeout(90_000);
   const a = await openApp(browser, 'Rollback A', 0), b = await openApp(browser, 'Rollback B', 3);
-  for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.online.setProfile?.({ delayMs: 50, stallMs: 300, every: 120 }));
+  // The stall must outlast the eight predicted ticks, or the page never waits: at 5 frames a second 300 ms were too short (#2696).
+  for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.online.setProfile?.({ delayMs: 50, stallMs: 1500, every: 120 }));
   await pair(a, b, async () => {}); await a.page.click('#os-start');
   for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
-  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.netStats()?.waitPhases ?? 0), { timeout: 10_000, message: 'profiled reliable channel must produce the requested ordered stall' }).toBeGreaterThan(0);
   const tap = await a.page.evaluate(async () => {
     const api = window.__wbDebug!.online;
-    // Wait for the stall and press the key in the same page task. A stall lasts 300 ms of wall time, so a wait polled from the
-    // test process can see it end before the press when the machine is busy.
+    // Wait for a stall in live play and press the key in the same page task. The profile stalls every 120th input, so the first stall
+    // is inside the 180 countdown ticks, where the sim drops all input: a press there never jumps (#2696). Which stall a poll from the
+    // test process caught was a matter of timing. The limit is sim ticks (five stalls): a starved page runs few ticks per second.
     await new Promise<void>((resolve, reject) => {
-      const waitStarted = performance.now();
-      const check = () => { if (api.netStats()?.waiting) resolve(); else if (performance.now() - waitStarted > 10_000) reject(new Error('the profiled stall never began')); else requestAnimationFrame(check); };
+      const check = () => {
+        if (api.netStats()?.waiting && api.world().phase === 'play') resolve();
+        else if (api.ticks() > 660) reject(new Error('no profiled stall in live play'));
+        else requestAnimationFrame(check);
+      };
       check();
     });
     const started = performance.now(), startTick = api.ticks();

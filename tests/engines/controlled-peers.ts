@@ -82,3 +82,10 @@ export async function drivePeersUntil(pages: Page[], ready: () => Promise<boolea
     return ready();
   }, { intervals: [1], ...(timeout === undefined ? {} : { timeout }) }).toBe(true);
 }
+
+/** As `drivePeersUntil`, but the limit is page time, not wall time: a busy machine makes each step slower, not the limit shorter.
+ * Only for states the driven clock alone produces; a native RTC handshake takes real time. */
+export async function drivePeersWithin(pages: Page[], ready: () => Promise<boolean>, pageMs: number): Promise<void> {
+  for (let elapsed = 0; elapsed < pageMs && !await ready(); elapsed += 64) await advancePeers(pages, 64, 64);
+  expect(await ready(), `the state is reached within ${pageMs} ms of page time`).toBe(true);
+}
