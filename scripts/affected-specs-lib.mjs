@@ -4,6 +4,8 @@
 // Why: most red full gates came from a spec that names a selector, a visible text or a count a PR changed, and that
 // nobody ran before merge. The rules below find those files; the small merge tier (rota `test.small`) runs them in full.
 
+import { posix } from 'node:path';
+
 /** The suites with spec files, in run order (the gate step names of scripts/gate-lib.mjs). */
 export const SUITES = ['visual', 'engines', 'ui-library', 'accounts'];
 
@@ -14,7 +16,7 @@ export const SUITE_DIRS = { visual: 'tests/visual', engines: 'tests/engines', 'u
 export const COMMON_TOKEN_SPECS = 8;
 /** Shortest token that can select a spec. */
 export const MIN_TOKEN_LENGTH = 4;
-/** Most spec files the token rule selects (rules a and b are never capped). */
+/** Most spec files the token rule selects (the other rules are never capped). */
 export const TOKEN_RULE_CAP = 15;
 /** Most tokens printed per spec as the reason. */
 export const REASON_TOKENS = 3;
@@ -144,18 +146,39 @@ function names(text, token, pattern) {
 }
 const boundary = token => new RegExp(`(?<![\\w-])${escape(token)}(?![\\w-])`);
 
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.[^'"]+)\1/g;
+/** The paths a module's relative imports can mean: as written, or without the extension. */
+function importsOf({ path, text }) {
+  return [...text.matchAll(IMPORT)].flatMap(m => {
+    const target = posix.join(posix.dirname(path), m[2]);
+    return [target, `${target}.ts`, `${target}.js`, `${target}.mjs`];
+  });
+}
+
+/** Paths of the specs that import one of the changed files, directly or through another of `helpers`. */
+export function specsImporting(changed, specs, helpers) {
+  const importers = new Map();
+  for (const file of [...specs, ...helpers]) for (const target of importsOf(file)) importers.set(target, [...(importers.get(target) ?? []), file.path]);
+  const reached = new Set(changed);
+  // A Set also visits what is added while it is walked.
+  for (const path of reached) for (const importer of importers.get(path) ?? []) reached.add(importer);
+  return specs.map(s => s.path).filter(p => reached.has(p) && !changed.includes(p));
+}
+
 /**
  * The spec files a change makes stale.
  *   changed  repo-relative changed paths
  *   diff     `git diff --no-renames <base> -- <changed>` text
  *   specs    every spec file as `{ path, text }`
+ *   helpers  the other modules under tests/, same shape: the specs reach a changed helper through them
  *   env      environment of the run, decides which MANUAL_SPECS are off
  * Returns `{ selected: [{ path, suite, reasons: [{ rule, tokens }] }], manual: [{ path, env }], dropped }`, in suite then path order.
  * `manual`: files a rule picked that cannot run because their variable is unset; they are not in `selected`.
  * Rule a: a changed spec file. Rule b: PATH_RULES. Rule c: tokens of the diff, with the common cut (COMMON_TOKEN_SPECS),
- * the never-by-token files (NEVER_BY_TOKEN) and the cap (TOKEN_RULE_CAP, most token hits first). Rules a and b are never capped.
+ * the never-by-token files (NEVER_BY_TOKEN) and the cap (TOKEN_RULE_CAP, most token hits first).
+ * Rule g: a changed module under tests/ selects the specs that import it. Only rule c is capped.
  */
-export function selectSpecs({ changed, diff, specs, env = {} }) {
+export function selectSpecs({ changed, diff, specs, helpers = [], env = {} }) {
   const known = new Map(specs.map(s => [s.path, s]));
   const picked = new Map();
   const add = (path, reason) => {
@@ -170,6 +193,8 @@ export function selectSpecs({ changed, diff, specs, env = {} }) {
     if (!changed.some(rule.test)) continue;
     for (const s of specs) if (suiteOf(s.path) === rule.suite) add(s.path, { rule: rule.name, tokens: [] });
   }
+  // g
+  for (const path of specsImporting(changed.filter(p => p.startsWith('tests/')), specs, helpers)) add(path, { rule: 'changed helper', tokens: [] });
   // c
   const hits = new Map();
   for (const token of tokensOf(diff)) {
@@ -184,7 +209,7 @@ export function selectSpecs({ changed, diff, specs, env = {} }) {
   const viaToken = [...hits.entries()].filter(([path]) => !picked.has(path));
   const ranked = viaToken.sort((x, y) => y[1].length - x[1].length || (x[0] < y[0] ? -1 : 1));
   for (const [path, tokens] of ranked.slice(0, TOKEN_RULE_CAP)) add(path, { rule: 'token', tokens });
-  // A spec that rule a or b picked also shows the tokens that name it.
+  // A spec that another rule picked also shows the tokens that name it.
   for (const [path, tokens] of hits) if (picked.has(path) && !picked.get(path).reasons.some(r => r.rule === 'token')) add(path, { rule: 'token', tokens });
   const manual = manualOff(env).filter(m => picked.delete(m.path));
   const order = path => SUITES.indexOf(suiteOf(path)) * 1e6;

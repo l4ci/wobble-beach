@@ -7,10 +7,11 @@
 // A manual spec (MANUAL_SPECS) whose variable is unset is never run or listed as selected: stderr and the summary say NOT RUN, the exit code ignores it.
 // Without --run: one spec path per line, grouped by suite (a blank line between suites), the reasons on stderr.
 import { spawn, execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { GATE_STEPS, gateGroups, parseStepLog, portPlan } from './gate-lib.mjs';
-import { SUITES, SUITE_DIRS, bySuite, manualLines, reasonLines, selectSpecs, shellQuote } from './affected-specs-lib.mjs';
+import { changedFiles, readTestModules } from './affected-specs-files.mjs';
+import { bySuite, manualLines, reasonLines, selectSpecs, shellQuote } from './affected-specs-lib.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const args = process.argv.slice(2);
@@ -21,13 +22,6 @@ const baseIndex = args.indexOf('--base');
 const base = baseIndex >= 0 && args[baseIndex + 1] ? args[baseIndex + 1] : 'origin/main';
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const lines = text => text.split('\n').filter(Boolean);
-
-function changedFiles() {
-  if (positional.length > 0) return positional;
-  const mergeBase = git('merge-base', 'HEAD', base).trim();
-  return [...new Set([...lines(git('diff', '--no-renames', '--name-only', mergeBase)), ...lines(git('ls-files', '--others', '--exclude-standard'))])];
-}
 
 function diffOf(changed) {
   if (changed.length === 0) return '';
@@ -35,22 +29,10 @@ function diffOf(changed) {
   return git('diff', '--no-renames', '-U0', mergeBase, '--', ...changed);
 }
 
-function readSpecs() {
-  const specs = [];
-  for (const suite of SUITES) {
-    const dir = SUITE_DIRS[suite];
-    for (const rel of readdirSync(`${root}/${dir}`, { recursive: true })) {
-      const path = `${dir}/${String(rel).replaceAll('\\', '/')}`;
-      if (path.endsWith('.spec.ts') && !path.includes('node_modules')) specs.push({ path, text: readFileSync(`${root}/${path}`, 'utf8') });
-    }
-  }
-  return specs;
-}
-
 let result;
 try {
-  const changed = changedFiles();
-  result = selectSpecs({ changed, diff: diffOf(changed), specs: readSpecs(), env: process.env });
+  const changed = positional.length > 0 ? positional : changedFiles(root, base);
+  result = selectSpecs({ changed, diff: diffOf(changed), ...readTestModules(root), env: process.env });
 } catch (error) {
   console.error(`affected-specs: ${String(error.message).split('\n')[0]}`);
   process.exit(2);

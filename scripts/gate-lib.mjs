@@ -69,6 +69,10 @@ export const RULES = [
   // Everything a player sees, and the specs that drive it.
   // The language catalogue (src/i18n) and the page shell also shape the language entries, so the deploy step runs with them.
   { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: [...BROWSER, 'deploy'], small: 'the small-tier trial accepts the pixel risk of player-facing code (AGENTS.md, Verification)' },
+  // No spec imports these, so affected-specs.mjs selects nothing for them. Every step still runs, as for an unknown path; the rule only says why the small tier may skip the browser.
+  { name: 'tools', test: p => /^(scripts|tests\/turn-local|tests\/types)\//.test(p) || p === 'src/env.d.ts', steps: [...STEPS], small: 'no browser page loads them: `pnpm check` type-checks, runs or unit-tests what a merge needs' },
+  { name: 'unit-support', test: p => /^tests\/support\/(dom-stub|email-samples|source-files)\.ts$/.test(p), steps: [...STEPS], small: 'only unit tests import them, and `pnpm check` runs those' },
+  { name: 'suite-support', test: p => /^tests\/support\/(keep-failure-reporter\.ts|mute-audio\.js)$/.test(p), steps: [...STEPS], small: 'loaded by every suite through its config or server, not by import: they keep failure output and mute the sound, the full gate on main runs them' },
 ];
 
 /**
@@ -90,13 +94,17 @@ export function selectSteps(files) {
 
 /**
  * Files rota would class as small although a rule without `small` sends them to `engines` or
- * `visual`: no glob of `riskyGlobs` (rota's `change.riskyPaths`) matches them. Empty when aligned.
+ * `visual`: no glob of `riskyGlobs` (rota's `change.riskyPaths`) matches them. Also the files no rule
+ * matches that `smallGlobs` (`change.smallPaths`) lets in and for which `selects(file)` (the spec
+ * selection of affected-specs) finds no spec. Empty when aligned.
  */
-export function smallTierGaps(files, riskyGlobs, rules = RULES) {
+export function smallTierGaps(files, riskyGlobs, rules, { smallGlobs, selects }) {
+  const within = (file, globs) => globs.some(glob => matchesGlob(file, glob));
   return files.filter(file => {
+    if (within(file, riskyGlobs)) return false;
     const rule = rules.find(r => r.test(file));
-    if (!rule || rule.small || !rule.steps.some(s => s === 'engines' || s === 'visual')) return false;
-    return !riskyGlobs.some(glob => matchesGlob(file, glob));
+    if (!rule) return within(file, smallGlobs) && !selects(file);
+    return !rule.small && rule.steps.some(s => s === 'engines' || s === 'visual');
   });
 }
 
