@@ -12,6 +12,7 @@ import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
 import type { BuyOutcome } from '../../../src/app/economy-port';
 import type { Profile } from '../../../src/config/types';
+import { defaultSkinRef } from '../../../src/config/skin';
 import { economyPortOf } from './support/economy-port';
 import { fakeProfileUi } from './support/profile-ui';
 
@@ -104,5 +105,33 @@ describe('a purchase answered while its profile is still active', () => {
     expect(await result).toBe(true);
     await flush();
     expect(x.A.skin.parts).not.toContain('cap:rot');
+  });
+});
+
+describe('a purchase answered after a match started (#2709)', () => {
+  const started = (phase: 'play' | 'paused') => {
+    const x = rig();
+    const result = x.service.buyItem('cap:rot');
+    x.S.match.phase = phase;
+    x.S.skins = [{ id: 'bumps', parts: ['lei'] }, { id: 'plain', parts: ['tophat'] }];   // both sides as the match start dressed them
+    return { ...x, result, worn: structuredClone(x.S.skins) };
+  };
+
+  it.each(['play', 'paused'] as const)('leaves the skins of both sides alone in phase %s and stores the item as worn', async phase => {
+    const x = started(phase);
+    x.answer();
+    expect(await x.result).toBe(true);
+    x.service.profileActions.clearPreview();   // the wardrobe ends its trial after the answer
+    expect(x.S.skins).toEqual(x.worn);
+    expect(x.A.skin.parts).toContain('cap:rot');
+  });
+
+  it('shows the bought item on the menu figure after the match', async () => {
+    const x = started('play');
+    x.answer();
+    await x.result;
+    G.toMainMenu(x.app, { rng: seededRng(2), openMenu: vi.fn() } as unknown as Parameters<typeof G.toMainMenu>[1]);
+    expect(x.S.skins[0].parts).toContain('cap:rot');
+    expect(x.S.skins[1]).toEqual(defaultSkinRef());
   });
 });

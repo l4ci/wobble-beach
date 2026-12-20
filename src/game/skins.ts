@@ -23,8 +23,12 @@ export function assignOnlineSkins(app: AppState): void {
   for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(app.session.online.cosmetics[i].skin) : defaultSkinRef();
 }
 
-/** Menu figure = active profile (side 0); side 1 wears the default. */
+/** Only the menu phase shows the menu figure: in a match both skins belong to its players, and a late purchase answer must not redress them (#2709). */
+const showsMenuFigure = (app: AppState): boolean => app.session.match.phase === 'menu';
+
+/** Menu figure = active profile (side 0); side 1 wears the default. Does nothing outside the menu phase. */
 export function assignMenuSkins(app: AppState, profile: Profile | null): void {
+  if (!showsMenuFigure(app)) return;
   app.session.skins[0] = visibleFeatures(app.session).skins ? copy(profile?.skin) : defaultSkinRef();
   app.session.skins[1] = defaultSkinRef();
 }
@@ -34,13 +38,14 @@ export function assignMenuSkins(app: AppState, profile: Profile | null): void {
  * draws half a set; the profile stays untouched. Each item replaces its slot, in order, like `equipSet` wears a set.
  */
 export function previewSkin(app: AppState, profile: Profile, itemIds: readonly string[]): void {
+  if (!showsMenuFigure(app)) return;
   app.session.skins[0] = copy(itemIds.reduce(withItem, profile.skin));
 }
 
 /** Discard the preview: the menu figure wears the stored skin again. */
 export function clearPreview(app: AppState, profile: Profile | null): void { assignMenuSkins(app, profile); }
 
-/** Equip in the menu: the profile wears the new skin and the menu figure changes at once. The caller saves. */
+/** Equip: the profile wears the new skin at once, and so does the menu figure in the menu; a running match keeps its skins. The caller saves. */
 export function equipSkin(app: AppState, profile: Profile, skin: SkinRef): void {
   profile.skin = copy(skin);
   assignMenuSkins(app, profile);
