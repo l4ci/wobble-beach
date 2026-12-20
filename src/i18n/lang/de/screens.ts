@@ -37,7 +37,7 @@ export const deScreens = {
   'screens.common.noticeRetry': "Nochmal",
   'screens.common.noticeView': "Ansehen",
   'screens.common.loadFailed': "Diese Ansicht konnte nicht laden",
-  'screens.common.loadRetry': "Tippen, um es erneut zu versuchen",
+  'screens.common.loadRetry': "Prüfe deine Verbindung",
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
   'screens.menu.goldPending': '+{n} offen',

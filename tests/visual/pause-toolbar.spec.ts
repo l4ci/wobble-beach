@@ -160,3 +160,20 @@ test('the X is named Back while Settings is open and returns to the pause list @
   await expect(page.locator('#menubtn')).toBeHidden();
   await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'RESUME' }))).toBeVisible();
 });
+
+// #2584: Settings under the home's logo keeps clear of it (--panel-floor from --brand-clear); in the pause list the logo is hidden and the card does not leave that room.
+test('Settings from the pause list does not reserve the logo room above the card @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await boot(page);
+  const floor = () => page.evaluate(() => getComputedStyle(document.getElementById('menu')!).getPropertyValue('--panel-floor').trim());
+  await page.click('#settings-button');
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', false);
+  expect(Number.parseFloat(await floor()), 'home Settings clears the logo').toBeGreaterThan(0);
+  await page.click('#m-settings-back');
+  await startBotMatch(page);
+  await page.click('#menubtn'); await finishAnimations(page);
+  await page.click('#p-settings');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
+  expect(await floor(), 'pause Settings has no logo to clear').toBe('');
+});

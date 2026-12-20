@@ -36,7 +36,7 @@ export const esScreens = {
   'screens.common.noticeRetry': "Reintentar",
   'screens.common.noticeView': "Ver",
   'screens.common.loadFailed': "No se pudo cargar esta pantalla",
-  'screens.common.loadRetry': "Toca para volver a intentarlo",
+  'screens.common.loadRetry': "Revisa tu conexión",
   'screens.common.yourGold': 'Tu oro',
   'screens.common.gold': '{n} de oro',
   'screens.menu.goldPending': '+{n} pendiente',

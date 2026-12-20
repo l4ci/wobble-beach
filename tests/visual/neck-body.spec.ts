@@ -24,8 +24,8 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
         // (#2014) overflows the chip and counts there.
         expect(await cat.evaluate(e => {
           const r = e.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(e);
-          const text = range.getBoundingClientRect();
-          return text.left >= r.left + e.clientLeft - 0.5 && text.right <= r.left + e.clientLeft + e.clientWidth + 0.5;
+          const text = range.getBoundingClientRect(), z = Number.parseFloat(getComputedStyle(e.closest('#menu') ?? e).zoom) || 1;   // client sizes are the menu's lengths, rects window pixels (#2584)
+          return text.left >= r.left + e.clientLeft * z - 0.5 && text.right <= r.left + (e.clientLeft + e.clientWidth) * z + 0.5;
         }), await cat.innerText()).toBe(true);
       }
       await page.click('[data-chip="neck"]');

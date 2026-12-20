@@ -157,6 +157,20 @@ it('keeps focus that is already on the new screen when asked to preserve it', ()
   expect(document.activeElement).toBe(t.tile);
 });
 
+it('a late refocus timer does not act once another screen is showing (#2703)', () => {
+  const t = setup();
+  const back = { id: 'm-step2', contains: () => false, querySelector: () => null, querySelectorAll: () => [t.tile] };
+  t.nodes['m-step2'] = back;
+  t.router.register({ id: 'm-step2', group: 'menu', primary: 'primary' }, { hidden: true });
+  t.keyboard.noteInput('other');
+  t.tile.focus();
+  t.keyboard.kbRefocus('m-step1', true);   // the show of m-step1 scheduled it
+  t.router.show('m-step2'); // a Back ran before the timer: the new screen placed the focus and owns its own refocus
+  t.primary.focus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.primary);
+});
+
 it('lists links as arrow-navigable items', () => {
   const t = setup();
   t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);

@@ -264,7 +264,7 @@ export const ctxScreens = {
   // ----- common -----
   'screens.common.back': 'Back button on screens (top left, with an arrow added by the layout). Max ~12 characters.',
   'screens.common.loadFailed': 'Title of a short notice when a screen could not be downloaded (bad connection, or the game was just updated). Max ~40 characters.',
-  'screens.common.loadRetry': 'Second line of that notice: tapping the notice tries to load the screen again. Max ~40 characters.',
+  'screens.common.loadRetry': 'Second line of that notice: a hint on what to check before the Retry button is used. Do not tell the player to tap the notice; it has a button. Max ~40 characters.',
   'screens.common.close': 'Button and aria label that closes a dialog or panel. Max ~12 characters.',
   'screens.common.noticeClaim': 'Button on a short notice (toast) about a finished quest: it collects the gold reward at once. Use the verb of the claim button on the quest row. One word if possible, max ~10 characters.',
   'screens.common.noticeRetry': 'Button on a short notice (toast) that says a screen could not load: it tries the load again. Max ~12 characters.',

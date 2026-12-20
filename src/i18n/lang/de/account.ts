@@ -117,7 +117,7 @@ export const deAccount = {
   "referral.paid": "Gold erhalten",
   "referral.open": "Läuft",
   "referral.toast": "Einladung belohnt",
-  "referral.toastSub": "{n} {n|Einladung hat|Einladungen haben} dir Gold gebracht. Tippe zum Ansehen.",
+  "referral.toastSub": "{n} {n|Einladung hat|Einladungen haben} dir Gold gebracht.",
   "referral.offer.title": "Einladung",
   "referral.offer.body": "Nimmst du die Einladung von {name} an? Wenn du annimmst, bekommt ihr beide {gold} Gold.",
   "referral.offer.bodyNameless": "Nimmst du die Einladung an? Wenn du annimmst, bekommt ihr beide {gold} Gold.",

@@ -8,6 +8,19 @@ import { toastPadFallback } from '../../../src/ui/components/pad-fallback-notice
 import { toastResultNotSaved } from '../../../src/ui/components/result-notice';
 import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
+import { itQuests } from '../../../src/i18n/lang/it/quests';
+import { itScreens } from '../../../src/i18n/lang/it/screens';
+
+/**
+ * The action notices show the Italian texts in every frame language (#2690): Italian has the widest finished-quest title and
+ * load-failed title of the 8 languages, measured in Fredoka 700 15px (tests/ui-library/toast-longest-title.spec.ts re-measures
+ * all 8 and fails when another language is wider). Beside the two buttons it is the case that needs the most lines.
+ */
+const WIDEST = {
+  questReady: (n: number) => itQuests['quests.ready'].replace('{n}', String(n)),
+  loadFailed: itScreens['screens.common.loadFailed'], loadRetry: itScreens['screens.common.loadRetry'],
+  claim: itScreens['screens.common.noticeClaim'], retry: itScreens['screens.common.noticeRetry'],
+} as const;
 
 /** The refusal messages of a server command (#1346 slice 4), as app/profile-service.ts toasts them with the item as the second line. */
 const COMMAND_TOASTS = {
@@ -62,10 +75,10 @@ export const feedback: LibraryCase[] = [
       { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },
       { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
       // #2646: an offered action has its own button; the × closes and runs nothing, also for a merged group.
-      { state: 'action-toast', selector: '#toast.show .toast-offer .toast-action', role: 'button', text: () => t('screens.common.noticeRetry'), act: () => click('button[data-toast="action"]') },
+      { state: 'action-toast', selector: '#toast.show .toast-offer .toast-action', role: 'button', text: WIDEST.retry, act: () => click('button[data-toast="action"]') },
       { state: 'action-closed', selector: 'button[data-toast="action"][data-ran="0"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action"]'); click('#toast button.toast-close'); } },
       { state: 'action-run', selector: 'button[data-toast="action"][data-ran="1"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action"]'); click('#toast .toast-action'); } },
-      { state: 'action-merged-toast', selector: '#toast.show .toast-offer:only-child .toast-action', role: 'button', text: () => t('screens.common.noticeClaim'), act: () => click('button[data-toast="action-merged"]') },
+      { state: 'action-merged-toast', selector: '#toast.show .toast-offer:only-child .toast-action', role: 'button', text: WIDEST.claim, act: () => click('button[data-toast="action-merged"]') },
       { state: 'action-merged-closed', selector: 'button[data-toast="action-merged"][data-ran="0"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action-merged"]'); click('#toast button.toast-close'); } },
     ],
     async mount({ card }) {
@@ -96,8 +109,8 @@ export const feedback: LibraryCase[] = [
           else if (kind === 'rarity') toast({ gain: SETS_ICON, title: t('rarity.unlocked', { name: t('rarity.shell') }), sub: '' });
           else if (kind === 'level-required') toast({ notice: 'mark:warning', title: t('screens.shop.levelRequired', { n: 10 }), sub: 'Cap' });
           else if (kind === 'merged') for (const amount of [20, 50]) toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: amount }), sub: 'Fixture', merge: { kind: 'gold-credit:fixture', amount, title: gold => t('screens.ach.claimedTitle', { gold }) } });
-          else if (kind === 'action') toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: ran } });
-          else if (kind === 'action-merged') for (const sub of ['Wins', 'Points']) toast({ gain: 'quest:wins', title: 'Quest complete', sub, action: { label: t('screens.common.noticeClaim'), run: ran }, merge: { kind: 'quest-ready:fixture' } });
+          else if (kind === 'action') toast({ notice: 'mark:warning', title: WIDEST.loadFailed, sub: WIDEST.loadRetry, action: { label: WIDEST.retry, run: ran } });
+          else if (kind === 'action-merged') for (const sub of ['Wins', 'Points']) toast({ gain: 'quest:wins', title: WIDEST.questReady(5), sub, action: { label: WIDEST.claim, run: ran }, merge: { kind: 'quest-ready:fixture', amount: 5, title: WIDEST.questReady } });
           else if (kind === 'warning') toast({ notice: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
           // #1715: a purchase shows the icon of the bought item's category; a set shows the shop's Sets icon.
           else if (kind === 'purchase') toast({ gain: 'cosmetic:cap', title: 'Purchased', sub: 'Cap' });

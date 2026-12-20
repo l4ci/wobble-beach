@@ -18,7 +18,7 @@ for (const [mode, screen] of [['bot', '#m-step2'], ['tournament', '#m-tour'], ['
       root.hidden = false;
       for (const a of root.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 0; }
       const box = el.getBoundingClientRect();
-      return { x: box.x + box.width / 2, y: box.bottom - 16 };
+      return { x: box.x + box.width / 2, y: Math.min(box.bottom - 16, innerHeight - 40) };   // the scaled menu's lowest tile enters from below the window (#2584)
     });
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();

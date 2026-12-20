@@ -4,7 +4,8 @@ import { ownedCounts } from '../data/achievements';
 import type { GameMode, RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
-import type { MatchStats } from '../sim/types';
+import type { QuestMatchResult } from '../config/quests';
+import type { MatchStats, Side } from '../sim/types';
 import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
 import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, pointPlayed, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
@@ -164,6 +165,16 @@ export { pointPlayed };
 export function atSetBreak(e: Pick<EarlyEnd, 'score' | 'setScores'>): boolean {
   const last = e.setScores[e.setScores.length - 1];
   return !!last && (e.score[0] !== 0 || e.score[1] !== 0) && last[0] === e.score[0] && last[1] === e.score[1];
+}
+
+/**
+ * The quest result of an online early end (give-up, leave or lost connection, #2694), as the client and the server read it: the
+ * finished sets, the running set (0-0 during a set break), the smashes, and no touches (a departure result carries none).
+ * Both seats settle it; no match played or won.
+ */
+export function questDepartureResult(o: { winner: Side; evidence: Pick<EarlyEnd, 'score' | 'setScores'> }, stats: Pick<MatchStats, 'smashes'>): QuestMatchResult {
+  const { score, setScores } = o.evidence, open: [number, number] = atSetBreak({ score, setScores }) ? [0, 0] : [score[0], score[1]];
+  return { endKind: 'giveup', winner: o.winner, setScores: setScores.map(p => [p[0], p[1]]), open, touches: [0, 0], smashes: [stats.smashes[0], stats.smashes[1]] };
 }
 
 /** One side's peer-agreed AFK or departure end, as the client's `match-settlement` and the server's `settleVerified` know it. */

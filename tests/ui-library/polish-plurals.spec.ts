@@ -7,7 +7,7 @@ for (const viewport of ['1280x800', '390x844']) {
       query: `view=whole&locale=pl&viewport=${viewport}&verify=off`,
     });
     const toast = frame.locator('#toast.show .achtoast');
-    await expect(toast.locator('.ts')).toHaveText('5 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.');
+    await expect(toast.locator('.ts')).toHaveText('5 zaproszeń dało ci złoto.');
     expect(await toast.evaluate(element => {
       const rect = element.getBoundingClientRect();
       return rect.left >= 0 && rect.right <= innerWidth && element.scrollWidth <= element.clientWidth;

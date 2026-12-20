@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
+import { expectPx } from './scale';
 import { BALL_ITEMS } from '../../src/data/balls';
 import { COLOR_NAMES, colorLabel } from '../../src/data/colors';
 import { ITEMS, baseItemId } from '../../src/data/items';
@@ -49,13 +50,15 @@ for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mob
 }
 
 // #1575: from 1280px the quest screen grows its lines with the viewport: 1.3 times the phone size at 1280px, up to 1.6 times at 1920px and wider.
-type Scale = { name: number; count: number; bar: number; gold: number; help: number; tab: number; reset: number; width: number };
+// Font sizes are read in window pixels: a computed size is in the menu's own lengths, so it is multiplied by the menu zoom (#2584).
+type Scale = { z: number; name: number; count: number; bar: number; gold: number; help: number; tab: number; reset: number; width: number };
 const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => frame.locator('#m-quests-screen').evaluate(card => {
-  const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize), height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
-  return { name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), tab: font('[data-quest-tabs] [role=tab]'), reset: font('.quest-reset'), width: card.closest('.cardwrap')!.getBoundingClientRect().width };
+  const z = Number.parseFloat(getComputedStyle(card.closest('#menu')!).zoom) || 1;
+  const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize) * z, height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
+  return { z, name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), tab: font('[data-quest-tabs] [role=tab]'), reset: font('.quest-reset'), width: card.closest('.cardwrap')!.getBoundingClientRect().width };
 });
 // Today's sizes (the phone and small desktop size): name 15px, numbers 12.5px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px.
-const BASE: Scale = { name: 15, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 };
+const BASE: Scale = { z: 1, name: 15, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 };
 test('desktop: the quest screen scales its rows with the viewport up to 1920px', async ({ page }) => {
   await page.setViewportSize({ width: 2700, height: 1600 });
   const at: Record<string, Scale> = {};
@@ -67,7 +70,7 @@ test('desktop: the quest screen scales its rows with the viewport up to 1920px',
   }
   expect(at['1920x1080']!.name, 'name at the limit').toBeCloseTo(24, 1);
   // The tabs keep the shared control size of the achievement popup (quests.spec.ts compares the two).
-  for (const viewport of Object.keys(at)) expect(at[viewport]!.tab, `tabs at ${viewport}`).toBe(BASE.tab);
+  for (const viewport of Object.keys(at)) expectPx(at[viewport]!.tab, BASE.tab, at[viewport]!.z, `tabs at ${viewport}`);
   expect(at['1920x1080']!.width, 'the card grows with the rows').toBeGreaterThan(at['1280x800']!.width);
 });
 // AC-3: the refusal of a claim grows with the lines: the save-failed text and the disabled offline claim button.
@@ -76,12 +79,12 @@ test('desktop: the refusal of a claim scales with the lines', async ({ page }) =
   for (const [viewport, unit] of [['900x600', 1], ['1280x800', 1.3], ['1920x1080', 1.6]] as const) {
     const error = await open(page, 'quests-error-retry', viewport);
     await expect(page.locator('#viewport')).toHaveValue(viewport);
-    expect(await error.locator('#m-quests-screen .quest-error p').evaluate(el => parseFloat(getComputedStyle(el).fontSize)), `error text at ${viewport}`).toBeCloseTo(16 * unit, 1);
+    expect(await error.locator('#m-quests-screen .quest-error p').evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `error text at ${viewport}`).toBeCloseTo(16 * unit, 1);
     const offline = await open(page, 'quests-claim-offline', viewport);
     await expect(page.locator('#viewport')).toHaveValue(viewport);
     const claim = offline.locator('#m-quests-screen button.ach-claim:disabled').first();
     expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(32 * unit, 1);
-    expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
+    expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
   }
 });
 test('small desktop 900x600 keeps today\'s sizes', async ({ page }) => {

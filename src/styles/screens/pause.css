@@ -27,7 +27,7 @@
   #m-pause .pause-who{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-who h2{margin:0;text-align:center;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-weight:400;letter-spacing:.5px;font-size:20px}
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */
-  body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(env(safe-area-inset-bottom) + 24px)))}
+  body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(var(--safe-area-bottom) + 24px)))}
   #menu:not(.hidden) ~ #ctrlhint{display:none}
   /* Reward block (#581): no card, free over the scene like the buttons; the text outline carries the legibility */
   .award{display:flex;flex-direction:column;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
@@ -88,7 +88,7 @@
 
 #navigation-leave {
   font-family: Fredoka,"Fredoka Fallback",system-ui,sans-serif;
-  max-width: min(440px, calc(100vw - 32px));
+  max-width: min(440px, calc(calc(100 * var(--vw)) - 32px));
   box-sizing: border-box;
   border: 1px solid #ffffff30;
   border-radius: 18px;

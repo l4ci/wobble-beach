@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { menuScale } from './scale';
 import { ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from '../../tools/ui-library/cases/wardrobe.decl';
 
 // #1683: one selected-item bar for showcase and category. Every state of the item-bar case verifies in its own frame, and (AC-1) the
@@ -43,8 +44,11 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
       const strip = content === 'part-colours';
       for (const state of ITEM_BAR_SHOWCASE_STATES) {
         const showcase = await barFacts(page, 'showcase', `${content}-${state}`);
-        if (state === 'too-dear') expect.soft(showcase.height, `${state}: room for earning guidance`).toBeGreaterThan(82);
-        else expect.soft(showcase.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
+        // The bar's height is read rounded, in window pixels: 82 menu px times the factor (98.4 read as 98 at 1280x800, 0.4 px).
+        const k = await menuScale(page);
+        if (state === 'too-dear') expect.soft(showcase.height, `${state}: room for earning guidance`).toBeGreaterThan(82 * k);
+        else if (k === 1) expect.soft(showcase.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
+        else expect.soft(Math.abs(showcase.height - 82 * k), `${state}: one bar height (#1683, PR #1745 review), ${showcase.height} vs 82 x ${k}`).toBeLessThanOrEqual(0.5);
         // Unowned seasonal samples live only on their showcase tab.
         if (!(ITEM_BAR_WARDROBE_STATES as readonly string[]).includes(state)) continue;
         const wardrobe = await barFacts(page, 'wardrobe', `${content}-${state}`);

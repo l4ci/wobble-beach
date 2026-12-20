@@ -1,5 +1,6 @@
 import { arenaArt } from '../arena-load';
 import { NET_TOP } from '../../config/constants';
+import { menuZoom } from '../../ui/zoom';
 import { netTop } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { createMenuSceneLayout } from '../menu-scene-layout';
@@ -89,7 +90,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     if (!h.menu.menu.menuOpen()) return;
     const open = router.visible();
     if (open === 'm-inventory') wardrobe.reorient(); else if (screenCamera.isHome(open, match.phase)) homeCamera.reorient();
-  });
+  }, () => { const menu = document.getElementById('menu'); return menu ? menuZoom(menu) : 1; });
   const { reducedMotion } = h.match;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const screenCamera = createScreenCamera(S.camera, homeCamera);
@@ -154,7 +155,7 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();
   h.menu.menu.syncButton();   // the X names what it does on the screen now visible
-  h.menu.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
+  h.menu.menu.kbRefocus(id, true);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
   h.match.navigation.schedule();
   clearQuickReturn(id);   // only replay(el, true) right after show sets the quick return
 }

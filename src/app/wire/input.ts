@@ -109,7 +109,7 @@ export function buildInput(h: InputInputs): InputGroup {
   pickRef.pick = reactionUi.pick;
   const frame = createFrameLoop({ ...h, inputApi, settingsUi }, reactionUi);
   attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
-  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); }, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient, homeBackdrop: id => h.routing.screenCamera.isHome(id, S.match.phase),
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.routing.menuSceneLayout.invalidate(); if (menu.menuOpen()) h.routing.menuSceneLayout.settle(); }, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, reorientWardrobe: h.routing.wardrobe.reorient, reorientHome: h.routing.homeCamera.reorient, homeBackdrop: id => h.routing.screenCamera.isHome(id, S.match.phase),
     rerenderZoom: open => { if (open === 'm-zoom') h.profileScreens.zoomBar.render(); else h.profileScreens.settingsScreen.render(); } }));
   return { inputApi, settingsUi, frame };
 }
