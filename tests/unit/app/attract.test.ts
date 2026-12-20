@@ -49,7 +49,7 @@ describe('attract match lifecycle', () => {
   it('stops without a fade when the onboarding closes, and never runs with a profile', () => {
     const { app, attract, show } = fixture();
     attract.sync();
-    show('m-step1'); app.session.profile = { id: 'p' } as Profile; attract.sync();
+    show('m-step1'); app.session.profile = { id: 'p', inventory: [] as string[] } as Profile; attract.sync();
     expect(app.session.attract).toBeNull();
     expect(app.session.mode).toBe('bot');
     expect(attract.veil()).toBe(0);
@@ -62,7 +62,7 @@ describe('attract match lifecycle', () => {
     attract.leave();
     expect(app.session.attract).toBeNull();   // leave() does not start the match on the onboarding
     attract.sync();
-    show('m-step1'); app.session.profile = { id: 'p' } as Profile;
+    show('m-step1'); app.session.profile = { id: 'p', inventory: [] as string[] } as Profile;
     attract.leave();
     expect(app.session.attract).toBeNull();
     expect(app.session.match.phase).toBe('menu');
