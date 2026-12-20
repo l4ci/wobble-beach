@@ -84,6 +84,10 @@ Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stag
 
 The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Rate changes paint immediately without resetting tick accumulation/interpolation. Ticks (60 Hz times speed), other frame work and `afterFrame` continue. The frozen test clock bypasses paint caps, drawing every tick with alpha 1. Pixel references stay unchanged. Real-device battery life has not been measured.
 
+## Parallel browser tests
+
+Each Playwright run uses 2 parallel tests unless `PW_WORKERS` (1 to 4) says otherwise. All runs of the checkout, in every worktree, share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`, `0` turns it off; pool in `.rota/tmp/browser-slots` of the main checkout). A run over the limit waits in `globalSetup` and says on stderr which runs hold the slots. A killed run's slots free themselves.
+
 ## Memory server fixtures
 
 Use `memoryWorld()` from `packages/server/src/memory-world.ts` for paired in-memory auth and document stores:

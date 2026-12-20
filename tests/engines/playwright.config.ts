@@ -15,6 +15,7 @@ export default defineConfig({
   workers,
   outputDir: '../../test-results/engines',   // its own folder: Playwright empties it at the start of a run, see playwright.config.ts
   reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'engines' }]],
+  globalSetup: '../support/browser-slots-setup.ts', // machine-wide browser worker limit (#2754)
   webServer: [
     {
       command: 'node tests/visual/serve.mjs',

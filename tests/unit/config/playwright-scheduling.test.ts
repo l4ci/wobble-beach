@@ -21,4 +21,14 @@ describe('Playwright scheduling', () => {
     expect(config.workers).toBe(workers);
     expect(config.fullyParallel).toBe(true);
   });
+
+  it.each([
+    ['visual', () => import('../../../playwright.config')],
+    ['engines', () => import('../../engines/playwright.config')],
+    ['ui-library', () => import('../../ui-library/playwright.config')],
+    ['accounts', () => import('../../accounts/playwright.config')],
+  ] as const)('%s takes its browser workers from the machine-wide limit (#2754)', async (_suite, loadConfig) => {
+    const { default: config } = await loadConfig();
+    expect(String(config.globalSetup)).toMatch(/(^|[/\\])support[/\\]browser-slots-setup\.ts$/);
+  });
 });
