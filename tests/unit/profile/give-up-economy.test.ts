@@ -43,6 +43,10 @@ describe('departureBase', () => {
     const brk: EarlyEnd = { sets: [1, 0], setScores: [[15, 11]], score: [15, 11], smashes: [0, 0] };
     expect(departureBase(brk, 0, 1, online, [0, 0])).toMatchObject({ xp: 22, gold: 11 });
   });
+  it('pays the staying seat the flat amount of a won game, 10 gold and 80 XP, before the first point (#2672)', () => {
+    const none: EarlyEnd = { sets: [0, 0], setScores: [], score: [0, 0], smashes: [0, 0] };
+    for (const side of [0, 1] as const) expect(departureBase(none, side, side, online, none.score)).toMatchObject({ gold: 10, xp: 80 });
+  });
   it('pays a scoreless leaver nothing, also with a smash on record', () => {
     const none: EarlyEnd = { sets: [0, 0], setScores: [], score: [0, 0], smashes: [0, 1] };
     expect(departureBase(none, 0, 1, online, none.score)).toEqual({ gold: 0, xp: 0 });

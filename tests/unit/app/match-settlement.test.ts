@@ -18,6 +18,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { OnlineEndReason, OnlineView } from '../../../src/config/online-view';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { countedOnlineResult } from '../../../src/config/online-result';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { settleVerified } from '../../../src/profile/canonical-match';
 import type { Phase } from '../../../src/sim/types';
 import type { ServerEconomy } from '../../../src/app/economy-port';
@@ -477,6 +478,37 @@ describe('client and server settle AFK and departure ends alike', () => {
       expect(S.lastAwards[side]).toEqual(server!.view);
     });
   }
+});
+
+// #2672 (maintainer decision of 2026-12-20): before the first point the staying seat gets 10 gold and 80 XP, the leaving seat nothing.
+// Only Ranked counts a 0:0 departure; in an unranked match it is no result and pays neither seat. The server's half: ledger-contract "2672".
+describe('a departure before the first point (#2672)', () => {
+  function scoreless(side: Side) {
+    const ctx = fixture(), { S } = ctx;
+    S.online.side = side; S.online.phase = 'playing'; S.match.phase = 'play'; S.match.stats.smashes = [0, 0];
+    return ctx;
+  }
+  const evidence = { sets: [0, 0] as [number, number], score: [0, 0] as [number, number], setScores: [] };
+
+  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('ranked: side %i, winner %i is paid on the device as the server books it', async (side, winner) => {
+    const { S, repo, mine, settlement } = scoreless(side);
+    S.online.conn.policy = RANKED;
+    expect(await settlement.end(endOf({ kind: 'departure', id: '78:departure', winner, evidence }))).toBe('settled');
+    const server = settleVerified(newProfileStats(), { winner, ...evidence, smashes: [0, 0], playSeconds: 61, ending: 'departure' }, S.online.rules!, side, { hour: 12, name: mine.name, inventory: [...mine.inventory], weekendFactor: S.weekendFactor })!;
+    const paid = side === winner ? { gold: 10, xp: 80 } : { gold: 0, xp: 0 };
+    expect(S.lastAwards[side]).toMatchObject(paid);
+    expect(server.award).toMatchObject(paid);
+    expect(S.lastAwards[side]).toEqual(server.view);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: paid.xp, games: 1 });
+  });
+
+  it.each([['ranked', RANKED, 'settled'], ['unranked', UNRATED, 'not-counted']] as const)('%s: the device that leaves settles only a counted departure', async (_, policy, outcome) => {
+    const { S, mine, settlement } = scoreless(0);
+    S.online.conn.policy = policy;
+    S.online.runner = { verifiedThrough: 600 } as unknown as NonNullable<typeof S.online.runner>;
+    expect(await settlement.leaving()).toBe(outcome);
+    expect(S.stats[mine.id]).toMatchObject({ gold: 0, xp: 0, games: outcome === 'settled' ? 1 : 0 });
+  });
 });
 
 describe('AC-1 every match end writes the stats document exactly once', () => {
