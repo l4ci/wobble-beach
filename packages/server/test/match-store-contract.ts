@@ -240,6 +240,26 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.issue(f.proof, f.device, ticket('v2'), 2)).toMatchObject({ kind: 'ok' });
     });
 
+    it('takes a give-up of a bot ticket after its expiry and closes the ticket once (#2683)', async () => {
+      const f = await make(), m = f.store.matches;
+      for (const id of ['lg1', 'lg2']) await m.issue(f.proof, f.device, ticket(id), limits);
+      await m.issue(f.proof, f.device, ticket('lg3', '2p'), limits);
+      const late = { now: 5000, giveUp: true };
+      const given: Outcome = { ok: true, end: null, result: { ...verified('lg1'), winner: 1, ending: 'giveup', giver: 0 } };
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'digest' });
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, late))).toMatchObject({ kind: 'verify' });
+      const accepted = { kind: 'verdict', verdict: { status: 'accepted', result: { ending: 'giveup', giver: 0 } } };
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, given, late))).toMatchObject(accepted);
+      expect(await m.read(f.proof, f.device, 'lg1')).toMatchObject({ status: 'settled', closedAt: 5000 });
+      // the same log again reads the stored verdict; another log (a late report, a copied storage) is refused
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, late))).toMatchObject(accepted);
+      expect(await m.commit(f.proof, f.device, 'lg1', input(2, given, late))).toEqual({ kind: 'used' });
+      // the flag on a log that turns out finished does not carry a win past the expiry, and other modes keep it
+      expect(await m.commit(f.proof, f.device, 'lg2', input(1, ok('lg2'), late))).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'lg2')).toMatchObject({ status: 'open', result: null });
+      expect(await m.commit(f.proof, f.device, 'lg3', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'expired' });
+    });
+
     it('answers every state that needs no log before asking for its digest', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');

@@ -1,7 +1,7 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, atSetBreak, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
-import { ROUTES } from '@wobble/shared/protocol';
+import { MATCH_TICKET_TTL_MS, ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
@@ -128,6 +128,40 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     expect(st.xp).toBe(base.xp);
     const entries = await r.store.ledger.entries(a.id);
     expect(entries.every(e => e.source === 'match' || e.source === 'level')).toBe(true);
+  });
+
+  it('books a give-up that arrives after the ticket expired, once, with the same reward; a finished log stays expired (#2683)', async () => {
+    const fx = fixtureOf('bot-hard-win'), cut = cutOf(fx, Math.floor(decodeFrames(fx.frames).length * 0.75));
+    const book = async (name: string, wait: number) => {
+      const r = await setup(), a = await r.account(name);
+      await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
+      const id = ((await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' })).json() as { id: string }).id;
+      r.advance(wait);
+      return { r, a, id };
+    };
+    // Thursday and Friday: no weekend bonus on either
+    const inTime = await book('giveup-in-time', matchMs(fx)), late = await book('giveup-late', MATCH_TICKET_TTL_MS + matchMs(fx));
+    for (const { r, a, id } of [inTime, late]) {
+      const res = await r.post(a, resultUrl(id), cut.submission);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ status: 'accepted', result: { ending: 'giveup', giver: 0, winner: 1 } });
+    }
+    const balance = await late.r.store.ledger.balance(late.a.id, 'p1');
+    expect(balance!.xp).toBeGreaterThan(0);
+    expect(balance).toEqual(await inTime.r.store.ledger.balance(inTime.a.id, 'p1'));
+    // a repeat reads the verdict, the full log of the same match is refused: one booking
+    const rows = await late.r.store.ledger.entries(late.a.id);
+    expect((await late.r.post(late.a, resultUrl(late.id), cut.submission)).statusCode).toBe(200);
+    expect((await late.r.post(late.a, resultUrl(late.id), submissionOf(fx))).json()).toEqual({ error: 'ticket-used' });
+    expect(await late.r.store.ledger.entries(late.a.id)).toEqual(rows);
+    // a finished log is no give-up, with or without the flag
+    const won = await book('win-late', MATCH_TICKET_TTL_MS + matchMs(fx));
+    for (const body of [submissionOf(fx), { ...submissionOf(fx), giveUp: { seat: 0 } }]) {
+      const res = await won.r.post(won.a, resultUrl(won.id), body);
+      expect(res.statusCode).toBe(410);
+      expect(res.json()).toEqual({ error: 'ticket-expired' });
+    }
+    expect(await won.r.store.ledger.entries(won.a.id)).toEqual([]);
   });
 
   it('refuses a give-up log with no point played: no verdict result, no ledger row, no game', async () => {

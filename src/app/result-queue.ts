@@ -41,6 +41,12 @@ export const MAX_QUEUE_ENTRIES = 20;
 /** At most this many characters of the stored queue: a log is up to 1 MiB, and the saves share the browser's storage. */
 export const MAX_QUEUE_BYTES = 2_000_000;
 
+/**
+ * How long a give-up waits from the time it is queued. The server takes the give-up of a bot match after the ticket's expiry too
+ * (#2683), so the ticket does not end the wait; this bound only keeps an entry that is never sent from staying for good.
+ */
+export const GIVE_UP_KEEP_MS = 30 * 24 * 60 * 60_000;
+
 /** What one entry did in one pass: gone for good (booked or not), moved to `pending`, or left as it is. */
 type Step = 'booked' | 'dropped' | 'pending' | 'keep';
 type Attempt = { step: Step; result?: VerifiedResult };
@@ -164,7 +170,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
 
   return {
     enqueue(e) {
-      const entry: QueuedResult = { ...e, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: e.state ?? 'queued' };
+      const expiresAt = e.submission.giveUp ? Math.max(e.expiresAt, deps.now() + GIVE_UP_KEEP_MS) : e.expiresAt;
+      const entry: QueuedResult = { ...e, expiresAt, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: e.state ?? 'queued' };
       if (!entry.participants.length) return;
       const q = readResultQueue(kv);
       if (q.entries.some(x => same(x, entry)) || [...directEntries].some(x => same(x, entry))) return;

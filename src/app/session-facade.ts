@@ -175,8 +175,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   };
   /**
    * Rebuilds the open match and puts it on the pause screen (#2407); `then` decides what follows. A match that does not rebuild is
-   * dropped with a message. A match past its limit has no live ticket any more: it ends as a give-up at once (`settle`), and a
-   * ticket that cannot book it takes no upload.
+   * dropped with a message. A match past its limit ends as a give-up at once (`settle`), on its ticket: the server still takes the
+   * give-up of a bot match then and books it (#2683).
    */
   const reopen = (settle: boolean): void => {
     const open = d.openMatch;
@@ -191,11 +191,13 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     };
     withView(() => withParts(() => hold(rebuild(), () => {
       if (!rebuilt) { open.close(); open.unusable(); announce(); return; }
-      const ticket = expired ? null : entry.ticket, deps = d.deps();
+      const ticket = entry.ticket, deps = d.deps();
+      // The server books with the weekend factor of the booking time: long after the start only the factor of now shows what it books.
+      const weekendFactor = expired && ticket ? deps.weekendFactor?.() ?? entry.weekendFactor : entry.weekendFactor;
       adoptOpenMatch(app, { profileOf: deps.profileOf, serverEconomy: deps.serverEconomy, records: !!deps.replay, openMenu: deps.openMenu }, entry.replay, rebuilt, entry.variant,
-        { daytime: entry.daytime, weekendFactor: entry.weekendFactor, bot: entry.bot, ticketId: ticket?.id ?? null });
+        { daytime: entry.daytime, weekendFactor, bot: entry.bot, ticketId: ticket?.id ?? null });
       if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}) });
-      unpaidIdentity = entry.unpaid || (expired && entry.ticket !== null) ? app.session.matchIdentity : null;
+      unpaidIdentity = entry.unpaid ? app.session.matchIdentity : null;
       d.matchStarted?.('bot', 'resume');
       if (settle || expired) {
         // Before the first played point nothing counts: the match just closes, as a give-up of today leaves.

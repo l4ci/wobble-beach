@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
+import type { MatchTicketEnd } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createSessionFacade } from '../../../src/app/session-facade';
+import type { LocalTickets } from '../../../src/app/local-tickets';
 import { createOpenMatches } from '../../../src/app/open-match';
 import { createOpenMatchStore, OPEN_MATCH_LIFE_MS, readOpenMatches } from '../../../src/storage/open-match';
 import { KEYS } from '../../../src/storage/keys';
@@ -23,19 +25,21 @@ function memoryKv(): KeyValueStore & { map: Map<string, string> } {
 }
 
 /** One page of the app: a session, its facade and the open-match service on a shared storage. */
-function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number } } = {}) {
+function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number }; weekendFactor?: number } = {}) {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
   s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
   const owners = opt.owners ?? ['p1'];
   const open = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p1', profileIds: () => owners, tab: opt.tab ?? 'tab-a',
     tickets: { takenOf: () => opt.taken ? { account: null, profiles: ['p1', null], expiresAt: opt.taken.expiresAt } as never : null } });
+  const ended: MatchTicketEnd[] = [], restored: string[] = [];
   const calls = { given: 0, settled: 0, refused: 0, unusable: 0, afterGiveUp: 0, started: [] as string[], menus: [] as string[] };
   const deps: G.SessionDeps = { rng, profileOf: () => PROFILE, burstConfetti: noop, buzz: noop, tourRecord: noop,
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
     openMenu: kind => { calls.menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
-    replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink };
+    replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink, ticketEnded: e => { ended.push(e); }, weekendFactor: () => opt.weekendFactor ?? 1 };
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
+    tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
   const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
@@ -44,7 +48,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
   const controls = () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y > 300 }, idle] as const;
   const tick = (n = 1) => { for (let i = 0; i < n && s.match.phase !== 'over'; i++) G.tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks, openMatch: deps.openMatch }); };
   const untilPoint = () => { for (let i = 0; i < 100_000 && s.match.score[0] + s.match.score[1] === 0; i++) tick(); };
-  return { app, s, open, facade, calls, tick, untilPoint, deps, owners };
+  return { app, s, open, facade, calls, tick, untilPoint, deps, owners, ended, restored };
 }
 
 async function started(kv = memoryKv(), clock = { now: 1_000_000 }) {
@@ -125,6 +129,25 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(b.calls.given).toBe(1);
     expect(b.calls.settled).toBe(0);
     expect(b.open.entry()).toBeNull();
+  });
+
+  it('sends the log of a match past its limit as a give-up on its ticket, so the server books what the device shows (#2683)', async () => {
+    const { kv, clock } = await started();
+    const store = createOpenMatchStore(kv), m = store.get('p1')!;
+    store.put({ ...m, ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: m.expiresAt }, weekendFactor: 1 });
+    clock.now = m.expiresAt + 1;
+    const b = page(kv, clock, { weekendFactor: 2 });
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(b.restored).toEqual(['t1']);
+    expect(b.ended).toHaveLength(1);
+    expect(b.ended[0]).toMatchObject({ id: 't1', checksum: m.replay.finalChecksum, giveUp: { seat: 0 } });
+    expect(b.calls.given).toBe(1);
+    expect(b.facade.unpaid()).toBe(false);
+    expect(b.s.weekendFactor).toBe(2);   // the server books with the factor of now, not of the start
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(b.ended).toHaveLength(1);
   });
 
   it('closes a match that does not rebuild, with a message and no result', async () => {
