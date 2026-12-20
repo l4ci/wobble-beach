@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachViewport } from '../../../src/app/viewport';
 
@@ -78,6 +79,22 @@ describe('app visual viewport coordination (#294)', () => {
     Object.assign(t.viewport, { width: 3840, height: 2160 });
     t.viewport.dispatchEvent(new Event('resize')); t.flush();
     expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1.8');
+  });
+
+  it('keeps the factor at 1 and the menu as high as the window where CSS zoom is missing (Firefox before 126, #2723)', () => {
+    vi.stubGlobal('CSS', { supports: (property: string) => property !== 'zoom' });
+    const t = setup();
+    Object.assign(t.viewport, { width: 1920, height: 1080 });
+    t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.style.setProperty.mock.calls.filter(([name]) => name === '--ui-scale').at(-1)).toEqual(['--ui-scale', '1']);
+    expect(t.style.setProperty.mock.calls.filter(([name]) => name === '--menu-height').at(-1)).toEqual(['--menu-height', '1080px']);
+  });
+
+  it('places the menu over the window without a condition on CSS zoom (#2723)', () => {
+    // Firefox before 126 drops a whole `@supports (zoom:2)` block, and with it `position:fixed` and the menu font.
+    const css = readFileSync(new URL('../../../src/styles/base.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/@supports[^{]*zoom/);
+    expect(css).toMatch(/^ *#menu\{[^}]*position:fixed/m);
   });
 
   it('enables constrained pause scrolling only for a real visible-height reduction', () => {
