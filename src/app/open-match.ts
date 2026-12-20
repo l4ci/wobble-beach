@@ -17,6 +17,11 @@ export interface OpenMatchesDeps {
   /** This tab: a match is continued by one tab at a time. */
   tab: string;
   tickets: Pick<LocalTickets, 'takenOf'>;
+  /**
+   * The store refused to write the match (#2733), once per refused write. `current` stays true while that refusal is the last word:
+   * a later write that succeeds, a newer refusal and the end of the match each make it false.
+   */
+  notStored(current: () => boolean): void;
 }
 
 export interface OpenMatches {
@@ -49,6 +54,15 @@ function ticketOf(id: string, taken: Taken | null, startedAt: number): OpenMatch
 
 export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
   const store = createOpenMatchStore(d.kv);
+  /** The last refused write, until a write succeeds or the match is over. */
+  let refusal: symbol | null = null;
+  const put = (m: OpenMatch): void => {
+    if (store.put(m)) { refusal = null; return; }
+    console.warn('The open match was not stored (storage is full)');
+    const mine = refusal = Symbol('refused write');
+    d.notStored(() => refusal === mine);
+  };
+  const close = (): void => { refusal = null; const id = d.profileId(); if (id !== null) store.remove(id); };
   const entry = (): OpenMatch | null => { const id = d.profileId(); return id === null ? null : store.get(id); };
   return {
     entry,
@@ -68,13 +82,13 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
         const next: OpenMatch = { profileId, startedAt, expiresAt: same ? prev.expiresAt : ticket ? ticket.expiresAt : startedAt + OPEN_MATCH_LIFE_MS, ticket, unpaid: same ? prev.unpaid : false,
           claim: { tab: d.tab, at: now }, variant: snapshot.variant, daytime: snapshot.daytime, weekendFactor: snapshot.weekendFactor, bot: snapshot.bot, replay: snapshot.replay };
         // A refused write (full storage) keeps the older state of this match, which is still a valid earlier state of it.
-        if (!store.put(next)) console.warn('The open match was not stored (storage is full)');
+        put(next);
       },
-      clear() { const id = d.profileId(); if (id !== null) store.remove(id); },
+      clear: close,
     },
     claim() { const id = d.profileId(); return id === null ? null : store.claim(id, d.tab, d.now()); },
-    markUnpaid() { const m = entry(); if (m && !m.unpaid) store.put({ ...m, unpaid: true }); },
-    close() { const id = d.profileId(); if (id !== null) store.remove(id); },
+    markUnpaid() { const m = entry(); if (m && !m.unpaid) put({ ...m, unpaid: true }); },
+    close,
     dropProfile: id => store.remove(id),
     sweep() {
       const { entries, damaged } = inspectOpenMatches(d.kv);

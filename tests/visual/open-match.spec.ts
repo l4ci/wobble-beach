@@ -64,6 +64,8 @@ test('a reload in the middle of a rally continues the same match from the pause 
   const notice = page.locator('#m-step1 [data-open-match]');
   await expect(notice).toBeVisible();
   await expect(notice.locator('[data-om-line]')).toContainText(`${before.score[0]}:${before.score[1]}`);
+  // The open card names the limit (#2733, #2407 AC-13): the whole day is left, because the harness clock starts again at the reload.
+  await expect(notice.locator('[data-om-time]')).toHaveText(/^Finish within 24 hours and (0 minutes|1 minute)$/);
   // Another bot start is closed with its reason.
   await expect(page.locator('#m-step1 [data-quick="bot"]')).toHaveAttribute('aria-disabled', 'true');
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).not.toBeNull();
@@ -161,4 +163,38 @@ test('a damaged stored match does not break the boot and is closed with a messag
   await expect(page.locator('#m-step1 [data-open-match]')).toBeHidden();
   await expect(page.getByText('could not be continued')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
+});
+
+test('a full storage shows one notice on the pause screen and nothing over the court @desktop', async ({ page }) => {
+  test.setTimeout(120_000);
+  await boot(page, { sets: 1, points: 5 });
+  await startBotMatch(page);
+  const full = (on: boolean) => page.evaluate(blocked => {
+    const w = window as unknown as { __setItem?: Storage['setItem'] };
+    const write = w.__setItem ??= Storage.prototype.setItem;
+    Storage.prototype.setItem = !blocked ? write : function (this: Storage, key: string, value: string) {
+      if (key === 'bv.openMatch.v1') throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+  }, on);
+  const toast = page.locator('#toast .toast-item'), text = 'This match can no longer be continued after a reload (storage is full)';
+  await full(true);
+  // Two refused point-end writes, then a rally: the court stays clear.
+  await tickUntil(page, 'm.score[0] + m.score[1] >= 2 && m.phase === "play"');
+  await page.evaluate(() => window.__tick(25));
+  await expect(page.locator('#toast')).toBeHidden();
+  // The pause write is refused too; the three refusals leave one notice without a count.
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await expect(toast).toHaveCount(1);
+  await expect(toast).toBeVisible();
+  await expect(toast.locator('.tt')).toHaveText(text);
+  // Back in play it is gone, and after a write that worked the next pause has nothing to report.
+  await page.locator('#p-resume').click();
+  await expect(page.locator('#toast')).toBeHidden();
+  await full(false);
+  await page.evaluate(() => window.__tick(10));
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await expect(toast).toHaveCount(0);
 });
