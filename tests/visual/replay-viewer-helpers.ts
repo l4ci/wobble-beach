@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { replayFixture } from '../support/replay-fixture';
 import { ReplayStore } from '../../src/storage/replay-store';
 import type { ReplayDoc } from '../../src/storage/replay-codec';
@@ -14,6 +15,7 @@ export async function openReplayListFixture(page: Page, count = 1, patch: Partia
     if (!store.save(entry)) throw new Error('fixture refused');
   }
   await seedPage(page, { preset: Object.fromEntries(values), now: true });
+  await settleHome(page);
   await page.locator('#m-replays1').click();
 }
 

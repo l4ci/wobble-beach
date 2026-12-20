@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
-import { clickHomeEntry, openPlay } from './menu-entry';
+import { clickHomeEntry, openPlay, settleHome } from './menu-entry';
 import { expectBooted } from './wait-for-state';
 import { onboard } from '../support/onboarding';
 
@@ -57,3 +57,27 @@ test('openPlay opens the play screen while the home nav fly-in is still running 
   await openPlay(page);
   await expect(page.locator('#m-sub')).toBeVisible();
 });
+
+// The entrance holds every home button at its start offset before the slide, so Playwright's own stability check passes there (#2752).
+for (const entry of ['#m-inv1', '#m-profile1', '[data-quick=bot]']) {
+  test(`settleHome ends the home entrance before a tap on ${entry} (#2752) @mobile`, async ({ page }) => {
+    await seedPage(page, { preset: PRESETS.player });
+    await page.addInitScript(() => {
+      // As above: a long entrance delay makes a tap in the still phase certain.
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.fly{animation-delay:1.5s!important}';
+        document.head.append(style);
+      });
+      addEventListener('pointerdown', e => {
+        const fly = (e.target as Element).closest('.fly');
+        if (fly) (window as Probe).flyDoneAtPress = fly.getAnimations().every(a => a.playState === 'finished');
+      }, true);
+    });
+    await page.goto('/dist/index.html');
+    await settleHome(page);
+    await page.locator(entry).tap();
+    expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
+  });
+}

@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { pickTab } from './wardrobe-tabs';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
@@ -23,6 +24,7 @@ async function openMenu(page: Page, consoleErrors: string[]): Promise<void> {
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   const failed = await page.locator('#boot-error').count();
   expect(failed, `boot failed: ${failed ? await page.locator('#boot-error').textContent() : ''} ${consoleErrors.join(' | ')}`).toBe(0);
+  await settleHome(page);
 }
 
 function collectConsoleErrors(page: Page): string[] {

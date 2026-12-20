@@ -1,14 +1,14 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
+import { settleHome } from './menu-entry';
 import { sessionJson, stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, cloud: boolean) {
   await seedPage(page, { preset: PRESETS.player });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
-  await expectBooted(page);
+  await settleHome(page);
 }
 
 /** The pill opens the Settings tab; Back from the Konto tab first returns to it, the second Back closes the profile. */

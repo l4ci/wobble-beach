@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles } from './seed-save';
@@ -43,6 +44,7 @@ for (const locale of ['de-DE', 'en-US']) {
         }, { lang: locale === 'de-DE' ? 'de' : 'en' });
         await page.goto('/dist/index.html');
         await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+        await settleHome(page);
       }
       const act = async (page: Page, selector: string) => {
         const button = page.locator(selector); await button.scrollIntoViewIfNeeded();
@@ -95,6 +97,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await act(page, '#inv-back');
         expect(await page.locator('#m-profile1 i').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(pillBefore);
         await page.reload();
+        await settleHome(page);
         await openColours(page);
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'true');
         expect((await stored(page)).color).toBe('Rot');

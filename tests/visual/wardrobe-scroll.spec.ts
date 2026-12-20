@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 
@@ -8,6 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory) });
   await page.goto('/dist/index.html');
+  await settleHome(page);
   await page.locator('#m-inv1').tap();
   await page.evaluate(() => document.fonts.ready);
 });

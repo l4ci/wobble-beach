@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
-import { expectBooted } from './wait-for-state';
+import { settleHome } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(BUILD);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
-  await expectBooted(page);
+  await settleHome(page);
 });
 
 for (const locale of ['de-DE', 'en-US'] as const) {
@@ -141,7 +141,7 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await page.click('#inv-back');
   await shown(page, '#m-step1');
   await page.reload();
-  await expectBooted(page);
+  await settleHome(page);
   await page.click('#m-inv1');
   await page.click('[data-chip="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);
@@ -178,7 +178,7 @@ test('history chips route through the mode action and only actual starts persist
     Object.assign(st, { lastPlayedMode: 'tournament', playCounts: { tournament: 3, bots: 7, bot: 1, online: 2, '2p': 0, event: 0 } });
     localStorage.setItem('bv.settings', JSON.stringify(st));
   });
-  await page.reload(); await expectBooted(page);
+  await page.reload(); await settleHome(page);
   await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
   await expect(page.locator('.home-quick [data-quick="tournament"]')).toBeVisible();
   await page.locator('[data-quick="bots"]').click();
@@ -187,7 +187,7 @@ test('history chips route through the mode action and only actual starts persist
   await page.locator('#m-play').click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(8);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayedMode)).toBe('bots');
-  await page.goto(BUILD); await expectBooted(page);
+  await page.goto(BUILD); await settleHome(page);
   await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
   await expect(page.locator('[data-quick="bots"]')).toBeVisible();
   await expect(page.locator('[data-quick="tournament"]')).toBeVisible();

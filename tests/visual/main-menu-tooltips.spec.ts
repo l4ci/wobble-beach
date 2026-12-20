@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
+import { settleHome } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -93,6 +94,7 @@ test('main tooltip touch never sticks after a tap @mobile', async ({ page }, inf
   const icon = page.locator('#m-replays1');
   await icon.focus();
   await expect(page.getByRole('tooltip')).toHaveText('Replays');
+  await settleHome(page);
   await icon.tap();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
   await expect(page.getByRole('tooltip')).toHaveCount(0);

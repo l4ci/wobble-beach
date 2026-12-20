@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 
 // #343: the menu palette comes from the logo. Only the XP ring, the XP bar and the profile pill dot follow the wobble colour (`--p`).
 const KEPT = ['.lvring circle', '.pfpill i', '.xpbar i'];
@@ -39,6 +40,7 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
   };
 
   await check('main menu');
+  await settleHome(page);
   await page.click('#m-profile1');
   await check('own card');
   await page.click('#me-edit');

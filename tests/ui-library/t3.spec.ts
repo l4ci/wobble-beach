@@ -8,6 +8,7 @@ import { REGISTRY_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 import { pickTab } from '../visual/wardrobe-tabs';
+import { settleHome } from '../visual/menu-entry';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -152,6 +153,7 @@ test('home: Purist hides inventory, replays and achievements docks and the accou
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();
   await expect(frame.locator('#m-gold')).toBeHidden();
+  await settleHome(frame);
   await frame.locator('#m-purist').click();
   await expect(page.locator('#events')).toContainText('settings.open');
 });
@@ -808,6 +810,7 @@ test('home: empty, full, locked and career play histories render their declared 
 
 test('home: the Career quick play button opens the career screen from home, no match (#1839, #2408)', async ({ page }) => {
   const frame = await openCase(page, 'home-history-career');
+  await settleHome(frame);
   await frame.locator('.home-quick [data-quick="career"]').click();
   await expect(page.locator('#events')).toContainText('career.open: "menu"');
   await expect(page.locator('#events')).not.toContainText('career.start');

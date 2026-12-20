@@ -3,6 +3,7 @@ import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
+import { settleHome } from './menu-entry';
 
 async function boot(page: Page, signedIn = true, purist = false): Promise<void> {
   await seedPage(page, { preset: PRESETS.player }, purist => {
@@ -15,6 +16,7 @@ async function boot(page: Page, signedIn = true, purist = false): Promise<void> 
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
   await expect(page.locator('#m-profile1')).toHaveClass(signedIn ? /account-signed-in/ : /account-signed-out/);
+  await settleHome(page);
   await page.locator('#m-profile1').click();
   await expect(page.locator('#m-me')).toBeVisible();
 }
