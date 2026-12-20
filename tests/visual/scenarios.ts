@@ -71,7 +71,7 @@ export const finishAnimations = (page: Page) =>
  * attempt, and the number of attempts depends on real time: the menu character's animation ran one frame more or less
  * from run to run (sunglasses highlight, 1 to 4 changed pixels). Only real-time waits poll now; the tick count is fixed.
  */
-const setViewport = async (page: Page, size: { width: number; height: number }) => {
+export const setViewport = async (page: Page, size: { width: number; height: number }) => {
   const willChange = await page.evaluate((z) => {
     const w = window as unknown as { __resized?: boolean };
     w.__resized = false;
