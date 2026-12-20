@@ -5,10 +5,10 @@ import type { FakeLink } from './fake-channel';
 
 export interface LossyOptions {
   seed: number;
-  /** Chance that one transmission of a message is lost. */
-  loss: number;
-  /** One-way latency in steps; a function reads the current network step at send time. Callers choose a step's duration. */
-  latency: number | ((step: number) => number);
+  /** Chance that one transmission of a message is lost; a function reads the step of that transmission, so a burst ends for the retries too. */
+  loss: number | ((step: number) => number);
+  /** One-way latency in steps; a function reads the current network step at send time and the sending end. Callers choose a step's duration. */
+  latency: number | ((step: number, from: 0 | 1) => number);
   /** Retransmission timeout in steps. Each further loss of the same message doubles it (backoff). */
   rto: number;
 }
@@ -32,9 +32,10 @@ export function lossyLink({ seed, loss, latency, rto }: LossyOptions): LossyLink
   const end = (from: 0 | 1): Channel => ({
     send(msg) {
       const to = from === 0 ? 1 : 0;
-      let due = now + (typeof latency === 'function' ? latency(now) : latency), wait = rto;
+      let sentAt = now, wait = rto;
       stats.sent++;
-      while (rng.next() < loss) { stats.lost++; due += wait; wait *= 2; }
+      while (rng.next() < (typeof loss === 'function' ? loss(sentAt) : loss)) { stats.lost++; sentAt += wait; wait *= 2; }
+      let due = sentAt + (typeof latency === 'function' ? latency(now, from) : latency);
       if (due < lastDue[from]) { stats.delayedBehind++; due = lastDue[from]; }
       lastDue[from] = due;
       inFlight.push({ due, to, wire: JSON.stringify(msg) });

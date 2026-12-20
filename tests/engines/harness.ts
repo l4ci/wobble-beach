@@ -1,4 +1,6 @@
 import { setBreakProfile } from './set-break-profile';
+import { createExperiencePeer, HITCH_MS, speedOf, type ExperienceRun } from './online-experience';
+import { startLoop } from '../../src/game/loop';
 import { runProfile, correctionFixtures, type Profile } from './rollback-profile';
 import rally from '../fixtures/golden/rally-2p.json';
 import { broadcastChannel } from '../../src/net/channel-broadcast';
@@ -44,6 +46,8 @@ declare global {
     __wbNetPlay: (delay: number, ticks: number) => Promise<NetResult>;
     /** `__wbNetPlay` that records stalls (frames without a tick, and their runs) for the loss measurement of #909. */
     __wbNetStalls: (delay: number, ticks: number, prediction: 0 | 8) => Promise<{ ticks: number; state: string; frames: number; stalledFrames: number; episodes: number[]; ms: number; sum: number }>;
+    /** Plays the production runner under the production frame loop for `seconds` and measures corrections, stalls and input-to-display time (#2653). */
+    __wbNetExperience: (o: { delay: number; turbo: boolean; seconds: number; hitchesMs: readonly number[] }) => Promise<ExperienceRun>;
   }
 }
 
@@ -186,6 +190,24 @@ window.__wbNetStalls = async (delay, ticks, prediction) => {
   runner.dispose();
   l.close();
   return result;
+};
+
+/**
+ * One side of the #2653 measurement: ticks and draws come from the game's own `startLoop` on real animation frames. A hitch
+ * blocks this page's main thread, so its ticks, draws and message handlers all wait, as in a long task.
+ */
+window.__wbNetExperience = async ({ delay, turbo, seconds, hitchesMs }) => {
+  if (!link) throw new ConnectError('not-found');
+  const l = await link;
+  const peer = createExperiencePeer({ side: netSide, delay, turbo, rules: LOG.rules, seed: LOG.seed, channel: l.channel, now: () => performance.now() });
+  startLoop(() => peer.tick(), () => peer.draw(performance.now()), () => speedOf(turbo));
+  for (const at of hitchesMs) setTimeout(() => { const end = performance.now() + HITCH_MS; while (performance.now() < end) { /* block */ } }, at);
+  await pause(seconds * 1000);
+  const result = peer.result(), through = peer.runner.ticks;
+  // The loop keeps running, unmeasured, until this side has confirmed every tick it showed; then it feeds the other side a little longer.
+  for (let i = 0; i < 100 && peer.runner.confirmedTicks < through; i++) await pause(50);
+  await pause(1500);
+  return { result, through, confirmed: peer.runner.confirmedTicks, state: peer.lockstep.state, sums: [...peer.sums] };
 };
 
 /** One side per tab: index.html?side=0 and index.html?side=1, see README.md. */

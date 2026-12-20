@@ -14,6 +14,8 @@
 - `weekly-event-online-app.spec.ts` (chromium only, same reason): the weekly event in the built app; a quick pair stays separate from a waiting Standard seeker, and a code-room guest receives the locked rules and the event label before kickoff.
 
 - `online-stalls.spec.ts` (chromium only, measurement for #909, skipped by default): two contexts over a real DataChannel, 6000 ticks, stalls (frames without a tick) and the longest stall. Packet loss is real: `lossy-udp.ts` routes UDP between the sides through a local forwarder that drops packets and delays them by 50 ms. CDP `packetLoss` does not affect DataChannels. Not WebKit: two WebKit contexts connect only via mDNS names and do not find each other (also why `webrtc.spec` is chromium only). Run: `WB_STALLS=1 WB_STALLS_LOSS=5 pnpm exec playwright test -c tests/engines/playwright.config.ts online-stalls --project chromium`; loss in percent (`WB_STALLS_LOSS`), ticks (`WB_STALLS_TICKS`) and latency in ms (`WB_STALLS_LATENCY`, default 50) are configurable.
+- `online-experience.spec.ts` (chromium only, measurement for #2653, skipped by default): corrections, stalls and input-to-display time under uneven delay, loss bursts and main-thread hitches, at normal speed and Turbo. Run with `WB_EXPERIENCE=1 PW_WORKERS=1`; settings and figures: [docs/online-latency.md](../../docs/online-latency.md).
+- Manual specs: the two measurements above are listed with their variable in `MANUAL_SPECS` (`scripts/affected-specs-lib.mjs`). The engines config reads that table, and `affected-specs.mjs` reports a changed one as `NOT RUN` instead of running it. Add a new manual spec there.
 
 Static port: `PORT`, else `ROTA_PORT_BASE`, else 4175.
 

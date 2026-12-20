@@ -36,6 +36,18 @@ export const PATH_RULES = [
  */
 export const NEVER_BY_TOKEN = ['tests/visual/compare.spec.ts'];
 
+/**
+ * Manual measurements: minutes of wall-clock time each, so the engines config registers them only while their variable is set
+ * (tests/engines/playwright.config.ts reads this table). Asked for one of them without it, Playwright exits 1 with "No tests found",
+ * so whatever rule picks such a file, it goes to `manual` and is reported as not run.
+ */
+export const MANUAL_SPECS = [
+  { path: 'tests/engines/online-stalls.spec.ts', env: 'WB_STALLS' },
+  { path: 'tests/engines/online-experience.spec.ts', env: 'WB_EXPERIENCE' },
+];
+/** The manual specs that `env` leaves switched off. */
+export const manualOff = env => MANUAL_SPECS.filter(m => !env[m.env]);
+
 const isSpec = p => /^tests\/(visual|engines|ui-library|accounts)\/(?:.+\/)?[^/]+\.spec\.ts$/.test(p);
 export const suiteOf = p => SUITES.find(s => p.startsWith(`${SUITE_DIRS[s]}/`)) ?? null;
 export const isSpecFile = isSpec;
@@ -137,11 +149,13 @@ const boundary = token => new RegExp(`(?<![\\w-])${escape(token)}(?![\\w-])`);
  *   changed  repo-relative changed paths
  *   diff     `git diff --no-renames <base> -- <changed>` text
  *   specs    every spec file as `{ path, text }`
- * Returns `{ selected: [{ path, suite, reasons: [{ rule, tokens }] }], dropped }`, in suite then path order.
+ *   env      environment of the run, decides which MANUAL_SPECS are off
+ * Returns `{ selected: [{ path, suite, reasons: [{ rule, tokens }] }], manual: [{ path, env }], dropped }`, in suite then path order.
+ * `manual`: files a rule picked that cannot run because their variable is unset; they are not in `selected`.
  * Rule a: a changed spec file. Rule b: PATH_RULES. Rule c: tokens of the diff, with the common cut (COMMON_TOKEN_SPECS),
  * the never-by-token files (NEVER_BY_TOKEN) and the cap (TOKEN_RULE_CAP, most token hits first). Rules a and b are never capped.
  */
-export function selectSpecs({ changed, diff, specs }) {
+export function selectSpecs({ changed, diff, specs, env = {} }) {
   const known = new Map(specs.map(s => [s.path, s]));
   const picked = new Map();
   const add = (path, reason) => {
@@ -172,9 +186,10 @@ export function selectSpecs({ changed, diff, specs }) {
   for (const [path, tokens] of ranked.slice(0, TOKEN_RULE_CAP)) add(path, { rule: 'token', tokens });
   // A spec that rule a or b picked also shows the tokens that name it.
   for (const [path, tokens] of hits) if (picked.has(path) && !picked.get(path).reasons.some(r => r.rule === 'token')) add(path, { rule: 'token', tokens });
+  const manual = manualOff(env).filter(m => picked.delete(m.path));
   const order = path => SUITES.indexOf(suiteOf(path)) * 1e6;
   const selected = [...picked.values()].sort((x, y) => order(x.path) - order(y.path) || (x.path < y.path ? -1 : 1));
-  return { selected, dropped: Math.max(0, ranked.length - TOKEN_RULE_CAP) };
+  return { selected, manual, dropped: Math.max(0, ranked.length - TOKEN_RULE_CAP) };
 }
 
 /** Selected paths grouped by suite, in SUITES order, suites without a file left out. */
@@ -190,6 +205,9 @@ export function reasonLines(selected) {
     return `${path}  [${rules}]${tokens.length ? `  tokens: ${tokens.map(t => JSON.stringify(t)).join(', ')}` : ''}`;
   });
 }
+
+/** One line per manual spec that was picked but stays out of the run. */
+export const manualLines = manual => manual.map(({ path, env }) => `${path}: NOT RUN, manual measurement (set ${env}=1 to run it)`);
 
 /** `'file with space'` for a shell. */
 export const shellQuote = s => `'${s.replace(/'/g, `'\\''`)}'`;

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { COMMON_TOKEN_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, isTokenSource, lineTokens, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
+import { existsSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { COMMON_TOKEN_SPECS, MANUAL_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, isTokenSource, lineTokens, manualLines, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
 
 type Spec = { path: string; text: string };
 const spec = (path: string, text = ''): Spec => ({ path, text });
@@ -73,7 +74,7 @@ describe('rule c: tokens of the diff', () => {
   });
 
   it('selects nothing for an empty diff and an empty change', () => {
-    expect(selectSpecs({ changed: [], diff: '', specs: [spec('tests/visual/a.spec.ts', 'anything-here')] })).toEqual({ selected: [], dropped: 0 });
+    expect(selectSpecs({ changed: [], diff: '', specs: [spec('tests/visual/a.spec.ts', 'anything-here')] })).toEqual({ selected: [], manual: [], dropped: 0 });
   });
 });
 
@@ -137,6 +138,47 @@ describe('rule e: the cap of the token rule', () => {
     expect(r.selected).toHaveLength(TOKEN_RULE_CAP + 2 + 1);
     expect(r.dropped).toBe(total - 1 - TOKEN_RULE_CAP);
     expect(paths(r)).toEqual(expect.arrayContaining(['tests/engines/e1.spec.ts', 'tests/engines/e2.spec.ts', 'tests/visual/v00.spec.ts']));
+  });
+});
+
+describe('rule f: a manual spec is reported as not run while its variable is unset', () => {
+  const MANUAL = [
+    { path: 'tests/engines/online-stalls.spec.ts', env: 'WB_STALLS' },
+    { path: 'tests/engines/online-experience.spec.ts', env: 'WB_EXPERIENCE' },
+  ];
+  const specs = [...MANUAL.map(m => spec(m.path)), spec('tests/engines/loop.spec.ts')];
+
+  for (const { path, env } of MANUAL) {
+    it(`leaves a changed ${path} out of the run and names ${env}`, () => {
+      const r = selectSpecs({ changed: [path], diff: '', specs, env: {} });
+      expect(paths(r)).toEqual([]);
+      expect(r.manual).toEqual([{ path, env }]);
+      expect(manualLines(r.manual)).toEqual([`${path}: NOT RUN, manual measurement (set ${env}=1 to run it)`]);
+    });
+
+    it(`runs a changed ${path} when ${env} is set`, () => {
+      const r = selectSpecs({ changed: [path], diff: '', specs, env: { [env]: '1' } });
+      expect(paths(r)).toEqual([path]);
+      expect(r.manual).toEqual([]);
+    });
+  }
+
+  it('keeps the other engine specs of a src/game change and reports both manual ones', () => {
+    const r = selectSpecs({ changed: ['src/game/loop.ts'], diff: '', specs, env: {} });
+    expect(paths(r)).toEqual(['tests/engines/loop.spec.ts']);
+    expect(r.manual.map(m => m.path).sort()).toEqual(MANUAL.map(m => m.path).sort());
+  });
+
+  it('is the list the engines config ignores, and every file on it exists', async () => {
+    expect(MANUAL_SPECS).toEqual(MANUAL);
+    for (const { path } of MANUAL) expect(existsSync(path), path).toBe(true);
+    for (const { env } of MANUAL) vi.stubEnv(env, '');
+    try {
+      const { default: config } = await import('../../engines/playwright.config');
+      const globs = MANUAL.map(m => `**/${m.path}`);
+      expect(config.testIgnore).toEqual(globs);
+      expect(config.projects!.find(p => p.name === 'webkit')!.testIgnore).toEqual(expect.arrayContaining(globs));
+    } finally { vi.unstubAllEnvs(); }
   });
 });
 
