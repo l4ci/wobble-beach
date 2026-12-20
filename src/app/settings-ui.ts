@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { menuZoom } from '../ui/zoom';
 import { screensWhere, type ScreenId } from '../config/screens';
 import type { AppState } from '../game/state';
 import type { HomeReturn, ScreenRouter } from '../ui/router';
@@ -113,7 +114,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
     doc.body.classList.toggle('pause-online-note', pauseNote);
     if (withNote || pauseNote) {
       d.onlinePause.render();
-      const height = Math.ceil(d.onlinePause.el.getBoundingClientRect().height) + 'px';
+      // The banner's height is in window pixels; the variable is read inside the zoomed menu (#2584).
+      const height = Math.ceil(d.onlinePause.el.getBoundingClientRect().height / menuZoom(d.menuEl)) + 'px';
       if (height !== pauseBannerHeight) { pauseBannerHeight = height; doc.body.style.setProperty('--settings-pause-height', height); }
     }
   }

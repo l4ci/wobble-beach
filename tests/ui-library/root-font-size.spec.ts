@@ -68,7 +68,9 @@ test.describe('AC-2 data-fit floor', () => {
         host.innerHTML = '<span data-fit="--ctl-font" style="display:inline-block;white-space:nowrap;overflow:hidden"><b style="font-size:var(--ctl-font)">Diese Woche Diese</b></span>';
         menu.append(host);
         const label = host.firstElementChild as HTMLElement;
-        const natural = label.getBoundingClientRect().width;
+        // The rect is in window pixels, a style length in the menu's own: divide by the menu zoom (#2584).
+        const z = Number.parseFloat(getComputedStyle(menu).zoom) || 1;
+        const natural = label.getBoundingClientRect().width / z;
         label.style.maxWidth = `${Math.floor(natural * 0.9)}px`;
         host.style.width = `${Math.floor(natural * 0.9)}px`;
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

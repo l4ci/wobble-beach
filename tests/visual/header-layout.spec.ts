@@ -202,14 +202,15 @@ test('header flow: visible content follows the complete title at every height @d
           }
           // Shortest edge-to-edge distance of two boxes; negative when they overlap.
           const apart = (a: DOMRect, b: DOMRect) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
-          return { gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
+          const k = Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1;   // the menu factor (#2584): rects are in window pixels
+          return { k, gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
             controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, backRight: back.right, width: innerWidth, event,
             clearance: { titleBack: apart(title, back), titleSettings: apart(title, settings), backSettings: apart(back, settings) } };
         }, screen);
-        gaps.push(geometry.gap);
+        gaps.push(geometry.gap / geometry.k);   // the title gap is one length in the menu's own pixels: the window height changes the factor (#2584)
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
-          expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
+          expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36 * geometry.k);
           const at = `${screen.mode || 'modes'} ${width}x${height}`;
           if (screen.mode === 'online' || screen.mode === 'status') {
             // The lobby and status boards' ribbon sits level with its X (#1204 T9, T10), so the title is beside the controls, not below them:
@@ -220,9 +221,9 @@ test('header flow: visible content follows the complete title at every height @d
           } else expect(geometry.titleTop, at).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
           // The play screen's Back X holds the top-right corner and the gear sits left of it (#2309); elsewhere the gear holds the corner.
           if (!screen.mode) {
-            expect(geometry.width - geometry.backRight, `${at} X in the corner`).toBeLessThanOrEqual(24);
+            expect(geometry.width - geometry.backRight, `${at} X in the corner`).toBeLessThanOrEqual(24 * geometry.k);
             expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
-          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
+          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);   // the gear is outside #menu and keeps its 12 px corner offset at every factor
           if (!screen.mode) {
             expect(geometry.event!.actualFirstChild).toBe(true);
             expect(geometry.event!.inScrollSurface).toBe(true);

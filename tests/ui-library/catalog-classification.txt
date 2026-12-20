@@ -99,6 +99,7 @@ home-news composition
 home-news-account composition
 home-news-loading composition
 home-pad-navigation composition
+home-large composition
 home-profile composition
 home-purist composition
 icon-ink-comparison single-sheet-atom

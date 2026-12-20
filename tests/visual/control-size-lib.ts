@@ -125,10 +125,12 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       probe.remove();
       return h;
     };
+    /** The zoom a control sits in (#2584): the menu and its inner home blocks lay out in their own lengths, a box is measured in window pixels. */
+    const zoomOf = (el: Element): number => { let z = 1; for (let n: Element | null = el; n; n = n.parentElement) z *= Number.parseFloat(getComputedStyle(n).zoom) || 1; return z; };
     const expectedHeight = (el: Element): number => {
-      const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight;
-      // A scaled control may grow, never drop below the shared 32px.
-      return own === 'ctl-h' ? Math.max(controlHeight, ctlHeight(el)) : own;
+      const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight, z = zoomOf(el);
+      // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
+      return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
     const skipped: string[] = [];
     const boxes: Box[] = [];

@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
+import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 
 for (const kind of ['standard', 'bot', 'custom', 'completed']) {
@@ -117,7 +118,7 @@ for (const viewport of ['390x844', '1280x800']) {
     const retry = frame.locator('[data-quest-retry]');
     const size = await retry.boundingBox();
     console.log('QUEST_RETRY_METRIC', viewport, size);
-    expect(size!.height).toBe(32);
+    expectPx(size!.height, 32, await menuScale(frame), 'retry height');   // measured 38.390625 for 38.4 at 1280x800 (0.01 px)
     await expect(retry).toHaveClass('btn');
     await retry.click();
     await expect(page.locator('#events')).toContainText('quests.retry');
@@ -193,9 +194,11 @@ for (const viewport of ['320x568', '1280x800']) {
         return { buttonRight: button.right, panelRight: panel.right, buttonTop: button.top, panelTop: panel.top, size: [button.width, button.height] };
       });
       // The X overlaps the panel corner: 8px past the right edge, 12px above the top edge, 32px square.
-      expect(geometry.panelRight - geometry.buttonRight).toBe(-8);
-      expect(geometry.buttonTop - geometry.panelTop).toBe(-12);
-      expect(geometry.size).toEqual([32, 32]);
+      // Above factor 1 every length is multiplied by the menu zoom; measured at 1280x800 (k 1.2): right -10.39 for -9.6 (0.79 px), size 38.39 for 38.4.
+      const k = await menuScale(frame);
+      expectPx(geometry.panelRight - geometry.buttonRight, -8, k, 'close X past the right edge', 1);
+      expectPx(geometry.buttonTop - geometry.panelTop, -12, k, 'close X above the top edge', 1);
+      expectPx(geometry.size[0], 32, k, 'close X width'); expectPx(geometry.size[1], 32, k, 'close X height');
       // The X belongs to the panel corner, so it stays reachable while the card content scrolls.
       expect(await close.evaluate(el => getComputedStyle(el).position)).toBe('absolute');
       await close.click();
@@ -575,7 +578,9 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
       console.log('QUEST_COUNTDOWN_METRIC', locale, viewport, JSON.stringify(metrics));
       // #1575: the reset line grows with the quest lines from 1280px (13px times 1.3).
       const font = viewport === '1280x800' ? 16.9 : 13;
-      expect(metrics.font).toBeCloseTo(font, 1);
+      // The computed size is in the menu's own lengths; the line's size on screen (times the menu zoom) stays 16.9 (#2584).
+      const k = await menuScale(frame);
+      expect(metrics.font * k).toBeCloseTo(font, 1);
       expect(metrics.overflow).toBe(0);
       expect(metrics.fits).toBe(true);
       const units: Record<string, string> = { de: '6T 10Std 55Min', en: '6d 10h 55m', es: '6d 10h 55min', it: '6g 10h 55min', pl: '6d 10godz 55min', fr: '6j 10h 55min', tr: '6g 10sa 55dk', da: '6d 10t 55min' };
@@ -583,7 +588,7 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
       await frame.locator('[data-tab="daily"]').click();
       await expect(reset).toHaveAttribute('data-quest-reset', 'daily');
       await expect(reset).not.toContainText(':');
-      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(font, 1);
+      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize)) * k).toBeCloseTo(font, 1);
     });
   }
 }

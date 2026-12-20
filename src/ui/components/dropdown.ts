@@ -1,6 +1,7 @@
 import { readSafeAreaInsets } from '../dom';
 import { preserveControlPosition, type ChipOption } from './chips';
 import { icon } from './icon';
+import { menuZoom } from '../zoom';
 
 /** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
 export interface DropdownOption<T> { value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'] }
@@ -99,18 +100,18 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   };
   /** Fixes the list to the viewport under (or, when short of room, over) the button; it scrolls inside the free space. */
   const place = (): void => {
-    const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, safe = readSafeAreaInsets();
+    const r = b.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, safe = readSafeAreaInsets(), z = menuZoom(list);
     anchor.top = r.top; anchor.left = r.left;
     const below = vh - safe.bottom - r.bottom - MARGIN, above = r.top - safe.top - MARGIN;
-    const up = below < Math.min(list.scrollHeight, 220) && above > below;
+    const up = below < Math.min(list.scrollHeight, 220) * z && above > below;   // the list's own lengths against window pixels (#2584)
     const room = Math.max(96, up ? above : below);
     const width = Math.min(Math.max(r.width, 160), vw - safe.left - safe.right - 2 * MARGIN);
     const left = Math.max(safe.left + MARGIN, Math.min(r.left, vw - safe.right - MARGIN - width));
-    Object.assign(list.style, { left: `${left}px`, width: `${width}px`, maxHeight: `${room}px`, top: '0px' });
-    const top = up ? r.top - 4 - list.offsetHeight : r.bottom + 4;
-    list.style.top = `${top}px`;
+    Object.assign(list.style, { left: `${left / z}px`, width: `${width / z}px`, maxHeight: `${room / z}px`, top: '0px' });
+    const top = up ? r.top - 4 - list.offsetHeight * z : r.bottom + 4;
+    list.style.top = `${top / z}px`;
     // A transformed ancestor (the panel's open and close animation) makes fixed coordinates relative to its box and scales them: close the gap.
-    let x = left, y = top;
+    let x = left / z, y = top / z;
     for (let pass = 0; pass < 2; pass++) {
       const g = list.getBoundingClientRect();
       if (Math.abs(g.left - left) <= .5 && Math.abs(g.top - top) <= .5) break;

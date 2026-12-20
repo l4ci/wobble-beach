@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { menuScale } from './scale';
 
 // #1241: a replay list longer than the panel scrolls inside it, so the last entry and its actions are reachable.
 // The page is taller than the default so the whole 844px phone frame lies inside it; otherwise its lower part is
@@ -20,7 +21,9 @@ for (const viewport of ['1280x800', '390x844']) {
     await expect(lastDelete).not.toBeInViewport({ ratio: 1 });
     await frame.locator('#replays-list article').first().hover();
     for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 400);
-    await expect.poll(() => body.evaluate(el => el.scrollTop)).toBe(overflow);
+    // Above factor 1 the zoomed scrollTop is fractional: measured 405.83 for an overflow of 406 at 1280x800 (0.17 px).
+    if (await menuScale(frame) === 1) await expect.poll(() => body.evaluate(el => el.scrollTop)).toBe(overflow);
+    else await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeCloseTo(overflow, 0);
     await expect(lastDelete).toBeInViewport({ ratio: 1 });
   });
 }

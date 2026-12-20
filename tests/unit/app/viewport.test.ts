@@ -69,6 +69,17 @@ describe('app visual viewport coordination (#294)', () => {
     expect(t.resized).toHaveBeenCalledTimes(2);
   });
 
+  it('publishes the menu UI factor and updates it on resize without a reload (#2584)', () => {
+    const t = setup();
+    expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1');
+    Object.assign(t.viewport, { width: 1920, height: 1080 });
+    t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1.48');
+    Object.assign(t.viewport, { width: 3840, height: 2160 });
+    t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1.8');
+  });
+
   it('enables constrained pause scrolling only for a real visible-height reduction', () => {
     const t = setup();
     expect(t.classes.has('viewport-constrained')).toBe(false);

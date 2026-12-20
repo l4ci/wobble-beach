@@ -392,7 +392,10 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
 /** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
 const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
   await setViewport(page, layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
-  await tick(page, 1);
+  // The home layout observer re-aims the camera in a task of its own (#2584, app/menu-scene-layout.ts). Let that task run, then ease the camera
+  // to its end, so the shot does not depend on whether the task came before or after the ticks.
+  await page.waitForTimeout(100);   // negative, real wait: a timer of the page, not a state to poll
+  await settleMenuScene(page);
 };
 
 /** Pause overview of a custom game listing every changed rule, at the three pause layouts. */

@@ -1,9 +1,30 @@
-import { cameraTransform, homeTarget, type HomeViewport, type WardrobeViewport } from '../game/camera';
+import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type WardrobeViewport } from '../game/camera';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
+/** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the quick-play rows give way before it shrinks more (#2584). */
+export const WOBBLE_FLOOR = 0.9;
+/**
+ * The factor for the home logo block and bottom rows: the menu factor `k`, lowered until the free stage between them keeps the wobble at
+ * `WOBBLE_FLOOR` of its size at factor 1. `brandBottom` and `quickBelow` (distance from the window's bottom edge to the quick row) are
+ * measured at factor 1; both grow in proportion to the factor.
+ */
+export function homeScale(k: number, m: { width: number; height: number }, brandBottom: number, quickBelow: number): number {
+  const wobble = (f: number): number => {
+    const top = brandBottom * f + 4, bottom = m.height - quickBelow * f - 8;
+    return homeTarget(HOME_BLOB_X, { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } }).zoom;
+  };
+  const floor = WOBBLE_FLOOR * wobble(1);
+  if (wobble(k) >= floor) return k;
+  let lo = 1, hi = k;
+  for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (wobble(mid) >= floor) lo = mid; else hi = mid; }
+  return lo;
+}
+
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
-export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void) {
+/** `menuScale` is the menu's zoom factor (#2584); 1 for a window that keeps the phone-sized menu. */
+export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void, menuScale: () => number = () => 1) {
+  let brandClearPublished = false, homeKPublished = false;
   let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
   let homeStage: HomeViewport | undefined;
@@ -13,7 +34,20 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   const invalidate = () => { home = undefined; wardrobe = undefined; homeStage = undefined; canvasRect = undefined; };
   const canvasObserver = new ResizeObserver(() => { canvasRect = undefined; });
   let canvasObserved: HTMLCanvasElement | undefined;
-  const observer = new ResizeObserver(() => { invalidate(); changed(); });
+  // `changed()` re-reads the home layout (it unhides the home chrome for a probe and may write `--home-k`): inside the callback WebKit reports
+  // that as an uncaught "ResizeObserver loop" error (#2584). A task right after it, not a frame later, keeps the camera where the callback put it.
+  let notify: number | undefined;
+  const observer = new ResizeObserver(() => {
+    notify ??= window.setTimeout(() => {
+      notify = undefined;
+      const before = homeStage, shown = element('#m-step1');
+      invalidate();
+      // On the shown home a window resize was already settled in the resize handler and the camera aimed: it moves again only for a layout that
+      // really differs (the read needs no probe there). Behind a card, the screen camera decides in `changed()`.
+      if (before && shown && !shown.hidden && JSON.stringify(before) === JSON.stringify(homeViewport())) return;
+      changed();
+    }, 0);
+  });
   const element = (selector: string) => {
     const el = document.querySelector<HTMLElement>(selector);
     if (el && !observed.has(el)) { observed.add(el); observer.observe(el); }
@@ -54,30 +88,55 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
     const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
-    const { value: rects, probed } = withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
-    const top = Math.max(rects.brand && rects.brand.bottom > rects.brand.top ? rects.brand.bottom : 0, 0) + 4;
-    const bottom = rects.quick && rects.quick.bottom > rects.quick.top ? rects.quick.top - 8 : m.height * 0.7;
+    const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
+    const k = menuScale();   // the rects are in window pixels, laid out `cur` times larger than at factor 1
+    // A window back at factor 1 drops the inner factor before the read: the rects below are then the final ones, and the camera aims once.
+    if (k <= 1 && homeKPublished) { root.style.removeProperty('--home-k'); homeKPublished = false; }
+    let { value: rects, probed } = read();
+    const boxed = (r?: Rect | null): r is Rect => !!r && r.bottom > r.top;
+    if (k > 1 && boxed(rects.brand) && boxed(rects.quick)) {
+      const cur = Number.parseFloat(root.style.getPropertyValue('--home-k')) || k;
+      const fit = homeScale(k, m, rects.brand.bottom / cur, (m.height - rects.quick.top) / cur);
+      if (Math.abs(fit - cur) > .005) {   // a settled factor changes nothing: no resize, no second read
+        if (fit < k) { root.style.setProperty('--home-k', String(Math.round(fit * 1000) / 1000)); homeKPublished = true; }
+        else { root.style.removeProperty('--home-k'); homeKPublished = false; }
+        ({ value: rects, probed } = read());
+      }
+    } else if (homeKPublished) { root.style.removeProperty('--home-k'); homeKPublished = false; }
+    const top = Math.max(boxed(rects.brand) ? rects.brand.bottom : 0, 0) + 4;
+    const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
     const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
+    // Cards that must clear the logo (Settings) start below its block (in the menu's zoomed lengths); only above factor 1.
+    const clear = k > 1 && boxed(rects.brand) ? `${Math.ceil((rects.brand.bottom + 8) / k)}px` : '';
+    if (clear) { root.style.setProperty('--brand-clear', clear); brandClearPublished = true; }
+    else if (brandClearPublished) { root.style.removeProperty('--brand-clear'); brandClearPublished = false; }
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = stage;
     return stage;
   }
+  function wardrobeViewport(): WardrobeViewport {
+    const m = metrics();
+    if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
+    // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
+    // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
+    // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
+    const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
+    const p = rect(panel, m), r = rect(ribbon, m);
+    const portrait = m.height > m.width;
+    wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
+      right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
+    return wardrobe;
+  }
   return {
     invalidate,
+    /**
+     * Re-reads the home layout now and publishes `--home-k` and `--brand-clear` for the new window. The resize handler calls it, outside any observer:
+     * left to the ResizeObserver below, the same writes resize the observed boxes inside the callback, which WebKit reports as an uncaught
+     * "ResizeObserver loop" error when the window shrinks with a card open (#2584).
+     */
+    settle(): void { invalidate(); homeViewport(); },
     home: homeViewport,
-    wardrobe(): WardrobeViewport {
-      const m = metrics();
-      if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
-      // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
-      // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
-      // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
-      const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
-      const p = rect(panel, m), r = rect(ribbon, m);
-      const portrait = m.height > m.width;
-      wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
-        right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
-      return wardrobe;
-    },
+    wardrobe: wardrobeViewport,
     ball(screen: ScreenId, blobX: number): MenuBallPlacement {
       if (screenMeta(screen).ball === 'wardrobe') return restingMenuBall(blobX - 94);
       const m = metrics();

@@ -4,6 +4,7 @@ import { PRESETS, unlockedWardrobe } from './presets';
 import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
+import { menuFactor, zoomAt, expectPx } from './menu-scale';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory) });
@@ -76,8 +77,9 @@ test('inventory swatches have separate 32px targets and taps reach their edges @
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   }));
   expect(boxes.length).toBeGreaterThan(1);
+  const swatch = await zoomAt(dots.locator('.inv-sw').first());   // 32 px in the menu's own lengths (#2584)
   for (const [i, box] of boxes.entries()) {
-    expect.soft(box.width).toBe(32); expect.soft(box.height).toBe(32);
+    expectPx(box.width, 32, swatch, 'swatch width'); expectPx(box.height, 32, swatch, 'swatch height');   // measured at 1280x800: 38.390625 for 32 x 1.2
     for (const other of boxes.slice(i + 1)) {
       expect(box.x + box.width <= other.x || other.x + other.width <= box.x ||
         box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true);
@@ -135,7 +137,9 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
     const s = getComputedStyle(el), ring = el.querySelector('.lvring')!;
     return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), inner: ring.getBoundingClientRect().height / 2 };
   });
-  expect.soft(profile.radius).toBe(profile.inner + profile.padding);
+  const ring = await zoomAt(page.locator('.pfhead .lvring'));
+  if (ring === 1) expect.soft(profile.radius).toBe(profile.inner + profile.padding);
+  else expect.soft(profile.radius).toBeCloseTo(profile.inner / ring + profile.padding, 1);   // the ring is a window-pixel rect, the radius a menu length; measured 40 vs 39.995 at 1280x800 (0.005 px)
   await page.click('#pf-back'); await page.click('#me-back');
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
@@ -154,8 +158,8 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   expect(buyButtons.length).toBeGreaterThan(0);
   // The purchase row is a docked footer; its controls retain pill shapes.
   for (const button of buyButtons) {
-    expect.soft(button.height).toBe(32);
-    expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2);
+    expectPx(button.height, 32, await menuFactor(page), 'buy button height');
+    expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2 / await menuFactor(page));
   }
 });
 
@@ -221,8 +225,13 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
       shadowAnimation: shadow.animationName };
   });
   expect.soft(metrics.smoothing).toBe('antialiased');
-  expect.soft(metrics.dock).toEqual(['18px', '18px']);
-  expect.soft(metrics.bar).toEqual([`${metrics.barPx}px`, `${metrics.barPx}px`]);
+  // Computed lengths in the zoomed menu come back within a hundredth of the CSS value (#2584): measured 17.9898 for 18 at 1280x800.
+  const k = await menuFactor(page);
+  if (k === 1) { expect.soft(metrics.dock).toEqual(['18px', '18px']); expect.soft(metrics.bar).toEqual([`${metrics.barPx}px`, `${metrics.barPx}px`]); }
+  else {
+    for (const v of metrics.dock) expect.soft(Math.abs(Number.parseFloat(v) - 18)).toBeLessThanOrEqual(0.02);
+    for (const v of metrics.bar) expect.soft(Math.abs(Number.parseFloat(v) - metrics.barPx)).toBeLessThanOrEqual(0.02);
+  }
   expect.soft(metrics.ballFilter).toBe('none');
   expect.soft(metrics.shadowFilter).toContain('drop-shadow');
   expect.soft(metrics.shadowAnimation).toBe('none');
@@ -245,9 +254,8 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
       const drawing = button.querySelector('svg')!.getBoundingClientRect();
       return { height: box.height, iconWidth: drawing.width, iconHeight: drawing.height };
     });
-    expect.soft(geometry.height).toBe(32);
-    expect.soft(geometry.iconWidth).toBe(24);
-    expect.soft(geometry.iconHeight).toBe(20);
+    const zoom = await zoomAt(keyboard);
+    expectPx(geometry.height, 32, zoom, 'keyboard button height'); expectPx(geometry.iconWidth, 24, zoom, 'keyboard icon width'); expectPx(geometry.iconHeight, 20, zoom, 'keyboard icon height');   // measured at 1280x800: 38.390625 for 32 x 1.2 (0.01 px)
   }
 });
 

@@ -92,16 +92,18 @@ it('marks the online pause card and measures the corner note so the card can end
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
-    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
+    menuEl: { classList: { contains: () => false }, closest() { return this; } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
     tournament: { ...screen, host: { hidden: true }, show() {} },
     onlinePause: { ...screen, el: { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as HTMLElement },
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => ({ textContent: '' }), body: { classList: { toggle }, style: { setProperty } } } as unknown as Document,
   });
+  vi.stubGlobal('getComputedStyle', () => ({ zoom: '1.5' }));
   ui.update();
+  vi.unstubAllGlobals();
   expect(toggle).toHaveBeenCalledWith('settings-online-pause', false);   // the note keeps its corner: a toast may hold the top
   expect(toggle).toHaveBeenLastCalledWith('pause-online-note', true);
-  expect(setProperty).toHaveBeenCalledWith('--settings-pause-height', '54px');
+  expect(setProperty).toHaveBeenCalledWith('--settings-pause-height', '36px');   // 53.2 window px inside a menu zoomed by 1.5 (#2584)
   app.session.online.phase = 'playing';
   ui.update();
   expect(toggle).toHaveBeenLastCalledWith('pause-online-note', false);

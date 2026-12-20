@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
+import { menuScale } from './scale';
 
 // Overlay shell polish (#1234): the close X, the default bottom padding, the footer divider spacing and the help tooltip.
 // Geometry read from the production CSS in the library frame; chromium only (pixel parity across engines is the compare scenarios' job).
@@ -67,16 +68,19 @@ test('news: Older and Newer keep their distance from the dashed divider above th
 for (const viewport of ['1280x800', '844x390']) {
   test(`settings: the Purist help tooltip is not clipped and adds no scrollbar at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'settings-default', viewport);
-    const facts = await frame.locator('#m-settings').evaluate(async cv => {
+    const k = await menuScale(frame);
+    const facts = await frame.locator('#m-settings').evaluate(async (cv, k) => {
       const before = cv.scrollHeight - cv.clientHeight;
       cv.querySelector<HTMLButtonElement>('#h-purist .helpbtn')!.click();
       await new Promise(requestAnimationFrame);
       const panel = cv.querySelector<HTMLElement>('#h-purist .helppanel')!, r = panel.getBoundingClientRect();
-      // Every corner of the panel is the topmost element there: nothing clips or covers it.
-      const corners = [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]] as const;
+      // Every corner of the panel is the topmost element there: nothing clips or covers it. The probe sits 4 menu px inside
+      // the corner (window px: 4 * k), as the 12 menu px corner radius scales with the menu too (at k 1.2 a fixed 4 px lands outside the arc).
+      const d = 4 * k;
+      const corners = [[r.left + d, r.top + d], [r.right - d, r.top + d], [r.left + d, r.bottom - d], [r.right - d, r.bottom - d]] as const;
       const shown = corners.every(([x, y]) => panel.contains(document.elementFromPoint(x, y)));
       return { open: !panel.hidden, shown, inView: r.top >= 0 && r.bottom <= innerHeight, overflowGrew: cv.scrollHeight - cv.clientHeight > before };
-    });
+    }, k);
     expect(facts.open).toBe(true);
     expect(facts.inView, 'inside the viewport').toBe(true);
     expect(facts.shown, 'not clipped by the card').toBe(true);
