@@ -7,12 +7,14 @@ import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
+import { matchAwards } from '../../../src/app/settlement';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { readResultQueue } from '../../../src/storage/account-economy';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
+import type { GameAwardView } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
@@ -54,7 +56,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
   const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled, careerWon });
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
@@ -334,6 +336,9 @@ describe('local bot match tickets (#1346 slice 1)', () => {
   });
 });
 
+/** What a side without a reward card expects. */
+const NOTHING = { gold: 0, xp: 0 };
+const reward = (gold: number, xp: number) => ({ gold, xp }) as GameAwardView;
 const idleFrames = [[idle, idle]] as unknown as G.MatchTicketEnd['frames'];
 const start = (r: ReturnType<typeof rig>) => { if (r.s.mode === 'tournament') r.facade.newGame(); else r.facade.startMatch(); };
 
@@ -477,8 +482,9 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     const first = boot();
     await first.economy.refresh('p0'); await first.economy.refresh('p1');
     const r = rig({ mode: '2p', submit }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-    r.unsent.mockImplementation((e: UnsentLocal) => first.queue.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: { gold: side === 0 ? 30 : 10, xp: 0 } })) }));
+    r.unsent.mockImplementation((e: UnsentLocal) => first.queue.enqueue(e));
     start(r); await tick(); rematch(r);
+    matchAwards(r.s).views = [reward(30, 0), reward(10, 0)];
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
     await tick(); await first.queue.drain();
     const reloaded = boot();
@@ -516,13 +522,26 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   it('a transient failure hands over one ticket with its profile sides and the account of the take', async () => {
     const r = await finished(async () => ({ ok: false, status: 503, error: 'busy', reason: null, retryAfterMs: null }));
     expect(r.unsent).toHaveBeenCalledTimes(1);
-    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'acc-a', ticketId: 't1', participants: [{ profileId: 'p0', side: 0 }, { profileId: 'p1', side: 1 }], expiresAt: 1, submission: expect.objectContaining({ length: 1, checksum: 7 }) }));
+    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'acc-a', ticketId: 't1', participants: [{ profileId: 'p0', estimate: NOTHING }, { profileId: 'p1', estimate: NOTHING }], expiresAt: 1, submission: expect.objectContaining({ length: 1, checksum: 7 }) }));
+  });
+  it('#2716: each side keeps its own reward of the match, also when the next match settled before the upload failed', async () => {
+    let fail = (): void => {};
+    const submit = () => new Promise<Reply<MatchVerdict>>(resolve => { fail = () => { resolve({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }); }; });
+    const r = rig({ mode: '2p', submit }); r.setProfile('p0', 0); r.setProfile('p1', 1);
+    start(r); await tick(); rematch(r);
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
+    matchAwards(r.s).views = [reward(20, 100), reward(9, 76)];   // the game settles right after its log went out
+    rematch(r);
+    matchAwards(r.s).views = [reward(1, 2), reward(3, 4)];
+    expect(r.unsent).not.toHaveBeenCalled();
+    fail(); await tick();
+    expect(r.unsent.mock.calls.map(([e]) => (e as UnsentLocal).participants)).toEqual([[{ profileId: 'p0', estimate: { gold: 20, xp: 100 } }, { profileId: 'p1', estimate: { gold: 9, xp: 76 } }]]);
   });
   it('only the sides with a profile are handed over', async () => {
     const r = rig({ mode: '2p' }); r.setProfile('p1', 1);
     start(r); await tick(); rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
-    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p1', side: 1 }] }));
+    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p1', estimate: NOTHING }] }));
   });
   it('a 4xx refusal is only logged', async () => {
     const r = await finished(async () => ({ ok: false, status: 422, error: 'ticket-void', reason: null, retryAfterMs: null }));
@@ -560,7 +579,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     const r = rig({ mode: 'bot' }); r.setProfile('p0');
     r.facade.startMatch(); await tick(); rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
-    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p0', side: 0 }] }));
+    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p0', estimate: NOTHING }] }));
   });
 });
 

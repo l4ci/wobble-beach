@@ -54,7 +54,7 @@ import type { MatchScreens, ProfileScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 import { pickPersonality } from '../personality-pick';
-import { endUnpaid, estimateFor } from '../settlement';
+import { endUnpaid, matchAwards } from '../settlement';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -129,7 +129,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
-    unsent: ({ participants, ...e }) => h.account.resultQueue?.enqueue(unsentResult({ ...e, participants: participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) })),
+    unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)) },
     // A live profile's give-up that earns nothing after all: with the switch off the client paid it itself (AC-6 of #1346).
     refused: (ticketId, profileId) => { if (h.account.economy?.live(profileId)) { endUnpaid(S, ticketId); toast(t('screens.menu.resultNotBooked')); } },
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
