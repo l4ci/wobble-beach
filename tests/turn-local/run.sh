@@ -50,7 +50,7 @@ turn="turn_relay${suffix}"
 browser="turn_browser${suffix}"
 cleanup() {
   docker logs "$turn" > "$out/coturn.log" 2>&1 || true
-  docker rm -f "$browser" "$turn" >/dev/null 2>&1 || true
+  docker rm -f -v "$browser" "$turn" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
 }
 # Refuse to reuse another run's resources; never remove containers we did not create.

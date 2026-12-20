@@ -14,7 +14,7 @@ if docker container inspect "$container" >/dev/null 2>&1 || docker network inspe
   echo "Quota fixture resources already exist; refusing to reuse them." >&2; exit 1
 fi
 docker network create --internal --subnet 198.18.3.0/24 "$network" >/dev/null
-cleanup() { docker logs "$container" > "$out/server.log" 2>&1 || true; docker rm -f "$container" >/dev/null 2>&1 || true; docker network rm "$network" >/dev/null 2>&1 || true; }
+cleanup() { docker logs "$container" > "$out/server.log" 2>&1 || true; docker rm -f -v "$container" >/dev/null 2>&1 || true; docker network rm "$network" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 secret=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 docker run --detach --name "$container" --network "$network" --ip 198.18.3.2 --entrypoint turnserver "$image" --listening-ip=198.18.3.2 --relay-ip=198.18.3.2 --listening-port="$port" --min-port=$((ROTA_PORT_BASE + 1)) --max-port=$((ROTA_PORT_BASE + ROTA_PORT_BLOCK - 1)) --no-cli --no-tls --realm=fixture --use-auth-secret --static-auth-secret="$secret" --user-quota=2 --total-quota=200 --max-bps=80000 --bps-capacity=16000000 --log-file=stdout >/dev/null
