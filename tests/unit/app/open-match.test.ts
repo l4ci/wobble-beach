@@ -13,12 +13,16 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { quantDrag } from '../../../src/sim/input-grid';
 import { mathRng, seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
+import type { Profile } from '../../../src/config/types';
 
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const DAY = 24 * 60 * 60_000;   // the epoch is a Thursday
 const noop = () => {};
 const settle = () => new Promise<void>(r => setTimeout(r, 5));
-const PROFILE = { id: 'p1', name: 'Ann', skin: { id: 's', parts: [] }, color: 'Orange', country: 'DE' } as never;
+const profile = (id: string, name: string, color: Profile['color']): Profile => ({
+  id, name, color, device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 's', parts: [] }, inventory: ['ball:logo'],
+});
+const PROFILE = profile('p1', 'Ann', 'Orange'), OTHER = profile('p2', 'Ben', 'Blau');
 
 function memoryKv(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -31,8 +35,10 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
   s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
   const owners = opt.owners ?? ['p1'];
+  // The collection: A (p1) is active, B (p2) is the other profile on this device.
+  s.profiles = [PROFILE, OTHER]; s.profile = PROFILE;
   const notStored: (() => boolean)[] = [];
-  const open = createOpenMatches({ notStored: current => { notStored.push(current); }, kv, now: () => clock.now, profileId: () => 'p1', profileIds: () => owners, tab: opt.tab ?? 'tab-a',
+  const open = createOpenMatches({ notStored: current => { notStored.push(current); }, kv, now: () => clock.now, session: s, profileIds: () => owners, tab: opt.tab ?? 'tab-a',
     tickets: { takenOf: () => opt.taken ? { account: null, profiles: ['p1', null], expiresAt: opt.taken.expiresAt } as never : null } });
   const ended: MatchTicketEnd[] = [], restored: string[] = [];
   const calls = { notStored, given: 0, settled: 0, refused: 0, unusable: 0, afterGiveUp: 0, started: [] as string[], menus: [] as string[] };
@@ -205,7 +211,7 @@ describe('the open bot match across a reload (#2407)', () => {
 
   it('keeps each profile its own match and drops it with the profile', async () => {
     const { kv, clock, a } = await started();
-    const other = createOpenMatches({ notStored: noop, kv, now: () => clock.now, profileId: () => 'p2', profileIds: () => ['p1', 'p2'], tab: 'tab-a', tickets: { takenOf: () => null } });
+    const other = createOpenMatches({ notStored: noop, kv, now: () => clock.now, session: { profile: OTHER }, profileIds: () => ['p1', 'p2'], tab: 'tab-a', tickets: { takenOf: () => null } });
     expect(other.view()).toBeNull();
     other.dropProfile('p1');
     expect(a.open.view()).toBeNull();
@@ -276,5 +282,55 @@ describe('the open bot match across a reload (#2407)', () => {
     await settle();
     expect(c.s.match.phase).toBe('menu');
     expect(c.calls.given).toBe(0);
+  });
+});
+
+describe('the open bot match belongs to the active profile, whatever mode the menu shows (#2708)', () => {
+  it('keeps the home notice and the start lock in every selected mode', async () => {
+    const { kv, clock } = await started();
+    const b = page(kv, clock);   // the reload
+    for (const mode of ['bot', 'bots', '2p', 'online', 'tournament'] as const) {
+      b.s.mode = mode;
+      expect(b.open.view(), mode).not.toBeNull();
+      expect(b.facade.openClosesStart(), mode).toBe(true);
+    }
+  });
+
+  it('neither shows nor hands over the first profile\'s match after a switch to another profile, and shows it again after the switch back', async () => {
+    const { kv, clock } = await started();
+    const b = page(kv, clock);
+    b.s.mode = '2p'; b.s.coopProf = ['p1', 'p2'];   // two players puts A on side 0 …
+    b.s.profile = OTHER;                            // … and the switch to B leaves it there
+    expect(b.open.view()).toBeNull();
+    expect(b.facade.openClosesStart()).toBe(false);
+    expect(b.open.claim()).toBeNull();
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(b.s.match.phase).toBe('menu');
+    expect(b.calls.started).toEqual([]);
+    expect(readOpenMatches(kv).map(e => e.profileId)).toEqual(['p1']);
+    b.s.profile = PROFILE;
+    expect(b.open.view()).not.toBeNull();
+    expect(b.open.claim()).not.toBeNull();
+  });
+
+  it('writes and clears on a continue the entry of the profile that started the match', async () => {
+    const { kv, clock } = await started();
+    const b = page(kv, clock);
+    b.s.mode = '2p'; b.s.coopProf = ['p2', 'p1'];   // the menu shows B on side 0; A is still the active profile
+    const before = b.open.entry()?.replay;
+    expect(before).toBeDefined();
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(b.s.match.phase).toBe('paused');
+    b.facade.resumeGame();
+    b.tick(20);
+    b.facade.pauseGame();   // the pause writes the match at its exact tick
+    expect(readOpenMatches(kv).map(e => e.profileId)).toEqual(['p1']);
+    expect(b.open.entry()!.replay).not.toEqual(before);
+    b.facade.resumeGame();
+    for (let i = 0; i < 100_000 && b.s.match.phase !== 'over'; i++) b.tick();
+    expect(b.s.match.phase).toBe('over');
+    expect(readOpenMatches(kv)).toEqual([]);
   });
 });

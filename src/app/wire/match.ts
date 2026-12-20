@@ -148,7 +148,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
   });
-  const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), profileId: () => profileAt(0)?.id ?? null, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
+  const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
   const session = createSessionFacade({
     openMatch: { entry: openMatches.entry, claim: openMatches.claim, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
