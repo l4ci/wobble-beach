@@ -1,4 +1,5 @@
 import { effectiveBotLevel } from '../game/weekly-event';
+import { effSets } from '../config/rules';
 import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
@@ -468,7 +469,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   // ---------- Tournament ----------
   function tourRecord(winIdx: number, ms: MatchStats, givenUp = false): void {
-    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms, ...(givenUp ? { givenUp } : {}) });
+    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: effSets(ruleInputs(S)), stats: ms, ...(givenUp ? { givenUp } : {}) });
     if (tour.stage === 'done') {
       // #1667 D1: a run whose rules pay no podium raises no tournament win (the `tours` achievements read only that count).
       const first = podiumFirst(tour), awards = tournamentAwards(tour);
