@@ -34,6 +34,7 @@ import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
 import type { AppCore } from '../core';
 import { createAchievementRewards } from '../achievement-rewards';
+import { endUnpaid } from '../settlement';
 
 /** A request id of the economy commands: a random UUID without its dashes (`[A-Za-z0-9_-]`, at most 64 characters). */
 const newRequestId = (): string => crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g, '');
@@ -234,7 +235,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed,
-      notBooked: () => toast(t('screens.menu.resultNotBooked')),
+      notBooked: ticketId => { endUnpaid(S, ticketId); toast(t('screens.menu.resultNotBooked')); },
       booked: (id, before, after) => h.core.profiles.announceBookedRarities(id, before, after),
       careerWon,
     });

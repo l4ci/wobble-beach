@@ -136,6 +136,8 @@ export interface CommitInput {
   outcome: Outcome | null;
   /** Frames of the submitted log (the receipt marker's length). */
   length: number;
+  /** The submission claims a give-up (#2410): only such a log of a bot ticket is still taken after the expiry (#2683). */
+  giveUp?: boolean;
   /** The request's own id: its receipt marker is written with it and cleared only by it. */
   receipt?: string;
   /** Local log arrival, before any database or verifier wait; online logs use their locked receipt marker. */
@@ -376,7 +378,8 @@ export function statusPatch(t: StoredTicket, seat: 0 | 1, now: number, lim: Endi
  * needs no log answers first, so a caller can ask with `digest: null` before it expands anything: a void ticket stays void;
  * an open ticket of another canonical version becomes void, joined or not (a deploy bumped the version: this server cannot
  * re-simulate the old sim, and the player did nothing wrong); an online ticket needs both seats; a closed ticket without this
- * seat's digest refuses; an open one past its expiry refuses while it never held evidence (rule 19). On an open, joined
+ * seat's digest refuses; an open one past its expiry refuses while it never held evidence (rule 19), except for the give-up of a
+ * bot match: the device kept the open match past its limit and ends it as a give-up (#2683), never as a finished log. On an open, joined
  * online ticket every call the store judges is presence (rule 9), and the first call of a new log writes the request's receipt marker
  * (rule 10). Then the digest decides: a seat's own stored digest replays or refuses; the other seat's equal digest settles a
  * finished log (R1), or an agreed unfinished one by the AFK rule (R2), unless it contradicts the seat's own commitments. Only
@@ -400,7 +403,8 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
     const { patch, closing } = evolve(t, { seat, seen: seenAt(t.seen, seat, now), ...extra }, now, lim);
     return { act: 'write', patch, result: !closing ? result : closing.status === 'void' ? { kind: 'void', reason: closing.reason } : own ? closingResult(closing) : { kind: 'used' } };
   };
-  if (t.status === 'open' && !own && t.expiresAt <= now && !hasEvidence(t)) return contact({ kind: 'expired' });
+  const expired = t.status === 'open' && !own && t.expiresAt <= now && !hasEvidence(t);
+  if (expired && !(t.mode === 'bot' && input.giveUp)) return contact({ kind: 'expired' });
   if (!digest) {
     if (!own) {
       const allowed = allowedTicks(t, online ? mine?.at ?? now : input.arrivedAt ?? now, lim);
@@ -455,6 +459,8 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
     return { act: 'write', patch, result: closing ? closingResult(closing) : verdict({ status: 'pending' }) };
   }
   if (!outcome.result) throw new Error('a local ticket settles only a finished log');
+  // The flag is only a claim: a log that reached its game over had to arrive before the expiry.
+  if (expired && outcome.result.ending !== 'giveup') return { act: 'reply', result: { kind: 'expired' } };
   return { act: 'write', patch: { seat, digest, status: 'settled', result: outcome.result, closedAt: now }, result: verdict({ status: 'accepted', result: outcome.result }) };
 }
 

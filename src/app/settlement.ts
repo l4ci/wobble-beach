@@ -59,6 +59,14 @@ export function estimateFor(session: Pick<Session, 'lastAwards'>, side: Side): {
 }
 
 /**
+ * The server refused the give-up of a bot match for good (#2683): it booked nothing, so the result on screen shows no reward, as
+ * an unpaid match. Any other match on screen keeps its cards.
+ */
+export function endUnpaid(session: Pick<Session, 'mode' | 'giveUp' | 'lastAwards'>, ticketId: string): void {
+  if (session.mode === 'bot' && session.giveUp?.ticketId === ticketId) session.lastAwards = [null, null];
+}
+
+/**
  * Owns "result in; stats, profile, end cards and toasts out" for every result kind: game, forfeit, AFK and departure end.
  * The order is fixed: the guarded settle rule, the stats write, the profile write when a level granted milestone items; then,
  * on `publish`, the end cards (`lastAwards`), the unlock toasts and the profile button. The caller decides when to publish:

@@ -76,6 +76,14 @@ describe('result queue', () => {
     expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['t3']);
   });
 
+  it('keeps how long a late give-up waits, and reads a malformed limit as none (#2683)', () => {
+    const kv = memory();
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [entry({ ticketId: 'kept', keepUntil: 99 }), { ...entry({ ticketId: 'bad' }), keepUntil: 'x' }] }));
+    const read = readResultQueue(kv).entries;
+    expect(read[0]).toEqual(entry({ ticketId: 'kept', keepUntil: 99 }));
+    expect(read[1]).not.toHaveProperty('keepUntil');
+  });
+
   it('keeps the give-up flag of a queued log and drops a malformed one with its entry (#2410)', () => {
     const kv = memory();
     const withFlag = (giveUp: unknown, ticketId: string) => ({ ...entry({ ticketId }), submission: { length: 3, body: 'AAAA', checksum: 7, giveUp } });
