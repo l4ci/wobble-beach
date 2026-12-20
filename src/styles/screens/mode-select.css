@@ -2,14 +2,16 @@
   .mode-heading{position:absolute;left:calc(5 * var(--vw));right:calc(5 * var(--vw));top:max(calc(9 * var(--vh)),116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
   .mode-heading .screentitle{position:static;transform:none}
   /* Play screen (#1115, #1426, #1439): the event banner on top, then the groups Online, Solo and Two on one device, one column at most 640 px wide.
-     Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3). */
-  #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
+     Nothing scrolls at 390x844, 375x667 or 844x390; below 667 px height .cards may scroll (maintainer, #1439 Q3).
+     The zoomed menu (#2584) is lower in its own lengths than the window (667 px at 1280x800, 643 at 1280x720) and the max-height queries below
+     cannot see that: the gaps close from 692 px down, then the tiles from 660 px, so the last row stays whole (#2723). At factor 1 they keep the full size. */
+  #m-sub > .cards{position:relative;inset:auto;display:flex;flex-direction:column;align-items:center;gap:clamp(var(--space-3),calc((var(--app-height,calc(100 * var(--vh))) - 652px) / 2),var(--space-5));min-height:0;box-sizing:border-box;padding:var(--space-4) var(--space-3) 0;overflow:auto;overscroll-behavior:contain}   /* 16px of room above the banner: the badge overlaps its top edge */
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
   /* A group: its heading, then its tiles (Solo: vs Bot, Bot vs Bot and the career card, #1818) or the Online card. */
   .mode-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
   .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .tiles{display:flex;gap:var(--space-3)}
-  :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:84px;padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
+  :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:clamp(72px,calc(var(--app-height,calc(100 * var(--vh))) - 576px),84px);padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
   /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
