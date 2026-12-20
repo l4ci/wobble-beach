@@ -21,7 +21,7 @@ Static port: `PORT`, else `ROTA_PORT_BASE`, else 4175.
 
 ## Parallel tests
 
-Independent tests run with four workers by default, also inside `online-app.spec.ts`. `PW_WORKERS=1` runs serially for debugging; allowed values are 1 to 4. Checksums, browser projects, assertions and timeouts do not depend on the worker count. Suites run one after another, without extra retries.
+Independent tests run with two workers by default, also inside `online-app.spec.ts`, as the merge train does. `PW_WORKERS=1` runs serially for debugging; allowed values are 1 to 4. Checksums, browser projects, assertions and timeouts do not depend on the worker count. Suites run one after another, without extra retries.
 
 One run shares the static server on `PORT`. For each online/WebRTC test, `signaling.ts` starts the real server app with a memory store in the test process on port `SIGNAL_PORT + parallelIndex`. Without `SIGNAL_PORT` the signaling base follows the static port if `PORT` or `ROTA_PORT_BASE` is set, else it is 3175. The fixture waits for server start and stop; browser contexts close first. A fresh server per test isolates the quick-match queues and the limit of 20 connections per minute and IP, which one server per worker would share between fast consecutive tests.
 

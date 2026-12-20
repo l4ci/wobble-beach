@@ -51,8 +51,8 @@ Playwright gives each project, repeat and retry its own diagnostic directory.
 
 ## Parallel runs
 
-Independent tests run with three workers by default. Set `PW_WORKERS=1` for serial diagnosis;
-`PW_WORKERS=2`, `3` or `4` selects bounded concurrency. Browser projects, assertions and the
+Independent tests run with two workers by default, as the merge train does. Set `PW_WORKERS=1`
+for serial diagnosis; `PW_WORKERS=3` or `4` selects more concurrency on an idle machine. Browser projects, assertions and the
 0.001 visual tolerance are identical at every worker count. No retries are added.
 
 The read-only static server is shared within an invocation on `PORT`, falling back to

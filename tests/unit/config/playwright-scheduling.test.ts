@@ -7,8 +7,8 @@ afterEach(() => {
 
 describe('Playwright scheduling', () => {
   it.each([
-    ['visual', 3, () => import('../../../playwright.config')],
-    ['engines', 4, () => import('../../engines/playwright.config')],
+    ['visual', 2, () => import('../../../playwright.config')],
+    ['engines', 2, () => import('../../engines/playwright.config')],
   ] as const)('%s runs independent tests with %i workers by default', async (_suite, workers, loadConfig) => {
     vi.stubEnv('PW_WORKERS', undefined);
     for (const name of ['PORT', 'SIGNAL_PORT', 'ROTA_PORT_BASE', 'ROTA_PORT_BLOCK']) {
