@@ -6,6 +6,7 @@ import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
+import { installMenuPad } from '../support/menu-pad';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
@@ -207,27 +208,15 @@ test('995 account UUIDs, unknown timestamp, paging, refresh and role loss @deskt
 
 
 test('1632 admin tabs support gamepad selection and one-step Back @desktop', async ({ page }) => {
-  await page.addInitScript(() => {
-    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    Object.assign(window, { adminPad: pad });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-  });
+  const pad = await installMenuPad(page);   // before the page opens
   const state = await setup(page, 'en');
   await openAdmin(page);
-  const press = async (buttons: number[]) => {
-    await page.evaluate(buttons => {
-      const pad = (window as unknown as { adminPad: { buttons: { pressed: boolean; value: number }[] } }).adminPad;
-      pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; });
-      return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    }, buttons);
-  };
-  const tap = async (button: number) => { await press([button]); await press([]); };
   await page.locator('#admin-tab-home').focus();
-  await tap(15);
+  await pad.tap(15);
   await expect(page.locator('#admin-tab-statistics')).toBeFocused();
-  await tap(0);
+  await pad.tap(0);
   await expect(page.locator('#admin-tab-statistics')).toHaveAttribute('aria-selected', 'true');
-  await tap(1);
+  await pad.tap(1);
   await expect(page.locator('#m-settings')).toBeVisible();
   expect(state.errors).toEqual([]);
 });

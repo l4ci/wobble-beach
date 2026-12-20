@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 import { languageOptions } from './settings-lang';
 import { onboard } from '../support/onboarding';
+import { installMenuPad } from '../support/menu-pad';
 
 test.use({ locale: 'de-DE' });
 
@@ -177,35 +178,19 @@ test('login opens the e-mail view and Back returns to the start screen @desktop 
 
 // Escape and pad B do what the on-screen Back does in the inner views; on the start view, which has no Back, they do nothing (#2306).
 test('Escape and pad B go back from the profile and login views and do nothing on the start view (#2306) @desktop', async ({ page }) => {
-  await page.addInitScript(() => {
-    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    Object.assign(window, { onboardPad: pad });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-  });
+  const pad = await installMenuPad(page);
   await page.goto('/dist/index.html');
   await expect(page.locator('#ob-start')).toBeVisible();
-  /** One press and release of pad B (button 1), each held for two frames so the menu poll sees the edge. */
-  const padB = () => page.evaluate(async () => {
-    const pad = (window as unknown as { onboardPad: { buttons: { pressed: boolean; value: number }[] } }).onboardPad;
-    const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    pad.buttons[1] = { pressed: true, value: 1 }; await frames();
-    pad.buttons[1] = { pressed: false, value: 0 }; await frames();
-  });
   const startShown = async () => { await expect(page.locator('#ob-start')).toBeVisible(); await expect(page.locator('#ob-profile')).toBeHidden(); await expect(page.locator('#ob-loginview')).toBeHidden(); };
 
   await page.keyboard.press('Escape');
   await startShown();
   await expect(page.locator('#m-onboard')).toBeVisible();
-  await padB();
+  await pad.tap(1);   // B
   await startShown();
   // Pad up from the start action reaches the shared language dropdown above the card (#2318).
   await page.locator('#ob-new').focus();
-  await page.evaluate(async () => {
-    const pad = (window as unknown as { onboardPad: { buttons: { pressed: boolean; value: number }[] } }).onboardPad;
-    const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    pad.buttons[12] = { pressed: true, value: 1 }; await frames();
-    pad.buttons[12] = { pressed: false, value: 0 }; await frames();
-  });
+  await pad.tap(12);
   await expect(page.locator('#ob-lang')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
@@ -219,7 +204,7 @@ test('Escape and pad B go back from the profile and login views and do nothing o
 
   await page.click('#ob-new');
   await expect(page.locator('#ob-profile')).toBeVisible();
-  await padB();
+  await pad.tap(1);   // B
   await startShown();
 
   await page.click('#ob-login');
