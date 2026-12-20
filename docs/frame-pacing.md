@@ -20,7 +20,7 @@ node scripts/frame-pacing.mjs --dist <dir> --dist <other build> --hz 60 --profil
 | Interval | Time between the starts of two callbacks |
 | Missed | Refreshes that passed without a callback |
 
-At 60 Hz the callbacks are the browser's own frames, so a busy compositor shows up as a missed refresh. The test machine has no 120 Hz display. There the script calls the game from a timer grid of 8.33 ms on the main thread while the browser still composites at 60 Hz. The 120 Hz rows show whether the main thread keeps up; GPU presentation at 120 Hz is not measured. Chromium's uncapped mode was no way around this: headless, it stalls for about 25 ms after a paint even on a page that draws one circle.
+At 60 Hz the callbacks are the browser's own frames, so a busy compositor shows up as a missed refresh. At 120 Hz the script calls the game from a timer grid of 8.33 ms on the main thread while the browser still composites at 60 Hz. The 120 Hz rows are a main-thread measurement only, because the measuring machine has no 120 Hz display. Chromium's uncapped mode was no way around this: headless, it stalls for about 25 ms after a paint even on a page that draws one circle.
 
 `--profile` samples the CPU every 0.1 ms and adds up the time spent in the water code. Its overhead stays out of the pacing numbers because it is a separate run.
 
