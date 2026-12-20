@@ -3,6 +3,7 @@ import { createOpenMatchStore, inspectOpenMatches, resumable, writeOpenMatches, 
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { LocalTickets, Taken } from './local-tickets';
 import type { OpenMatchView } from '../ui/contracts/open-match';
+import type { Session } from '../game/state';
 
 export type { OpenMatchView };
 
@@ -10,8 +11,11 @@ export interface OpenMatchesDeps {
   kv: KeyValueStore;
   /** Wall clock in ms since the epoch. */
   now(): number;
-  /** The profile on side 0, whose open match shows; null: none (no entry is kept). */
-  profileId(): string | null;
+  /**
+   * The active profile, whose open match shows; null: none (no entry is kept). An open match is a bot match, where the active profile
+   * plays side 0: the mode the menu shows does not choose the owner (#2708).
+   */
+  session: Pick<Session, 'profile'>;
   /** The profiles of the current collection: the record of any other profile has no owner to continue it. */
   profileIds(): readonly string[];
   /** This tab: a match is continued by one tab at a time. */
@@ -54,6 +58,7 @@ function ticketOf(id: string, taken: Taken | null, startedAt: number): OpenMatch
 
 export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
   const store = createOpenMatchStore(d.kv);
+  const activeId = (): string | null => d.session.profile?.id ?? null;
   /** The last refused write, until a write succeeds or the match is over. */
   let refusal: symbol | null = null;
   const put = (m: OpenMatch): void => {
@@ -62,8 +67,8 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
     const mine = refusal = Symbol('refused write');
     d.notStored(() => refusal === mine);
   };
-  const close = (): void => { refusal = null; const id = d.profileId(); if (id !== null) store.remove(id); };
-  const entry = (): OpenMatch | null => { const id = d.profileId(); return id === null ? null : store.get(id); };
+  const close = (): void => { refusal = null; const id = activeId(); if (id !== null) store.remove(id); };
+  const entry = (): OpenMatch | null => { const id = activeId(); return id === null ? null : store.get(id); };
   return {
     entry,
     view() {
@@ -73,7 +78,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
     },
     sink: {
       write(snapshot) {
-        const profileId = d.profileId();
+        const profileId = activeId();
         if (profileId === null) return;
         const prev = store.get(profileId), same = prev !== null && prev.replay.id === snapshot.replay.id;
         const now = Math.trunc(d.now()), startedAt = same ? prev.startedAt : now;
@@ -86,7 +91,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
       },
       clear: close,
     },
-    claim() { const id = d.profileId(); return id === null ? null : store.claim(id, d.tab, d.now()); },
+    claim() { const id = activeId(); return id === null ? null : store.claim(id, d.tab, d.now()); },
     markUnpaid() { const m = entry(); if (m && !m.unpaid) put({ ...m, unpaid: true }); },
     close,
     dropProfile: id => store.remove(id),
