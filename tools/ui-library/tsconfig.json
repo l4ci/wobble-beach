@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["./**/*.ts", "../../tests/ui-library/**/*.ts", "../../src/env.d.ts"],
+  "include": ["./**/*.ts", "../../tests/ui-library/**/*.ts", "../../src/env.d.ts", "../../src/app/debug-session.ts"],
   "exclude": [],
   "compilerOptions": { "allowImportingTsExtensions": true }
 }
