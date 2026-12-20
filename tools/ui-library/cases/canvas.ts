@@ -115,7 +115,7 @@ const canvasHudMatchPoint: LibraryCase = {
     { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx' }, { file: 'src/render/draw.ts', symbol: 'drawFrame' },
   ],
   owners: ['gameplay'],
-  obligations: ['When the zoom shows (after the point pause, or in place of the pre-serve text) is covered by unit tests.', 'The entry slap, wobble and fade over time are not shown; the state is the settled hold frame.'],
+  obligations: ['When the zoom shows (after the reason inside the point pause, or in place of the pre-serve text) and that it is gone before the ball is live is covered by unit tests.', 'The entry slap, wobble and fade over time are not shown; the state is the settled hold frame.'],
   capabilities: 'Real renderer, real resize and view on #c; no simulation runs and no timers advance.',
   viewports: MATCH_POINT_SIZES,
   expectations: Object.keys(MATCH_POINT_SIZES).map((state): StateExpectation => ({ state, selector: 'canvas#c[data-drawn="true"]', attribute: ['data-zoom', () => t('hud.matchPoint')] })),

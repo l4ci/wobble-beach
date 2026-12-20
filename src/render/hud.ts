@@ -233,7 +233,8 @@ const INK_PAD = 20;
 
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {
   const { view } = s;
-  // 0-6: slaps from large to target size · 6-30: wobbles out (damped oscillation) · 30-84: holds · 84-102: disappears as a mirror of the entry
+  // 0-6: slaps from large to target size · 6-30: wobbles out (damped oscillation) · 30-84: holds · 84-102: disappears as a mirror of the entry.
+  // A text with its own `end` (#2685) disappears in the 10 ticks before it, so that its short time stays readable.
   const t = z.t; let sx = 1, sy = 1, alpha = 1, rot = 0;
   if (t < 6) { const p = t / 6; const k = 1.9 - 0.9 * p; sx = k; sy = k; alpha = 0.5 + 0.5 * p; }
   else if (t < 30) {
@@ -241,7 +242,8 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
     sx = 1 + w * 0.35; sy = 1 - w * 0.3; rot = w * 0.05;                 // Jelly wobble
   }
   let drift = 0;
-  if (t >= 84 && !z.hold) { const p = Math.min(1, (t - 84) / 18); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
+  const fade = z.end === undefined ? 18 : 10, fadeAt = (z.end ?? 102) - fade;
+  if (t >= fadeAt && !z.hold) { const p = Math.min(1, (t - fadeAt) / fade); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
   if (z.setAnnouncement) {
     ctx.save(); ctx.translate(W / 2, 250); ctx.rotate(rot); ctx.scale(sx, sy);
     drawSetAnnouncement(ctx, view, z, alpha);

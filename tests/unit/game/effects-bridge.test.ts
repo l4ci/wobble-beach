@@ -106,24 +106,37 @@ describe('handleSimEvents', () => {
   });
   describe('match point announcement (#2527)', () => {
     const point = { kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 1, y: 2 } as const;
-    it('shows the reason first, then MATCHPOINT when the point pause ends, before the serve', () => {
+    /** HUD ticks from the point to MATCHPOINT: half of the point pause. */
+    const SHOWN = 50;
+    it('shows the reason first, then MATCHPOINT in the second half of the point pause, never both (#2685)', () => {
       const { hud, sinks } = setup();
       sinks.matchPoint = () => true;
       handleSimEvents([point], sinks);
-      const quip = hud.zoomFx?.text;
+      expect(hud.zoomFx?.text).not.toBe(t('hud.matchPoint'));
       expect(hud.reason).not.toBe('');
-      for (let i = 1; i < POINT_PAUSE_TICKS; i++) tickHud(hud);
+      for (let i = 1; i < SHOWN; i++) tickHud(hud);
       expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
-      expect(quip).not.toBe(t('hud.matchPoint'));
+      expect(hud.reasonTimer).toBe(1);
       tickHud(hud);
       expect(hud.zoomFx).toMatchObject({ text: t('hud.matchPoint'), t: 0 });
+      expect(hud.reasonTimer).toBe(0);
+      for (let i = SHOWN; i < POINT_PAUSE_TICKS; i++) tickHud(hud);
+      expect(hud.zoomFx).toBeNull();
+    });
+    it('keeps the full reason time on a point without a match point', () => {
+      const { hud, sinks } = setup();
+      sinks.matchPoint = () => false;
+      handleSimEvents([point], sinks);
+      expect(hud.reasonTimer).toBe(110);
+      for (let i = 0; i < 102; i++) tickHud(hud);
+      expect(hud.zoomFx).not.toBeNull();
     });
     it('each time the condition holds: a second match point announces again', () => {
       const { hud, sinks } = setup();
       sinks.matchPoint = () => true;
       for (let n = 0; n < 2; n++) {
         handleSimEvents([point], sinks);
-        for (let i = 0; i < POINT_PAUSE_TICKS; i++) tickHud(hud);
+        for (let i = 0; i < SHOWN; i++) tickHud(hud);
         expect(hud.zoomFx?.text).toBe(t('hud.matchPoint'));
       }
     });
@@ -132,8 +145,7 @@ describe('handleSimEvents', () => {
         const { hud, sinks } = setup();
         sinks.matchPoint = () => mp;
         handleSimEvents([{ ...point, ...(ends && { ends }) }], sinks);
-        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) tickHud(hud);
-        expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) { tickHud(hud); expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint')); }
       }
     });
     it('another zoom or a cleared zoom drops the queued announcement', () => {
@@ -142,17 +154,16 @@ describe('handleSimEvents', () => {
         sinks.matchPoint = () => true;
         handleSimEvents([point], sinks);
         drop(hud);
-        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) tickHud(hud);
-        expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) { tickHud(hud); expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint')); }
       }
     });
     it('follows the confirmed point pause: a held sim holds the announcement', () => {
       const { hud, sinks } = setup();
       sinks.matchPoint = () => true;
       handleSimEvents([point], sinks);
-      for (let i = 0; i < POINT_PAUSE_TICKS * 2; i++) { tickHud(hud); syncPendingZoom(hud, 'point', 40); }
+      for (let i = 0; i < POINT_PAUSE_TICKS * 2; i++) { tickHud(hud); syncPendingZoom(hud, 'point', 90); }
       expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
-      for (let i = 0; i < 40; i++) tickHud(hud);
+      for (let i = 0; i < 40; i++) tickHud(hud);   // 90 ticks left, the text takes the last 50
       expect(hud.zoomFx?.text).toBe(t('hud.matchPoint'));
     });
     it('takes the place of the pre-serve text when the serve starts on a match point', () => {
