@@ -37,3 +37,23 @@ for (const state of ['action-toast', 'action-merged-toast'] as const) {
     expect(m.clipped).toBe(false); expect(m.inside).toBe(true); expect(m.lines).toBeLessThanOrEqual(3);
   });
 }
+
+test('the match-not-stored notice shows its whole text at 320px in each language (#2733)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openVerifiedFrame(page, 'feedback-toast', 'match-not-stored-toast', 'noon', { holdToasts: true });
+  const shown = await page.locator('#toast .toast-long .tt').evaluate(async (el, langs) => {
+    const out: { lang: string; clipped: boolean; inside: boolean; lines: number }[] = [];
+    for (const lang of langs) {
+      const path = `/src/i18n/lang/${lang}/index.ts`;
+      el.textContent = ((await import(/* @vite-ignore */ path))[lang] as Record<string, string>)['screens.menu.openMatchNotStored']!;
+      const item = el.closest('.toast-item')!.getBoundingClientRect(), r = el.getBoundingClientRect();
+      out.push({ lang, clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, inside: r.bottom <= item.bottom && item.left >= 0 && item.right <= innerWidth,
+        lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)) });
+    }
+    return out;
+  }, LANGS);
+  for (const { lang, lines, ...fit } of shown) {
+    expect(fit, lang).toEqual({ clipped: false, inside: true });
+    expect(lines, lang).toBeLessThanOrEqual(3);
+  }
+});
