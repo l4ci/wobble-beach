@@ -45,7 +45,7 @@ describe('tickGame hud', () => {
 
 describe('entering the menu resets faces and skins', () => {
   const custom = { id: 'bumps', parts: ['cap'] };
-  const prof = { skin: custom } as Profile;
+  const prof = { skin: custom, color: 'Rot', inventory: ['bumps'] } as unknown as Profile;
   for (const [name, run] of [
     ['toMainMenu', (app: AppState) => toMainMenu(app, { rng: seededRng(1), openMenu() {} })],
   ] as const) {
