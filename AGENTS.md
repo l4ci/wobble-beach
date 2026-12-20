@@ -37,6 +37,8 @@ Each change passes `pnpm check && pnpm test:visual && pnpm test:engines && pnpm 
 
 Spec rule: a PR that changes a selector, a visible text or a count runs each spec file that names it, in full, before review (`node scripts/affected-specs.mjs --run`).
 
+Browser load rule: a Playwright run uses 2 parallel tests unless `PW_WORKERS` says otherwise, and all worktrees share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`; a run over it waits and says for whom on stderr). Details: `docs/development.md`.
+
 UI pixel rule: a change that can alter pixels or UI-library output shows in the PR targeted runs of affected visual scenarios and UI-library specs (`--grep`, never the whole suite) with counts. Intended pixel changes get their own images-only commit, one line each under "## Refs renewed" in the PR. New, removed or reclassified catalog cases change their own `<id> <class>` line in `tests/ui-library/catalog-classification.txt` (checked by `pnpm check:ui-library`; no shared total). Renewed refs need the maintainer's look before merge.
 
 ## Module rules
