@@ -557,6 +557,13 @@ describe('AC-1 every match end writes the stats document exactly once', () => {
       expect(await settlement.leaving()).toBe('duplicate');
       expect(S.stats[mine.id]).toEqual(once);
     });
+    it('a quit after the deciding tick books no departure: the played end that follows is the result (#2707)', async () => {
+      const { S, repo, mine, settlement } = quitting();
+      S.match.phase = 'over'; S.online.settleAt = 29; S.online.held = [{ kind: 'gameOver', winner: 0 }];
+      expect(await settlement.leaving()).toBe('not-counted');
+      expect(await settlement.end(ends.played!)).toBe('settled');
+      expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1 });
+    });
     it('a quit before any point counts nothing', async () => {
       const { S, repo, settlement } = quitting();
       S.match.score = [0, 0];
