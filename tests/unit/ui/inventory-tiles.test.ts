@@ -16,6 +16,10 @@ import { priceOf } from '../../../src/data/rarity';
 const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => !cosmeticById(colorItemId(n))?.season);
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
+import { createFxState } from '../../../src/fx/state';
+import { clearPreview as clearFigure, equipSkin, previewSkin as dressFigure } from '../../../src/game/skins';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
 import { fakeDom, stubDocument } from './fake-dom';
 import type { Profile } from '../../../src/config/types';
 import { fakePorts } from './fake-ports';
@@ -816,5 +820,85 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
     m.select('head-top');
     expect(m.screen.previewColor).toBeNull();
     expect(m.screen.previewBall).toBeNull();
+  });
+});
+
+describe('a purchase answer belongs to the selection that started it (#2714)', () => {
+  const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
+  const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
+  /** The mounted wardrobe on the real menu figure: the held answer books the purchase and wears an item, as the profile service does. */
+  function shop(tab: 'head-top' | 'sets') {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    const live = { mode: 'live' as const, gold: 10000, busy: false };
+    const held: Array<(ok: boolean) => void> = [];
+    const hold = (book: () => void) => { live.busy = true; return new Promise<boolean>(resolve => { held.push(ok => { live.busy = false; if (ok) book(); resolve(ok); }); }); };
+    const buySet = vi.fn(() => hold(() => { m.profile.inventory.push(...chef.items); }));
+    const m = mount({ color: 'Orange', inventory: ['bumps'], skin: { id: 'bumps', parts: [] } }, null, live, { sets: { list: [chef], buySet, equipSet: vi.fn() } });
+    const p = m.profile as unknown as Profile;
+    m.preview.mockImplementation((ids: string[]) => { dressFigure(app, p, ids); });
+    m.clearPreview.mockImplementation(() => { clearFigure(app, p); });
+    m.buyItem.mockImplementation((id: string) => hold(() => { p.inventory.push(id); equipSkin(app, p, withItem(p.skin, id)); }));
+    const focused: string[] = [];
+    const button = (part: string) => ({ dataset: { part }, focus: () => { focused.push(part); } });
+    m.grid.querySelectorAll = ((selector: string) => selector === 'button' ? ['cap', 'tophat', 'set:chef'].map(button) : []) as never;
+    m.screen.show({ tab });
+    return { ...m, focused, figure: () => app.session.skins[0].parts, foot: () => m.get('inv-foot').innerHTML,
+      answer: async (ok = true) => { focused.length = 0; held.shift()!(ok); await flush(); } };
+  }
+
+  it('an answer for item A keeps the trial of item B, its buy bar and the focus', async () => {
+    const m = shop('head-top');
+    m.tap('cap'); m.buy(); m.tap('tophat');
+    await m.answer();
+    expect(m.figure()).toEqual(['tophat']);
+    expect(m.bar()).toMatchObject({ label: t('screens.shop.buy'), disabled: false });
+    expect(m.focused).toEqual([]);
+    m.buy();
+    expect(m.buyItem).toHaveBeenLastCalledWith('tophat');
+  });
+  it('an answer for item A keeps the whole trial of a set selected later', async () => {
+    const m = shop('head-top');
+    m.tap('cap'); m.buy(); m.select('sets'); m.tapSet('chef');
+    await m.answer();
+    expect(m.figure()).toEqual(expect.arrayContaining(['chefhat', 'apron']));
+    expect(m.foot()).toContain('data-buy-set="chef"');
+    expect(m.bar().disabled).toBe(false);
+  });
+  it('an answer for a set keeps the trial and the focus of an item selected later', async () => {
+    const m = shop('sets');
+    m.tapSet('chef'); m.buy(); m.select('head-top'); m.tap('tophat');
+    await m.answer();
+    expect(m.figure()).toEqual(['tophat']);
+    expect(m.focused).toEqual([]);
+  });
+  it('an answer after the wardrobe was reopened keeps the trial of the new visit on the figure', async () => {
+    const m = shop('head-top');
+    m.tap('cap'); m.buy(); m.screen.show(); m.tap('tophat');
+    await m.answer();
+    expect(m.figure()).toEqual(['tophat']);
+    expect(m.focused).toEqual([]);
+  });
+  it('with an unchanged selection an item ends its trial, is worn and takes the focus', async () => {
+    const m = shop('head-top');
+    m.tap('cap'); m.buy();
+    await m.answer();
+    expect(m.figure()).toEqual(['cap']);
+    expect(m.bar().label).toBe(t('screens.inv.equipped'));
+    expect(m.focused).toEqual(['cap']);
+  });
+  it('with an unchanged selection a refused item ends its trial too', async () => {
+    const m = shop('head-top');
+    m.tap('cap'); m.buy();
+    await m.answer(false);
+    expect(m.figure()).toEqual([]);
+    expect(m.focused).toEqual(['cap']);
+  });
+  it.each([false, true])('with an unchanged selection a set takes the focus (other render before the answer: %s)', async rendered => {
+    const m = shop('sets');
+    m.tapSet('chef'); m.buy();
+    if (rendered) { m.profile.inventory.push(...chef.items); m.screen.render(); }   // the server's booking can redraw the wardrobe first
+    await m.answer();
+    expect(m.figure()).toEqual([]);
+    expect(m.focused).toEqual(['set:chef']);
   });
 });

@@ -157,8 +157,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);
   }
   function applyProfileToPlayer1(): void {
-    // Menu only: in a paused game this would overwrite the skins of both sides.
-    if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
+    assignMenuSkins(app, S.profile);
     if (!S.profile) return;
     playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
     if (!twoHumans()) devs[0] = effectiveSelection()[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two

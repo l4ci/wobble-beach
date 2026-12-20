@@ -94,4 +94,11 @@ describe('preview in the inventory', () => {
     previewSkin(app, p, ['plain']); clearPreview(app, p);
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei'] });
   });
+  it('previewSkin leaves a running match alone (#2709)', () => {
+    const app = mk(), p = owned();
+    app.session.match.phase = 'play';
+    const before = structuredClone(app.session.skins);
+    previewSkin(app, p, ['cap:rot']);
+    expect(app.session.skins).toEqual(before);
+  });
 });
