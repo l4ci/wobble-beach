@@ -1,10 +1,24 @@
 import { t } from '../../i18n';
 import type { OpenMatchPorts } from '../contracts/open-match';
 import { bindGiveUpConfirm, giveUpConfirmHtml } from './give-up-confirm';
-import { eventRemaining } from './weekly-event-entry';
+import { toast } from './toast';
 
 /** Why a free bot, career or weekly event start is closed while a game is in progress (#2407). */
 export const openMatchReason = (ports: Pick<OpenMatchPorts, 'view'> | undefined): string | null => ports?.view() ? t('screens.menu.openMatchBlocked') : null;
+
+/** The limit on the card while the match can be continued (#2733). */
+export function openMatchLimit(expiresAt: number, now: number): string {
+  const left = Math.max(1, Math.ceil((expiresAt - now) / 60_000)), hours = Math.floor(left / 60), minutes = left % 60;
+  return t('screens.menu.openMatchLimit', { time: hours ? t('screens.menu.openMatchHours', { hours, minutes }) : t('screens.menu.openMatchMinutes', { minutes }) });
+}
+
+/**
+ * The store is full, so the running match was not written (#2733). The toast queue keeps it off the court: it shows on the pause
+ * screen. `current` drops it when the refusal no longer holds (a later write succeeded or the match ended) and leaves one of several.
+ */
+export function toastOpenMatchNotStored(current: () => boolean): void {
+  toast({ notice: 'mark:warning', title: t('screens.menu.openMatchNotStored'), sub: '', long: true, show: current });
+}
 
 /**
  * The "match in progress" notice (#2407) on the home and play screens: opponent, score, the time left to continue, and the
@@ -37,7 +51,7 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
     const expired = view.state === 'expired';
     write('[data-om-title]', t('screens.menu.openMatchTitle'));
     write('[data-om-line]', t('screens.menu.openMatchScore', { name: view.opponent, sets: `${view.sets[0]}:${view.sets[1]}`, points: `${view.score[0]}:${view.score[1]}` }));
-    write('[data-om-time]', expired ? t('screens.menu.openMatchExpired') : eventRemaining(view.expiresAt, ports.now()));
+    write('[data-om-time]', expired ? t('screens.menu.openMatchExpired') : openMatchLimit(view.expiresAt, ports.now()));
     write('[data-om-continue]', t(expired ? 'screens.menu.openMatchResult' : 'menu.pause.resume'));
     write('[data-om-giveup]', t('menu.pause.giveUp'));
     q('[data-om-giveup]').hidden = expired;

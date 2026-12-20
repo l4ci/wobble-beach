@@ -14,12 +14,13 @@ const ports = (state: OpenMatchView['state']): OpenMatchPorts => ({ view: () => 
 
 const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['open', 'expired'] as const).map(state => ({
   ...decl(`open-match-${screen}-${state}`), title: `Match in progress · ${screen} · ${state}`, group: 'Screens',
-  description: 'The notice for a started bot match on the home and the play screen: opponent, score, the time left, Resume and Give up (after a confirmation). Past the limit it offers the result. The play screen also shows the bot and career tiles closed with the reason.',
+  description: 'The notice for a started bot match on the home and the play screen: opponent, score, the time limit to finish, Resume and Give up (after a confirmation). Past the limit it offers the result. The play screen also shows the bot and career tiles closed with the reason.',
   sources: [{ file: 'src/ui/components/open-match-notice.ts', symbol: 'mountOpenMatchNotice' }, { file: `src/ui/screens/${screen === 'home' ? 'main-menu' : 'mode-select'}.ts`, symbol: screen === 'home' ? 'mountMainMenu' : 'mountModeSelect' }],
   owners: [screen === 'home' ? 'm-step1' : 'm-sub'],
   capabilities: 'Production screen and notice with fixed fixture ports; no store, ticket or sim.',
   expectations: state === 'open' ? [
     { state, selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.openMatchTitle') },
+    { state, selector: '[data-om-time]', text: () => t('screens.menu.openMatchLimit', { time: t('screens.menu.openMatchHours', { hours: 5, minutes: 20 }) }) },
     { state, selector: '[data-om-continue]', text: () => t('menu.pause.resume') },
     { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
     { state, selector: '[data-om-sure][hidden]' },

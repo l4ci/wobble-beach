@@ -13,6 +13,8 @@ import { createProfileService } from '../../../src/app/profile-service';
 import type { BuyOutcome } from '../../../src/app/economy-port';
 import type { Profile } from '../../../src/config/types';
 import { defaultSkinRef } from '../../../src/config/skin';
+import { COLORS } from '../../../src/data/colors';
+import type { MatchState } from '../../../src/sim/types';
 import { economyPortOf } from './support/economy-port';
 import { fakeProfileUi } from './support/profile-ui';
 
@@ -133,5 +135,61 @@ describe('a purchase answered after a match started (#2709)', () => {
     G.toMainMenu(x.app, { rng: seededRng(2), openMenu: vi.fn() } as unknown as Parameters<typeof G.toMainMenu>[1]);
     expect(x.S.skins[0].parts).toContain('cap:rot');
     expect(x.S.skins[1]).toEqual(defaultSkinRef());
+  });
+});
+
+describe('a colour purchase answered after a match started (#2739)', () => {
+  const SEATS = [['#111111', '#222222'], ['#333333', '#444444']] as const;   // no shop colour, so any write shows
+  const figures = (match: MatchState) => match.blobs.map(b => [b.color, b.light]);
+  const dress = (match: MatchState): void => { for (const i of [0, 1] as const) [match.blobs[i].color, match.blobs[i].light] = SEATS[i]; };
+  const PINK = [...COLORS.Pink];
+  const started = (mode: 'bot' | '2p' | 'tournament' | 'online', phase: 'play' | 'paused') => {
+    const x = rig();
+    const result = x.service.buyItem('color:Pink');
+    x.S.mode = mode; x.S.match.phase = phase;
+    dress(x.S.match);
+    x.S.resolvedColor[0] = 'Rot'; x.S.resolvedColor[1] = 'Gelb';
+    return { ...x, result };
+  };
+  const leave = (x: ReturnType<typeof started>): void =>
+    G.toMainMenu(x.app, { rng: seededRng(2), openMenu: vi.fn() } as unknown as Parameters<typeof G.toMainMenu>[1]);
+
+  // An online pause keeps `match.phase`, so online has no 'paused' row.
+  it.each([['bot', 'play'], ['bot', 'paused'], ['2p', 'play'], ['2p', 'paused'], ['tournament', 'play'], ['tournament', 'paused'], ['online', 'play']] as const)(
+    'leaves the colours of both sides alone in a %s match in phase %s and stores the colour', async (mode, phase) => {
+      const x = started(mode, phase);
+      x.answer();
+      expect(await x.result).toBe(true);
+      expect(figures(x.S.match)).toEqual(SEATS);
+      expect(x.S.resolvedColor).toEqual(['Rot', 'Gelb']);   // the quest loadout reads the colours in play from here
+      expect(x.A.color).toBe('Pink');
+    });
+
+  it('leaves the figures of a running replay alone', async () => {
+    const x = rig();
+    const result = x.service.buyItem('color:Pink');
+    const match = structuredClone(x.S.match);
+    dress(match); match.phase = 'play';
+    x.S.replayPlayer = { match } as unknown as typeof x.S.replayPlayer;
+    x.answer();
+    expect(await result).toBe(true);
+    expect(figures(match)).toEqual(SEATS);
+  });
+
+  it.each(['bot', 'tournament'] as const)('shows the bought colour on the menu figure after a %s match', async mode => {
+    const x = started(mode, 'play');
+    x.answer();
+    await x.result;
+    leave(x);
+    expect(figures(x.S.match)[0]).toEqual(PINK);
+  });
+
+  it('a new match starts in the bought colour', async () => {
+    const x = started('bot', 'play');
+    x.answer();
+    await x.result;
+    x.S.match.phase = 'over';   // a rematch starts from here, outside the menu
+    G.newGame(x.app, { rng: seededRng(2), profileOf: (i: number) => x.service.profileAt(i) } as unknown as Parameters<typeof G.newGame>[1]);
+    expect(figures(x.S.match)[0]).toEqual(PINK);
   });
 });

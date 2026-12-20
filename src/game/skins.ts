@@ -23,8 +23,8 @@ export function assignOnlineSkins(app: AppState): void {
   for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(app.session.online.cosmetics[i].skin) : defaultSkinRef();
 }
 
-/** Only the menu phase shows the menu figure: in a match both skins belong to its players, and a late purchase answer must not redress them (#2709). */
-const showsMenuFigure = (app: AppState): boolean => app.session.match.phase === 'menu';
+/** Only the menu phase shows the menu figure: in a match skins and colours belong to its players, and a late purchase answer must not change them (#2709, #2739). */
+export const showsMenuFigure = (app: AppState): boolean => app.session.match.phase === 'menu';
 
 /** Menu figure = active profile (side 0); side 1 wears the default. Does nothing outside the menu phase. */
 export function assignMenuSkins(app: AppState, profile: Profile | null): void {
