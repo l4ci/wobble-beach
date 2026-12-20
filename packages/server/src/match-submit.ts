@@ -124,17 +124,17 @@ export async function submitLog(
   clock: () => number,
 ): Promise<SubmitLogResult> {
   const { store, verifier, digest: digestOf, endings, serverVersion } = deps;
-  const { proof, device, id, submission: { body, length, checksum, giveUp }, receipt, arrivedAt } = input;
+  const { proof, device, id, submission: { body, length, checksum, giveUp }, receipt, arrivedAt } = input, claim = { length, giveUp: !!giveUp };
   // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
   //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
-  let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: clock(), serverVersion, outcome: null, length, endings, receipt, arrivedAt, clock });
+  let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: clock(), serverVersion, outcome: null, ...claim, endings, receipt, arrivedAt, clock });
   if (res.kind === 'digest') {
     // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
     //    inside the bounded verifier, sharing one compute budget. Database calls never hold a slot.
     try {
       const budget = { spentMs: 0 };
       const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length), slot.check), budget);
-      const step = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, outcome: null, length, endings, receipt, clock });
+      const step = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, outcome: null, ...claim, endings, receipt, clock });
       if (step.kind !== 'verify') res = step;
       else {
         const t = step.ticket;
@@ -149,7 +149,7 @@ export async function submitLog(
           return judge(t, simulated, length, checksum, received, endings, chain, giveUp);
         }, budget);
         // 4. Outside the slot, re-check under the row lock (including receipt eviction) and write.
-        res = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, length, endings, receipt, clock, outcome });
+        res = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, ...claim, endings, receipt, clock, outcome });
       }
     } catch (e) {
       // The ticket stays open: an infrastructure limit is retryable.

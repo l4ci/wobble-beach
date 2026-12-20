@@ -43,6 +43,7 @@ All commands and the verification rules: [AGENTS.md](AGENTS.md).
 - [UI library](docs/ui-library.md)
 - [Translation glossary](docs/i18n-glossary.md)
 - [Online latency](docs/online-latency.md)
+- [Frame pacing](docs/frame-pacing.md)
 - [Stats sync and claim gold](docs/stats-sync.md)
 
 ## Licence

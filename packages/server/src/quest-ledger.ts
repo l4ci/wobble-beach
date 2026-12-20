@@ -53,8 +53,9 @@ const periodsOf = (s: QuestState) => [s.daily, s.weekly, ...s.archived];
 const CLAIM = { claim: true } as const;
 
 /**
- * Instance ids of the periods an open ticket can still count towards at `at`: a ticket lives at most `MATCH_TICKET_TTL_MS`, so a
- * period that ended before `at - TTL` can host none. The client retains a past period while a match it started there is in
+ * Instance ids of the periods a ticket before its expiry (`MATCH_TICKET_TTL_MS` after its issue) can still count towards at `at`: a
+ * period that ended before `at - TTL` can host none. A late give-up of a bot match (#2683) settles an older ticket; it counts only
+ * for start periods the state still holds, and nothing is kept for it. The client retains a past period while a match it started there is in
  * flight; the server cannot see those, so it keeps every period that could hold one.
  */
 function retained(s: QuestState | null, at: number): string[] {

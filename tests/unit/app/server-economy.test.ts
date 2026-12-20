@@ -15,12 +15,13 @@ async function expiredResult(economyLive: boolean) {
   const r = await economyRig({ economyLive });
   const a = await r.account('notice', 'p1');
   const { ticket, submission } = await r.ticketAndLog(a, 'p1');
-  let down = true, notices = 0;
+  let down = true;
+  const notices: string[] = [];
   const f = fetchVia(r.app, a, { fail: (_u, m) => (down && m === 'POST' ? 'before' : null) });
   const { economy, queue } = createServerEconomy({
     kv: memory(), api: economyApi(f, a), online: () => true, newRequestId: () => 'req', client: r.client(a, f),
     session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
-    now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => { notices++; },
+    now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: id => { notices.push(id); },
   });
   await economy.refresh('p1');
   queue.enqueue({ accountId: a.id, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }] });
@@ -30,7 +31,7 @@ async function expiredResult(economyLive: boolean) {
   down = false;
   await queue.drain();
   expect(queue.pending('p1')).toBe(0);
-  return { live: economy.live('p1'), notices };
+  return { live: economy.live('p1'), notices, ticketId: ticket.id };
 }
 
 // #1478 review: with the switch off a failed final upload is handled as before the queue: nothing is kept and nothing is sent
@@ -105,7 +106,7 @@ describe('server economy: the not-booked notice', () => {
   it('switch on, live profile: an expired queued result is told once', async () => {
     const out = await expiredResult(true);
     expect(out.live).toBe(true);
-    expect(out.notices).toBe(1);
+    expect(out.notices).toEqual([out.ticketId]);
   });
 });
 

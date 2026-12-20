@@ -64,7 +64,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
         const prev = store.get(profileId), same = prev !== null && prev.replay.id === snapshot.replay.id;
         const now = Math.trunc(d.now()), startedAt = same ? prev.startedAt : now;
         const ticket = snapshot.ticketId === null ? null : same && prev.ticket ? prev.ticket : ticketOf(snapshot.ticketId, d.tickets.takenOf(snapshot.ticketId), startedAt);
-        // The server wants the log before the ticket expires, so that is the limit (not the client start plus a day); no ticket, no server limit.
+        // The server takes a finished log only before the ticket expires, so that is the limit (not the client start plus a day); no ticket, no server limit.
         const next: OpenMatch = { profileId, startedAt, expiresAt: same ? prev.expiresAt : ticket ? ticket.expiresAt : startedAt + OPEN_MATCH_LIFE_MS, ticket, unpaid: same ? prev.unpaid : false,
           claim: { tab: d.tab, at: now }, variant: snapshot.variant, daytime: snapshot.daytime, weekendFactor: snapshot.weekendFactor, bot: snapshot.bot, replay: snapshot.replay };
         // A refused write (full storage) keeps the older state of this match, which is still a valid earlier state of it.

@@ -2,8 +2,8 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { OVER_GRACE_MS } from '../../../src/config/net';
-import { onlineMatch, onlineColors, onlineProfileAt } from '../../../src/game/online-match';
+import { OVER_GRACE_MS, RECONNECT_MS } from '../../../src/config/net';
+import { onlineMatch, onlineColors, onlineProfileAt, quitDeparture, type OnlineVerify } from '../../../src/game/online-match';
 import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -546,5 +546,103 @@ describe('link loss after both sides settled over (#855)', () => {
       expect(p.app.session.online.reconnectSince).toBeNull();
       expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'over', connectionAlive: false });
     }
+  });
+});
+
+describe('a departure between the deciding tick and its checkpoint (#2707)', () => {
+  /** Both sides confirmed the game over; the checkpoint that would settle it never arrives. `events`: what the tick hands the rewards seam. */
+  function decided() {
+    const peers: Peer[] = [], net = { dropFinal: true };
+    const link = fakeLink({ seed: 5, tamper: msg => {
+      const at = Math.min(...peers.map(p => p.app.session.online.settleAt ?? Infinity));
+      return net.dropFinal && msg.t === 'checksum' && msg.tick >= at ? { t: 'lost' } as unknown as NetMsg : msg;   // the guard drops it
+    } });
+    const events: unknown[][] = [[], []];
+    for (const side of [0, 1] as const) {
+      const p = peer(side, link, result(), script(side));
+      p.app.session.match.score = [9, 0];
+      p.deps.sinks.onMatchEnd = e => { events[side]!.push(e); };
+      peers.push(p);
+    }
+    const both = peers as [Peer, Peer];
+    play(link, both, ps => ps.every(p => p.app.session.match.phase === 'over'));
+    run(link, both, 60);   // past the checkpoint: without it nothing settles
+    for (const p of both) { expect(p.app.session.online.phase).toBe('playing'); expect(p.recorded).toEqual([]); }
+    const sets = both[0].app.session.match.sets, winner: Side = sets[0] > sets[1] ? 0 : 1;
+    return { link, net, peers: both, events, winner, loser: (1 - winner) as Side };
+  }
+  function run(link: FakeLink, peers: readonly Peer[], n: number): void {
+    for (let i = 0; i < n; i++) { link.advance(); for (const p of peers) tickGame(p.app, p.deps); }
+  }
+
+  it.each(['winner', 'loser'] as const)('the %s leaves: both sides record the court result once, nobody a departure', who => {
+    const d = decided(), leaver = d[who], stayer = (1 - leaver) as Side;
+    expect(quitDeparture(d.peers[leaver].app.session)).toBeNull();
+    onlineMatch(d.peers[leaver].app).leave();
+    expect(d.peers[leaver].recorded).toEqual([d.winner]);
+    expect(d.peers[leaver].app.session.online.phase).toBe('idle');
+    run(d.link, [d.peers[stayer]], 20);
+    expect(d.peers[stayer].recorded).toEqual([d.winner]);
+    expect(d.peers[stayer].app.session.online).toMatchObject({ phase: 'ended', endReason: 'over', departureEnd: null, held: [] });
+    expect(d.events).toEqual([[], []]);
+  });
+
+  it('a give-up of the finished match changes no result on either side', () => {
+    const d = decided();
+    expect(onlineMatch(d.peers[d.winner].app).giveUp()).toBe(true);
+    run(d.link, d.peers, 20);
+    for (const p of d.peers) {
+      expect(p.recorded).toEqual([d.winner]);
+      expect(p.app.session.online).toMatchObject({ phase: 'ended', endReason: 'over', departureEnd: null });
+    }
+    expect(d.events).toEqual([[], []]);
+  });
+
+  it.each([
+    ['the opponent left its seat', { present: () => true, peerGone: () => true }],
+    ['this side lost its seat', { present: () => false, peerGone: () => false }],
+    ['both seats are still there', { present: () => true, peerGone: () => false }],
+  ])('a link that stays lost records the court result once on both sides: %s', (_name, seat) => {
+    const d = decided();
+    let clock = 0;
+    for (const p of d.peers) {
+      Object.assign(p.app.session.online, seat, { now: () => clock });
+      onlineMatch(p.app).linkLost();
+      tickGame(p.app, p.deps);
+      expect(p.recorded).toEqual([]);   // the link may still come back with the checkpoint
+    }
+    clock = RECONNECT_MS;
+    for (const p of d.peers) {
+      for (let i = 0; i < 3; i++) tickGame(p.app, p.deps);
+      expect(p.recorded).toEqual([d.winner]);
+      expect(p.app.session.online).toMatchObject({ phase: 'ended', endReason: 'over', departureEnd: null, reconnectSince: null });
+    }
+    expect(d.events).toEqual([[], []]);
+  });
+
+  it('the seat of a leaver hands in the finished log as a finished match, not as a departure', () => {
+    const link = fakeLink({ seed: 5 }), ended = vi.fn<OnlineVerify['ended']>();
+    const peers: [Peer, Peer] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    onlineMatch(peers[0].app).start({ result: result(), side: 0, channel: link.ends[0], build: 'b', verify: { confirmed() {}, idle() {}, ended } });
+    for (const p of peers) p.app.session.match.score = [9, 0];
+    play(link, peers, ps => ps[0]!.app.session.match.phase === 'over');
+    expect(peers[0].app.session.online.phase).toBe('playing');
+    const stepped = peers[0].app.session.online.runner!.stepped;
+    onlineMatch(peers[0].app).leave();
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(ended.mock.calls[0]![0]).toMatchObject({ leaving: false });
+    expect(ended.mock.calls[0]![0].frames).toHaveLength(stepped);
+  });
+
+  it('a desync in the window still records nothing, also when the other side leaves after it', () => {
+    const d = decided(), p = d.peers[d.loser], at = p.app.session.online.settleAt!;
+    d.net.dropFinal = false;
+    d.link.ends[d.winner].send({ t: 'checksum', tick: at, sum: (p.app.session.online.checkpoints.get(at)! ^ 1) >>> 0, inputs: 0 });
+    run(d.link, [p], 20);
+    expect(p.app.session.online.endReason).toBe('desync');
+    onlineMatch(d.peers[d.winner].app).leave();
+    run(d.link, [p], 20);
+    expect(p.recorded).toEqual([]);
+    expect(d.events[d.loser]).toEqual([]);
   });
 });

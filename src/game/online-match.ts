@@ -323,7 +323,7 @@ function checkDeadlines(app: AppState): void {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
       else if (!o.present()) finishDeparture(app, 'disconnected', 'silent', (1 - o.side) as Side);
       else if (o.peerGone()) finishDeparture(app, 'disconnected', 'silent');
-      else endOnline(o, 'disconnected');   // P2P-only failure with both seats present identifies no leaver
+      else if (!settleOver(app)) endOnline(o, 'disconnected');   // P2P-only failure with both seats present identifies no leaver
     } else o.reconnectLeft = Math.ceil(left / 1000);
     return;
   }
@@ -347,16 +347,31 @@ function departureOf(o: Session['online'], match: MatchState, how: 'quit' | 'sil
   return departureCounts(o, match, how) ? { kind: 'departure', id: `${o.seed}:departure`, winner, evidence: evidenceOf(match) } : null;
 }
 
-/** The scored departure this side's own quit counts as (the other side wins), or null: no live match, or nothing to count yet. */
+/** The scored departure this side's own quit counts as (the other side wins), or null: no live match, nothing to count yet, or a finished match (`leave` settles its court result). */
 export function quitDeparture(s: Pick<Session, 'online' | 'match'>): ScoredDeparture | null {
   const o = s.online;
-  return isLive(o.phase) ? departureOf(o, s.match, 'quit', o.side === 0 ? 1 : 0) : null;
+  return isLive(o.phase) && !o.held.length ? departureOf(o, s.match, 'quit', o.side === 0 ? 1 : 0) : null;
 }
 
-/** Departure uses the local confirmed score, never a peer's reported score or a prediction. */
+/**
+ * Settles the held game over with its court winner: at the verified checkpoint (`tick`), or earlier when a departure or a link
+ * that stays lost means that checkpoint may never come. A finished match comes before every departure (#2707). False, and
+ * nothing done, when no confirmed game over is held.
+ */
+function settleOver(app: AppState): boolean {
+  const o = app.session.online, held = o.held;   // filled by the deciding confirmed tick, emptied by every end
+  if (!held.length) return false;
+  o.terminal.settle('over');
+  endOnline(o, 'over'); o.settledAt = o.now();
+  o.channel?.send({ t: 'settled', match: o.seed });
+  handleSimEvents(held, o.tickDeps!.sinks);   // set by the tick that confirmed the game over
+  return true;
+}
+
+/** Departure uses the local confirmed score, never a peer's reported score or a prediction. A finished match settles its result instead. */
 function finishDeparture(app: AppState, reason: 'left' | 'disconnected' | 'peerGaveUp' | 'gaveUp', how: 'quit' | 'silent', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
-  if (!isLive(o.phase)) return;
+  if (!isLive(o.phase) || settleOver(app)) return;
   const departure = departureOf(o, match, how, winner as Side);
   if (departure && o.terminal.settle('departure')) {
     o.departure = departure;
@@ -474,8 +489,9 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
 function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
-  endVerify(app, isLive(o.phase));   // giving up mid-match: the seat uploads its log and then stays silent
-  if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
+  const live = isLive(o.phase), finished = settleOver(app);
+  endVerify(app, live && !finished);   // giving up mid-match: the seat uploads its log and then stays silent
+  if (live) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
   o.runner?.dispose(); o.stopControl?.();
   Object.assign(o, freshOnlineMatch());   // nothing of the match survives it: phase idle, no link, no result
   if (s.mode === 'online') { s.mode = o.prevMode; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; }   // the host's sky ends with the match: back to the menu look
@@ -491,7 +507,7 @@ function leaveOnline(app: AppState): void {
 function giveUpOnline(app: AppState): boolean {
   const o = app.session.online;
   if (!isLive(o.phase) || !o.connectionAlive) return false;
-  endVerify(app, true);
+  endVerify(app, !o.held.length);   // a finished match is no departure: its seat keeps asking for the result
   o.channel?.send({ t: 'giveUp', match: o.seed });
   finishDeparture(app, 'gaveUp', 'quit', (1 - o.side) as Side);
   return true;
@@ -529,13 +545,7 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
-  if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
-    o.terminal.settle('over');
-    const held = o.held;
-    endOnline(o, 'over'); o.settledAt = o.now();
-    o.channel?.send({ t: 'settled', match: o.seed });
-    handleSimEvents(held, deps.sinks);
-  }
+  if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) settleOver(app);
   // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
   // rematch handshake's from now on, so the runner must not swallow its messages.
   if (!isLive(o.phase)) { endVerify(app, false); o.runner.dispose(); }
@@ -577,7 +587,7 @@ export interface OnlineMatch {
   resume(): void;
   /** The active player ends an opponent's exhausted pause. */
   endPause(): void;
-  /** Leaves: tells the other side (`leave`), goes idle, stops listening; the channel is the caller's to close. */
+  /** Leaves: settles a finished match that still waits for its checkpoint, tells the other side (`leave`), goes idle, stops listening; the channel is the caller's to close. */
   leave(): void;
   /** Gives up (#2412): ends this match as a loss on both sides and keeps the link. False when no match is live. */
   giveUp(): boolean;

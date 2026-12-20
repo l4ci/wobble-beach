@@ -45,7 +45,7 @@ export const MATCH_ERROR_CODES = {
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
 export type MatchTicketMode = typeof MATCH_TICKET_MODES[number];
 
-/** An offline-started match may upload within 24 hours of its ticket. */
+/** An offline-started match may upload within 24 hours of its ticket; the give-up of a bot match also later (#2683). */
 export const MATCH_TICKET_TTL_MS = 24 * 60 * 60 * 1000;
 /** UTF-8 bytes of a submitted input body. */
 export const MATCH_LOG_BYTES = 1_048_576;
@@ -228,7 +228,7 @@ export interface MatchCheckpoint { tick: number; digest: string; checksum?: numb
 export type MatchTicketStatus =
   | { status: 'open' | 'settled' | 'rejected'; verdict: MatchVerdict }
   | { status: 'void'; reason: MatchVoidReason }
-  /** An open ticket that never held evidence, past its 24 h: no result, every upload answers `ticket-expired`. */
+  /** An open ticket that never held evidence, past its 24 h: no result; every upload but a bot give-up (#2683) answers `ticket-expired`. */
   | { status: 'expired' };
 /**
  * The reading seat's own rating step in a settled ranked ticket (#1424), on an accepted verdict of a ranked ticket only; never

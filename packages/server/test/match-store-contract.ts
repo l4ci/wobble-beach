@@ -240,6 +240,58 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.issue(f.proof, f.device, ticket('v2'), 2)).toMatchObject({ kind: 'ok' });
     });
 
+    it('takes a give-up of a bot ticket after its expiry and closes the ticket once (#2683)', async () => {
+      const f = await make(), m = f.store.matches;
+      for (const id of ['lg1', 'lg2']) await m.issue(f.proof, f.device, ticket(id), limits);
+      await m.issue(f.proof, f.device, ticket('lg3', '2p'), limits);
+      const late = { now: 5000, giveUp: true };
+      const given: Outcome = { ok: true, end: null, result: { ...verified('lg1'), winner: 1, ending: 'giveup', giver: 0 } };
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'digest' });
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, late))).toMatchObject({ kind: 'verify' });
+      const accepted = { kind: 'verdict', verdict: { status: 'accepted', result: { ending: 'giveup', giver: 0 } } };
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, given, late))).toMatchObject(accepted);
+      expect(await m.read(f.proof, f.device, 'lg1')).toMatchObject({ status: 'settled', closedAt: 5000 });
+      // the same log again reads the stored verdict; another log (a late report, a copied storage) is refused
+      expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, late))).toMatchObject(accepted);
+      expect(await m.commit(f.proof, f.device, 'lg1', input(2, given, late))).toEqual({ kind: 'used' });
+      // the flag on a log that turns out finished does not carry a win past the expiry, and other modes keep it
+      expect(await m.commit(f.proof, f.device, 'lg2', input(1, ok('lg2'), late))).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'lg2')).toMatchObject({ status: 'open', result: null });
+      expect(await m.commit(f.proof, f.device, 'lg3', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'expired' });
+    });
+
+    it('keeps a tournament and an online ticket expired for a late give-up: the ticket stays open (#2683)', async () => {
+      const f = await make(), m = f.store.matches, b = await f.other(), bd = await f.store.createDevice('guest-late');
+      await m.issue(f.proof, f.device, ticket('lt1', 'tournament'), limits);
+      await m.issue(f.proof, f.device, ticket('lo1', 'online'), limits);
+      expect(await m.join(b, bd, 'lo1', { now: 150, clock: () => 150, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() })).toMatchObject({ kind: 'ok' });
+      for (const [id, mode] of [['lt1', 'tournament'], ['lo1', 'online']] as const) {
+        const given: Outcome = { ok: true, end: null, result: { ...verified(id, mode), winner: 1, ending: 'giveup', giver: 0 } };
+        for (const over of [{ digest: null }, {}]) expect(await m.commit(f.proof, f.device, id, input(1, given, { now: 5000, giveUp: true, ...over })), id).toEqual({ kind: 'expired' });
+        expect(await m.read(f.proof, f.device, id), id).toMatchObject({ status: 'open', result: null, closedAt: null });
+      }
+    });
+
+    it('takes a late give-up of a career ticket: booked, no career win (#2683)', async () => {
+      const f = await make(), m = f.store.matches;
+      await withProfile(f, f.proof, f.device, 'p1');
+      expect(await m.issue(f.proof, f.device, { ...ticket('lk1'), profileId: 'p1', career: CAREER_OPPONENTS[0]!.id }, limits)).toMatchObject({ kind: 'ok' });
+      const given: Outcome = { ok: true, end: null, result: { ...verified('lk1'), winner: 1, ending: 'giveup', giver: 0 } };
+      expect(await m.commit(f.proof, f.device, 'lk1', input(1, given, { now: 5000, giveUp: true }))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await m.read(f.proof, f.device, 'lk1')).toMatchObject({ status: 'settled', closedAt: 5000, result: { ending: 'giveup' } });
+      expect(await m.careerStep(f.proof.accountId, 'p1')).toBe(0);
+    });
+
+    it('closes the ticket as rejected for a late flagged log that fails verification (#2683)', async () => {
+      const f = await make(), m = f.store.matches;
+      await m.issue(f.proof, f.device, ticket('lz1'), limits);
+      const refused: Outcome = { ok: false, reason: 'no-finish', detail: {} };
+      const late = { now: 5000, giveUp: true };
+      expect(await m.commit(f.proof, f.device, 'lz1', input(1, refused, late))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'no-finish' } });
+      expect(await m.read(f.proof, f.device, 'lz1')).toMatchObject({ status: 'rejected', reason: 'no-finish', closedAt: 5000, result: null });
+      expect(await m.commit(f.proof, f.device, 'lz1', input(2, null, late))).toEqual({ kind: 'used' });
+    });
+
     it('answers every state that needs no log before asking for its digest', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');

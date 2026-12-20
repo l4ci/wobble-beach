@@ -42,8 +42,8 @@ export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
 /** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
 interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
-/** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. */
-export interface UnsentLocal { accountId: string; ticketId: string; participants: { profileId: string; side: 0 | 1 }[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending' }
+/** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. `lateGiveUp`: a bot give-up, which the server books after the ticket's expiry too (#2683). */
+export interface UnsentLocal { accountId: string; ticketId: string; participants: { profileId: string; side: 0 | 1 }[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending'; lateGiveUp?: true }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
 export type SeatOf = (side: 0 | 1) => string | null;
 /** A match start as far as its ticket goes, read once from the session (`startSnapshot`). */
@@ -111,7 +111,7 @@ export interface LocalTickets {
   takenOf(ticketId: string): Taken | null;
   /**
    * Takes a ticket up again after a reload (#2407): the continued match ends on it, so its log is uploaded and settled for the
-   * account that took it, as if the page had never closed. Only this one ticket is held; an earlier one is forgotten, as `take` does.
+   * account that took it, as if the page had never closed. An open match is always a bot match. Only this one ticket is held; an earlier one is forgotten, as `take` does.
    */
   restore(ticketId: string, t: Taken): void;
   /**
@@ -132,6 +132,8 @@ export interface LocalTicketsDeps {
   unsent?(e: UnsentLocal): void;
   /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
   settled?(profileId: string): void;
+  /** The server refused the give-up of a bot match for good (#2683): nothing is booked, though the result already shows its reward. */
+  refused?(ticketId: string, profileId: string): void;
   /** A completed career win, fenced to the account that took its ticket. */
   careerWon?(profileId: string, opponentId: string): void;
   /**
@@ -160,6 +162,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   let lastFailure: TicketFailure | null = null;
   let ticketGeneration = 0;
   const taken = new Map<string, Taken>();
+  /** The ticket in `taken`, when a bot match plays on it. */
+  let botTicket: string | null = null;
   const uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
   const track = (run: Promise<void>, into: Set<Promise<void>>): void => {
     into.add(run); void run.finally(() => into.delete(run));
@@ -203,10 +207,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && sameProfiles(s.req.profiles, req.profiles)
     && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand over the ticket with its profile sides, under the account that took the ticket. */
-  function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, state?: 'pending'): void {
+  function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, lateGiveUp: boolean, state?: 'pending'): void {
     if (!t || t.account === null) return;
     const participants = ([0, 1] as const).flatMap(side => { const profileId = t.profiles[side]; return profileId === null ? [] : [{ profileId, side }]; });
-    if (participants.length) deps.unsent?.({ accountId: t.account, ticketId: end.id, participants, submission, expiresAt: t.expiresAt, ...(t.career ? { career: t.career } : {}), ...(state ? { state } : {}) });
+    if (participants.length) deps.unsent?.({ accountId: t.account, ticketId: end.id, participants, submission, expiresAt: t.expiresAt, ...(t.career ? { career: t.career } : {}), ...(state ? { state } : {}), ...(lateGiveUp ? { lateGiveUp } : {}) });
   }
   /** The bracket of a run: bounded like a ticket request, and a transient failure backs off like one. */
   async function openOne(format: TournamentFormat, players: number): Promise<string | null> {
@@ -216,15 +220,18 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     wasOffline = false; lastFailure = null;
     return got.body.bracketId;
   }
-  async function upload(end: MatchTicketEnd, t: Taken | undefined): Promise<void> {
+  async function upload(end: MatchTicketEnd, t: Taken | undefined, botGiveUp: boolean): Promise<void> {
     if (!client || end.frames.length === 0) return;
     const submission = matchSubmission(end);
     const reply = await client.submit(end.id, submission);
+    // Only the account that took the ticket hears of it, like `settled`.
+    const profileId = t?.profiles[0] ?? null;
+    if (botGiveUp && uploadOutcome(reply) === 'final' && profileId !== null && t?.account != null && t.account === deps.account()) deps.refused?.(end.id, profileId);
     if (!reply.ok) {
       // Career logs already stored (`ticket-used`) enter the queue for status polling; other stored logs and final refusals are only logged.
       log.warn(`match ticket ${end.id}: log upload failed (${reply.error ?? reply.status})`);
-      if (uploadOutcome(reply) === 'transient') handOver(end, submission, t);
-      else if (uploadOutcome(reply) === 'stored' && t?.career) handOver(end, submission, t, 'pending');
+      if (uploadOutcome(reply) === 'transient') handOver(end, submission, t, botGiveUp);
+      else if (uploadOutcome(reply) === 'stored' && t?.career) handOver(end, submission, t, botGiveUp, 'pending');
       return;
     }
     const v = reply.body;
@@ -235,7 +242,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
         if (t.career && verifiedCareerWin(v.result)) deps.careerWon?.(t.career.profileId, t.career.opponentId);
         for (const p of t.profiles) if (p !== null) deps.settled?.(p);
       }
-    } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, 'pending');
+    } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, botGiveUp, 'pending');
     else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
   }
   async function sendRegistration(c: TicketClient, reg: TournamentRegistration): Promise<void> {
@@ -253,6 +260,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const fit = !!s && fits(s, req);
     if (req.mode !== 'tournament') fetchNext(next);
     if (!fit) return null;
+    botTicket = req.mode === 'bot' ? s.grant.id : null;
     taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}) });
     return s.grant;
   }
@@ -372,10 +380,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     },
     primeTournament,
     takenOf: id => taken.get(id) ?? null,
-    restore(id, t) { taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
+    restore(id, t) { botTicket = id; taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
     ended(end) {
       const t = taken.get(end.id); taken.delete(end.id);
-      const run = upload(end, t).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
+      const run = upload(end, t, !!end.giveUp && botTicket === end.id).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
       track(run, uploads);
     },
     register(reg) {

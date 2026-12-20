@@ -85,7 +85,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await expect(second.locator('#m-profile1')).toContainText('Keep after delete');
     const sibling = await a.newPage(); await sibling.goto('/');
     await expect(sibling.locator('#m-profile1')).toContainText('Keep after delete');
-    await b.setOffline(true);
+    await goOffline(second);
     await renameFromMenu(second, 'Offline retained');
 
     await account(first);
@@ -426,6 +426,16 @@ async function renameFromMenu(page: Page, name: string): Promise<void> {
   await page.locator('#pf-name').fill(name);
   await closeProfile(page);
 }
+/**
+ * Cuts the page's network after one online open of the own card, whose code loads on first open. The idle prefetch cannot be
+ * relied on for it: on a busy machine the menu's frames leave no idle time and it never starts (#2730).
+ */
+async function goOffline(page: Page): Promise<void> {
+  await page.locator('#m-profile1').click();
+  await page.locator('#me-back').click();
+  await expect(page.locator('#m-me')).toBeHidden();
+  await page.context().setOffline(true);
+}
 
 /** Whether the page's account save still has an upload pending. */
 const dirtyOf = (page: Page) => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope]?.dirty as boolean | undefined; });
@@ -488,7 +498,7 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
     // A uploads first, then B's next poll reads it.
     await syncUntil(first, async () => { await expect.poll(() => dirtyOf(first), { timeout: 2000 }).toBe(false); });
     await syncUntil(second, async () => { await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: 2000 }); });
-    await b.setOffline(true);
+    await goOffline(second);
     await renameFromMenu(second, 'Offline B');
     await renameFromMenu(first, 'Latest A');
     await account(first);
@@ -983,7 +993,7 @@ test('936 a conflict that arises during a match waits for the menu', async ({ br
     await expect.poll(() => accountRevision(first), { timeout: 30_000 }).toBe(await accountRevision(second));
 
     // B changes the save offline and is in a match; A changes it too and uploads.
-    await b.setOffline(true);
+    await goOffline(second);
     await renameFromMenu(second, 'Offline B');
     await harness(second, h => h.holdMatch());
     await renameFromMenu(first, 'Latest A');

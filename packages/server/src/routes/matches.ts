@@ -27,7 +27,8 @@ const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * What a seat reads of its ticket. An open ticket that never held evidence and is past its expiry reads `expired`, with no
- * result: every upload answers `ticket-expired` then, and nothing will close it (design 9.5, rule 19, orchestrator ruling).
+ * result (design 9.5, rule 19, orchestrator ruling). Every upload answers `ticket-expired` then, except the give-up of a bot match,
+ * which still settles the ticket (#2683).
  */
 function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   if (t.status === 'void') return { status: 'void', reason: voidReasonOf(t) };
@@ -210,7 +211,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
     const { proof, device } = await admit(req, reply, statusBudget);
     if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
-    // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
+    // The time the store read under the lock also derives `expired`, so every later request but a bot give-up (#2683) gets the same answer.
     let at = now();
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
     if (!t) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
