@@ -124,6 +124,72 @@ describe('gamepad adapter', () => {
     t.set([pad(0)]); t.set([pad(0, 0, [0])]);
     expect(t.menuAction.mock.calls).toEqual([['confirm']]);
   });
+  describe('a jump button held from a menu into play (#2711)', () => {
+    /** The wobble takes no jump: neither the held flag nor a press. */
+    const NO_JUMP = { jump: false, jumpPressed: false }, JUMP = { jump: true, jumpPressed: true };
+    it('A on Resume does not jump until it was released and pressed again', () => {
+      const t = setup({ menu: true });
+      t.set([pad(0)]);
+      t.menuAction.mockImplementation(() => { t.host.menuOpen = () => false; });
+      t.set([pad(0, 0, [0])]);
+      expect(t.menuAction.mock.calls).toEqual([['confirm']]);
+      expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP);
+      for (let n = 0; n < 3; n++) { t.g.poll(); expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP); }
+      t.set([pad(0)]);
+      expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP);
+      t.set([pad(0, 0, [0])]);
+      expect(sample(t.inputs)[0]).toMatchObject(JUMP);
+    });
+    it('each jump button waits for its own release', () => {
+      const bindings = cloneBindings(DEFAULT_BINDINGS); bindings.pad.jump2 = 5;
+      const t = setup({ menu: true, bindings });
+      t.set([pad(0, 0, [5])]);
+      t.host.menuOpen = () => false;
+      t.g.poll();
+      expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP);
+      t.set([pad(0, 0, [0, 5])]);   // a fresh press of the other jump button plays
+      expect(sample(t.inputs)[0]).toMatchObject(JUMP);
+      t.set([pad(0, 0, [5])]);
+      expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP);
+      t.set([pad(0)]); t.set([pad(0, 0, [5])]);
+      expect(sample(t.inputs)[0]).toMatchObject(JUMP);
+    });
+    it('each of two pads waits for its own release', () => {
+      const t = setup({ bots: [false, false], two: true, menu: true });
+      t.set([pad(0, 0, [0]), pad(1, 0, [0])]);
+      t.host.menuOpen = () => false;
+      t.g.poll();
+      expect(sample(t.inputs)).toMatchObject([NO_JUMP, NO_JUMP]);
+      t.set([pad(0), pad(1, 0, [0])]);
+      t.set([pad(0, 0, [0]), pad(1, 0, [0])]);
+      expect(sample(t.inputs)).toMatchObject([JUMP, NO_JUMP]);
+      t.set([pad(0, 0, [0]), pad(1)]);
+      t.set([pad(0, 0, [0]), pad(1, 0, [0])]);
+      expect(sample(t.inputs)[1]).toMatchObject(JUMP);
+    });
+    it('a release while the reaction trigger is held counts', () => {
+      const t = setup({ menu: true });
+      t.set([pad(0, 0, [0])]);
+      t.host.menuOpen = () => false;
+      t.set([pad(0, 0, [0, 3])]); t.set([pad(0, 0, [3])]); t.set([pad(0, 0, [0])]);
+      expect(sample(t.inputs)[0]).toMatchObject(JUMP);
+    });
+    it('a button held from a capture that ends with its screen does not jump', () => {
+      const t = setup();
+      t.g.claim(vi.fn(), vi.fn(), () => false);
+      t.set([pad(0, 0, [0])]);
+      t.g.poll();
+      expect(sample(t.inputs)[0]).toMatchObject(NO_JUMP);
+    });
+    it.each([['stick', pad(0, 1, [0])], ['d-pad', pad(0, 0, [0, 15])]])('a held %s direction moves the wobble at once', (_name, p) => {
+      const t = setup({ menu: true });
+      t.set([p]);
+      expect(t.inputs[0].axis).toBe(0);
+      t.host.menuOpen = () => false;
+      t.g.poll();
+      expect(sample(t.inputs)[0]).toMatchObject({ axis: 1, ...NO_JUMP });
+    });
+  });
   it('stick inside the deadzone yields no movement', () => {
     const t = setup(); t.set([pad(0, 0.1)]);
     expect(t.inputs[0].axis).toBe(0);

@@ -78,6 +78,8 @@ export function createGamepad(
   const menuHeld = new Map<number, MenuHeld>();
   /** Buttons held per pad at the last poll, for `host.padPress`. */
   const buttonsHeld = new Map<number, boolean[]>();
+  /** Buttons per pad that were down while a menu or a capture owned the pads: none jumps until it was up once (#2711). */
+  let spent = new Map<number, boolean[]>();
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
   let capture: Capture | null = null;
@@ -156,6 +158,8 @@ export function createGamepad(
   }
 
   function release(i: number): void { dropMenu(i, true); inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }
+  /** A menu or a capture owns this poll: neutral input, and every button that is down is spent. */
+  function releaseAll(): void { release(0); release(1); spent = new Map(buttonsHeld); }
 
   function readMenu(live: Map<number, Gamepad>, menuOpen: boolean): MenuAction | undefined {
     const now = performance.now();
@@ -230,15 +234,16 @@ export function createGamepad(
     if (key !== lostKey) { lostKey = key; onLost(); }
     const capturing = capture !== null;
     if (capture) pollCapture(capture, live);
-    if (capturing) { release(0); release(1); setActive(); return; }   // capture owns this poll, also the one it ends in
+    if (capturing) { releaseAll(); setActive(); return; }   // capture owns this poll, also the one it ends in
     if (lostPad && !host.menuOpen() && isMatchRunning(host.phase())) host.pauseGame();
 
     let paused = false;
     if (menuOpen) { if (action && host.menuOpen()) host.menuAction?.(action); }
     else if (action === 'pause' && !host.menuOpen() && isMatchRunning(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
     // The menu owns this entire poll, even when its action starts/resumes play.
-    if (menuOpen || host.menuOpen() || paused) { release(0); release(1); }
+    if (menuOpen || host.menuOpen() || paused) releaseAll();
     else {
+      for (const [ix, down] of spent) spent.set(ix, down.map((d, b) => d && !!buttonsHeld.get(ix)?.[b]));
       for (let i = 0; i < 2; i++) {
         const ix = owner[i]; if (ix === null) continue;
         const p = live.get(ix)!, inp = inputs[i];
@@ -257,7 +262,8 @@ export function createGamepad(
         dropMenu(i, false);
         const dpad = (pressed(b.right) ? 1 : 0) - (pressed(b.left) ? 1 : 0);
         inp.axis = dpad !== 0 ? dpad : stickAxis(p.axes[0] ?? 0);
-        const jump = pressed(b.jump) || pressed(b.jump2);
+        const jumps = (btn: number | null) => btn !== null && pressed(btn) && !spent.get(ix)?.[btn];
+        const jump = jumps(b.jump) || jumps(b.jump2);
         if (jump && !inp.jump) inp.jumpPressed = true;
         inp.jump = jump;
       }
