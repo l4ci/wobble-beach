@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLocalTickets } from '../../../src/app/local-tickets';
+import { matchAwards } from '../../../src/app/settlement';
 import type { MatchVerdict } from '@wobble/shared/protocol';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
@@ -12,7 +13,7 @@ const tick = () => new Promise<void>(r => setTimeout(r, 0));
 function rig(reply: Reply<MatchVerdict> = failure(503, 'busy'), account = 'acc-b') {
   const unsent = vi.fn(), settled = vi.fn(), refused = vi.fn(), submit = vi.fn(async () => reply);
   const client = { usable: () => true, submit } as unknown as TicketClient;
-  const tickets = createLocalTickets({ client, now: () => 0, declared: () => { throw new Error('no claim'); }, account: () => account, log: { info: () => {}, warn: () => {} }, unsent, settled, refused });
+  const tickets = createLocalTickets({ client, now: () => 0, declared: () => { throw new Error('no claim'); }, account: () => account, log: { info: () => {}, warn: () => {} }, unsent: { awards: () => matchAwards({ matchIdentity: 1 }), queue: unsent }, settled, refused });
   return { tickets, unsent, settled, refused, submit };
 }
 
@@ -23,7 +24,7 @@ describe('a ticket taken up again after a reload (#2407)', () => {
     r.tickets.ended({ id: 't9', frames, checksum: 7 });
     await tick();
     expect(r.submit).toHaveBeenCalledTimes(1);
-    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'acc-a', ticketId: 't9', participants: [{ profileId: 'p0', side: 0 }], expiresAt: 77, career: { profileId: 'p0', opponentId: 'boss' } }));
+    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'acc-a', ticketId: 't9', participants: [{ profileId: 'p0', estimate: { gold: 0, xp: 0 } }], expiresAt: 77, career: { profileId: 'p0', opponentId: 'boss' } }));
   });
 
   it('hands nothing over for a ticket nobody restored: the account of the take is unknown', async () => {

@@ -40,7 +40,7 @@ import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
-import { estimateFor } from './settlement';
+import { estimateFor, matchAwards, type MatchAwards } from './settlement';
 import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -187,13 +187,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     // The seat belongs to the account and profile that play it now, at match start: a sign-out, an account switch or a profile
     // switch before the log goes out does not move its result.
     const profileId = S.profile?.id ?? null, accountId = d.account?.() ?? null;
+    let awards: MatchAwards | null = null;
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers, log: seatLog,
       // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
       onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
+      onEnded: () => { awards = matchAwards(S); },
       onUnsent: submission => {
-        if (profileId === null || accountId === null) return;
-        d.unsent?.(unsentResult({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: estimateFor(S, side) }] }));
+        if (profileId === null || accountId === null || !awards) return;
+        d.unsent?.(unsentResult({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: estimateFor(awards, side) }] }));
       },
     });
     return seat;

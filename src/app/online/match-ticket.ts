@@ -131,6 +131,8 @@ const UNRATED: OnlineRating = { kind: 'unrated' };
  * 15 s cadence (longer after `Retry-After`) whatever the server answered.
  */
 export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog; onRating?(r: OnlineRating): void;
+  /** The match of this seat ended and its log goes out now; the session still holds that match. Called once, before `onUnsent`. */
+  onEnded?(): void;
   /** The final upload gave up because of the network or a busy server: the log is not on the server yet. Called once. */
   onUnsent?(s: MatchSubmission): void }): MatchSeat {
   const { client, ticket, timers, log } = deps, id = ticket.id;
@@ -233,6 +235,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
     ended(end) {
       if (state !== 'live') return;
       state = 'ended'; leaving = end.leaving;
+      deps.onEnded?.();
       if (pollTimer !== null) { timers.clear(pollTimer); pollTimer = null; }
       // The final link: the last whole stride of the log (frames after it have no link, design 9.3).
       const last = Math.floor(end.frames.length / MATCH_CHECKPOINT_STRIDE);

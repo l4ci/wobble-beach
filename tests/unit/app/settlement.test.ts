@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { createSettlement, estimateFor, type SettleInput } from '../../../src/app/settlement';
+import { createSettlement, estimateFor, matchAwards, type SettleInput } from '../../../src/app/settlement';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { ruleInputs } from '../../../src/game/session';
@@ -61,8 +61,8 @@ describe('settlement: one write protocol per result kind', () => {
       expect(card.levelItems).toEqual(['headband:gold']);
       expect(S.lastAwards[1]).toBeNull();
       expect(card.gold).toBeGreaterThan(0);
-      expect(estimateFor(S, 0)).toEqual({ gold: card.gold, xp: card.xp });
-      expect(estimateFor(S, 1)).toEqual({ gold: 0, xp: 0 });
+      expect(estimateFor(matchAwards(S), 0)).toEqual({ gold: card.gold, xp: card.xp });
+      expect(estimateFor(matchAwards(S), 1)).toEqual({ gold: 0, xp: 0 });
       expect(announceUnlocks).toHaveBeenCalledWith(mine.id, expect.any(Array));
       expect(refreshProfileButton).toHaveBeenCalledTimes(1);
     });
@@ -80,7 +80,7 @@ describe('settlement: one write protocol per result kind', () => {
     expect(saveProfile).not.toHaveBeenCalled();
     booked.publish();
     expect(S.lastAwards).toEqual([null, null]);
-    expect(estimateFor(S, 0)).toEqual({ gold: 0, xp: 0 });
+    expect(estimateFor(matchAwards(S), 0)).toEqual({ gold: 0, xp: 0 });
     expect(announceUnlocks).not.toHaveBeenCalledWith(mine.id, expect.arrayContaining([expect.objectContaining({ id: expect.any(String) })]));
   });
 
@@ -96,7 +96,7 @@ describe('settlement: one write protocol per result kind', () => {
     booked.publish();
     expect(S.lastAwards).toBe(before);
     expect(booked.views).toEqual([null, null]);
-    expect(estimateFor(S, 0)).toEqual({ gold: 0, xp: 0 });
+    expect(estimateFor(matchAwards(S), 0)).toEqual({ gold: 0, xp: 0 });
     expect(refreshProfileButton).toHaveBeenCalledTimes(1);
   });
 
@@ -109,6 +109,6 @@ describe('settlement: one write protocol per result kind', () => {
     booked.publish();
     expect(S.lastAwards).not.toBe(before);
     expect(S.lastAwards[0]).not.toBeNull(); expect(S.lastAwards[1]).not.toBeNull();
-    expect(estimateFor(S, 1)).toEqual({ gold: S.lastAwards[1]!.gold, xp: S.lastAwards[1]!.xp });
+    expect(estimateFor(matchAwards(S), 1)).toEqual({ gold: S.lastAwards[1]!.gold, xp: S.lastAwards[1]!.xp });
   });
 });

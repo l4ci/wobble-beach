@@ -5,12 +5,16 @@ import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import type { OnlineEvent } from './online-terminal';
 import { pointReasonText } from './hud-text';
-import { clearReason, clearZoom, queueZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
+import { clearReason, clearZoom, queueZoom, showReason, showScoreFx, showTimedZoom, showZoom, type HudState } from './hud-state';
 import { POINT_PAUSE_TICKS } from '../sim/rules';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
 /** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
 const POINT_FACE_FRAMES = 85;
+/** Ticks of MATCHPOINT at the end of the point pause (#2685); the call-out and the reason get the ticks before it. */
+const MATCH_POINT_TICKS = 50;
+/** Ticks of MATCHPOINT in place of the serve text (golden point): the length of the first serve (`stepMatch`). */
+const MATCH_POINT_SERVE_TICKS = 45;
 /** MATCHPOINT zoom (#2527), in the announcement yellow apart from the white serve and countdown texts. */
 export const matchPointZoom = (): { text: string; color: string } => ({ text: t('hud.matchPoint'), color: '#ffd21f' });
 
@@ -85,10 +89,13 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         let list: readonly string[];
         if (s.mode() !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
         else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
-        showZoom(hud, quip(list, s.rand), s.blobColor(idx));
-        showReason(hud, pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf));
-        // #2527: the reason first, MATCHPOINT when the point pause ends (presentation only, the sim timing stays).
-        if (!e.ends && s.matchPoint?.()) { const z = matchPointZoom(); queueZoom(hud, z.text, z.color, POINT_PAUSE_TICKS); }
+        const callout = quip(list, s.rand), reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf);
+        if (!e.ends && s.matchPoint?.()) {
+          // #2685: both texts share the point pause, one after the other, and the court is free when the serve starts.
+          const z = matchPointZoom(), before = POINT_PAUSE_TICKS - MATCH_POINT_TICKS;
+          showTimedZoom(hud, callout, s.blobColor(idx), before); showReason(hud, reason, before);
+          queueZoom(hud, z.text, z.color, before, MATCH_POINT_TICKS);
+        } else { showZoom(hud, callout, s.blobColor(idx)); showReason(hud, reason); }
         break;
       }
       case 'setEnd': {
@@ -103,9 +110,9 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;
       case 'serveStart': {
         resetFaces(s.faces);
-        // On a match point MATCHPOINT takes the place of the pre-serve text (#2527).
-        const z = s.matchPoint?.() ? matchPointZoom() : { text: t('hud.serve'), color: '#ffffff' };
-        showZoom(hud, z.text, z.color);
+        // On a match point MATCHPOINT takes the place of the pre-serve text (#2527), for the serve only (#2685).
+        if (s.matchPoint?.()) { const z = matchPointZoom(); showTimedZoom(hud, z.text, z.color, MATCH_POINT_SERVE_TICKS); }
+        else showZoom(hud, t('hud.serve'), '#ffffff');
         s.serveSound(); break;
       }
       // Bot vs. Bot: the sim restarted the match state (restartMatch); the host does the rest of newGame()

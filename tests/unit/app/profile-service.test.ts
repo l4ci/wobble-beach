@@ -1,5 +1,6 @@
 import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets } from '../../../src/app/local-tickets';
+import { matchAwards } from '../../../src/app/settlement';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import type { TicketClient, Reply } from '../../../src/app/online/match-ticket';
 import type { MatchVerdict } from '@wobble/shared/protocol';
@@ -1585,7 +1586,7 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
   });
   const tickets = createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account',
     careerWon: r.recordVerifiedCareerWin,
-    unsent: e => queue.enqueue({ ...e, participants: e.participants.map(({ profileId }) => ({ profileId, estimate: { gold: 30, xp: 20 } })) }),
+    unsent: { awards: () => matchAwards(S), queue: e => queue.enqueue(e) },
     log: { info: () => {}, warn: () => {} },
   });
   const noop = () => {};

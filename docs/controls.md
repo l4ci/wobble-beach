@@ -12,7 +12,7 @@ Both Touch halves can coexist; two Gamepad assignments require two connected con
 
 ## Gamepad menus
 
-Standard-mapped controllers navigate with D-pad/left stick like arrow keys, repeating while held. A confirms focus; B returns one level like Esc. Start pauses matches or resumes from Pause.
+Standard-mapped controllers navigate with D-pad/left stick like arrow keys, repeating while held. A confirms focus; B returns one level like Esc. Start pauses matches or resumes from Pause. A jump button held from a menu into play does not jump until it is released and pressed again.
 
 The focus mark appears: a control with a border recolours it magenta, a control without one shows an outline; mouse/touch hides it. Menu controls work regardless of match input. Nonstandard controllers retain their existing game controls.
 
