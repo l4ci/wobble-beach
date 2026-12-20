@@ -7,7 +7,7 @@ import { snapshotMatch, restoreMatch, type MatchSnapshot } from '../sim/snapshot
 import type { MatchConfig } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import { decodeReplay, type ReplayDoc } from '../storage/replay-codec';
-import { createHud, tickHud, type HudState } from './hud-state';
+import { createHud, syncPendingZoom, tickHud, type HudState } from './hud-state';
 import { tickFaces } from './faces';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 
@@ -79,7 +79,11 @@ export class ReplayPlayer {
     tickHud(this.hud); tickFaces(this.faces);
     const events = stepMatch(this.match, this.config!, log.frames[this.tick]!, this.rng);
     this.tick++;
-    if (!events.length) return events;
+    if (events.length) this.showEvents(events, doc);
+    syncPendingZoom(this.hud, this.match.phase, this.match.timer);
+    return events;
+  }
+  private showEvents(events: readonly SimEvent[], doc: ReplayDoc): void {
     const noop = () => {};
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
     const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0,
@@ -88,6 +92,5 @@ export class ReplayPlayer {
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
     handleSimEvents(events, sinks);
-    return events;
   }
 }

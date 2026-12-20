@@ -3,6 +3,8 @@ import { replayFixture } from '../../support/replay-fixture';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { t } from '../../../src/i18n';
 
 const path = '../../../src/game/replay-player';
 const module = await import(path).catch(() => ({})) as Partial<typeof import('../../../src/game/replay-player')>;
@@ -44,4 +46,17 @@ it('stops a pending load when the viewer closes, without starting playback later
   player.dispose?.(); release(); await Promise.resolve();
   expect(player.tick, 'closed load must not enter another chunk').toBe(300);
   await loading; player.play(); expect(player.playing).toBe(false);
+});
+it('shows MATCHPOINT after the reason and off the court before the ball is live, in play and after a seek (#2685)', async () => {
+  const { doc } = replayFixture(1800, { setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 3 } });
+  const player = new module.ReplayPlayer!();
+  await player.load(doc);
+  const look = () => ({ matchPoint: player.hud.zoomFx?.text === t('hud.matchPoint'), reason: player.hud.reasonTimer > 0, phase: player.match.phase });
+  const played = [look()];
+  player.play();
+  while (player.tick < doc.length) { player.advance(); played.push(look()); }
+  expect(played.some(s => s.matchPoint)).toBe(true);
+  expect(played.filter(s => s.matchPoint && (s.reason || s.phase !== 'point'))).toEqual([]);
+  const shown = played.findIndex(s => s.matchPoint);
+  for (const tick of [shown - 1, shown, shown + 49, shown + 50]) { player.seek(tick); expect(look(), `tick ${tick}`).toEqual(played[tick]); }
 });
