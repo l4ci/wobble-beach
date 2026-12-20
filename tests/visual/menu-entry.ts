@@ -2,6 +2,7 @@ import { leaveFirstMatch } from '../support/first-match';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { expectBooted } from './wait-for-state';
 export { dismissFullscreenOffer } from '../support/fullscreen-offer';
 
 /**
@@ -34,10 +35,25 @@ export async function openPlay(page: Page): Promise<void> {
  */
 export async function clickHomeEntry(page: Page, selector: string): Promise<void> {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  const entry = page.locator(selector);
-  await entry.evaluate(el => { for (const a of el.closest('.fly')!.getAnimations()) a.finish(); });
-  await expect.poll(() => entry.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
-  await entry.click();
+  await settleHome(page);
+  await page.locator(selector).click();
+}
+
+/**
+ * Waits until the home screen shows and its entrance is over. Call it after a load, before the first press on a home button, with any press style.
+ * The `.fly` blocks first stand still at their start offset (`animation-delay` with fill mode `both`, `transitions-mobile.css`), then slide.
+ * Playwright takes the still phase for a stable button: the touch starts on the wardrobe entry, the click lands on Play (#2752).
+ * Like `clickHomeEntry` it jumps the entrance to its end (#2342), then checks that every block reports `finished`. No fixed time.
+ * `root` is a page, or the preview frame of a UI-library case.
+ */
+export async function settleHome(root: Pick<Page, 'locator'>): Promise<void> {
+  await expectBooted(root);   // a hidden block has no animations, so the check below would pass before the entrance starts
+  const body = root.locator('body');
+  await body.evaluate(() => {
+    for (const block of document.querySelectorAll('#m-brand .fly, #m-step1 .fly')) for (const a of block.getAnimations()) a.finish();
+  });
+  await expect.poll(() => body.evaluate(() => [...document.querySelectorAll('#m-brand .fly, #m-step1 .fly')]
+    .every(block => block.getAnimations().every(a => a.playState === 'finished')))).toBe(true);
 }
 
 

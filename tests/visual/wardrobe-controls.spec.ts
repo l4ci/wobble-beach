@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles } from './seed-save';
@@ -18,6 +19,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await seedPage(page, { preset: ballShopPreset });
         await page.goto('/dist/index.html');
+        await settleHome(page);
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
         // #1122: the back action is the shared close X on the panel's top right corner, a 32px target.
@@ -84,6 +86,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedPage(page, { preset: ballShopPreset });
     await page.goto('/dist/index.html');
+    await settleHome(page);
     await page.locator('#m-inv1').tap();
     const category = page.locator('[data-chip="ball"]');
     await category.scrollIntoViewIfNeeded();
@@ -110,6 +113,7 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) });
   await page.goto('/dist/index.html');
+  await settleHome(page);
   await page.locator('#m-inv1').click();
   await page.locator('[data-chip="ball"]').click();
   const part = await page.locator('.inv-tile.locked .inv-main').first().getAttribute('data-part');
@@ -138,6 +142,7 @@ test('a tapped wardrobe category chip keeps its node and its selected look @mobi
   // This test must tap Sets too: use the complete-set fixture without changing shared wardrobe presets (#1976).
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerWardrobeSets), clock: new Date('2026-12-01T12:00:00Z') });
   await page.goto('/dist/index.html');
+  await settleHome(page);
   await page.locator('#m-inv1').tap();
   // Both rows (#2608): level 1 holds New, Seasons (winter runs), Sets, Ball and Wobble; Wobble's categories are on the second row.
   for (const [row, count] of [['#inv-cats', 5], ['#inv-subcats', 8]] as const) {

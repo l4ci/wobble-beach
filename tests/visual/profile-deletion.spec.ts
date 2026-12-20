@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { clickHomeEntry, dismissFullscreenOffer } from './menu-entry';
+import { clickHomeEntry, dismissFullscreenOffer, settleHome } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { menuFactor, expectPx } from './menu-scale';
@@ -30,6 +30,7 @@ async function confirmDeletion(page: Page): Promise<void> {
 for (const lang of ['de', 'en']) test(`stats and achievements keep navigation without a reset (${lang}) @desktop @mobile`, async ({ page }) => {
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), lang }) });
   // #2325 T4: the statistics open from the own card, the achievements from the home entry.
+  await settleHome(page);
   await page.click('#m-profile1');
   await page.click('#me-stats');
   await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
@@ -62,6 +63,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, cloud);
   if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.prof0001'))).not.toBeNull();
+  await settleHome(page);
   await page.click('#m-profile1'); await page.click('#me-edit');
   await expect(page.locator('#pf-del')).toBeVisible();
   await page.click('#pf-del');
@@ -109,6 +111,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
 
 test('deleting one of several profiles keeps the first remaining profile and toast @desktop @mobile', async ({ page }) => {
   await boot(page, PRESETS.twoProfiles);
+  await settleHome(page);
   await page.click('#m-profile1'); await page.click('#me-edit');
   await confirmDeletion(page);
   await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);

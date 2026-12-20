@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles, ownOnly } from './seed-save';
+import { settleHome } from './menu-entry';
 
 for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Neck', 'Body']] as const) {
   test.describe(locale, () => {
@@ -15,6 +16,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await seedPage(page, { preset });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/dist/index.html');
+      await settleHome(page);
       await page.click('#m-inv1');
       await expect(page.locator('[data-chip="neck"]')).toContainText(neck);
       await expect(page.locator('[data-chip="body"]')).toContainText(body);

@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
 
@@ -47,6 +48,7 @@ async function focusTile(page: Page) {
 
 test('2542 pointer: the tile opens the pitch, Sign in opens the sign-in, Back returns to the menu @desktop @mobile', async ({ page }) => {
   await boot(page);
+  await settleHome(page);
   await page.click('#m-friends1');
   await expect(page.locator('#m-friends')).toBeVisible();
   await expect(page.locator('#fr-body .fr-pitch')).toBeVisible();

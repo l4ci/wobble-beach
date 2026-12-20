@@ -6,6 +6,7 @@ import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { newestFirst } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
+import { settleHome } from './menu-entry';
 
 const BUILD = '/dist/index.html?wbdebug=1';
 // The posts come from the news data; `newestFirst` in src/data/news.ts is the one rule for which is newest. No test names a post id.
@@ -405,6 +406,7 @@ test.describe('fixed board height', () => {
     await page.locator('#boot-loading').waitFor({ state: 'detached' });   // the boot routes to the start screen and would close the overlay
     const icon = page.locator('#m-news-icon');
     await icon.focus();
+    await settleHome(page);
     await icon.click();
     await settled(page);
     await expect(page.locator('#m-news')).toBeVisible();

@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, settleHome } from './menu-entry';
 import { focusMark } from '../support/focus-mark';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
@@ -131,6 +131,7 @@ test('A activates the focus once while held @desktop', async ({ page }) => {
 
 test('Start pauses and resumes without held A activating the pause menu @desktop', async ({ page }) => {
   await boot(page);
+  await settleHome(page);
   await page.click('[data-quick="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
