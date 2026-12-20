@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 import { cosmeticSetById } from '../../src/data/cosmetic-sets';
 import { activeSeasons } from '../../src/data/seasons';
 import { setOffer } from '../../src/profile/cosmetic-sets';
@@ -22,6 +23,7 @@ async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { purist: !!opts.purist });
   await page.goto(opts.hook ? '/dist/index.html?wbdebug=1' : '/dist/index.html');
+  await settleHome(page);
 }
 
 /** What the game saved: the identity list and the stats document. */

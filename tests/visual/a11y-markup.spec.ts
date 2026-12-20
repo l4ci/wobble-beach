@@ -1,6 +1,7 @@
 import { bootPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './errors';
+import { settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
 import { expectBooted } from './wait-for-state';
@@ -17,6 +18,7 @@ async function home(page: Page): Promise<void> {
   await bootPage(page, { preset: PRESETS.player, clock: 'deterministic', url: BUILD + '?wbdebug=1' });
   await page.evaluate(() => window.__tick(5));
   await expectBooted(page);
+  await settleHome(page);
 }
 
 // Under gate load the app can mount after the load event; a wait that polls on the page's frozen animation frames then

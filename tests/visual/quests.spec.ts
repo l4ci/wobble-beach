@@ -6,7 +6,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, settleHome } from './menu-entry';
 import { homeLayout } from './home-scene';
 import { BALL_R0 } from '../../src/config/constants';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
@@ -96,6 +96,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await finishAnimations(page);
   await expect(page.locator('#m-quests')).toBeVisible();
   expect((await stored(page)).quests).toEqual(before);
+  await settleHome(page);
   await page.locator('#m-quests').click();
   await page.evaluate(() => { location.hash = '/play'; });
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
@@ -453,6 +454,7 @@ for (const [width, height] of [[1280, 800], [1920, 1080], [2560, 1440]] as const
     await finishAnimations(page);
     const { ball, transform } = (await homeLayout(page)).placement, v = transform!;
     const ballBottom = (ball.y + BALL_R0) * v.s + v.oy;
+    await settleHome(page);
     await page.click('#m-quests');
     for (const tab of ['daily', 'weekly']) {
       await page.locator(`#m-quests-screen [data-tab="${tab}"]`).click();

@@ -22,8 +22,9 @@
 #toast .toast-offer{padding-block:3px;cursor:default}
 /* The two buttons take width from the copy, so its lines wrap instead of ending in an ellipsis; a lone title keeps its two-line budget. */
 #toast .toast-offer :is(.tt,.ts){white-space:normal;overflow-wrap:anywhere}
-/* #2690: beside the buttons a lone long title (the finished-quest text at 320px) wraps to a third line rather than ending in an ellipsis. */
-#toast .toast-offer .tt:only-child{display:block;-webkit-line-clamp:none;overflow:visible}
+/* #2690: beside the buttons a lone long title (the finished-quest text at 320px) wraps to a third line rather than ending in an ellipsis.
+   #2733: so does a notice marked `long`. */
+#toast :is(.toast-offer,.toast-long) .tt:only-child{display:block;-webkit-line-clamp:none;overflow:visible}
 #toast :is(.toast-action,button.toast-close){position:relative;box-sizing:border-box;height:32px;margin:0;color:inherit;font:inherit;line-height:1;cursor:pointer}
 #toast .toast-action{flex:none;padding:0 12px;background:#fff;border:2px solid var(--ink);border-radius:16px;font-weight:700;white-space:nowrap}
 #toast button.toast-close{width:32px;padding:0;background:none;border:0;border-radius:50%;font-size:20px}

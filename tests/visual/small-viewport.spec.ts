@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
@@ -56,6 +57,7 @@ test.describe('overlays on a small viewport @desktop', () => {
 
   test('profile achievements: first achievement and save button reachable', async ({ page }) => {
     await load(page);
+    await settleHome(page);
     await page.click('#m-ach1');
     await reachable(page, '#pf-ach .achr');
     await visible(page, '#m-title');

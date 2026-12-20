@@ -31,10 +31,11 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
   s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
   const owners = opt.owners ?? ['p1'];
-  const open = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p1', profileIds: () => owners, tab: opt.tab ?? 'tab-a',
+  const notStored: (() => boolean)[] = [];
+  const open = createOpenMatches({ notStored: current => { notStored.push(current); }, kv, now: () => clock.now, profileId: () => 'p1', profileIds: () => owners, tab: opt.tab ?? 'tab-a',
     tickets: { takenOf: () => opt.taken ? { account: null, profiles: ['p1', null], expiresAt: opt.taken.expiresAt } as never : null } });
   const ended: MatchTicketEnd[] = [], restored: string[] = [];
-  const calls = { given: 0, settled: 0, refused: 0, unusable: 0, afterGiveUp: 0, started: [] as string[], menus: [] as string[] };
+  const calls = { notStored, given: 0, settled: 0, refused: 0, unusable: 0, afterGiveUp: 0, started: [] as string[], menus: [] as string[] };
   const deps: G.SessionDeps = { rng, profileOf: () => PROFILE, burstConfetti: noop, buzz: noop, tourRecord: noop,
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
     openMenu: kind => { calls.menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
@@ -89,6 +90,30 @@ describe('the open bot match across a reload (#2407)', () => {
     whole.facade.newGame();
     for (let i = 0; i < 100_000 && whole.s.match.phase !== 'over'; i++) whole.tick();
     expect(checksumMatch(b.s.match)).toBe(checksumMatch(whole.s.match));
+  });
+
+  it('reports each refused write once, not per tick, and drops the report when it no longer holds (#2733)', () => {
+    const kv = memoryKv(), write = kv.set.bind(kv), full = () => { throw new DOMException('full', 'QuotaExceededError'); };
+    const a = page(kv, { now: 1_000_000 }), reports = a.calls.notStored;
+    expect(a.facade.newGame()).toBe(true);
+    expect(reports).toHaveLength(0);
+    kv.set = full;
+    a.untilPoint();
+    expect(reports).toHaveLength(1);
+    a.tick(40);
+    expect(reports).toHaveLength(1);
+    a.facade.pauseGame();
+    expect(reports.map(current => current())).toEqual([false, true]);
+    a.facade.resumeGame(); a.tick(5);
+    kv.set = write;
+    a.facade.pauseGame();
+    expect(reports.map(current => current())).toEqual([false, false]);
+    a.facade.resumeGame(); a.tick(5);
+    kv.set = full;
+    a.facade.pauseGame();
+    expect(reports.map(current => current())).toEqual([false, false, true]);
+    a.open.close();
+    expect(reports.map(current => current())).toEqual([false, false, false]);
   });
 
   it('refuses a free bot start while a match is open and says why', async () => {
@@ -180,7 +205,7 @@ describe('the open bot match across a reload (#2407)', () => {
 
   it('keeps each profile its own match and drops it with the profile', async () => {
     const { kv, clock, a } = await started();
-    const other = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p2', profileIds: () => ['p1', 'p2'], tab: 'tab-a', tickets: { takenOf: () => null } });
+    const other = createOpenMatches({ notStored: noop, kv, now: () => clock.now, profileId: () => 'p2', profileIds: () => ['p1', 'p2'], tab: 'tab-a', tickets: { takenOf: () => null } });
     expect(other.view()).toBeNull();
     other.dropProfile('p1');
     expect(a.open.view()).toBeNull();

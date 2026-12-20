@@ -2,6 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
+import { settleHome } from '../visual/menu-entry';
 
 for (const kind of ['standard', 'bot', 'custom', 'completed']) {
   test(`quest help ${kind}: closed and open states verify with verification on`, async ({ page }) => {
@@ -147,6 +148,7 @@ for (const viewport of ['390x844', '1280x800']) {
       expect(expected).not.toBeNull();
       await frame.locator('body').screenshot({ path: test.info().outputPath('achievement-popup.png') });
       frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
+      if (origin === 'home') await settleHome(frame);
       await frame.locator(origin === 'home' ? '#m-quests' : '#p-quests').click();
       console.log('QUEST_CARD_METRIC', origin, viewport, await frame.locator('#m-quests-screen').evaluate(el => ({
         card: !!el.closest('#cardwrap'), width: el.getBoundingClientRect().width, containerWidth: (el.closest('#cardwrap') ?? el).getBoundingClientRect().width,
@@ -166,6 +168,7 @@ for (const viewport of ['320x568', '1280x800']) {
     test(`quest popup uses shared tabs and the corner close from ${origin} at ${viewport}`, async ({ page }) => {
       const frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
       const opener = frame.locator(origin === 'home' ? '#m-quests' : '#p-quests');
+      if (origin === 'home') await settleHome(frame);
       await opener.click();
       const dialog = frame.locator('#m-quests-screen');
       await expect(dialog.locator('header button')).toHaveCount(0);
@@ -342,6 +345,7 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     expect(result.top).toBeGreaterThanOrEqual(0);
     expect(result.right).toBeLessThanOrEqual(result.viewportWidth);
     expect(result.bottom).toBeLessThanOrEqual(result.viewportHeight);
+    await settleHome(frame);
     await frame.locator('#m-quests').click();
     await expect(frame.locator('#m-quests-screen')).toBeVisible();
     await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-sheet-from-home-${viewport}.png`) });
@@ -474,6 +478,7 @@ test('quest entry states distinguish open goals, complete-pending, missing data 
   }
   const desktop = await openQuest(page, 'quests-home-badge', '&viewport=1280x800');
   await expect(page.locator('#expectations [data-state="badge"]')).toHaveAttribute('data-status', 'pass');
+  await settleHome(desktop);
   await desktop.locator('#m-quests').click();
   await expect(desktop.locator('#m-quests-screen')).toBeVisible();
 });
@@ -505,6 +510,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       expect(facts.painted.right).toBeLessThanOrEqual(facts.width);
       expect(facts.painted.bottom).toBeLessThanOrEqual(facts.height);
       await frame.locator('body').screenshot({ path: test.info().outputPath(`quest-profile-${state}-${viewport}.png`) });
+      await settleHome(frame);
       await frame.locator('#m-quests').click();
       await expect(frame.locator('#m-quests-screen')).toBeVisible();
     });

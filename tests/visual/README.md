@@ -158,6 +158,10 @@ cover both desktop and mobile projects. Three scenarios skip WebKit (`chromiumOn
 `main-menu-duo-browser-landscape`). If one turns flaky, add a per-scenario
 skip with a written reason; never raise the tolerance.
 
+## Presses on the home screen after a load (#2752)
+
+The home blocks (`.fly`) stand still at a start offset before they slide in, and Playwright takes that phase for a stable button. After a load (`goto`, `reload`, a boot helper, onboarding), call `settleHome(page)` from `menu-entry.ts` before the first click, tap or hover on a home button. `openPlay` and `clickHomeEntry` already do this. In a UI-library case, pass the preview frame.
+
 ## Interactive gimmick reactions (#288)
 
 `gimmick-reactions.spec.ts` uses the real built app and frozen harness clock in all four projects.

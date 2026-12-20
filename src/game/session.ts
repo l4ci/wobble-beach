@@ -30,7 +30,7 @@ import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, ruleInputs, speedFactor, twoHumans } from './match-rules';
-import { assignMenuSkins, assignSkins } from './skins';
+import { assignMenuSkins, assignSkins, showsMenuFigure } from './skins';
 import type { AppState, Session } from './state';
 import { effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
@@ -122,8 +122,13 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
 
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
 
-// resolved colours ("random" rolls again only at game start, never the same colour for both)
+/** Colours of the menu figures from the picks. Does nothing outside the menu phase: a match keeps the colours it started with (#2739). */
 export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
+  if (showsMenuFigure(app)) resolveColors(app, reroll, rng);
+}
+
+// resolved colours ("random" rolls again only at game start, never the same colour for both)
+function resolveColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
   // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
   const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, s.botColorChoice];
@@ -191,7 +196,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     const p = matchParams(tour, deps.rng, pl => ownedColors((pl.profileId ? s.profiles.find(q => q.id === pl.profileId) : null) ?? s.profile));
     for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
-  } else applyColors(app, true, deps.rng);
+  } else resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
   if (padDevices) { devs[0] = padDevices[0]; devs[1] = padDevices[1]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
   resetFaces(s.faces);
@@ -416,10 +421,11 @@ export function startMatch(app: AppState, deps: StartMatchDeps): void {
   deps.closeMenu();
   deps.flashControlHint(s.mode !== 'bots');
 }
-/** Reset the menu figure: neutral face, active profile's skin on side 0, default on side 1. */
-function enterMenu(app: AppState): void {
+/** Reset the menu figure: neutral face, active profile's skin on side 0, default on side 1, the picked colours. */
+function enterMenu(app: AppState, rng: Rng): void {
   resetFaces(app.session.faces);
   assignMenuSkins(app, app.session.profile);
+  applyColors(app, false, rng);
 }
 /** The one reset to idle: set the phase, reset positions/scores/effects. */
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
@@ -440,7 +446,7 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
-  enterMenu(app);
+  enterMenu(app, deps.rng);
   deps.openMenu('start');
 }
 /**
@@ -460,7 +466,7 @@ export function stopAttract(app: AppState, rng: Rng): void {
   if (!endAttract(app.session)) return;
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   resetToIdle(app, 'menu', rng);
-  enterMenu(app);
+  enterMenu(app, rng);
 }
 /** Gives the saved mode back; true when an attract match was running. */
 function endAttract(s: Session): boolean {

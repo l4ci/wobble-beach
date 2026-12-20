@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { collectPageErrors } from '../support/page-errors';
 
@@ -125,6 +126,7 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
   await page.evaluate(() => window.__tick(30));
   expect((await camera()).camera).not.toEqual(normal.camera);
+  await settleHome(page);
   await page.locator('#m-step1 [data-quick="career"]').click();
   // The quick play button opens the career screen (#2408); its Play starts the match.
   await page.locator('#m-career [data-career="sunny"]').click();
@@ -146,6 +148,7 @@ for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots']
       sessionStorage.setItem('career-seeded', '1');
     }, { preset: PRESETS.player, history });
     await boot(page, false, '');
+    await settleHome(page);
     await page.locator(`#m-step1 [data-quick="${mode}"]`).click();
     if (mode === 'online') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
     else {

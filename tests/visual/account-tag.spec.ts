@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { kontoDocs, PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
+import { settleHome } from './menu-entry';
 import { sessionJson, stubApi } from '../support/cloud-api';
 
 test.use({ locale: 'en-US' });
@@ -23,7 +23,7 @@ test('konto: own account tag copies the full name and stays hidden for an older 
   } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
-  await expectBooted(page);
+  await settleHome(page);
   await page.locator('#m-profile1').click(); await page.locator('#me-edit').click();
   await page.locator('#pf-tab-account').click();
   await expect(page.locator('#account-tag-value')).toHaveText('Volker#4821');

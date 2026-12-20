@@ -29,7 +29,7 @@ export async function waitForRealFrames(page: Page, frames: number): Promise<voi
  * several browser suites at once, so the first load can outlast the 5 s default of `expect`. Behaviour assertions keep the default.
  * `selector` is the screen the spec starts from (`#m-step1` is the menu).
  */
-export async function expectBooted(page: Page, selector = '#m-step1'): Promise<void> {
+export async function expectBooted(page: Pick<Page, 'locator'>, selector = '#m-step1'): Promise<void> {
   const what = selector === '#m-step1' ? 'the menu' : selector;
   await expect(page.locator(selector), `the page boots to ${what}`).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
 }

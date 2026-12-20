@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test, type Locator } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -9,6 +10,7 @@ for (const locale of ['de-DE', 'en-US']) {
       const activate = async (target: Locator) => { await target.scrollIntoViewIfNeeded(); return isMobile ? target.tap() : target.click(); };
       await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities' });
       await page.goto('/dist/index.html');
+      await settleHome(page);
       await activate(page.locator('#m-inv1')); await activate(page.locator('[data-chip="ball"]'));
       const logo = page.locator('.inv-main[data-part="ball:logo"]');
       await expect(logo).toBeEnabled();

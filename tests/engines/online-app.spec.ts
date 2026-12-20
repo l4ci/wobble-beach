@@ -317,7 +317,7 @@ test.describe('online duel in the app', () => {
     await afkVisible(pages, /inaktiv/);
     await advanceBoth(pages, 15_000);
     for (const p of pages) {
-      await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
+      await driveWithin(pages, async () => (await phase(p)) === 'ended', 5_000);
       await advanceBoth(pages, 32, 16);
       await expect(p.locator('#oe-note')).toContainText(p === a.page ? 'Dein Gegner war zu lange inaktiv. Du gewinnst das Match.' : 'Du warst zu lange inaktiv. Anna gewinnt das Match.');
       await expect(p.locator('#op-afk')).toBeHidden();
@@ -341,7 +341,7 @@ test.describe('online duel in the app', () => {
     await advanceBoth(pages, 15_000);
     const notes: string[] = [];
     for (const p of pages) {
-      await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
+      await driveWithin(pages, async () => (await phase(p)) === 'ended', 5_000);
       await advanceBoth(pages, 32, 16);
       await expect(p.locator('#oe-note')).toContainText(/gewinn(t|st) das Match|endet ohne Ergebnis/);
       notes.push((await p.locator('#oe-note').textContent())!);
@@ -387,8 +387,8 @@ test.describe('online duel in the app', () => {
     await b.page.click('#p-resume');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
     const checkpoint = Math.ceil((held + 90) / 300) * 300 - 1;
-    await driveUntil([a.page, b.page], async () =>
-      (await Promise.all([a.page, b.page].map(p => checksumAt(p, checkpoint)))).every(sum => sum !== null), 30_000);
+    await driveWithin([a.page, b.page], async () =>
+      (await Promise.all([a.page, b.page].map(p => checksumAt(p, checkpoint)))).every(sum => sum !== null), 10_000);
     expect(await checksumAt(a.page, checkpoint)).toBe(await checksumAt(b.page, checkpoint));
     expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
     expect([...a.errors, ...b.errors]).toEqual([]);
@@ -1181,11 +1181,12 @@ test.describe('online duel in the app', () => {
       const drop = dropper === 'guest' ? b : a;
       await drop.page.evaluate(() => window.__wbDebug!.online.dropLink());
       // The drop is no synchronous phase change and a relink can pass `reconnecting` between two polls: the rebuilt
-      // data channel (a second one on each page) is the safe wait for the relink.
+      // data channel (a second one on each page) is the safe wait for the relink. It is a native handshake in real time, so only
+      // this wait has a wall limit; the later ones are limited in page time (#2745).
       const wire = () => Promise.all(pages.map(p => p.evaluate(() => ({ links: window.__peerWire.links(), open: window.__peerWire.open() }))));
       await driveUntil(pages, async () => (await wire()).every(w => w.links >= 2 && w.open) && (await Promise.all(pages.map(phase))).every(q => q === 'playing'), 12_000);
-      await driveUntil(pages, async () => (await Promise.all(pages.map(p => p.locator('#online-pause').isHidden()))).every(Boolean), 5_000);
-      await driveUntil(pages, async () => (await Promise.all(pages.map(p => checksumAt(p, 899)))).every(sum => sum !== null), 40_000);
+      await driveWithin(pages, async () => (await Promise.all(pages.map(p => p.locator('#online-pause').isHidden()))).every(Boolean), 5_000);
+      await driveWithin(pages, async () => (await Promise.all(pages.map(p => checksumAt(p, 899)))).every(sum => sum !== null), 20_000);
       expect(await checksumAt(a.page, 899)).toBe(await checksumAt(b.page, 899));
       expect([...a.errors, ...b.errors]).toEqual([]);
     });

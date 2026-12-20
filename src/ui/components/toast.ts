@@ -27,7 +27,8 @@ export type ToastIconId = GainIconId | NoticeIconId;
 export interface ToastAction { label: string; run: () => void }
 /** Stable semantic event kind, independent of icon or translated copy; numeric gains supply their existing title formatter. */
 interface ToastMerge { kind: string; amount?: number; title?: (amount: number) => string }
-interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; action?: ToastAction; merge?: ToastMerge }
+/** `long`: a lone title that needs more than two lines shows whole (#2733). */
+interface ToastCopy { title: string; sub: string; note?: string; long?: boolean; show?: () => boolean; action?: ToastAction; merge?: ToastMerge }
 /**
  * A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715).
  * `sound`: the reward sound it plays when it appears (#2300); a gain without one is silent.
@@ -217,7 +218,7 @@ function mountQueue(): ToastPresenter {
     const { item } = node, label = [title, sub, note].filter(Boolean).join(' · ');
     const ic = `<span class="ic" aria-hidden="true">${icon(toastIcon(msg), drawings)}</span>`;
     const copy = `<span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}${note ? `<span class="ts tn">${esc(note)}</span>` : ''}</span>`;
-    item.className = `toast-item${structured ? ' achtoast' : ''}${offer ? ' toast-offer' : ''}`; item.dataset.title = title;
+    item.className = `toast-item${structured ? ' achtoast' : ''}${offer ? ' toast-offer' : ''}${structured && msg.long ? ' toast-long' : ''}`; item.dataset.title = title;
     item.title = label;
     if (node.action && offer) {
       item.setAttribute('aria-label', label);

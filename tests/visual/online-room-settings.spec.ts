@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { pickSetupInput } from './menu-entry';
+import { pickSetupInput, settleHome } from './menu-entry';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -13,6 +13,7 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/dist/index.html');
     // The home Online chip opens the Play menu (#1426); the room settings live behind the Online card's Freund einladen.
+    await settleHome(page);
     await page.locator('#m-step1 [data-quick="online"]').click();
     await page.locator('#oc-friend').click();
     await page.evaluate(() => document.fonts.ready);
