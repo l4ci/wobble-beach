@@ -8,7 +8,7 @@ import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice, settleHome } from './menu-entry';
 import { finishOnboarding, onboard, submitOnboarding } from '../support/onboarding';
 
 // Smoke flow on the production build with the real clock (no determinism script).
@@ -49,6 +49,7 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
   await expect(page.locator('#m-profile1')).toContainText('Smoke');
 
   // The first PLAY of a new player starts an Easy one-set match at once, without mode select or setup (#2160).
+  await settleHome(page);
   await page.click('#m-playbig');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page.locator('#m-sub')).toBeHidden();
@@ -335,6 +336,7 @@ test.describe('language switch reaches hidden screens', () => {
     await press('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
+    await settleHome(page);
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="bots"]');
     await page.click('#m-play');
@@ -416,6 +418,7 @@ test.describe('smoke', () => {
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
+    await settleHome(page);
     await page.click('#m-profile1');
     await shown(page, '#m-me');   // the pill opens the own card (#2325 T4)
     await page.click('#me-edit');

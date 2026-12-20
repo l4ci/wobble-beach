@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { expectBooted, waitForBuildBoot } from './wait-for-state';
 import { openReplayFixture } from './replay-viewer-helpers';
+import { settleHome } from './menu-entry';
 
 async function boot(page: Page, preset?: Record<string, string>) {
   if (preset) await seedPage(page, { preset });
@@ -56,6 +57,7 @@ test('onboarding cannot be dismissed by an outside tap @desktop', async ({ page 
 
 test('a screen with unsaved changes behaves as its X: the profile saves the edit and closes @desktop', async ({ page }) => {
   await boot(page, PRESETS.player);
+  await settleHome(page);
   await page.click('#m-profile1'); await page.click('#me-edit');
   await screenShown(page, 'm-profile');
   await page.fill('#pf-name', 'Outside Tap');

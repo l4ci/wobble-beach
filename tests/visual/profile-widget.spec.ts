@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -9,6 +10,7 @@ test('stats: yellow title instead of the profile widget @desktop', async ({ page
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
+  await settleHome(page);
   await page.click('#m-profile1'); await page.click('#me-edit');
   await expect(page.locator('#pf-head')).toBeVisible();
   await expect(page.locator('#pf-stats-open')).toHaveCount(0);

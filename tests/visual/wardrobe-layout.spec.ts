@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -13,6 +14,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: new Date('2026-12-01T12:00:00Z') });
         await page.goto('/dist/index.html');
+        await settleHome(page);
         await page.click('#m-inv1');
         const layout = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect();
@@ -168,6 +170,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.goto('/dist/index.html?wbdebug=1');
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));
+    await settleHome(page);
     await page.click('#m-inv1');
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);

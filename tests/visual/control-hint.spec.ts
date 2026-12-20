@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay, pickSetupInput } from './menu-entry';
+import { openPlay, pickSetupInput, settleHome } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -307,6 +307,7 @@ test('first match after onboarding holds the hint on the own half @desktop', asy
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await page.locator('#ob-new').click();
   await page.locator('#ob-go').click();
+  await settleHome(page);
   await page.locator('#m-playbig').click();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.clock.runFor(3500);

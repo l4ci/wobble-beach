@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { dismissFullscreenOffer, openPlay } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, settleHome } from './menu-entry';
 
 async function seed(page: Page, offered: boolean) {
   await page.goto('/dist/index.html?wbdebug=1');
@@ -343,6 +343,7 @@ for (const [width, height] of [[390, 844], [844, 390]]) for (const supported of 
     await page.clock.runFor(4500);
     await expect(welcome).toHaveCount(0);
     await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    await settleHome(page);
     await page.locator('#m-playbig').click();
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     await expect(page.locator('#m-sub')).toBeHidden();

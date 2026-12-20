@@ -1,4 +1,5 @@
 import { seedPage } from './boot-page';
+import { settleHome } from './menu-entry';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { DEFAULT_BALL } from '../../src/data/balls';
@@ -17,6 +18,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
       localStorage.setItem('bv.settings', JSON.stringify(settings));
     }, { locale });
     await page.goto('/dist/index.html');
+    await settleHome(page);
     const act = async (selector: string) => {
       const button = page.locator(selector); await button.scrollIntoViewIfNeeded();
       if (viewport === 'mobile') await button.tap(); else await button.click();
@@ -35,6 +37,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
     await expect(page.locator('.inv-main[data-part="ball:logo"]')).toHaveAttribute('aria-pressed', 'true');
     await act('#inv-back');
     await page.reload();
+    await settleHome(page);
     await act('#m-inv1'); await act('[data-chip="ball"]');
     await expect(page.locator('#inv-gold')).toHaveText('30');
     await expect(page.locator('.inv-main[data-part="ball:white"]')).toHaveAttribute('aria-pressed', 'false');

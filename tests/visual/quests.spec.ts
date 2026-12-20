@@ -6,7 +6,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, settleHome } from './menu-entry';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
@@ -94,6 +94,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await finishAnimations(page);
   await expect(page.locator('#m-quests')).toBeVisible();
   expect((await stored(page)).quests).toEqual(before);
+  await settleHome(page);
   await page.locator('#m-quests').click();
   await page.evaluate(() => { location.hash = '/play'; });
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);

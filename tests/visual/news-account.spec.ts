@@ -5,6 +5,7 @@ import { NEWS, newestFirst, unreadCount, type NewsEntry } from '../../src/data/n
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
+import { settleHome } from './menu-entry';
 
 type Visit = { previousVisit?: string } | null;
 const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
@@ -57,6 +58,7 @@ test('account news waits for the session, excludes older posts on a fresh device
   expect(unread.length).toBeGreaterThan(1);
   release({ previousVisit: VISIT });
   await expectCount(page, unread.length);
+  await settleHome(page);
   await page.click('#m-news-icon');
   for (let left = unread.length - 1; left >= 0; left--) {
     await expectCount(page, left);

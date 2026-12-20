@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { focusMark } from '../support/focus-mark';
+import { settleHome } from './menu-entry';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
@@ -14,6 +15,7 @@ const ring = (page: Page) => focusMark(page.locator('#menubtn'));
 
 async function startMatch(page: Page) {
   await boot(page);
+  await settleHome(page);
   await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
 }

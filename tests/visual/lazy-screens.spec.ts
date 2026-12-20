@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { settleHome } from './menu-entry';
 import { expectBooted } from './wait-for-state';
 import { NEWS, newestFirst } from '../../src/data/news';
 import { readNewsText } from '../news-posts';
@@ -15,7 +16,7 @@ async function boot(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Test builds mount the late screens before the menu; `wblazy` keeps them to their first open, as in production before idle.
   await page.goto('/dist/index.html?wblazy=1');
-  await expectBooted(page);
+  await settleHome(page);
 }
 
 test('a late screen keeps the menu on show while it loads, then opens translated @desktop', async ({ page }) => {
