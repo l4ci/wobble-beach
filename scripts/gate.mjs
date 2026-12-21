@@ -75,7 +75,10 @@ if (ports) {
 
 const logDir = `${root}/tests/visual/__out__/gate`;
 mkdirSync(logDir, { recursive: true });
-const env = { ...process.env, PATH: `${root}/node_modules/.bin:${process.env.PATH}` };
+// A gate keeps its browser workers for its whole life, also between steps, so worker runs cannot take them (#2754).
+const { reserveForTrain } = await import('../tests/support/browser-slots.ts'); // only runs that start suites load it
+const reservation = await reserveForTrain(process.env, root, true);
+const env = { ...process.env, ...reservation, PATH: `${root}/node_modules/.bin:${process.env.PATH}` };
 const fmt = ms => `${Math.floor(ms / 60000)}m${String(Math.round(ms / 1000) % 60).padStart(2, '0')}s`;
 
 function runGroup(group) {

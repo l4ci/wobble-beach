@@ -72,7 +72,7 @@ export const RULES = [
   // No spec imports these, so affected-specs.mjs selects nothing for them. Every step still runs, as for an unknown path; the rule only says why the small tier may skip the browser.
   { name: 'tools', test: p => /^(scripts|tests\/turn-local|tests\/types)\//.test(p) || p === 'src/env.d.ts', steps: [...STEPS], small: 'no browser page loads them: `pnpm check` type-checks, runs or unit-tests what a merge needs' },
   { name: 'unit-support', test: p => /^tests\/support\/(dom-stub|email-samples|source-files)\.ts$/.test(p), steps: [...STEPS], small: 'only unit tests import them, and `pnpm check` runs those' },
-  { name: 'suite-support', test: p => /^tests\/support\/(keep-failure-reporter\.ts|mute-audio\.js|browser-slots(-setup)?\.ts)$/.test(p), steps: [...STEPS], small: 'loaded by every suite through its config or server, not by import: they keep failure output, mute the sound and hold the machine-wide browser worker limit (unit-tested by `pnpm check`), the full gate on main runs them' },
+  { name: 'suite-support', test: p => /^tests\/support\/(keep-failure-reporter\.ts|mute-audio\.js|browser-slots(-setup)?\.ts)$/.test(p), steps: [...STEPS], small: 'loaded by every suite through its config or server, not by import: they keep failure output, mute the sound and hold the machine-wide browser worker limit (both unit-tested in tests/unit/config/browser-slots.test.ts, which `pnpm check` runs), the full gate on main runs them' },
 ];
 
 /**
