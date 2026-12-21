@@ -15,7 +15,7 @@ import { liveAccount } from './pg-read-fence';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
 import { CloudUnavailableError } from './store';
-import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFault, sweepFaultCode, SWEEP_MAX_FAILURES, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { admitIssue, issuedRow, startMarkStep, ticketReleaseStep, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFault, sweepFaultCode, SWEEP_MAX_FAILURES, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 export interface Row {
@@ -27,6 +27,7 @@ export interface Row {
   issued_at: string; expires_at: string; closed_at: string | null; result_json: VerifiedResult | null;
   checkpoints: StoredTicket['checkpoints'] | null; ends: StoredTicket['ends'] | null; mutual: StoredTicket['mutual']; due_at: string | null;
   bracket_id: string | null; event: StoredTicket['event']; career: StoredTicket['career'] | null; joined_at: string | null; seen: StoredTicket['seen'] | null; received: StoredTicket['received'] | null; diverged: StoredTicket['diverged']; closing: StoredTicket['closing']; evidence_at: string | null;
+  started_at: string | null;
 }
 export const rowTicket = (r: Row): StoredTicket => ({
   id: r.id, accountId: r.account_id, profileId: r.profile_id, opponentAccountId: r.opponent_account_id, ranked: r.ranked, opponentProfileId: r.opponent_profile_id,
@@ -38,6 +39,7 @@ export const rowTicket = (r: Row): StoredTicket => ({
   checkpoints: r.checkpoints ?? [[], []], ends: r.ends ?? [null, null], mutual: r.mutual, dueAt: r.due_at === null ? null : Number(r.due_at),
   joinedAt: r.joined_at === null ? null : Number(r.joined_at), seen: r.seen ?? [null, null], received: r.received ?? [[], []], diverged: r.diverged, closing: r.closing,
   evidenceAt: r.evidence_at === null ? null : Number(r.evidence_at), bracketId: r.bracket_id, event: r.event ?? null, career: r.career ?? null,
+  startedAt: r.started_at === null ? null : Number(r.started_at),
 });
 const SELECT = 'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = $1';
 const seatAccounts = (r: { account_id: string | null; opponent_account_id: string | null }): string[] =>
@@ -253,6 +255,7 @@ async function persistPatch(client: Client, t: StoredTicket, p: TicketPatch, now
   if (p.received) put('received', json(p.received), '::jsonb');
   if (p.diverged !== undefined) put('diverged', json(p.diverged), '::jsonb');
   if (p.closing) put('closing', json(p.closing), '::jsonb');
+  if (p.startedAt !== undefined) put('started_at', p.startedAt, '::bigint');
   if (p.evidenceAt !== undefined) put('evidence_at', p.evidenceAt, '::bigint');
   if (sets.length) await client.query(`UPDATE match_tickets SET ${sets.join(', ')} WHERE id=$1`, values);
   if (p.result) {
@@ -334,6 +337,20 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
         const open = !!t && t.status === 'open';
         if (open) await writePatch(client, after, t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
         return open;
+      }));
+    },
+    markStarted(proof, device, id, now) {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
+        const t = await load(client, id, true), step = startMarkStep(t, proof.accountId, now);
+        if (t && step.patch) await writePatch(client, after, t, step.patch, now, DEFAULT_ENDINGS);
+        return step.result;
+      }));
+    },
+    release(proof, device, id, now) {
+      return commit(after => withAccountTransaction(pool, proof, device, async client => {
+        const t = await load(client, id, true), step = ticketReleaseStep(t, proof.accountId, now);
+        if (t && step.patch) await writePatch(client, after, t, step.patch, now, DEFAULT_ENDINGS);
+        return step.result;
       }));
     },
     ownsProfile(proof, device, profileId) {

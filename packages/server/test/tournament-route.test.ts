@@ -4,7 +4,7 @@ import { ROUTES } from '@wobble/shared/protocol';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
-import { DECLARED, TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { DECLARED, TICKETS, authDeps, fixtureOf, login, request, resultUrl, startUrl, submissionOf, type Account } from './match-http';
 
 // Local tickets that name the profile of each side, and the podium route (#1346 slice 3): shape checks, refusal codes, budget,
 // dark without MATCH_VERIFY. The winner of the recorded `tournament-match` fixture is side 0.
@@ -43,6 +43,7 @@ async function setup(enabled = true, limits: { registrationsPerMinute?: number; 
     const issued = await post(a, TICKETS, { ...request(fx), ...sides, bracketId, ...((sides.profiles as (string | null)[])[1] === null ? {} : { declared1: DECLARED }) });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    if (play) expect((await post(a, startUrl(id), {})).statusCode).toBe(200);   // a local log counts from its start mark (#2706)
     now += play ? MATCH_MS : 1_000;
     if (play) expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
     return id;

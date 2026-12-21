@@ -18,7 +18,8 @@ import type { Reply } from './online/match-ticket';
 export type UploadOutcome = 'booked' | 'stored' | 'transient' | 'final';
 
 /** No reply (status 0), busy (429) or failing (5xx): the server did not take the request, a later one may succeed. */
-const transientStatus = (status: number): boolean => status === 0 || status === 429 || status >= 500;
+/** A reply status a later try can change: no answer, a busy or a failing server. */
+export const transientStatus = (status: number): boolean => status === 0 || status === 429 || status >= 500;
 
 export function uploadOutcome(r: Reply<MatchVerdict>): UploadOutcome {
   if (r.ok) return r.body.status === 'accepted' ? 'booked' : r.body.status === 'pending' ? 'stored' : 'final';

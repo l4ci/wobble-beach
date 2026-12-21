@@ -56,7 +56,9 @@ describe('a signed-in bot match on a server ticket', () => {
     const accountId = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json().accountId as string;
 
     const logs: string[] = [];
-    const client = createTicketClient({ api: createAccountRequests({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
+    const real = createTicketClient({ api: createAccountRequests({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
+    // A start mark lands before the match is played (#2706): the test clock moves only at game over.
+    const marking: Promise<unknown>[] = [], client = { ...real, start: (id: string) => { const p = real.start(id); marking.push(p); return p; } };
     const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => accountId, log: { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) } });
 
     const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
@@ -87,6 +89,8 @@ describe('a signed-in bot match on a server ticket', () => {
     expect(grant).toMatchObject({ initialFrame: 4321 });
     newGame(state, { ...deps, ticket: grant });
     expect(s.match.frame).toBe(4321);
+    await Promise.all(marking);
+    expect(marking).toHaveLength(1);
 
     let ticks = 0;
     while (ended.length === 0 && ticks < MATCH_LOG_TICKS) { tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks }); ticks++; }

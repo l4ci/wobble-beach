@@ -6,7 +6,7 @@ import { MATCH_TICKET_TTL_MS, ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
-import { TICKETS, authDeps, fixtureOf, login, logOf, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, logOf, matchMs, request, resultUrl, startUrl, submissionOf, type Account } from './match-http';
 import { giveUpBase } from '../../../src/profile/economy';
 import { settleGame } from '../../../src/profile/settle';
 import { matchResultOf } from '../../../src/profile/canonical-match';
@@ -71,6 +71,7 @@ async function setup() {
     const issued = await post(a, TICKETS, { ...request(fx), ...(profileId === null ? {} : { profileId }) });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    expect((await post(a, startUrl(id), {})).statusCode).toBe(200);   // a local log counts from its start mark (#2706)
     now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     return { status: (await post(a, resultUrl(id), submissionOf(fx))).statusCode, id };
   };
@@ -122,6 +123,7 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    await r.post(a, startUrl(id), {});
     r.advance(matchMs(fx));
     const res = await r.post(a, resultUrl(id), cut.submission);
     expect(res.statusCode).toBe(200);
@@ -138,6 +140,7 @@ describe('shadow ledger: a local give-up (#2410)', () => {
       const r = await setup(), a = await r.account(name);
       await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
       const id = ((await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' })).json() as { id: string }).id;
+      await r.post(a, startUrl(id), {});
       r.advance(wait);
       return { r, a, id };
     };
@@ -176,6 +179,7 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     const a = await r.account('giveup-weekend');
     await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
     const t = (await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' })).json() as { id: string; expiresAt: number };
+    await r.post(a, startUrl(t.id), {});
     r.advance(wait);
     expect((await r.post(a, resultUrl(t.id), cut.submission)).json()).toMatchObject({ status: 'accepted', result: { ending: 'giveup' } });
     // What the device settles and shows with the factor of the expiry (`reopen` in session-facade.ts).
@@ -197,6 +201,7 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     expect(cut.outcome.state.sets).toEqual([0, 0]);
     const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
     const id = (issued.json() as { id: string }).id;
+    await r.post(a, startUrl(id), {});
     r.advance(matchMs(fx));
     const res = await r.post(a, resultUrl(id), cut.submission);
     expect(res.json()).toMatchObject({ status: 'rejected', reason: 'no-finish' });
@@ -210,6 +215,7 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     for (const giveUp of [undefined, { seat: 1 }, { seat: null }]) {
       const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
       const id = (issued.json() as { id: string }).id;
+      await r.post(a, startUrl(id), {});
       r.advance(matchMs(fx));
       const { giveUp: _flag, ...plain } = cut.submission;
       const res = await r.post(a, resultUrl(id), giveUp ? { ...plain, giveUp } : plain);

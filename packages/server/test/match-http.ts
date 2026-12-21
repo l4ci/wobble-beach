@@ -22,6 +22,9 @@ export const fixtureOf = (name: string): ConformanceFixture => {
 export const TICKETS = ROUTES.matchTicket.path;
 export const joinUrl = (id: string): string => routePath(ROUTES.matchJoin.path, { id });
 export const resultUrl = (id: string): string => routePath(ROUTES.matchResult.path, { id });
+/** The start mark of a local ticket (#2706): a local log counts only from it, so a test marks before the match's wall time passes. */
+export const startUrl = (id: string): string => routePath(ROUTES.matchStart.path, { id });
+export const releaseUrl = (id: string): string => routePath(ROUTES.matchRelease.path, { id });
 
 /** A seat's claim at match start: the loadout and quest period it declares (stored unverified until slice 4). */
 export const DECLARED = { loadout: { skin: 'plain', parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily: '2026-11-19', weekly: '2026-11-16' } };

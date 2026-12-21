@@ -13,6 +13,7 @@ import type { NetMsg } from '../../../src/net/protocol';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
+import { marks } from './ticket-reply';
 
 // #1330: Ranked is a quick-style pairing whose ticket is the server's: no issue, no join, a pass instead.
 
@@ -33,7 +34,7 @@ function fakeTickets(over: Partial<TicketClient> = {}) {
     submit: vi.fn(() => Promise.resolve(ok({ status: 'pending' as const }, 202))),
     status: vi.fn(() => Promise.resolve(ok({ status: 'open' as const, verdict: { status: 'pending' as const } }))),
     publicId: vi.fn(() => Promise.resolve(ok({ confirmed: false }))),
-    register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
+    ...marks(), register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
     bracket: vi.fn(() => Promise.resolve(ok({ bracketId: 'br-1', format: 'single' as const, players: 4 }))),
     ...over,
   } satisfies TicketClient;

@@ -7,7 +7,7 @@ import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { questCreditOf, questDocsOf } from '../src/quest-ledger';
 import type { StoredTicket } from '../src/match-store';
-import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, startUrl, submissionOf } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { questLedgerContract } from './quest-ledger-contract';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
@@ -29,6 +29,7 @@ describe('server quests: the verified result of a played log', () => {
     const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const issued = await post(TICKETS, request(fx));
     const id = (issued.json() as { id: string }).id;
+    await post(startUrl(id), {});   // a local log counts from its start mark (#2706)
     now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     const verdict = (await post(resultUrl(id), submissionOf(fx))).json() as { status: string; result: VerifiedResult };
     const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
@@ -44,7 +45,7 @@ describe('server quests: credit of one ticket', () => {
     rules: { mode: 'bot', custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 }, turbo: false, setsMode: 1, level: 1 },
     seed: 1, initialFrame: 0, version: 'v', status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt: 100, expiresAt: 1e9, ranked: false,
     closedAt: 200, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []],
-    evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null, career: null,
+    evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null, career: null, startedAt: null,
   });
   const result = (touches?: [number, number]): VerifiedResult => ({ ticketId: 't1', mode: 'bot', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ...(touches ? { touches } : {}), ticks: 100, playSeconds: 2, checksum: 1 });
   const docs = (id: string) => questDocsOf([{ key: `profile:${id}`, body: profileBody(id), updatedAt: 1 }, { key: `stats:${id}`, body: statsBody(id, ZONE), updatedAt: 1 }], id);

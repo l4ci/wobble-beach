@@ -68,10 +68,11 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
 
 /**
  * Whether a void reason is the server's doing, not the player's: a deploy changed the canonical version, or a ranked pairing broke
- * at issue. Every reason is classified, so a new one fails the type check until it is.
+ * at issue. `released` is the player's doing but no match: the client gave the ticket back before the start mark (#2706), and a
+ * started ticket cannot be released. Every reason is classified, so a new one fails the type check until it is.
  */
 const SERVER_VOID: Record<MatchVoidReason, boolean> = {
-  version: true, interrupted: true, unattested: false, untouched: false, undecided: false, simultaneous: false, diverged: false, unconfirmed: false,
+  version: true, interrupted: true, unattested: false, untouched: false, undecided: false, simultaneous: false, diverged: false, unconfirmed: false, released: true,
 };
 
 /**

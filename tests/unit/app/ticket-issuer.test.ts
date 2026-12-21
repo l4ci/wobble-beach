@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MatchTicket } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from '../../../src/config/rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
-import { failure } from './ticket-reply';
+import { failure, marks } from './ticket-reply';
 import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
 import { MATCH_ERROR_CODES, isMatchTicketRequest, weeklyEventAt } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
@@ -41,7 +41,7 @@ function rig(opts: { backsOff?: BackoffRule; reply?: () => Promise<Reply<MatchTi
     issue: vi.fn((_req, o) => answer(o?.signal)),
     join: vi.fn((_id, _req, o) => answer(o?.signal)),
     bracket: vi.fn((req, o) => { if (o?.signal) signals.push(o.signal); return opts.reply ? opts.reply() as never : Promise.resolve({ ok: true as const, status: 201, body: { bracketId: 'br-1', ...req } }); }),
-    rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), register: vi.fn(),
+    rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), ...marks(), register: vi.fn(),
   };
   const issuer = createTicketIssuer({ client, now: clock.now, timers: clock, deadlineMs: 1500, backsOff: opts.backsOff ?? LOCAL_BACKOFF });
   return { clock, client, issuer, signals };
@@ -169,7 +169,7 @@ describe('the backoff rule of each mode (AC-2)', () => {
     ticketExpired: 'final', ticketVoid: 'final', ticketUnjoined: 'final', ticketUsed: 'final', verifierTimeout: 'transient',
     verifierBusy: 'transient', invalidLog: 'final', logTooLarge: 'final', logTooLong: 'final', invalidCheckpoint: 'final',
     ticketNotOnline: 'final', ticketClosed: 'final', checkpointRegress: 'final', checkpointConflict: 'final',
-    checkpointPastEnd: 'final', checkpointAhead: 'final', invalidPublicIdCheck: 'final',
+    checkpointPastEnd: 'final', checkpointAhead: 'final', invalidPublicIdCheck: 'final', ticketStarted: 'final', ticketOnline: 'final',
   } satisfies Record<keyof typeof MATCH_ERROR_CODES, 'final' | 'transient'>;
   it.each(Object.entries(MATCH_ERROR_CODES))('classifies %s without calling a refusal offline (#2210)', async (key, code) => {
     const r = rig({ reply: async () => failure(code.status, code.error) });

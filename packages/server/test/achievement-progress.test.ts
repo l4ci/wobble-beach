@@ -19,7 +19,7 @@ const ticketOf = (id: string, p: Play = {}): StoredTicket => {
     declared: { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } }, opponentDeclared: null,
     mode, rules: { mode, custom: p.custom ?? custom, turbo: p.turbo ?? false, setsMode: p.setsMode ?? 1, level: p.level ?? 1 }, seed: 5, initialFrame: 0, version: CANONICAL_VERSION,
     status: 'settled', digest0: null, digest1: null, pending: null, reason: null, detail: null, issuedAt, expiresAt: issuedAt + MATCH_TICKET_TTL_MS, closedAt: issuedAt + 50, result: null,
-    checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null, career: null,
+    checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], evidenceAt: null, diverged: null, closing: null, bracketId: null, event: null, career: null, startedAt: null,
   };
 };
 const won = (over: Partial<VerifiedResult> = {}): VerifiedResult => ({
@@ -215,7 +215,7 @@ describe('1481 achievement progress: the streak and tickets that never settle', 
   it('keeps the streak for settled tickets, server-side voids, tickets outside the gap and the first counted ticket', () => {
     const two = count(2, () => won());
     const t = ticketOf('t9', { issuedAt: 120 });
-    expect(breaksStreak(two, t, [gap('s', 110, 'settled'), gap('v', 111, 'void', 'version'), gap('i', 112, 'void', 'interrupted')])).toBe(false);
+    expect(breaksStreak(two, t, [gap('s', 110, 'settled'), gap('v', 111, 'void', 'version'), gap('i', 112, 'void', 'interrupted'), gap('r', 113, 'void', 'released')])).toBe(false);
     expect(breaksStreak(two, t, [gap('old', 90, 'open'), gap('later', 130, 'open'), gap('t9', 120, 'open')])).toBe(false);
     expect(breaksStreak(null, t, [gap('before', 50, 'open')])).toBe(false);
     expect(tier(row(advanceProgress(two, t, 0, won(), null, false)), 'streak')).toBe(1);

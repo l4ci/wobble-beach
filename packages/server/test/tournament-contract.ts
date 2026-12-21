@@ -278,6 +278,58 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await register(f, d, await path(f, d, 'y', [true, true]))).toEqual({ kind: 'booked' });
     });
 
+    it('books a won bracket whose first ticket was released unplayed (#2706): a spare the client dropped is no hidden loss', async () => {
+      const f = await make(), m = f.store.matches;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      // The bracket view primed u0; the start found it too old, released it and played on new tickets.
+      const b = await open(f, 'br-u');
+      await localMatch(f, 'u0', 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
+      expect(await m.release(f.proof, f.device, 'u0', AT)).toEqual({ kind: 'released' });
+      expect(await m.read(f.proof, f.device, 'u0')).toMatchObject({ status: 'void', reason: 'released', closedAt: AT, startedAt: null });
+      expect(await register(f, b, await path(f, b, 'u', [true, true]))).toEqual({ kind: 'booked' });
+      expect(podium(await f.store.ledger.entries(f.proof.accountId))).toHaveLength(1);
+      // A released ticket is no match of the path: listing it is refused.
+      const c = await open(f, 'br-ul');
+      await localMatch(f, 'ul0', 'tournament', ['p1', null], undefined, { bracketId: c, issuedAt: 90 });
+      expect(await m.release(f.proof, f.device, 'ul0', AT)).toEqual({ kind: 'released' });
+      expect(await register(f, c, [{ ticketId: 'ul0', winnerSide: 0 }, ...await path(f, c, 'v', [true, true])])).toEqual({ kind: 'refused' });
+    });
+
+    it('refuses to release a ticket whose match was started (#2706): the left-out started match still refuses the path', async () => {
+      const f = await make(), m = f.store.matches;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      const b = await open(f, 'br-s');
+      await localMatch(f, 's0', 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 10)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 5)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.release(f.proof, f.device, 's0', AT)).toEqual({ kind: 'started' });
+      expect(await m.read(f.proof, f.device, 's0')).toMatchObject({ status: 'open', startedAt: AT - 10 });
+      expect(await register(f, b, await path(f, b, 's', [true, true]))).toEqual({ kind: 'refused' });
+      // A settled ticket and another account's ticket cannot be released either; a repeat release changes nothing.
+      expect(await m.release(f.proof, f.device, 's1', AT)).toEqual({ kind: 'closed' });
+      const other = await opponent(f, 'guest-s', 'p9');
+      expect(await m.release(other.proof, other.device, 's1', AT)).toEqual({ kind: 'not-found' });
+      await localMatch(f, 'r0', 'tournament', ['p1', null], undefined, { issuedAt: 95 });
+      expect(await m.release(f.proof, f.device, 'r0', AT)).toEqual({ kind: 'released' });
+      expect(await m.release(f.proof, f.device, 'r0', AT + 1)).toEqual({ kind: 'released' });
+      expect(await m.markStarted(f.proof, f.device, 'r0', AT + 2)).toEqual({ kind: 'closed' });
+      expect(await m.read(f.proof, f.device, 'r0')).toMatchObject({ status: 'void', reason: 'released', closedAt: AT, startedAt: null });
+    });
+
+    it('refuses a bracket whose win came on an unmarked ticket (#2706): its log is too fast, and the path fails listed or left out', async () => {
+      const f = await make(), m = f.store.matches;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      const tooFast = { kind: 'verdict', verdict: { status: 'rejected', reason: 'too-fast' } };
+      for (const [bracket, prefix, listed] of [['br-n', 'n', true], ['br-nl', 'nl', false]] as const) {
+        const b = await open(f, bracket), id = `${prefix}0`;
+        await localMatch(f, id, 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
+        expect(await m.commit(f.proof, f.device, id, input(1, null, { digest: null, now: AT, arrivedAt: AT, length: 500 })), id).toEqual(tooFast);
+        expect(await m.release(f.proof, f.device, id, AT), id).toEqual({ kind: 'closed' });
+        const rest = await path(f, b, `${prefix}x`, [true, true]);
+        expect(await register(f, b, listed ? [{ ticketId: id, winnerSide: 0 }, ...rest] : rest), id).toEqual({ kind: 'refused' });
+      }
+    });
+
     it('refuses a ticket of another bracket of the account mixed in, and a tournament ticket without a bracket', async () => {
       const f = await make(), l = f.store.ledger;
       await withDocs(f);

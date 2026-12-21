@@ -19,6 +19,7 @@ import type { ConnectOptions, PeerLink } from '../../../src/net/webrtc';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 import type { createMatchSeat } from '../../../src/app/online/match-ticket';
+import { marks } from './ticket-reply';
 
 // Every seat the service creates, with the deps it got: a test can play the seat's end without running the sim to frames.
 const seats = vi.hoisted(() => [] as Parameters<typeof createMatchSeat>[0][]);
@@ -47,7 +48,7 @@ function fakeTickets(over: Partial<TicketClient> = {}) {
     checkpoint: vi.fn(() => Promise.resolve(ok(null, 204))),
     submit: vi.fn(() => Promise.resolve(ok({ status: 'pending' as const }, 202))),
     status: vi.fn(() => Promise.resolve(ok({ status: 'open' as const, verdict: { status: 'pending' as const } }))),
-    register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
+    ...marks(), register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
     bracket: vi.fn(() => Promise.resolve(ok({ bracketId: 'br-1', format: 'single' as const, players: 4 }))),
     publicId: vi.fn(() => Promise.resolve(ok({ confirmed: true }))),
     ...over,
