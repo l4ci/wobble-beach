@@ -16,7 +16,8 @@ async function boot(page: Page) {
   await expect(page.locator('#weekly-event-toggle')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
 
-for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses the actual mode entry @desktop @mobile`, async ({ page }) => {
+// Settings, URL and match start do not depend on the viewport or touch, so this runs in the desktop projects only (#2768).
+for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses the actual mode entry @desktop`, async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page);
   const settings = await page.evaluate(() => localStorage.getItem('bv.settings'));
