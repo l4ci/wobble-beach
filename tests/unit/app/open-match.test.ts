@@ -13,6 +13,13 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { quantDrag } from '../../../src/sim/input-grid';
 import { mathRng, seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
+import { isMatchRunning } from '../../../src/sim/phase-class';
+import { onlineMatch } from '../../../src/game/online-match';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics } from '../../../src/net/protocol';
+import { newPlayerStats, newTournament } from '../../../src/tournament/model';
+import { nextMatch, startRun } from '../../../src/tournament/run';
+import { fakeLink } from '../net/fake-channel';
 import type { Profile } from '../../../src/config/types';
 
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
@@ -132,6 +139,42 @@ describe('the open bot match across a reload (#2407)', () => {
     // tournaments and two players on one device stay free
     b.s.mode = '2p'; b.s.devs = ['wasd', 'arrows'];
     expect(b.facade.newGame()).toBe(true);
+  });
+
+  it('starts a tournament match from the bracket while a bot match is open, and the bot match stays open (#2736)', async () => {
+    const { kv, clock } = await started();
+    const stored = JSON.stringify(readOpenMatches(kv));
+    const b = page(kv, clock), s = b.s;   // the reload
+    s.mode = 'tournament'; s.tour = newTournament('single');
+    for (const [name, device] of [['Ann', 'wasd'], ['Ben', 'arrows']] as const) s.tour.players.push({ name, color: 'Orange', device, profileId: null, stats: newPlayerStats() });
+    startRun(s.tour, seededRng(2), s.custom);
+    expect(nextMatch(s.tour)).not.toBeNull();
+    b.facade.showTournament();
+    expect(s.match.phase).toBe('tourney');
+    b.facade.startMatch();   // the bracket's Play (match setup)
+    expect(isMatchRunning(s.match.phase)).toBe(true);
+    expect(s.mode).toBe('tournament');
+    expect(b.calls.refused).toBe(0);
+    b.tick(200); b.facade.pauseGame();
+    expect(JSON.stringify(readOpenMatches(kv)), 'the stored bot match is untouched').toBe(stored);
+    expect(b.open.view()).not.toBeNull();
+  });
+
+  it('starts an online match while a bot match is open, and the bot match stays open (#2736)', async () => {
+    const { kv, clock } = await started();
+    const stored = JSON.stringify(readOpenMatches(kv));
+    const b = page(kv, clock), guest = page(memoryKv(), clock), link = fakeLink({ seed: 7 });
+    const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
+    const result: HandshakeResult = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...b.s.custom } }, seed: 4242, daytime: 'noon', seasons: [],
+      maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Ann', 'Orange'), cos('Gus', 'Blau')] };
+    // The online service starts the match after the handshake (`online-service`): no open-match check sits on that path.
+    for (const [side, p] of [[0, b], [1, guest]] as const) onlineMatch(p.app).start({ result, side, channel: link.ends[side], build: 'b', now: () => clock.now });
+    for (let i = 0; i < 600; i++) { clock.now += 1000 / 60; link.advance(); b.tick(); guest.tick(); }
+    expect(b.s.mode).toBe('online');
+    expect(b.s.online.runner?.ticks ?? 0, 'the online match runs').toBeGreaterThan(0);
+    b.facade.pauseGame();
+    expect(JSON.stringify(readOpenMatches(kv)), 'the stored bot match is untouched').toBe(stored);
+    expect(b.open.view()).not.toBeNull();
   });
 
   it('gives the match up from the notice: a result with the score it had, once, and the entry is gone', async () => {

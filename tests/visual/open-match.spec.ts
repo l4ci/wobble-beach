@@ -275,3 +275,60 @@ test('a full storage shows one notice on the pause screen and nothing over the c
   await expect(page.locator('#m-pause')).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
+
+test('a hidden tab pauses a running bot match through the page\'s own listener and keeps it at that tick (#2736) @desktop', async ({ page }) => {
+  test.setTimeout(120_000);
+  await boot(page, { sets: 1, points: 4 });
+  await startBotMatch(page);
+  await tickUntil(page, 'm.phase === "play"');
+  await page.evaluate(() => window.__tick(25));
+  const stored = () => page.evaluate(() => localStorage.getItem('bv.openMatch.v1'));
+  const atStart = await stored();
+  // The real hook (`src/input/pointer.ts`): only the tab state is faked, the event goes to the page's own listener.
+  const tab = (hidden: boolean) => page.evaluate(h => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => h ? 'hidden' : 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  // Counter-check: a tab that turns visible pauses nothing.
+  await tab(false);
+  await page.evaluate(() => window.__tick(1));
+  expect(await page.evaluate(() => window.__wbDebug!.session().match.phase)).toBe('play');
+  await expect(page.locator('#m-pause')).toBeHidden();
+
+  await tab(true);
+  await expect(page.locator('#m-pause')).toBeVisible();
+  const paused = await summary(page);
+  expect(await page.evaluate(() => window.__wbDebug!.session().match.phase)).toBe('paused');
+  expect(paused.phase).toBe('play');
+  // The pause keeps the match at its tick: a reload continues exactly there.
+  expect(await stored()).not.toBe(atStart);
+  await tab(false);
+  await reload(page);
+  await page.locator('#m-step1 [data-open-match] [data-om-continue]').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  expect(await summary(page)).toEqual(paused);
+});
+
+test('an open bot match leaves the online and the tournament start free and closes the bot start (#2736) @desktop', async ({ page }) => {
+  test.setTimeout(120_000);
+  await boot(page, { sets: 1, points: 4 });
+  await startBotMatch(page);
+  await tickUntil(page, 'm.phase === "play"');
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await reload(page);
+  await expect(page.locator('#m-step1 [data-open-match]')).toBeVisible();
+  await openPlay(page);
+  // Counter-check: the bot start is closed with its reason.
+  await expect(page.locator('.modebtn[data-mode="bot"]')).toHaveAttribute('aria-disabled', 'true');
+  await page.click('.modebtn[data-mode="tournament"]');
+  await expect(page.locator('#m-tour')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden();
+  await home(page);
+  await openPlay(page);
+  await page.click('#oc-friend');   // the online lobby; Quick-Match needs a reachable server
+  await expect(page.locator('#m-online')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).not.toBeNull();
+});

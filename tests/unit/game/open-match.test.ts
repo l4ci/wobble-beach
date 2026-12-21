@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
+import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, showTournament, startAttract, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
+import { onlineMatch } from '../../../src/game/online-match';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics } from '../../../src/net/protocol';
+import { isMatchRunning } from '../../../src/sim/phase-class';
+import { newPlayerStats, newTournament } from '../../../src/tournament/model';
+import { nextMatch, startRun } from '../../../src/tournament/run';
+import { fakeLink } from '../net/fake-channel';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { adoptOpenMatch, rebuildMatch, REBUILD_CHUNK, snapshotOpenMatch, type OpenMatchSnapshot } from '../../../src/game/open-match';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -151,11 +158,65 @@ describe('an open bot match (#2407)', () => {
     expect(c.writes.length).toBe(n);
   });
 
-  it('keeps nothing for another mode or the attract match', () => {
+  /** Plays on past the first point, where a bot match is kept, then pauses, where a bot match is kept again (#2736). */
+  const pastPointAndPause = (r: ReturnType<typeof rig>, step = () => r.tick()) => {
+    const m = r.app.session.match;
+    for (let i = 0; i < 100_000 && m.score[0] + m.score[1] === 0; i++) step();
+    expect(m.score[0] + m.score[1], 'a point was played').toBeGreaterThan(0);
+    expect(isMatchRunning(m.phase), 'the match still runs').toBe(true);
+    expect(snapshotOpenMatch(r.app)).toBeNull();
+    pauseGame(r.app, r.deps);
+    return r.writes;
+  };
+
+  it('keeps a bot match at its start, a point and a pause: the counter-check for the modes below (#2736)', () => {
     const a = rig();
-    a.app.session.mode = '2p';
-    newGame(a.app, a.deps); a.tick(50); pauseGame(a.app, a.deps);
-    expect(a.writes).toHaveLength(0);
+    newGame(a.app, a.deps);
+    const m = a.app.session.match;
+    for (let i = 0; i < 100_000 && m.score[0] + m.score[1] === 0; i++) a.tick();
+    pauseGame(a.app, a.deps);
+    expect(a.writes.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps nothing for two players on one device', () => {
+    const a = rig();
+    a.app.session.mode = '2p'; a.app.session.devs = ['wasd', 'arrows'];
+    expect(newGame(a.app, a.deps)).toBe(true);
+    expect(pastPointAndPause(a)).toHaveLength(0);
+  });
+
+  it('keeps nothing for a tournament match (#2736)', () => {
+    const a = rig(), s = a.app.session;
+    s.mode = 'tournament';
+    s.tour = newTournament('single');
+    for (const [name, device] of [['Ann', 'wasd'], ['Ben', 'arrows']] as const) s.tour.players.push({ name, color: 'Orange', device, profileId: null, stats: newPlayerStats() });
+    startRun(s.tour, seededRng(2), s.custom);
+    expect(nextMatch(s.tour)).not.toBeNull();
+    showTournament(a.app, { rng: a.deps.rng, showTournamentUi: noop });
+    expect(newGame(a.app, a.deps)).toBe(true);
+    expect(s.mode).toBe('tournament');
+    expect(pastPointAndPause(a)).toHaveLength(0);
+  });
+
+  it('keeps nothing for an online match (#2736)', () => {
+    const peers = [rig(), rig()] as const, link = fakeLink({ seed: 7 }), clock = { ms: 0 };
+    const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
+    const result: HandshakeResult = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...peers[0].app.session.custom } }, seed: 4242, daytime: 'noon', seasons: [],
+      maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
+    for (const side of [0, 1] as const) onlineMatch(peers[side].app).start({ result, side, channel: link.ends[side], build: 'b', now: () => clock.ms });
+    expect(peers[0].app.session.mode).toBe('online');
+    const step = () => { clock.ms += 1000 / 60; link.advance(); for (const p of peers) p.tick(); };
+    expect(pastPointAndPause(peers[0], step)).toHaveLength(0);
+    expect(peers[0].counts().menus, 'the online pause opened its screen').toContain('pause');
+    expect(peers[1].writes).toHaveLength(0);
+  });
+
+  it('keeps nothing for the attract match, a bots match behind the onboarding (#2736)', () => {
+    const a = rig(), s = a.app.session;
+    startAttract(a.app, a.deps);
+    expect(s.attract).not.toBeNull();
+    expect(s.mode).toBe('bots');
+    expect(pastPointAndPause(a)).toHaveLength(0);
   });
 
   it('refuses a stored match that does not rebuild to its stored state', async () => {
