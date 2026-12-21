@@ -48,11 +48,11 @@ function removeScrollFadeEdges(el: HTMLElement): void {
   if (set) { for (const e of EDGES) set[e].remove(); overlays.delete(el); }
 }
 
-/** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
 /** Slack per area, read when the area is placed: a scroll changes no zoom, and reading it walks the ancestors (ui/zoom.ts). */
 const slacks = new WeakMap<HTMLElement, number>();
 const readSlack = (el: HTMLElement): number => { const slack = menuZoom(el) > 1 ? SCROLL_FADE_SLACK_ZOOMED : SCROLL_FADE_SLACK; slacks.set(el, slack); return slack; };
 
+/** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
 function updateScrollFadeEdges(el: HTMLElement): void {
   const slack = slacks.get(el) ?? readSlack(el);
   const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight, slack), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth, slack);
