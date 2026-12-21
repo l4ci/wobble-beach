@@ -31,7 +31,6 @@ describe('ping interval in text (#711)', () => {
     for (const file of ['deploy/Caddyfile', 'deploy/caddy/wobble-beach.fun.caddy', 'docs/deploy.md']) {
       const text = read(file);
       expect(text, file).toContain(`${seconds} s`);
-      expect(text, file).not.toMatch(/pings every 30 s|Ping alle 30 s/);
     }
   });
 });

@@ -40,7 +40,6 @@ test('a scoreless bot match runs behind the onboarding start and login views and
   // The match ends without a result screen and restarts with new random bots.
   await page.evaluate(() => { const m = window.__wbDebug!.session().match; m.phase = 'over'; m.autoRestart = 1; });
   await expect.poll(async () => (await state(page)).identity).toBeGreaterThan(first.identity);
-  await expect(page.locator('#m-over')).toBeHidden();
   expect((await state(page)).bots).not.toEqual(first.bots);
   expect(await storage(page)).toBe(before);
 

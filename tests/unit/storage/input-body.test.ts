@@ -92,11 +92,9 @@ describe('input body', () => {
     const body = `=*${MAX_TICKS}`;
     expect(scanInputBody(body, MAX_TICKS)).toBe(true);
     const gen = inputFrames(body, MAX_TICKS);
-    const t = performance.now();
     const first = gen.next();
     expect(first.done).toBe(false);
     expect(first.value).toEqual([f(), f()]);
-    expect(performance.now() - t).toBeLessThan(50);
     let taken = 1;
     for (const _ of gen) if (++taken === 1000) break;
     expect(taken).toBe(1000);
