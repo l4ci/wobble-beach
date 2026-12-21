@@ -27,9 +27,9 @@
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere).
      --panel-floor raises that room while the search pill shows (online.css, #1719). */
-  /* Settings and the player card clear the logo block above k = 1 (the Purist badge hangs under the tagline): app/menu-scene-layout.ts publishes where it ends (#2584).
+  /* Settings, the player card and Quests clear the logo block above k = 1 (the Purist badge hangs under the tagline; centred, the low quest card showed an end of the tagline and an edge of the ball, #2725): app/menu-scene-layout.ts publishes where it ends (#2584).
      Without a logo (the pause list, a match) there is nothing to clear; the second rule has the same specificity and comes later, and both stay below the search pill's floor (online.css). */
-  #menu:has(:is(#m-settings,#m-profile):not([hidden])){--panel-floor:var(--brand-clear,0px)}
+  #menu:has(:is(#m-settings,#m-profile,#m-quests-screen):not([hidden])){--panel-floor:var(--brand-clear,0px)}
   #menu:not(:has(#m-brand:not([hidden]))){--panel-floor:initial}
   #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:calc(36px + var(--safe-area-top));padding:max(var(--panel-top),var(--panel-floor,0px)) calc(12px + var(--safe-area-right)) calc(12px + var(--safe-area-bottom)) calc(12px + var(--safe-area-left));animation:dim-in var(--motion-panel) ease}
   /* While any shared app control (menu button or settings gear, 32px at 12px) is on screen the close X must clear them, else the controls cover it. */
