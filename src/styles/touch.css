@@ -91,6 +91,8 @@
   @media (max-aspect-ratio:4/3){#ctrlhint.two .hintside{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:4px 10px;padding:4px 8px}#ctrlhint.two .hintrow{gap:2px}#ctrlhint.two .key{min-width:34px;height:34px}}
   /* The help line reads on bright and dark sand (#2645): white on an ink plate, at least 4.5:1 by day and night. */
   #help{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:env(safe-area-inset-right);box-sizing:border-box;width:fit-content;max-width:calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));margin:0 auto;padding:3px 10px;border-radius:10px;background:rgba(29,35,64,.78);color:#fff;text-align:center;font-size:.75rem;pointer-events:none}
+  /* #2726: in a match the help line grows by the menu's factor (#2584); zoom multiplies its safe-area offsets too, so they are divided by it. */
+  body:has(#menubtn.in-match) #help{zoom:var(--ui-scale,1);bottom:calc(10px + var(--safe-raw-bottom) / var(--ui-scale,1));left:calc(var(--safe-raw-left) / var(--ui-scale,1));right:calc(var(--safe-raw-right) / var(--ui-scale,1));max-width:calc(100% - 16px - (var(--safe-raw-left) + var(--safe-raw-right)) / var(--ui-scale,1))}
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}

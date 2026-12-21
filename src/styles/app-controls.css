@@ -8,6 +8,8 @@ body:has(#m-sub:not([hidden])) #app-controls{right:calc(max(12px * var(--ui-scal
 /* Menu button states: text outside a match, burger in a match, X while the pause overlay is open. State switches by class, never by rewriting the pressed text node (WebKit drops that click). */
 #menubtn .mb-burger,#menubtn .mb-x{display:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #menubtn.in-match:not(.hidden){display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%}
+/* #2726: in a match the menu button grows by the menu's factor (#2584); its corner offset stays, as the other app controls' does. */
+#menubtn.in-match{zoom:var(--ui-scale,1)}
 #menubtn.in-match .mb-text{display:none}
 #menubtn.in-match .mb-burger{display:block}
 #menubtn.in-match.is-close .mb-burger{display:none}
