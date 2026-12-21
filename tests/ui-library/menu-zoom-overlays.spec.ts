@@ -86,9 +86,9 @@ function expectListAtButton(l: Awaited<ReturnType<typeof openList>>, z: number, 
   expect(l.list.left >= 0 && l.list.right <= l.w && l.list.top >= 0 && l.list.bottom <= l.h, `${label}: inside the window`).toBe(true);
   // place() picks width and room in window px and writes them divided by the zoom: a wrong zoom shrinks or widens both (#2724).
   const width = Math.min(Math.max(l.btn.width, 160), l.w - l.safe.left - l.safe.right - 16);
-  expect(Math.abs(l.list.width - width), `${label}: width ${l.list.width}, want ${width}`).toBeLessThanOrEqual(1);
+  expect.soft(Math.abs(l.list.width - width), `${label}: width ${l.list.width}, want ${width}`).toBeLessThanOrEqual(1);
   const room = Math.max(96, l.up ? l.btn.top - l.safe.top - 8 : l.h - l.safe.bottom - l.btn.bottom - 8);
-  expect(Math.abs(l.maxHeight * z - room), `${label}: max height ${l.maxHeight * z}, want ${room}`).toBeLessThanOrEqual(1);
+  expect.soft(Math.abs(l.maxHeight * z - room), `${label}: max height ${l.maxHeight * z}, want ${room}`).toBeLessThanOrEqual(1);
 }
 
 /** Opens the home at `viewport`, checks its factor, mounts the probes and returns the home factor. */
