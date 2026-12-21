@@ -1,18 +1,20 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acquireBrowserSlots, browserSlotBudget, browserSlotDir, processStart, reserveBrowserSlots, servesTrain, workersInUse } from '../../support/browser-slots';
+import { acquireBrowserSlots, breakStale, browserSlotBudget, browserSlotDir, processStart, reserveBrowserSlots, servesTrain, workersInUse } from '../../support/browser-slots';
 import browserSlotsSetup from '../../support/browser-slots-setup';
 
 const moduleUrl = pathToFileURL(resolve(__dirname, '../../support/browser-slots.ts')).href;
 const dirs: string[] = [];
 const children: ChildProcess[] = [];
 
+/** A private pool beside the live one, in the project temp root (`rota git tmp-dir`), never the live pool itself. */
 function scratch(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'wb-browser-slots-'));
+  const root = dirname(browserSlotDir({}, process.cwd()));
+  mkdirSync(root, { recursive: true });
+  const dir = mkdtempSync(join(root, 'test-browser-slots-'));
   dirs.push(dir);
   return dir;
 }
@@ -53,6 +55,7 @@ function watched(script: string, args: string[] = []) {
   child.stderr?.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   return {
     child,
+    out: () => out,
     has: (text: string) => out.includes(text),
     async until(text: string, ms = 5_000) {
       for (const end = Date.now() + ms; !out.includes(text); await new Promise(r => setTimeout(r, 10))) {
@@ -62,15 +65,40 @@ function watched(script: string, args: string[] = []) {
   };
 }
 
-const settle = () => new Promise(r => setTimeout(r, 300));
+/** A child that takes `tokens` from the pool (budget 4), prints "acquired", then holds them until killed. Each poll it waits prints "waiting". */
+const worker = (dir: string, tokens: number) => {
+  const run = watched(`
+    const { acquireBrowserSlots } = await import(${JSON.stringify(moduleUrl)});
+    await acquireBrowserSlots(${tokens}, { dir: process.argv[1], budget: 4, pollMs: 10, noticeMs: 0, label: 'worker', log: () => console.log('waiting') });
+    console.log('acquired');
+    setTimeout(() => {}, 60_000);
+  `, [dir]);
+  return { ...run, waits: () => run.out().split('waiting').length - 1 };
+};
 
-/** A child that takes `tokens` from the pool (budget 4), prints "acquired", then holds them until killed. */
-const worker = (dir: string, tokens: number) => watched(`
-  const { acquireBrowserSlots } = await import(${JSON.stringify(moduleUrl)});
-  await acquireBrowserSlots(${tokens}, { dir: process.argv[1], budget: 4, pollMs: 10, noticeMs: 60_000, label: 'worker' });
-  console.log('acquired');
-  setTimeout(() => {}, 60_000);
-`, [dir]);
+async function until(what: string, condition: () => boolean, ms = 5_000): Promise<void> {
+  for (const end = Date.now() + ms; !condition(); await new Promise(r => setTimeout(r, 10))) {
+    if (Date.now() > end) throw new Error(`not ${what} within ${ms} ms`);
+  }
+}
+
+/** Pids with an entry in one pool folder: holders/ or queue/. */
+function pids(dir: string, folder: 'holders' | 'queue'): number[] {
+  let names: string[];
+  try { names = readdirSync(join(dir, folder)); } catch { return []; }
+  return names.flatMap(name => {
+    try { return [(JSON.parse(readFileSync(join(dir, folder, name), 'utf8')) as { pid: number }).pid]; } catch { return []; }
+  });
+}
+
+/** Resolves once the run has a ticket: it wrote it under the mutex in the same step that refused it the slots. */
+const refused = (dir: string, run: { child: ChildProcess }) => until(`pid ${run.child.pid} queued`, () => pids(dir, 'queue').includes(run.child.pid!));
+
+/** Resolves once the waiting run has polled the pool twice more: at least one full look at the state as it is now. */
+async function polledAgain(run: { waits: () => number }): Promise<void> {
+  const seen = run.waits();
+  await until('polled again', () => run.waits() >= seen + 2);
+}
 
 afterEach(() => {
   for (const child of children.splice(0)) child.kill('SIGKILL');
@@ -158,9 +186,11 @@ describe('browser slot limit', () => {
     expect(lines).toEqual([]);
   });
 
-  it('breaks a mutex left behind by a killed process', async () => {
+  // The mutex is a file naming its owner; an empty mutex directory is what runs of the code before #2767 leave.
+  it.each(['file', 'directory'])('breaks a mutex %s left behind by a killed process', async kind => {
     const dir = scratch();
-    mkdirSync(join(dir, 'mutex'), { recursive: true });
+    if (kind === 'file') writeFileSync(join(dir, 'mutex'), JSON.stringify({ pid: await deadPid(), started: 'Mon Jan  1 00:00:00 2001', token: 'dead' }));
+    else mkdirSync(join(dir, 'mutex'), { recursive: true });
     const old = new Date(Date.now() - 60_000);
     utimesSync(join(dir, 'mutex'), old, old);
     holder(dir, process.pid, 3);
@@ -170,6 +200,46 @@ describe('browser slot limit', () => {
     expect(lines.join('\n')).toMatch(/waiting for 2 of 4/); // got past the stale mutex and counted the live holder
     rmSync(join(dir, 'holders'), { recursive: true });
     (await waiting)();
+  });
+
+  // #2767 AC-3: putting back a mutex that was taken anew never replaces a still newer one.
+  it('never puts a moved mutex back over a newer one', async () => {
+    const dir = scratch();
+    const mutex = join(dir, 'mutex');
+    const owner = (pid: number, token: string) => JSON.stringify({ pid, started: processStart(pid), token });
+    writeFileSync(mutex, JSON.stringify({ pid: await deadPid(), started: 'Mon Jan  1 00:00:00 2001', token: 'dead' }));
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(mutex, old, old);
+    breakStale(mutex, 1_000, {
+      // Another waiter broke the stale mutex first and a run took it anew; this waiter then moves that one aside.
+      beforeMove: () => { rmSync(mutex); writeFileSync(mutex, owner(process.pid, 'second')); },
+      // While it is aside, a third run takes the free path.
+      beforeRestore: () => writeFileSync(mutex, owner(process.pid, 'third'), { flag: 'wx' }),
+    });
+    expect(JSON.parse(readFileSync(mutex, 'utf8'))).toMatchObject({ token: 'third' });
+    expect(readdirSync(dir)).toEqual(['mutex']);
+  });
+
+  it('puts back a mutex taken anew when nothing newer took its place', async () => {
+    const dir = scratch();
+    const mutex = join(dir, 'mutex');
+    writeFileSync(mutex, JSON.stringify({ pid: await deadPid(), started: 'Mon Jan  1 00:00:00 2001', token: 'dead' }));
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(mutex, old, old);
+    const fresh = JSON.stringify({ pid: process.pid, started: processStart(process.pid), token: 'second' });
+    breakStale(mutex, 1_000, { beforeMove: () => { rmSync(mutex); writeFileSync(mutex, fresh); } });
+    expect(readFileSync(mutex, 'utf8')).toBe(fresh);
+    expect(readdirSync(dir)).toEqual(['mutex']);
+  });
+
+  it('keeps an old mutex whose owner still runs', () => {
+    const dir = scratch();
+    const mutex = join(dir, 'mutex');
+    writeFileSync(mutex, JSON.stringify({ pid: process.pid, started: processStart(process.pid), token: 'slow' }));
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(mutex, old, old);
+    breakStale(mutex, 1_000);
+    expect(JSON.parse(readFileSync(mutex, 'utf8'))).toMatchObject({ token: 'slow' });
   });
 
   it('releases once, even when called twice', async () => {
@@ -199,11 +269,11 @@ describe('browser slot limit', () => {
     const big = worker(dir, 3);
     await big.until('acquired');
     const three = worker(dir, 3);
-    await settle();
-    const one = worker(dir, 1); // 3 + 1 would fit, but the 3-worker run waits ahead of it
-    await settle();
-    expect(three.has('acquired')).toBe(false);
-    expect(one.has('acquired')).toBe(false);
+    await refused(dir, three);
+    const one = worker(dir, 1);
+    await refused(dir, one); // 3 + 1 would fit, but the 3-worker run waits ahead of it
+    await polledAgain(one);
+    expect(pids(dir, 'holders')).toEqual([big.child.pid]);
     big.child.kill('SIGKILL');
     await three.until('acquired');
     await one.until('acquired');
@@ -226,8 +296,7 @@ describe('train reservation', () => {
     const first = worker(dir, 2);
     await first.until('acquired');
     const second = worker(dir, 2);
-    await settle();
-    expect(second.has('acquired')).toBe(false); // 2 reserved + 2 held: the worker cannot take the train's share
+    await refused(dir, second); // 2 reserved + 2 held: the worker cannot take the train's share
 
     // Two train steps with a gap between them: each gets its workers at once, the waiting worker run gets nothing.
     for (let step = 0; step < 2; step++) {
@@ -235,12 +304,36 @@ describe('train reservation', () => {
       const release = await acquireBrowserSlots(2, { dir, budget: 4, reservation: id, pollMs: 10, noticeMs: 0, log: line => lines.push(line) });
       expect(lines).toEqual([]);
       release();
-      await settle();
-      expect(second.has('acquired')).toBe(false);
+      await polledAgain(second);
+      expect(pids(dir, 'holders')).not.toContain(second.child.pid);
     }
 
     train.child.kill('SIGKILL');
     await second.until('acquired');
+  }, 20_000);
+
+  // #2767 AC-1, maintainer's choice: smaller runs first while a train holds its reservation, first come, first served otherwise.
+  it('lets a run that fits overtake a larger waiting run while a train lives, and keeps arrival order after it', async () => {
+    const dir = scratch();
+    const train = watched(trainScript, [dir]);
+    await train.until('reserved ');
+    const four = worker(dir, 4);
+    await refused(dir, four); // 2 reserved: 4 cannot fit while the train lives
+    const two = worker(dir, 2);
+    await two.until('acquired').catch(() => {});
+    expect(two.has('acquired')).toBe(true); // fits beside the reservation, so the 4-worker ticket ahead does not hold it back
+    expect(pids(dir, 'queue')).toEqual([four.child.pid]);
+
+    train.child.kill('SIGKILL');
+    const late = worker(dir, 2);
+    await refused(dir, late); // 2 held + 2 would fit, but with no train the 4-worker run keeps its place
+    await polledAgain(late);
+    expect(pids(dir, 'holders')).toEqual([two.child.pid]);
+    two.child.kill('SIGKILL');
+    await four.until('acquired');
+    expect(late.has('acquired')).toBe(false);
+    four.child.kill('SIGKILL');
+    await late.until('acquired');
   }, 20_000);
 
   it('counts a reservation at its size or at what its runs hold, whichever is more', () => {
