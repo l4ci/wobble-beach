@@ -9,10 +9,14 @@ const MATCHES = 2000;
 /**
  * #770: the wiggling bot must stay as strong as the one before it. Difficulty values are tuned until each level lands in 45 to 55 %.
  * One test file per level calls this, so vitest plays the three levels in parallel workers.
+ *
+ * Opt-in (#2768): 6,000 full matches cost about a minute on three cores, so the default run skips them.
+ * Run after every change to the game mechanics or the bots (AGENTS.md, Bot rule):
+ *   BOT_STRENGTH=1 pnpm exec vitest run tests/unit/sim/bot-strength
  */
 export function strengthTest(level: number): void {
   const name = DIFF[level]!.name;
-  it(`${name} wins 45 to 55 % of the seeded matches`, () => {
+  it.skipIf(process.env.BOT_STRENGTH !== '1')(`${name} wins 45 to 55 % of the seeded matches`, () => {
     const rate = winRate(level, MATCHES);
     console.log(`strength ${name}: ${(rate * 100).toFixed(2)} % over ${MATCHES} matches`);
     expect(rate).toBeGreaterThanOrEqual(0.45);

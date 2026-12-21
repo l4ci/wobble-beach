@@ -1,5 +1,6 @@
 import { pickSetupInput } from '../visual/menu-entry';
 import { leaveFirstMatch } from '../support/first-match';
+import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { XP_PER_GAME, XP_PER_POINT } from '../../src/data/economy';
 import { IDLE } from '../../src/sim/input-frame';
@@ -1203,13 +1204,28 @@ test.describe('online duel in the app', () => {
       return { name: n, wins: st.wins ?? 0, losses: st.losses ?? 0 };
     }, name);
     const quick = quickMatch;
+    /**
+     * A player whose page clock runs in real time until a step moves it (before the first load, like `syncUntil` in the account suite):
+     * the 20 s wait for the quick-match alternatives passes on that clock instead of 20 real seconds. Only this page's timers jump;
+     * the signalling socket, the matchmaking and every other peer keep their real time.
+     */
+    const openSkippable = (browser: Browser, name: string, nth: number, options: Parameters<typeof openApp>[3] = {}) =>
+      openApp(browser, name, nth, options, 'dist', page => page.clock.install());
+    /** Right after the Quick click: the offer is not there halfway through the wait and is there once the wait has passed. */
+    const waitForAlternatives = async (page: Page, offered = '#os-bot') => {
+      // Half the wait, so a slow runner between the click and this step cannot overshoot the 20 s by itself.
+      await page.clock.fastForward(QUICK_ALTERNATIVES_MS / 2);
+      await expect(page.locator(offered)).toBeHidden();
+      await page.clock.fastForward(QUICK_ALTERNATIVES_MS / 2 + 500);
+      await expect(page.locator(offered)).toBeVisible();
+    };
 
     for (const locale of ['de-DE', 'en-US']) {
       test(`quick bar buttons and menu stay independently reachable on phones (${locale})`, async ({ browser }) => {
-        const a = await openApp(browser, 'Anna', 0, { locale, hasTouch: true, viewport: { width: 393, height: 851 } });
+        const a = await openSkippable(browser, 'Anna', 0, { locale, hasTouch: true, viewport: { width: 393, height: 851 } });
         const b = await openApp(browser, 'Ben', 3);
         await quick(a.page);
-        await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+        await waitForAlternatives(a.page);
         await a.page.locator('#os-bot').tap();
         await expect(a.page.locator('#online-quick-bar')).toBeVisible();
 
@@ -1317,7 +1333,7 @@ test.describe('online duel in the app', () => {
 
     test('one search indicator at the top of the bot match and of the home screen; Cancel by keyboard ends the search there (#1719)', async ({ browser }) => {
       test.setTimeout(150_000);
-      const a = await openApp(browser, 'Anna', 0, { hasTouch: true });
+      const a = await openSkippable(browser, 'Anna', 0, { hasTouch: true });
       const sizes = [[320, 568], [844, 390], [1280, 720]] as const;
       const resize = async (width: number, height: number) => {
         await a.page.setViewportSize({ width, height });
@@ -1342,7 +1358,7 @@ test.describe('online duel in the app', () => {
       };
 
       await quick(a.page);
-      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await waitForAlternatives(a.page);
       await a.page.click('#os-bot');
       await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
       await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
@@ -1402,7 +1418,7 @@ test.describe('online duel in the app', () => {
 
     test('the search indicator keeps clear of the game-over board, the menu cards, the wardrobe and the toasts (#1719)', async ({ browser }) => {
       test.setTimeout(150_000);
-      const a = await openApp(browser, 'Anna', 0);
+      const a = await openSkippable(browser, 'Anna', 0);
       const sizes = [[320, 568], [844, 390]] as const;
       const resize = async (width: number, height: number) => {
         await a.page.setViewportSize({ width, height });
@@ -1446,7 +1462,7 @@ test.describe('online duel in the app', () => {
       };
 
       await quick(a.page);
-      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await waitForAlternatives(a.page);
       await a.page.click('#os-bot');
       await inPlay(a.page);
       await resize(320, 568);
@@ -1469,9 +1485,9 @@ test.describe('online duel in the app', () => {
 
     test('a match found while the player is on the home screen: the indicator shows the seconds and Play starts the online match (#1719)', async ({ browser }) => {
       test.setTimeout(150_000);
-      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      const a = await openSkippable(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
-      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await waitForAlternatives(a.page);
       await a.page.click('#os-bot');
       await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
       // Escape opens the pause menu over the bot match; Leave goes to the home screen with the search still running.
@@ -1530,7 +1546,7 @@ test.describe('online duel in the app', () => {
 
     test('after 20 s: share and bot without an address-bar room code; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
       test.setTimeout(150_000);
-      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      const a = await openSkippable(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       // Cancel pops the search entry: back on the play screen, focus on Quick-Match, no new history entry (#1426).
@@ -1547,7 +1563,7 @@ test.describe('online duel in the app', () => {
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       await expect(a.page.locator('#os-share')).toBeHidden();
       await expect(a.page.locator('#os-bot')).toBeHidden();
-      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await waitForAlternatives(a.page);
       await expect(a.page.locator('#os-share')).toBeVisible();
       await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
       await expect(a.page.locator('#os-url')).toBeHidden();
@@ -1588,9 +1604,9 @@ test.describe('online duel in the app', () => {
 
     test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address keeps room until leaving', async ({ browser }) => {
       test.setTimeout(150_000);
-      const a = await openApp(browser, 'Anna', 0);
+      const a = await openSkippable(browser, 'Anna', 0);
       await quick(a.page);
-      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
+      await waitForAlternatives(a.page, '#os-share');
       const code = (await a.page.locator('#os-code').textContent())!;
 
       const { page, errors } = await openPage(browser);

@@ -92,14 +92,17 @@ describe('input body', () => {
     const body = `=*${MAX_TICKS}`;
     expect(scanInputBody(body, MAX_TICKS)).toBe(true);
     const gen = inputFrames(body, MAX_TICKS);
-    const t = performance.now();
     const first = gen.next();
     expect(first.done).toBe(false);
     expect(first.value).toEqual([f(), f()]);
-    expect(performance.now() - t).toBeLessThan(50);
     let taken = 1;
     for (const _ of gen) if (++taken === 1000) break;
     expect(taken).toBe(1000);
+    // No wall time: a body with a broken record after three good ticks. A lazy decoder gives the three frames and
+    // throws only when it reaches the record; one that expands the body first throws before the first frame.
+    const broken = inputFrames('=*3,?', 4);
+    for (let i = 0; i < 3; i++) expect(broken.next().value).toEqual([f(), f()]);
+    expect(() => broken.next()).toThrow('Invalid input body');
   });
 
   it('encodes a growing log tick by tick to the text of the whole log at every length (#2407)', () => {

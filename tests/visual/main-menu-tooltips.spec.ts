@@ -88,8 +88,7 @@ test('main tooltips: translated locked text and cleanup on navigation @desktop @
   await expect(page.getByRole('tooltip')).toHaveCount(0); // Settings on another screen is out of scope.
 });
 
-test('main tooltip touch never sticks after a tap @mobile', async ({ page }, info) => {
-  test.skip(!info.project.use.hasTouch);
+test('main tooltip touch never sticks after a tap @mobile', async ({ page }) => {
   await boot(page);
   const icon = page.locator('#m-replays1');
   await icon.focus();

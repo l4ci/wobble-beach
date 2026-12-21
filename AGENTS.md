@@ -39,6 +39,8 @@ Spec rule: a PR that changes a selector, a visible text or a count runs each spe
 
 Browser load rule: a Playwright run uses 2 parallel tests unless `PW_WORKERS` says otherwise, and all worktrees share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`; a run over it waits and names the holders on stderr; a train keeps 2 for its whole run). Details: `docs/development.md`.
 
+Bot rule: a change to the game mechanics in `src/sim` or to the bots runs the bot strength tests, which the default run skips: `BOT_STRENGTH=1 pnpm exec vitest run tests/unit/sim/bot-strength` (6,000 seeded matches, each level must win 45 to 55 %).
+
 UI pixel rule: a change that can alter pixels or UI-library output shows in the PR targeted runs of affected visual scenarios and UI-library specs (`--grep`, never the whole suite) with counts. Intended pixel changes get their own images-only commit, one line each under "## Refs renewed" in the PR. New, removed or reclassified catalog cases change their own `<id> <class>` line in `tests/ui-library/catalog-classification.txt` (checked by `pnpm check:ui-library`; no shared total). Renewed refs need the maintainer's look before merge.
 
 ## Module rules

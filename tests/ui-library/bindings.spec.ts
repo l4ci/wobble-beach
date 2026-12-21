@@ -25,7 +25,6 @@ async function open(page: Page, state: string, locale: string, [, width, height]
 }
 
 test.describe.configure({ mode: 'parallel' });
-test.skip(({ browserName }) => browserName !== 'chromium');
 
 for (const state of STATES) for (const locale of LOCALES) {
   test(`${state} renders in ${locale}, fits 320x568 and keeps its buttons in reach at 844x390`, async ({ page }) => {

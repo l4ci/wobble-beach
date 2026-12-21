@@ -803,7 +803,9 @@ test('home: empty, full, locked and career play histories render their declared 
   for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked'], ['home-history-career', 'history-career']]) {
     const frame = await openCase(page, id);
     await expect(frame.locator('.home-quick button')).toHaveCount(3);
-    for (const row of await page.locator(`#expectations li[data-state="${state}"]`).all()) await expect(row).toHaveAttribute('data-status', 'pass');
+    const rows = await page.locator(`#expectations li[data-state="${state}"]`).all();
+    expect(rows.length, state).toBeGreaterThan(0);
+    for (const row of rows) await expect(row).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
 });

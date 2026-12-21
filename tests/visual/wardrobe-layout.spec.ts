@@ -157,7 +157,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await assertClear();
     await page.keyboard.press('Escape');
     await page.evaluate(() => window.__tick(25));
-    await expect(page.locator('#inv-title')).toBeHidden();
+    await expect(page.locator('#m-inventory')).toBeHidden();
     await expect(page.locator('#m-playbig')).toBeVisible();
   });
 }

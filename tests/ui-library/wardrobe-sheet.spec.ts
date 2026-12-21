@@ -261,7 +261,6 @@ test('keyboard order: both tab rows, items, colours, then the buttons', async ({
 
 // AC-6: a real touch swipe through the browser's gesture handling (Chromium's touch input), so pan-y and pointercancel apply.
 test.describe('category swipe', () => {
-  test.skip(({ browserName }) => browserName !== 'chromium', 'touch input is sent through the Chromium DevTools protocol');
   test('a sideways swipe on the grid changes the category; scrolls, strip swipes, mouse drags and the ends do not', async ({ page }) => {
     await open(page, 386, 534);
     const cdp = await page.context().newCDPSession(page);
@@ -325,8 +324,7 @@ for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 4
   });
 }
 
-test('after a touch swipe the next keyboard activation of a tile is not swallowed', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'touch input is sent through the Chromium DevTools protocol');
+test('after a touch swipe the next keyboard activation of a tile is not swallowed', async ({ page }) => {
   await open(page, 386, 534);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
