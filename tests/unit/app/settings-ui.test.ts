@@ -92,7 +92,7 @@ it('marks the online pause card and measures the corner note so the card can end
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
-    menuEl: { classList: { contains: () => false }, closest() { return this; } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
+    menuEl: { id: 'menu', parentElement: null, classList: { contains: () => false }, closest() { return this; } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
     tournament: { ...screen, host: { hidden: true }, show() {} },
     onlinePause: { ...screen, el: { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as HTMLElement },
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
