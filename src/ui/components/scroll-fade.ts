@@ -49,8 +49,12 @@ function removeScrollFadeEdges(el: HTMLElement): void {
 }
 
 /** Which edges show, and which overlays are on. Cheap: reads scroll metrics only. */
+/** Slack per area, read when the area is placed: a scroll changes no zoom, and reading it walks the ancestors (ui/zoom.ts). */
+const slacks = new WeakMap<HTMLElement, number>();
+const readSlack = (el: HTMLElement): number => { const slack = menuZoom(el) > 1 ? SCROLL_FADE_SLACK_ZOOMED : SCROLL_FADE_SLACK; slacks.set(el, slack); return slack; };
+
 function updateScrollFadeEdges(el: HTMLElement): void {
-  const slack = menuZoom(el) > 1 ? SCROLL_FADE_SLACK_ZOOMED : SCROLL_FADE_SLACK;
+  const slack = slacks.get(el) ?? readSlack(el);
   const v = fadeEdges(el.scrollTop, el.scrollHeight, el.clientHeight, slack), h = fadeEdges(el.scrollLeft, el.scrollWidth, el.clientWidth, slack);
   const on: Record<Edge, boolean> = { t: v.start, b: v.end, l: h.start, r: h.end };
   const value = EDGES.filter(e => on[e]).join(' ');
@@ -63,6 +67,7 @@ function updateScrollFadeEdges(el: HTMLElement): void {
 
 /** Places the overlays on the area's edges. Runs when the area is resized or its screen changes, not on scroll. */
 function placeScrollFade(el: HTMLElement): void {
+  readSlack(el);
   if (el.offsetParent === null) { updateScrollFadeEdges(el); return; }   // hidden screen
   const set = overlaysOf(el);
   // The overlays are absolutely positioned, so their containing block is the area's offsetParent (the panel frame for the card body,
@@ -109,9 +114,14 @@ export function installScrollFade(root: HTMLElement): () => void {
   // A screen change or a re-render alters the content size without a scroll event.
   const mutations = new MutationObserver(schedule);
   mutations.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  // The menu factor (app/viewport.ts writes `--ui-scale` on body) changes the zoom, and with it the slack, without resizing every area.
+  const body = root.ownerDocument.body;
+  let factor = body.style.getPropertyValue('--ui-scale');
+  const factors = new MutationObserver(() => { const next = body.style.getPropertyValue('--ui-scale'); if (next !== factor) { factor = next; schedule(); } });
+  factors.observe(body, { attributes: true, attributeFilter: ['style'] });
   refresh();
   return () => {
     root.removeEventListener('scroll', onScroll, true);
-    mutations.disconnect(); resize.disconnect(); cancelAnimationFrame(queued);
+    mutations.disconnect(); factors.disconnect(); resize.disconnect(); cancelAnimationFrame(queued);
   };
 }
