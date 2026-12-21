@@ -9,6 +9,7 @@ import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { seededRng } from '../../../src/sim/rng';
+import { marks } from './ticket-reply';
 
 // #1724 T3: the concrete pair a bot match plays goes into its ticket request, and a ticket for another pair is refused, so the
 // server never re-simulates another bot than the client played.
@@ -52,7 +53,7 @@ describe('local start and spare request the pairs the matches will play', () => 
         return { ok: true, status: 201, body: { ...ticketOf(), initialFrame: req.initialFrame ?? 0,
           rules: { ...req.rules, level: req.level ?? 0, personality: req.personality } } };
       },
-      join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+      join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), ...marks(), register: vi.fn(),
     };
     const tickets = createLocalTickets({ client, now: () => 0, declared: () => DECLARED, account: () => 'account', log: { info() {}, warn() {} } });
     const start = tickets.start(s, () => 'p0', () => true);

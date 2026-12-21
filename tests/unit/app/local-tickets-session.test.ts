@@ -9,6 +9,7 @@ import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { createAppState, type Session } from '../../../src/game/state';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
+import { marks } from './ticket-reply';
 
 /** A start between page load and the first session read (#2671), at the public session boundary. */
 const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-24', weekly: '2026-11-23' } };
@@ -43,7 +44,7 @@ function rig(opts: { device?: boolean; client?: boolean } = {}) {
   const client: TicketClient = {
     usable: () => signedIn,
     issue: req => { asked.push(req); return new Promise(res => { answers.push(res); }); },
-    bracket: vi.fn(), join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), register: vi.fn(),
+    bracket: vi.fn(), join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), ...marks(), register: vi.fn(),
   };
   const lookup = new Promise<void>(resolve => { release = resolve; });
   const sessionPending = vi.fn(() => (opts.device === false || over ? null : lookup));

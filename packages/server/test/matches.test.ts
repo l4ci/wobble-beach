@@ -854,6 +854,44 @@ describe('match results: ticket access', () => {
   });
 });
 
+describe('match tickets: start mark and release (#2706)', () => {
+  const startUrl = (id: string) => routePath(ROUTES.matchStart.path, { id }), releaseUrl = (id: string) => routePath(ROUTES.matchRelease.path, { id });
+  const statusUrl = (id: string) => routePath(ROUTES.matchStatus.path, { id });
+
+  it('releases an unmarked local ticket: 204, it reads void released, and a log for it answers 409 ticket-void without expansion', async () => {
+    const r = await setup();
+    const a = await r.account('release');
+    const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx);
+    for (let i = 0; i < 2; i++) expect((await r.post(a, releaseUrl(t.id), {})).statusCode).toBe(204);
+    expect((await r.app.inject({ method: 'GET', url: statusUrl(t.id), headers: a.headers })).json()).toEqual({ status: 'void', reason: 'released' });
+    const res = await r.post(a, resultUrl(t.id), submissionOf(fx));
+    expect([res.statusCode, res.json()]).toEqual([409, { error: 'ticket-void', reason: 'released' }]);
+    expect(r.resimCalls()).toBe(0);
+    expect((await r.post(a, startUrl(t.id), {})).json()).toEqual({ error: 'ticket-closed' });
+  });
+
+  it('refuses to release a ticket after its start mark: 409 ticket-started, and its log still settles', async () => {
+    const r = await setup();
+    const a = await r.account('started');
+    const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx);
+    for (let i = 0; i < 2; i++) expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+    const refused = await r.post(a, releaseUrl(t.id), {});
+    expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'ticket-started' }]);
+    expect((await r.post(a, resultUrl(t.id), submissionOf(fx))).statusCode).toBe(200);
+    expect((await r.post(a, releaseUrl(t.id), {})).json()).toEqual({ error: 'ticket-closed' });
+  });
+
+  it('answers 404 to another account and an unknown id, and 409 ticket-online for an online ticket', async () => {
+    const r = await setup();
+    const a = await r.account('holder'), b = await r.account('other');
+    const t = await issue(r, a, fixtureOf('bot-hard-win')), online = await issue(r, a, fixtureOf('online-turbo-bo3'));
+    for (const url of [startUrl(t.id), releaseUrl(t.id)]) expect([(await r.post(b, url, {})).statusCode]).toEqual([404]);
+    for (const url of [startUrl('z'.repeat(22)), releaseUrl('bad id')]) expect((await r.post(a, url, {})).statusCode).toBe(404);
+    for (const url of [startUrl(online.id), releaseUrl(online.id)]) expect((await r.post(a, url, {})).json()).toEqual({ error: 'ticket-online' });
+    expect((await r.app.inject({ method: 'GET', url: statusUrl(t.id), headers: a.headers })).json()).toMatchObject({ status: 'open' });
+  });
+});
+
 describe('match tickets: online seats', () => {
   const fx = () => fixtureOf('online-turbo-bo3');
 

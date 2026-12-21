@@ -90,6 +90,13 @@ export const ROUTES = {
   matchResult: { method: 'POST', path: '/account/matches/tickets/:id/result', req: isMatchSubmission, res: isMatchVerdict },
   matchCheckpoint: { method: 'POST', path: '/account/matches/tickets/:id/checkpoint', req: isMatchCheckpoint },
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
+  /**
+   * The start mark of a local ticket (#2706): its match has started, so the ticket can no longer be released. `204`. A client
+   * from before #2706 never sends it; its tickets stay as they were (never released).
+   */
+  matchStart: { method: 'POST', path: '/account/matches/tickets/:id/start' },
+  /** Gives back a local ticket the client will not play (#2706): `204`, the ticket closes void (`released`); `409 ticket-started` after the start mark. */
+  matchRelease: { method: 'POST', path: '/account/matches/tickets/:id/release' },
   /** Whether the other seat's hello public id belongs to that seat's account (#2370); only then does a replay link its name. */
   matchPublicId: { method: 'POST', path: '/account/matches/tickets/:id/public-id', req: isMatchPublicIdCheck, res: isMatchPublicIdVerdict },
   /** A single-use pass for the signal socket's ranked queue (#1330); the account proves itself here, the socket carries no account. */

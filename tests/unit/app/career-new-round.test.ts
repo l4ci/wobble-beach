@@ -12,6 +12,7 @@ import { t } from '../../../src/i18n';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { ProfileStats } from '../../../src/config/types';
+import { marks } from './ticket-reply';
 
 const noop = () => {};
 
@@ -38,7 +39,7 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
         rules: { ...req.rules, level: req.level ?? 1, ...(req.personality ? { personality: req.personality } : {}) },
         ...(req.career ? { career: req.career } : {}) } };
     },
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), ...marks(), register: vi.fn(),
   };
   const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
   const tickets = opts.requests ? createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account', log: { info() {}, warn() {} } }) : undefined;

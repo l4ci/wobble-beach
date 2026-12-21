@@ -13,7 +13,7 @@ import { readResultQueue } from '../../../src/storage/account-economy';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { ruleInputs } from '../../../src/game/match-rules';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
-import { failure } from './ticket-reply';
+import { failure, marks } from './ticket-reply';
 import type { GameAwardView } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
@@ -47,13 +47,14 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const claims: [typeof DECLARED, typeof DECLARED] = [DECLARED, DECLARED];
   const requests: Record<string, unknown>[] = [], signals: AbortSignal[] = [];
   const submits: unknown[] = [], registrations: unknown[] = [], brackets: TournamentBracketRequest[] = [];
+  const ticketMarks = marks();
   const client: TicketClient = {
     usable: () => opts.usable ?? true,
     issue: (req, o) => { requests.push(req as unknown as Record<string, unknown>); if (o?.signal) signals.push(o.signal); return (opts.issue ?? (async () => ({ ok: true as const, status: 201, body: ticketFor(app) })))(req); },
     join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(),
     submit: async (...a) => { submits.push(a); return (opts.submit ?? (async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null })))(); },
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
-    register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
+    ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
   const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon });
@@ -74,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -264,6 +265,51 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       r.setAccount('acc-a'); rematch(r);
       expect(r.s.ticketLog, String(next)).toBeNull();   // the spare was dropped at the change, not kept for a return
     }
+  });
+
+  /** A rig whose tickets are numbered k1, k2, ... in the order they were asked for. */
+  const numbered = (over: Parameters<typeof rig>[0] = {}) => {
+    let n = 0;
+    const r: ReturnType<typeof rig> = rig({ ...over, issue: async () => ({ ok: true as const, status: 201, body: ticketFor(r.app, { id: `k${++n}`, mode: r.s.mode as 'bot', rules: { ...ticketFor(r.app).rules, mode: r.s.mode as 'bot' } }) }) });
+    return r;
+  };
+  const ids = (fn: ReturnType<typeof marks>['start']) => fn.mock.calls.map(([id]) => id);
+
+  it('#2706: marks the ticket a match plays on as started, and releases a spare that no longer fits', async () => {
+    const r = numbered();
+    r.facade.startMatch(); await tick();                       // no ticket at hand: the start asks for k1
+    rematch(r); await tick();                                  // k1 plays, k2 is the spare
+    expect(r.s.ticketLog?.id).toBe('k1');
+    expect(ids(r.marks.start)).toEqual(['k1']);
+    r.s.level = r.s.level === 1 ? 2 : 1; r.s.streaks[r.s.level] = { cur: 0, best: 0 };
+    rematch(r); await tick();                                  // k2 does not fit the new level: given back, never started
+    expect(r.s.ticketLog).toBeNull();
+    expect(ids(r.marks.release)).toEqual(['k2']);
+    expect(ids(r.marks.start)).toEqual(['k1']);
+    rematch(r); await tick();                                  // k3, asked for the new level, plays
+    expect(r.s.ticketLog?.id).toBe('k3');
+    expect(ids(r.marks.start)).toEqual(['k1', 'k3']);
+    expect(ids(r.marks.release)).toEqual(['k2']);
+  });
+
+  it('#2706: a spare too old or of a bracket view left waiting is released; one of another account is not', async () => {
+    const stale = numbered();
+    stale.facade.startMatch(); await tick();
+    stale.advance(SPARE_MAX_AGE_MS); rematch(stale); await tick();
+    expect(ids(stale.marks.release)).toEqual(['k1']);
+    // The concrete case of #2706: the bracket view primed T1, the start came after SPARE_MAX_AGE_MS and asked for T2.
+    const tour = numbered({ mode: 'tournament', live: true }); tour.setProfile('p0'); tour.s.tour.bracketId = 'br-1';
+    tour.tickets.primeTournament(tour.s, tour.seatOf); await tick();
+    tour.advance(SPARE_MAX_AGE_MS);
+    tour.facade.newGame(); await tick(); await tick();
+    expect(ids(tour.marks.release)).toEqual(['k1']);
+    expect(tour.s.ticketLog?.id).toBe('k2');
+    expect(ids(tour.marks.start)).toEqual(['k2']);
+    // The ticket of another account: this session cannot release it, so it is left as before.
+    const other = numbered();
+    other.facade.startMatch(); await tick();
+    other.setAccount('acc-b'); rematch(other); await tick();
+    expect(ids(other.marks.release)).toEqual([]);
   });
 
   it('second review 3: a fetched ticket is used until SPARE_MAX_AGE_MS, not after', async () => {

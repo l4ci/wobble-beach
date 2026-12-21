@@ -29,6 +29,10 @@ export interface TicketClient {
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
   status(id: string): Promise<Reply<MatchTicketStatus>>;
+  /** The start mark of a local ticket (#2706): its match has started, so the server refuses to release it. `204`. */
+  start(id: string): Promise<Reply<null>>;
+  /** Gives back a local ticket the client will not play (#2706): `204`; `409 ticket-started` once it has the start mark. */
+  release(id: string): Promise<Reply<null>>;
   /** Whether the other seat's hello public id is the public id of that seat's account (#2370). */
   publicId(id: string, check: MatchPublicIdCheck): Promise<Reply<MatchPublicIdVerdict>>;
   /** The podium of a won local tournament (#1346 AC-7): `200 booked | already`; `409 unsettled` is a try again later, `422 refused` is final. */
@@ -64,6 +68,8 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),
+    start: id => call(ROUTES.matchStart, { id }, undefined, null),
+    release: id => call(ROUTES.matchRelease, { id }, undefined, null),
     publicId: (id, check) => call(ROUTES.matchPublicId, { id }, check, ROUTES.matchPublicId.res),
     register: reg => call(ROUTES.tournamentRegistration, {}, reg, ROUTES.tournamentRegistration.res),
     bracket: (req, opts) => call(ROUTES.tournamentBracket, {}, req, ROUTES.tournamentBracket.res, false, opts?.signal),

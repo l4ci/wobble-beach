@@ -63,7 +63,7 @@ export interface RegistrationState {
  * rejected or void; an open one is `unsettled` unless another ticket is already refused (that answer is final), a settled one's
  * stored winner must be the claimed `winnerSide`. The tickets must come in the order they were issued, and the profile's path
  * (a loss where it was not the winner) must be a complete winner's path of the bracket's format and size (`winnerPathFits`),
- * the last match won, with at least `PODIUM_MIN_WINS` won matches (fewer is `refused`, nothing booked). The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses).
+ * the last match won, with at least `PODIUM_MIN_WINS` won matches (fewer is `refused`, nothing booked). The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses), except one released before its start (#2706).
  * Shared by both stores so they cannot disagree.
  */
 export function decideRegistration(accountId: string, input: Pick<RegisterInput, 'profileId' | 'bracketId' | 'matches'>, state: RegistrationState): RegisterResult | { kind: 'book' } {
@@ -88,8 +88,9 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
     if (claim.winnerSide === side && t.result.ending === 'giveup') givenUpWins++;
   }
   // A complete path lists every ticket of the profile in this bracket: a lost match taken out, or one never sent, is no gap to skip.
+  // A ticket released before its match started (#2706, `ticketReleaseStep`) was never a match of the path.
   const listed = new Set(matches.map(m => m.ticketId));
-  if (state.bracketTickets.some(t => !listed.has(t.id) && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
+  if (state.bracketTickets.some(t => !listed.has(t.id) && !(t.status === 'void' && t.reason === 'released') && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
   if (open) return { kind: 'unsettled' };
   if (!winnerPathFits(bracket.format, bracket.players, lost)) return { kind: 'refused' };
   // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full (`podiumWinsEnough`, the device's rule too, #2655).

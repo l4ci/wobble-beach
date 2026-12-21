@@ -39,6 +39,10 @@ export const MATCH_ERROR_CODES = {
   checkpointPastEnd: { error: 'checkpoint-past-end', status: 409 },
   checkpointAhead: { error: 'checkpoint-ahead', status: 422 },
   invalidPublicIdCheck: { error: 'invalid-public-id-check', status: 400 },
+  /** A release of a ticket whose match has started (#2706): a started match counts, won or lost. */
+  ticketStarted: { error: 'ticket-started', status: 409 },
+  /** A start mark or release of an online ticket: its join and checkpoints tell the server instead (#2706). */
+  ticketOnline: { error: 'ticket-online', status: 409 },
 } as const;
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
@@ -179,10 +183,11 @@ export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | '
  * open. The others close an online ticket that ended early (#1078 slice 3): `unattested` no state both seats confirmed,
  * `untouched` no point was played there, `undecided` the confirmed score is level (rows before the design of section 9),
  * `simultaneous` both sides ran out of their AFK time at once, `diverged` the seats committed different inputs, `interrupted`
- * no agreement and no seat silent by the cap, `unconfirmed` a finished log the live other seat did not confirm by the cap.
+ * no agreement and no seat silent by the cap, `unconfirmed` a finished log the live other seat did not confirm by the cap,
+ * `released` a local ticket the client gave back before its match started (#2706: it never got the start mark).
  * One reason per ticket, the same for both seats: none of them names a seat (design note 9.4, rule 15).
  */
-export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous' | 'diverged' | 'interrupted' | 'unconfirmed';
+export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecided' | 'simultaneous' | 'diverged' | 'interrupted' | 'unconfirmed' | 'released';
 /**
  * Online checkpoints fall on multiples of this tick count: the state after 30, 60, … frames. One link of the digest chain covers
  * one stride (client `net/match-chain.ts`, server `matchChain`), and the client checks its peer's state checksum at the same ticks.
@@ -336,7 +341,7 @@ export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
  */
 const REJECT_REASONS: Record<MatchRejectReason, true> = { 'no-finish': true, 'trailing-frames': true, checksum: true, disagree: true, 'too-fast': true, contradicts: true };
 const VOID_REASONS: Record<MatchVoidReason, true> = {
-  version: true, unattested: true, untouched: true, undecided: true, simultaneous: true, diverged: true, interrupted: true, unconfirmed: true,
+  version: true, unattested: true, untouched: true, undecided: true, simultaneous: true, diverged: true, interrupted: true, unconfirmed: true, released: true,
 };
 export const isMatchRejectReason = (v: unknown): v is MatchRejectReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(REJECT_REASONS, v);
 export const isMatchVoidReason = (v: unknown): v is MatchVoidReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(VOID_REASONS, v);

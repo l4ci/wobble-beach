@@ -69,6 +69,9 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
   const statusBudget = { family: 'm:st', perMinute: limits.statusPerMinute, perHour: limits.statusPerHour };
   const readBudget = { family: 'm:read', perMinute: limits.statusPerMinute, perHour: limits.statusPerHour };
   const submitBudget = { family: 'm:s', perMinute: limits.submitPerMinute, perHour: limits.submitPerHour };
+  // #2706: an honest client marks or releases each ticket it was issued at most once, so the issue bounds fit; a family of its own
+  // keeps the marks from spending the issue budget.
+  const markBudget = { family: 'm:sr', perMinute: limits.issueJoinPerMinute, perHour: limits.issueJoinPerHour };
   const config = { surface: 'matches' as const };
   const small = { bodyLimit: MATCH_TICKET_BODY_LIMIT, config }, large = { bodyLimit: MATCH_BODY_LIMIT, config };
 
@@ -217,6 +220,32 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
     if (!t) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const body = statusOf(t, at);
     return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps.store.ratings, proof, device, t, body.verdict) } : body);
+  });
+
+  // #2706 (maintainer decision): the start mark of a local ticket, then the release of one that never got it. Both write under the
+  // ticket's row lock; a released ticket closes void (`released`) and is no hidden loss for the podium path or the streak.
+  app.post<{ Params: { id: string } }>(ROUTES.matchStart.path, small, async (req, reply) => {
+    const { proof, device } = await admit(req, reply, markBudget);
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+    const res = await store.markStarted(proof, device, req.params.id, now());
+    switch (res.kind) {
+      case 'ok': return reply.code(204).send();
+      case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+      case 'online': return sendMatchError(reply, MATCH_ERROR_CODES.ticketOnline);
+      case 'closed': return sendMatchError(reply, MATCH_ERROR_CODES.ticketClosed);
+    }
+  });
+  app.post<{ Params: { id: string } }>(ROUTES.matchRelease.path, small, async (req, reply) => {
+    const { proof, device } = await admit(req, reply, markBudget);
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+    const res = await store.release(proof, device, req.params.id, now());
+    switch (res.kind) {
+      case 'released': return reply.code(204).send();
+      case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+      case 'online': return sendMatchError(reply, MATCH_ERROR_CODES.ticketOnline);
+      case 'started': return sendMatchError(reply, MATCH_ERROR_CODES.ticketStarted);
+      case 'closed': return sendMatchError(reply, MATCH_ERROR_CODES.ticketClosed);
+    }
   });
 
   // #2370: a hello public id is only the peer's claim. A seat asks here whether it is the public id of the account in the

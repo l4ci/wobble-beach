@@ -53,6 +53,7 @@ import type { MatchStats } from '../../../src/sim/types';
 import { achTier } from '../../../src/profile/achievements';
 import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
 import { stepMatch } from '../../../src/sim/match';
+import { marks } from './ticket-reply';
 
 /** Fresh host, session and repository for each test, so no test depends on state an earlier one left behind. */
 function hostFixture(signedIn = false) {
@@ -1576,7 +1577,7 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
       : route === 'pending' ? { ok: true, status: 202, body: { status: 'pending' } }
       : { ok: false, status: 503, error: 'busy', reason: null, retryAfterMs: null },
     status: async () => ({ ok: true, status: 200, body: accepted && verdict.ok ? { status: 'settled', verdict: verdict.body } : { status: 'open', verdict: { status: 'pending' } } }),
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), ...marks(), register: vi.fn(),
   };
   const map = new Map<string, string>();
   const { queue } = createServerEconomy({ kv: { get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } },

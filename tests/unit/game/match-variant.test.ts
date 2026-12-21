@@ -14,6 +14,7 @@ import { createLocalTickets } from '../../../src/app/local-tickets';
 import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { seededRng } from '../../../src/sim/rng';
 import { t } from '../../../src/i18n';
+import { marks } from '../app/ticket-reply';
 
 // #1824: a local bot match plays at most one variant (a weekly event or a career opponent), held in one session field.
 function session() {
@@ -29,7 +30,7 @@ const ticket = (app: ReturnType<typeof session>) => {
   const client: TicketClient = {
     usable: () => true,
     issue: async req => { requested = req; return { ok: false, status: 400, error: 'refused', reason: null, retryAfterMs: null }; },
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), ...marks(), register: vi.fn(),
   };
   const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
   createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account', log: { info() {}, warn() {} } })

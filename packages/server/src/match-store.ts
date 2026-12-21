@@ -95,6 +95,11 @@ export interface StoredTicket {
   career: TicketCareer | null;
   /** Online: what closed the ticket (rule, tail, presence, divergence), for slice 4. */
   closing: ClosingRecord | null;
+  /**
+   * A local ticket's start mark (#2706): server time of the first report that its match started; null before it, for an online
+   * ticket and for every ticket of a client from before #2706. A marked ticket can no longer be released (`ticketReleaseStep`).
+   */
+  startedAt: number | null;
 }
 /**
  * A local two-player or tournament ticket may name a second profile of the issuing account on side 1 (#1346): the store keeps it as
@@ -185,6 +190,7 @@ export function issuedRow(accountId: string, t: NewTicket, career: TicketCareer 
     opponentDeclared: guest ? declaredCopy(guest.declared) : localSeat ? declaredCopy(localSeat.declared) : null, joinedAt: guest?.joinedAt ?? null,
     status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null,
     checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null,
+    startedAt: null,
   };
 }
 
@@ -204,6 +210,10 @@ export interface MatchStore {
    * broke while it was issued (#1363). A void ticket counts toward no open-ticket limit. False when no open ticket `id` exists.
    */
   voidOpen(id: string, now: number): Promise<boolean>;
+  /** The start mark of a local ticket the account issued (`startMarkStep`), under the ticket's row lock. */
+  markStarted(proof: AccountProof, device: string, id: string, now: number): Promise<StartResult>;
+  /** Releases a local ticket the account issued and never marked started (`ticketReleaseStep`), under the ticket's row lock. */
+  release(proof: AccountProof, device: string, id: string, now: number): Promise<ReleaseResult>;
   /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
   ownsProfile(proof: AccountProof, device: string, profileId: string): Promise<boolean>;
   /** One atomic step of a submit under the ticket's row lock; see `commitStep`. */
@@ -224,6 +234,37 @@ export interface MatchStore {
   deleteAllForAccount(accountId: string): Promise<void>;
   /** The server's career step of (account, profile) (#1725, `careerStepOf`): its stored save's step and its verified career wins. */
   careerStep(accountId: string, profileId: string): Promise<number>;
+}
+
+export type StartResult = { kind: 'ok' | 'not-found' | 'online' | 'closed' };
+export type ReleaseResult = { kind: 'released' | 'not-found' | 'online' | 'started' | 'closed' };
+
+/**
+ * The start mark (#2706, maintainer decision): the client reports that the match of a local ticket it issued has started. Only
+ * the issuing account marks (seat 1 of a local ticket is the same account); an online ticket has its join and checkpoints
+ * instead. The first mark is kept; a repeat is `ok` and writes nothing. A closed ticket (settled, rejected, void) is `closed`.
+ * Shared by both stores.
+ */
+export function startMarkStep(t: StoredTicket | null, accountId: string, now: number): { result: StartResult; patch: TicketPatch | null } {
+  if (!t || t.accountId !== accountId) return { result: { kind: 'not-found' }, patch: null };
+  if (t.mode === 'online') return { result: { kind: 'online' }, patch: null };
+  if (t.status !== 'open') return { result: { kind: 'closed' }, patch: null };
+  return { result: { kind: 'ok' }, patch: t.startedAt === null ? { seat: 0, startedAt: now } : null };
+}
+
+/**
+ * The release of a local ticket the client will not play (#2706): an open ticket without the start mark closes void
+ * (`released`, no penalty), so neither the podium's complete path (`decideRegistration`) nor the streak gap (`breaksStreak`)
+ * reads it as a hidden loss. A marked ticket is `started` and stays open: a player who lost a started match cannot take it back.
+ * A repeat on a released ticket is `released` again and writes nothing; any other closed ticket is `closed`. Shared by both stores.
+ */
+export function ticketReleaseStep(t: StoredTicket | null, accountId: string, now: number): { result: ReleaseResult; patch: TicketPatch | null } {
+  if (!t || t.accountId !== accountId) return { result: { kind: 'not-found' }, patch: null };
+  if (t.mode === 'online') return { result: { kind: 'online' }, patch: null };
+  if (t.status === 'void' && t.reason === 'released') return { result: { kind: 'released' }, patch: null };
+  if (t.status !== 'open') return { result: { kind: 'closed' }, patch: null };
+  if (t.startedAt !== null) return { result: { kind: 'started' }, patch: null };
+  return { result: { kind: 'released' }, patch: { seat: 0, status: 'void', reason: 'released', closedAt: now, dueAt: null } };
 }
 
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
@@ -291,6 +332,8 @@ export interface TicketPatch {
   diverged?: Diverged | null;
   closing?: ClosingRecord;
   evidenceAt?: number;
+  /** The start mark (`startMarkStep`); set once. */
+  startedAt?: number;
 }
 export type CommitStep = { act: 'reply'; result: CommitResult } | { act: 'write'; patch: TicketPatch; result: CommitResult };
 
@@ -482,6 +525,7 @@ export function applyPatch(t: StoredTicket, p: TicketPatch): void {
   if (p.diverged !== undefined) t.diverged = p.diverged && { ...p.diverged };
   if (p.closing) t.closing = structuredClone(p.closing);
   if (p.evidenceAt !== undefined) t.evidenceAt = p.evidenceAt;
+  if (p.startedAt !== undefined) t.startedAt = p.startedAt;
 }
 
 /**
@@ -724,6 +768,20 @@ export function memoryMatchStore(
       if (!t || t.status !== 'open') return false;
       write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
       return true;
+    },
+    async markStarted(proof, device, id, now) {
+      return guard(proof, device, () => {
+        const t = tickets.get(id), step = startMarkStep(t ?? null, proof.accountId, now);
+        if (t && step.patch) write(t, step.patch, now, DEFAULT_ENDINGS);
+        return step.result;
+      });
+    },
+    async release(proof, device, id, now) {
+      return guard(proof, device, () => {
+        const t = tickets.get(id), step = ticketReleaseStep(t ?? null, proof.accountId, now);
+        if (t && step.patch) write(t, step.patch, now, DEFAULT_ENDINGS);
+        return step.result;
+      });
     },
     async ownsProfile(proof, device, profileId) {
       return guard(proof, device, () => {

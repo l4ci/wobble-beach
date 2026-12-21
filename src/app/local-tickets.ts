@@ -29,7 +29,7 @@ import type { CareerConfirmation, ResultParticipant } from '../storage/account-e
 export const LOCAL_TICKET_DEADLINE_MS = 1_500;
 /**
  * A fetched ticket older than this is not used: the match would start its scene clock this far back (the ticket fixed the frame
- * when it was asked for). The unused ticket expires on the server and counts only against the local cap (`sameCap`).
+ * when it was asked for). The unused ticket is released (#2706, `giveBack`): the server closes it void, so it is no hidden loss.
  */
 /**
  * How long a start waits for the account session the device expects (#2671). Past it the start goes ahead as without an
@@ -184,18 +184,35 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     wasOffline = f.offline; lastFailure = f;
     log.warn(`match ticket: not issued (${what}${f.why}), local matches are not verified for now`);
   };
+  /**
+   * Tells the server about a ticket this module will not play (#2706): the release closes it void, so the server reads it neither
+   * as a left-out bracket match nor as a streak gap. Only the account that fetched it can; a ticket of another account stays
+   * open, as every unused ticket did before #2706. Fire and forget: a failed release leaves the ticket as before.
+   */
+  function giveBack(id: string, account: string | null): void {
+    if (!client || account === null || account !== deps.account()) return;
+    void client.release(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: not released (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: not released (${String(e)})`); });
+  }
+  /** The start mark of the ticket a match now plays on (#2706): from here the server refuses to release it. Fire and forget. */
+  function markStarted(id: string): void {
+    if (!client) return;
+    void client.start(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: start not marked (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: start not marked (${String(e)})`); });
+  }
+  const dropSpare = (): void => { if (spare) giveBack(spare.grant.id, spare.account); spare = null; };
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
     if (!issuer) return;
     const generation = ticketGeneration;
     const account = deps.account(), d0 = deps.declared(0), d1 = req.profiles[1] === null ? null : deps.declared(1);
     const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}) });
-    if (generation !== ticketGeneration) return; // a cancelled start releases its late ticket locally; the protocol has no release route
+    // a cancelled start gives its late ticket back
+    if (generation !== ticketGeneration) { if (got.kind !== 'failed') giveBack(got.ticket.id, account); return; }
     if (got.kind === 'failed') { fail(got.failure); return; }
     wasOffline = false; lastFailure = null;
     const t = got.ticket;
     if (got.kind === 'issued') {
+      dropSpare();   // an earlier spare that no start took
       spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
-    } else log.warn(`match ticket ${t.id}: differs from the match, not used`);
+    } else { log.warn(`match ticket ${t.id}: differs from the match, not used`); giveBack(t.id, account); }
   }
   function fetchNext(req: LocalTicketRequest): void {
     if (fetching || !wanted(req.mode) || (req.mode === 'tournament' && !req.bracketId)) return;
@@ -264,7 +281,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const s = spare; spare = null;
     const fit = !!s && fits(s, req);
     if (req.mode !== 'tournament') fetchNext(next);
-    if (!fit) return null;
+    if (!fit) { if (s) giveBack(s.grant.id, s.account); return null; }
+    markStarted(s.grant.id);
     botTicket = req.mode === 'bot' ? s.grant.id : null;
     taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}) });
     return s.grant;
@@ -336,7 +354,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const generation = ticketGeneration;
     return { until: bounded(req && other ? ownTicket(req, idle, generation) : idle), cancel() {
       if (generation !== ticketGeneration) return;
-      ticketGeneration++; spare = null;
+      ticketGeneration++; dropSpare();
     } };
   }
   /**

@@ -4,7 +4,7 @@ import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS } from '
 import type { Reply, SeatTimers, TicketClient } from '../../../src/app/online/match-ticket';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { failure } from './ticket-reply';
+import { failure, marks } from './ticket-reply';
 import { selectCareer } from '../../../src/game/career';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { createAppState, type Session } from '../../../src/game/state';
@@ -45,7 +45,7 @@ function rig(opts: { usable?: boolean } = {}) {
     usable: () => opts.usable ?? true,
     issue: req => { asked.push(req); return new Promise(res => { answers.push(res); }); },
     bracket: () => new Promise(res => { brackets.push(res); }),
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), register: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), ...marks(), register: vi.fn(),
   };
   const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => 'acc-a', log: { info: () => {}, warn: () => {} }, timers });
   /** Answers the oldest unanswered ticket request with a matching server ticket. */

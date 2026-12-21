@@ -260,5 +260,24 @@ export function achievementClaimContract(name: string, make: () => Promise<Harne
       expect(await s.claim(f.proof, f.device, claim({ id: 'streak', profileId: 'p2', requestId: 'r2' }))).toMatchObject({ kind: 'ok' });
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
     });
+
+    it('keeps the streak over a ticket released unplayed (#2706); a started ticket left open still breaks it', async () => {
+      const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 450_000;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      // p1: win, win, a spare the client dropped and released, win, win: the best streak is 4.
+      await play(f, 'p1', true, base); await play(f, 'p1', true, base + 1);
+      expect(await m.issue(f.proof, f.device, ticketAt('spare', 'p1', base + 2), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.release(f.proof, f.device, 'spare', base + 3)).toEqual({ kind: 'released' });
+      await play(f, 'p1', true, base + 3); await play(f, 'p1', true, base + 4);
+      expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 4, bestStreak: 4, wins: 4 } } });
+      expect(await s.claim(f.proof, f.device, claim({ id: 'streak' }))).toMatchObject({ kind: 'ok' });
+      // p2: win, win, a started match whose losing log never came (its release refused), win: the best streak is 2.
+      await play(f, 'p2', true, base + 5); await play(f, 'p2', true, base + 6);
+      expect(await m.issue(f.proof, f.device, ticketAt('lost', 'p2', base + 7), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.markStarted(f.proof, f.device, 'lost', base + 8)).toEqual({ kind: 'ok' });
+      expect(await m.release(f.proof, f.device, 'lost', base + 9)).toEqual({ kind: 'started' });
+      await play(f, 'p2', true, base + 10);
+      expect(await s.progress(f.proof.accountId, 'p2')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
+    });
   });
 }
