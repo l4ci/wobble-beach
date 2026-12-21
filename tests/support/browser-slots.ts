@@ -1,14 +1,15 @@
 // Machine-wide limit on parallel browser workers across worktrees (#2754).
 // Only erasable TypeScript and node: imports: unit tests and scripts/*.mjs load this file in plain Node.
 //
-// The pool directory holds three kinds of entries, all written under one mkdir mutex:
+// The pool directory holds three kinds of entries, all written under one mutex file:
 // - holders/: runs that hold browser workers (`tokens`), optionally drawn from a reservation;
 // - holders/ with kind "reserve": a train's gate or affected-specs runner keeps `tokens` for its whole life,
 //   also between its suites, so worker runs cannot take them while it starts the next step;
-// - queue/: worker runs waiting, served first come, first served.
+// - queue/: worker runs waiting, served first come, first served; while a train's reservation lives, a run that fits
+//   goes before a larger one that cannot (#2767), so a 3- or 4-worker run waits out the train without holding back others.
 // An entry is live while its pid runs with the start time it recorded, so a dead or reused pid frees it.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
@@ -116,11 +117,28 @@ function unique(): string {
   return `${String(Date.now()).padStart(15, '0')}-${process.pid}-${Math.random().toString(36).slice(2, 8)}.json`;
 }
 
+interface MutexOwner { pid: number; started: string; token: string }
+
+let ownStart: string | undefined;
+
+/** The owner a mutex file names; undefined while its owner is still writing it, or for an old empty mutex directory. */
+function ownerOf(path: string): MutexOwner | undefined {
+  try {
+    const owner = JSON.parse(readFileSync(path, 'utf8')) as MutexOwner;
+    return Number.isSafeInteger(owner.pid) && typeof owner.started === 'string' && typeof owner.token === 'string' ? owner : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The mutex is a file created exclusively, naming its owner; the owner removes it only while it still names it. */
 async function withMutex<T>(dir: string, staleMs: number, body: () => T): Promise<T> {
   const mutex = join(dir, 'mutex');
+  const token = unique();
+  const mine = JSON.stringify({ pid: process.pid, started: ownStart ??= processStart(process.pid), token });
   for (;;) {
     try {
-      mkdirSync(mutex);
+      writeFileSync(mutex, mine, { flag: 'wx' });
       break;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
@@ -131,19 +149,34 @@ async function withMutex<T>(dir: string, staleMs: number, body: () => T): Promis
   try {
     return body();
   } finally {
-    rmSync(mutex, { recursive: true, force: true });
+    if (ownerOf(mutex)?.token === token) rmSync(mutex, { force: true });
   }
 }
 
-/** Moves a stale mutex aside before removing it: of several waiters that saw it stale, only one rename succeeds. */
-function breakStale(mutex: string, staleMs: number): void {
+/** Test seams: run between judging the mutex stale and moving it, and between moving it and putting it back. */
+export interface BreakHooks { beforeMove?: () => void; beforeRestore?: () => void }
+
+/**
+ * Removes a mutex older than `staleMs` whose owner no longer runs (an ownerless one counts by age alone). It moves the
+ * mutex aside first: of several waiters that judged it stale, only one rename succeeds.
+ */
+export function breakStale(mutex: string, staleMs: number, hooks: BreakHooks = {}): void {
   try {
     if (Date.now() - statSync(mutex).mtimeMs <= staleMs) return;
+    const judged = ownerOf(mutex);
+    if (judged && startTimes([judged.pid]).get(judged.pid) === judged.started) return; // slow, not dead
+    hooks.beforeMove?.();
     const aside = `${mutex}.stale-${unique()}`;
     renameSync(mutex, aside);
-    // The rename may have caught a mutex taken anew since the stat: put a fresh one back.
-    if (Date.now() - statSync(aside).mtimeMs <= staleMs) renameSync(aside, mutex);
-    else rmSync(aside, { recursive: true, force: true });
+    hooks.beforeRestore?.();
+    const moved = ownerOf(aside);
+    const same = moved ? moved.token === judged?.token : judged === undefined && Date.now() - statSync(aside).mtimeMs > staleMs;
+    // The rename caught a mutex taken anew since the look: put it back. A hard link never replaces a newer mutex; if one
+    // took the path, the moved owner's release finds another token there and leaves it alone.
+    if (!same) {
+      try { linkSync(aside, mutex); } catch { /* a newer mutex holds the path */ }
+    }
+    rmSync(aside, { recursive: true, force: true });
   } catch { /* another waiter moved it first, or its owner released it */ }
 }
 
@@ -223,10 +256,14 @@ export async function acquireBrowserSlots(tokens: number, options: BrowserSlotOp
       const live = liveEntries(holders);
       const reserved = self.reservation !== undefined && live.some(([n, e]) => n === self.reservation && e.kind === 'reserve');
       const tickets = liveEntries(queue);
+      const fits = (entry: Entry) => workersInUse([...live, [name, entry]]) <= budget;
+      // While a train's reservation lives, a waiting run that cannot fit holds nobody back (maintainer's choice, #2767).
+      const train = live.some(([, e]) => e.kind === 'reserve');
+      const waiting = train ? tickets.filter(([n, e]) => n === name || fits(e)) : tickets;
       // A train's step draws on its reservation and skips the queue; everyone else is served in arrival order.
-      const first = reserved || tickets.length === 0 || tickets[0][0] === name;
+      const first = reserved || waiting.length === 0 || waiting[0][0] === name;
       const mine: Entry = reserved ? self : { ...self, reservation: undefined };
-      if (first && workersInUse([...live, [name, mine]]) <= budget) {
+      if (first && fits(mine)) {
         writeFileSync(holderFile, JSON.stringify(mine));
         if (ticket) rmSync(ticketFile, { force: true });
         return undefined;

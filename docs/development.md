@@ -86,7 +86,7 @@ The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Ra
 
 ## Parallel browser tests
 
-Each Playwright run uses 2 parallel tests unless `PW_WORKERS` (1 to 4) says otherwise. All runs of the checkout, in every worktree, share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`, `0` turns it off; pool in `.rota/tmp/browser-slots` of the main checkout). A run over the limit waits in `globalSetup`, first come, first served, and names the holders on stderr. `pnpm gate`, and `affected-specs --run` inside a merge train (or with `WB_BROWSER_RESERVE=1`), keep 2 workers (`PW_WORKERS`) for their whole run, also between suites, and their suites draw on them. A killed run's slots free themselves: an entry counts only while its pid runs with the start time it recorded.
+Each Playwright run uses 2 parallel tests unless `PW_WORKERS` (1 to 4) says otherwise. All runs of the checkout, in every worktree, share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`, `0` turns it off; pool in `.rota/tmp/browser-slots` of the main checkout). A run over the limit waits in `globalSetup`, first come, first served, and names the holders on stderr. While a train keeps its workers, a waiting run that fits the free workers starts before a larger one that cannot: a run with `PW_WORKERS=3` or `4` waits until the train ends without holding back the 2-worker runs behind it. `pnpm gate`, and `affected-specs --run` inside a merge train (or with `WB_BROWSER_RESERVE=1`), keep 2 workers (`PW_WORKERS`) for their whole run, also between suites, and their suites draw on them. A killed run's slots free themselves: an entry counts only while its pid runs with the start time it recorded.
 
 ## Memory server fixtures
 
