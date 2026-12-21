@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 import { expectBooted } from './wait-for-state';
+import { installMenuPad } from '../support/menu-pad';
 import { NEWS, newestFirst } from '../../src/data/news';
 import { readNewsText } from '../news-posts';
 
@@ -142,11 +143,7 @@ test('news and career screens load on their first open; a post fetches its own t
 });
 
 for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the match-start wait cancels through ${way} and ignores the late game view @desktop`, async ({ page }) => {
-  await page.addInitScript(() => {
-    const pad = { index: 0, id: 'Wait test pad', mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    Object.assign(window, { waitPad: pad });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-  });
+  const pad = await installMenuPad(page);
   await boot(page);
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -159,14 +156,7 @@ for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the mat
   await expect(cancel).toBeFocused();
   if (way === 'Cancel') await cancel.click();
   else if (way === 'Escape') await page.keyboard.press('Escape');
-  else {
-    await page.evaluate(async button => {
-      const pad = (window as unknown as { waitPad: { buttons: { pressed: boolean; value: number }[] } }).waitPad;
-      pad.buttons[button] = { pressed: true, value: 1 };
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      pad.buttons[button] = { pressed: false, value: 0 };
-    }, way === 'pad B' ? 1 : 0);
-  }
+  else await pad.tap(way === 'pad B' ? 1 : 0);
   await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-play')).toBeFocused();
