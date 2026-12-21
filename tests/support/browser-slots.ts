@@ -81,20 +81,25 @@ export function processStart(pid: number): string {
   return started;
 }
 
-/** Whether a `rota worker train` or `rota worker gate` process is an ancestor: then this runner serves a train. */
-export function servesTrain(pid: number = process.pid): boolean {
-  let table: string;
-  try {
-    table = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return false;
+/**
+ * Whether a `rota worker train` or `rota worker gate` process is an ancestor: then this runner serves a train.
+ * `table` is `ps -axo pid=,ppid=,command=` output (read when absent); the walk stops before `stopAt`, so a test can
+ * keep its own ancestors (a real train that runs the test) out of the answer.
+ */
+export function servesTrain(pid: number = process.pid, { table, stopAt }: { table?: string; stopAt?: number } = {}): boolean {
+  if (table === undefined) {
+    try {
+      table = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return false;
+    }
   }
   const parent = new Map<number, { ppid: number; command: string }>();
   for (const line of table.split('\n')) {
     const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
     if (match) parent.set(Number(match[1]), { ppid: Number(match[2]), command: match[3] });
   }
-  for (let current = parent.get(pid)?.ppid, depth = 0; current !== undefined && current > 1 && depth < 64; depth++) {
+  for (let current = parent.get(pid)?.ppid, depth = 0; current !== undefined && current > 1 && current !== stopAt && depth < 64; depth++) {
     const row = parent.get(current);
     if (!row) return false;
     if (/(^|\/)rota worker (train|gate)\b/.test(row.command)) return true;

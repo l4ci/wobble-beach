@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { acquireBrowserSlots, browserSlotBudget, browserSlotDir, processStart, reserveBrowserSlots, workersInUse } from '../../support/browser-slots';
+import { acquireBrowserSlots, browserSlotBudget, browserSlotDir, processStart, reserveBrowserSlots, servesTrain, workersInUse } from '../../support/browser-slots';
 import browserSlotsSetup from '../../support/browser-slots-setup';
 
 const moduleUrl = pathToFileURL(resolve(__dirname, '../../support/browser-slots.ts')).href;
@@ -254,17 +254,37 @@ describe('train reservation', () => {
 });
 
 describe('train detection', () => {
+  const table = (rows: [number, number, string][]): string => rows.map(([pid, ppid, command]) => `${pid} ${ppid} ${command}`).join('\n');
+
+  it('sees a rota worker train or gate among the ancestors, and nothing else', () => {
+    const under = (command: string): boolean =>
+      servesTrain(40, { table: table([[1, 0, '/sbin/launchd'], [10, 1, command], [20, 10, 'sh -c pnpm gate'], [30, 20, 'node scripts/gate.mjs'], [40, 30, 'node playwright']]) });
+    expect(under('rota worker train 2751 2756 --base main')).toBe(true);
+    expect(under('/opt/homebrew/bin/rota worker gate 2760')).toBe(true);
+    expect(under('rota worker done w2')).toBe(false);
+    expect(under('rota worker trainer')).toBe(false);
+    expect(under('vim rota worker train')).toBe(false);
+  });
+
+  it('looks only at ancestors, stops before stopAt, and survives a missing row', () => {
+    const rows = table([[1, 0, '/sbin/launchd'], [5, 1, 'rota worker train 1'], [10, 5, 'zsh'], [20, 10, 'node'], [21, 10, 'rota worker gate 9']]);
+    expect(servesTrain(20, { table: rows })).toBe(true);
+    expect(servesTrain(20, { table: rows, stopAt: 10 })).toBe(false);
+    expect(servesTrain(5, { table: rows })).toBe(false);
+    expect(servesTrain(20, { table: table([[20, 99, 'node']]) })).toBe(false);
+  });
+
   async function servesTrainUnder(parentName: string): Promise<string> {
-    const probe = `import(${JSON.stringify(moduleUrl)}).then(m => process.stdout.write(String(m.servesTrain())))`;
+    // The walk stops at this test process, so a real train that runs this test does not count.
+    const probe = `import(${JSON.stringify(moduleUrl)}).then(m => process.stdout.write(String(m.servesTrain(process.pid, { stopAt: ${process.pid} }))))`;
     // bash's exec -a renames the process, as ps shows it; node runs as its child.
     const child = spawn('bash', ['-c', `exec -a "${parentName}" bash -c '"$0" --input-type=module -e "$1"; true' "$0" "$1"`, process.execPath, probe], { stdio: ['ignore', 'pipe', 'pipe'] });
     children.push(child);
     return (await exited(child)).stdout;
   }
 
-  it('sees a rota worker train or gate among the ancestors, and nothing else', async () => {
+  it('reads the real process table', async () => {
     expect(await servesTrainUnder('rota worker train 2751 2756 --base main')).toBe('true');
-    expect(await servesTrainUnder('rota worker gate 2760')).toBe('true');
     expect(await servesTrainUnder('rota worker done w2')).toBe('false');
   }, 20_000);
 });
