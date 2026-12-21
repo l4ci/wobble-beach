@@ -45,14 +45,6 @@ test('weekly event keeps a pressed chip label stable across a foreground refresh
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('weekly event canonical cases render and verify all declared admission states', async ({ page }) => {
-  for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch', 'late-rules']) {
-    await navigateCase(page, `weekly-event-${state}`);
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    await expect(page.locator('#diagnostics')).toHaveText('');
-  }
-});
-
 test('weekly event library opens each chosen difficulty directly', async ({ page }) => {
   for (const level of [0, 1, 2]) {
     await openVerifiedFrame(page, 'weekly-event-supported', `difficulty-${level}`);

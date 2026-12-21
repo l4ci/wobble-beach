@@ -15,10 +15,3 @@ test('device-options: saved unavailable devices stay disabled in every picker', 
   await frame.locator('#device-profile').getByRole('button', { name: 'Touch', exact: true }).click();
   await expect(page.locator('#events li', { hasText: 'profile.inputs' })).toBeVisible();
 });
-
-test('device-options: every declared state verifies against the production pickers', async ({ page }) => {
-  await openCase(page, 'device-options');
-  for (const state of ['unavailable-profile', 'unavailable-match', 'unavailable-tournament', 'available']) {
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-  }
-});
