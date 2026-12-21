@@ -3,7 +3,7 @@ import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
-import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
+import { DEFAULT_ENDINGS, encodeTrail, tickHz, type SeatEnd } from '../src/match-endings';
 import type { MatchDeclared } from '@wobble/shared';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import type { AccountProof } from '../src/account-save-store';
@@ -244,6 +244,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       for (const id of ['lg1', 'lg2']) await m.issue(f.proof, f.device, ticket(id), limits);
       await m.issue(f.proof, f.device, ticket('lg3', '2p'), limits);
+      for (const id of ['lg1', 'lg2', 'lg3']) await m.markStarted(f.proof, f.device, id, 100);
       const late = { now: 5000, giveUp: true };
       const given: Outcome = { ok: true, end: null, result: { ...verified('lg1'), winner: 1, ending: 'giveup', giver: 0 } };
       expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'digest' });
@@ -296,6 +297,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');
       await m.issue(f.proof, f.device, ticket('d1'), limits);
+      await m.markStarted(f.proof, f.device, 'd1', 100);
       await m.issue(f.proof, f.device, ticket('d2', 'online'), limits);
       const pre = (over: Partial<CommitInput> = {}): CommitInput => ({ ...input(0, null), digest: null, ...over });
       expect(await m.commit(f.proof, f.device, 'missing', pre())).toEqual({ kind: 'not-found' });
@@ -307,6 +309,27 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.commit(f.proof, f.device, 'd1', input(1, ok('d1')));
       expect(await m.commit(f.proof, f.device, 'd1', pre())).toEqual({ kind: 'digest' });
       expect(await m.read(f.proof, f.device, 'd1')).toMatchObject({ status: 'settled' });
+    });
+
+    it('2706 counts a local log only from its start mark: none or one too close refuses it as too fast, one a match time before takes it', async () => {
+      const f = await make(), m = f.store.matches;
+      const long = (id: string): NewTicket => ({ ...ticket(id), expiresAt: 10_000_000 });
+      for (const id of ['sm1', 'sm2', 'sm3']) await m.issue(f.proof, f.device, long(id), limits);
+      for (const id of ['sm2', 'sm3']) expect(await m.markStarted(f.proof, f.device, id, 1_000)).toEqual({ kind: 'ok' });
+      // a log of one minute of ticks at the ticket's rate; the tolerance is 5 % and 300 ticks
+      const length = 60 * tickHz(ticket('x').rules);
+      const at = (ms: number): CommitInput => ({ ...input(0, null), digest: null, length, now: ms, arrivedAt: ms });
+      const tooFast = { kind: 'verdict', verdict: { status: 'rejected', reason: 'too-fast' } };
+      // no mark: never counted, however long the ticket was open
+      expect(await m.commit(f.proof, f.device, 'sm1', at(1_000_000))).toEqual(tooFast);
+      expect(await m.read(f.proof, f.device, 'sm1')).toMatchObject({ status: 'rejected', reason: 'too-fast', detail: { length, allowed: 0 } });
+      // marked half a match before the log: too close
+      expect(await m.commit(f.proof, f.device, 'sm2', at(1_000 + 30_000))).toEqual(tooFast);
+      // marked a full match before the log: the log goes on to its digest and verification
+      expect(await m.commit(f.proof, f.device, 'sm3', at(1_000 + 60_000))).toEqual({ kind: 'digest' });
+      // a late mark changes nothing on a closed ticket, and a marked one cannot be released
+      expect(await m.markStarted(f.proof, f.device, 'sm1', 2_000_000)).toEqual({ kind: 'closed' });
+      expect(await m.release(f.proof, f.device, 'sm3', 70_000)).toEqual({ kind: 'started' });
     });
 
     it('1330 issueRanked stores both seats in one step, and a refused seat leaves no ticket on either account', async () => {

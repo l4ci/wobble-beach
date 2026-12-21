@@ -70,7 +70,9 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
     const fx = fixtureOf(name);
     const res = await app.inject({ method: 'POST', url: ROUTES.matchTicket.path, headers: { ...a.headers, 'content-type': 'application/json' }, payload: { ...request(fx), profileId, declared: DECLARED } });
     const ticket = res.json() as MatchTicket;
-    now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
+    // a local log counts from its start mark (#2706), bounded by the wall time since it (#1497)
+    await app.inject({ method: 'POST', url: routePath(ROUTES.matchStart.path, { id: ticket.id }), headers: { ...a.headers, 'content-type': 'application/json' }, payload: {} });
+    now += matchMs(fx);
     return { ticket, submission: submissionOf(fx), fx, version: CANONICAL_VERSION };
   }
   const ledgerRows = async (a: Held) => (await store.ledger.entries(a.id));

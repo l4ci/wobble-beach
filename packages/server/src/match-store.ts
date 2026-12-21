@@ -243,7 +243,8 @@ export type ReleaseResult = { kind: 'released' | 'not-found' | 'online' | 'start
  * The start mark (#2706, maintainer decision): the client reports that the match of a local ticket it issued has started. Only
  * the issuing account marks (seat 1 of a local ticket is the same account); an online ticket has its join and checkpoints
  * instead. The first mark is kept; a repeat is `ok` and writes nothing. A closed ticket (settled, rejected, void) is `closed`.
- * Shared by both stores.
+ * The mark binds the result (maintainer decision of 2026-12-21): a local log counts only from it (`matchStartOf`, `allowedTicks`),
+ * so a log of an unmarked ticket, or one marked less than its play time before it arrived, is `too-fast`. Shared by both stores.
  */
 export function startMarkStep(t: StoredTicket | null, accountId: string, now: number): { result: StartResult; patch: TicketPatch | null } {
   if (!t || t.accountId !== accountId) return { result: { kind: 'not-found' }, patch: null };

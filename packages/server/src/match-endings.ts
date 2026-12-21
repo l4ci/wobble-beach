@@ -93,9 +93,20 @@ export const DEFAULT_ENDINGS: EndingLimits = {
 
 /** Ticks per second of the ticket's match: 60 × the rules' speed (turbo 1.25, custom 0.75 to 1.5). */
 export const tickHz = (rules: StoredTicket['rules']): number => 60 * speedFactor(rules);
-/** The most ticks a real client can have played on this ticket by `now`, counted from the join (the match starts after it). */
-export const allowedTicks = (t: Pick<StoredTicket, 'issuedAt' | 'joinedAt' | 'rules'>, now: number, lim: EndingLimits): number =>
-  Math.floor(Math.max(0, now - (t.joinedAt ?? t.issuedAt)) * tickHz(t.rules) / 1000 * lim.rateSlack) + lim.allowanceTicks;
+/**
+ * When the server saw the ticket's match start: an online ticket at its join (else its issue), a local one at its start mark
+ * (#2706, `startMarkStep`). Null: a local ticket never marked, whose match the server never saw start.
+ */
+export const matchStartOf = (t: Pick<StoredTicket, 'mode' | 'issuedAt' | 'joinedAt' | 'startedAt'>): number | null =>
+  t.mode === 'online' ? t.joinedAt ?? t.issuedAt : t.startedAt;
+/**
+ * The most ticks a real client can have played on this ticket by `now`, counted from the match start (`matchStartOf`). None
+ * without a start: a local log of an unmarked ticket is always too fast, so skipping the mark forfeits the result (#2706).
+ */
+export const allowedTicks = (t: Pick<StoredTicket, 'mode' | 'issuedAt' | 'joinedAt' | 'startedAt' | 'rules'>, now: number, lim: EndingLimits): number => {
+  const from = matchStartOf(t);
+  return from === null ? 0 : Math.floor(Math.max(0, now - from) * tickHz(t.rules) / 1000 * lim.rateSlack) + lim.allowanceTicks;
+};
 
 export const encodeTrail = (sums: readonly number[]): string => {
   const b = Buffer.alloc(sums.length * 4);

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
-import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, request, resultUrl, startUrl, submissionOf, type Account } from './match-http';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 
 // Review follow-ups of #1495 (#1497): a server-issued bracket binds the tournament tickets and pays its podium once, for the
@@ -44,6 +44,7 @@ describe('#1497 review follow-ups', () => {
     const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    await r.post(r.a, startUrl(id), {});   // a local log counts from its start mark (#2706)
     r.advance(MATCH_MS);
     expect((await r.post(r.a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
     const res = await r.post(r.a, PODIUM, { profileId: 'p1', bracketId: bracket, matches: [{ ticketId: id, winnerSide: 0 }] });
@@ -67,6 +68,7 @@ describe('#1497 review follow-ups', () => {
     const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
+    await r.post(r.a, startUrl(id), {});
     r.advance(1_000);
     const early = await r.post(r.a, resultUrl(id), submissionOf(fx));
     expect([early.statusCode, early.json()]).toEqual([422, { status: 'rejected', reason: 'too-fast' }]);
@@ -76,6 +78,7 @@ describe('#1497 review follow-ups', () => {
     const r = await setup();
     const bracket = ((await r.post(r.a, BRACKETS, { format: 'single', players: 4 })).json() as { bracketId: string }).bracketId;
     const issued = await r.post(r.a, TICKETS, { ...request(fx), profiles: ['p1', null], bracketId: bracket });
+    await r.post(r.a, startUrl((issued.json() as { id: string }).id), {});
     r.advance(MATCH_MS);
     const res = await r.post(r.a, resultUrl((issued.json() as { id: string }).id), submissionOf(fx));
     expect([res.statusCode, res.json()]).toMatchObject([200, { status: 'accepted' }]);

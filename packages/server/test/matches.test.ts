@@ -11,7 +11,8 @@ import { matchDigest } from '../src/match-digest';
 import { issuedRow, type CommitResult } from '../src/match-store';
 import type { RatingChange } from '../src/rating';
 import { createVerifier, DEFAULT_MATCH_LIMITS, VerifierTimeoutError } from '../src/match-verifier';
-import { TICKETS, authDeps, checksumOf, matchMs, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
+import { TICKETS, authDeps, checksumOf, matchMs, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, startUrl, releaseUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 
 // Match tickets and the bounded verifier (#1078, slice 2). Dark: the routes exist only with `matches.enabled`.
 const closers: (() => Promise<void>)[] = [];
@@ -71,12 +72,19 @@ async function bracketOf(r: Rig, a: Account): Promise<string> {
   return (res.json() as { bracketId: string }).bracketId;
 }
 
-/** Issues a ticket for a recorded fixture; a local one then lets the match's wall time pass (`matchMs`), so its recorded log is not too fast. */
-async function issue(r: Rig, a: Account, fx: ConformanceFixture) {
+/**
+ * Issues a ticket for a recorded fixture; a local one then gets its start mark (#2706, unless `mark` is false) and lets the
+ * match's wall time pass (`matchMs`), so its recorded log is not too fast.
+ */
+async function issue(r: Rig, a: Account, fx: ConformanceFixture, mark = true) {
   r.setSeed(fx.seed);
   const res = await r.post(a, TICKETS, fx.rules.mode === 'tournament' ? { ...request(fx), bracketId: await bracketOf(r, a) } : request(fx));
   expect(res.statusCode).toBe(201);
-  if (fx.rules.mode !== 'online') r.advance(matchMs(fx));
+  if (fx.rules.mode !== 'online') {
+    if (!mark) { r.advance(matchMs(fx)); return res.json() as { id: string; side: 0 | 1; seed: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number }; }
+    expect((await r.post(a, startUrl((res.json() as { id: string }).id), {})).statusCode).toBe(204);
+    r.advance(matchMs(fx));
+  }
   return res.json() as { id: string; side: 0 | 1; seed: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number };
 }
 
@@ -855,13 +863,12 @@ describe('match results: ticket access', () => {
 });
 
 describe('match tickets: start mark and release (#2706)', () => {
-  const startUrl = (id: string) => routePath(ROUTES.matchStart.path, { id }), releaseUrl = (id: string) => routePath(ROUTES.matchRelease.path, { id });
   const statusUrl = (id: string) => routePath(ROUTES.matchStatus.path, { id });
 
   it('releases an unmarked local ticket: 204, it reads void released, and a log for it answers 409 ticket-void without expansion', async () => {
     const r = await setup();
     const a = await r.account('release');
-    const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx);
+    const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx, false);
     for (let i = 0; i < 2; i++) expect((await r.post(a, releaseUrl(t.id), {})).statusCode).toBe(204);
     expect((await r.app.inject({ method: 'GET', url: statusUrl(t.id), headers: a.headers })).json()).toEqual({ status: 'void', reason: 'released' });
     const res = await r.post(a, resultUrl(t.id), submissionOf(fx));
@@ -874,7 +881,7 @@ describe('match tickets: start mark and release (#2706)', () => {
     const r = await setup();
     const a = await r.account('started');
     const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx);
-    for (let i = 0; i < 2; i++) expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);   // a repeat keeps the first mark
     const refused = await r.post(a, releaseUrl(t.id), {});
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'ticket-started' }]);
     expect((await r.post(a, resultUrl(t.id), submissionOf(fx))).statusCode).toBe(200);
@@ -889,6 +896,51 @@ describe('match tickets: start mark and release (#2706)', () => {
     for (const url of [startUrl('z'.repeat(22)), releaseUrl('bad id')]) expect((await r.post(a, url, {})).statusCode).toBe(404);
     for (const url of [startUrl(online.id), releaseUrl(online.id)]) expect((await r.post(a, url, {})).json()).toEqual({ error: 'ticket-online' });
     expect((await r.app.inject({ method: 'GET', url: statusUrl(t.id), headers: a.headers })).json()).toMatchObject({ status: 'open' });
+  });
+
+  it('rejects a log of an unmarked ticket as too fast before any expansion, however long the ticket was open', async () => {
+    const r = await setup();
+    const a = await r.account('unmarked');
+    const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx, false);
+    r.advance(MATCH_TICKET_TTL_MS / 2);
+    const res = await r.post(a, resultUrl(t.id), submissionOf(fx));
+    expect([res.statusCode, res.json()]).toEqual([422, { status: 'rejected', reason: 'too-fast' }]);
+    expect(r.resimCalls()).toBe(0);
+    expect((await r.post(a, releaseUrl(t.id), {})).json()).toEqual({ error: 'ticket-closed' });
+  });
+
+  it('rejects a log whose start mark came less than its play time before it, and takes it once that time has passed', async () => {
+    const r = await setup();
+    const a = await r.account('late-mark');
+    const fx = fixtureOf('bot-hard-win'), late = await issue(r, a, fx, false), onTime = await issue(r, a, fx, false);
+    // Marked after the match: the log's ticks need more wall time than passed since the mark.
+    for (const t of [late, onTime]) expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+    const tolerance = DEFAULT_ENDINGS.allowanceTicks * 1000 / 60;
+    r.advance(matchMs(fx) / DEFAULT_ENDINGS.rateSlack - tolerance - 1_000);
+    expect((await r.post(a, resultUrl(late.id), submissionOf(fx))).json()).toEqual({ status: 'rejected', reason: 'too-fast' });
+    r.advance(tolerance + 2_000);
+    expect((await r.post(a, resultUrl(onTime.id), submissionOf(fx))).json()).toMatchObject({ status: 'accepted' });
+  });
+
+  it('admits 10 marks and releases a minute in their own family (m:sr), and a ticket issue still goes through', async () => {
+    const r = await setup();
+    const a = await r.account('mark-budget');
+    const t = await issue(r, a, fixtureOf('bot-hard-win'));
+    for (let i = 0; i < 10; i++) expect((await r.post(a, i % 2 ? releaseUrl(t.id) : startUrl(t.id), {})).statusCode, `call ${i}`).not.toBe(429);
+    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(429);
+    expect((await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')))).statusCode).toBe(201);
+    r.advance(60_000);
+    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+  });
+
+  it('frees the open-ticket slot of a released ticket', async () => {
+    const r = await setup({ limits: { maxOpenTickets: 1 } });
+    const a = await r.account('release-cap');
+    const body = request(fixtureOf('bot-hard-win'));
+    const first = await r.post(a, TICKETS, body);
+    expect((await r.post(a, TICKETS, body)).statusCode).toBe(429);
+    expect((await r.post(a, releaseUrl((first.json() as { id: string }).id), {})).statusCode).toBe(204);
+    expect((await r.post(a, TICKETS, body)).statusCode).toBe(201);
   });
 });
 

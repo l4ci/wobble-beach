@@ -6,7 +6,7 @@ import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
+import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, MARK_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
 import { matchAwards } from '../../../src/app/settlement';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { readResultQueue } from '../../../src/storage/account-economy';
@@ -56,8 +56,8 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon });
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn(), refused = vi.fn();
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon, refused });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
@@ -75,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -290,6 +290,37 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(r.s.ticketLog?.id).toBe('k3');
     expect(ids(r.marks.start)).toEqual(['k1', 'k3']);
     expect(ids(r.marks.release)).toEqual(['k2']);
+  });
+
+  it('#2706: a start mark without an answer goes again after MARK_RETRY_MS; a final refusal does not', async () => {
+    const r = numbered(); r.setProfile('p0');
+    r.marks.start.mockResolvedValue(failure(0, 'network'));
+    r.facade.startMatch(); await tick(); await tick();         // a seated bot start waits for k1 and plays it
+    expect(ids(r.marks.start)).toEqual(['k1']);
+    for (let i = 0; i < MARK_RETRY_MS.length + 1; i++) { r.timers.fire(); await tick(); }
+    expect(ids(r.marks.start), 'the first try and one per wait, then no more').toEqual(['k1', 'k1', 'k1']);
+    expect(r.logs.filter(l => l.includes('k1: start not marked'))).toHaveLength(1);
+    const closed = numbered(); closed.setProfile('p0');
+    closed.marks.start.mockResolvedValue(failure(409, 'ticket-closed'));
+    closed.facade.startMatch(); await tick(); await tick();
+    closed.timers.fire(); await tick();
+    expect(ids(closed.marks.start)).toEqual(['k1']);
+  });
+
+  it('#2706: a refused log of a ticket whose mark never landed is shown to its account; one with a mark, or of another account, is not', async () => {
+    const rejected = async () => ({ ok: true, status: 200, body: { status: 'rejected', reason: 'too-fast' } }) as never;
+    const play = async (mark: 'ok' | 'lost', account = 'acc-a') => {
+      const r = numbered({ submit: rejected }); r.setProfile('p0');
+      if (mark === 'lost') r.marks.start.mockResolvedValue(failure(0, 'network'));
+      r.facade.startMatch(); await tick(); await tick();
+      for (let i = 0; i < MARK_RETRY_MS.length; i++) { r.timers.fire(); await tick(); }
+      r.setAccount(account);
+      r.tickets.ended({ id: 'k1', frames: idleFrames, checksum: 7 }); await tick();
+      return r.refused.mock.calls;
+    };
+    expect(await play('lost')).toEqual([['k1', 'p0']]);
+    expect(await play('ok')).toEqual([]);
+    expect(await play('lost', 'acc-b')).toEqual([]);
   });
 
   it('#2706: a spare too old or of a bracket view left waiting is released; one of another account is not', async () => {

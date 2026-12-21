@@ -7,7 +7,7 @@ import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { questCreditOf, questDocsOf } from '../src/quest-ledger';
 import type { StoredTicket } from '../src/match-store';
-import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, startUrl, submissionOf } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { questLedgerContract } from './quest-ledger-contract';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
@@ -29,6 +29,7 @@ describe('server quests: the verified result of a played log', () => {
     const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const issued = await post(TICKETS, request(fx));
     const id = (issued.json() as { id: string }).id;
+    await post(startUrl(id), {});   // a local log counts from its start mark (#2706)
     now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     const verdict = (await post(resultUrl(id), submissionOf(fx))).json() as { status: string; result: VerifiedResult };
     const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });

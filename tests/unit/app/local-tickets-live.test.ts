@@ -46,9 +46,10 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
   });
   let issued = 0;
   const settled: string[] = [];
-  const client = r.client(a);
+  const client = r.client(a), marking: Promise<unknown>[] = [];
   const tickets = createLocalTickets({
-    client: { ...client, issue: async (...args) => { const reply = await client.issue(...args); issued++; return reply; } }, now: r.now, declared: () => DECLARED, account: () => a.id, log: { info: l => logs.push(l), warn: l => logs.push(l) },
+    // A start mark lands before the match is played (#2706): the test clock moves only at game over.
+    client: { ...client, issue: async (...args) => { const reply = await client.issue(...args); issued++; return reply; }, start: id => { const p = client.start(id); marking.push(p); return p; } }, now: r.now, declared: () => DECLARED, account: () => a.id, log: { info: l => logs.push(l), warn: l => logs.push(l) },
     settled: id => { settled.push(id); economy.settled(id); },
   });
   const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
@@ -75,6 +76,7 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
     const before = over, from = ended.length, identity = s.matchIdentity, issuedBefore = issued, settledBefore = settled.length;
     begin();
     await expect.poll(() => s.matchIdentity, { timeout: 2_000 }).toBe(identity + 1);
+    await Promise.all(marking);
     for (let ticks = 0; over === before && ticks < MATCH_LOG_TICKS; ticks++) {
       tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks });
     }

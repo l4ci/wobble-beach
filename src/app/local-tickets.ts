@@ -3,7 +3,7 @@ import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
 import { createTicketIssuer, LOCAL_BACKOFF, ticketFailureKind, type TicketFailure } from './ticket-issuer';
-import { matchSubmission, registrationOutcome, uploadOutcome, verifiedCareerWin } from './match-upload';
+import { matchSubmission, registrationOutcome, transientStatus, uploadOutcome, verifiedCareerWin } from './match-upload';
 import type { Session } from '../game/state';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
@@ -31,12 +31,12 @@ export const LOCAL_TICKET_DEADLINE_MS = 1_500;
  * A fetched ticket older than this is not used: the match would start its scene clock this far back (the ticket fixed the frame
  * when it was asked for). The unused ticket is released (#2706, `giveBack`): the server closes it void, so it is no hidden loss.
  */
+export const SPARE_MAX_AGE_MS = 5 * 60_000;
 /**
  * How long a start waits for the account session the device expects (#2671). Past it the start goes ahead as without an
  * account; the ticket wait that may follow has its own bound (`LOCAL_TICKET_DEADLINE_MS`).
  */
 export const SESSION_WAIT_MS = 1_500;
-export const SPARE_MAX_AGE_MS = 5 * 60_000;
 
 /** The profile on each side (null: a guest or a bot). Bot: `[profile, null]`; 2p and tournament need at least one profile, never the same on both. */
 export type SideProfiles = [string | null, string | null];
@@ -89,6 +89,12 @@ function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnap
 
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */
 export const REGISTER_RETRY_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60_000];
+/**
+ * Waits before the retries of a start mark that got no answer or a busy server (#2706). The server counts a local log only
+ * from its mark, with a tolerance of 300 ticks (5 s at the normal rate) and 5 %: a mark that lands within these waits still lets
+ * the whole match count.
+ */
+export const MARK_RETRY_MS: readonly number[] = [1_000, 3_000];
 
 export interface LocalTickets {
   /**
@@ -137,7 +143,10 @@ export interface LocalTicketsDeps {
   };
   /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
   settled?(profileId: string): void;
-  /** The server refused the give-up of a bot match for good (#2683): nothing is booked, though the result already shows its reward. */
+  /**
+   * The server refused a log for good though the result already shows its reward: the give-up of a bot match (#2683), or any
+   * log whose start mark never landed (#2706). Nothing is booked. `profileId`: the first profile side.
+   */
   refused?(ticketId: string, profileId: string): void;
   /** A completed career win, fenced to the account that took its ticket. */
   careerWon?(profileId: string, opponentId: string): void;
@@ -193,10 +202,24 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (!client || account === null || account !== deps.account()) return;
     void client.release(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: not released (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: not released (${String(e)})`); });
   }
-  /** The start mark of the ticket a match now plays on (#2706): from here the server refuses to release it. Fire and forget. */
+  /** Tickets whose start mark has no confirmation yet: the server refuses their logs as too fast (#2706). */
+  const unmarked = new Set<string>();
+  /**
+   * The start mark of the ticket a match now plays on (#2706): the server counts its log only from here, and refuses to
+   * release it. The match does not wait for it; a mark without an answer, or one a busy server refused, is sent again after
+   * `MARK_RETRY_MS`. A mark that never lands leaves the ticket in `unmarked`, so its refused log is shown (`upload`).
+   */
   function markStarted(id: string): void {
     if (!client) return;
-    void client.start(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: start not marked (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: start not marked (${String(e)})`); });
+    unmarked.add(id);
+    const attempt = (n: number): void => {
+      const failed = (why: string, status: number): void => {
+        if (transientStatus(status) && n < MARK_RETRY_MS.length) timers.set(() => { attempt(n + 1); }, MARK_RETRY_MS[n]);
+        else log.warn(`match ticket ${id}: start not marked (${why})`);
+      };
+      void client.start(id).then(r => { if (r.ok) unmarked.delete(id); else failed(r.error ?? String(r.status), r.status); }, (e: unknown) => { failed(String(e), 0); });
+    };
+    attempt(0);
   }
   const dropSpare = (): void => { if (spare) giveBack(spare.grant.id, spare.account); spare = null; };
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
@@ -244,7 +267,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined, awards: MatchAwards | undefined, botGiveUp: boolean): Promise<void> {
     if (!client || end.frames.length === 0) return;
-    const submission = matchSubmission(end);
+    const submission = matchSubmission(end), markLost = unmarked.delete(end.id);
     const reply = await client.submit(end.id, submission);
     // Only the account that took the ticket hears of it, like `settled`.
     const profileId = t?.profiles[0] ?? null;
@@ -265,7 +288,12 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
         for (const p of t.profiles) if (p !== null) deps.settled?.(p);
       }
     } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, awards, botGiveUp, 'pending');
-    else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
+    else if (v.status === 'rejected') {
+      log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
+      // The start mark never landed (#2706): the server could not count this match, so the player hears of it, like a refused give-up.
+      const refusedFor = t?.profiles.find(p => p !== null) ?? null;
+      if (markLost && !botGiveUp && refusedFor !== null && t?.account != null && t.account === deps.account()) deps.refused?.(end.id, refusedFor);
+    }
   }
   async function sendRegistration(c: TicketClient, reg: TournamentRegistration): Promise<void> {
     while (uploads.size > 0) await Promise.all([...uploads]);   // a ticket still uploading is unsettled for the server

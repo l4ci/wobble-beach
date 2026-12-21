@@ -10,7 +10,7 @@ import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
 import { declared, limits, matchStoreContract, ticket } from './match-store-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
-import { TICKETS, authDeps, fixtureOf, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
+import { TICKETS, authDeps, fixtureOf, joinUrl, login, matchMs, request, resultUrl, startUrl, submissionOf, type Account, joinBody } from './match-http';
 
 let pool: pg.Pool;
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
@@ -62,7 +62,10 @@ async function rig() {
     seed = fx.seed;
     const res = await post(a, TICKETS, request(fx));
     expect(res.statusCode).toBe(201);
-    if (fx.rules.mode !== 'online') skew += matchMs(fx);
+    if (fx.rules.mode !== 'online') {
+      expect((await post(a, startUrl(res.json().id as string), {})).statusCode).toBe(204);   // a local log counts from its start mark (#2706)
+      skew += matchMs(fx);
+    }
     return res.json().id as string;
   };
   return { app, account, post, issue, submission: submissionOf, result: resultUrl, join: joinUrl };

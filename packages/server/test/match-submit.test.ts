@@ -17,11 +17,11 @@ const submission = submissionOf(fx);
 const sim = startResimulation({ seed: fx.seed, initialFrame: fx.initialFrame ?? 0, rules: fx.rules }, decodeFrames(fx.frames).values());
 const finished = sim.advance(1_000_000)!;
 const proof = { accountId: 'owner', sessionHash: 'session', now: () => 1_000_000 };
-const row = (mode: StoredTicket['mode'] = 'bot'): StoredTicket => issuedRow('owner', {
+const row = (mode: StoredTicket['mode'] = 'bot'): StoredTicket => ({ ...issuedRow('owner', {
   id: 'ticket', ranked: false, profileId: null, declared: DECLARED, mode,
   rules: { ...request(fx).rules, mode, level: 1 }, seed: fx.seed, initialFrame: 0,
   version: CANONICAL_VERSION, issuedAt: 0, expiresAt: 2_000_000,
-}, null);
+}, null), startedAt: 0 });   // a local match counts from its start mark (#2706)
 
 function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; ticket?: StoredTicket; failRun?: number; failure?: Error; body?: MatchSubmission; at?: number; stored?: StoredTicket | null; rating?: RatingChange | null } = {}) {
   const calls: string[] = [], inputs: CommitInput[] = [], budgets: (VerifyBudget | undefined)[] = [];

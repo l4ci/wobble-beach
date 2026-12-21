@@ -87,9 +87,10 @@ function giveUpResultOf(t: StoredTicket, o: CanonicalOutcome, g: MatchGiveUp): V
 
 /**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
- * Any log, local or online, may be no longer than the time from the ticket's start (the join of an online ticket, else its issue)
- * to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a real client plays a match in wall time, so a
- * log sent right after its ticket was issued is a replayed or a made-up one). `at` is the receipt marker of an online log and the
+ * Any log, local or online, may be no longer than the time from the ticket's start (`matchStartOf`: the join of an online ticket, else
+ * its issue; the start mark of a local one, #2706) to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a
+ * real client plays a match in wall time, so a log sent right after its match started is a replayed or a made-up one; without
+ * the mark the server never saw the match start, so no log counts). `at` is the receipt marker of an online log and the
  * arrival of a local one, never later than the verifier's queue. An online log, finished or not (AFK, departure: slice 3), carries
  * the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
  */

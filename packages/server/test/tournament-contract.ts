@@ -316,6 +316,20 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await m.read(f.proof, f.device, 'r0')).toMatchObject({ status: 'void', reason: 'released', closedAt: AT, startedAt: null });
     });
 
+    it('refuses a bracket whose win came on an unmarked ticket (#2706): its log is too fast, and the path fails listed or left out', async () => {
+      const f = await make(), m = f.store.matches;
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      const tooFast = { kind: 'verdict', verdict: { status: 'rejected', reason: 'too-fast' } };
+      for (const [bracket, prefix, listed] of [['br-n', 'n', true], ['br-nl', 'nl', false]] as const) {
+        const b = await open(f, bracket), id = `${prefix}0`;
+        await localMatch(f, id, 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
+        expect(await m.commit(f.proof, f.device, id, input(1, null, { digest: null, now: AT, arrivedAt: AT, length: 500 })), id).toEqual(tooFast);
+        expect(await m.release(f.proof, f.device, id, AT), id).toEqual({ kind: 'closed' });
+        const rest = await path(f, b, `${prefix}x`, [true, true]);
+        expect(await register(f, b, listed ? [{ ticketId: id, winnerSide: 0 }, ...rest] : rest), id).toEqual({ kind: 'refused' });
+      }
+    });
+
     it('refuses a ticket of another bracket of the account mixed in, and a tournament ticket without a bracket', async () => {
       const f = await make(), l = f.store.ledger;
       await withDocs(f);
