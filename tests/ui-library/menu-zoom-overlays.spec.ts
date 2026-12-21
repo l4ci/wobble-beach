@@ -63,38 +63,54 @@ function expectTipAtRow(t: Awaited<ReturnType<typeof openTip>>, z: number, label
   expect(t.panel.left >= 0 && t.panel.right <= t.w && t.panel.top >= 0 && t.panel.bottom <= t.h, `${label}: inside the window`).toBe(true);
 }
 
-/** Opens the probe's dropdown and returns its list and button. */
+/** Opens the probe's dropdown and returns its list and button, its `max-height` in its own lengths and the safe-area insets. */
 async function openList(page: Page, name: string) {
   await page.locator(`#probe-${name} .dd-btn`).evaluate(el => (el as HTMLElement).click());
-  return page.locator(`#probe-${name}`).evaluate(row => {
+  return page.locator(`#probe-${name}`).evaluate(async row => {
+    const domPath = '/src/ui/dom.ts';
+    const { readSafeAreaInsets } = await import(/* @vite-ignore */ domPath) as typeof import('../../src/ui/dom');
     const list = row.querySelector<HTMLElement>('.dd-list')!, btn = row.querySelector('.dd-btn')!;
     const asBox = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height });
-    return { hidden: list.hidden, up: list.classList.contains('up'), list: asBox(list.getBoundingClientRect()), btn: asBox(btn.getBoundingClientRect()), w: innerWidth, h: innerHeight };
+    return { hidden: list.hidden, up: list.classList.contains('up'), list: asBox(list.getBoundingClientRect()), btn: asBox(btn.getBoundingClientRect()),
+      maxHeight: parseFloat(getComputedStyle(list).maxHeight), safe: readSafeAreaInsets(), w: innerWidth, h: innerHeight };
   });
 }
 
-function expectListAtButton(l: Awaited<ReturnType<typeof openList>>, label: string): void {
+/** `z`: the zoom at the list, window px per own px (the home factor in the home blocks). */
+function expectListAtButton(l: Awaited<ReturnType<typeof openList>>, z: number, label: string): void {
   expect(l.hidden, `${label}: open`).toBe(false);
   // dropdown.ts: 4 window px from the button, its left edge at the button's unless the window edge pushes it in.
   const gap = l.up ? l.btn.top - l.list.bottom : l.list.top - l.btn.bottom;
   expect(Math.abs(gap - 4), `${label}: 4 px from its button (gap ${gap})`).toBeLessThanOrEqual(1);
   expect(Math.abs(l.list.left - Math.min(l.btn.left, l.w - 8 - l.list.width)), `${label}: left edge at the button (list ${l.list.left}, button ${l.btn.left})`).toBeLessThanOrEqual(1);
   expect(l.list.left >= 0 && l.list.right <= l.w && l.list.top >= 0 && l.list.bottom <= l.h, `${label}: inside the window`).toBe(true);
+  // place() picks width and room in window px and writes them divided by the zoom: a wrong zoom shrinks or widens both (#2724).
+  const width = Math.min(Math.max(l.btn.width, 160), l.w - l.safe.left - l.safe.right - 16);
+  expect(Math.abs(l.list.width - width), `${label}: width ${l.list.width}, want ${width}`).toBeLessThanOrEqual(1);
+  const room = Math.max(96, l.up ? l.btn.top - l.safe.top - 8 : l.h - l.safe.bottom - l.btn.bottom - 8);
+  expect(Math.abs(l.maxHeight * z - room), `${label}: max height ${l.maxHeight * z}, want ${room}`).toBeLessThanOrEqual(1);
+}
+
+/** Opens the home at `viewport`, checks its factor, mounts the probes and returns the home factor. */
+async function homeWithProbes(page: Page, viewport: string): Promise<number> {
+  await openHome(page, viewport);
+  const [width, height] = viewport.split('x').map(Number);
+  expect(await menuScale(page)).toBeCloseTo(uiScale(width, height), 3);
+  const homeK = await homeFactor(page);   // above factor 1 the scene keeps it under the menu factor (1.128 against 1.48 at 1920x1080), so both zooms differ
+  await mountProbes(page);
+  return homeK;
 }
 
 for (const viewport of ['800x600', '1280x800', '1920x1080', '2560x1440', '1600x1200']) {
-  test(`help tip and dropdown in the home blocks land at their control at ${viewport} (#2724)`, async ({ page }) => {
-    await openHome(page, viewport);
-    const [width, height] = viewport.split('x').map(Number);
-    expect(await menuScale(page)).toBeCloseTo(uiScale(width, height), 3);
-    const homeK = await homeFactor(page);   // above factor 1 the scene keeps it under the menu factor (1.128 against 1.48 at 1920x1080), so both zooms differ
-    await mountProbes(page);
+  test(`help tip in the home blocks lands at its control at ${viewport} (#2724)`, async ({ page }) => {
+    const homeK = await homeWithProbes(page, viewport);
+    for (const name of Object.keys(BLOCKS)) expectTipAtRow(await openTip(page, name), homeK, `${name} at ${viewport}, home factor ${homeK} help tip`);
+  });
+
+  test(`dropdown in the home blocks opens at its control at ${viewport} (#2724)`, async ({ page }) => {
+    const homeK = await homeWithProbes(page, viewport);
     for (const name of Object.keys(BLOCKS)) {
-      const label = `${name} at ${viewport}, home factor ${homeK}`;
-      const tip = await openTip(page, name);
-      expectTipAtRow(tip, homeK, `${label} help tip`);
-      await page.locator('body').press('Escape');
-      expectListAtButton(await openList(page, name), `${label} dropdown`);
+      expectListAtButton(await openList(page, name), homeK, `${name} at ${viewport}, home factor ${homeK} dropdown`);
       await page.locator('body').press('Escape');
     }
   });
