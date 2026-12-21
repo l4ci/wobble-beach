@@ -192,6 +192,34 @@ test('overlays that reach the panel corner follow its curve, derived from the pa
   sameRadius((await radii()).tr, withTitle.inner);
 });
 
+// #2763: the slack is read when the layout changes, not on scroll (#2724). A window resize across menu factor 1 changes it (1 at factor 1,
+// 2 above it). At these two window sizes (factor 1 and 1.5, src/config/ui-scale.ts) the panel body keeps its size, so its ResizeObserver
+// stays quiet. The home under the card goes first: on a resize the home layout unhides it for one read (app/menu-scene-layout.ts), and that
+// `hidden` write would renew the slack too. Left alone, only the observer on `--ui-scale` renews it. The standalone frame takes the window
+// size, so the page viewport sets the factor. The top edge is checked: at factor 1.5 WebKit's scroll height loses 1px, which blurs the bottom.
+const FACTOR_1 = { width: 1280, height: 600 }, ZOOMED = { width: 1600, height: 1100 };
+test('the fade edges follow the scroll position after a resize across menu factor 1, both ways', async ({ page }) => {
+  await page.setViewportSize(FACTOR_1);
+  await navigateCase(page, 'panel-fade', { frame: true, query: 'verify=off' });
+  await page.locator('#m-step1').evaluate(home => home.remove());
+  const body = page.locator(BODY);
+  const size = () => body.evaluate(el => `${el.clientWidth}x${el.clientHeight}`);
+  const areaSize = await size();
+  const resize = async (viewport: typeof FACTOR_1, factor: number) => {
+    await page.setViewportSize(viewport);
+    await expect.poll(() => page.locator('#menu').evaluate(m => parseFloat(getComputedStyle(m).zoom))).toBe(factor);
+    expect(await size(), 'the body keeps its size across the resize').toBe(areaSize);
+    expect(await body.evaluate(el => el.scrollTop), 'the scroll position stays 2px from the top').toBe(2);
+  };
+  // 2px from the top is past the edge at factor 1 (slack 1), so both edges fade; at factor 1.5 (slack 2) it counts as the edge.
+  await body.evaluate(el => { el.scrollTop = 2; });
+  await expectFade(body, 't b', '1 1 0 0');
+  await resize(ZOOMED, 1.5);
+  await expectFade(body, 'b', '0 1 0 0');
+  await resize(FACTOR_1, 1);
+  await expectFade(body, 't b', '1 1 0 0');
+});
+
 test('a scrolling area added after boot is bound', async ({ page }) => {
   const frame = await open(page, 'panel-short', '1280x800', false);
   const late = frame.locator('#late-grid');
