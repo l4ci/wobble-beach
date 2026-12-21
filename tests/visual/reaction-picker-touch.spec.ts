@@ -20,6 +20,7 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
     Object.assign(settings, { touchJump: mode, touchFixed: true, touchAutoHide: false });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { mode: touchJump });
+  await page.clock.install();   // time still flows in real time; only the match countdown is skipped, on the page clock
   await page.goto('/dist/index.html?wbdebug=1');
   if (o.mode === '2p') {   // phones lock 2 players without a second device (#79); play the split screen as a tablet would, like scenarios.ts
     await page.evaluate(() => {
@@ -35,7 +36,10 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   }
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
-  await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
+  await expect.poll(async () => {
+    await page.clock.runFor(500);
+    return page.evaluate(() => window.__wbDebug!.online.world().phase);
+  }, { timeout: 20_000 }).toBe('play');
   await expect(page.locator('#react-btn')).toBeVisible();
 }
 

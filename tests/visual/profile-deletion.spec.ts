@@ -15,14 +15,19 @@ test.use({ locale: 'en-US' });
 async function boot(page: Page, preset = PRESETS.player, cloud = false): Promise<void> {
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await seedPage(page, { preset, clear: true, now: true });
+  await page.clock.install();   // the 5 s confirm countdown (#pf-del-go) passes via runFor, not in real time
   await page.reload();
   await expectBooted(page);
 }
+
+/** `countdown = 5` in the confirm control, one tick per second. */
+const DELETE_COUNTDOWN_MS = 5000;
 
 async function confirmDeletion(page: Page): Promise<void> {
   await page.click('#pf-del');
   await expect(page.locator('#pf-del-go')).toBeDisabled();
   await expect(page.locator('#pf-del-cancel')).toBeVisible();
+  await page.clock.runFor(DELETE_COUNTDOWN_MS + 500);
   await expect(page.locator('#pf-del-go')).toBeEnabled({ timeout: BOOT_TIMEOUT_MS });
   await page.click('#pf-del-go');
 }

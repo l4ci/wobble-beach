@@ -93,15 +93,14 @@ for (const o of OVERLAYS) {
   });
 }
 
-// #2607: the title row, measured at the seven target sizes in every language, with few and many gold digits and the filter open.
-test('wardrobe title row: nothing overlaps, the title stays centred and the open filter stays on screen', async ({ page }) => {
-  test.setTimeout(480_000);
-  const sizes = ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800'];
-  const runs = [
-    ...['en', 'de', 'fr', 'es', 'it', 'pl', 'da', 'tr'].map(locale => ({ id: 'wardrobe-title-row-many', locale })),
-    ...['en', 'da'].map(locale => ({ id: 'wardrobe-title-row-few', locale })),
-  ];
-  for (const { id, locale } of runs) for (const viewport of sizes) {
+// #2607: the title row, measured at the seven target sizes in every language, with few and many gold digits and the filter open. One test per run.
+const TITLE_ROW_SIZES = ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800'];
+const TITLE_ROW_RUNS = [
+  ...['en', 'de', 'fr', 'es', 'it', 'pl', 'da', 'tr'].map(locale => ({ id: 'wardrobe-title-row-many', locale })),
+  ...['en', 'da'].map(locale => ({ id: 'wardrobe-title-row-few', locale })),
+];
+for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing overlaps, the title stays centred and the open filter stays on screen (${id}, ${locale})`, async ({ page }) => {
+  for (const viewport of TITLE_ROW_SIZES) {
     const frame = await open(page, id, viewport, locale);
     const measure = () => frame.locator('body').evaluate(() => {
       const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
