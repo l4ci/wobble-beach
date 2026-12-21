@@ -15,7 +15,7 @@ import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
 import { driveLog } from '../fixtures/conformance/conformance';
 import { replayToFinish } from '../../src/sim/replay';
-import type { MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
+import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
 
 const port = Number(process.env.PORT ?? 20400);
@@ -1103,11 +1103,15 @@ test('1725 career step syncs to a second device', async ({ browser }) => {
       await route.fulfill({ response: reply });
     });
     const issued = first.waitForResponse(r => r.url().endsWith('/api/account/matches/tickets') && r.request().method() === 'POST');
+    // The issue answer carries no seed: it comes with the start mark (#2706).
+    const marked = first.waitForResponse(r => /\/api\/account\/matches\/tickets\/[^/]+\/start$/.test(r.url()) && r.request().method() === 'POST');
     await harness(first, h => h.startCareer('sunny'));
     const ticket = await (await issued).json() as MatchTicket;
     expect(ticket.career).toBe('sunny');
+    expect(ticket).not.toHaveProperty('seed');
+    const { seed } = await (await marked).json() as MatchStartReply;
     await expect.poll(() => harness(first, h => h.careerReady())).toBe(true);
-    const log = driveLog(ticket.seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+    const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
     expect(replayToFinish(log).winner).toBe(0);
     // Account for the accelerated match on both server clocks; keep its real too-fast check and re-simulation enabled.
     matchOffset += Math.ceil(log.frames.length / tickHz(ticket.rules) * 1000) + 1_000;

@@ -15,8 +15,9 @@ import type { CareerConfirmation, ResultParticipant } from '../storage/account-e
  * Server tickets for local matches against a bot, between two players and in a tournament (#1346 slices 1 and 3, shadow). A
  * signed-in player's match plays on a server ticket when one is at hand. A `bot` or `2p` start asks, in the background, for the
  * ticket of the rematch (`take`); a `tournament` start does not, because the next match has other players: `prime` asks once the
- * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. Outside a live
- * economy ordinary starts do not wait for the server (AC-6). Live starts and signed-in bot starts (including career) wait for their ticket,
+ * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits, once its start mark
+ * answered the match seed (#2706: the issue answer carries none), so every start on a ticket waits for that request
+ * (`MARK_WAIT_MS`). Outside a live economy ordinary starts without a ticket at hand do not wait for the server (AC-6). Live starts and signed-in bot starts (including career) wait for their ticket,
  * bounded by one deadline (#1540, #2401, `start`). At game over the log is uploaded; the server re-simulates
  * and books a shadow ledger row. Nothing the player sees
  * depends on it except signed-in career progress, which waits for an accepted win; the client economy stays authoritative until the cutover.
@@ -90,11 +91,12 @@ function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnap
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */
 export const REGISTER_RETRY_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60_000];
 /**
- * Waits before the retries of a start mark that got no answer or a busy server (#2706). The server counts a local log only
- * from its mark, with a tolerance of 300 ticks (5 s at the normal rate) and 5 %: a mark that lands within these waits still lets
- * the whole match count.
+ * The start mark (#2706): a local ticket's match seed comes only in the answer to its mark, so a start that plays on a ticket
+ * waits for it. A mark without an answer, or one a busy server refused, is sent again after these waits; the whole wait ends at
+ * `MARK_WAIT_MS`. Without the seed the match does not start on the ticket.
  */
-export const MARK_RETRY_MS: readonly number[] = [1_000, 3_000];
+export const MARK_RETRY_MS: readonly number[] = [300, 1_000];
+export const MARK_WAIT_MS = 3_000;
 
 export interface LocalTickets {
   /**
@@ -143,10 +145,7 @@ export interface LocalTicketsDeps {
   };
   /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
   settled?(profileId: string): void;
-  /**
-   * The server refused a log for good though the result already shows its reward: the give-up of a bot match (#2683), or any
-   * log whose start mark never landed (#2706). Nothing is booked. `profileId`: the first profile side.
-   */
+  /** The server refused the give-up of a bot match for good (#2683): nothing is booked, though the result already shows its reward. */
   refused?(ticketId: string, profileId: string): void;
   /** A completed career win, fenced to the account that took its ticket. */
   careerWon?(profileId: string, opponentId: string): void;
@@ -163,7 +162,14 @@ export interface LocalTicketsDeps {
 
 /** A start's wait for its ticket: `until` never rejects; `cancel` drops the ticket a cancelled start asked for. */
 interface TicketWait { until: Promise<void>; cancel(): void }
-interface Spare { grant: MatchTicketGrant; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number }
+/**
+ * A fetched ticket no start took yet. `seed` stays null until the start mark answers it (#2706); `marking` is that mark in flight,
+ * `markFailure` why it brought no seed.
+ */
+interface Spare {
+  grant: Omit<MatchTicketGrant, 'seed'>; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number;
+  seed: number | null; marking: Promise<void> | null; markFailure: TicketFailure | null;
+}
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
 export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
 
@@ -202,24 +208,26 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (!client || account === null || account !== deps.account()) return;
     void client.release(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: not released (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: not released (${String(e)})`); });
   }
-  /** Tickets whose start mark has no confirmation yet: the server refuses their logs as too fast (#2706). */
-  const unmarked = new Set<string>();
   /**
-   * The start mark of the ticket a match now plays on (#2706): the server counts its log only from here, and refuses to
-   * release it. The match does not wait for it; a mark without an answer, or one a busy server refused, is sent again after
-   * `MARK_RETRY_MS`. A mark that never lands leaves the ticket in `unmarked`, so its refused log is shown (`upload`).
+   * The start mark of the spare a start is about to play (#2706): its answer is the match seed. From the mark on the server
+   * refuses to release the ticket and counts its log. Retries after `MARK_RETRY_MS` on no answer or a busy server. Resolves once
+   * the spare has its seed or `markFailure`; never rejects. A repeat while one is in flight joins it.
    */
-  function markStarted(id: string): void {
-    if (!client) return;
-    unmarked.add(id);
-    const attempt = (n: number): void => {
-      const failed = (why: string, status: number): void => {
-        if (transientStatus(status) && n < MARK_RETRY_MS.length) timers.set(() => { attempt(n + 1); }, MARK_RETRY_MS[n]);
-        else log.warn(`match ticket ${id}: start not marked (${why})`);
-      };
-      void client.start(id).then(r => { if (r.ok) unmarked.delete(id); else failed(r.error ?? String(r.status), r.status); }, (e: unknown) => { failed(String(e), 0); });
-    };
-    attempt(0);
+  function markSpare(sp: Spare): Promise<void> {
+    if (!client || sp.seed !== null || sp.markFailure) return Promise.resolve();
+    sp.marking ??= (async () => {
+      for (let n = 0; ; n++) {
+        let why: string, status: number;
+        try {
+          const r = await client.start(sp.grant.id);
+          if (r.ok) { sp.seed = r.body.seed; return; }
+          why = r.error ?? `http ${r.status}`; status = r.status;
+        } catch (e) { why = e instanceof Error ? e.message : String(e); status = 0; }
+        if (!transientStatus(status) || n >= MARK_RETRY_MS.length) { sp.markFailure = { why, status, offline: status === 0 }; return; }
+        await wait(MARK_RETRY_MS[n]);
+      }
+    })().finally(() => { sp.marking = null; });
+    return sp.marking;
   }
   const dropSpare = (): void => { if (spare) giveBack(spare.grant.id, spare.account); spare = null; };
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
@@ -234,7 +242,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const t = got.ticket;
     if (got.kind === 'issued') {
       dropSpare();   // an earlier spare that no start took
-      spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
+      // No seed from the issue answer: it comes with the start mark (#2706, `markSpare`).
+      spare = { grant: { id: t.id, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt, seed: null, marking: null, markFailure: null };
     } else { log.warn(`match ticket ${t.id}: differs from the match, not used`); giveBack(t.id, account); }
   }
   function fetchNext(req: LocalTicketRequest): void {
@@ -267,7 +276,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined, awards: MatchAwards | undefined, botGiveUp: boolean): Promise<void> {
     if (!client || end.frames.length === 0) return;
-    const submission = matchSubmission(end), markLost = unmarked.delete(end.id);
+    const submission = matchSubmission(end);
     const reply = await client.submit(end.id, submission);
     // Only the account that took the ticket hears of it, like `settled`.
     const profileId = t?.profiles[0] ?? null;
@@ -288,12 +297,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
         for (const p of t.profiles) if (p !== null) deps.settled?.(p);
       }
     } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, awards, botGiveUp, 'pending');
-    else if (v.status === 'rejected') {
-      log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
-      // The start mark never landed (#2706): the server could not count this match, so the player hears of it, like a refused give-up.
-      const refusedFor = t?.profiles.find(p => p !== null) ?? null;
-      if (markLost && !botGiveUp && refusedFor !== null && t?.account != null && t.account === deps.account()) deps.refused?.(end.id, refusedFor);
-    }
+    else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
   }
   async function sendRegistration(c: TicketClient, reg: TournamentRegistration): Promise<void> {
     while (uploads.size > 0) await Promise.all([...uploads]);   // a ticket still uploading is unsettled for the server
@@ -310,10 +314,29 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const fit = !!s && fits(s, req);
     if (req.mode !== 'tournament') fetchNext(next);
     if (!fit) { if (s) giveBack(s.grant.id, s.account); return null; }
-    markStarted(s.grant.id);
+    // `unseeded` already dropped a fitting spare without its seed; a start plays only on the seed its mark answered (#2706).
+    if (s.seed === null) { giveBack(s.grant.id, s.account); return null; }
     botTicket = req.mode === 'bot' ? s.grant.id : null;
     taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}) });
-    return s.grant;
+    return { ...s.grant, seed: s.seed };
+  }
+  /**
+   * A fitting spare whose mark brought no seed (#2706: refused, no answer within `MARK_WAIT_MS`): the start cannot play on it.
+   * It is given back (a mark that landed late keeps it from being released) and its failure stands for this start, so a start
+   * that needs a ticket is refused with its notice and any other goes ahead as after a failed ticket request.
+   */
+  function unseeded(req: LocalTicketRequest | null): void {
+    const s = spare;
+    if (!req || !s || s.seed !== null || !fits(s, req)) return;
+    spare = null;
+    giveBack(s.grant.id, s.account);
+    fail(s.markFailure ?? { why: 'start-mark-timeout', status: 0, offline: true }, 'start mark: ');
+  }
+  /** The wait of a start for the seed of the fitting spare it is about to play (#2706), or null when there is nothing to wait for. */
+  function seedWait(snap: StartSnapshot): Promise<void> | null {
+    const req = snap.req, s = spare;
+    if (!client || !snap.ticketing || !req || !wanted(req.mode) || !s || s.seed !== null || !fits(s, req)) return null;
+    return bounded(markSpare(s), MARK_WAIT_MS);
   }
   function prime(req: LocalTicketRequest): void {
     if (fetching || (spare && fits(spare, req))) return;
@@ -334,6 +357,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
+    unseeded(snap.req);
     // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
     // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career always needs a ticket.
     const bot = verifiedBot(snap), ordinaryBot = bot && snap.req?.career === undefined;
@@ -423,11 +447,15 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
           if (stopped) return;
           ticket = ticketWait(startSnapshot(s, seat, live));
           if (ticket) await ticket.until;
+          if (!stopped) await seedWait(startSnapshot(s, seat, live));
         });
         return { kind: 'wait', until, resume, cancel() { stopped = true; ticket?.cancel(); } };
       }
+      // The ticket first (when none fits), then its seed from the start mark (#2706); each wait has its own bound.
       const wait = ticketWait(snap);
-      return wait ? { kind: 'wait', until: wait.until, resume, cancel: wait.cancel } : startNow(snap);
+      if (wait) return { kind: 'wait', until: wait.until.then(() => seedWait(startSnapshot(s, seat, live)) ?? undefined), resume, cancel: wait.cancel };
+      const seeding = seedWait(snap);
+      return seeding ? { kind: 'wait', until: seeding, resume } : startNow(snap);
     },
     primeTournament,
     takenOf: id => taken.get(id) ?? null,

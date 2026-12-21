@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchPublicIdCheck, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
-  type EventPlaylist, type MatchTicketStatus,
+  type EventPlaylist, type MatchStartReply, type MatchTicketStatus,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
 import type { DepsOf } from '../app';
@@ -229,7 +229,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
     if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const res = await store.markStarted(proof, device, req.params.id, now());
     switch (res.kind) {
-      case 'ok': return reply.code(204).send();
+      case 'ok': return reply.code(200).send({ seed: res.seed } satisfies MatchStartReply);
       case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
       case 'online': return sendMatchError(reply, MATCH_ERROR_CODES.ticketOnline);
       case 'closed': return sendMatchError(reply, MATCH_ERROR_CODES.ticketClosed);

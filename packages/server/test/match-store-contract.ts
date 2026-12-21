@@ -315,7 +315,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const long = (id: string): NewTicket => ({ ...ticket(id), expiresAt: 10_000_000 });
       for (const id of ['sm1', 'sm2', 'sm3']) await m.issue(f.proof, f.device, long(id), limits);
-      for (const id of ['sm2', 'sm3']) expect(await m.markStarted(f.proof, f.device, id, 1_000)).toEqual({ kind: 'ok' });
+      for (const id of ['sm2', 'sm3']) expect(await m.markStarted(f.proof, f.device, id, 1_000)).toEqual({ kind: 'ok', seed: 5 });
       // a log of one minute of ticks at the ticket's rate; the tolerance is 5 % and 300 ticks
       const length = 60 * tickHz(ticket('x').rules);
       const at = (ms: number): CommitInput => ({ ...input(0, null), digest: null, length, now: ms, arrivedAt: ms });

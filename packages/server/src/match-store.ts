@@ -236,13 +236,15 @@ export interface MatchStore {
   careerStep(accountId: string, profileId: string): Promise<number>;
 }
 
-export type StartResult = { kind: 'ok' | 'not-found' | 'online' | 'closed' };
+export type StartResult = { kind: 'ok'; seed: number } | { kind: 'not-found' | 'online' | 'closed' };
 export type ReleaseResult = { kind: 'released' | 'not-found' | 'online' | 'started' | 'closed' };
 
 /**
- * The start mark (#2706, maintainer decision): the client reports that the match of a local ticket it issued has started. Only
- * the issuing account marks (seat 1 of a local ticket is the same account); an online ticket has its join and checkpoints
- * instead. The first mark is kept; a repeat is `ok` and writes nothing. A closed ticket (settled, rejected, void) is `closed`.
+ * The start mark (#2706, maintainer decisions of 2026-12-20 and 2026-12-21): the client reports that the match of a local ticket
+ * it issued starts, and gets the match seed only here (`ticketOf` leaves it out of the issue answer), so no log can exist before
+ * the mark. Only the issuing account marks (seat 1 of a local ticket is the same account); an online ticket has its join and
+ * checkpoints instead. The first mark is kept; a repeat is `ok` with the same seed and writes nothing. A closed ticket (settled,
+ * rejected, void) is `closed` and gives no seed.
  * The mark binds the result (maintainer decision of 2026-12-21): a local log counts only from it (`matchStartOf`, `allowedTicks`),
  * so a log of an unmarked ticket, or one marked less than its play time before it arrived, is `too-fast`. Shared by both stores.
  */
@@ -250,7 +252,7 @@ export function startMarkStep(t: StoredTicket | null, accountId: string, now: nu
   if (!t || t.accountId !== accountId) return { result: { kind: 'not-found' }, patch: null };
   if (t.mode === 'online') return { result: { kind: 'online' }, patch: null };
   if (t.status !== 'open') return { result: { kind: 'closed' }, patch: null };
-  return { result: { kind: 'ok' }, patch: t.startedAt === null ? { seat: 0, startedAt: now } : null };
+  return { result: { kind: 'ok', seed: t.seed }, patch: t.startedAt === null ? { seat: 0, startedAt: now } : null };
 }
 
 /**
@@ -274,7 +276,8 @@ const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? 
 /** What a seat reads of its ticket. */
 export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
   weekendFactor: weekendBonusAt(t.issuedAt).factor,
-  id: t.id, side, mode: t.mode, seed: t.seed, rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  // A local ticket's seed goes out only with its start mark (#2706, `startMarkStep`): no log can be played before it.
+  id: t.id, side, mode: t.mode, ...(t.mode === 'online' ? { seed: t.seed } : {}), rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
   // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
   declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
   // Absent for a ticket without an event: older clients and servers never see the key.

@@ -11,7 +11,7 @@ import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from '.
 import { isFriendRequestReply, isFriendRequestWrite, isFriendSettingsWrite, isFriendsReply } from './friends';
 import { isPresencePass, isPresenceSettingsWrite } from './presence';
 import { isReplayListReply, isShareReply } from './replay';
-import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
+import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchStartReply, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
 import { isAchievementRewardsReply, isEconomyReply } from './economy';
 import { isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
@@ -91,10 +91,11 @@ export const ROUTES = {
   matchCheckpoint: { method: 'POST', path: '/account/matches/tickets/:id/checkpoint', req: isMatchCheckpoint },
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
   /**
-   * The start mark of a local ticket (#2706): its match has started, so the ticket can no longer be released. `204`. A client
-   * from before #2706 never sends it; its tickets stay as they were (never released).
+   * The start mark of a local ticket (#2706): its match starts, so the ticket can no longer be released. `200 { seed }`: the
+   * only place the match seed of a local ticket goes out, the same for every repeat. A client from before #2706 never sends it,
+   * so it has no seed from this server and its local logs are refused.
    */
-  matchStart: { method: 'POST', path: '/account/matches/tickets/:id/start' },
+  matchStart: { method: 'POST', path: '/account/matches/tickets/:id/start', res: isMatchStartReply },
   /** Gives back a local ticket the client will not play (#2706): `204`, the ticket closes void (`released`); `409 ticket-started` after the start mark. */
   matchRelease: { method: 'POST', path: '/account/matches/tickets/:id/release' },
   /** Whether the other seat's hello public id belongs to that seat's account (#2370); only then does a replay link its name. */

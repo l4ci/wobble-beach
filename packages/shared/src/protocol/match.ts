@@ -136,7 +136,11 @@ export interface MatchTicket {
   id: string;
   side: 0 | 1;
   mode: MatchTicketMode;
-  seed: number;
+  /**
+   * The match seed of an online ticket. A local ticket never carries it (#2706): its seed comes only in the answer to its start
+   * mark (`MatchStartReply`), so no log of it can exist before the server saw the match start.
+   */
+  seed?: number;
   rules: MatchStoredRules;
   initialFrame: number;
   version: string;
@@ -319,11 +323,17 @@ export const isMatchSubmission = (v: unknown, maxTicks = MATCH_LOG_TICKS): v is 
 
 const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(v.mode) && isRequestRules(v, v.mode) && isInt(v.level, 0, 1000) && (v.personality === undefined || isPersonalityPair(v.personality));
 
+const isSeed = (v: unknown): v is number => isInt(v, 0, 2 ** 31 - 1);
+/** An online ticket carries its seed. A local one from this server does not (#2706); a client never plays a local one from the ticket. */
 export const isMatchTicket = (v: unknown): v is MatchTicket =>
-  isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && isInt(v.seed, 0, 2 ** 31 - 1)
+  isObj(v) && typeof v.id === 'string' && v.id.length > 0 && (v.side === 0 || v.side === 1) && isMode(v.mode) && (v.mode === 'online' ? isSeed(v.seed) : v.seed === undefined || isSeed(v.seed))
   && isStoredRules(v.rules) && isInt(v.initialFrame, 0, MATCH_MAX_INITIAL_FRAME) && isVersion(v.version) && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && isMatchDeclared(v.declared)
   && (v.weekendFactor === undefined || v.weekendFactor === 1 || v.weekendFactor === WEEKEND_BONUS_FACTOR)
   && (v.event === undefined || isEventPlaylist(v.event)) && (v.career === undefined || isCareerId(v.career));
+
+/** The answer to the start mark of a local ticket (#2706): the match seed, the same for every repeat of the mark. */
+export interface MatchStartReply { seed: number }
+export const isMatchStartReply = (v: unknown): v is MatchStartReply => isObj(v) && hasOnly(v, ['seed']) && isSeed(v.seed);
 
 export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>
   isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);

@@ -300,8 +300,8 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       await withDocs(f, { ids: ['p1', 'p2'] });
       const b = await open(f, 'br-s');
       await localMatch(f, 's0', 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
-      expect(await m.markStarted(f.proof, f.device, 's0', AT - 10)).toEqual({ kind: 'ok' });
-      expect(await m.markStarted(f.proof, f.device, 's0', AT - 5)).toEqual({ kind: 'ok' });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 10)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 5)).toEqual({ kind: 'ok', seed: 5 });
       expect(await m.release(f.proof, f.device, 's0', AT)).toEqual({ kind: 'started' });
       expect(await m.read(f.proof, f.device, 's0')).toMatchObject({ status: 'open', startedAt: AT - 10 });
       expect(await register(f, b, await path(f, b, 's', [true, true]))).toEqual({ kind: 'refused' });

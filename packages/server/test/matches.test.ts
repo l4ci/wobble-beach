@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared';
 import { CAREER, type CareerOpponent } from '../../../src/data/career';
 import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
-import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, routePath, type MatchVerdict } from '@wobble/shared/protocol';
+import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, routePath, isMatchStartReply, isMatchTicket, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
@@ -81,11 +81,11 @@ async function issue(r: Rig, a: Account, fx: ConformanceFixture, mark = true) {
   const res = await r.post(a, TICKETS, fx.rules.mode === 'tournament' ? { ...request(fx), bracketId: await bracketOf(r, a) } : request(fx));
   expect(res.statusCode).toBe(201);
   if (fx.rules.mode !== 'online') {
-    if (!mark) { r.advance(matchMs(fx)); return res.json() as { id: string; side: 0 | 1; seed: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number }; }
-    expect((await r.post(a, startUrl((res.json() as { id: string }).id), {})).statusCode).toBe(204);
+    if (!mark) { r.advance(matchMs(fx)); return res.json() as { id: string; side: 0 | 1; seed?: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number }; }
+    expect((await r.post(a, startUrl((res.json() as { id: string }).id), {})).statusCode).toBe(200);
     r.advance(matchMs(fx));
   }
-  return res.json() as { id: string; side: 0 | 1; seed: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number };
+  return res.json() as { id: string; side: 0 | 1; seed?: number; rules: Record<string, unknown>; initialFrame: number; version: string; expiresAt: number };
 }
 
 describe('match tickets: switch', () => {
@@ -350,13 +350,18 @@ describe('match tickets: issue', () => {
     });
   });
 
-  it('issues a ticket with a server seed and the stored rules', async () => {
+  it('issues a local ticket with the stored rules and no seed: the seed comes only with the start mark, the same for every repeat (#2706)', async () => {
     const r = await setup();
     const a = await r.account('issue');
     const fx = fixtureOf('bot-hard-win');
-    const t = await issue(r, a, fx);
+    const t = await issue(r, a, fx, false);
     expect(t.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
-    expect(t).toMatchObject({ side: 0, mode: 'bot', seed: fx.seed, initialFrame: 0, version: CANONICAL_VERSION, rules: { mode: 'bot', turbo: false, setsMode: 1, level: 2, custom: fx.rules.custom } });
+    expect(t).not.toHaveProperty('seed');
+    for (let i = 0; i < 2; i++) {
+      const marked = await r.post(a, startUrl(t.id), {});
+      expect([marked.statusCode, marked.json()]).toEqual([200, { seed: fx.seed }]);
+    }
+    expect(t).toMatchObject({ side: 0, mode: 'bot', initialFrame: 0, version: CANONICAL_VERSION, rules: { mode: 'bot', turbo: false, setsMode: 1, level: 2, custom: fx.rules.custom } });
     expect(t.expiresAt).toBe(10_000_000 + MATCH_TICKET_TTL_MS);
     expect(t.rules).not.toHaveProperty('ballR');
     expect(t.rules).not.toHaveProperty('maxTouches');
@@ -881,7 +886,7 @@ describe('match tickets: start mark and release (#2706)', () => {
     const r = await setup();
     const a = await r.account('started');
     const fx = fixtureOf('bot-hard-win'), t = await issue(r, a, fx);
-    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);   // a repeat keeps the first mark
+    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(200);   // a repeat keeps the first mark
     const refused = await r.post(a, releaseUrl(t.id), {});
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'ticket-started' }]);
     expect((await r.post(a, resultUrl(t.id), submissionOf(fx))).statusCode).toBe(200);
@@ -914,7 +919,7 @@ describe('match tickets: start mark and release (#2706)', () => {
     const a = await r.account('late-mark');
     const fx = fixtureOf('bot-hard-win'), late = await issue(r, a, fx, false), onTime = await issue(r, a, fx, false);
     // Marked after the match: the log's ticks need more wall time than passed since the mark.
-    for (const t of [late, onTime]) expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+    for (const t of [late, onTime]) expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(200);
     const tolerance = DEFAULT_ENDINGS.allowanceTicks * 1000 / 60;
     r.advance(matchMs(fx) / DEFAULT_ENDINGS.rateSlack - tolerance - 1_000);
     expect((await r.post(a, resultUrl(late.id), submissionOf(fx))).json()).toEqual({ status: 'rejected', reason: 'too-fast' });
@@ -930,7 +935,20 @@ describe('match tickets: start mark and release (#2706)', () => {
     expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(429);
     expect((await r.post(a, TICKETS, request(fixtureOf('bot-hard-win')))).statusCode).toBe(201);
     r.advance(60_000);
-    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(204);
+    expect((await r.post(a, startUrl(t.id), {})).statusCode).toBe(200);
+  });
+
+  it('checks the wire: a local ticket needs no seed, an online one does, and the start answer is exactly { seed }', async () => {
+    const r = await setup();
+    const a = await r.account('wire');
+    const local = await issue(r, a, fixtureOf('bot-hard-win'), false), online = await issue(r, a, fixtureOf('online-turbo-bo3'));
+    expect(isMatchTicket(local)).toBe(true);
+    expect(online).toHaveProperty('seed');
+    const { seed: _seed, ...unseeded } = online;
+    expect(isMatchTicket(unseeded), 'an online ticket without its seed').toBe(false);
+    const marked = (await r.post(a, startUrl(local.id), {})).json() as unknown;
+    expect(isMatchStartReply(marked)).toBe(true);
+    for (const bad of [{}, { seed: -1 }, { seed: 1, extra: 1 }, { seed: 1.5 }]) expect(isMatchStartReply(bad), JSON.stringify(bad)).toBe(false);
   });
 
   it('frees the open-ticket slot of a released ticket', async () => {

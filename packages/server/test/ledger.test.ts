@@ -71,7 +71,7 @@ async function setup() {
     const issued = await post(a, TICKETS, { ...request(fx), ...(profileId === null ? {} : { profileId }) });
     expect(issued.statusCode).toBe(201);
     const id = (issued.json() as { id: string }).id;
-    expect((await post(a, startUrl(id), {})).statusCode).toBe(204);   // a local log counts from its start mark (#2706)
+    expect((await post(a, startUrl(id), {})).statusCode).toBe(200);   // a local log counts from its start mark (#2706)
     now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     return { status: (await post(a, resultUrl(id), submissionOf(fx))).statusCode, id };
   };

@@ -6,7 +6,7 @@ import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, MARK_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
+import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
 import { matchAwards } from '../../../src/app/settlement';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { readResultQueue } from '../../../src/storage/account-economy';
@@ -56,8 +56,8 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn(), refused = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon, refused });
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
@@ -75,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -87,7 +87,8 @@ function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
     onGameOver: (w: 0 | 1) => G.gameOver(r.app, w, r.s.match.stats, r.deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop } as unknown as G.TickDeps['sinks'];
 }
 /** Ends the running match and asks for the rematch, as the game-over screen does. */
-function rematch(r: ReturnType<typeof rig>): void { r.s.match.phase = 'over'; r.facade.startOrRestart(); }
+/** Starts the rematch and lets a start mark answer (#2706): a start on a ticket waits for its seed. */
+async function rematch(r: ReturnType<typeof rig>): Promise<void> { r.s.match.phase = 'over'; r.facade.startOrRestart(); await tick(); }
 
 describe('local bot match tickets (#1346 slice 1)', () => {
   it.each(['bot', '2p', 'tournament'] as const)('pins the device factor for %s and leaves it unchanged on resume', mode => {
@@ -118,7 +119,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     r.deps.weekendFactor = () => 1;
     r.facade.startMatch();
     await tick();
-    rematch(r);
+    await rematch(r);
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.s).toHaveProperty('weekendFactor', 2);
   });
@@ -156,7 +157,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       r.facade.startMatch();
       expect(r.s.matchIdentity).toBe(1);
       await tick();
-      rematch(r);
+      await rematch(r);
       expect(r.s.matchIdentity).toBe(2);
       await tick();
       r.s.match.phase = 'over'; r.facade.startOrRestart();
@@ -175,10 +176,10 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(slow.signals[0]!.aborted).toBe(true);
     expect(slow.logs.some(l => l.includes('no answer in time'))).toBe(true);
     expect(LOCAL_TICKET_DEADLINE_MS).toBe(1500);
-    rematch(slow);
+    await rematch(slow);
     expect(slow.s.matchIdentity).toBe(2);
     expect(slow.requests).toHaveLength(1);
-    slow.advance(TICKETS_OFF_MS); rematch(slow);
+    slow.advance(TICKETS_OFF_MS); await rematch(slow);
     expect(slow.requests).toHaveLength(2);
   });
 
@@ -189,7 +190,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(r.requests).toEqual([expect.objectContaining({ version: CANONICAL_VERSION, mode: 'bot', level: r.s.level, initialFrame: 777, declared: DECLARED, rules: { mode: 'bot', turbo: r.s.turbo, setsMode: r.s.setsMode, custom: r.s.custom } })]);
     await tick();
     r.s.match.frame = 900;
-    rematch(r);
+    await rematch(r);
     expect(r.s.matchIdentity).toBe(2);
     expect(r.s.match.frame).toBe(777);
     expect(r.s.ticketLog).toEqual({ id: 't1', frames: [] });
@@ -205,7 +206,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       const r = rig();
       r.facade.startMatch(); await tick();
       change(r);
-      rematch(r);
+      r.s.match.phase = 'over'; r.facade.startOrRestart();   // checked before any wait ends
       expect(r.s.matchIdentity).toBe(waitsForProfile ? 1 : 2); expect(r.s.ticketLog).toBeNull();
       expect(r.requests[1]).toMatchObject({ rules: { turbo: ruleInputs(r.s).turbo }, ...(waitsForProfile ? { profileId: 'other' } : {}) });
       if (waitsForProfile) {
@@ -230,12 +231,12 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     const event = weeklyEventAt(1767571200000);
     const a = rig(); a.facade.startMatch(); await tick();
     selectWeeklyEvent(a.s, event, a.s.level);
-    rematch(a);
+    await rematch(a);
     expect(a.s.ticketLog).toBeNull();
     expect(a.requests[1]).toMatchObject({ event: { weekId: event.weekId } });
     const b = rig(); selectWeeklyEvent(b.s, event, b.s.level); b.facade.startMatch(); await tick();
     clearMatchVariant(b.s); b.s.mode = 'bot';
-    rematch(b);
+    await rematch(b);
     expect(b.s.ticketLog).toBeNull();
     expect(b.requests[1]).not.toHaveProperty('event');
   });
@@ -247,11 +248,11 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       const r = rig();
       r.facade.startMatch(); await tick();
       r.setDeclared(changed);
-      rematch(r);
+      await rematch(r);
       expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
       expect(r.requests[1]).toMatchObject({ declared: changed });
       await tick();
-      rematch(r);
+      await rematch(r);
       expect(r.s.ticketLog?.id).toBe('t1');   // the ticket fetched with the new claim plays
     }
   });
@@ -260,9 +261,9 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     for (const next of [null, 'acc-b']) {
       const r = rig();
       r.facade.startMatch(); await tick();
-      r.setAccount(next); rematch(r);
+      r.setAccount(next); await rematch(r);
       expect(r.s.ticketLog, String(next)).toBeNull();
-      r.setAccount('acc-a'); rematch(r);
+      r.setAccount('acc-a'); await rematch(r);
       expect(r.s.ticketLog, String(next)).toBeNull();   // the spare was dropped at the change, not kept for a return
     }
   });
@@ -273,60 +274,61 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     const r: ReturnType<typeof rig> = rig({ ...over, issue: async () => ({ ok: true as const, status: 201, body: ticketFor(r.app, { id: `k${++n}`, mode: r.s.mode as 'bot', rules: { ...ticketFor(r.app).rules, mode: r.s.mode as 'bot' } }) }) });
     return r;
   };
-  const ids = (fn: ReturnType<typeof marks>['start']) => fn.mock.calls.map(([id]) => id);
+  const ids = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([id]) => id);
 
   it('#2706: marks the ticket a match plays on as started, and releases a spare that no longer fits', async () => {
     const r = numbered();
     r.facade.startMatch(); await tick();                       // no ticket at hand: the start asks for k1
-    rematch(r); await tick();                                  // k1 plays, k2 is the spare
+    await rematch(r); await tick();                                  // k1 plays, k2 is the spare
     expect(r.s.ticketLog?.id).toBe('k1');
     expect(ids(r.marks.start)).toEqual(['k1']);
     r.s.level = r.s.level === 1 ? 2 : 1; r.s.streaks[r.s.level] = { cur: 0, best: 0 };
-    rematch(r); await tick();                                  // k2 does not fit the new level: given back, never started
+    await rematch(r); await tick();                                  // k2 does not fit the new level: given back, never started
     expect(r.s.ticketLog).toBeNull();
     expect(ids(r.marks.release)).toEqual(['k2']);
     expect(ids(r.marks.start)).toEqual(['k1']);
-    rematch(r); await tick();                                  // k3, asked for the new level, plays
+    await rematch(r); await tick();                                  // k3, asked for the new level, plays
     expect(r.s.ticketLog?.id).toBe('k3');
     expect(ids(r.marks.start)).toEqual(['k1', 'k3']);
     expect(ids(r.marks.release)).toEqual(['k2']);
   });
 
-  it('#2706: a start mark without an answer goes again after MARK_RETRY_MS; a final refusal does not', async () => {
-    const r = numbered(); r.setProfile('p0');
-    r.marks.start.mockResolvedValue(failure(0, 'network'));
-    r.facade.startMatch(); await tick(); await tick();         // a seated bot start waits for k1 and plays it
+  it('#2706: a start plays only on the seed its start mark answered, never on one the ticket carries', async () => {
+    const r = numbered();
+    r.marks.start.mockResolvedValue({ ok: true, status: 200, body: { seed: 777 } });
+    r.facade.startMatch(); await tick();                     // no ticket at hand: the start asks for k1 (its fake carries 424242)
+    const answer = r.tickets.start(r.s, r.seatOf, () => false);
+    expect(answer.kind, 'a start with a spare waits for its mark').toBe('wait');
+    if (answer.kind !== 'wait') return;
+    await answer.until;
+    expect(answer.resume().ticket).toMatchObject({ id: 'k1', seed: 777 });
     expect(ids(r.marks.start)).toEqual(['k1']);
-    for (let i = 0; i < MARK_RETRY_MS.length + 1; i++) { r.timers.fire(); await tick(); }
-    expect(ids(r.marks.start), 'the first try and one per wait, then no more').toEqual(['k1', 'k1', 'k1']);
-    expect(r.logs.filter(l => l.includes('k1: start not marked'))).toHaveLength(1);
-    const closed = numbered(); closed.setProfile('p0');
-    closed.marks.start.mockResolvedValue(failure(409, 'ticket-closed'));
-    closed.facade.startMatch(); await tick(); await tick();
-    closed.timers.fire(); await tick();
-    expect(ids(closed.marks.start)).toEqual(['k1']);
   });
 
-  it('#2706: a refused log of a ticket whose mark never landed is shown to its account; one with a mark, or of another account, is not', async () => {
-    const rejected = async () => ({ ok: true, status: 200, body: { status: 'rejected', reason: 'too-fast' } }) as never;
-    const play = async (mark: 'ok' | 'lost', account = 'acc-a') => {
-      const r = numbered({ submit: rejected }); r.setProfile('p0');
-      if (mark === 'lost') r.marks.start.mockResolvedValue(failure(0, 'network'));
-      r.facade.startMatch(); await tick(); await tick();
-      for (let i = 0; i < MARK_RETRY_MS.length; i++) { r.timers.fire(); await tick(); }
-      r.setAccount(account);
-      r.tickets.ended({ id: 'k1', frames: idleFrames, checksum: 7 }); await tick();
-      return r.refused.mock.calls;
-    };
-    expect(await play('lost')).toEqual([['k1', 'p0']]);
-    expect(await play('ok')).toEqual([]);
-    expect(await play('lost', 'acc-b')).toEqual([]);
+  it('#2706: without a seed no match starts on the ticket: it is given back, a refused mark refuses a seated start, a lost one is retried', async () => {
+    const pump = async () => { for (let i = 0; i < 6; i++) await tick(); };
+    const closed = numbered(); closed.setProfile('p0');
+    closed.marks.start.mockResolvedValue(failure(409, 'ticket-closed'));
+    closed.facade.startMatch(); await pump();
+    expect(ids(closed.marks.start), 'a final refusal is not retried').toEqual(['k1']);
+    expect(closed.s.ticketLog).toBeNull();
+    expect(closed.startRefused).toHaveBeenCalledWith('ticket-closed');
+    expect(ids(closed.marks.release)).toEqual(['k1']);
+    // No answer: the mark goes again after MARK_RETRY_MS, and the wait ends at MARK_WAIT_MS without a seed.
+    const lost = numbered(); lost.setProfile('p0');
+    lost.marks.start.mockResolvedValue(failure(0, 'network'));
+    lost.facade.startMatch(); await pump();
+    expect(ids(lost.marks.start)).toEqual(['k1']);
+    lost.timers.fire(); await pump();
+    expect(ids(lost.marks.start), 'one retry per wait').toEqual(['k1', 'k1']);
+    expect(lost.s.ticketLog, 'never on the unseeded ticket').toBeNull();
+    expect(ids(lost.marks.release)).toEqual(['k1']);
   });
 
   it('#2706: a spare too old or of a bracket view left waiting is released; one of another account is not', async () => {
     const stale = numbered();
     stale.facade.startMatch(); await tick();
-    stale.advance(SPARE_MAX_AGE_MS); rematch(stale); await tick();
+    stale.advance(SPARE_MAX_AGE_MS); await rematch(stale); await tick();
     expect(ids(stale.marks.release)).toEqual(['k1']);
     // The concrete case of #2706: the bracket view primed T1, the start came after SPARE_MAX_AGE_MS and asked for T2.
     const tour = numbered({ mode: 'tournament', live: true }); tour.setProfile('p0'); tour.s.tour.bracketId = 'br-1';
@@ -339,7 +341,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     // The ticket of another account: this session cannot release it, so it is left as before.
     const other = numbered();
     other.facade.startMatch(); await tick();
-    other.setAccount('acc-b'); rematch(other); await tick();
+    other.setAccount('acc-b'); await rematch(other); await tick();
     expect(ids(other.marks.release)).toEqual([]);
   });
 
@@ -347,7 +349,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     const fresh = rig(), stale = rig();
     for (const r of [fresh, stale]) { r.facade.startMatch(); await tick(); }
     fresh.advance(SPARE_MAX_AGE_MS - 1); stale.advance(SPARE_MAX_AGE_MS);
-    rematch(fresh); rematch(stale);
+    await rematch(fresh); await rematch(stale);
     expect(fresh.s.ticketLog?.id).toBe('t1');
     expect(stale.s.ticketLog).toBeNull();
     expect(SPARE_MAX_AGE_MS).toBe(5 * 60_000);
@@ -357,7 +359,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     for (const body of [(app: ReturnType<typeof createAppState>) => ticketFor(app, { side: 1 }), (app: ReturnType<typeof createAppState>) => ticketFor(app, { initialFrame: 5 + app.session.match.frame })]) {
       const r = rig({ issue: async () => ({ ok: true, status: 201, body: body(r.app) }) });
       r.facade.startMatch(); await tick();
-      rematch(r);
+      await rematch(r);
       expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
     }
   });
@@ -369,7 +371,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     r.facade.startMatch();
     expect(r.s.matchIdentity).toBe(2);
     await tick();
-    r.facade.startMatch(); r.facade.startMatch();
+    r.facade.startMatch(); await tick(); r.facade.startMatch(); await tick();   // a start on the spare waits for its seed (#2706)
     expect(r.s.matchIdentity).toBeGreaterThanOrEqual(3);
   });
 
@@ -378,7 +380,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
       const r = rig({ mode });
       if (mode === 'tournament') r.facade.newGame(); else r.facade.startMatch();
       expect(r.s.matchIdentity, mode).toBe(1); expect(r.requests, mode).toHaveLength(0); expect(r.s.ticketLog, mode).toBeNull();
-      if (mode !== 'bots') { r.facade.showTournament(); rematch(r); expect(r.requests, mode).toHaveLength(0); }
+      if (mode !== 'bots') { r.facade.showTournament(); r.s.match.phase = 'over'; r.facade.startOrRestart(); expect(r.requests, mode).toHaveLength(0); }
     }
   });
 
@@ -390,7 +392,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
 
   it('leaving the match uploads nothing; the open log is dropped', async () => {
     const r = rig();
-    r.facade.startMatch(); await tick(); rematch(r);
+    r.facade.startMatch(); await tick(); await rematch(r);
     expect(r.s.ticketLog).not.toBeNull();
     r.facade.toMainMenu();
     expect(r.s.ticketLog).toBeNull();
@@ -400,7 +402,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
 
   it('game over hands the log and checksum to ticketEnded once and clears it', async () => {
     const r = rig();
-    r.facade.startMatch(); await tick(); rematch(r);
+    r.facade.startMatch(); await tick(); await rematch(r);
     const frames = r.s.ticketLog!.frames;
     for (let i = 0; i < 3; i++) G.tickGame(r.app, { rng: seededRng(1), controls: () => [idle, idle], updateDecor: noop, sinks: sinksOf(r) });
     expect(frames).toHaveLength(3);   // one frame pair per tick that ran the sim
@@ -428,7 +430,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
     expect(r.requests).toHaveLength(1);
     expect(r.requests[0]).toMatchObject({ mode: '2p', profiles: [null, 'p1'], declared: DECLARED, declared1: other, rules: { mode: '2p' } });
     expect(r.requests[0]).not.toHaveProperty('profileId');
-    await tick(); rematch(r);
+    await tick(); await rematch(r);
     expect(r.s.ticketLog?.id).toBe('t1');   // the rematch plays on it
     expect(r.requests).toHaveLength(2);   // 2p prefetches the next ticket for the rematch, as bot does
   });
@@ -454,7 +456,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
     const r = rig({ mode: 'tournament' }); r.setProfile('p0', 0);
     r.facade.showTournament(); await tick();   // opens the bracket and primes
     expect(r.requests).toHaveLength(1);
-    r.facade.newGame();
+    r.facade.newGame(); await tick();   // the start waits for its seed (#2706)
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.s.tour.cur!.m.ticketId).toBe('t1');
     await tick();
@@ -474,7 +476,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
     await tick();
     r.facade.showTournament();
     expect(r.requests).toHaveLength(1);   // a fitting spare waits
-    r.facade.newGame();
+    r.facade.newGame(); await tick();   // the start waits for its seed (#2706)
     expect(r.s.ticketLog?.id).toBe('t1');
   });
 
@@ -500,18 +502,18 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
     ]) {
       const r = rig({ mode: '2p' }); r.setProfile('p1', 1);
       start(r); await tick();
-      change(r); rematch(r);
+      change(r); await rematch(r);
       expect(r.s.ticketLog).toBeNull();
       expect(r.requests).toHaveLength(2);
     }
     // the same two sides fit
-    const same = rig({ mode: '2p' }); same.setProfile('p1', 1); start(same); await tick(); rematch(same);
+    const same = rig({ mode: '2p' }); same.setProfile('p1', 1); start(same); await tick(); await rematch(same);
     expect(same.s.ticketLog?.id).toBe('t1');
   });
 
   it('a ticket issued for another mode than the request is not used', async () => {
     const r = rig({ mode: '2p', issue: async () => ({ ok: true, status: 201, body: ticketFor(r.app, { mode: 'bot', rules: { ...ticketFor(r.app).rules, mode: 'bot' } }) }) });
-    r.setProfile('p1', 1); start(r); await tick(); rematch(r);
+    r.setProfile('p1', 1); start(r); await tick(); await rematch(r);
     expect(r.s.ticketLog).toBeNull();
     expect(r.logs.some(l => l.includes('differs from the match'))).toBe(true);
   });
@@ -519,7 +521,7 @@ describe('local 2p and tournament match tickets (#1346 slice 3)', () => {
   it('game over of a 2p or tournament match on a ticket hands the log to ticketEnded', async () => {
     for (const mode of ['2p', 'tournament'] as const) {
       const r = rig({ mode }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-      if (mode === 'tournament') { r.facade.showTournament(); await tick(); await tick(); r.facade.newGame(); } else { start(r); await tick(); rematch(r); }
+      if (mode === 'tournament') { r.facade.showTournament(); await tick(); await tick(); r.facade.newGame(); await tick(); } else { start(r); await tick(); await rematch(r); }
       expect(r.s.ticketLog?.id, mode).toBe('t1');
       r.s.match.score = [0, 0]; r.s.match.phase = 'play';
       G.gameOver(r.app, 1, r.s.match.stats, r.deps);
@@ -560,7 +562,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     await first.economy.refresh('p0'); await first.economy.refresh('p1');
     const r = rig({ mode: '2p', submit }); r.setProfile('p0', 0); r.setProfile('p1', 1);
     r.unsent.mockImplementation((e: UnsentLocal) => first.queue.enqueue(e));
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     matchAwards(r.s).views = [reward(30, 0), reward(10, 0)];
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
     await tick(); await first.queue.drain();
@@ -581,7 +583,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   /** A 2p match with two profiles, ticket t1 taken; returns the rig after its log was handed to `ended`. */
   async function finished(submit: () => Promise<Reply<never>>) {
     const r = rig({ mode: '2p', submit }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     r.setAccount('acc-b');   // the account that fetched the ticket owns the result, not the one signed in at the end
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
     await tick();
@@ -589,7 +591,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   }
   it('a give-up before the first tick (a log of 0 frames) uploads nothing and hands nothing over (#2410)', async () => {
     const r = rig({ mode: '2p' }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: [], checksum: 7, giveUp: { seat: null } });
     await tick();
     expect(r.submits).toHaveLength(0);
@@ -605,10 +607,10 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     let fail = (): void => {};
     const submit = () => new Promise<Reply<MatchVerdict>>(resolve => { fail = () => { resolve({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }); }; });
     const r = rig({ mode: '2p', submit }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
     matchAwards(r.s).views = [reward(20, 100), reward(9, 76)];   // the game settles right after its log went out
-    rematch(r);
+    await rematch(r);
     matchAwards(r.s).views = [reward(1, 2), reward(3, 4)];
     expect(r.unsent).not.toHaveBeenCalled();
     fail(); await tick();
@@ -616,7 +618,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   });
   it('only the sides with a profile are handed over', async () => {
     const r = rig({ mode: '2p' }); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p1', estimate: NOTHING }] }));
   });
@@ -632,11 +634,11 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   it('#1548: an accepted upload tells each profile side it settled, once; a failure, a refusal or another account tells none', async () => {
     const accepted = async () => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner: 0, ticks: 1 } } }) as never;
     const r = rig({ mode: '2p', submit: accepted }); r.setProfile('p0', 0); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.settled.mock.calls).toEqual([['p0'], ['p1']]);
     const guestSide = rig({ mode: '2p', submit: accepted }); guestSide.setProfile('p1', 1);
-    start(guestSide); await tick(); rematch(guestSide);
+    start(guestSide); await tick(); await rematch(guestSide);
     guestSide.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(guestSide.settled.mock.calls, 'a guest side is never read').toEqual([['p1']]);
     expect((await finished(accepted)).settled, 'the account changed meanwhile').not.toHaveBeenCalled();
@@ -647,14 +649,14 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
       async () => ({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }) as never,
     ]) {
       const f = rig({ mode: '2p', submit }); f.setProfile('p0', 0);
-      start(f); await tick(); rematch(f);
+      start(f); await tick(); await rematch(f);
       f.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
       expect(f.settled).not.toHaveBeenCalled();
     }
   });
   it('a bot match fails over to unsent for its one profile', async () => {
     const r = rig({ mode: 'bot' }); r.setProfile('p0');
-    r.facade.startMatch(); await tick(); rematch(r);
+    r.facade.startMatch(); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p0', estimate: NOTHING }] }));
   });
@@ -667,21 +669,21 @@ describe('offline start (#1346 D6)', () => {
     r.facade.startMatch();
     expect(r.offlineStart).not.toHaveBeenCalled();   // nothing failed yet
     await tick();
-    rematch(r);   // the backoff runs: no ticket, and the last attempt failed for being offline
+    await rematch(r);   // the backoff runs: no ticket, and the last attempt failed for being offline
     expect(r.s.ticketLog).toBeNull();
     expect(r.offlineStart).toHaveBeenCalledTimes(1);
     online = true; r.advance(TICKETS_OFF_MS);
-    rematch(r);   // asks again, no spare yet, still flagged
+    await rematch(r);   // asks again, no spare yet, still flagged
     expect(r.offlineStart).toHaveBeenCalledTimes(2);
     await tick();
-    rematch(r);
+    await rematch(r);
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.offlineStart).toHaveBeenCalledTimes(2);   // a ticket start says nothing
   });
   // Which failures count as offline is tested at the issuer (ticket-issuer.test.ts); this is the wiring of a refusal.
   it('a refusal does not count as offline', async () => {
     const r = rig({ issue: async () => failure(429, 'too-many-tickets') });
-    r.facade.startMatch(); await tick(); rematch(r);
+    r.facade.startMatch(); await tick(); await rematch(r);
     expect(r.offlineStart).not.toHaveBeenCalled();
   });
   it.each(['version-mismatch', 'career-locked', 'event-unavailable', 'invalid-ticket'])(
@@ -694,7 +696,7 @@ describe('offline start (#1346 D6)', () => {
       expect(r.s.matchIdentity).toBe(0);
       expect(r.offlineStart).not.toHaveBeenCalled();
       const before = r.requests.length;
-      rematch(r); await tick();
+      await rematch(r); await tick();
       expect(r.requests.length).toBeGreaterThan(before);
       expect(r.startRefused).toHaveBeenLastCalledWith(error);
       expect(r.s.matchIdentity).toBe(0);
@@ -714,13 +716,13 @@ describe('offline start (#1346 D6)', () => {
     const r = rig({ live: true, issue: async () => refused ? failure(409, 'version-mismatch') : { ok: true, status: 201, body: ticketFor(r.app) } });
     r.setProfile('p0'); r.facade.startMatch(); await tick();
     expect(r.startRefused).toHaveBeenLastCalledWith('version-mismatch');
-    refused = false; rematch(r); await tick();
+    refused = false; await rematch(r); await tick();
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.startRefused).toHaveBeenCalledTimes(1);
   });
   it('applies to 2p starts with a profile, and not to a guests-only start', async () => {
     const r = rig({ mode: '2p', issue: async () => failure(0, 'network') }); r.setProfile('p1', 1);
-    start(r); await tick(); rematch(r);
+    start(r); await tick(); await rematch(r);
     expect(r.offlineStart).toHaveBeenCalledTimes(1);
   });
 });
@@ -760,7 +762,7 @@ describe('tournament registration (#1346 AC-7)', () => {
   it('waits for the uploads in flight before it sends', async () => {
     let release: () => void = () => {};
     const r = rig({ mode: '2p', submit: () => new Promise(res => { release = () => res({ ok: false, status: 422, error: 'ticket-void', reason: null, retryAfterMs: null }); }) });
-    r.setProfile('p0', 0); start(r); await tick(); rematch(r);
+    r.setProfile('p0', 0); start(r); await tick(); await rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 1 });
     const done = r.tickets.register(reg);
     await tick(); await tick();
@@ -788,7 +790,7 @@ describe('the server bracket of a tournament run (#1497)', () => {
     const r = rig({ mode: 'tournament' }); r.setProfile('p0'); r.s.tour.bracketId = 'br-9';
     r.tickets.primeTournament(r.s, r.seatOf); await tick();
     expect(r.requests[0]).toMatchObject({ mode: 'tournament', bracketId: 'br-9', profiles: ['p0', null] });
-    r.facade.newGame();
+    r.facade.newGame(); await tick();   // the start waits for its seed (#2706)
     expect(r.s.ticketLog?.id).toBe('t1');
     const two = rig({ mode: '2p' }); two.setProfile('p0'); two.s.tour.bracketId = 'br-9';
     two.facade.startMatch(); await tick();
@@ -803,7 +805,7 @@ describe('the server bracket of a tournament run (#1497)', () => {
     expect(r.s.ticketLog).toBeNull();
     r.s.tour.bracketId = 'br-1';
     r.tickets.primeTournament(r.s, r.seatOf); await tick();
-    r.facade.newGame();
+    r.facade.newGame(); await tick();   // the start waits for its seed (#2706)
     expect(r.s.ticketLog?.id).toBe('t1');
   });
 
@@ -852,7 +854,7 @@ describe('the server bracket of a tournament run (#1497)', () => {
     expect(r.s.tour.bracketId).toBe('br-1');
     expect(r.requests).toHaveLength(1);
     expect(r.requests[0]).toMatchObject({ mode: 'tournament', bracketId: 'br-1' });
-    r.facade.newGame();
+    r.facade.newGame(); await tick();   // the start waits for its seed (#2706)
     expect(r.s.ticketLog?.id).toBe('t1');
   });
 
@@ -902,10 +904,10 @@ describe('a live start waits for its ticket (#1540)', () => {
       expect(r.startRefused).not.toHaveBeenCalled();
       expect(r.offlineStart).toHaveBeenCalledWith(status === 0 ? undefined : 'unavailable');
       expect(r.tickets.start(r.s, r.seatOf, () => live)).toEqual({ kind: 'now', ticket: null, unpaid: true, ...(status === 0 ? {} : { refusal: 'unavailable' }) });
-      rematch(r); await tick();
+      await rematch(r); await tick();
       expect(r.s.matchIdentity).toBe(2);
       expect(r.requests, 'practice during the outage backoff sends no request').toHaveLength(1);
-      r.advance(600_000); rematch(r); await tick();
+      r.advance(600_000); await rematch(r); await tick();
       expect(r.requests, 'the existing ten-minute request backoff remains').toHaveLength(2);
     }
   });
@@ -918,7 +920,7 @@ describe('a live start waits for its ticket (#1540)', () => {
     expect(r.offlineStart).not.toHaveBeenCalled();
     expect(r.startRefused).not.toHaveBeenCalled();
     expect(r.tickets.start(r.s, r.seatOf, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    rematch(r); await tick();
+    await rematch(r); await tick();
     expect(r.s.matchIdentity).toBe(2);
     expect(r.requests).toHaveLength(1);
   });
@@ -1119,7 +1121,7 @@ describe('career ticket confirmations', () => {
       const q = req;
       return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level ?? r.s.level, ...(q.personality ? { personality: [q.personality[0], q.personality[1]] } : {}) } }) };
     } }); r.setProfile('original'); selectCareer(r.s, first);
-    start(r); await tick(); rematch(r); await tick();
+    start(r); await tick(); await rematch(r); await tick();
     // The session has already moved to another profile and opponent when this upload completes.
     r.setProfile('other'); selectCareer(r.s, CAREER_OPPONENTS[1]!.id);
     return r;

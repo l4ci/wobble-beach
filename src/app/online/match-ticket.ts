@@ -1,6 +1,6 @@
 import {
   ROUTES, MATCH_CHECKPOINT_STRIDE, MATCH_ERROR_CODES, isMatchSeatRating,
-  type MatchCheckpoint, type MatchJoinRequest, type MatchPublicIdCheck, type MatchPublicIdVerdict, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentBracket, type TournamentBracketRequest, type TournamentRegistration, type TournamentRegistrationReply,
+  type MatchCheckpoint, type MatchJoinRequest, type MatchPublicIdCheck, type MatchPublicIdVerdict, type MatchRankedPass, type MatchRankedPassRequest, type MatchStartReply, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentBracket, type TournamentBracketRequest, type TournamentRegistration, type TournamentRegistrationReply,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
 import { createMatchChain } from '../../net/match-chain';
@@ -29,8 +29,11 @@ export interface TicketClient {
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
   status(id: string): Promise<Reply<MatchTicketStatus>>;
-  /** The start mark of a local ticket (#2706): its match has started, so the server refuses to release it. `204`. */
-  start(id: string): Promise<Reply<null>>;
+  /**
+   * The start mark of a local ticket (#2706): `200` with the match seed, which the issue answer leaves out, the same for every
+   * repeat. From here the server refuses to release the ticket and counts its log.
+   */
+  start(id: string): Promise<Reply<MatchStartReply>>;
   /** Gives back a local ticket the client will not play (#2706): `204`; `409 ticket-started` once it has the start mark. */
   release(id: string): Promise<Reply<null>>;
   /** Whether the other seat's hello public id is the public id of that seat's account (#2370). */
@@ -68,7 +71,7 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),
-    start: id => call(ROUTES.matchStart, { id }, undefined, null),
+    start: id => call(ROUTES.matchStart, { id }, undefined, ROUTES.matchStart.res),
     release: id => call(ROUTES.matchRelease, { id }, undefined, null),
     publicId: (id, check) => call(ROUTES.matchPublicId, { id }, check, ROUTES.matchPublicId.res),
     register: reg => call(ROUTES.tournamentRegistration, {}, reg, ROUTES.tournamentRegistration.res),

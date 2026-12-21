@@ -63,7 +63,7 @@ async function rig() {
     const res = await post(a, TICKETS, request(fx));
     expect(res.statusCode).toBe(201);
     if (fx.rules.mode !== 'online') {
-      expect((await post(a, startUrl(res.json().id as string), {})).statusCode).toBe(204);   // a local log counts from its start mark (#2706)
+      expect((await post(a, startUrl(res.json().id as string), {})).statusCode).toBe(200);   // a local log counts from its start mark (#2706)
       skew += matchMs(fx);
     }
     return res.json().id as string;

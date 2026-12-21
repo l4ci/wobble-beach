@@ -114,7 +114,7 @@ describe('shadow ledger conformance through the match route', () => {
         expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(202);
         expect((await post(b!, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
       } else {
-        expect((await post(a, startUrl(id), {})).statusCode).toBe(204);   // a local log counts from its start mark (#2706)
+        expect((await post(a, startUrl(id), {})).statusCode).toBe(200);   // a local log counts from its start mark (#2706)
         now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
         expect((await post(a, resultUrl(id), submissionOf(fx))).statusCode).toBe(200);
       }
