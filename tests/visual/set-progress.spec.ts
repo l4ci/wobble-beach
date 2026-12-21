@@ -110,7 +110,10 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
       }
       await expect(page.locator('#c')).toHaveAttribute('aria-describedby', /match-status/);
       const hud = await page.screenshot({ clip: { x: Math.max(0, width / 2 - 190), y: 0, width: Math.min(width, 380), height: 205 } });
-      await expectMatchesRef(info, `set-progress-${locale}-${width}x${height}-${label}`, hud);
+      // The HUD pixels do not depend on the language, except in these two states at 568x320 (their German and English refs differ, checked by shasum, #2768): a ref per language there, one German ref elsewhere. The geometry checks above run in both languages.
+      if (locale === 'de' || (width === 568 && height === 320 && (label === 'straight-final' || label === 'fifth-final'))) {
+        await expectMatchesRef(info, `set-progress-${locale}-${width}x${height}-${label}`, hud);
+      }
       console.log(`${label} ${width}x${height}: slots=${paints.diamonds.length}, minDiameter=${Math.min(...paints.diamonds.map(d => d.right - d.x))}, minGap=${Math.min(...paints.diamonds.map(d => scoreTop - d.bottom))}`);
     }
     expect(errors).toEqual([]);

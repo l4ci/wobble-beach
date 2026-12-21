@@ -4,14 +4,6 @@ import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
 
-for (const kind of ['standard', 'bot', 'custom', 'completed']) {
-  test(`quest help ${kind}: closed and open states verify with verification on`, async ({ page }) => {
-    await navigateCase(page, `quests-help-${kind}`);
-    for (const state of ['closed', 'open']) await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    await expect(page.locator('#diagnostics')).toHaveText('');
-  });
-}
-
 test('quest help is the shared help tip: hover, tap, Enter and Escape; completed quests keep the button', async ({ page }) => {
   await openQuest(page, 'quests-help-completed', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');

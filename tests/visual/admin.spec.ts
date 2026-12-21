@@ -9,6 +9,7 @@ import { collectPageErrors } from '../support/page-errors';
 import { installMenuPad } from '../support/menu-pad';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
+// Tests that check only state and access (no layout, no touch) carry @desktop alone: Chromium and WebKit, no mobile projects (#2768).
 const stats: AdminStats = {
   asOf: '2026-11-03T00:00:00.000Z',
   bots: { window: 'utc-days', minMatches: 10, days: [
@@ -119,7 +120,7 @@ for (const lang of ['de', 'en'] as const) {
     expect(state.errors).toEqual([]);
   });
 }
-test('224 denied entry, error retry, and revoked role clear the open screen @desktop @mobile', async ({ page }) => {
+test('224 denied entry, error retry, and revoked role clear the open screen @desktop', async ({ page }) => {
   const state = await setup(page, 'en');
   await openAdmin(page); await page.locator('#admin-tab-accounts').click(); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
   state.fail(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('could not be loaded');
@@ -135,7 +136,7 @@ test('224 denied entry, error retry, and revoked role clear the open screen @des
 });
 // Separate pages keep one role's pending device requests and page errors out of the next role's navigation.
 for (const role of [null, false] as const) {
-  test(`224 ${role === null ? 'guest' : 'regular account'} cannot reveal aggregates through DOM manipulation @desktop @mobile`, async ({ page }) => {
+  test(`224 ${role === null ? 'guest' : 'regular account'} cannot reveal aggregates through DOM manipulation @desktop`, async ({ page }) => {
     const state = await setup(page, 'en', role);
     await openSettings(page);
     await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);
@@ -146,7 +147,7 @@ for (const role of [null, false] as const) {
     expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
   });
 }
-test('224 loading response cannot restore aggregates after logout @desktop @mobile', async ({ page }) => {
+test('224 loading response cannot restore aggregates after logout @desktop', async ({ page }) => {
   const state = await setup(page, 'en');
   let release!: () => void, entered!: () => void;
   const started = new Promise<void>(resolve => { entered = resolve; });
@@ -164,7 +165,7 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   expect(state.errors).toEqual([]);
 });
 
-test('949 tracking unavailable remains distinct from zero and refresh recovers @desktop @mobile', async ({ page }) => {
+test('949 tracking unavailable remains distinct from zero and refresh recovers @desktop', async ({ page }) => {
   const state = await setup(page, 'en');
   await openAdmin(page);
   await expect(page.locator('[data-live-visitors]')).toHaveText('4');

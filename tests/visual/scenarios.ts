@@ -89,7 +89,8 @@ export const setViewport = async (page: Page, size: { width: number; height: num
 
 /** Header flow coverage at the same three sizes, with real rendered screen content. */
 const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 'tournament'] as const).flatMap(screen =>
-  (screen === 'bot' || screen === '2p' || screen === 'tournament'
+  // The bot setup at 844x240 rendered the same pixels as the 2p one (same step-2 card), so only 2p and tournament have a short layout (#2768).
+  (screen === '2p' || screen === 'tournament'
     ? ['desktop', 'compact', 'portrait', 'short'] as const : ['desktop', 'compact', 'portrait'] as const).map(layout => ({
     name: `header-${screen}-${layout}`, preset: screen === '2p' ? 'twoPlayers' : 'player',
     viewport: layout === 'portrait' ? 'mobile' : 'desktop', compare: 'ref',

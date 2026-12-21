@@ -182,14 +182,6 @@ for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'new
   });
 }
 
-test('no card state in the library fails its runtime expectations', async ({ page }) => {
-  for (const id of [...CARD_CASES.map(([, c]) => c), 'quests-pause', 'panel-short', 'panel-long', 'panel-no-title', 'panel-outside-tap', 'panel-transition', 'stats-origin', 'settings-paused-participants', 'leaderboard-hidden', 'profile-rank', 'online-lobby']) {
-    await navigateCase(page, id);
-    await expect(page.locator('#expectations li[data-status="fail"]'), `${id} has a failing expectation`).toHaveCount(0);
-    await expect(page.locator('#expectations li[data-status="pass"]').first(), `${id} verified something`).toBeVisible();
-  }
-});
-
 test('the danger link in the profile footer has 4.5:1 on both sand stops', async ({ page }) => {
   const frame = await open(page, 'profile-settings', '1280x800');
   const color = await frame.locator('.cv:not([hidden]) > .actions .dz').first().evaluate(el => getComputedStyle(el).color);

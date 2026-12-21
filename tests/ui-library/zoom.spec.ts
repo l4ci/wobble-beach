@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import type { FixtureEvent } from '../../tools/ui-library/types';
 import { openVerifiedFrame } from './verified-frame';
 
-/** In-game zoom-out (#1559): the Settings entry, the zoom bar and the shared bottom bar, each state verified. */
+/** In-game zoom-out (#1559): the Settings entry, the zoom bar and the shared bottom bar, each state verified (settings-zoom's own states are verified by declared-states.spec.ts). */
 
-const STATES: [string, string[]][] = [['settings-zoom', ['entry', 'stored', 'disabled']], ['zoom-bar', ['default', 'lower-end']], ['control-bar', ['replay', 'zoom']]];
+const STATES: [string, string[]][] = [['zoom-bar', ['default', 'lower-end']], ['control-bar', ['replay', 'zoom']]];
 for (const [id, states] of STATES) for (const state of states) test(`${id} ${state} verifies`, async ({ page }) => {
   await openVerifiedFrame(page, id, state);
 });

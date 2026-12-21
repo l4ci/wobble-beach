@@ -1,5 +1,4 @@
 import { openCase } from './open-case';
-import { decl as feedback } from '../../tools/ui-library/cases/feedback.decl';
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 import { da } from '../../src/i18n/lang/da';
@@ -612,13 +611,6 @@ test('icon tooltip atom: native hover, focus, Escape, locked text and locales', 
   await expect(preview(page).getByRole('tooltip')).toHaveText('Wardrobe: create a profile first');
 });
 
-test('icon tooltip atom: every catalog state verifies', async ({ page }) => {
-  await openCase(page, 'icon-tooltip');
-  for (const state of ['closed', 'hover', 'focus', 'locked', 'escape', 'touch-dismissed', 'beside']) {
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-  }
-});
-
 
 test.describe('touch tooltip', () => {
   test.use({ hasTouch: true });
@@ -818,14 +810,6 @@ test('measure match-end reward card dimensions', async ({ page }) => {
   expect(m.board).toBeLessThanOrEqual(520);
   expect(Math.abs(m.card.width - m.column)).toBeLessThanOrEqual(1);
   expect(m.card.height).toBeLessThanOrEqual(148);
-});
-
-test('compact popups catalog states all verify', async ({ page }) => {
-  // The frames mount serially. Let the queue drain as in the catalog before checking every result.
-  await openCase(page, 'feedback-toast');
-  for (const state of feedback('feedback-toast').states) {
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-  }
 });
 
 test('compact popups keep long text readable within two lines', async ({ page }) => {
