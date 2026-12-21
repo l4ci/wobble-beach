@@ -51,17 +51,26 @@ export async function installPeerClock(page: Page): Promise<void> {
 export const freezePeers = (pages: Page[]) => Promise.all(pages.map(async p =>
   p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000))));
 
-/** Wait only for packets already handed to RTC; future timer-driven packets need another advance. */
-export async function settlePeerDelivery(pages: Page[]): Promise<void> {
+/** #2749: at load 50 to 55, no settle of 6000 had to wait for a packet, and the slowest check of both pages took 0.25 s.
+ * The limit is this wait's own, not Playwright's default, and the failure names the counters of each page. */
+export const PEER_DELIVERY_LIMIT_MS = 5_000;
+
+/** Wait only for packets already handed to RTC; future timer-driven packets need another advance.
+ * On failure the message lists `sent`, `received` and `open` per page: the receiver that stays behind is the stalled side. */
+export async function settlePeerDelivery(pages: Page[], limitMs = PEER_DELIVERY_LIMIT_MS): Promise<void> {
   await expect.poll(async () => {
     const wire = await Promise.all(pages.map(p => p.evaluate(() => {
       const w = window.__peerWire;
       return { sent: w.sent, received: w.received, open: w.open() };
     })));
     // Pairing and intentional disconnected-end checks can have no live channel.
-    if (wire.some(w => !w.open)) return true;
-    return wire.every((w, i) => w.received >= wire[1 - i]!.sent);
-  }, { intervals: [1, 5, 10], message: 'deliver already-sent native RTC packets with clocks frozen' }).toBe(true);
+    if (wire.some(w => !w.open)) return [];
+    if (wire.every((w, i) => w.received >= wire[1 - i]!.sent)) return [];
+    return wire.map((w, i) => `page ${i}: sent ${w.sent}, received ${w.received}, open ${w.open}`);
+  }, {
+    intervals: [1, 5, 10], timeout: limitMs,
+    message: `deliver already-sent native RTC packets with clocks frozen within ${limitMs} ms`,
+  }).toEqual([]);
 }
 
 /** Coordinated bounded steps; larger slices are reserved for acknowledged pauses. */
