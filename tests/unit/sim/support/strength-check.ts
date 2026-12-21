@@ -11,8 +11,8 @@ const MATCHES = 2000;
  * One test file per level calls this, so vitest plays the three levels in parallel workers.
  *
  * Opt-in (#2768): 6,000 full matches cost about a minute on three cores, so the default run skips them.
- * Run after every change to the bot or its difficulty values:
- *   BOT_STRENGTH=1 pnpm exec vitest run tests/unit/sim/bot-strength-easy.test.ts tests/unit/sim/bot-strength-medium.test.ts tests/unit/sim/bot-strength-hard.test.ts
+ * Run after every change to the game mechanics or the bots (AGENTS.md, Bot rule):
+ *   BOT_STRENGTH=1 pnpm exec vitest run tests/unit/sim/bot-strength
  */
 export function strengthTest(level: number): void {
   const name = DIFF[level]!.name;
