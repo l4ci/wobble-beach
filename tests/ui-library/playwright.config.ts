@@ -8,6 +8,7 @@ const outputDir = fileURLToPath(new URL('../visual/__out__/ui-library/results', 
 export default defineConfig({
   testDir: '.', testMatch: '*.spec.ts', workers, timeout: 30_000,
   outputDir, reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'ui-library' }]],
+  globalSetup: '../support/browser-slots-setup.ts', // machine-wide browser worker limit (#2754)
   // No trace (#1228): a full trace added about a sixth to the run (catalog.spec.ts, chromium: 76 s to 90 s) and 5 s waits timed out under it.
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {

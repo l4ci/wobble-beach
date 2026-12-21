@@ -4,12 +4,12 @@ import { playwrightPorts } from '../../support/playwright-ports';
 const slot = { PORT: '20200', SIGNAL_PORT: '20210', ROTA_PORT_BASE: '20200', ROTA_PORT_BLOCK: '20' };
 
 describe('Playwright listener reservations', () => {
-  it('retains standalone defaults for sequential suites', () => {
+  it('retains standalone ports and runs two workers by default (#2754)', () => {
     const visual = playwrightPorts('visual', {}), engines = playwrightPorts('engines', {});
-    expect(visual.workers).toBe(3);
-    expect(engines.workers).toBe(4);
-    expect([visual.port, visual.workerPort(0), visual.workerPort(1), visual.workerPort(2)]).toEqual([4173, 4174, 4175, 4176]);
-    expect([engines.port, engines.workerPort(0), engines.workerPort(1), engines.workerPort(3)]).toEqual([4175, 3175, 3176, 3178]);
+    expect(visual.workers).toBe(2);
+    expect(engines.workers).toBe(2);
+    expect([visual.port, visual.workerPort(0), visual.workerPort(1)]).toEqual([4173, 4174, 4175]);
+    expect([engines.port, engines.workerPort(0), engines.workerPort(1)]).toEqual([4175, 3175, 3176]);
   });
 
   it.each(['visual', 'engines'] as const)('%s derives unspecified listeners from PORT with an optional slot width', suite => {
@@ -113,9 +113,9 @@ describe('Playwright listener reservations', () => {
 });
 
 describe('ui-library listener reservation', () => {
-  it('defaults to 57961 and uses four workers', () => {
+  it('defaults to 57961 and uses two workers', () => {
     const ports = playwrightPorts('ui-library', {});
-    expect([ports.port, ports.workers]).toEqual([57961, 4]);
+    expect([ports.port, ports.workers]).toEqual([57961, 2]);
   });
 
   it('takes the slot base from ROTA_PORT_BASE', () => {

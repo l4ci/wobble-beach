@@ -14,6 +14,7 @@ export default defineConfig({
   // Each config has its own outputDir: Playwright empties it when a run starts, and runs of two suites side by side cleared each other's (#1218).
   outputDir: 'test-results/visual',
   reporter: [['list'], ['./tests/support/keep-failure-reporter.ts', { name: 'visual' }]],
+  globalSetup: './tests/support/browser-slots-setup.ts', // machine-wide browser worker limit (#2754)
   webServer: {
     command: 'node tests/visual/serve.mjs',
     env: { PORT: String(PORT) },

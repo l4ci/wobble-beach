@@ -60,7 +60,10 @@ const needsBuilds = suites.some(s => stepNamed(s)?.builds);
 // The gate's shared builds are groups of their own; a run of ui-library or accounts alone needs none.
 const plan = gateGroups(suites, script, explicit ? portPlan(process.env) : null).filter(g => needsBuilds || !g.name.startsWith('build-'));
 const filesOf = Object.fromEntries(groups.map(g => [g.suite, g.files]));
-const env = { ...process.env, PATH: `${root}/node_modules/.bin:${process.env.PATH}` };
+// Inside a merge train (or with WB_BROWSER_RESERVE=1) keep the browser workers between suites, as the gate does (#2754).
+const { reserveForTrain } = await import('../tests/support/browser-slots.ts'); // only runs that start suites load it
+const reservation = await reserveForTrain(process.env, root);
+const env = { ...process.env, ...reservation, PATH: `${root}/node_modules/.bin:${process.env.PATH}` };
 const fmt = ms => `${Math.floor(ms / 60000)}m${String(Math.round(ms / 1000) % 60).padStart(2, '0')}s`;
 
 function runCommand(command, extraEnv) {
