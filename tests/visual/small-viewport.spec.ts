@@ -93,9 +93,9 @@ test.describe('overlays on a small viewport @desktop', () => {
   });
 
   test('onboarding: headline and submit button reachable', async ({ page }) => {
+    // A new browser context has an empty storage, so the first load already shows the onboarding. A clear plus
+    // reload during that boot once hung on WebKit until the 60 s test timeout (gate of 2026-12-19, #2768).
     await page.goto(BUILD);
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
     await expectBooted(page, '#m-onboard');
     await visible(page, '#ob-new');
     await visible(page, '#ob-login');
