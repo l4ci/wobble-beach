@@ -3,37 +3,30 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { languageOptions } from './settings-lang';
+import { installMenuPad, type MenuPad } from '../support/menu-pad';
 
 // The language and point sound dropdowns on the real Settings screen (#1092): the menu navigation, the gamepad,
 // the panel animation and the preview sound must all work with the list, not only the library case.
-type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] }; __nodes: number };
+type NodeWindow = Window & { __nodes: number };
 
-async function boot(page: Page): Promise<void> {
+async function boot(page: Page): Promise<MenuPad> {
   await seedPage(page, { preset: PRESETS.player }, () => {
-    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    Object.assign(window, { menuPad: pad, __nodes: 0 });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
+    Object.assign(window, { __nodes: 0 });
     // The counts below are effect previews only: menu sounds (#2299) and the menu music (#2315) are turned down to zero.
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...settings, uiVolume: 0, musicVolume: 0 }));
     // Counts the sound sources the app starts, to see whether a preview played.
     for (const name of ['createOscillator', 'createBufferSource'] as const) {
       const orig = AudioContext.prototype[name] as () => AudioNode;
-      (AudioContext.prototype as unknown as Record<string, () => AudioNode>)[name] = function (this: AudioContext) { (window as unknown as PadWindow).__nodes++; return orig.call(this); };
+      (AudioContext.prototype as unknown as Record<string, () => AudioNode>)[name] = function (this: AudioContext) { (window as unknown as NodeWindow).__nodes++; return orig.call(this); };
     }
   });
+  const pad = await installMenuPad(page);
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  return pad;
 }
-async function setPad(page: Page, buttons: number[]): Promise<void> {
-  await page.evaluate(buttons => {
-    const pad = (window as unknown as PadWindow).menuPad;
-    pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; });
-    return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  }, buttons);
-}
-const tap = async (page: Page, button: number): Promise<void> => { await setPad(page, [button]); await setPad(page, []); };
-const nodes = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as PadWindow).__nodes);
+const nodes = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as NodeWindow).__nodes);
 
 const lang = '#c-lang .dd-btn', sound = '#c-point-sound .dd-btn';
 
@@ -71,24 +64,24 @@ test('keyboard: arrows keep the list open and move, letters jump, Enter picks, T
 });
 
 test('gamepad: A opens, up and down move the highlight, A picks and B closes only the list @desktop', async ({ page }) => {
-  await boot(page);
+  const pad = await boot(page);
   await page.click('#settings-button');
   await page.locator(lang).focus();
-  await tap(page, 0);
+  await pad.tap(0);
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'true');
   const start = await page.locator(lang).getAttribute('aria-activedescendant');
-  await tap(page, 12);
+  await pad.tap(12);
   await expect(page.locator(lang)).toBeFocused();
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'true');
   expect(await page.locator(lang).getAttribute('aria-activedescendant')).not.toBe(start);
-  await tap(page, 13);
+  await pad.tap(13);
   await expect(page.locator(lang)).toHaveAttribute('aria-activedescendant', start!);
-  await tap(page, 1);
+  await pad.tap(1);
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#m-settings')).toBeVisible();
-  await tap(page, 0);
-  await tap(page, 12);
-  await tap(page, 0);
+  await pad.tap(0);
+  await pad.tap(12);
+  await pad.tap(0);
   await expect(page.locator(lang)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator(lang + ' .dd-val')).toHaveText('Deutsch');   // the active language in its own name only (#2163)
 });

@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
+import { installMenuPad } from '../support/menu-pad';
 
 for (const [screen, chip, dropdown, scroller] of [
   ['solo', '#cu-deuce', '#cu-touch', '#m-step2'],
@@ -66,18 +67,8 @@ for (const [screen, chip, dropdown, scroller] of [
 for (const screen of ['solo', 'tournament', 'online'] as const) {
   test(`${screen} rule tabs and help use the gamepad without changing rules @desktop`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await seedPage(page, { preset: PRESETS.playerGold }, () => {
-      const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-      Reflect.set(window, '__rulePad', pad);
-      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    });
-    const pad = async (button: number) => {
-      for (const pressed of [true, false]) await page.evaluate(async ({ button, pressed }) => {
-        const pad = Reflect.get(window, '__rulePad') as { buttons: { pressed: boolean; value: number }[] };
-        pad.buttons[button] = { pressed, value: pressed ? 1 : 0 };
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      }, { button, pressed });
-    };
+    await seedPage(page, { preset: PRESETS.playerGold });
+    const pad = await installMenuPad(page);
     await page.goto('/dist/index.html'); await openPlay(page);
     if (screen === 'online') { await page.locator('#oc-friend').click(); await page.locator('#ol-rules button').last().click(); }
     else {
@@ -89,8 +80,8 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await tabs.first().focus();
     await expect(tabs.first()).toBeFocused();
-    await pad(15);
-    await expect(tabs.nth(1)).toBeFocused(); await pad(0);
+    await pad.tap(15);
+    await expect(tabs.nth(1)).toBeFocused(); await pad.tap(0);
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.nth(1)).toBeFocused();
     await tabs.nth(1).press('ArrowRight');
@@ -99,9 +90,9 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     const prefix = screen === 'solo' ? 'cu-' : screen === 'tournament' ? 'tcu-' : 'olcu-';
     const help = page.locator(`#r-${prefix}catchup .helpbtn`);
     const before = await page.locator(`#${prefix}catchup .on`).textContent();
-    await help.focus(); await pad(0);
+    await help.focus(); await pad.tap(0);
     await expect(help).toHaveAttribute('aria-expanded', 'true');
-    await expect(help).toBeFocused(); await pad(1);
+    await expect(help).toBeFocused(); await pad.tap(1);
     await expect(help).toHaveAttribute('aria-expanded', 'false');
     await expect(help).toBeFocused();
     await expect(page.locator(`#${prefix}catchup .on`)).toHaveText(before!);

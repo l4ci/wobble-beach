@@ -4,41 +4,18 @@ import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
+import { installMenuPad, type MenuPad } from '../support/menu-pad';
 
 /** #2542: the Friends tile of a signed-out player on a build with accounts opens the pitch; pointer, keyboard and pad reach Sign in and Back. */
-type PadWindow = Window & { menuPad: { axes: number[]; buttons: { pressed: boolean; value: number }[] } };
-
-async function boot(page: Page, { signedIn = false, cloud = true } = {}) {
+async function boot(page: Page, { signedIn = false, cloud = true } = {}): Promise<MenuPad> {
   await stubApi(page, { session: signedIn ? sessionJson() : null, rest: 503 });
-  await seedPage(page, { preset: PRESETS.player }, () => {
-    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    Object.assign(window, { menuPad: pad });
-    // One tap is one edge: the menu repeats a held direction after 350 ms of performance.now(), so the clock stands still during a tap.
-    const realNow = performance.now.bind(performance);
-    let frozen: number | null = null, skew = 0;
-    performance.now = () => frozen ?? realNow() - skew;
-    Object.assign(window, {
-      freezeClock: () => { frozen = performance.now(); },
-      thawClock: () => { if (frozen !== null) { skew = realNow() - frozen; frozen = null; } },
-    });
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-  });
+  await seedPage(page, { preset: PRESETS.player });
+  const pad = await installMenuPad(page);
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   // Arrow navigation picks by geometry: wait for the intro animation to stop moving the controls.
   await waitForStable(page, () => [...document.querySelectorAll('#menu button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join('|'), 'menu layout');
-}
-async function setPad(page: Page, buttons: number[]) {
-  await page.evaluate(buttons => {
-    const pad = (window as unknown as PadWindow).menuPad;
-    pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; });
-    return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  }, buttons);
-}
-async function tap(page: Page, button: number) {
-  await page.evaluate(() => (window as unknown as { freezeClock(): void }).freezeClock());
-  try { await setPad(page, [button]); await setPad(page, []); }
-  finally { await page.evaluate(() => (window as unknown as { thawClock(): void }).thawClock()); }
+  return pad;
 }
 const A = 0, B = 1, UP = 12, DOWN = 13;
 async function focusTile(page: Page) {
@@ -90,31 +67,31 @@ test('2542 keyboard: Back from the pitch returns to the main menu @desktop', asy
 });
 
 test('2542 pad: A opens the pitch, up and down reach Sign in and Back, B returns @desktop', async ({ page }) => {
-  await boot(page);
+  const pad = await boot(page);
   await focusTile(page);
-  await tap(page, A);
+  await pad.tap(A);
   await expect(page.locator('#fr-body .fr-pitch')).toBeVisible();
   const reached = new Set<string>();
   for (const dir of [UP, DOWN, UP, DOWN]) {
-    await tap(page, dir);
+    await pad.tap(dir);
     const id = await page.evaluate(() => document.activeElement?.id ?? '');
     if (id === 'fr-signin' || id === 'fr-back') reached.add(id);
   }
   expect([...reached].sort()).toEqual(['fr-back', 'fr-signin']);
-  await tap(page, B);
+  await pad.tap(B);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
 test('2542 pad: A on Sign in opens the sign-in @desktop', async ({ page }) => {
-  await boot(page);
+  const pad = await boot(page);
   await focusTile(page);
-  await tap(page, A);
+  await pad.tap(A);
   await expect(page.locator('#fr-body .fr-pitch')).toBeVisible();
   await expect(async () => {
-    await tap(page, UP); await tap(page, DOWN);
+    await pad.tap(UP); await pad.tap(DOWN);
     await expect(page.locator('#fr-signin')).toBeFocused({ timeout: 500 });
   }).toPass({ timeout: 8000 });
-  await tap(page, A);
+  await pad.tap(A);
   await expect(page.locator('#pf-account')).toBeVisible();
 });
 
