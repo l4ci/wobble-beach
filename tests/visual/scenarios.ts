@@ -880,6 +880,21 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'tournament-podium' : 'tournament-podium-mobile', preset: 'tournamentPodium', viewport, compare: 'ref',
+    run: async page => {
+      await openSetup(page, 'tournament');
+      await click(page, '#t-start');
+      await tick(page, 10);
+      await page.evaluate(() => window.__wbDebug!.finishTournament());
+      // A settings round trip shows the overlay again, now in its finished stage.
+      await click(page, '#settings-button');
+      await click(page, '#m-settings-back');
+      await page.locator('.pod-figure[data-ready]').nth(2).waitFor();
+      await finishAnimations(page);
+      await tick(page, 2);
+    },
+  })),
   {
     name: 'canvas-menu-idle',
     preset: 'player',
