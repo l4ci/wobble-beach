@@ -15,6 +15,8 @@ let canvases = 0;
 let fontLoaded = true;
 /** WebKit with `font-display: swap`: `check` is true and the face reads `error` while the font is still on its way. */
 let webkit = false;
+/** The latin-ext file of the same family, which a name with "Ł" or "ş" can load first. */
+let extLoaded = false;
 
 function canvas(width = 1000, height = 600) {
   const state: Record<string, unknown> = { globalAlpha: 1 };
@@ -34,15 +36,16 @@ function court(id: Arena) {
 }
 
 beforeEach(() => {
-  boards = []; canvases = 0; fontLoaded = true; webkit = false;
+  boards = []; canvases = 0; fontLoaded = true; webkit = false; extLoaded = false;
   vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} });
   vi.stubGlobal('document', {
     createElement: () => { canvases++; return canvas().canvas; },
     fonts: {
       check: () => fontLoaded || webkit, addEventListener: () => {},
       *[Symbol.iterator]() {
-        yield { family: 'Luckiest Guy Fallback', status: 'loaded' };
-        yield { family: '"Luckiest Guy"', status: fontLoaded ? 'loaded' : webkit ? 'error' : 'loading' };
+        yield { family: 'Luckiest Guy Fallback', status: 'loaded', unicodeRange: 'U+0-10FFFF' };
+        yield { family: '"Luckiest Guy"', status: extLoaded ? 'loaded' : 'unloaded', unicodeRange: 'U+100-2BA, U+2BD-2C5, U+2113' };
+        yield { family: '"Luckiest Guy"', unicodeRange: 'U+0-FF, U+131, U+152-153', status: fontLoaded ? 'loaded' : webkit ? 'error' : 'loading' };
       },
     },
   });
@@ -63,6 +66,17 @@ describe('lettering on the stadium boards', () => {
 
   it.each([['Chromium', false], ['WebKit', true]])('is painted again exactly once when the font arrives after the first paint (%s)', (_engine, quirk) => {
     webkit = quirk;
+    fontLoaded = false;
+    const draw = court('stadium');
+    draw(3);
+    expect(boards).toHaveLength(BOARDS);
+    fontLoaded = true;
+    draw(5);
+    expect(boards).toHaveLength(2 * BOARDS);
+  });
+
+  it('waits for the file with the basic Latin letters when the latin-ext file of the font loads first', () => {
+    webkit = true; extLoaded = true;
     fontLoaded = false;
     const draw = court('stadium');
     draw(3);

@@ -136,6 +136,7 @@ const recordBoards = (page: Page) => page.addInitScript(() => {
   };
 });
 const boards = (page: Page) => page.evaluate(() => Reflect.get(window, '__boards') as { font: string; width: number }[]);
+const loadedFaces = (page: Page) => page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded' && /^"?Luckiest Guy"?$/.test(f.family)).length);
 const BOARDS = 8, BOARD_WIDTH = 148;
 
 test('stadium boards show the display font with space on both sides, also when it arrives late @desktop', async ({ page }) => {
@@ -144,14 +145,20 @@ test('stadium boards show the display font with space on both sides, also when i
   await recordBoards(page);
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route(/luckiest-guy.*\.woff2/, async (route) => { await held; await route.continue(); });
+  await page.route(/luckiest-guy-latin(?!-ext).*\.woff2/, async (route) => { await held; await route.continue(); });
   await start(page, 2, 2, 'keyboard', true);
   const early = await boards(page);
   expect(early, 'painted once while the font is missing').toHaveLength(BOARDS);
 
+  // A name with "Ł" loads the latin-ext file of the family, which has no letters for the boards.
+  await page.evaluate(() => document.fonts.load('16px "Luckiest Guy"', 'Ł'));
+  expect(await loadedFaces(page), 'only latin-ext is loaded').toBe(1);
+  await ticks(page, 5);
+  expect(await boards(page), 'not painted again for latin-ext').toHaveLength(BOARDS);
+
   release();
   // Not `waitForFunction`: the test clock holds the frames it polls on.
-  await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.status === 'loaded' && /^"?Luckiest Guy"?$/.test(f.family)))).toBe(true);
+  await expect.poll(() => loadedFaces(page)).toBe(2);
   await ticks(page, 5);
   const all = await boards(page), late = all.slice(BOARDS);
   expect(late, 'painted again exactly once').toHaveLength(BOARDS);
