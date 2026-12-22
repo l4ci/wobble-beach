@@ -14,7 +14,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { renderCountrySelect, showFlagPreview } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
+import { PLAYER_NAME_MAX, normalizedEmail } from '@wobble/shared/protocol';
 import { LANGS, getLang, isLang, langLabel, t } from '../../i18n';
 import { accountStatusHintKey, accountStatusKey } from '../text-keys';
 import { logoHtml } from '../components/logo';
@@ -49,7 +49,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       </div>
       <div id="ob-loginview" class="ob-body" hidden>
         ${closeButton('ob-login-back', 'screens.onboard.back')}
-        <form id="ob-login-form">
+        <form id="ob-login-form" novalidate>
           <h1 id="ob-login-heading" class="label ob-title" data-i18n="screens.onboard.loginTitle"></h1>
           <p class="ob-login-explanation" data-i18n="screens.onboard.loginText"></p>
           <div class="row prow"><label class="rl" for="ob-email" data-i18n="account.email"></label><input id="ob-email" type="email" autocomplete="email" maxlength="254" required></div>
@@ -103,7 +103,7 @@ export interface OnboardingPorts extends DevicePorts {
   /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the account tab. */
   cloud?: {
     account: {
-      readonly view: Pick<AccountView, 'status' | 'session' | 'retryAfterMs'>;
+      readonly view: Pick<AccountView, 'status' | 'session' | 'busy' | 'retryAfterMs'>;
       readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
       readonly saves?: SoleProfileSaves;
       open?(): void;
@@ -226,19 +226,28 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   $('ob-login-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = $<HTMLInputElement>('ob-email');
-    if (!input.checkValidity() || sending) return;
+    if (sending) return;
     const email = input.value.trim();
+    if (normalizedEmail(email) === null) { setStatus(emailRefused); return; }
     // An address that still waits is not mailed again: after a sent mail its mail view opens as it was left (#2312).
     if (waitLeft(email) > 0) { if (wait!.sent) showSent(email); return; }
     void sendLink(email);
   });
-  $('ob-email').addEventListener('input', paintSend);
+  $('ob-email').addEventListener('input', () => {
+    if (statusCopy === emailRefused) setStatus('');
+    // Back at the refused address: its countdown says again why Send is disabled.
+    if (wait && !wait.sent && waitLeft($<HTMLInputElement>('ob-email').value) > 0) { wait.note = true; statusCopy = ''; }
+    paintSend();
+  });
   $('ob-resend').addEventListener('click', () => { if (sentTo) void sendLink(sentTo); });
   $('ob-mail-change').addEventListener('click', () => { resetLogin(); $('ob-email').focus(); });
   async function sendLink(email: string): Promise<void> {
     const account = ctx.cloud?.account;
+    if (account?.view.busy) return;   // the service would drop it: nothing is sent, so there is no error to show (#2780)
     sending = true; paintSend();
-    try { await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
+    let sent: boolean | void;
+    try { sent = await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
+    if (sent === false) return;   // a request started in between, so the service dropped this one
     const status = account?.view.status;
     // After Back a sent mail still starts its cooldown; every text stays in the login view (#2710).
     if (status !== 'sent' && view !== 'login') return;
@@ -255,9 +264,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     } else {
       // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
       const id = status === 'unavailable' ? status : 'error';
-      setStatus(() => `${t(accountStatusKey(id))} ${t(accountStatusHintKey(id))}`);
+      setStatus(status === 'email' ? emailRefused : () => withHint(id));
     }
   }
+  /** Why no mail went out: the title of a status and its hint. */
+  function withHint(id: 'email' | 'unavailable' | 'error'): string { return `${t(accountStatusKey(id))} ${t(accountStatusHintKey(id))}`; }
+  /** The one line that an edit of the address clears. */
+  function emailRefused(): string { return withHint('email'); }
   /** The check-your-mail view for the address the mail went to. */
   function showSent(email: string): void {
     sentTo = email;
@@ -273,6 +286,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.cloud?.account, started = draft;
+    if (account?.view.busy) return;   // not sent, as in `sendLink`; the digits stay
     code.setBusy(true);
     try { await account?.actions.submitCode(raw); } finally { code.setBusy(false); }
     const status = account?.view.status;

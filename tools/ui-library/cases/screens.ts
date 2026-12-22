@@ -700,6 +700,13 @@ const onboardingCase: LibraryCase = {
         await sendOnboardingMail();
       },
     })),
+    // The shared address rule refuses an address the browser's own check lets through (#2780).
+    { state: 'email-invalid', selector: '#ob-login-status', text: () => `${t('account.status.email')} ${t('account.status.email.hint')}`, also: '#ob-login-form:not([hidden]) #ob-login-send:not(:disabled)', act: () => {
+      endOnboardingWait();
+      showOnboardingView('login');
+      (document.getElementById('ob-email') as HTMLInputElement).value = 'player@localhost';
+      (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
+    } },
     // Last, as its request stays open: the send button reads "Sending…" and is disabled while the request runs (#2312).
     { state: 'mail-sending', selector: '#ob-login-send:disabled', text: () => t('account.sending'), act: () => {
       endOnboardingWait();   // the address of the states before still waits; this one sends
