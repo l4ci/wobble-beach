@@ -32,7 +32,7 @@ async function signedInAdmin() {
   const { store, auth } = memoryWorld(() => now);
   const policy = loadAuthPolicy({});
   const app = await testApp({ store, cloudReady: () => true, visits: { store: memoryVisitStore() }, now: () => now,
-    auth: { store: auth, policy, mailer: { async sendLogin(_email, link) { token = link.split('=')[1]!.split('&')[0]!; } } } });
+    auth: { store: auth, policy, mailer: { async sendSignOutCode() {}, async sendLogin(_email, link) { token = link.split('=')[1]!.split('&')[0]!; } } } });
   apps.push(app);
   const login = async () => {
     const asked = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: 'admin@example.com' } });

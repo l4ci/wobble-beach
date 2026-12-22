@@ -3,7 +3,7 @@ export { order } from './account.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminStats } from '@wobble/shared';
-import type { AccountView } from '../../../src/ui/contracts/account';
+import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
@@ -22,6 +22,7 @@ async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Pro
   setCurrent({ ...svc, render: () => profile.render() });
 }
 const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
+const others = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null) => setView({ busy: false, signOutOthers: { stage, problem } });
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
 const account = (id: string, title: string, description: string, options: ServiceOptions, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], expectations, obligations: kontoObligations,
@@ -134,6 +135,30 @@ const accountCases: LibraryCase[] = [
     ]),
   account('account-busy', 'Konto · busy', 'A request is in flight: the form, logout and status actions are disabled.',
     { account: 'signed-out', accountView: { busy: true } }, [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),
+  account('account-sign-out-others', 'Konto · sign out other devices', 'The link under the account, the code request, then the code with the warning beside the final button, each problem, the unknown result after a lost answer, and the end (#2649). Sign out at the top stays the ordinary logout of this device.',
+    { account: 'signed-in' }, [
+      { state: 'closed', selector: '#account-others:not([hidden]):not(:disabled)', text: key('account.others.link'), absent: '#account-others-box:not([hidden])', act: others('idle') },
+      { state: 'request', selector: '#account-others-go:not(:disabled)', text: key('account.others.request'), focused: true, act: () => click('#account-others') },
+      { state: 'request', selector: '#account-others-text', text: key('account.others.text'), absent: '#account-others-warning:not([hidden])' },
+      { state: 'request-failed', selector: '#account-others-problem:not([hidden])', text: key('account.others.failed'), act: others('idle', 'failed') },
+      { state: 'code-locked', selector: '#account-others-problem:not([hidden])', text: key('account.status.code-locked.hint'), absent: '#account-others-field:not([hidden])', act: others('idle', 'code-locked') },
+      { state: 'code-expired', selector: '#account-others-problem:not([hidden])', text: key('account.status.code-expired.hint'), absent: '#account-others-field:not([hidden])', act: others('idle', 'code-expired') },
+      { state: 'code', selector: '#account-others-warning:not([hidden])', text: key('account.others.warning'), act: others('code') },
+      { state: 'code', selector: '#account-others-field:not([hidden]) #account-others-code' },
+      { state: 'code', selector: '#account-others-cancel', text: key('screens.common.cancel') },
+      { state: 'code', selector: '#account-others-go', text: key('account.others.link') },
+      { state: 'wrong-code', selector: '#account-others-problem:not([hidden])', text: key('account.status.wrong-code.hint'), act: others('code', 'wrong-code') },
+      { state: 'rate-limited', selector: '#account-others-problem:not([hidden])', text: key('account.status.rate-limited.hint'), act: others('code', 'rate-limited') },
+      { state: 'code-failed', selector: '#account-others-problem:not([hidden])', text: key('account.others.failed'), act: others('code', 'failed') },
+      { state: 'unknown-result', selector: '#account-others-problem:not([hidden])', text: key('account.others.unknown'), absent: '#account-others-text:not([hidden])', act: others('code', 'unknown') },
+      { state: 'unknown-result', selector: '#account-others-go:not(:disabled)', text: key('account.others.link') },
+      { state: 'refused-after-unknown', selector: '#account-others-text:not([hidden])', text: key('account.others.unsettled'), act: setView({ busy: false, signOutOthers: { stage: 'code', problem: 'wrong-code', unsettled: true } }) },
+      { state: 'refused-after-unknown', selector: '#account-others-problem:not([hidden])', text: key('account.status.wrong-code.hint') },
+      { state: 'busy', selector: '#account-others-go:disabled', also: '#account-others-cancel:disabled', act: setView({ busy: true, signOutOthers: { stage: 'code', problem: null } }) },
+      { state: 'done', selector: '#account-others-text', text: key('account.others.done'), absent: '#account-others-go:not([hidden])', act: others('done') },
+      { state: 'done', selector: '#account-others-cancel', text: key('account.delete.hide') },
+      { state: 'hidden-signed-out', selector: '#account-others-row[hidden]', act: setView({ busy: false, session: null, status: 'signed-out', signOutOthers: { stage: 'idle', problem: null } }) },
+    ]),
   account('account-deletion', 'Konto · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
     { account: 'signed-in' }, [
       { state: 'request', selector: '#account-del:not([hidden]):not(:disabled)', absent: '#account-del-box:not([hidden])' },

@@ -238,25 +238,25 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
 
 /** Single-use passes for the presence socket: the account proves itself over HTTP, the socket redeems the pass once. */
 export interface PresencePasses {
-  /** A fresh pass for `accountId`; it revokes this account's older live pass. */
-  pass(accountId: string): { pass: string; expiresAt: number };
-  /** The account behind `pass`, consumed; null for an unknown, used or expired pass. */
-  redeem(pass: string): string | null;
+  /** A fresh pass for `accountId`, taken by `session` (its hash); it revokes this account's older live pass. */
+  pass(accountId: string, session: string): { pass: string; expiresAt: number };
+  /** The account and session behind `pass`, consumed; null for an unknown, used or expired pass. */
+  redeem(pass: string): { accountId: string; session: string } | null;
 }
 
 export function createPresencePasses({ now, newToken }: { now(): number; newToken(): string }): PresencePasses {
-  const passes = new Map<string, { accountId: string; expiresAt: number }>();
+  const passes = new Map<string, { accountId: string; session: string; expiresAt: number }>();
   /** Account -> its one live pass. */
   const live = new Map<string, string>();
   const drop = (pass: string, accountId: string): void => { passes.delete(pass); if (live.get(accountId) === pass) live.delete(accountId); };
   const prune = (): void => { for (const [pass, e] of passes) if (e.expiresAt <= now()) drop(pass, e.accountId); };
   return {
-    pass(accountId) {
+    pass(accountId, session) {
       prune();
       const older = live.get(accountId);
       if (older !== undefined) passes.delete(older);
       const pass = newToken(), expiresAt = now() + PRESENCE_PASS_TTL_MS;
-      passes.set(pass, { accountId, expiresAt });
+      passes.set(pass, { accountId, session, expiresAt });
       live.set(accountId, pass);
       return { pass, expiresAt };
     },
@@ -265,7 +265,7 @@ export function createPresencePasses({ now, newToken }: { now(): number; newToke
       const e = passes.get(pass);
       if (!e) return null;
       drop(pass, e.accountId);
-      return e.accountId;
+      return { accountId: e.accountId, session: e.session };
     },
   };
 }

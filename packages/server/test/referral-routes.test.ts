@@ -30,7 +30,7 @@ async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG, newCode
   const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: { config, newCode } }, { economyLive: true });
   await store.cutover.open(now - 10_000);
   const app = await testApp({ store, deletion: { journalPath }, now: () => now,
-    auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });
+    auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendSignOutCode(){},async sendLogin(_email, link) { links.push(link); } } } });
   closers.push(async () => { await app.close(); await rm(dir, { recursive: true, force: true }); });
   /** A signed-in account whose requests carry the device `bearer` (created here, not linked). */
   const login = async (email: string, bearer: string) => {

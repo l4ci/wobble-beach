@@ -15,7 +15,7 @@ afterEach(async()=>{for(const close of closers.splice(0))await close();});
 async function fixture(){
  const dir=await mkdtemp(join(tmpdir(),'wobble-board-'));const journalPath=join(dir,'journal');await initializeDeletionJournal(journalPath);
  let now=1000;const links:string[]=[];const { store, auth } = memoryWorld(()=>now);
- const app=await testApp({store,deletion:{journalPath},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){links.push(link);}}}});
+ const app=await testApp({store,deletion:{journalPath},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendSignOutCode(){},async sendLogin(_email,link){links.push(link);}}}});
  closers.push(async()=>{await app.close();await rm(dir,{recursive:true,force:true});});
  let bound='';
  const login=async(email:string)=>{
