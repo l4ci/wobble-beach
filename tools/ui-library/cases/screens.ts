@@ -666,6 +666,10 @@ const onboardingCase: LibraryCase = {
     { state: 'code-expired', selector: '#ob-login-form:not([hidden]) #ob-login-send', act: async () => { await enterOnboardingCode('222222'); }, also: '#ob-login-status' },
     { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile'), also: '#ob-profile-heading, .ob-language #ob-lang' },
     { state: 'default', selector: '#ob-profile > .actions > #ob-profile-legal a[target="_blank"]', role: 'link' },
+    // The new wobble stands beside the form (above it on phones), takes a picked colour at once and hops for a colour and a rolled name (#2811).
+    { state: 'default', selector: '#ob-profile .ob-stage #ob-wobble', act: () => showOnboardingView('profile') },
+    { state: 'color-picked', selector: '#ob-color .chip:nth-child(2)[aria-pressed="true"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-color .chip:nth-child(2)') as HTMLButtonElement).click(); }, also: '#ob-wobble.hop' },
+    { state: 'name-rolled', selector: '#ob-name', act: () => { showOnboardingView('profile'); (document.getElementById('ob-rnd') as HTMLButtonElement).click(); }, also: '#ob-wobble.hop' },
     { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { showOnboardingView('profile'); const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
     { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
     { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
