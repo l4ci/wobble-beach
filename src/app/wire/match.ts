@@ -77,6 +77,8 @@ export interface MatchGroup {
   session: ReturnType<typeof createSessionFacade>;
   /** The open bot match of the shown profile (#2407): its store, and what the notice and the start controls read. */
   openMatches: ReturnType<typeof createOpenMatches>;
+  /** The local matches' server tickets; an online match on a newer ticket makes them forget older ones (#2794). */
+  tickets: ReturnType<typeof createLocalTickets>;
   /** The one owner of match start and match end effects (#2095). */
   lifecycle: MatchLifecycle;
   debug: ReturnType<typeof createDebugSession>;
@@ -179,7 +181,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const deps = createDeps({ ...h, debug, fxRng, tickets, openMatches, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {

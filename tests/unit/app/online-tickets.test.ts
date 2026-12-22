@@ -67,7 +67,7 @@ function fakeLink() {
   };
 }
 
-function setup(tickets: TicketClient | undefined, extra: Pick<Parameters<typeof createOnlineService>[0], 'account' | 'unsent'> = {}) {
+function setup(tickets: TicketClient | undefined, extra: Pick<Parameters<typeof createOnlineService>[0], 'account' | 'unsent' | 'ticketPlayed'> = {}) {
   const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void }[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
@@ -249,6 +249,19 @@ describe('guest: joins before welcome', () => {
     onlineMatch(t.app).tick({} as never);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(tickets.status).toHaveBeenCalledWith('T1');
+  });
+
+  it('a played ticket is reported for the account and profile that held the seat when the match began (#2794)', async () => {
+    let who: string | null = 'acc-A';
+    const ticketPlayed = vi.fn(), t = setup(fakeTickets(), { account: () => who, ticketPlayed });
+    t.app.session.profile = { id: 'p1' } as never;
+    const link = await guestHello(t, { ticket: 'T1' });
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(ticketPlayed, 'no tick ran yet').not.toHaveBeenCalled();
+    who = 'acc-B';
+    seats.at(-1)!.onPlayed?.();
+    expect(ticketPlayed.mock.calls).toEqual([[{ account: 'acc-A', profiles: ['p1'], expiresAt: ticket(1).expiresAt }]]);
   });
 
   it('a log the server never took is queued under the account that held the seat when the match began', async () => {
