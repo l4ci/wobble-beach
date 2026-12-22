@@ -182,3 +182,20 @@ test('a bot match starts in its full outfits while a part nobody wears cannot lo
   expect(looks[1].skin).toEqual(looks[1].storedSkin);
   expect(looks[1].skin.parts).not.toContain('sharkhood');
 });
+
+// The same bot wears a bandana: without its file nothing starts, and the notice's retry starts the match against the same bot.
+test('a worn part that cannot load stops the start with a notice, and its retry starts the match with that outfit @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  const worn = /\/assets\/bandana-[\w-]{8}\.js$/;
+  await page.route(worn, route => route.abort('internetdisconnected'));
+  await boot(page, '&wbdebug=1');
+  await startBotMatch(page);
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  await page.unroute(worn);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+  expect(looks[1].skin.parts.some(id => id.startsWith('bandana'))).toBe(true);
+});
