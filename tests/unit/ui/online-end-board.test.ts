@@ -27,8 +27,18 @@ describe('endModel: the result in the ribbon', () => {
   });
 });
 
+// #2809: the figures on the board follow the result that counts, not the painted score.
+describe('endModel: the winner the figures show', () => {
+  it('is the counted winner by side, and nobody when nothing counts', () => {
+    expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).winner).toBe(0);
+    expect(endModel('online', view({ side: 1, endReason: 'over' }), undefined, false, 0).winner).toBe(0);
+    expect(endModel('online', view({ endReason: 'gaveUp', departureEnd: { winner: 1, sets: [0, 0], score: [3, 1] } }), undefined, false, null).winner).toBe(1);
+    expect(endModel('online', view({ endReason: 'disconnected' }), undefined, false, 0).winner).toBeNull();
+  });
+});
+
 function mount(online: OnlineView, phase: string, sets: [number, number]) {
-  const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), offsetTop: 0, offsetHeight: 0, offsetParent: null });
+  const node = () => ({ querySelectorAll: () => [], hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), offsetTop: 0, offsetHeight: 0, offsetParent: null });
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
   stubDocument({ activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });

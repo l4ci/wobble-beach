@@ -26,6 +26,7 @@ export const caseDecls = [
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-ranked', 'ranked-again'),
+  kase('online-end-figures', 'win', 'loss', 'purist', 'no-result'),
   kase('online-end-friend', 'add-friend', 'friend-sent', 'friend-refused', 'already-friends', 'request-out'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),
   kase('online-end-give-up', 'gave-up-points', 'gave-up-nothing', 'peer-gave-up-win', 'peer-gave-up-nothing', 'gave-up-rematch-asked', 'gave-up-ranked'),

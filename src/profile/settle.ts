@@ -19,7 +19,7 @@ import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordGive
  * - afk: peer-agreed scored AFK end; partial stats, reward, streak and the outcome receipt; toasts never name the profile.
  * - departure: current-score online win, or an unrewarded local loss; observed stats, streak and receipt.
  * - giveup: a local give-up (#2410): `giver` is the side that gave up (null: two players on one device, no winner); `counted` false
- *   (two players, tournament) changes no statistics; pays `base` (the partial reward, or the tournament winner's win reward), never a first win or career step.
+ *   (two players, tournament) changes no statistics; pays `base` (the partial reward of `giveUpBase`, for the staying side too), never a first win or career step.
  * - forfeit: agreed forfeit; games/wins/losses and the reward streak (advanced for the winner, broken for the loser); no reward; toasts never name the profile.
  */
 export type Outcome =

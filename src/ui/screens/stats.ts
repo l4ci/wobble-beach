@@ -99,6 +99,9 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     filterSel.innerHTML = '';
     for (const [f, key] of ACH_FILTERS) filterSel.add(new Option(t(key), f, false, f === achFilter));
   }
+  const claims = (): HTMLButtonElement[] => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
+  /** The achievement whose claim button has the focus. */
+  const focusedClaim = (): string | undefined => claims().find(b => b === document.activeElement)?.dataset.claim;
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
@@ -120,10 +123,12 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const shown = filterAchievements(achievementOrder, achFilter, st, owned);
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.cloud?.economy?.mode?.(s.profile!.id) === 'offline' };
+    const focused = focusedClaim();   // the new markup replaces every claim button: the focus stays on the same achievement
     $('pf-ach').innerHTML = shown.map(ac => {
       const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0 };
       return achievementRow(ac, st, owned, { ...rowOpts, ...reward });
     }).join('');
+    if (focused) claims().find(b => b.dataset.claim === focused)?.focus();
     $('pf-achempty').hidden = shown.length > 0;
     renderFilter();
     renderTitle();
@@ -146,15 +151,16 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
   }
   filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
-  /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. */
+  /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. A player who moved the focus meanwhile keeps it. */
   $('pf-ach').addEventListener('click', e => {
     const btn = closestTarget<HTMLButtonElement>(e, 'button[data-claim]'), id = btn?.dataset.claim;
     if (!btn || !id || statsFrom === 'pause' || !ctx.profileActions) return;
-    const claims = () => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
     const at = claims().indexOf(btn), hadFocus = document.activeElement === btn;
     const done = (): void => {
+      // A repaint before the answer replaces the pressed button: the focus is on its new copy, or on the body when that claim is gone.
+      const focused = document.activeElement, untouched = focused === btn || focusedClaim() === id || (!btn.isConnected && focused === document.body);
       render();
-      if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
+      if (hadFocus && untouched) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
     };
     // A live profile claims through the server: the answer comes later (#1346); a local claim answers at once.
     const tiers = rewardTiers();

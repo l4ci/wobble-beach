@@ -44,7 +44,8 @@ export interface ItemFootInput { id: string; status: BuyStatus; action: FootActi
 export function itemFootView(i: ItemFootInput): ItemFootView {
   const owned = i.action === 'equip' || i.action === 'equipped';
   const b = shopButton(i.status);
-  const price = i.status.kind === 'level' ? t('screens.inv.levelLocked', { n: i.status.level }) : t('screens.common.gold', { n: i.price });
+  // A level-locked item names its price here and its level on the button (#2804); a milestone reward (price 0) is never sold.
+  const price = i.status.kind === 'level' && !i.price ? t('screens.inv.levelLocked', { n: i.status.level }) : t('screens.common.gold', { n: i.price });
   // Out of season the disabled button carries the season; during its sale the price does.
   const season = i.season && i.status.kind !== 'season' && !owned ? t(seasonKey(i.season)) : '';
   return {

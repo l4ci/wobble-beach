@@ -11,6 +11,7 @@ import { mountHomeMenu, PORTS_NOTE as NOTE, showToolbar } from '../case-setup';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
+import { PALETTES } from '../../../src/data/colors';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
@@ -32,8 +33,8 @@ const hideMenu = (): void => menuRoot().classList.add('hidden');
 
 // ---------------------------------------------------------------- Pause
 type Participant = UiContext['query']['matchOverview']['participants'][number];
-const human = (name: string, color: string): Participant => ({ name, color, difficulty: null });
-const bot = (difficulty: number): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty });
+const human = (name: string, color: string): Participant => ({ name, color, difficulty: null, skin: { id: 'bumps', parts: [] } });
+const bot = (difficulty: number): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty, skin: { id: 'bumps', parts: [] } });
 interface OverviewPatch { participants: [Participant, Participant]; maxSets?: number; custom?: boolean; speedFactor?: number; mode?: 'bot' | 'bots' | '2p' | 'online' }
 type PadLoss = ReturnType<UiContext['padClaim']['lost']>;
 /** The pads each side lost (#2573); the next `overview` act clears it, so no state inherits a pad line. */
@@ -172,7 +173,8 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   for (let i = 0; i < spec.played; i++) {
     if (!nextMatch(tour)) break;
     const bo3 = i % 2 === 1;
-    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
+    // `points` counts all sets: a best-of-three also played 15:11 and 12:15 before the last set in `score`.
+    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: bo3 ? [15 + 12 + 15, 11 + 15 + 9 + i] : [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
   }
   tour.cur = null;
   hideMenu();
@@ -310,7 +312,7 @@ let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | 
  * the streak and the gold factor. A won game ends on win `streak` (default 1, a first win). The profile has its first-win gold,
  * level gold and milestone items paid already, so a state that shows them adds them itself.
  */
-async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
+export async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
   const [{ awardFor, milestoneItemsUpTo }, { matchPoints, settleGame }, { newProfileStats }] = await Promise.all([
     import('../../../src/profile/economy'), import('../../../src/profile/settle'), import('../../../src/profile/model'),
   ]);
@@ -325,7 +327,7 @@ async function awardView(name: string, xpBefore: number, won: boolean, streak = 
   if (!view) throw new Error('settleGame paid no award for a played game');
   return view;
 }
-interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore']; maxSets?: number }
+interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore']; maxSets?: number; participants?: [Participant, Participant] }
 /** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
 const PLAYED = { givenUp: false, giver: null } as const;
 const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { ...PLAYED, winner: 0 } };
@@ -336,7 +338,7 @@ const setGameOver = (spec: GameOverSpec) => (): void => {
   ctx.session.mode = spec.mode ?? 'bot';
   (ctx.query as Mutable<UiContext['query']>).phase = spec.phase ?? 'over';
   (ctx.query as Mutable<UiContext['query']>).matchScore = spec.score ?? WON_21;
-  (ctx.query as Mutable<UiContext['query']>).matchOverview = { ...ctx.query.matchOverview, maxSets: spec.maxSets ?? 3 };
+  (ctx.query as Mutable<UiContext['query']>).matchOverview = { ...ctx.query.matchOverview, maxSets: spec.maxSets ?? 3, ...(spec.participants && { participants: spec.participants }) };
   ctx.session.purist = !!spec.purist;
   if (spec.awards) (ctx.session as Mutable<UiContext['session']>).lastAwards = [spec.awards[0] ?? null, spec.awards[1] ?? null];
   render();
@@ -346,6 +348,8 @@ async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): P
   hideMenu();
   const handle = mountGameOver(model.ctx);
   live = { ctx: model.ctx, render: () => handle.render() };
+  // The game renders per frame; here the board follows the window by its resize event (figure size, #2809).
+  window.addEventListener('resize', live.render);
   window.__gameOverFixture = { set: (mode, phase) => setGameOver({ mode, phase })() };
   setGameOver(spec)();
 }
@@ -431,6 +435,36 @@ const gameOverAwards: LibraryCase = {
     await mountGameOverCase(fixture, {});
     setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })();
   },
+};
+
+/** #2809: both players in full outfits; long names widen the ribbon and the award cards. */
+const dressed = (names: [string, string] = ['Ada', 'Bo']): [Participant, Participant] => [
+  { name: names[0], color: PALETTES.Orange.base, difficulty: null, skin: { id: 'bumps', parts: ['cowboyhat', 'handlebar', 'cowboyvest'] } },
+  { name: names[1], color: PALETTES.Blau.base, difficulty: 1, skin: { id: 'bumps', parts: ['tophat', 'bowtie', 'blacksuit'] } },
+];
+const PLAIN: [Participant, Participant] = [human('Ada', PALETTES.Orange.base), human('Bo', PALETTES.Blau.base)];
+/** A one-set match by its points; the side with more points won. */
+const oneSet = (a: number, b: number): UiContext['query']['matchScore'] => ({ sets: a > b ? [1, 0] : [0, 1], setScores: [[a, b]], stats: { longest: 7, smashes: [3, 1], faults: [0, 1] }, result: { ...PLAYED, winner: a > b ? 0 : 1 } });
+const figures = (spec: GameOverSpec & { won: boolean; two?: boolean }) => async (): Promise<void> => {
+  const names = (spec.participants ?? dressed()).map(p => p.name);
+  setGameOver({ maxSets: 1, participants: dressed(), awards: [await awardView(names[0]!, 100, spec.won), spec.two ? await awardView(names[1]!, 100, !spec.won) : null], ...spec })();
+};
+const LONG = dressed(['Maximiliane-Sophie', 'Bartholomäus XXIII']);
+const gameOverFigures: LibraryCase = {
+  ...overMeta, ...decl('game-over-figures'), title: 'Game over · both wobbles on the board',
+  description: `Both players stand on the top edge of the result board in what they wore (#2809): the winner large with the cheering face, the loser smaller with the sad face, both alike and neutral when nobody won. One-set matches with the real award cards. ${NOTE}`,
+  sources: [...overMeta.sources, src(`${C}result-figures.ts`, 'createResultFigures', '.board-figures'), { file: 'src/render/skins/item-image.ts', symbol: 'drawResultWobble' }],
+  obligations: ['The hop and the breathing are CSS animations; with reduced motion the figures stand still.'],
+  capabilities: 'Real overlay factory and the wobble renderer of the game.',
+  expectations: [
+    { state: 'clear-win', selector: '.board-figure[data-place="winner"]:first-child + [data-place="loser"]', act: figures({ won: true, score: oneSet(15, 4) }) },
+    { state: 'close-win', selector: '.board-figure[data-place="winner"]:first-child + [data-place="loser"]', act: figures({ won: true, score: oneSet(16, 14) }) },
+    { state: 'loss', selector: '.board-figure[data-place="loser"]:first-child + [data-place="winner"]', act: figures({ won: false, score: oneSet(9, 15) }) },
+    { state: 'long-names', selector: '#gameover.twoawards .board-figure[data-place="winner"]', act: figures({ won: true, two: true, mode: '2p', participants: LONG, score: oneSet(15, 11) }) },
+    { state: 'no-winner', selector: '.board-figure[data-place="even"] + [data-place="even"]', act: figures({ won: false, mode: '2p', awards: [null, null], score: givenUp(null, [[6, 9]]) }) },
+    { state: 'purist', selector: '.board-figure[data-place="winner"]', absent: '.award', act: figures({ won: true, purist: true, participants: PLAIN, score: oneSet(15, 4) }) },
+  ],
+  async mount(fixture) { await mountGameOverCase(fixture, {}); await figures({ won: true, score: oneSet(15, 4) })(); },
 };
 
 // ---------------------------------------------------------------- Menu button, touch controls, control hint
@@ -665,7 +699,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards, gameOverFigures,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 

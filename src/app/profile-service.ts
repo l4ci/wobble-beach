@@ -15,7 +15,7 @@ import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../
 import { mutateWithUnlocks } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
-import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
+import { gameResultOf, idleSides, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { applyAward, fullMatchOf, gameAwards, giveUpBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
 import { atSetBreak, matchPoints } from '../profile/settle';
@@ -69,8 +69,6 @@ export interface ProfileServiceDeps {
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
-
-/** The items a level milestone grants (levels 5, 10, 15, 20). */
 
 /** Profile, stats and achievement operations on the host's session. */
 export function createProfileService(d: ProfileServiceDeps) {
@@ -436,20 +434,19 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /**
-   * The seats of a local give-up (#2410): the giver and both sides of two players on one device get `giveUpBase` (what was played,
-   * no flat game amount, no win extras), the tournament's other player the normal win reward. Nothing is paid when no point was
+   * The seats of a local give-up (#2410): every side gets `giveUpBase` (what was played, no flat game
+   * amount, no win extras), the tournament's staying player too. Nothing is paid when no point was
    * played. Statistics count only a bot match; two players and a tournament change none (decision 1). A side with no profile has no seat.
    */
   function givenUpSeats(giver: Side | null, ms: MatchStats): SeatResult[] {
     const played = playedMatch(), rules = played.rules, winner: Side = giver === 1 ? 0 : 1;
     const end: EarlyEnd = { sets: [match.sets[0], match.sets[1]], setScores: match.setScores, score: match.score, smashes: [ms.smashes[0], ms.smashes[1]] };
     const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : match.score;
-    const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed();
+    const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed(), idle = idleSides(S.mode, { seen: S.inputSeen });
     const seats: SeatResult[] = [];
     for (const side of [0, 1] as const) {
       const p = profileAt(side); if (!p) continue;
-      const idle = S.mode === '2p' && !S.inputSeen[side];   // local two-player: a side that never sent input earns nothing (#1048)
-      const base: Award = idle ? { gold: 0, xp: 0 }
+      const base: Award = idle[side] ? { gold: 0, xp: 0 }
         : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
       seats.push({ p, side, input: { kind: 'giveup', giver, result, base, full, counted: S.mode === 'bot' } });
     }
@@ -462,8 +459,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const result = matchResultOf(finished, played);
     const profiles = [profileAt(0), profileAt(1)] as const;
     const full = fullMatchPlayed();
-    const idle: [boolean, boolean] = S.mode === '2p' ? [!S.inputSeen[0], !S.inputSeen[1]] : [false, false];   // local two-player: a side that never sent input earns nothing (#1048)
-    const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idle);
+    const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idleSides(S.mode, { seen: S.inputSeen }));
     const seats: SeatResult[] = [];
     for (const side of [0, 1] as const) {
       const p = profiles[side], base = awards[side]; if (!p || !base) continue;

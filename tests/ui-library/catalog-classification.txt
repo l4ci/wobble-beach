@@ -81,6 +81,7 @@ friends composition
 fullscreen-offer per-state-atom
 game-over-awards composition
 game-over-buttons composition
+game-over-figures composition
 help-tip per-state-atom
 help-tip-upward per-state-atom
 home-account-signed-in composition
@@ -159,6 +160,7 @@ online-card-unreachable composition
 online-end composition
 online-end-afk composition
 online-end-departure composition
+online-end-figures composition
 online-end-friend composition
 online-end-give-up composition
 online-end-ranked composition
@@ -340,6 +342,7 @@ wardrobe-colors composition
 wardrobe-dismiss composition
 wardrobe-foot-line composition
 wardrobe-footer-states composition
+wardrobe-lock-states composition
 wardrobe-owned composition
 wardrobe-present-in-season composition
 wardrobe-present-out-of-season composition
