@@ -11,6 +11,7 @@ import { onlineErrorText, ruleLabels } from './online-status';
 import { createScoreFloor, setScoreHtml, statsHtml, winnerSide } from './game-over';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
+import { createResultFigures } from '../components/result-figures';
 import { createAwardPresenter } from '../components/award-presenter';
 import { ratingRowModel, renderRatingChange } from '../components/rating-change';
 import { rankedStart, type OnlineCardAccount } from '../components/online-card';
@@ -27,6 +28,7 @@ export interface OnlineEndModel {
   /** Repeat the court's set score and stats only for a settled match played out on court. */ played: boolean;
   playlist?: WeeklyEventDescriptor; visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean;
   /** The result and its ribbon text ("Sieg!", "Niederlage", "Ungewertet"). */ result: OnlineEndResult; title: string;
+  /** The side the counted result names, null when nothing counts; the figures on the board show it (#2809). */ winner: 0 | 1 | null;
   /** A weekly event: its name and full rules, read before the explicit rematch (rule pills); absent otherwise. */ event?: { name: string; rules: string[] };
   /** The room under the code is gone: the way on is a new one. */ newRoom: boolean;
   /** After a ranked match the rematch button reads Nochmal Ranked and starts a new ranked search (#1425). */ rankedAgain: boolean;
@@ -83,7 +85,7 @@ function giveUpNote(v: OnlineView): string {
 
 function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, counted: OnlineCountedResult): OnlineEndModel {
   const result: OnlineEndResult = counted.winner === null ? 'void' : counted.winner === v.side ? 'win' : 'loss';
-  const title = t(`online.end.title.${result}`), played = counted.kind === 'court';
+  const title = t(`online.end.title.${result}`), winner = counted.winner, played = counted.kind === 'court';
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
   const note = giveUpNote(v) || departureNote(v) || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
@@ -91,12 +93,12 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, cou
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).
   if (!v.conn.policy.rematch) {
-    if (rankedReady) return { result, title, played, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
-    return { result, title, played, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
+    if (rankedReady) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
+    return { result, title, winner, played, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
   }
-  if (!v.connectionAlive || error) return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true, rankedAgain: false };
-  if (rematch.mine) return { result, title, played, visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false, rankedAgain: false };
-  return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
+  if (!v.connectionAlive || error) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true, rankedAgain: false };
+  if (rematch.mine) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false, rankedAgain: false };
+  return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
 }
 
 /** How the player stands to `publicId` by the friends list (#2326); `none` while the list is not read. */
@@ -133,7 +135,7 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
 // rules, the rating row and the reward card; the footer the labelled buttons. The DOM keeps today's order (Rematch or New
 // room first, the first Tab stop); CSS places Leave on the left (`.left`, as on the result board).
 const HTML = boardHtml({
-  id: 'online-end', titleKey: 'online.end.title.void',
+  id: 'online-end', titleKey: 'online.end.title.void', figures: true,
   body: `<div class="go-score" hidden></div>
       <div class="go-notice" hidden></div>
       <p class="go-stats" hidden></p>
@@ -175,7 +177,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
-  const scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
+  const drawFigures = createResultFigures(el), scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const event = el.querySelector<HTMLElement>('.oe-event')!, eventName = el.querySelector<HTMLElement>('.oe-event-name')!;
   const eventRules = el.querySelector<HTMLElement>('.rule-pills')!;
   const friendRow = el.querySelector<HTMLElement>('#oe-friend-row')!, friendButton = el.querySelector<HTMLButtonElement>('#oe-friend')!;
@@ -216,7 +218,6 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
       score.innerHTML = played ? setScoreHtml(ctx.query.matchScore, ctx.query.matchOverview.maxSets) : ''; score.hidden = !played;
       stats.innerHTML = played ? statsHtml(ctx.query.matchScore) : ''; stats.hidden = !played;
     }
-    scoreFloor(played ? score : null, noticeRow);
     const eventKey = m.event ? JSON.stringify(m.event) : '';
     if (eventKey !== shownEvent) {
       shownEvent = eventKey;
@@ -238,6 +239,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
+    drawFigures(ctx.query.matchOverview, m.winner, ctx.query.features.skins);
+    scoreFloor(played ? score : null, noticeRow);
     focus.settle();
   }
   /** Add friend (#2326): written only when it changes (the board renders every frame). */

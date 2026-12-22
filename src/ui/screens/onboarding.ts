@@ -1,7 +1,7 @@
 import { screenDef } from './defs';
 import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { FREE_COLORS, type ColorName } from '../../data/colors';
+import { COLORS, FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
 import { randomName } from '../../data/names';
@@ -40,6 +40,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       </div>
       <div id="ob-profile" class="ob-body" hidden>
         ${closeButton('ob-back', 'screens.onboard.back')}
+        <div class="ob-stage" aria-hidden="true"><canvas id="ob-wobble"></canvas></div>
         <h1 id="ob-profile-heading" class="label ob-title" data-i18n="screens.onboard.welcome"></h1>
         <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
@@ -76,6 +77,9 @@ const LEGAL_HOSTS = ['ob-legal', 'ob-profile-legal', 'ob-login-legal'] as const;
 
 /** Seconds before the mail view offers another mail (#2312); the server's own caps are hourly and daily, this keeps a player from stacking mails. */
 export const RESEND_COOLDOWN_S = 60;
+
+/** Canvas height of the wobble beside the form: twice its largest shown size, so it stays sharp on a dense screen. */
+const WOBBLE_HEIGHT = 360;
 
 /** The views inside the card: the start choice, the profile form, the e-mail login. */
 type OnboardView = 'start' | 'profile' | 'login';
@@ -124,7 +128,25 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-profile').hidden = next !== 'profile';
     $('ob-loginview').hidden = next !== 'login';
     if (next !== 'login') resetLogin();
+    $('ob-wobble').classList.remove('hop');   // a kept class would replay the hop when the form shows again
     title();
+    paintWobble();
+  }
+  /** The new wobble beside the form, in the draft's colour (#2811). Its renderer loads with the form, not with the first screen. */
+  let painted: ColorName | null = null;
+  function paintWobble(): void {
+    const color = draft?.color;
+    if (view !== 'profile' || !color || color === painted) return;
+    painted = color;
+    const canvas = $<HTMLCanvasElement>('ob-wobble');
+    import('../../render/skins/item-image')
+      .then(m => painted === color ? m.drawResultWobble(canvas, { skin: { id: 'bumps', parts: [] }, fill: COLORS[color][0], face: 'neutral', side: 0, colorEffects: true }, WOBBLE_HEIGHT) : undefined)
+      .then(() => { canvas.dataset.ready = ''; }, () => { if (painted === color) painted = null; });
+  }
+  /** One short hop as the answer to a choice; reduced motion has none (CSS). */
+  function hop(): void {
+    const { classList } = $('ob-wobble');
+    classList.remove('hop'); void $('ob-wobble').offsetWidth; classList.add('hop');
   }
   /** Each view owns its visible h1 and names the dialog; the shared card title stays empty (#839, #891, #933). */
   function title(): void {
@@ -200,7 +222,8 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     title();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: browserCountry() });
     $<HTMLInputElement>('ob-name').value = d.name;
-    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => { d.color = v; ctx.actions.saveSettings(); renderOnboard(); });
+    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => { d.color = v; ctx.actions.saveSettings(); renderOnboard(); hop(); });
+    paintWobble();
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();
@@ -216,7 +239,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     // The notice stays on the legal pages (#2163).
     for (const id of LEGAL_HOSTS) renderLegalLinks($(id), { notice: false });
   }
-  $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
+  $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; hop(); });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; showFlagPreview($('ob-flag'), draft!.country); });
   $('ob-new').addEventListener('click', () => showView('profile'));
