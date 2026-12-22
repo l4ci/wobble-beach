@@ -305,7 +305,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(ids(r.marks.start)).toEqual(['k1']);
   });
 
-  it('#2706: without a seed no match starts on the ticket: it is given back, a refused mark refuses a seated start, a lost one is retried', async () => {
+  it('#2706: without a seed no match starts on the ticket: a refused mark gives it back and refuses a seated start, a lost one is retried and keeps it (#2773)', async () => {
     const pump = async () => { for (let i = 0; i < 6; i++) await tick(); };
     const closed = numbered(); closed.setProfile('p0');
     closed.marks.start.mockResolvedValue(failure(409, 'ticket-closed'));
@@ -321,8 +321,10 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(ids(lost.marks.start)).toEqual(['k1']);
     lost.timers.fire(); await pump();
     expect(ids(lost.marks.start), 'one retry per wait').toEqual(['k1', 'k1']);
+    lost.timers.fire(); await pump();
     expect(lost.s.ticketLog, 'never on the unseeded ticket').toBeNull();
-    expect(ids(lost.marks.release)).toEqual(['k1']);
+    expect(lost.s.match.phase, 'the practice match opened').not.toBe('menu');
+    expect(ids(lost.marks.release), 'the server may have marked it').toEqual([]);
   });
 
   it('#2706: a spare too old or of a bracket view left waiting is released; one of another account is not', async () => {
