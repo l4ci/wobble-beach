@@ -8,7 +8,7 @@ import type { ProfileStats } from '../../../src/config/types';
 
 const mk = (): ProfileStats => newProfileStats();
 const res = (o: Partial<MatchResult> = {}): MatchResult => ({
-  winner: 0, score: [15, 10], sets: [1, 0], stats: { longest: 7, rally: 0, smashes: [3, 1], faults: [2, 0], touches: [40, 30] },
+  winner: 0, score: [15, 10], points: [15, 10], sets: [1, 0], stats: { longest: 7, rally: 0, smashes: [3, 1], faults: [2, 0], touches: [40, 30] },
   maxDeficit: [0, 0], playSeconds: 90.4, level: 2, mode: 'bot', turbo: false, setsMode: 1, hour: 12, ...o,
 });
 

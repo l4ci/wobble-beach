@@ -893,6 +893,19 @@ describe('match tickets: start mark and release (#2706)', () => {
     expect((await r.post(a, releaseUrl(t.id), {})).json()).toEqual({ error: 'ticket-closed' });
   });
 
+  it('2787 after a deploy a start mark gives no seed: 409 ticket-closed, and the ticket reads void version', async () => {
+    const r = await setup({ version: 'sim-0.economy-0' });
+    const a = await r.account('start-old-version');
+    const issued = await r.post(a, TICKETS, { ...request(fixtureOf('bot-hard-win')), version: 'sim-0.economy-0' });
+    expect(issued.statusCode).toBe(201);
+    const id = (issued.json() as { id: string }).id, current = await r.build({});
+    for (let i = 0; i < 2; i++) {
+      const res = await current.inject({ method: 'POST', url: startUrl(id), headers: a.headers, payload: {} });
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'ticket-closed' }]);
+    }
+    expect((await current.inject({ method: 'GET', url: statusUrl(id), headers: a.headers })).json()).toEqual({ status: 'void', reason: 'version' });
+  });
+
   it('answers 404 to another account and an unknown id, and 409 ticket-online for an online ticket', async () => {
     const r = await setup();
     const a = await r.account('holder'), b = await r.account('other');

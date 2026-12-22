@@ -89,7 +89,9 @@ concentric radii, and selects inventory swatches with real taps near their edges
 `pause-over` lets the final point's score pulse finish before pausing. Its clock is frozen, but
 the pulse draws fresh cosmetic randomness on each paint; a frozen clock alone cannot freeze it.
 `pause-over.spec.ts` repaints the scenario three times without advancing time and checks identical
-Canvas pixels. To check the reference repeatedly, run
+Canvas pixels. The scenario also waits until the quest notice has slid in before it opens the pause: a pause
+during the slide can leave the notice's lower border one pixel row off (352 pixels, #2799). The same spec
+forces a 2 s slide to check that wait. To check the reference repeatedly, run
 `PW_WORKERS=1 pnpm exec playwright test tests/visual/compare.spec.ts -g pause-over --project desktop --repeat-each 10`.
 
 The targeted Canvas check `ROTA_PORT_BASE=<allocated-port> node tests/assets/wrap-edges.mjs` verifies
