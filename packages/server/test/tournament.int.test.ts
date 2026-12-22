@@ -4,6 +4,7 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
+import { START_MARK_MARGIN_MS } from '../src/match-store';
 import { setStartMarkSince } from './start-mark-since';
 import { localMatch, localSidesContract, tournamentContract } from './tournament-contract';
 import { withDocs } from './achievement-claims-contract';
@@ -14,7 +15,7 @@ let pool: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
 afterAll(async () => { await setStartMarkSince(pool, Date.now()); await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances CASCADE');
-const harness = async (startMarkSince = 0) => { await clean(); await setStartMarkSince(pool, startMarkSince); return accountHarness(pgStore(pool), pgAuthStore(pool)); };
+const harness = async (startMarkSince = -START_MARK_MARGIN_MS) => { await clean(); await setStartMarkSince(pool, startMarkSince); return accountHarness(pgStore(pool), pgAuthStore(pool)); };
 
 localSidesContract('postgres', harness);
 tournamentContract('postgres', harness, async () => (await pool.query<{ id: string; paid_profile_id: string | null; final_ticket_id: string | null }>('SELECT id, paid_profile_id, final_ticket_id FROM tournament_brackets ORDER BY id')).rows);

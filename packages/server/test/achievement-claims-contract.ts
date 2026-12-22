@@ -5,7 +5,7 @@ import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { ClaimInput } from '../src/achievement-claims';
 import { baselineOf } from '../src/achievement-progress';
-import type { NewTicket, Outcome } from '../src/match-store';
+import { START_MARK_MARGIN_MS, type NewTicket, type Outcome } from '../src/match-store';
 import { input, limits } from './quest-ledger-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 
@@ -60,7 +60,7 @@ async function play(f: Harness, profileId = 'p1', won = true, issuedAt = AT - 50
 }
 const plays = async (f: Harness, n: number, profileId = 'p1', won = true): Promise<void> => { for (let i = 0; i < n; i++) await play(f, profileId, won); };
 
-/** `make(startMarkSince)`: a fresh store whose start mark (#2706) exists since that time; 0, the default: for every ticket of the test. */
+/** `make(startMarkSince)`: a fresh store whose start mark (#2706) came at that time; by default long before every ticket of the test. */
 export function achievementClaimContract(name: string, make: (startMarkSince?: number) => Promise<Harness>): void {
   contractSuite(`1409 ${name} achievement claim contract`, () => {
     it('books one achievement receipt per tier with the table gold; a repeat of the request id answers the same and books nothing', async () => {
@@ -281,15 +281,15 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await s.progress(f.proof.accountId, 'p2')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
     });
 
-    it('breaks the streak at an open unmarked ticket issued before the start mark existed (#2779): its seed was out at issue', async () => {
-      const base = AT - 465_000, f = await make(base + 3), s = f.store.achievements, m = f.store.matches;
+    it('breaks the streak at an open unmarked ticket issued within the margin after the start mark came (#2779): the old server may have sent its seed at issue', async () => {
+      const base = AT - 465_000, f = await make(base + 3 - START_MARK_MARGIN_MS), s = f.store.achievements, m = f.store.matches;
       await withDocs(f);
       await play(f, 'p1', true, base); await play(f, 'p1', true, base + 1);
-      expect(await m.issue(f.proof, f.device, ticketAt('before-mark', 'p1', base + 2), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, ticketAt('in-margin', 'p1', base + 2), limits)).toMatchObject({ kind: 'ok' });
       await play(f, 'p1', true, base + 3);
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
-      // One issued at the very time the mark came is under the new rule.
-      expect(await m.issue(f.proof, f.device, ticketAt('zz-with-mark', 'p1', base + 3), limits)).toMatchObject({ kind: 'ok' });
+      // One issued when the margin is over is under the new rule.
+      expect(await m.issue(f.proof, f.device, ticketAt('zz-after-margin', 'p1', base + 3), limits)).toMatchObject({ kind: 'ok' });
       await play(f, 'p1', true, base + 4);
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 2, bestStreak: 2, wins: 4 } } });
     });

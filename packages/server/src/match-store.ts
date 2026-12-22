@@ -271,13 +271,19 @@ export function ticketReleaseStep(t: StoredTicket | null, accountId: string, now
 }
 
 /**
+ * How long after migration 055 a missing start mark still says nothing (#2779): `deploy/deploy.sh` migrates while the old API serves
+ * and recreates it afterwards, so tickets issued in between carry their seed. Too long only keeps the stricter rule for longer.
+ */
+export const START_MARK_MARGIN_MS = 60 * 60 * 1000;
+/**
  * Whether `t` is a spare nobody can have played (#2779): an open local ticket without the start mark, whose seed therefore never left
  * the server. It hides no match, so neither the podium's complete path (`decideRegistration`) nor the streak gap (`breaksStreak`)
  * reads it as a loss, also when the page that held it is gone and never releases it. `startMarkSince`: the time the start mark came
- * to this store; a ticket issued before it carried its seed at issue, so its missing mark says nothing.
+ * to this store; a ticket issued before it, or within `START_MARK_MARGIN_MS` after it, can carry its seed from issue, so its missing
+ * mark says nothing.
  */
 export const neverPlayable = (t: Pick<StoredTicket, 'status' | 'mode' | 'startedAt' | 'issuedAt'>, startMarkSince: number): boolean =>
-  t.status === 'open' && t.mode !== 'online' && t.startedAt === null && t.issuedAt >= startMarkSince;
+  t.status === 'open' && t.mode !== 'online' && t.startedAt === null && t.issuedAt >= startMarkSince + START_MARK_MARGIN_MS;
 
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;

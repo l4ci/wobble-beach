@@ -38,7 +38,7 @@ export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(ac
 /** The memory doc store's options: the invite reward's config and code source (#1703). */
 export interface MemoryStoreOptions {
   referral?: ReferralDeps;
-  /** When the start mark came to this store (`neverPlayable`); 0 when absent: no ticket here is older than this process. */
+  /** When the start mark came to this store (`neverPlayable`); absent: it always had it, as no ticket here is older than this process. */
   startMarkSince?: number;
 }
 

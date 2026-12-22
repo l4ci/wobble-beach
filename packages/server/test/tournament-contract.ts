@@ -5,7 +5,7 @@ import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import { V, declared, input, limits, opponent, ticket } from './ledger-contract';
 import { withDocs } from './achievement-claims-contract';
-import type { Outcome } from '../src/match-store';
+import { START_MARK_MARGIN_MS, type Outcome } from '../src/match-store';
 import type { LedgerEntry } from '../src/ledger';
 
 // Local tickets with a profile on side 1 (#1346 slice 3) and the tournament podium (AC-7): the ledger books each named side of
@@ -90,7 +90,7 @@ export type BracketRows = () => Promise<{ id: string; paid_profile_id: string | 
 const podium = (entries: LedgerEntry[]) => entries.filter(e => e.source === 'tournament');
 type Claim = { ticketId: string; winnerSide: 0 | 1 };
 
-/** `make(startMarkSince)`: a fresh store whose start mark (#2706) exists since that time; 0, the default: for every ticket of the test. */
+/** `make(startMarkSince)`: a fresh store whose start mark (#2706) came at that time; by default long before every ticket of the test. */
 export function tournamentContract(name: string, make: (startMarkSince?: number) => Promise<Harness>, rows?: BracketRows): void {
   const AT = 5_000;
   contractSuite(`1346 ${name} tournament podium registration`, () => {
@@ -295,8 +295,8 @@ export function tournamentContract(name: string, make: (startMarkSince?: number)
       expect(await register(f, c, await path(f, c, 'k', [true, true]))).toEqual({ kind: 'refused' });
     });
 
-    it('refuses a path that leaves out an open unmarked ticket issued before the start mark existed (#2779): its seed was out at issue', async () => {
-      const f = await make(95);
+    it('refuses a path that leaves out an open unmarked ticket issued within the margin after the start mark came (#2779), and books past one issued after it', async () => {
+      const f = await make(95 - START_MARK_MARGIN_MS);
       await withDocs(f);
       const b = await open(f, 'br-before'), c = await open(f, 'br-since');
       await localMatch(f, 'e0', 'tournament', ['p1', null], undefined, { bracketId: b, issuedAt: 94 });

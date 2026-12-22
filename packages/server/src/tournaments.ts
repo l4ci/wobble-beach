@@ -138,7 +138,7 @@ export function memoryTournamentStore(
   ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'epoch'> },
   economyVersion: number,
   brackets: BracketBook,
-  startMarkSince = 0,
+  startMarkSince = -Infinity,
 ): TournamentStore {
   return {
     async openBracket(proof, device, input) {

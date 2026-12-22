@@ -170,7 +170,7 @@ export interface ProgressCreditor {
 const copyRow = (r: ProgressRow): ProgressRow => JSON.parse(JSON.stringify(r)) as ProgressRow;
 
 /** In-memory twin of the PostgreSQL progress rows (`pg-achievement-progress.ts`); `credit` runs in the memory match store's settling write. `startMarkSince`: see `neverPlayable`. */
-export function memoryAchievementProgress(startMarkSince = 0, onError: (error: unknown) => void = e => console.error(`achievement progress failed: ${e instanceof Error ? e.name : 'unknown'}`)) {
+export function memoryAchievementProgress(startMarkSince = -Infinity, onError: (error: unknown) => void = e => console.error(`achievement progress failed: ${e instanceof Error ? e.name : 'unknown'}`)) {
   const rows = new Map<string, ProgressRow>();
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
   const read = (a: string, p: string): ProgressRow => copyRow(rows.get(key(a, p)) ?? { baseline: null, progress: null });
