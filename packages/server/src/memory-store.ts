@@ -38,6 +38,8 @@ export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(ac
 /** The memory doc store's options: the invite reward's config and code source (#1703). */
 export interface MemoryStoreOptions {
   referral?: ReferralDeps;
+  /** When the start mark came to this store (`neverPlayable`); 0 when absent: no ticket here is older than this process. */
+  startMarkSince?: number;
 }
 
 /** `ledger`: tests fund balances through `post`. `config`: the match config shared by all economy consumers; kept by reference. */
@@ -88,7 +90,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   // `matches` is declared below; the source reads it only when a list or relation is read.
   const friends=memoryFriendsStore({entries:()=>boardEntries.entries(),balance:(a,p)=>ledger.balance(a,p),fenced,headToHead:(a,others)=>matches.headToHead(a,others)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
-  const progress=memoryAchievementProgress();
+  const progress=memoryAchievementProgress(opts.startMarkSince);
   ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
   const brackets=memoryBracketBook();
   // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
@@ -104,7 +106,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     referral:(ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);}},brackets,fenced);
   const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
-  const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
+  const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets,opts.startMarkSince);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
   const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at));
   // Invite friends (#1703): the binding runs in `select`, the payout as the closing's last effect (`referral`, #2239).

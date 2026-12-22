@@ -90,7 +90,8 @@ export type BracketRows = () => Promise<{ id: string; paid_profile_id: string | 
 const podium = (entries: LedgerEntry[]) => entries.filter(e => e.source === 'tournament');
 type Claim = { ticketId: string; winnerSide: 0 | 1 };
 
-export function tournamentContract(name: string, make: () => Promise<Harness>, rows?: BracketRows): void {
+/** `make(startMarkSince)`: a fresh store whose start mark (#2706) exists since that time; 0, the default: for every ticket of the test. */
+export function tournamentContract(name: string, make: (startMarkSince?: number) => Promise<Harness>, rows?: BracketRows): void {
   const AT = 5_000;
   contractSuite(`1346 ${name} tournament podium registration`, () => {
     /** Opens a bracket of the harness' account. */
@@ -259,7 +260,7 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       expect(await register(f, b, good)).toEqual({ kind: 'booked' });
     });
 
-    it('refuses a path that leaves out a ticket of the profile in the bracket: a hidden loss, or a match never sent', async () => {
+    it('refuses a path that leaves out a ticket of the profile in the bracket: a hidden loss, or a started match never sent', async () => {
       const f = await make(), l = f.store.ledger;
       await withDocs(f, { ids: ['p1', 'p2'] });
       // p1 loses its first match, takes a new ticket in the same bracket and wins two: the claim without the loss looks complete.
@@ -267,15 +268,41 @@ export function tournamentContract(name: string, make: () => Promise<Harness>, r
       await localMatch(f, 'h0', 'tournament', ['p1', 'p2'], 1, { bracketId: b, issuedAt: 90 });
       const claim = await path(f, b, 'h', [true, true]);
       expect(await register(f, b, claim)).toEqual({ kind: 'refused' });
-      // A ticket of the profile that was never played to the end (open, or expired unsent) is left out the same way.
+      // A started ticket of the profile that was never played to the end (open, or expired unsent) is left out the same way.
       const c = await open(f, 'br-o');
       await localMatch(f, 'o0', 'tournament', [null, 'p1'], undefined, { bracketId: c, issuedAt: 90 });
+      expect(await f.store.matches.markStarted(f.proof, f.device, 'o0', 95)).toMatchObject({ kind: 'ok' });
       expect(await register(f, c, await path(f, c, 'g', [true, true]))).toEqual({ kind: 'refused' });
       expect(podium(await l.entries(f.proof.accountId))).toEqual([]);
       // A ticket of another profile in the bracket (a match the champion did not play) does not count against it.
       const d = await open(f, 'br-x');
       await localMatch(f, 'x0', 'tournament', ['p2', null], 0, { bracketId: d, issuedAt: 90 });
       expect(await register(f, d, await path(f, d, 'y', [true, true]))).toEqual({ kind: 'booked' });
+    });
+
+    it('books a won bracket that leaves out an open ticket never marked started (#2779): a primed ticket lost to a reload; a rejected one still refuses', async () => {
+      const f = await make(), m = f.store.matches, l = f.store.ledger;
+      await withDocs(f);
+      const b = await open(f, 'br-lost-spare');
+      await localMatch(f, 'q0', 'tournament', ['p1', null], undefined, { bracketId: b, issuedAt: 90 });
+      const claim = await path(f, b, 'q', [true, true]);
+      expect(await m.read(f.proof, f.device, 'q0')).toMatchObject({ status: 'open', startedAt: null });
+      expect(await register(f, b, claim)).toEqual({ kind: 'booked' });
+      expect(podium(await l.entries(f.proof.accountId))).toHaveLength(1);
+      const c = await open(f, 'br-rejected');
+      await localMatch(f, 'k0', 'tournament', ['p1', null], undefined, { bracketId: c, issuedAt: 90 });
+      await m.commit(f.proof, f.device, 'k0', input(3, { ok: false, reason: 'checksum', detail: { ticks: 100, claimed: 1, computed: 2 } }));
+      expect(await register(f, c, await path(f, c, 'k', [true, true]))).toEqual({ kind: 'refused' });
+    });
+
+    it('refuses a path that leaves out an open unmarked ticket issued before the start mark existed (#2779): its seed was out at issue', async () => {
+      const f = await make(95);
+      await withDocs(f);
+      const b = await open(f, 'br-before'), c = await open(f, 'br-since');
+      await localMatch(f, 'e0', 'tournament', ['p1', null], undefined, { bracketId: b, issuedAt: 94 });
+      expect(await register(f, b, await path(f, b, 'e', [true, true]))).toEqual({ kind: 'refused' });
+      await localMatch(f, 'i0', 'tournament', ['p1', null], undefined, { bracketId: c, issuedAt: 95 });
+      expect(await register(f, c, await path(f, c, 'i', [true, true]))).toEqual({ kind: 'booked' });
     });
 
     it('books a won bracket whose first ticket was released unplayed (#2706): a spare the client dropped is no hidden loss', async () => {
