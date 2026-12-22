@@ -10,8 +10,6 @@ import { createSignalAdmission } from '../signal-admission';
 
 const SWEEP_EVERY_MS = 10_000;
 
-/** The build id the client sends: `buildId` in vite.config.ts, 12 lowercase hex. Anything else cannot match a real player and would only fill the quick queue. */
-
 /**
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.

@@ -176,10 +176,10 @@ export interface MatchJoinRequest { version: string; profileId?: string; declare
 export interface MatchGiveUp { seat: 0 | 1 | null }
 export interface MatchSubmission { length: number; body: string; checksum: number; giveUp?: MatchGiveUp }
 
-/** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
 /**
  * Why a log earned nothing. `contradicts` (online, #1078 slice 3): the log disagrees with a state both seats confirmed, or
- * with its own seat's checkpoints; it is not stored and the ticket stays open.
+ * with its own seat's checkpoints; it is not stored and the ticket stays open. A version change is no rejection: the ticket is
+ * void instead (`409 ticket-void`).
  */
 export type MatchRejectReason = 'no-finish' | 'trailing-frames' | 'checksum' | 'disagree' | 'too-fast' | 'contradicts';
 /**

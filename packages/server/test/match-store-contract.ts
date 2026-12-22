@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { MatchTicketMode, VerifiedResult } from '@wobble/shared';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -51,8 +51,11 @@ async function secondOther(f: Harness): Promise<AccountProof> {
   return { accountId: a.accountId, sessionHash: 'session-third', now: f.proof.now };
 }
 
-/** `rowLocks`: the store holds a request on the ticket until it ends (PostgreSQL). The memory store never makes a request wait, so there the late clock cannot follow the holder. */
-export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>, { rowLocks = true }: { rowLocks?: boolean } = {}): void {
+/** Stored evidence no rule can read: a receipt marker of seat 1 that is null, so the sweep's own step throws before any write. */
+export const UNREADABLE_MARKERS = [[], [null]];
+/**
+ * `corrupt` gives the stored ticket `id` of the harness account `UNREADABLE_MARKERS`, past every rule. `rowLocks`: the store holds a request on the ticket until it ends (PostgreSQL). The memory store never makes a request wait, so there the late clock cannot follow the holder. */
+export function matchStoreContract(name: string, make: () => Promise<Harness>, { corrupt, rowLocks = true }: { corrupt: (f: Harness, id: string) => Promise<void>; rowLocks?: boolean }): void {
   contractSuite(`1078 ${name} match store contract`, () => {
     it.each([
       { label: 'host profile before bracket, career and cap', over: { profileId: 'foreign', bracketId: 'missing', career: CAREER_OPPONENTS[1]!.id }, kind: 'unknown-profile' },
@@ -244,7 +247,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       for (const id of ['lg1', 'lg2']) await m.issue(f.proof, f.device, ticket(id), limits);
       await m.issue(f.proof, f.device, ticket('lg3', '2p'), limits);
-      for (const id of ['lg1', 'lg2', 'lg3']) await m.markStarted(f.proof, f.device, id, 100);
+      for (const id of ['lg1', 'lg2', 'lg3']) await m.markStarted(f.proof, f.device, id, 100, 'v1');
       const late = { now: 5000, giveUp: true };
       const given: Outcome = { ok: true, end: null, result: { ...verified('lg1'), winner: 1, ending: 'giveup', giver: 0 } };
       expect(await m.commit(f.proof, f.device, 'lg1', input(1, null, { ...late, digest: null }))).toEqual({ kind: 'digest' });
@@ -297,7 +300,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');
       await m.issue(f.proof, f.device, ticket('d1'), limits);
-      await m.markStarted(f.proof, f.device, 'd1', 100);
+      await m.markStarted(f.proof, f.device, 'd1', 100, 'v1');
       await m.issue(f.proof, f.device, ticket('d2', 'online'), limits);
       const pre = (over: Partial<CommitInput> = {}): CommitInput => ({ ...input(0, null), digest: null, ...over });
       expect(await m.commit(f.proof, f.device, 'missing', pre())).toEqual({ kind: 'not-found' });
@@ -315,7 +318,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const long = (id: string): NewTicket => ({ ...ticket(id), expiresAt: 10_000_000 });
       for (const id of ['sm1', 'sm2', 'sm3']) await m.issue(f.proof, f.device, long(id), limits);
-      for (const id of ['sm2', 'sm3']) expect(await m.markStarted(f.proof, f.device, id, 1_000)).toEqual({ kind: 'ok', seed: 5 });
+      for (const id of ['sm2', 'sm3']) expect(await m.markStarted(f.proof, f.device, id, 1_000, 'v1')).toEqual({ kind: 'ok', seed: 5 });
       // a log of one minute of ticks at the ticket's rate; the tolerance is 5 % and 300 ticks
       const length = 60 * tickHz(ticket('x').rules);
       const at = (ms: number): CommitInput => ({ ...input(0, null), digest: null, length, now: ms, arrivedAt: ms });
@@ -328,8 +331,28 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       // marked a full match before the log: the log goes on to its digest and verification
       expect(await m.commit(f.proof, f.device, 'sm3', at(1_000 + 60_000))).toEqual({ kind: 'digest' });
       // a late mark changes nothing on a closed ticket, and a marked one cannot be released
-      expect(await m.markStarted(f.proof, f.device, 'sm1', 2_000_000)).toEqual({ kind: 'closed' });
+      expect(await m.markStarted(f.proof, f.device, 'sm1', 2_000_000, 'v1')).toEqual({ kind: 'closed' });
       expect(await m.release(f.proof, f.device, 'sm3', 70_000)).toEqual({ kind: 'started' });
+    });
+
+    it('2787 a start mark on a ticket of another version closes it void and gives no seed; one on the same version keeps its answer', async () => {
+      const f = await make(), m = f.store.matches, b = await f.other(), bd = await f.store.createDevice('guest-start-version');
+      const mark = (id: string, now: number, serverVersion: string) => m.markStarted(f.proof, f.device, id, now, serverVersion);
+      for (const id of ['mv1', 'mv2']) await m.issue(f.proof, f.device, ticket(id), 2);
+      for (const now of [150, 160]) expect(await mark('mv2', now, 'v1')).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.read(f.proof, f.device, 'mv2')).toMatchObject({ status: 'open', startedAt: 150 });
+      // Another account learns nothing and closes nothing.
+      expect(await m.markStarted(b, bd, 'mv1', 200, 'v2')).toEqual({ kind: 'not-found' });
+      expect(await m.read(f.proof, f.device, 'mv1')).toMatchObject({ status: 'open' });
+      // A deploy: the unmarked spare and the marked ticket can both no longer count.
+      for (const id of ['mv1', 'mv2']) for (const now of [200, 210]) expect(await mark(id, now, 'v2'), id).toEqual({ kind: 'closed' });
+      expect(await m.read(f.proof, f.device, 'mv1')).toMatchObject({ status: 'void', reason: 'version', closedAt: 200, startedAt: null, result: null });
+      expect(await m.read(f.proof, f.device, 'mv2')).toMatchObject({ status: 'void', reason: 'version', closedAt: 200, startedAt: 150 });
+      // The slots are free again. An online ticket has no start mark: refused as before, and left to its own requests.
+      expect(await m.issue(f.proof, f.device, ticket('mv3'), 1)).toMatchObject({ kind: 'ok' });
+      await m.issue(f.proof, f.device, ticket('mv4', 'online'), limits);
+      expect(await mark('mv4', 200, 'v2')).toEqual({ kind: 'online' });
+      expect(await m.read(f.proof, f.device, 'mv4')).toMatchObject({ status: 'open' });
     });
 
     it('1330 issueRanked stores both seats in one step, and a refused seat leaves no ticket on either account', async () => {
@@ -449,6 +472,25 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await state()).toEqual({ 'sd-late': 'settled', 'sd-early': 'settled', 'te-b': 'open', 'te-a': 'open' });
       expect(await m.settleDue(500 + 90_000, 1, 'v1')).toBe(1);
       expect(await state()).toEqual({ 'sd-late': 'settled', 'sd-early': 'settled', 'te-b': 'open', 'te-a': 'settled' });
+    });
+
+    it('2787 a due ticket whose stored evidence cannot be read is logged and left open; the sweep settles the ticket due after it', async () => {
+      const lines: string[] = [];
+      const log = vi.spyOn(console, 'error').mockImplementation((line: unknown) => { lines.push(String(line)); });
+      try {
+        const f = await make(), m = f.store.matches, b = await f.other(), bd = await f.store.createDevice('guest-unreadable');
+        for (const [id, now] of [['ur1', 300], ['ur2', 301]] as const) {
+          await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
+          await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+          expect(await m.checkpoint(b, bd, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+          await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now }));
+        }
+        await corrupt(f, 'ur1');
+        expect(await m.settleDue(301 + 90_000, 10, 'v1').catch((e: unknown) => e)).toBe(1);
+        expect(await m.read(f.proof, f.device, 'ur1')).toMatchObject({ status: 'open' });
+        expect(await m.read(f.proof, f.device, 'ur2')).toMatchObject({ status: 'settled', result: { ending: 'one-receipt' } });
+        expect(lines.map(l => JSON.parse(l) as { event: string }).filter(l => l.event === 'sweep-skipped')).toEqual([{ event: 'sweep-skipped', ticket: 'ur1', why: 'error', code: 'TypeError' }]);
+      } finally { log.mockRestore(); }
     });
 
     it('records the join time, presence and the receipt marker; a refused log clears the marker and leaves the ticket open', async () => {

@@ -8,7 +8,7 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
-import { declared, limits, matchStoreContract, ticket } from './match-store-contract';
+import { UNREADABLE_MARKERS, declared, limits, matchStoreContract, ticket } from './match-store-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { TICKETS, authDeps, fixtureOf, joinUrl, login, matchMs, request, resultUrl, startUrl, submissionOf, type Account, joinBody } from './match-http';
 
@@ -19,7 +19,9 @@ afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); }
 afterAll(async () => { await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
 
-matchStoreContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); });
+matchStoreContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); }, {
+  corrupt: async (_f, id) => { await pool.query('UPDATE match_tickets SET received=$2::jsonb WHERE id=$1', [id, JSON.stringify(UNREADABLE_MARKERS)]); },
+});
 
 it('a join blocked on the ticket row reads its clock only after the row is free', async () => {
   await clean();
