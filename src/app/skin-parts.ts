@@ -1,5 +1,5 @@
 import type { SkinRef } from '../config/types';
-import { allSkinPartsLoaded, DEFAULT_SKIN_REF, loadAllSkinParts, resolveSkin, skinPartsLoaded } from '../render/skins/registry';
+import { allSkinPartsLoaded, DEFAULT_SKIN_REF, loadAllSkinParts, loadSkinParts, resolveSkin, skinPartsLoaded } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 
 /** Pause after a failed load before the next one may start (offline, a chunk a deploy removed): no request storm per frame. */
@@ -16,6 +16,16 @@ export function skinPartsReady(): boolean {
   if (allSkinPartsLoaded()) return true;
   preloadSkinParts();
   return false;
+}
+
+/** What a match must wait for before it draws `skins`: null when their parts are there, else the load of just these parts (#2648). */
+export function pendingSkinParts(skins: readonly SkinRef[]): Promise<void> | null {
+  return skinPartsLoaded(skins) ? null : loadSkinParts(skins);
+}
+
+/** The same for every part, for matches whose later looks are not known yet; null when all are loaded. */
+export function pendingAllSkinParts(): Promise<void> | null {
+  return allSkinPartsLoaded() ? null : loadAllSkinParts();
 }
 
 /**

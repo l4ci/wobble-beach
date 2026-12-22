@@ -14,7 +14,7 @@ import type { MatchGroup } from './match';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
-import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
+import { pendingAllSkinParts } from '../skin-parts';
 import type { NavigationGroup } from '../navigation/wire';
 import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
@@ -29,7 +29,7 @@ export interface OnlineGroup {
 
 interface OnlineInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle'>;
+  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
@@ -59,11 +59,12 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     matchCode: gameView.load,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
-    skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
+    skinParts: pendingAllSkinParts,
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,
     unsent: e => h.account.resultQueue?.enqueue(e),
+    ticketPlayed: t => h.match.tickets.onlinePlayed(t),
     serverEconomy: id => h.account.economy?.view(id) ?? null,
     publicIdOf: id => h.account.board.publicIdOf(id),
     seatClosed: id => h.account.economy?.settled(id),

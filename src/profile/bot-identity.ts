@@ -2,12 +2,25 @@ import { defaultSkinRef } from '../config/skin';
 import type { SkinRef } from '../config/types';
 import { ITEMS, normSkinRef, type ItemSlot } from '../data/items';
 import { randomName } from '../data/names';
-import type { Rng } from '../sim/rng';
+import { seededRng, type Rng, type SeededRng } from '../sim/rng';
 import { withItem } from './inventory';
 
 export interface BotIdentity { name: string; skin: SkinRef }
 
 const EXTRA_SLOTS: readonly ItemSlot[] = ['hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body'];
+
+/** The bots a host will meet, in order, from one cosmetic stream. */
+export interface BotStream {
+  next(): BotIdentity;
+  /** Reads ahead on a copy of the stream: each call returns a reader of what the coming `next` calls return, and takes nothing (#2648). */
+  ahead(): () => BotIdentity;
+}
+export function createBotStream(rng: SeededRng): BotStream {
+  return {
+    next: () => createBotIdentity(rng),
+    ahead: () => { const copy = seededRng(rng.state()); return () => createBotIdentity(copy); },
+  };
+}
 
 /** Generates presentation data with its own caller-provided RNG; no profile ownership is required. */
 export function createBotIdentity(rng: Rng): BotIdentity {

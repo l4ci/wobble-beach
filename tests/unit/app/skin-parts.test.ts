@@ -50,3 +50,16 @@ it('drawableSkin draws a whole set preview or none of it, never part of it', asy
   await registry.loadSkinParts([set]);
   expect(parts.drawableSkin(set).parts.map(p => p.id)).toHaveLength(2);
 });
+
+// #2648: one slow or missing file holds up only what draws it.
+it('a match waits for the parts of its own skins, never for another file', async () => {
+  const hat: SkinRef = { id: 'bumps', parts: ['tophat:braun'] }, loaded = { all: false, refs: false };
+  const { parts, registry } = await withRegistry(() => new Promise<void>(() => {}), loaded);
+  await parts.pendingSkinParts([hat]);
+  expect(registry.loadAllSkinParts).not.toHaveBeenCalled();
+  loaded.refs = true;
+  expect(parts.pendingSkinParts([hat])).toBeNull();
+  expect(parts.pendingAllSkinParts()).not.toBeNull();
+  loaded.all = true;
+  expect(parts.pendingAllSkinParts()).toBeNull();
+});

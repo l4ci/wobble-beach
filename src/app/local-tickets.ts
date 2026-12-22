@@ -118,6 +118,8 @@ export interface LocalTickets {
   primeTournament(s: Session, seat: SeatOf): void;
   /** Fire and forget: uploads the finished match's log and logs the verdict. A log the server did not take goes to `unsent`. */
   ended(end: MatchTicketEnd): void;
+  /** An online match is being played on its ticket: the older kept tickets of its profile are forgotten, as for a local match (`dropOlder`). */
+  onlinePlayed(t: PlayedTicket): void;
   /** What a ticket this module took remembers while its match runs, for the open match to keep (#2407); null for any other ticket. */
   takenOf(ticketId: string): Taken | null;
   /**
@@ -172,6 +174,8 @@ interface Spare {
   grant: Omit<MatchTicketGrant, 'seed'>; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number;
   seed: number | null; marking: Promise<void> | null; markFailure: TicketFailure | null; marked: boolean;
 }
+/** A ticket a match is played on, as far as the issue order goes. Every ticket lives equally long on the server's clock, so the one that expires first was issued first. */
+export interface PlayedTicket { account: string | null; profiles: readonly (string | null)[]; expiresAt: number }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
 export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
 
@@ -182,7 +186,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
   /**
    * Marked tickets another spare replaced (#2773), oldest first. The server refuses to release them, and one left open breaks the
-   * win streak and the podium, so each waits here for the next start it fits.
+   * win streak and the podium, so each waits here for the next start it fits, until a newer ticket is played (`dropOlder`).
    */
   let kept: Spare[] = [];
   let spare: Spare | null = null, fetching = false, wasOffline = false;
@@ -253,6 +257,17 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The ticket a start for `req` plays on: a kept one first, because it is older and the streak counts in issue order. */
   const atHand = (req: LocalTicketRequest): Spare | null => kept.find(k => fits(k, req)) ?? (spare && fits(spare, req) ? spare : null);
   const remove = (s: Spare): void => { if (spare === s) spare = null; else kept = kept.filter(k => k !== s); };
+  /**
+   * A match, local or online, is played on ticket `t`: the older marked tickets of its profiles are forgotten (#2794). The streak has
+   * a gap at each already, and one played now, out of issue order, would break it again. The server counts per profile, so those of
+   * other profiles stay. An older spare nobody marked is no gap yet, but would break the streak when played: it is given back.
+   */
+  function dropOlder(t: PlayedTicket): void {
+    const stays = (k: Spare): boolean => k.account !== t.account || k.expiresAt >= t.expiresAt || !k.req.profiles.some(p => p !== null && t.profiles.includes(p));
+    kept = kept.filter(stays);
+    if (!spare || stays(spare)) return;
+    if (spare.marked) spare = null; else dropSpare();
+  }
   /**
    * A kept ticket without a seed may not be marked at all (the mark never arrived). When this start and the next one do not fit
    * it, its release settles that: the server closes an unmarked ticket and refuses a marked one, which stays.
@@ -357,7 +372,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     // A spare for the next start stays while a kept ticket plays; any other spare this start does not take makes room.
     if (spare && spare !== s && !(s && fits(spare, next))) dropSpare();
     // A start plays only on the seed its mark answered (#2706); a marked ticket without it yet stays at hand (`unseeded`).
-    if (s && seed !== null) remove(s);
+    if (s && seed !== null) { dropOlder({ account: s.account, profiles: req.profiles, expiresAt: s.expiresAt }); remove(s); }
     if (req.mode !== 'tournament' && (seed === null || !atHand(next))) fetchNext(next);
     if (!s || seed === null) return null;
     botTicket = req.mode === 'bot' ? s.grant.id : null;
@@ -508,6 +523,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       return seeding ? { kind: 'wait', until: seeding, resume } : startNow(snap);
     },
     primeTournament,
+    onlinePlayed: dropOlder,
     takenOf: id => taken.get(id) ?? null,
     restore(id, t) { botTicket = id; taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
     ended(end) {

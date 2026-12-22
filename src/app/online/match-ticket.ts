@@ -140,6 +140,8 @@ const UNRATED: OnlineRating = { kind: 'unrated' };
  * 15 s cadence (longer after `Retry-After`) whatever the server answered.
  */
 export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicket; timers: SeatTimers; log: SeatLog; onRating?(r: OnlineRating): void;
+  /** The first tick of the match ran on this ticket: from here it counts as played. Called once. */
+  onPlayed?(): void;
   /** The match of this seat ended and its log goes out now; the session still holds that match. Called once, before `onUnsent`. */
   onEnded?(): void;
   /** The final upload gave up because of the network or a busy server: the log is not on the server yet. Called once. */
@@ -232,6 +234,7 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
     confirmed(tick, pair) {
       if (state !== 'live') return;
       if (tick !== next) { close('dropped', `match ticket ${id}: frame of tick ${tick} came out of order (expected ${next})`, true, { kind: 'unknown' }); return; }
+      if (next === 0) deps.onPlayed?.();
       next++;
       chain.push(pair);
       if (chain.strides > 0 && next % MATCH_CHECKPOINT_STRIDE === 0 && chain.strides % CHECKPOINT_STRIDES === 0) checkpoint(chain.strides);

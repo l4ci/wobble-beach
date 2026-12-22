@@ -5,6 +5,7 @@ import * as G from '../../../src/game/session';
 import type { MatchTicketEnd } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createSessionFacade } from '../../../src/app/session-facade';
+import type { SkinRef } from '../../../src/config/types';
 import type { LocalTickets } from '../../../src/app/local-tickets';
 import { createOpenMatches } from '../../../src/app/open-match';
 import { createOpenMatchStore, OPEN_MATCH_LIFE_MS, readOpenMatches } from '../../../src/storage/open-match';
@@ -43,7 +44,7 @@ function memoryKv(): KeyValueStore & { map: Map<string, string> } {
 }
 
 /** One page of the app: a session, its facade and the open-match service on a shared storage. */
-function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number }; weekendFactor?: number } = {}) {
+function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number }; weekendFactor?: number; skinParts?: Parameters<typeof createSessionFacade>[0]['skinParts'] } = {}) {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
   s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
@@ -59,7 +60,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
     openMenu: kind => { calls.menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink, ticketEnded: e => { ended.push(e); }, weekendFactor: () => opt.weekendFactor ?? 1 };
-  const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
+  const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
     tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
@@ -257,6 +258,23 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(b.open.entry()).not.toBeNull();
     b.facade.toMainMenu();
     expect(b.open.entry()).toBeNull();
+  });
+
+  it('waits for the outfits stored with the match before it continues, not for those of a new start (#2648)', async () => {
+    const { kv, clock, a } = await started();
+    const stored = structuredClone(a.s.skins);
+    let loaded = false, release!: () => void;
+    const load = new Promise<void>(resolve => { release = resolve; });
+    const skinParts = vi.fn((_stored?: readonly SkinRef[]) => (loaded ? null : load));
+    const b = page(kv, clock, { skinParts });
+    b.facade.continueOpenMatch();
+    await settle();
+    expect(skinParts.mock.calls).toEqual([[stored]]);
+    expect(b.s.match.phase).toBe('menu');
+    loaded = true; release();
+    await settle();
+    expect(b.s.match.phase).toBe('paused');
+    expect(b.s.skins).toEqual(stored);
   });
 
   it('gives the match up from the notice: a result with the score it had, once, and the entry is gone', async () => {
