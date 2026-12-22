@@ -1,6 +1,6 @@
 import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
 import { ARENAS, careerOpponent, matchArena, ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
-import type { StoredTicket, TicketStatus } from './match-store';
+import { neverPlayable, type StoredTicket } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
 /**
@@ -24,7 +24,7 @@ export const before = (a: TicketKey, b: TicketKey): boolean => a.at < b.at || (a
 export interface AchievementProgress { counters: Stats; through: TicketKey | null }
 export interface ProgressRow { baseline: AchievementBaseline | null; progress: AchievementProgress | null }
 /** What `breaksStreak` reads of another ticket of the profile. */
-export interface TicketGap { id: string; issuedAt: number; status: TicketStatus; reason: string | null }
+export type TicketGap = Pick<StoredTicket, 'id' | 'issuedAt' | 'status' | 'mode' | 'startedAt'> & { reason: string | null };
 
 /**
  * The achievements the server counts from verified tickets, and how a counter joins the baseline: a total adds, a best value
@@ -78,17 +78,17 @@ const SERVER_VOID: Record<MatchVoidReason, boolean> = {
 /**
  * Whether ticket `t` starts the streak again: `t` comes before the last counted ticket in issue order (it settles out of
  * order), or another ticket of the profile, between the last counted one and `t` in issue order, did not settle (open, rejected, or void for
- * a reason of the player's side). A player who drops a losing log lets its ticket expire, and one who holds logs back could
+ * a reason of the player's side); an open spare nobody can have played is no such gap (`neverPlayable`, #2779). A player who drops a losing log lets its ticket expire, and one who holds logs back could
  * settle them in an order of their choice; without this rule either would continue the streak. Nothing breaks before the first
  * counted ticket.
  */
-export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket, 'id' | 'issuedAt'>, others: readonly TicketGap[]): boolean {
+export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket, 'id' | 'issuedAt'>, others: readonly TicketGap[], startMarkSince: number): boolean {
   const from = p?.through ?? null;
   if (from === null) return false;
   const key = { at: t.issuedAt, id: t.id };
   if (before(key, from)) return true;
   return others.some(u => before(from, { at: u.issuedAt, id: u.id }) && before({ at: u.issuedAt, id: u.id }, key)
-    && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !(isMatchVoidReason(u.reason) && SERVER_VOID[u.reason]))));
+    && !neverPlayable(u, startMarkSince) && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !(isMatchVoidReason(u.reason) && SERVER_VOID[u.reason]))));
 }
 
 /**
@@ -169,8 +169,8 @@ export interface ProgressCreditor {
 
 const copyRow = (r: ProgressRow): ProgressRow => JSON.parse(JSON.stringify(r)) as ProgressRow;
 
-/** In-memory twin of the PostgreSQL progress rows (`pg-achievement-progress.ts`); `credit` runs in the memory match store's settling write. */
-export function memoryAchievementProgress(onError: (error: unknown) => void = e => console.error(`achievement progress failed: ${e instanceof Error ? e.name : 'unknown'}`)) {
+/** In-memory twin of the PostgreSQL progress rows (`pg-achievement-progress.ts`); `credit` runs in the memory match store's settling write. `startMarkSince`: see `neverPlayable`. */
+export function memoryAchievementProgress(startMarkSince = -Infinity, onError: (error: unknown) => void = e => console.error(`achievement progress failed: ${e instanceof Error ? e.name : 'unknown'}`)) {
   const rows = new Map<string, ProgressRow>();
   const key = (a: string, p: string): string => `${a}\u0000${p}`;
   const read = (a: string, p: string): ProgressRow => copyRow(rows.get(key(a, p)) ?? { baseline: null, progress: null });
@@ -179,7 +179,7 @@ export function memoryAchievementProgress(onError: (error: unknown) => void = e 
       try {
         // Computed for every seat before anything is written, so a fault leaves no half count.
         const next = progressSeats(t, held).map(([a, p, side]) => {
-          const row = read(a, p), broken = breaksStreak(row.progress, t, gaps(a, p));
+          const row = read(a, p), broken = breaksStreak(row.progress, t, gaps(a, p), startMarkSince);
           return [a, p, { ...row, progress: advanceProgress(row.progress, t, side, result, idle, broken) }] as const;
         });
         for (const [a, p, row] of next) rows.set(key(a, p), copyRow(row));

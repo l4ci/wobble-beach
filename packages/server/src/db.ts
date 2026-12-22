@@ -75,3 +75,13 @@ export async function migrate(pool: pg.Pool, dir = MIGRATIONS_DIR): Promise<stri
   }
   return applied;
 }
+
+/**
+ * Server time (ms) at which the start mark of local tickets (migration 055, #2706) came to this database: `neverPlayable` trusts a
+ * missing mark only from `START_MARK_MARGIN_MS` after it, because the old API still serves while a deploy migrates.
+ */
+export async function startMarkSince(client: Pick<pg.ClientBase, 'query'>): Promise<number> {
+  const r = await client.query<{ at: string }>("SELECT ceil(extract(epoch FROM applied_at) * 1000)::bigint AS at FROM schema_migrations WHERE name='055_ticket_start_mark.sql'");
+  if (!r.rows[0]) throw new Error('migration 055_ticket_start_mark.sql is not applied');
+  return Number(r.rows[0].at);
+}

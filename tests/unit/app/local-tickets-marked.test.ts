@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MatchStartReply, MatchTicket } from '@wobble/shared/protocol';
 import { breaksStreak, type AchievementProgress } from '../../../packages/server/src/achievement-progress';
-import { startMarkStep, ticketReleaseStep, type StoredTicket } from '../../../packages/server/src/match-store';
+import { START_MARK_MARGIN_MS, startMarkStep, ticketReleaseStep, type StoredTicket } from '../../../packages/server/src/match-store';
 import { createLocalTickets, SPARE_MAX_AGE_MS, type StartAnswer, type StartNow } from '../../../src/app/local-tickets';
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -18,6 +18,9 @@ const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: '
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
 const pump = async () => { for (let i = 0; i < 8; i++) await tick(); };
 type Row = Pick<StoredTicket, 'id' | 'accountId' | 'mode' | 'status' | 'reason' | 'startedAt' | 'seed' | 'issuedAt'>;
+
+/** The start mark came to the server more than its margin before the first ticket here, as in production: a missing mark means never played. */
+const START_MARK_SINCE = -START_MARK_MARGIN_MS;
 
 /** The tickets on a client whose server side is the real mark, release and streak rules over a table of tickets. */
 function rig() {
@@ -70,7 +73,7 @@ function rig() {
   /** The server settles a won match and moves the win streak, by its own rule. */
   const win = (id: string): number => {
     const t = row(id);
-    streak = breaksStreak(progress, t, rows.filter(r => r !== t)) ? 1 : streak + 1;
+    streak = breaksStreak(progress, t, rows.filter(r => r !== t), START_MARK_SINCE) ? 1 : streak + 1;
     t.status = 'settled'; progress = { through: { at: t.issuedAt, id } } as AchievementProgress;
     return streak;
   };

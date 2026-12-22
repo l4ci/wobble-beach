@@ -56,7 +56,7 @@ function serverKind(t: Tournament, format: TournamentFormat): string {
   }) as unknown as StoredTicket);
   const state: RegistrationState = {
     holdsProfile: true, bracket: { id: 'br', accountId: ACCOUNT, format, players: t.players.length, issuedAt: 0, paid: null },
-    tickets: new Map(tickets.map(k => [k.id, k])), bracketTickets: tickets,
+    tickets: new Map(tickets.map(k => [k.id, k])), bracketTickets: tickets, startMarkSince: 0,
   };
   const matches = tickets.map(k => ({ ticketId: k.id, winnerSide: (k.result as { winner: 0 | 1 }).winner }));
   return decideRegistration(ACCOUNT, { profileId: `p${champ}`, bracketId: 'br', matches }, state).kind;
