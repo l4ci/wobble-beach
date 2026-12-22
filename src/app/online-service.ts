@@ -38,6 +38,7 @@ import { createPeerPublicId } from './online/peer-public-id';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
+import type { PlayedTicket } from './local-tickets';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { estimateFor, matchAwards, type MatchAwards } from './settlement';
@@ -116,6 +117,8 @@ export interface OnlineDeps {
   account?(): string | null;
   /** A finished match whose log the server never took (#1346): the result queue holds it and sends it later. */
   unsent?(e: Omit<QueuedResult, 'state'>): void;
+  /** The first tick of an online match ran on a ticket of this account and profile (#2794). */
+  ticketPlayed?(t: PlayedTicket): void;
   /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
   seatClosed?(profileId: string): void;
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
@@ -192,6 +195,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       client: tickets, ticket, timers, log: seatLog,
       // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
       onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
+      onPlayed: () => { if (profileId !== null && accountId !== null) d.ticketPlayed?.({ account: accountId, profiles: [profileId], expiresAt: ticket.expiresAt }); },
       onEnded: () => { awards = matchAwards(S); },
       onUnsent: submission => {
         if (profileId === null || accountId === null || !awards) return;

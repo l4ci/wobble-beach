@@ -29,7 +29,7 @@ export interface OnlineGroup {
 
 interface OnlineInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle'>;
+  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
@@ -64,6 +64,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,
     unsent: e => h.account.resultQueue?.enqueue(e),
+    ticketPlayed: t => h.match.tickets.onlinePlayed(t),
     serverEconomy: id => h.account.economy?.view(id) ?? null,
     publicIdOf: id => h.account.board.publicIdOf(id),
     seatClosed: id => h.account.economy?.settled(id),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MatchStartReply, MatchTicket } from '@wobble/shared/protocol';
+import { MATCH_TICKET_TTL_MS, type MatchStartReply, type MatchTicket } from '@wobble/shared/protocol';
 import { breaksStreak, type AchievementProgress } from '../../../packages/server/src/achievement-progress';
 import { START_MARK_MARGIN_MS, startMarkStep, ticketReleaseStep, type StoredTicket } from '../../../packages/server/src/match-store';
 import { createLocalTickets, SPARE_MAX_AGE_MS, type StartAnswer, type StartNow } from '../../../src/app/local-tickets';
@@ -51,7 +51,7 @@ function rig() {
       if (issuing === 'down') return Promise.resolve(failure(0, 'network'));
       const id = `t${rows.length + 1}`;
       rows.push({ id, accountId: 'acc-a', mode: req.mode, status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now });
-      const reply: Reply<MatchTicket> = { ok: true, status: 201, body: { id, side: 0, mode: req.mode, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: 1, declared: DECLARED,
+      const reply: Reply<MatchTicket> = { ok: true, status: 201, body: { id, side: 0, mode: req.mode, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: now + MATCH_TICKET_TTL_MS, declared: DECLARED,
         rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom }, ...(req.personality ? { personality: req.personality } : {}) } } as MatchTicket };
       return issuing === 'held' ? new Promise(res => { answers.push(() => { res(reply); }); }) : Promise.resolve(reply);
     },
@@ -80,7 +80,14 @@ function rig() {
   };
   /** Two won matches before the case: the streak is 2, and a spare for the next match is at hand. */
   const twoWins = async (): Promise<void> => { for (let i = 1; i <= 2; i++) expect(win((await play()).ticket!.id)).toBe(i); };
-  return { s, start, release, press, play, win, twoWins, opened, row,
+  /** An online ticket is issued; `playOnline` runs the first tick of its match. */
+  const issueOnline = (): string => {
+    const id = `t${rows.length + 1}`;
+    rows.push({ id, accountId: 'acc-a', mode: 'online', status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now });
+    return id;
+  };
+  const playOnline = (id: string): void => { tickets.onlinePlayed({ account: 'acc-a', profiles: [profile], expiresAt: row(id).issuedAt + MATCH_TICKET_TTL_MS }); };
+  return { s, issueOnline, playOnline, start, release, press, play, win, twoWins, opened, row,
     seat: (id: string) => { profile = id; }, link: (l: typeof link) => { link = l; }, issuing: (i: typeof issuing) => { issuing = i; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
     timeout: async () => { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); await pump(); }, advance: (ms: number) => { now += ms; } };
 }
@@ -226,6 +233,29 @@ describe('a spare the server has marked (#2773)', () => {
     r.seat('p0'); r.s.level = 2;
     expect((await r.play()).ticket?.id).toBe('t3');
     expect(r.win('t3')).toBe(3);
+  });
+
+  it.each(['the spare', 'replaced by a newer spare'])('an online match on a newer ticket drops it too, %s: the streak breaks once (#2794)', async where => {
+    const r = await cancelled();
+    if (where !== 'the spare') { r.s.level = 3; const b = r.press(); await b.until; b.cancel?.(); }
+    const online = r.issueOnline(); r.playOnline(online);
+    expect(r.win(online), 't3 lies open before it').toBe(1);
+    r.s.level = 2;
+    const back = (await r.play()).ticket!.id;
+    expect(back).not.toBe('t3');
+    expect(r.win(back)).toBe(2);
+    expect(calls(r.release)).not.toContain('t3');
+  });
+
+  it('an online match of another profile, or on an older ticket, leaves it (#2794)', async () => {
+    const r = rig(); await r.twoWins();
+    const older = r.issueOnline();
+    r.s.level = 3; r.link('held');
+    const a = r.press(); await pump(); a.cancel?.(); await r.answer(); r.link('up');
+    expect(r.row('t5').startedAt, 'the mark reached the server').not.toBeNull();
+    r.playOnline(older);
+    r.seat('p1'); r.playOnline(r.issueOnline()); r.seat('p0');
+    expect((await r.play()).ticket?.id).toBe('t5');
   });
 
   it('a mark that never reached the server leaves no open ticket: a start it does not fit gives it back', async () => {

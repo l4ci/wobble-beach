@@ -6,5 +6,5 @@ it('exposes only the local match lifecycle operations production uses', () => {
     client: null, now: () => 0, declared: () => { throw new Error('guest has no claim'); },
     account: () => null, log: { info: () => {}, warn: () => {} },
   });
-  expect(Object.keys(tickets).sort()).toEqual(['ended', 'primeTournament', 'register', 'restore', 'start', 'takenOf']);
+  expect(Object.keys(tickets).sort()).toEqual(['ended', 'onlinePlayed', 'primeTournament', 'register', 'restore', 'start', 'takenOf']);
 });
