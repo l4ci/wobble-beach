@@ -242,7 +242,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       await withDocs(f);
       await play(f, 'p1', true, at, 'tie-a');
       expect(await f.store.matches.issue(f.proof, f.device, ticketAt('tie-b', 'p1', at), limits)).toMatchObject({ kind: 'ok' });
-      expect(await f.store.matches.markStarted(f.proof, f.device, 'tie-b', at)).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.markStarted(f.proof, f.device, 'tie-b', at, CANONICAL_VERSION)).toMatchObject({ kind: 'ok' });
       await play(f, 'p1', true, at, 'tie-c');
       await play(f, 'p1', true, at, 'tie-d');
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { wins: 3, streak: 2, bestStreak: 2 }, through: { at, id: 'tie-d' } } });
@@ -255,7 +255,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       // p1: win, win, a started ticket left open (the dropped log), win: the best streak is 2.
       await play(f, 'p1', true, base); await play(f, 'p1', true, base + 1);
       expect(await f.store.matches.issue(f.proof, f.device, ticketAt('dropped', 'p1', base + 2), limits)).toMatchObject({ kind: 'ok' });
-      expect(await f.store.matches.markStarted(f.proof, f.device, 'dropped', base + 2)).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.markStarted(f.proof, f.device, 'dropped', base + 2, CANONICAL_VERSION)).toMatchObject({ kind: 'ok' });
       await play(f, 'p1', true, base + 3);
       // p2: the same three wins without a gap: 3.
       await play(f, 'p2', true, base + 4); await play(f, 'p2', true, base + 5); await play(f, 'p2', true, base + 6);
@@ -307,7 +307,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       // p2: win, win, a started match whose losing log never came (its release refused), win: the best streak is 2.
       await play(f, 'p2', true, base + 5); await play(f, 'p2', true, base + 6);
       expect(await m.issue(f.proof, f.device, ticketAt('lost', 'p2', base + 7), limits)).toMatchObject({ kind: 'ok' });
-      expect(await m.markStarted(f.proof, f.device, 'lost', base + 8)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 'lost', base + 8, CANONICAL_VERSION)).toEqual({ kind: 'ok', seed: 5 });
       expect(await m.release(f.proof, f.device, 'lost', base + 9)).toEqual({ kind: 'started' });
       await play(f, 'p2', true, base + 10);
       expect(await s.progress(f.proof.accountId, 'p2')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
@@ -330,7 +330,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await m.release(f.proof, f.device, 'nomark-loss', base + 6 + 120_000)).toEqual({ kind: 'released' });
       // marking after the loss does not help either: the release is refused and the open ticket breaks the streak
       expect(await m.issue(f.proof, f.device, ticketAt('late-mark', 'p2', base + 7), limits)).toMatchObject({ kind: 'ok' });
-      expect(await m.markStarted(f.proof, f.device, 'late-mark', base + 7 + 120_000)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 'late-mark', base + 7 + 120_000, CANONICAL_VERSION)).toEqual({ kind: 'ok', seed: 5 });
       expect(await m.release(f.proof, f.device, 'late-mark', base + 7 + 120_001)).toEqual({ kind: 'started' });
       await play(f, 'p2', true, base + 8);
       expect(await s.progress(f.proof.accountId, 'p2')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });

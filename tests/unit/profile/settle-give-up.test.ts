@@ -9,7 +9,7 @@ const ST: MatchStats = { longest: 4, rally: 4, smashes: [4, 2], faults: [0, 1], 
 const PARTIAL: Award = { gold: 26, xp: 50, goldPoints: 21, goldSets: 5, goldGame: 0 };
 const WIN: Award = { gold: 36, xp: 130, goldPoints: 21, goldSets: 5, goldGame: 10 };
 const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, 'hour'> =>
-  ({ winner: 1, score: [6, 9], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 1, mode: 'bot', turbo: false, setsMode: 3, ...o });
+  ({ winner: 1, score: [6, 9], points: [6, 9], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 1, mode: 'bot', turbo: false, setsMode: 3, ...o });
 const giveUp = (o: Partial<Extract<Outcome, { kind: 'giveup' }>> = {}): Outcome => ({ kind: 'giveup', name: 'Ann', side: 0, giver: 0, result: result(), base: PARTIAL, full: true, counted: true, ...o });
 const hour = { hour: 12, inventory: [] as string[] };
 

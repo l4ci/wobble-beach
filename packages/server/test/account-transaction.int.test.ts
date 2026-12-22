@@ -184,4 +184,22 @@ describe('817 read-only account saves share their row locks',()=>{
    expect((await first).status).toBe('fulfilled');expect((await write).status).toBe('fulfilled');expect(written).toBe(true);
   }finally{hold?.();await pool.end();}
  });
+
+ it('2787 replay reads of one account hold their account locks together',async()=>{
+  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:4,connectionTimeoutMillis:2000});
+  const blocker=await observer.connect();let reads:Promise<PromiseSettledResult<unknown>>[]=[];
+  try{
+   const f=await accountHarness(pgStore(pool),pgAuthStore(observer));
+   await f.store.replays.putAccount(f.proof,f.device,'r1',{value:1});
+   // The replay table is held, so every read stops after its account locks: all four get there only when none waits for another.
+   await blocker.query('BEGIN');await blocker.query('LOCK TABLE account_replays IN ACCESS EXCLUSIVE MODE');
+   const pid=(await blocker.query<{pid:number}>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+   const {replays}=f.store;
+   reads=[replays.listAccount(f.proof,f.device),replays.readAccount(f.proof,f.device,'r1'),replays.listAccount(f.proof,f.device),replays.readAccount(f.proof,f.device,'r1')].map(p=>settled<unknown>(p));
+   await expect.poll(async()=>(await observer.query<{n:number}>('SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1::int=ANY(pg_blocking_pids(pid))',[pid])).rows[0]!.n,{timeout:5000,interval:10}).toBe(4);
+   await blocker.query('COMMIT');
+   const list={status:'fulfilled',value:[{id:'r1'}]},read={status:'fulfilled',value:{body:{value:1}}};
+   expect(await Promise.all(reads)).toMatchObject([list,read,list,read]);
+  }finally{await blocker.query('ROLLBACK');blocker.release();await Promise.all(reads);await pool.end();}
+ });
 });

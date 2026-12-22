@@ -8,7 +8,7 @@ import { configFromRules, replayCursor, type FramePair, type InputLog, type Repl
 import type { MatchState, MatchStats, Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { fullMatchOf, gameAwards, giveUpBase, payTerms, type Award, type EarlyEnd, type GameResult } from './economy';
-import { atSetBreak, settleEarlyEnd, settleGame, type Settlement } from './settle';
+import { atSetBreak, matchPoints, settleEarlyEnd, settleGame, type Settlement } from './settle';
 import type { MatchResult } from './stats';
 
 /**
@@ -38,7 +38,7 @@ export interface FinishedMatch {
 export function matchResultOf(f: FinishedMatch, p: PlayedMatch): Omit<MatchResult, 'hour'> {
   const r = p.rules, custom = customOn(r);
   return {
-    winner: f.winner, score: f.state.score, sets: f.state.sets, stats: f.stats, maxDeficit: f.state.maxDeficit, playSeconds: f.state.playSeconds,
+    winner: f.winner, score: f.state.score, points: matchPoints(f.state), sets: f.state.sets, stats: f.stats, maxDeficit: f.state.maxDeficit, playSeconds: f.state.playSeconds,
     level: p.botLevel, mode: p.mode, houseRules: custom && customDiffers(r.custom),
     // Custom hides the speed row, so a stale Turbo choice never counts, local or online
     turbo: !custom && r.turbo, setsMode: effSets(r),

@@ -17,13 +17,14 @@ import { failure } from './ticket-reply';
 const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-24', weekly: '2026-11-23' } };
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
 const pump = async () => { for (let i = 0; i < 8; i++) await tick(); };
-type Row = Pick<StoredTicket, 'id' | 'accountId' | 'mode' | 'status' | 'reason' | 'startedAt' | 'seed' | 'issuedAt'>;
+type Row = Pick<StoredTicket, 'id' | 'accountId' | 'mode' | 'status' | 'reason' | 'startedAt' | 'seed' | 'issuedAt' | 'version'>;
 
 /** The start mark came to the server more than its margin before the first ticket here, as in production: a missing mark means never played. */
 const START_MARK_SINCE = -START_MARK_MARGIN_MS;
 
 /** The tickets on a client whose server side is the real mark, release and streak rules over a table of tickets. */
 function rig() {
+  let serverVersion = CANONICAL_VERSION;
   let now = 1_000, timerId = 0, streak = 0, progress: AchievementProgress | null = null;
   const due = new Map<number, () => void>(), rows: Row[] = [];
   const timers: SeatTimers = { set(fn) { due.set(++timerId, fn); return timerId; }, clear(h) { due.delete(h as number); } };
@@ -36,7 +37,7 @@ function rig() {
   const answers: (() => void)[] = [];
   const start = vi.fn((id: string): Promise<Reply<MatchStartReply>> => {
     if (link === 'down') return Promise.resolve(failure(0, 'network'));
-    const step = startMarkStep(row(id) as StoredTicket, 'acc-a', now); write(id, step.patch);
+    const step = startMarkStep(row(id) as StoredTicket, 'acc-a', now, serverVersion); write(id, step.patch);
     if (link === 'lost') return Promise.resolve(failure(0, 'network'));
     const reply: Reply<MatchStartReply> = step.result.kind === 'ok' ? { ok: true, status: 200, body: { seed: step.result.seed } } : failure(409, 'ticket-closed');
     return link === 'held' ? new Promise(res => { answers.push(() => { res(reply); }); }) : Promise.resolve(reply);
@@ -50,7 +51,7 @@ function rig() {
     issue: req => {
       if (issuing === 'down') return Promise.resolve(failure(0, 'network'));
       const id = `t${rows.length + 1}`;
-      rows.push({ id, accountId: 'acc-a', mode: req.mode, status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now });
+      rows.push({ id, accountId: 'acc-a', mode: req.mode, status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now, version: CANONICAL_VERSION });
       const reply: Reply<MatchTicket> = { ok: true, status: 201, body: { id, side: 0, mode: req.mode, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: now + MATCH_TICKET_TTL_MS, declared: DECLARED,
         rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom }, ...(req.personality ? { personality: req.personality } : {}) } } as MatchTicket };
       return issuing === 'held' ? new Promise(res => { answers.push(() => { res(reply); }); }) : Promise.resolve(reply);
@@ -83,11 +84,12 @@ function rig() {
   /** An online ticket is issued; `playOnline` runs the first tick of its match. */
   const issueOnline = (): string => {
     const id = `t${rows.length + 1}`;
-    rows.push({ id, accountId: 'acc-a', mode: 'online', status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now });
+    rows.push({ id, accountId: 'acc-a', mode: 'online', status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now, version: CANONICAL_VERSION });
     return id;
   };
   const playOnline = (id: string): void => { tickets.onlinePlayed({ account: 'acc-a', profiles: [profile], expiresAt: row(id).issuedAt + MATCH_TICKET_TTL_MS }); };
   return { s, issueOnline, playOnline, start, release, press, play, win, twoWins, opened, row,
+    deploy: () => { serverVersion = 'next-version'; },
     seat: (id: string) => { profile = id; }, link: (l: typeof link) => { link = l; }, issuing: (i: typeof issuing) => { issuing = i; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
     timeout: async () => { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); await pump(); }, advance: (ms: number) => { now += ms; } };
 }
@@ -105,6 +107,14 @@ describe('a spare the server has marked (#2773)', () => {
     const next = await r.play();
     expect(next.ticket).toMatchObject({ id: 't4', seed: 503 });
     expect(r.win('t4')).toBe(3);
+  });
+
+  it('a deploy while a fetched spare waits: the start gets no seed and goes on as after a refused mark (#2787)', async () => {
+    const r = rig(); await r.play();                            // t2 waits for the next match
+    r.deploy();
+    expect(await r.play()).toMatchObject({ ticket: null });
+    expect(r.row('t2')).toMatchObject({ status: 'void', reason: 'version', startedAt: null });
+    expect(calls(r.start)).toEqual(['t1', 't2']);
   });
 
   it('a cancel while the seed is still out: the next start joins that mark', async () => {

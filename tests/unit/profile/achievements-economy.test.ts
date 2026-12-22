@@ -20,7 +20,7 @@ const w = (wardrobe: number) => ({ wardrobe, sets: 0 });
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE = { gold: 100, xp: 100 };
 const game = (mode: 'online' | 'bot', winner: 0 | 1): Outcome => ({ kind: 'game', name: 'Ann', side: 0, base: BASE, full: true,
-  result: { winner, score: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 1, mode, turbo: false, setsMode: 1 } });
+  result: { winner, score: [15, 10], points: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 1, mode, turbo: false, setsMode: 1 } });
 const profile = (inventory: string[]): Profile => ({ id: 'p', name: 'T', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory });
 
 describe('online wins', () => {

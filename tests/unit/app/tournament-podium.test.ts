@@ -28,7 +28,7 @@ function play(t: Tournament, who: number, skipFirstOfWho = false, bracketId: str
     if (!skip) m.ticketId = `t${n}`;
     const aWins = m.a === who ? true : m.b === who ? false : (m.a as number) < (m.b as number);
     if (mine && !skip) played.push(`t${n}`);
-    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
   }
   return played;
 }
@@ -44,7 +44,7 @@ function playWithGiveUps(t: Tournament, who: number, byGiveUp: ReadonlySet<numbe
     const m = t.cur!.m, isMine = m.a === who || m.b === who;
     m.ticketId = `t${n}`;
     const aWins = m.a === who ? true : m.b === who ? false : (m.a as number) < (m.b as number);
-    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST, ...(isMine && byGiveUp.has(mine) ? { givenUp: true } : {}) });
+    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST, ...(isMine && byGiveUp.has(mine) ? { givenUp: true } : {}) });
     if (isMine) mine++;
   }
 }
@@ -151,7 +151,7 @@ describe('podiumClaim (#1346 AC-7)', () => {
       const m = t.cur!.m; m.ticketId = `t${n}`;
       const win = first && (m.a === loser || m.b === loser) ? (m.a === loser ? 1 : 0) : (m.a === loser ? 0 : m.b === loser ? 1 : 0);
       if (m.a === loser || m.b === loser) first = false;
-      recordResult(t, { winIdx: win as 0 | 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+      recordResult(t, { winIdx: win as 0 | 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     }
     const claim = podiumClaim(t)!;
     expect(claim.profileId).toBe(`p${loser}`);

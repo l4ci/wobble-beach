@@ -14,7 +14,10 @@ import type { CurrentMatch, Tournament } from './model';
 export interface MatchResult {
   /** 0 = side a of the current match won, 1 = side b. */
   winIdx: 0 | 1;
+  /** The score of the last set, for the result text. */
   score: [number, number];
+  /** The points of all sets, per side. */
+  points: readonly [number, number];
   sets: [number, number];
   /** Best-of-N sets setting; > 1 shows set score in the result text. */
   setsMode: number;
@@ -71,7 +74,7 @@ export function recordResult(tour: Tournament, r: MatchResult): void {
   ids.forEach((pid, i) => {
     const st = tour.players[pid].stats;
     st.games++; if (i === r.winIdx) st.wins++;
-    st.points += r.score[i]; st.touches += r.stats.touches[i]; st.smashes += r.stats.smashes[i]; st.faults += r.stats.faults[i];
+    st.points += r.points[i]; st.touches += r.stats.touches[i]; st.smashes += r.stats.smashes[i]; st.faults += r.stats.faults[i];
   });
   tour.lastResult = { m, winner: ids[r.winIdx], loser: ids[1 - r.winIdx] };
   resolveBracket(tour);

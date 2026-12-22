@@ -15,7 +15,7 @@ import { mergeStats } from '../../../src/storage/sync-core';
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE: Award = { gold: 100, xp: 100, goldPoints: 60, goldSets: 30, goldGame: 10 };
 const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, 'hour'> =>
-  ({ winner: 0, score: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 0, mode: 'bot', turbo: false, setsMode: 1, ...o });
+  ({ winner: 0, score: [15, 10], points: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 0, mode: 'bot', turbo: false, setsMode: 1, ...o });
 const game = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Outcome => ({ kind: 'game', name: 'Ann', side: 0, result: result(o), base: BASE, full: true });
 const ctx = (career?: string, weekendFactor?: number) => ({ hour: 12, inventory: [] as string[], ...(career ? { career } : {}), ...(weekendFactor ? { weekendFactor } : {}) });
 const [first, second] = CAREER_OPPONENTS;
