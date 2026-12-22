@@ -38,7 +38,7 @@ export async function writeBalance(client: Client, accountId: string, profileId:
     [accountId, profileId, b.gold, b.xp, b.goldEarned, b.rewardStreak, b.rewardLevel, at]);
 }
 
-/** The balance row of (account, profile), locked (the caller already holds it: no new lock, no new order); null without a row. */
+/** The balance row of (account, profile), locked: the shop's step `balances`; in the posting step the caller already holds it, so no new lock and no new order. Null without a row. */
 export async function lockedBalanceIn(client: Client, accountId: string, profileId: string): Promise<LedgerBalance | null> {
   const r = await lockBalanceRow<BalanceRow>(client, accountId, profileId);
   return r ? balanceOf(r) : null;
@@ -73,7 +73,7 @@ export async function lockBalances(client: Client, pairs: readonly (readonly [st
  * The one posting step of a reward or purchase on PostgreSQL (#1821, #2094): inserts `rows` in order, then per (account, profile)
  * that got a row reads its balance row and writes the full row `applyEntries` leaves (`writeBalance`, `updated_at` = `at`): a paid
  * row's gold counts, a spend leaves `gold_earned`, an unpaid row (`held`, `preopen`) moves nothing. The caller holds the balance rows
- * (`lockBalances`, or the shop's `lockBalanceRow`), so the read takes no new lock. `repeat`: `skip` lets a row whose receipt or request
+ * (`lockBalances`, or the shop's `lockedBalanceIn`), so the read takes no new lock. `repeat`: `skip` lets a row whose receipt or request
  * id the unique keys already hold insert nothing and move nothing (ON CONFLICT DO NOTHING, which is why `applyEntries` sees no
  * booked rows here); `throw` lets the unique violation fail the transaction, the last fence of a source whose own reads under its
  * locks already exclude a repeat. The number of rows inserted.

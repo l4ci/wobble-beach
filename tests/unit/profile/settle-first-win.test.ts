@@ -5,7 +5,7 @@ import { mergeStats } from '../../../src/storage/sync-core';
 import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
 
 const game = (): Extract<Outcome, { kind: 'game' }> => ({ kind: 'game', name: 'New player', side: 0, full: true,
-  base: { gold: 15, xp: 55 }, result: { winner: 0, score: [15, 0], sets: [1, 0],
+  base: { gold: 15, xp: 55 }, result: { winner: 0, score: [15, 0], points: [15, 0], sets: [1, 0],
     stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
     maxDeficit: [0, 0], playSeconds: 30, level: 0, mode: 'bot', turbo: false, setsMode: 1 } });
 const ctx = () => ({ hour: 12, inventory: [] as string[] });

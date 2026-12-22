@@ -18,7 +18,7 @@ import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { applyAward, fullMatchOf, gameAwards, giveUpBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
-import { atSetBreak } from '../profile/settle';
+import { atSetBreak, matchPoints } from '../profile/settle';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -475,7 +475,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   // ---------- Tournament ----------
   function tourRecord(winIdx: number, ms: MatchStats, givenUp = false): void {
-    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: effSets(ruleInputs(S)), stats: ms, ...(givenUp ? { givenUp } : {}) });
+    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, points: matchPoints(match), sets: match.sets, setsMode: effSets(ruleInputs(S)), stats: ms, ...(givenUp ? { givenUp } : {}) });
     if (tour.stage === 'done') {
       // #1667 D1: a run whose rules pay no podium raises no tournament win (the `tours` achievements read only that count).
       const first = podiumFirst(tour), awards = tournamentAwards(tour);

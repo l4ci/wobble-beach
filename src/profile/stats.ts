@@ -5,7 +5,10 @@ import { CONTROL_HINT_GAME_LIMIT } from '../config/constants';
 
 export interface MatchResult {
   winner: 0 | 1;
+  /** The score of the last set. */
   score: [number, number];
+  /** The points of all sets, per side (`matchPoints`). */
+  points: readonly [number, number];
   sets: [number, number];
   stats: MatchStats;
   maxDeficit: [number, number];
@@ -108,7 +111,7 @@ export function recordForfeitSide(st: ProfileStats, side: 0 | 1, winner: 0 | 1):
 export function recordGiveUpSide(st: ProfileStats, side: 0 | 1, r: Omit<MatchResult, 'hour'>): void {
   recordForfeitSide(st, side, side === 0 ? 1 : 0);
   moveStreak(st, false);
-  addObservedCounters(st, side, { points: r.score, stats: r.stats, playSeconds: r.playSeconds });
+  addObservedCounters(st, side, r);
 }
 
 /** Records one finished game for the profile playing `side`. No save, no achievements check. */
@@ -116,7 +119,7 @@ export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult)
   const won = r.winner === side, other = side === 0 ? 1 : 0;
   recordForfeitSide(st, side, r.winner);
   moveStreak(st, won);
-  addObservedCounters(st, side, { points: r.score, stats: r.stats, playSeconds: r.playSeconds });
+  addObservedCounters(st, side, r);
   if (r.mode === 'bot' && won) st.botWins[r.level] = (st.botWins[r.level] ?? 0) + 1;
   st.secret = st.secret || {};
   if (r.arena) st.secret[`arena_${r.arena}`] = 1;

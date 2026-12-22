@@ -1,5 +1,6 @@
 import type { ProfileStats } from '../config/types';
 import type { MatchState } from '../sim/types';
+import { matchPoints } from './settle';
 import { addObservedCounters } from './stats';
 
 /** Observed simulation state; during `setend`, `score` is already included in `setScores`. */
@@ -14,7 +15,6 @@ export function previewRunningGame(st: ProfileStats, side: 0 | 1, g: RunningGame
   const copy = structuredClone(st);
   // Unlike early-end payouts, the local preview knows the phase: equal scores alone do not prove a set break.
   const phase = g.phase === 'paused' ? pausedFrom : g.phase;
-  const points = [0, 1].map(i => g.setScores.reduce((n, score) => n + score[i], 0) + (phase === 'setend' ? 0 : g.score[i])) as [number, number];
-  addObservedCounters(copy, side, { points, stats: g.stats, playSeconds: g.playSeconds });
+  addObservedCounters(copy, side, { points: matchPoints(g, phase === 'setend'), stats: g.stats, playSeconds: g.playSeconds });
   return copy;
 }

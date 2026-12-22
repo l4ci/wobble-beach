@@ -567,7 +567,7 @@ describe('online statistics count the played rules, not the local settings', () 
     const won = side === winner, smashXp = side === 0 ? 4 : 2, gained = Math.round((won ? 20 + 80 / 3 : 40 / 3) + smashXp), paidXp = 99 + gained;
     // plus level-up gold and the once-only 100 gold for the winning profile
     const paid = { xp: paidXp, gold: (won ? 233 : 111) + lg(paidXp) };
-    expect(S.stats[mine.id]).toMatchObject({ ...paid, games: 1, wins: Number(won), losses: Number(!won), points: won ? 5 : 0, bo3Wins: Number(won) });
+    expect(S.stats[mine.id]).toMatchObject({ ...paid, games: 1, wins: Number(won), losses: Number(!won), points: won ? 10 : 0, bo3Wins: Number(won) });
     expect(await repo.loadStats(mine.id)).toMatchObject({ ...paid, games: 1, wins: Number(won) });
     expect(S.lastAwards[side]).toMatchObject(won ? { xp: gained, gold: 22, goldSets: 2 } : { xp: gained, gold: 0, goldSets: 0 });
     recordProfileGame(winner, ST); // re-entering result recording must never pay twice
@@ -1276,6 +1276,52 @@ describe('runningStats over a live match', () => {
     const stats = profileService.runningStats(mine.id);
     if (running) expect(stats?.points).toBe(S.stats[mine.id].points + 3);
     else expect(stats).toBeNull();
+  });
+});
+
+describe('points of a match of several sets (#2789)', () => {
+  const sets: [number, number][] = [[15, 12], [9, 15], [15, 13]];
+  const start = (mode: 'bot' | '2p' | 'tournament' | 'online', side: 0 | 1) => {
+    vi.useFakeTimers();
+    const mine = createProfile({ name: 'Sets', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.setsMode = 3; S.coopProf = side === 0 ? [mine.id, null] : [null, mine.id];
+    S.online.side = side; S.online.rules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: false } };
+    S.match.stats = ST; S.match.playSeconds = 75; S.inputSeen = [true, true];
+    if (mode === 'tournament') {
+      tour.format = 'single';
+      tour.players.splice(0, tour.players.length, ...['Sets', 'Cy'].map((name, i) => ({ name, color: 'Pink' as const, device: 'wasd' as const, profileId: i === side ? mine.id : null, stats: newPlayerStats() })));
+      startRun(tour, seededRng(3)); nextMatch(tour);
+    }
+    return S.stats[mine.id]!;
+  };
+  afterEach(() => { S.mode = 'bot'; S.setsMode = 1; S.online.phase = 'idle'; S.coopProf = [null, null]; S.match.phase = 'menu'; S.match.sets = [0, 0]; S.match.setScores = []; S.pausedFrom = null; });
+
+  it.each([['bot', 0], ['2p', 0], ['2p', 1], ['online', 0], ['online', 1]] as const)('%s side %i: the finished match stores the last preview plus the last point', (mode, side) => {
+    const st = start(mode, side), id = Object.keys(S.stats).find(k => S.stats[k] === st)!;
+    S.online.phase = mode === 'online' ? 'playing' : 'idle'; S.match.phase = 'play';
+    S.match.score = [14, 13]; S.match.sets = [1, 1]; S.match.setScores = sets.slice(0, 2);
+    const preview = profileService.runningStats(id)!;
+    expect([preview.points, preview.pointsAgainst]).toEqual(side === 0 ? [38, 40] : [40, 38]);
+    S.match.phase = 'over'; S.match.score = [15, 13]; S.match.sets = [2, 1]; S.match.setScores = [...sets];
+    recordProfileGame(0, ST);
+    expect([st.points, st.pointsAgainst]).toEqual(side === 0 ? [39, 40] : [40, 39]);
+  });
+  it('tournament: the player table counts the points of all sets', () => {
+    start('tournament', 0);
+    const { a, b } = tour.cur!;
+    S.match.score = [15, 13]; S.match.sets = [2, 1]; S.match.setScores = [...sets];
+    tourRecord(0, ST);
+    expect([a.stats.points, b.stats.points]).toEqual([39, 40]);
+    expect(tour.lastResult!.m.score).toBe('2:1 (15:13)');
+  });
+  it.each([
+    ['in an open set', [4, 2], [[15, 8]], [19, 10]],
+    ['at a set break', [15, 8], [[15, 8]], [15, 8]],
+  ] as const)('a give-up %s counts each set once', (_name, score, setScores, points) => {
+    const st = start('bot', 0);
+    S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = setScores.map(p => [...p] as [number, number]);
+    recordGiveUp(0, ST);
+    expect([st.points, st.pointsAgainst]).toEqual(points);
   });
 });
 

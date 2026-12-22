@@ -339,9 +339,9 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
         return open;
       }));
     },
-    markStarted(proof, device, id, now) {
+    markStarted(proof, device, id, now, serverVersion) {
       return commit(after => withAccountTransaction(pool, proof, device, async client => {
-        const t = await load(client, id, true), step = startMarkStep(t, proof.accountId, now);
+        const t = await load(client, id, true), step = startMarkStep(t, proof.accountId, now, serverVersion);
         if (t && step.patch) await writePatch(client, after, t, step.patch, now, DEFAULT_ENDINGS);
         return step.result;
       }));
