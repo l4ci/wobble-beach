@@ -1277,8 +1277,11 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
-      // Stop at the winning tick, so settling the pulse cannot overshoot into achievement toasts.
-      await reachGameOver(page, 1);
+      // Stop at the winning tick, so settling the pulse cannot overshoot into achievement toasts. The quest notice comes in real time.
+      await reachGameOverWithQuestNotice(page);
+      // It also slides in on real time. The pause moves and scales it: opened during the slide, the notice's lower border can stay one
+      // pixel row off (352 pixels, #2799). Let the slide end first.
+      await expect.poll(() => page.locator('#toast').evaluate(el => el.getAnimations().length), { message: 'the quest notice has slid in' }).toBe(0);
       // The final point still shakes via the independent cosmetic RNG. Capture its settled frame.
       await tick(page, SCORE_FX_FRAMES);
       await page.locator('#menubtn').click();
