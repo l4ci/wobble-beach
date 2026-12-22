@@ -60,7 +60,8 @@ function rig() {
   const s: Session = createAppState({ createFxState, rng: seededRng(5) }).session;
   s.mode = 'bot'; s.level = 2; s.attract = null; s.custom = { ...CUSTOM_DEFAULT }; s.turbo = false; s.setsMode = 1;
   const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => 'acc-a', log: { info: () => {}, warn: () => {} }, timers });
-  const begin = (): StartAnswer => tickets.start(s, side => side === 0 ? 'p0' : null, () => true);
+  let profile = 'p0';
+  const begin = (): StartAnswer => tickets.start(s, side => side === 0 ? profile : null, () => true);
   const press = (): StartAnswer & { kind: 'wait' } => {
     const a = begin();
     if (a.kind !== 'wait') throw new Error('expected a wait');
@@ -80,7 +81,7 @@ function rig() {
   /** Two won matches before the case: the streak is 2, and a spare for the next match is at hand. */
   const twoWins = async (): Promise<void> => { for (let i = 1; i <= 2; i++) expect(win((await play()).ticket!.id)).toBe(i); };
   return { s, start, release, press, play, win, twoWins, opened, row,
-    link: (l: typeof link) => { link = l; }, issuing: (i: typeof issuing) => { issuing = i; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
+    seat: (id: string) => { profile = id; }, link: (l: typeof link) => { link = l; }, issuing: (i: typeof issuing) => { issuing = i; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
     timeout: async () => { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); await pump(); }, advance: (ms: number) => { now += ms; } };
 }
 const calls = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([id]) => id);
@@ -188,14 +189,43 @@ describe('a spare the server has marked (#2773)', () => {
     expect(r.win('t4')).toBe(4);
   });
 
-  it('a start it does not fit leaves it for the next fitting one, also after SPARE_MAX_AGE_MS', async () => {
+  it('a cancelled start it does not fit leaves it for the next fitting one, also after SPARE_MAX_AGE_MS', async () => {
     const r = rig(); r.link('held');
     const a = r.press(); await pump(); a.cancel?.(); await r.answer(); r.link('up');
     r.s.level = 3;
-    expect((await r.play()).ticket?.id).toBe('t2');
+    const b = r.press(); await b.until; b.cancel?.();           // t2 replaced t1 as the spare, but no match was played on it
     r.advance(SPARE_MAX_AGE_MS); r.s.level = 2;
     expect((await r.play()).ticket?.id).toBe('t1');
     expect(calls(r.release)).not.toContain('t1');
+  });
+
+  /** Two wins, then a cancelled start leaves t3 marked. */
+  const cancelled = async () => {
+    const r = rig(); await r.twoWins(); r.link('held');
+    const a = r.press(); await pump(); a.cancel?.(); await r.answer(); r.link('up');
+    expect(r.row('t3').startedAt, 'the mark reached the server').not.toBeNull();
+    return r;
+  };
+
+  it('a match on a newer ticket drops it: the streak breaks once and goes on from that match (#2794)', async () => {
+    const r = await cancelled();
+    r.s.level = 3;
+    expect((await r.play()).ticket?.id).toBe('t4');
+    expect(r.win('t4'), 't3 lies open before it').toBe(1);
+    r.s.level = 2;
+    const back = (await r.play()).ticket!.id;
+    expect(back).not.toBe('t3');
+    expect(r.win(back)).toBe(2);
+    expect(calls(r.release)).not.toContain('t3');
+  });
+
+  it('a newer match of another profile leaves it: the server counts each profile on its own (#2794)', async () => {
+    const r = await cancelled();
+    r.seat('p1'); r.s.level = 3;
+    expect((await r.play()).ticket?.id).toBe('t4');
+    r.seat('p0'); r.s.level = 2;
+    expect((await r.play()).ticket?.id).toBe('t3');
+    expect(r.win('t3')).toBe(3);
   });
 
   it('a mark that never reached the server leaves no open ticket: a start it does not fit gives it back', async () => {

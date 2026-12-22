@@ -182,7 +182,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
   /**
    * Marked tickets another spare replaced (#2773), oldest first. The server refuses to release them, and one left open breaks the
-   * win streak and the podium, so each waits here for the next start it fits.
+   * win streak and the podium, so each waits here for the next start it fits, until a newer ticket is played (`dropOlder`).
    */
   let kept: Spare[] = [];
   let spare: Spare | null = null, fetching = false, wasOffline = false;
@@ -253,6 +253,15 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The ticket a start for `req` plays on: a kept one first, because it is older and the streak counts in issue order. */
   const atHand = (req: LocalTicketRequest): Spare | null => kept.find(k => fits(k, req)) ?? (spare && fits(spare, req) ? spare : null);
   const remove = (s: Spare): void => { if (spare === s) spare = null; else kept = kept.filter(k => k !== s); };
+  /**
+   * A match starts on `played`: the older kept tickets of its profiles are forgotten (#2794). The streak has a gap at each already,
+   * and one played now, out of issue order, would break it again. The server counts per profile, so those of other profiles stay.
+   */
+  function dropOlder(played: Spare): void {
+    const at = kept.indexOf(played), older = at < 0 ? kept : kept.slice(0, at);
+    const shared = older.filter(k => k.req.profiles.some(p => p !== null && played.req.profiles.includes(p)));
+    kept = kept.filter(k => !shared.includes(k));
+  }
   /**
    * A kept ticket without a seed may not be marked at all (the mark never arrived). When this start and the next one do not fit
    * it, its release settles that: the server closes an unmarked ticket and refuses a marked one, which stays.
@@ -357,7 +366,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     // A spare for the next start stays while a kept ticket plays; any other spare this start does not take makes room.
     if (spare && spare !== s && !(s && fits(spare, next))) dropSpare();
     // A start plays only on the seed its mark answered (#2706); a marked ticket without it yet stays at hand (`unseeded`).
-    if (s && seed !== null) remove(s);
+    if (s && seed !== null) { dropOlder(s); remove(s); }
     if (req.mode !== 'tournament' && (seed === null || !atHand(next))) fetchNext(next);
     if (!s || seed === null) return null;
     botTicket = req.mode === 'bot' ? s.grant.id : null;
