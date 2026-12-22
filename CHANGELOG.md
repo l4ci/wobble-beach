@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.33.0 — 2026-12-22
+
+Continue a bot match after a reload, use bigger menus on large screens, and give up an online match with a proper end screen.
+
+## New
+- A bot match, Career match or weekly event match you started stays open when you pause, reload or close the tab. A card on the home and play screens shows the score and how long you have to finish it, and Resume opens the match where it was last saved.
+- Menus grow with the window on large screens. During a match, the menu button, notices and help line grow too. Phone sizes stay as they were.
+- Give up in an online match now leads both players to the end screen, and in unranked matches you can ask for a rematch from there.
+
+## Improved
+- The game asks once before you give up a bot match from the pause menu.
+- Arena backgrounds are calmer: trains, animals and other moving scenery take turns, and the sea moves more.
+- Ships and other things at sea appear at different distances.
+- The home screen shows the beach.
+- MATCHPOINT appears in the pause before the serve and no longer covers the rally.
+- Long notice titles are no longer cut off.
+
+## Fixed
+- If you leave an online match right after the deciding point, the played result counts.
+- A purchase that is confirmed late no longer changes the outfits or colours in a running match.
+- Holding a gamepad button on Resume no longer makes your wobble jump.
+- A rematch uses your chosen gamepad again once it is back.
+- Local Custom matches count with their own number of sets.
+- Points from an online match that ends early count for your quests right away.
+- Signing in works when you press Back while the code is checked.
+- Security, performance and server optimisations.
+
+## Stats
+203 commits, 1087 files changed, +10566 −1650 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.32.0...v0.33.0
+
 ## v0.32.0 — 2026-12-19
 
 Play on nine arenas in changing light, wear 42 new cosmetics, and find every replay in one clean list.
