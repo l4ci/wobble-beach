@@ -54,7 +54,7 @@
   .dd-btn:disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .dd-list{position:fixed;z-index:60;box-sizing:border-box;margin:0;padding:.1875rem;list-style:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--radius-card);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);box-shadow:0 4px 0 var(--ink),0 12px 24px rgba(0,0,0,.28)}
   .dd-list[hidden]{display:none}
-  .dd-opt{min-height:var(--ctl-h);padding:0 var(--ctl-pad);border-radius:var(--radius-pill);cursor:pointer;font-weight:700;font-size:var(--ctl-font);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:calc(var(--ctl-h) - 2px)}
+  .dd-opt{min-height:var(--ctl-h);padding:0 var(--ctl-pad);border-radius:var(--radius-pill);cursor:pointer;font-weight:700;font-size:var(--ctl-font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:calc(var(--ctl-h) - 2px)}
   .dd-opt.active{background:rgba(0,0,0,.08)}
   .dd-opt[aria-selected=true]{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .dd-opt[aria-selected=true].active{box-shadow:inset 0 0 0 3px #fff}
@@ -125,7 +125,6 @@
   #menu input{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:0 .875rem}
   .prow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
   .prow input{flex:1 1 120px;max-width:260px;min-width:100px}
-  .prow .x{width:var(--ctl-h);height:var(--ctl-h);padding:0}
   /* Sign-in code field (account tab and onboarding): digits with room between them */
   .lc-form[hidden]{display:none}
   .lc-form small{display:block;margin:0 0 6px}

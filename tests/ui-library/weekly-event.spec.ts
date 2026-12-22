@@ -117,7 +117,7 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
     expect(facts.controls.every(height => height >= 32)).toBe(true);
     const chipTops = await frame.locator('.event-body .chip').evaluateAll(chips => chips.map(chip => chip.getBoundingClientRect().top));
     expect(chipTops.every(top => Math.abs(top - chipTops[0]) < 1), `${locale} ${size}: all difficulty chips fit one row`).toBe(true);
-    for (const control of await frame.locator('.event-body .chip, .event-close, .event-foot button:visible').all()) {
+    for (const control of await frame.locator('.event-body .chip, .pclose, .event-foot button:visible').all()) {
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeInViewport({ ratio: 1 });
       expect(await control.evaluate(el => {
