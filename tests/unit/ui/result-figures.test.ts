@@ -3,7 +3,8 @@ import { createResultFigures, figurePlaces } from '../../../src/ui/components/re
 import { drawResultWobble } from '../../../src/render/skins/item-image';
 import type { MatchOverview } from '../../../src/ui/context';
 
-vi.mock('../../../src/render/skins/item-image', () => ({ drawResultWobble: vi.fn(() => Promise.resolve()) }));
+vi.mock('../../../src/render/skins/item-image', () => ({ drawResultWobble: vi.fn() }));
+vi.mock('../../../src/render/skins/registry', () => ({ skinPartsLoaded: () => true, loadSkinParts: () => Promise.resolve() }));
 const draw = vi.mocked(drawResultWobble);
 beforeEach(() => { draw.mockClear(); vi.stubGlobal('window', { devicePixelRatio: 1 }); vi.stubGlobal('getComputedStyle', () => ({ paddingTop: '72px', paddingBottom: '12px' })); });
 afterEach(() => vi.unstubAllGlobals());

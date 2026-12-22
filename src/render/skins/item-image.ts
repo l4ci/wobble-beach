@@ -8,7 +8,7 @@ import { drawBall } from '../ball';
 import { BALL_STYLES } from '../ball-styles';
 import { mkBlob } from '../../sim/blob';
 import { drawBlob } from '../blob';
-import { loadSkinParts, resolveSkin } from './registry';
+import { DEFAULT_SKIN_REF, loadSkinParts, resolveSkin, skinPartsLoaded } from './registry';
 
 /** Fixed full-figure window: current hats reach about y=-135, feet y=2. */
 export const ITEM_IMAGE_SIZE = 160;
@@ -116,10 +116,9 @@ export const RESULT_FIGURE = { width: 128, height: 140, feet: 138 } as const;
 /** One player of a finished match: what the side wore, its face and the side it faces from (0 looks right, 1 looks left). */
 export interface ResultFigure { skin: SkinRef; fill: string; face: FaceKind; side: 0 | 1; /** False in Purist mode: plain colour paint. */ colorEffects: boolean }
 
-/** A player's wobble on the result board (#2809), feet on the canvas's bottom edge, `height` canvas pixels tall. Resolves once drawn. */
-export async function drawResultWobble(canvas: HTMLCanvasElement, figure: ResultFigure, height: number): Promise<void> {
-  const ref = normSkinRef({ id: figure.skin.id, parts: [...figure.skin.parts] });
-  await loadSkinParts([ref]);
+/** A player's wobble on the result board (#2809), feet on the canvas's bottom edge, `height` canvas pixels tall. A skin whose parts are not loaded draws as the default look, as on the court. */
+export function drawResultWobble(canvas: HTMLCanvasElement, figure: ResultFigure, height: number): void {
+  const ref = skinPartsLoaded([figure.skin]) ? normSkinRef({ id: figure.skin.id, parts: [...figure.skin.parts] }) : DEFAULT_SKIN_REF;
   const k = height / RESULT_FIGURE.height;
   canvas.width = Math.round(RESULT_FIGURE.width * k); canvas.height = height;
   const ctx = canvas.getContext('2d');

@@ -1,5 +1,6 @@
 import type { FaceKind } from '../../config/face-kind';
 import { drawResultWobble } from '../../render/skins/item-image';
+import { loadSkinParts, skinPartsLoaded } from '../../render/skins/registry';
 import type { MatchOverview } from '../context';
 
 export type FigurePlace = 'winner' | 'loser' | 'even';
@@ -24,7 +25,8 @@ const NOTICE_ROOM = 2 * 66;
 /**
  * The two wobbles on a result board's top edge (#2809), in the markup `boardHtml({ figures: true })` puts there: side 0 left and
  * side 1 right, as in the score line. Call it per frame while the board shows, before the score floor measures the board; it
- * draws again only when a look, the winner or the laid-out size changes. Size, place and motion are CSS (screens/pause.css,
+ * draws again only when a look, its loaded parts, the winner or the laid-out size changes. A side whose parts are missing stands
+ * in the default look until they are there, from the load started here or from the court's retries. Size, place and motion are CSS (screens/pause.css,
  * `data-place`); this publishes only the height the board leaves free (`--figure-free`) and a share of the window (`--figure-share`), so the figures never cost the body room.
  */
 export function createResultFigures(host: HTMLElement): (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean) => void {
@@ -44,21 +46,24 @@ export function createResultFigures(host: HTMLElement): (overview: MatchOverview
     const portion = `${even(host.clientHeight * PHONE_SHARE)}px`;
     if (portion !== share) { share = portion; host.style.setProperty('--figure-share', portion); }
   };
-  return (overview, winner, colorEffects) => {
+  const render = (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean): void => {
     if (!canvases.length) return;
     publishFree();
     const places = figurePlaces(winner);
     canvases.forEach((canvas, i) => { canvas.dataset.place = places[i]; });
     const dpr = Math.min(2, window.devicePixelRatio || 1), heights = canvases.map(canvas => Math.round(canvas.offsetHeight * dpr));
-    const key = JSON.stringify([overview.participants.map(p => [p.color, p.skin]), places, colorEffects, heights]);
+    const loaded = overview.participants.map(p => skinPartsLoaded([p.skin]));
+    const key = JSON.stringify([overview.participants.map(p => [p.color, p.skin]), loaded, places, colorEffects, heights]);
     if (key === shown) return;
     shown = key;
     canvases.forEach((canvas, i) => {
       const side = i as 0 | 1, { color, skin } = overview.participants[side];
       delete canvas.dataset.ready;
       if (!heights[i]) return;
-      drawResultWobble(canvas, { skin, fill: color, face: FACES[places[side]], side, colorEffects }, heights[i])
-        .then(() => { canvas.dataset.ready = ''; }, () => {});
+      drawResultWobble(canvas, { skin, fill: color, face: FACES[places[side]], side, colorEffects }, heights[i]);
+      if (loaded[i]) canvas.dataset.ready = '';
+      else loadSkinParts([skin]).then(() => { if (shown === key) render(overview, winner, colorEffects); }, () => {});
     });
   };
+  return render;
 }
