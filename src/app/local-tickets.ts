@@ -46,8 +46,8 @@ export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
 /** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
 interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
-/** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. `lateGiveUp`: a bot give-up, which the server books after the ticket's expiry too (#2683). */
-export interface UnsentLocal { accountId: string; ticketId: string; participants: ResultParticipant[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending'; lateGiveUp?: true }
+/** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. `lateGiveUp`: a bot give-up, which the server books after the ticket's expiry too (#2683). `unread`: its answer was a success that could not be read (#2788). */
+export interface UnsentLocal { accountId: string; ticketId: string; participants: ResultParticipant[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending'; lateGiveUp?: true; unread?: true }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
 export type SeatOf = (side: 0 | 1) => string | null;
 /** A match start as far as its ticket goes, read once from the session (`startSnapshot`). */
@@ -302,10 +302,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && sameProfiles(s.req.profiles, req.profiles)
     && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < (s.marked ? MARKED_MAX_AGE_MS : SPARE_MAX_AGE_MS) && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand over the ticket with its profile sides, under the account that took the ticket. */
-  function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, awards: MatchAwards | undefined, lateGiveUp: boolean, state?: 'pending'): void {
+  function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, awards: MatchAwards | undefined, lateGiveUp: boolean, how: { state?: 'pending'; unread?: true } = {}): void {
     if (!t || t.account === null || !awards) return;
     const participants = ([0, 1] as const).flatMap(side => { const profileId = t.profiles[side]; return profileId === null ? [] : [{ profileId, estimate: estimateFor(awards, side) }]; });
-    if (participants.length) deps.unsent?.queue({ accountId: t.account, ticketId: end.id, participants, submission, expiresAt: t.expiresAt, ...(t.career ? { career: t.career } : {}), ...(state ? { state } : {}), ...(lateGiveUp ? { lateGiveUp } : {}) });
+    if (participants.length) deps.unsent?.queue({ accountId: t.account, ticketId: end.id, participants, submission, expiresAt: t.expiresAt, ...(t.career ? { career: t.career } : {}), ...how, ...(lateGiveUp ? { lateGiveUp } : {}) });
   }
   /** The bracket of a run: bounded like a ticket request, and a transient failure backs off like one. */
   async function openOne(format: TournamentFormat, players: number): Promise<string | null> {
@@ -325,7 +325,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       // Career logs already stored (`ticket-used`) enter the queue for status polling; other stored logs are only logged.
       log.warn(`match ticket ${end.id}: log upload failed (${reply.error ?? reply.status})`);
       if (uploadOutcome(reply) === 'transient') handOver(end, submission, t, awards, botGiveUp);
-      else if (uploadOutcome(reply) === 'stored' && t?.career) handOver(end, submission, t, awards, botGiveUp, 'pending');
+      // The server may have booked it (#2788): the queue sends the same log again, which repeats the stored verdict.
+      else if (uploadOutcome(reply) === 'unknown') handOver(end, submission, t, awards, botGiveUp, { unread: true });
+      else if (uploadOutcome(reply) === 'stored' && t?.career) handOver(end, submission, t, awards, botGiveUp, { state: 'pending' });
       return;
     }
     const v = reply.body;
@@ -336,7 +338,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
         if (t.career && verifiedCareerWin(v.result)) deps.careerWon?.(t.career.profileId, t.career.opponentId);
         for (const p of t.profiles) if (p !== null) deps.settled?.(p);
       }
-    } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, awards, botGiveUp, 'pending');
+    } else if (v.status === 'pending' && t?.career) handOver(end, submission, t, awards, botGiveUp, { state: 'pending' });
     else if (v.status === 'rejected') log.warn(`match ticket ${end.id}: rejected (${v.reason})`);
   }
   async function sendRegistration(c: TicketClient, reg: TournamentRegistration): Promise<void> {

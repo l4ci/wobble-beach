@@ -16,10 +16,10 @@ export interface EconomyEntry { gold: number; xp: number; owned: string[]; revis
 export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>>; offAt?: Record<string, number> }
 export interface ResultParticipant { profileId: string; estimate: { gold: number; xp: number } }
 export interface CareerConfirmation { profileId: string; opponentId: string }
-/** `keepUntil`: a bot give-up, which the server books after the ticket's expiry too (#2683), waits until then; any other result ends at `expiresAt`. */
+/** `keepUntil`: a bot give-up, which the server books after the ticket's expiry too (#2683), waits until then; any other result ends at `expiresAt`. `unread`: the server answered a send with a success nobody could read (#2788), so it may have booked the result. */
 export interface QueuedResult {
   accountId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
-  participants: ResultParticipant[]; state: 'queued' | 'pending'; career?: CareerConfirmation; keepUntil?: number;
+  participants: ResultParticipant[]; state: 'queued' | 'pending'; career?: CareerConfirmation; keepUntil?: number; unread?: true;
 }
 export interface ResultQueue { version: 1; entries: QueuedResult[] }
 
@@ -82,7 +82,7 @@ function queued(v: unknown): QueuedResult | null {
     accountId: v.accountId, ticketId: v.ticketId, submission: { length: v.submission.length, body: v.submission.body, checksum: v.submission.checksum, ...(v.submission.giveUp ? { giveUp: { seat: v.submission.giveUp.seat } } : {}) },
     ...(isObj(v.career) && typeof v.career.profileId === 'string' && typeof v.career.opponentId === 'string'
       && v.career.opponentId !== '' && participants.some(p => isObj(v.career) && p.profileId === v.career.profileId) ? { career: { profileId: v.career.profileId, opponentId: v.career.opponentId } } : {}),
-    ...(isInt(v.keepUntil) ? { keepUntil: v.keepUntil } : {}),
+    ...(isInt(v.keepUntil) ? { keepUntil: v.keepUntil } : {}), ...(v.unread === true ? { unread: true } : {}),
     expiresAt: v.expiresAt, participants: participants.map(p => ({ profileId: p.profileId, estimate: { gold: p.estimate.gold, xp: p.estimate.xp } })), state: v.state,
   };
 }
