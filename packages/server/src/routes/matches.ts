@@ -227,7 +227,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
   app.post<{ Params: { id: string } }>(ROUTES.matchStart.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, markBudget);
     if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
-    const res = await store.markStarted(proof, device, req.params.id, now());
+    const res = await store.markStarted(proof, device, req.params.id, now(), serverVersion);
     switch (res.kind) {
       case 'ok': return reply.code(200).send({ seed: res.seed } satisfies MatchStartReply);
       case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
