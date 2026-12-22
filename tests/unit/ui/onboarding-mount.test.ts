@@ -115,13 +115,16 @@ describe('onboarding mount', () => {
       await vi.waitFor(() => expect(fills().at(-1)).toBe(COLORS.Blau[0]));
       expect(hops()).toBe(true);
     });
-    it('hops for a rolled name in the same colour', async () => {
+    it('hops for a rolled name in the same colour, and not again when the form reopens', async () => {
       const { d, hops } = opened();
       d.get('ob-new').fire('click');
       await vi.waitFor(() => expect(fills()).toHaveLength(1));
       d.get('ob-rnd').fire('click');
       expect(hops()).toBe(true);
       expect(fills()).toHaveLength(1);
+      // Back and in again: a class that stays would replay the hop without a choice.
+      d.get('ob-back').fire('click'); d.get('ob-new').fire('click');
+      expect(hops()).toBe(false);
     });
   });
 

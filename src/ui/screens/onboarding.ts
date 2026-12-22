@@ -128,6 +128,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-profile').hidden = next !== 'profile';
     $('ob-loginview').hidden = next !== 'login';
     if (next !== 'login') resetLogin();
+    $('ob-wobble').classList.remove('hop');   // a kept class would replay the hop when the form shows again
     title();
     paintWobble();
   }
