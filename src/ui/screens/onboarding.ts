@@ -88,8 +88,6 @@ type OnboardView = 'start' | 'profile' | 'login';
 export interface OnboardDraft { name: string; color: ColorName; inputs: InputSelection; explicitInputs: boolean; country: string }
 
 export interface OnboardingHandle extends ScreenHandle {
-  /** Render-only color of the local draft; never a saved profile preference. */
-  readonly previewColor: ColorName | null;
   /** The visible view inside the card; the attract match runs behind the start and login views (#1240). */
   readonly view: OnboardView;
 }
@@ -359,5 +357,5 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     screenToast(t('screens.onboard.toast', { name: profile.name }), $('m-step1'));   // closes on the next screen (#2160)
   });
   applyI18n(el);
-  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, get view() { return view; } };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, get view() { return view; } };
 }

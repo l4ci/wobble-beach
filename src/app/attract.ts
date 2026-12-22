@@ -12,7 +12,7 @@ export interface AttractDeps {
   deps(): MatchStartDeps;
   rng: Rng;
   visibleScreen(): ScreenId | null;
-  /** The view inside the onboarding card; the profile form shows the home scene with the colour preview. */
+  /** The view inside the onboarding card; the profile form shows the beach alone. */
   onboardingView(): 'start' | 'profile' | 'login';
   /** True when the random bot looks can draw (#2091); false starts their load, and the next tick asks again. Absent: always. */
   skinPartsReady?(): boolean;
@@ -32,7 +32,7 @@ export function createAttract(d: AttractDeps) {
   function leave(): void {
     if (!s.attract || wanted()) return;
     G.stopAttract(d.app, d.rng);
-    // "Play now": the home scene with the colour preview fades in; any other exit (a created profile) cuts.
+    // "Play now": the beach behind the form fades in; any other exit (a created profile) cuts.
     if (d.visibleScreen() === 'm-onboard') veilTicks = ATTRACT_FADE_TICKS;
   }
   return {
