@@ -24,7 +24,7 @@ function ports() {
   const ctx = {
     hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show, hide }, actions: { leaveTournament, newGame, requestTilt: vi.fn(), saveSettings: vi.fn() },
-    query: { profileById: () => null, tiltDenied: false }, session: { tour },
+    query: { profileById: () => null, tiltDenied: false, features: { skins: true } }, session: { tour },
   } as unknown as TournamentOverlayPorts;
   return { ctx, show, hide, newGame, leaveTournament, tour };
 }
@@ -32,7 +32,10 @@ function ports() {
 afterEach(() => { vi.unstubAllGlobals(); rewardSound.mockClear(); });
 
 /** The fake DOM ignores markup attributes: the question box starts hidden, as its `hidden` attribute says. */
-function dom() { const d = fakeDom(); d.get('t-abort-box').hidden = true; return d; }
+function dom() {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const d = fakeDom(); d.get('t-abort-box').hidden = true; return d;
+}
 
 describe('tournament overlay mount', () => {
   it('mounts hidden-able and shows the bracket with an enabled start button', () => {

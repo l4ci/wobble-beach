@@ -31,10 +31,35 @@
   .match .p.tbd{opacity:.5;font-style:italic}
   .match .match-score{font-size:12px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
   /* Finished: podium and stats in the same board. */
-  .podium{display:flex;gap:10px;justify-content:center;align-items:flex-end;margin:4px 0 var(--space-3)}
-  .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:16px;padding:8px 12px;text-align:center;min-width:92px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
-  .pod .place{display:block;font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--ink)}
-  .pod.p1{padding-bottom:26px;background:#fff4cc}
+  /* The podium (#2817): each wobble stands on its step, the names sit in one row under the steps. `.pod` has no box, so steps and
+     names share the rows of the grid. DOM order is 1, 2, 3; the columns put the winner in the middle, or right of the second
+     when nobody came third. */
+  .podium{--fig:150px;--step:96px;display:grid;grid-template-columns:repeat(2,minmax(0,200px));justify-content:center;margin:0 0 var(--space-3)}
+  .podium:has(.p3){grid-template-columns:repeat(3,minmax(0,200px))}
+  .pod{display:contents}
+  .pod > *{grid-column:var(--col)}
+  .pod.p1{--col:2;--metal:#ffd23f;--metal-edge:#ffe99a}
+  .pod.p2{--col:1;--metal:#cfd8e3;--metal-edge:#f3f6fa}
+  .pod.p3{--col:3;--metal:#dd9556;--metal-edge:#f2bd8c}
+  .pod-stand{grid-row:1;align-self:end;display:flex;flex-direction:column;align-items:center;min-width:0}
+  .pod-figure{position:static;display:block;width:auto;max-width:none;height:var(--fig);aspect-ratio:128/140;transform-origin:50% 100%;pointer-events:none}
+  .p1 .pod-figure{animation:figure-hop 1.3s ease-in-out 3}
+  .p2 .pod-figure{height:calc(.8 * var(--fig))}
+  .p3 .pod-figure{height:calc(.7 * var(--fig))}
+  .pod .place{box-sizing:border-box;display:grid;place-items:center;align-self:stretch;height:var(--step);background:var(--metal);border:3px solid var(--ink);border-radius:12px 12px 0 0;box-shadow:inset 0 5px 0 var(--metal-edge);font:400 34px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--ink)}
+  .p2 .place{height:calc(.64 * var(--step));margin-right:-3px;border-top-right-radius:0}
+  .p3 .place{height:calc(.4 * var(--step));margin-left:-3px;border-top-left-radius:0;font-size:28px}
+  .pod-name{grid-row:2;min-width:0;padding:6px 6px 0;text-align:center;font-weight:700;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+  @media (max-width:640px){.podium{--fig:112px;--step:80px}.pod-name{padding:5px 3px 0;font-size:14px}}
+  /* A phone in landscape: figures, steps and names show without scrolling. The run's line sits left beside the podium, not above it. */
+  @media (max-height:450px){
+    .podium{--fig:80px;--step:52px}
+    .pod .place{font-size:24px}
+    .p3 .place{font-size:18px}
+    .pod-name{padding-top:3px;font-size:15px}
+    #tour .board-body:has(.podium) > .hint:has(+ #t-rule-pills[hidden]){margin-bottom:-18px;text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){.p1 .pod-figure{animation:none}}
   #t-statsbox{max-width:100%;min-width:0}
   .statscroll{max-width:100%;overflow-x:auto}
   table.stats{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border:3px solid var(--ink);border-radius:12px;overflow:hidden}
@@ -42,8 +67,6 @@
   table.stats th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
   table.stats th:first-child,table.stats td:first-child{text-align:left}
   @media (max-width:640px){
-    .podium{gap:6px}
-    .pod{min-width:0;padding:8px;overflow-wrap:anywhere}
     table.stats{font-size:.75rem}
     table.stats th,table.stats td{padding:5px 4px}
     table.stats th{font-size:.5625rem}
