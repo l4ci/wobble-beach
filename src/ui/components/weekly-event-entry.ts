@@ -3,6 +3,7 @@ import { getLang, t, type TextKey } from '../../i18n';
 import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
 import { modeIcon } from './mode-icons';
 import { mkChip } from './chips';
+import { closeButton } from './close-button';
 import { mountModalPopup } from './modal-popup';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
@@ -32,7 +33,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
-    <button type="button" class="event-close" id="weekly-event-close"><span class="x-label" aria-hidden="true"></span></button>
+    ${closeButton('weekly-event-close', 'screens.common.close')}
     <div class="event-body" tabindex="0"><h3 data-event-name></h3><p data-event-rules></p><p class="event-reset" data-event-reset></p>
     <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
     <p class="event-status" role="status" data-event-status></p>
@@ -75,7 +76,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
       button.setAttribute('aria-pressed', String(level === selectedLevel));
     }
     for (const action of EVENT_ACTIONS) write(`#weekly-event-${action}`, t(eventActionKey(action)));
-    q('#weekly-event-close').setAttribute('aria-label', t('screens.common.close'));
+    write('#weekly-event-close > .x-label', t('screens.common.close'));
     write('[data-event-status]', t(pending ? 'event.probing' : notice));
     const enabled = supported !== null && sameEventPlaylist(supported, displayed) && !pending;
     q<HTMLButtonElement>('#weekly-event-quick').disabled = !enabled; q<HTMLButtonElement>('#weekly-event-host').disabled = !enabled;

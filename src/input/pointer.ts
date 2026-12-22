@@ -54,7 +54,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Free menu: a click on the scene (not on a control) triggers the small effects
-      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneClick(point.x, point.y, { ground: true, pointerType: e.pointerType, menu: true });
+      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip')) host.sceneClick(point.x, point.y, { ground: true, pointerType: e.pointerType, menu: true });
       return;
     }
     e.preventDefault();

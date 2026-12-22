@@ -74,6 +74,28 @@ test('five existing mouse hover effects keep their appearance (#1895)', async ({
   console.log('existing mouse hover effects preserved: 5/5');
 });
 
+test('the event popup X has the hover and press of every other close X (#2786)', async ({ page }) => {
+  const looks = [];
+  for (const [id, selector] of [['weekly-event-supported', '#weekly-event-close'], ['controls-compact', '.pclose']] as const) {
+    const frame = await open(page, id);
+    const x = frame.locator(selector).first();
+    const look = () => x.evaluate(el => {
+      el.getAnimations().forEach(animation => animation.finish());
+      const { backgroundColor, transform, boxShadow, transition } = getComputedStyle(el);
+      return { backgroundColor, transform, boxShadow, transition };
+    });
+    await x.hover();
+    const hover = await look();
+    await page.mouse.down();
+    const press = await look();
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    looks.push({ hover, press });
+  }
+  expect(looks[0]!.hover.backgroundColor).toBe('rgb(255, 247, 224)');
+  expect(looks[0]).toEqual(looks[1]);
+});
+
 const pressDistances = {
   button: 3, action: 3, chip: 3, tab: 0, dropdown: 3, help: 2, 'wardrobe-showcase': 2, wardrobe: 2,
   'item-action': 2, profile: 4, 'home-icon': 3, gold: 3, gear: 3, pause: 3,

@@ -7,7 +7,7 @@
    Checked by tests/ui-library/touch-hit-areas.spec.ts. */
 
 /* The close X draws its glyph with both of its own pseudo-elements, so its label span covers the button and hosts the extender. */
-:is(.pclose,.event-close) > .x-label{position:absolute;inset:0}
+.pclose > .x-label{position:absolute;inset:0}
 
 @media (pointer:coarse){
   :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab]){position:relative}
