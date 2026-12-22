@@ -22,7 +22,7 @@ function host(present = () => true, peerGone = () => false) {
   const channel = handChannel(), clock = { ms: 0 };
   const m = onlineMatch(app);
   m.start({ result: HS, side: 0, channel, build: 'b', now: () => clock.ms, present, peerGone });
-  return { app, m, channel, clock, tickDeps: {} as TickDeps };
+  return { app, m, channel, clock, tickDeps: { sinks: { hud: app.session.hud } } as TickDeps };   // a match judged for its end confirms its free first ticks
 }
 
 /** The host's pause is abandoned after a point: the other side accepts the proposed forfeit. Returns what the first tick yielded. */
@@ -42,13 +42,13 @@ function forfeited() {
 }
 
 type Fields = Record<string, unknown>;
-/** A value no start or leave writes: a Map stays a Map; anything else is callable with `dispose`/`send`, so `o.runner?.dispose()` and `o.stopControl?.()` still run on it. */
+/** A value no start or leave writes: a Map stays a Map; anything else is callable with `dispose`/`send`/`confirmBuffered`, so `o.runner?.dispose()` and `o.stopControl?.()` still run on it. */
 function stale(key: string, fresh: unknown): unknown {
   if (typeof fresh === 'number') return -7;
   if (typeof fresh === 'boolean') return !fresh;
   if (typeof fresh === 'string') return `stale:${key}`;
   if (fresh instanceof Map) return new Map([[-7, -7]]);
-  return Object.assign(() => undefined, { stale: key, dispose: () => undefined, send: () => undefined });
+  return Object.assign(() => undefined, { stale: key, dispose: () => undefined, send: () => undefined, confirmBuffered: () => undefined });
 }
 /** Puts a stale value into every key `freshOnlineMatch()` returns, so a field added there is covered with no edit here. */
 function dirty(app: AppState): Map<string, unknown> {

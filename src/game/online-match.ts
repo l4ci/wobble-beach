@@ -323,7 +323,10 @@ function checkDeadlines(app: AppState): void {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
       else if (!o.present()) finishDeparture(app, 'disconnected', 'silent', (1 - o.side) as Side);
       else if (o.peerGone()) finishDeparture(app, 'disconnected', 'silent');
-      else if (!settleOver(app)) endOnline(o, 'disconnected');   // P2P-only failure with both seats present identifies no leaver
+      else {   // P2P-only failure with both seats present identifies no leaver
+        confirmBuffered(o);
+        if (isLive(o.phase) && !settleOver(app)) endOnline(o, 'disconnected');
+      }
     } else o.reconnectLeft = Math.ceil(left / 1000);
     return;
   }
@@ -347,9 +350,19 @@ function departureOf(o: Session['online'], match: MatchState, how: 'quit' | 'sil
   return departureCounts(o, match, how) ? { kind: 'departure', id: `${o.seed}:departure`, winner, evidence: evidenceOf(match) } : null;
 }
 
-/** The scored departure this side's own quit counts as (the other side wins), or null: no live match, nothing to count yet, or a finished match (`leave` settles its court result). */
+/**
+ * Confirms the inputs of both sides that are already here before a live match is judged for its end (#2775): a burst can bring
+ * the deciding inputs and the `leave` between two ticks. A pause or a lost link does not hold them, since the leaver may have run
+ * them before; the agreed AFK cutoff does, as on the other side. The match must end right after.
+ */
+function confirmBuffered(o: Session['online']): void {
+  if (isLive(o.phase) && o.tickDeps) o.runner?.confirmBuffered(() => afkHolds(o.afkProtocol, o.runner!.confirmedTicks));
+}
+
+/** The scored departure this side's own quit counts as (the other side wins), or null: no live match, nothing to count yet, or a finished match (`leave` settles its court result). Confirms the buffered inputs, so call it only when the leave follows. */
 export function quitDeparture(s: Pick<Session, 'online' | 'match'>): ScoredDeparture | null {
   const o = s.online;
+  confirmBuffered(o);
   return isLive(o.phase) && !o.held.length ? departureOf(o, s.match, 'quit', o.side === 0 ? 1 : 0) : null;
 }
 
@@ -371,6 +384,7 @@ function settleOver(app: AppState): boolean {
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. A finished match settles its result instead. */
 function finishDeparture(app: AppState, reason: 'left' | 'disconnected' | 'peerGaveUp' | 'gaveUp', how: 'quit' | 'silent', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
+  confirmBuffered(o);   // may itself end the match, as a desync
   if (!isLive(o.phase) || settleOver(app)) return;
   const departure = departureOf(o, match, how, winner as Side);
   if (departure && o.terminal.settle('departure')) {
@@ -489,6 +503,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
 function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
+  confirmBuffered(o);
   const live = isLive(o.phase), finished = settleOver(app);
   endVerify(app, live && !finished);   // giving up mid-match: the seat uploads its log and then stays silent
   if (live) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
@@ -507,6 +522,8 @@ function leaveOnline(app: AppState): void {
 function giveUpOnline(app: AppState): boolean {
   const o = app.session.online;
   if (!isLive(o.phase) || !o.connectionAlive) return false;
+  confirmBuffered(o);
+  if (!isLive(o.phase)) return true;   // the buffered inputs ended it as a desync: the end screen shows that
   endVerify(app, !o.held.length);   // a finished match is no departure: its seat keeps asking for the result
   o.channel?.send({ t: 'giveUp', match: o.seed });
   finishDeparture(app, 'gaveUp', 'quit', (1 - o.side) as Side);

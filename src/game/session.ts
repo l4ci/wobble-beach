@@ -10,6 +10,7 @@ import { levelFor, shownEconomy } from '../profile/economy';
 import { pointPlayed } from '../profile/settle';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
+import { overHoldTicks } from '../sim/rules';
 import { checksumMatch } from '../sim/checksum';
 import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
@@ -324,6 +325,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   const ticket = s.ticketLog; s.ticketLog = null;
   s.giveUp = { giver: by, ...(ticket ? { ticketId: ticket.id } : {}) };
   s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
+  s.match.autoRestart = overHoldTicks(s.mode);   // after the checksum, which covers it: the board stands as long as after a played end (#2782)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum, giveUp: { seat: by } });
   clearZoom(s.hud); clearReason(s.hud);
   deps.closeMenu();
@@ -439,9 +441,11 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
-  if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
+  const attract = endAttract(app.session);
+  if (!attract && app.session.mode === 'bots') deps.recordBotWatchTime?.();
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
-  if (app.session.mode === 'bot' && !app.session.attract) deps.openMatch?.clear();
+  // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
+  if (!attract && app.session.mode === 'bot' && app.session.localRng) deps.openMatch?.clear();
   app.session.resumedRules = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);

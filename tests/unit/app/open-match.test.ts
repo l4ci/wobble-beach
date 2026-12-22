@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
@@ -20,7 +20,13 @@ import type { Cosmetics } from '../../../src/net/protocol';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, startRun } from '../../../src/tournament/run';
 import { fakeLink } from '../net/fake-channel';
+import { stubDocument } from '../ui/fake-dom';
+import { fakePorts } from '../ui/fake-ports';
+import { mountOnlineEnd, type OnlineEndPorts } from '../../../src/ui/screens/online-end';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import type { Profile } from '../../../src/config/types';
+
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const DAY = 24 * 60 * 60_000;   // the epoch is a Thursday
@@ -160,7 +166,8 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(b.open.view()).not.toBeNull();
   });
 
-  it('starts an online match while a bot match is open, and the bot match stays open (#2736)', async () => {
+  /** The reload with an open bot match, then a running online match on top of it. */
+  async function onlineOverOpen() {
     const { kv, clock } = await started();
     const stored = JSON.stringify(readOpenMatches(kv));
     const b = page(kv, clock), guest = page(memoryKv(), clock), link = fakeLink({ seed: 7 });
@@ -172,9 +179,84 @@ describe('the open bot match across a reload (#2407)', () => {
     for (let i = 0; i < 600; i++) { clock.now += 1000 / 60; link.advance(); b.tick(); guest.tick(); }
     expect(b.s.mode).toBe('online');
     expect(b.s.online.runner?.ticks ?? 0, 'the online match runs').toBeGreaterThan(0);
+    const expectStored = () => {
+      expect(JSON.stringify(readOpenMatches(kv)), 'the stored bot match is untouched').toBe(stored);
+      expect(b.open.view()).not.toBeNull();
+    };
+    return { b, expectStored };
+  }
+
+  it('starts an online match while a bot match is open, and the bot match stays open (#2736)', async () => {
+    const { b, expectStored } = await onlineOverOpen();
     b.facade.pauseGame();
-    expect(JSON.stringify(readOpenMatches(kv)), 'the stored bot match is untouched').toBe(stored);
-    expect(b.open.view()).not.toBeNull();
+    expectStored();
+  });
+
+  it('keeps the open bot match when the player leaves the online match for the menu (#2778)', async () => {
+    const { b, expectStored } = await onlineOverOpen();
+    b.facade.pauseGame();
+    onlineMatch(b.app).leave(); b.facade.toMainMenu();   // the pause card's Leave
+    expect(b.s.match.phase).toBe('menu');
+    expect(b.s.mode).toBe('bot');
+    expectStored();
+  });
+
+  describe('the end board of an online match', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+    it.each([
+      ['New room', '#oe-newroom', UNRATED, 'host'],
+      ['Ranked again', '#oe-rematch', RANKED, 'ranked'],
+    ] as const)('%s keeps the open bot match (#2778)', async (_name, selector, policy, next) => {
+      const { b, expectStored } = await onlineOverOpen();
+      expect(onlineMatch(b.app).giveUp()).toBe(true);
+      const clicks: Record<string, () => void> = {}, calls: string[] = [];
+      const node = (id: string) => ({ hidden: false, disabled: false, textContent: '', innerHTML: '', dataset: {}, replaceChildren: noop,
+        addEventListener: (type: string, fn: () => void) => { if (type === 'click') clicks[id] = fn; } });
+      const nodes: Record<string, unknown> = {};
+      const element = { hidden: true, classList: { toggle: noop }, querySelectorAll: () => [], querySelector: (id: string) => nodes[id] ??= node(id) };
+      stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+      const rules = { mode: 'online', turbo: false, setsMode: 1, custom: { ...b.s.custom } };
+      mountOnlineEnd(fakePorts<OnlineEndPorts>({
+        session: b.s,
+        query: { features: { progression: true }, phase: b.s.match.phase, online: { reach: 'ok', rules, side: 0, phase: 'ended', connectionAlive: policy === RANKED, message: '', cosmetics: b.s.online.cosmetics, conn: { error: null, policy, rematch: { mine: false } } } },
+        actions: { exitToMenu: () => { b.facade.toMainMenu(); }, online: { leave: () => { onlineMatch(b.app).leave(); }, host: () => { calls.push('host'); }, ranked: () => { calls.push('ranked'); }, rematch: () => { calls.push('rematch'); } } },
+        screens: { onlineStatus: { open: noop } },
+        cloud: { account: { ready: true, view: { enabled: true, session: { accountId: 'a', isAdmin: false, csrfToken: 'x' } } },
+          friendOffer: { publicId: () => null, send: async () => ({ ok: false, error: 'offline' }) }, friends: { view: () => ({ status: 'off', reply: null, pending: [] }) } },
+      } as never));
+      clicks[selector]!();
+      expect(calls).toEqual([next]);
+      expect(b.s.match.phase).toBe('menu');
+      expectStored();
+    });
+  });
+
+  it('keeps the open bot match when the attract match ends in the menu (#2778)', async () => {
+    const { kv, clock } = await started();
+    const stored = JSON.stringify(readOpenMatches(kv));
+    const b = page(kv, clock);
+    G.startAttract(b.app, b.deps); b.tick(5);
+    expect(b.s.attract).toEqual({ prevMode: 'bot' });
+    b.facade.toMainMenu();
+    expect(b.s.mode).toBe('bot');
+    expect(JSON.stringify(readOpenMatches(kv))).toBe(stored);
+  });
+
+  it('removes the entry when the player leaves the running bot match for the menu, new or continued (#2778)', async () => {
+    const { kv, clock, a } = await started();
+    expect(a.open.entry()).not.toBeNull();
+    const b = page(kv, clock);
+    b.facade.continueOpenMatch();
+    await settle();
+    b.facade.resumeGame(); b.tick(5);
+    expect(b.open.entry()).not.toBeNull();
+    b.facade.toMainMenu();
+    expect(b.open.entry()).toBeNull();
+    expect(b.facade.newGame()).toBe(true);
+    b.untilPoint();
+    expect(b.open.entry()).not.toBeNull();
+    b.facade.toMainMenu();
+    expect(b.open.entry()).toBeNull();
   });
 
   it('gives the match up from the notice: a result with the score it had, once, and the entry is gone', async () => {

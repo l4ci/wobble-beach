@@ -646,3 +646,112 @@ describe('a departure between the deciding tick and its checkpoint (#2707)', () 
     expect(d.events[d.loser]).toEqual([]);
   });
 });
+
+describe('a leave in the same tick gap as the deciding inputs (#2775)', () => {
+  const setup = () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 1, jitter: 0 });   // ordered, as the real channel: the leave arrives last
+    const peers: [Peer, Peer] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    const events: unknown[][] = [[], []];
+    for (const side of [0, 1] as const) {
+      peers[side].app.session.match.score = [9, 0];
+      peers[side].deps.sinks.onMatchEnd = e => { events[side]!.push(e); };
+    }
+    return { link, peers, events };
+  };
+  const isOver = (p: Peer) => p.app.session.match.phase === 'over';
+  /** The tick that decides this scripted match, and its winner. */
+  const reference = (() => {
+    const { link, peers } = setup();
+    play(link, peers, ps => ps.every(isOver));
+    const sets = peers[0].app.session.match.sets;
+    return { decides: peers[0].app.session.online.runner!.stepped - 1, winner: (sets[0] > sets[1] ? 0 : 1) as Side };
+  })();
+  /**
+   * The stayer's tab freezes after `stayerTicks` ticks while the leaver plays on until it confirmed the game over. Before that
+   * the leaver waits at `leaverWaits` ticks, so the stayer can run ahead on predictions.
+   */
+  function frozen(leaver: Side, stayerTicks: number, leaverWaits: number) {
+    const d = setup(), stay = d.peers[1 - leaver]!, go = d.peers[leaver]!;
+    for (let i = 0; i < 30000 && ticks(stay) < stayerTicks; i++) {
+      d.link.advance(); tickGame(stay.app, stay.deps);
+      if (ticks(go) < leaverWaits) tickGame(go.app, go.deps);
+    }
+    expect(ticks(stay)).toBe(stayerTicks);
+    d.link.advance(); d.link.advance();
+    for (let i = 0; i < 30 && !isOver(go); i++) tickGame(go.app, go.deps);   // its frames stay in flight
+    expect(isOver(go)).toBe(true);
+    expect(isOver(stay)).toBe(false);
+    return { ...d, stay, go };
+  }
+  const settled = (d: ReturnType<typeof frozen>) => {
+    d.link.advance(); d.link.advance();
+    for (let i = 0; i < 3; i++) tickGame(d.stay.app, d.stay.deps);
+    expect(d.stay.app.session.online).toMatchObject({ phase: 'ended', endReason: 'over', departureEnd: null, held: [] });
+    expect(d.stay.recorded).toEqual([reference.winner]);
+    expect(d.events).toEqual([[], []]);
+  };
+  const { decides } = reference;
+  const gaps = ([0, 1] as const).flatMap(leaver => [
+    { leaver, gap: 'the stayer predicted past the deciding tick', stayerTicks: decides + 2, leaverWaits: decides - 4 },
+    { leaver, gap: 'the stayer has not reached the deciding tick', stayerTicks: decides - 1, leaverWaits: Infinity },
+  ]);
+
+  it.each(gaps)('side $leaver leaves, $gap: both sides record the decided match', ({ leaver, stayerTicks, leaverWaits }) => {
+    const d = frozen(leaver, stayerTicks, leaverWaits);
+    onlineMatch(d.go.app).leave();
+    expect(d.go.recorded).toEqual([reference.winner]);
+    settled(d);
+  });
+
+  it.each(gaps)('side $leaver pauses and then leaves, $gap: still the decided match', ({ leaver, stayerTicks, leaverWaits }) => {
+    const d = frozen(leaver, stayerTicks, leaverWaits);
+    pauseGame(d.go.app, { openMenu() {} });
+    onlineMatch(d.go.app).leave();
+    settled(d);
+  });
+
+  it.each(gaps)('side $leaver gives up, $gap: still the decided match', ({ leaver, stayerTicks, leaverWaits }) => {
+    const d = frozen(leaver, stayerTicks, leaverWaits);
+    expect(onlineMatch(d.go.app).giveUp()).toBe(true);
+    settled(d);
+  });
+
+  it.each([
+    ['the opponent left its seat', { present: () => true, peerGone: () => true }],
+    ['this side lost its seat', { present: () => false, peerGone: () => false }],
+    ['both seats are still there', { present: () => true, peerGone: () => false }],
+  ])('the link is lost for good right after the deciding inputs: the decided match (%s)', (_name, seat) => {
+    const d = frozen(0, decides - 1, Infinity), o = d.stay.app.session.online;
+    let clock = 0;
+    d.link.advance(); d.link.advance();
+    Object.assign(o, seat, { now: () => clock });
+    onlineMatch(d.stay.app).linkLost();
+    tickGame(d.stay.app, d.stay.deps);
+    expect(o.phase).toBe('reconnecting');
+    clock = RECONNECT_MS;
+    settled(d);
+  });
+
+  it('this side quits with the deciding inputs buffered: the decided match, no departure', () => {
+    const d = frozen(0, decides - 1, Infinity);
+    d.link.advance(); d.link.advance();
+    expect(isOver(d.stay)).toBe(false);
+    expect(quitDeparture(d.stay.app.session)).toBeNull();
+    onlineMatch(d.stay.app).leave();
+    expect(d.stay.recorded).toEqual([reference.winner]);
+  });
+
+  it.each([0, 1] as const)('side %i leaves with buffered inputs that decide nothing: the departure of #2707, on the last confirmed state', leaver => {
+    const d = setup(), stay = d.peers[1 - leaver]!, go = d.peers[leaver]!;
+    play(d.link, d.peers, ps => ps.every(p => ticks(p) >= decides - 40));
+    for (let i = 0; i < 6; i++) tickGame(go.app, go.deps);
+    const before = stay.app.session.online.runner!.confirmedTicks;
+    onlineMatch(go.app).leave();
+    d.link.advance();
+    expect(stay.app.session.online.runner!.confirmedTicks).toBeGreaterThan(before);
+    tickGame(stay.app, stay.deps);
+    expect(stay.app.session.online).toMatchObject({ phase: 'ended', endReason: 'left', departureEnd: { winner: 1 - leaver } });
+    expect(stay.recorded).toEqual([]);
+    expect(d.events[1 - leaver]).toEqual([expect.objectContaining({ kind: 'departure' })]);
+  });
+});
