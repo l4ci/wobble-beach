@@ -1678,19 +1678,23 @@ test('260 bounded rollback is visible through a profiled real WebRTC channel', a
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
-test('260 rendered free flight and local input stay responsive through short ordered bursts', async ({ browser }) => {
+// The second run delays the start so that a plane from the menu flies through the ball's path: menu scenery stays into the match, and
+// how far it got depends on how long the page was open. It must never be sampled as the ball (#2799).
+for (const plane of [false, true]) test(plane ? '260 rendered free flight samples the ball, not a menu plane that a late start carries across it'
+  : '260 rendered free flight and local input stay responsive through short ordered bursts', async ({ browser }) => {
   test.setTimeout(90_000);
   type FlightWindow = typeof window & { __flight: {
     sentNext: number;
     sentStart: boolean;
-    rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number; apart: number }[];
+    rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[];
   } };
+  const cfg = configFromRules({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
   // Install before navigation so timers, rAF and performance share one monotonic clock from app startup.
   const installClock = (page: Page) => page.clock.install();
   const a = await openApp(browser, 'Flight A', 0, {}, 'dist', installClock);
   const b = await openApp(browser, 'Flight B', 3, {}, 'dist', installClock);
   const pages = [a.page, b.page];
-  for (const p of pages) await p.evaluate(() => {
+  for (const p of pages) await p.evaluate(ballR => {
     const api = window.__wbDebug!.online;
     api.setProfile({ delayMs: 50, stallMs: 67, every: 12 }); api.setFixture('flight');
     const state: FlightWindow['__flight'] = { sentNext: 0, sentStart: false, rendered: [] };
@@ -1704,22 +1708,29 @@ test('260 rendered free flight and local input stay responsive through short ord
         if (msg.t === 'start') state.sentStart = true;
       }
     };
-    const original = CanvasRenderingContext2D.prototype.translate;
+    const { translate, createRadialGradient } = CanvasRenderingContext2D.prototype;
+    let near: { x: number; y: number } | null = null;
     CanvasRenderingContext2D.prototype.translate = function(x, y) {
-      const w = api.world();
-      // The draw blends previous -> current tick, so the ball is the translate within one tick's travel of the sim ball.
-      // The off-screen ball marker in the HUD (drawBall at the view's top edge) also translates near the ball while the camera is
-      // still moving, and a stalled page leaves it there longer (#2696). One draw, one sample: the translate nearest to the sim ball.
-      const apart = Math.hypot(x - w.ball.x, y - w.ball.y), at = performance.now(), last = state.rendered[state.rendered.length - 1];
-      if (api.phase === 'playing' && apart < 30) {
-        const sample = { frame: w.frame, x, y, at, blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks, apart };
-        if (last?.at !== at) state.rendered.push(sample); else if (apart < last.apart) state.rendered[state.rendered.length - 1] = sample;
-      }
-      original.call(this, x, y);
+      const { ball } = api.world();
+      // The draw blends previous -> current tick, so the ball is a translate within one tick's travel of the sim ball.
+      if (Math.hypot(x - ball.x, y - ball.y) < 30) near = { x, y };
+      translate.call(this, x, y);
     };
-  });
+    // Nearness alone does not name the ball: the HUD marker of a ball above the view (#2696), a plane, a kite or a gull can come nearer
+    // to the sim ball than the blended ball, and where they are depends on the page's age (#2799). Only `drawBall` (src/render/ball.ts)
+    // shades with this gradient, after its own translate, and only the court ball has the full radius (the marker is smaller).
+    CanvasRenderingContext2D.prototype.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
+      if (api.phase === 'playing' && near && x0 === -10 && y0 === -10 && r0 === 4 && r1 === ballR) {
+        const w = api.world();
+        state.rendered.push({ frame: w.frame, ...near, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
+        near = null;
+      }
+      return createRadialGradient.call(this, x0, y0, r0, x1, y1, r1);
+    };
+  }, cfg.ballR);
   // Measure the real handshake normally, then remove wall-clock scheduling gaps from the flight itself.
-  await pair(a, b, async () => {});
+  // The host draws the match seed when the guest connects. Seed 0 is the beach, the arena that shows every visitor.
+  await pair(a, b, async page => { if (plane) await page.evaluate(() => { Math.random = () => 0; }); });
   await Promise.all(pages.map(async p => p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000))));
   // Align both rAF phases before starting; profile timers then expire between their 16 ms frame boundaries.
   await Promise.all(pages.map(async p => p.clock.runFor(16 - (await p.evaluate(() => performance.now())) % 16)));
@@ -1742,6 +1753,18 @@ test('260 rendered free flight and local input stay responsive through short ord
       ).toBeGreaterThanOrEqual(sent[1 - i]!.sentNext)));
     }
   };
+  if (plane) {
+    await a.page.evaluate(() => {
+      const values = [0.4, 0.735, 0], random = Math.random;   // flies right, at y 108.8, at 1.1 px per tick
+      Math.random = () => values.shift() ?? 0;
+      window.__wbDebug!.spawnGimmick('plane', 260.2);
+      Math.random = random;
+    });
+    // The delay: 96 ticks of menu time put the plane half a pixel past the ball of flight tick 17 (384, 108.8).
+    const age = () => a.page.evaluate(() => window.__wbDebug!.gimmicks().find(g => g.type === 'plane')?.t);
+    for (let step = 0; step < 120 && (await age())! < 96; step++) await Promise.all(pages.map(p => p.clock.runFor(16)));
+    expect(await age()).toBe(96);
+  }
   await a.page.click('#os-start');
   for (let step = 0; step < 20; step++) {
     if ((await Promise.all(pages.map(phase))).every(value => value === 'playing')) break;
@@ -1756,6 +1779,7 @@ test('260 rendered free flight and local input stay responsive through short ord
   });
   for (let step = 0; step < 12; step++) await advance();
   expect(await a.page.evaluate(() => window.__wbDebug!.online.world().blobs[0]!.x)).toBeGreaterThan(input.x);
+  if (plane) expect(await a.page.evaluate(() => window.__wbDebug!.gimmicks().map(g => g.type)), 'the plane flies on in the match').toContain('plane');
   await a.page.evaluate(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', bubbles: true })));
   for (let step = 0; step < 88; step++) await advance();
   const rendered = await a.page.evaluate(() => (window as FlightWindow).__flight.rendered);
@@ -1771,7 +1795,6 @@ test('260 rendered free flight and local input stay responsive through short ord
   expect(checkpoints[0]).toBe(checkpoints[1]);
   expect(rendered.some(r => r.predicted > 0)).toBe(true);
   // Compare actual canvas translations, by simulation frame, with unchanged free-flight physics in Node.
-  const cfg = configFromRules({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
   const rng = seededRng(1), reference = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(reference, cfg, rng);
   reference.phase = 'play'; Object.assign(reference.ball, { x: 350, y: 100, vx: 2, vy: -2 });
   const trajectory = [{ x: reference.ball.x, y: reference.ball.y }];
