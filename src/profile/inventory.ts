@@ -1,5 +1,5 @@
 import { BALL_IDS, DEFAULT_BALL, ballById, type BallId } from '../data/balls';
-import { exclusiveHead, itemById, type ItemSlot } from '../data/items';
+import { colorOfItem, exclusiveHead, itemById, type ItemSlot } from '../data/items';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
 import type { ColorName } from '../data/colors';
@@ -58,6 +58,32 @@ export function equipBall(p: Pick<Profile, 'inventory'>, id: string): BallId {
   const ball = ballById(id);
   if (!ball || !p.inventory.includes(id)) throw new Error(`not owned: ${id}`);
   return ball.id;
+}
+
+/**
+ * Wears an owned item on the profile: writes its colour, ball or skin and clears the Random flag of that kind (#2784). Game and UI library
+ * both wear through here and `wearSet`; saving, sound and redraw stay with the caller. Returns what changed: null for an unowned colour,
+ * which stays unworn. Throws on an unowned ball or part and on an unknown item.
+ */
+export function wearItem(p: Profile, id: string): 'color' | 'ball' | 'skin' | null {
+  const color = colorOfItem(id);
+  if (color) {
+    if (!ownedColors(p).includes(color)) return null;
+    p.color = color; delete p.colorRandom;
+    return 'color';
+  }
+  if (ballById(id)) { p.ball = equipBall(p, id); delete p.ballRandom; return 'ball'; }
+  p.skin = equip(p, id);
+  return 'skin';
+}
+
+/** Wears the owned part of a set on the profile (see `equipSet`); a colour or ball it brings clears that Random flag. Returns what the set wears. */
+export function wearSet(p: Profile, setId: string): ReturnType<typeof equipSet> {
+  const loadout = equipSet(p, setId);
+  p.skin = loadout.skin;
+  if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
+  if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
+  return loadout;
 }
 
 /** Balls the profile owns: bought ones plus the free default. */

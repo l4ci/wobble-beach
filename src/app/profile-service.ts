@@ -29,7 +29,7 @@ import { ruleInputs } from '../game/session';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { createProfileFeedback, type FeedbackPorts } from './profile-feedback';
-import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
+import { rerollPick, unequip, wearItem, wearSet } from '../profile/inventory';
 import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
 import { cosmeticSetById } from '../data/cosmetic-sets';
@@ -181,9 +181,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   function setProfileName(name: string): void {
     editProfile(p => { p.name = name; }, () => { if (S.mode !== '2p') applyProfileToPlayer1(); });
   }
-  /** Writes the colour; `random` keeps (true) or clears (false) the Random flag. Runs the follow-ups: the wardrobe sets colours too, outside the editor's close refresh. */
+  /** Follow-ups of a new colour; the wardrobe sets colours too, outside the editor's close refresh. */
+  function refreshColor(): void { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); }
+  /** Writes the colour; `random` keeps (true) or clears (false) the Random flag. */
   function writeColor(color: Profile['color'], random: boolean): void {
-    editProfile(p => { p.color = color; if (random) p.colorRandom = true; else delete p.colorRandom; }, () => { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); });
+    editProfile(p => { p.color = color; if (random) p.colorRandom = true; else delete p.colorRandom; }, refreshColor);
   }
   /** A concrete colour turns Random off. */
   function setProfileColor(color: Profile['color']): void { writeColor(color, false); }
@@ -229,25 +231,21 @@ export function createProfileService(d: ProfileServiceDeps) {
   function setProfileDevice(device: Profile['device']): void {
     setInputs(legacyInputs(device, d.ui.inputCapabilities()) ?? defaultInputs(d.ui.inputCapabilities()));
   }
-  /** Inventory: equip an item or clear a slot; the menu figure changes at once, then the profile is saved. */
-  function equipItem(id: string): void {
-    if (!S.profile) return;
-    const color = colorOfItem(id);
-    if (color) { if (S.profile.inventory.includes(id)) { setProfileColor(color); uiSound('equip'); } return; }
-    uiSound('equip');   // every wardrobe equip passes here and through equipSet (#2299)
-    if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); delete S.profile.ballRandom; clearItemPreview(); }
-    else equipSkin(app, S.profile, equip(S.profile, id));
+  /** After the profile wears something new: the sound of every wardrobe equip (#2299), the menu figure at once, one save, then the colour's follow-ups. */
+  function showWorn(color: boolean): void {
+    uiSound('equip');
+    clearItemPreview();
     saveProfile();
+    if (color) refreshColor();
+  }
+  /** Inventory: wear an owned item. */
+  function equipItem(id: string): void {
+    const worn = S.profile && wearItem(S.profile, id);
+    if (worn) showWorn(worn === 'color');
   }
   /** Wear set (#1282, #1974): every owned part of the set at once, other slots back to their default; saved at once like `equipItem`. */
   function equipSet(id: string): void {
-    if (!S.profile) return;
-    const loadout = equipSetParts(S.profile, id);
-    uiSound('equip');
-    equipSkin(app, S.profile, loadout.skin);
-    if (loadout.ball) { S.profile.ball = equipBall(S.profile, loadout.ball); delete S.profile.ballRandom; }
-    if (loadout.color) writeColor(loadout.color, false);
-    else saveProfile();
+    if (S.profile) showWorn(!!wearSet(S.profile, id).color);
   }
   function unequipSlot(slot: ItemSlot): void {
     if (!S.profile) return;

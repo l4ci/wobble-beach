@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buy, buyStatus } from '../../../src/profile/shop';
 import { FREE_ITEMS } from '../../../src/data/items';
 import { newProfileStats } from '../../../src/profile/model';
-import { equip, equipBall, equipSet, equippedIn, unequip, withItem, wornIn } from '../../../src/profile/inventory';
+import { equip, equipBall, equipSet, equippedIn, unequip, wearItem, wearSet, withItem, wornIn } from '../../../src/profile/inventory';
 import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
 import type { Profile } from '../../../src/config/types';
 import { categoryOfSlot, slotsInCategory } from '../../../src/profile/categories';
@@ -217,4 +217,54 @@ it('wears the set colour and ball only when owned, leaving other choices and the
   expect(equipSet(p(skin, ['ball:snowball']), 'snowman')).toEqual({ skin: bare, ball: 'ball:snowball' });
   expect(equipSet(p(skin, [...parts]), 'snowman')).toEqual({ skin: { id: 'bumps', parts } });
   expect(profile.skin).toBe(skin);
+});
+
+describe('wearItem and wearSet (#2784)', () => {
+  const profile = (over: Partial<Profile> = {}): Profile => ({ id: 'a', name: 'Ada', color: 'Orange', device: 'auto', country: 'DE', ball: 'ball:logo', ballEquipmentVersion: 2,
+    skin: { id: 'bumps', parts: ['cap'] }, inventory: ['bumps', 'cap', 'sunglasses', 'ball:white', 'color:Gold'], ...over });
+  const random = { colorRandom: true, ballRandom: true } as const;
+
+  it.each<[string, string, string, Partial<Profile>, 'colorRandom' | 'ballRandom' | null]>([
+    ['colour', 'color:Gold', 'color', { color: 'Gold' }, 'colorRandom'],
+    ['ball', 'ball:white', 'ball', { ball: 'ball:white' }, 'ballRandom'],
+    ['part', 'sunglasses', 'skin', { skin: { id: 'bumps', parts: ['cap', 'sunglasses'] } }, null],
+  ])('an owned %s changes only its own field and clears only its own Random flag', (_name, id, kind, change, flag) => {
+    const plain = profile();
+    expect(wearItem(plain, id)).toBe(kind);
+    expect(plain).toStrictEqual(profile(change));
+
+    const flagged = profile(random), expected = profile({ ...random, ...change });
+    if (flag) delete expected[flag];
+    expect(wearItem(flagged, id)).toBe(kind);
+    expect(flagged).toStrictEqual(expected);
+  });
+
+  it('wears a free colour the inventory does not list', () => {
+    const p = profile({ inventory: ['bumps'] });
+    expect(wearItem(p, 'color:Blau')).toBe('color');
+    expect(p.color).toBe('Blau');
+  });
+
+  it('changes nothing for an unowned item: a colour answers null, a ball, a part and an unknown id throw', () => {
+    const p = profile({ ...random, inventory: ['bumps'] }), before = structuredClone(p);
+    expect(wearItem(p, 'color:Gold')).toBeNull();
+    for (const id of ['ball:white', 'sunglasses', 'nosuchitem']) expect(() => wearItem(p, id)).toThrow('not owned');
+    expect(p).toStrictEqual(before);
+  });
+
+  it('a set wears its owned parts, colour and ball and clears both Random flags', () => {
+    const parts = ['carrotnose', 'charcoaleyes', 'bobblebeanie'], inventory = [...parts, 'color:Schneemann', 'ball:snowball'];
+    const worn = { skin: { id: 'bumps', parts }, color: 'Schneemann', ball: 'ball:snowball' } as const;
+    for (const flags of [{}, random]) {
+      const p = profile({ ...flags, inventory });
+      expect(wearSet(p, 'snowman')).toEqual(worn);
+      expect(p).toStrictEqual(profile({ inventory, ...worn, skin: { id: 'bumps', parts } }));
+    }
+  });
+
+  it('a set without an owned colour or ball keeps both and their Random flags', () => {
+    const inventory = ['santahat'], p = profile({ ...random, inventory });
+    wearSet(p, 'santa');
+    expect(p).toStrictEqual(profile({ ...random, inventory, skin: { id: 'bumps', parts: ['santahat'] } }));
+  });
 });

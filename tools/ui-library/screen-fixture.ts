@@ -143,7 +143,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     applyModeDefaults: () => emit('mode.pick', session.mode),
   });
   // Production always supplies the canonical sets list and purchase/equipment ports.
-  const [{ COSMETIC_SETS }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }] = await Promise.all([
+  const [{ COSMETIC_SETS }, { buy, buyStatus, buySet, setBuyStatus }, { wearItem, wearSet }, { colorOfItem }] = await Promise.all([
     import('../../src/data/cosmetic-sets'), import('../../src/profile/shop'), import('../../src/profile/inventory'), import('../../src/data/items'),
   ]);
   // The real shop rule on the fixture profile, like the set purchase below.
@@ -152,10 +152,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     if (!p || !stats || buyStatus(p, stats, id, seasons).kind !== 'buyable') return false;
     buy(p, stats, id, seasons); emit('profile.buy', id);
     // The buy port wears what it bought on its buyer, as the app's `buyItem` does (#2576); a colour stays as it was in the catalog.
-    if (!colorOfItem(id)) {
-      if (id.startsWith('ball:')) { p.ball = equipBall(p, id); delete p.ballRandom; } else p.skin = equip(p, id);
-      emit('profile.equip', id);
-    }
+    if (!colorOfItem(id)) { wearItem(p, id); emit('profile.equip', id); }
     return true;
   };
   ctx.sets = { list: COSMETIC_SETS, buySet(id) {
@@ -166,10 +163,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }, equipSet(id) {
     const p = session.profile;
     if (!p) return;
-    const loadout = equipSet(p, id); p.skin = loadout.skin;
-    if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
-    if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
-    emit('profile.equipSet', id);
+    wearSet(p, id); emit('profile.equipSet', id);
   } };
   const profileActions = ctx.profileActions as Mutable<typeof ctx.profileActions>;
   Object.assign(profileActions, {
