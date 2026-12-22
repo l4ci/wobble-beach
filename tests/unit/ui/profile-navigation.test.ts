@@ -137,6 +137,20 @@ describe('profile navigation lifecycle', () => {
 });
 
 describe('profile deletion box', () => {
+  it('forgets the unsaved edit when the last profile goes: a later leave says nothing (#2785)', () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup(), onboarding = vi.fn(), session = s.ctx.session as { profile: unknown; profiles: unknown[] };
+      s.ctx.profileActions.deleteActive = () => { session.profile = null; session.profiles = []; return s.profile as never; };
+      Object.assign(s.ctx.screens, { onboarding: { render: onboarding } });
+      s.screen.show('step1');
+      s.get('pf-name').fire('input', { target: { value: 'Edited' } });
+      s.get('pf-del').click(); vi.advanceTimersByTime(5000); s.get('pf-del-go').click();
+      expect(onboarding).toHaveBeenCalledOnce();
+      s.screen.leave();
+      expect(toast).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
   it('names the active profile, collapses on re-entry and names the new profile on reopen', () => {
     const s = setup(); s.screen.show('step1');
     s.get('pf-del').fire('click');
