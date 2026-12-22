@@ -36,5 +36,16 @@ test('shape, not colour alone, tells owned, for sale and not for sale apart', as
     if (state === 'buyable') await expect(line).not.toHaveCSS('box-shadow', 'none');
     else await expect(line).toHaveCSS('box-shadow', 'none');
   }
-  await expect(column('season').locator('.inv-lock svg')).toHaveAccessibleName('gesperrt, Weihnachten');
+  await expect(column('season').locator('.inv-lock svg')).toHaveAccessibleName('gesperrt, Winter');
+});
+
+test('a locked colour circle stays clear of its price, in an unchanged tap target', async ({ page }) => {
+  await openCase(page, 'wardrobe-lock-states', { frame: true, query: 'verify=off' });
+  const sizes = await page.locator('.item-bar-strip .vsw').evaluateAll(all => all.map(swatch => {
+    const button = swatch.querySelector<HTMLElement>('.inv-sw')!, circle = getComputedStyle(button, '::after'), box = button.getBoundingClientRect();
+    const price = swatch.querySelector('small'), scale = box.height / button.offsetHeight;   // the card scales with the viewport
+    return { target: `${box.width}x${box.height}`, gap: price ? price.getBoundingClientRect().top - (box.bottom - parseFloat(circle.bottom) * scale) : 0 };
+  }));
+  expect(new Set(sizes.map(size => size.target)).size).toBe(1);
+  for (const { gap } of sizes) expect(gap).toBeGreaterThanOrEqual(0);
 });

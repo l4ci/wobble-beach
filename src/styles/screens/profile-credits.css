@@ -140,6 +140,8 @@
   .inv-sw{position:relative;flex:none;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;background:transparent!important;border-radius:0;border:0;cursor:pointer}
   .inv-sw::before{content:"";position:absolute;inset:0;box-sizing:border-box;padding:inherit;background:var(--inv-swatch);background-clip:content-box;border-radius:50%;pointer-events:none}
   .inv-sw::after{content:"";position:absolute;inset:0;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
+  /* Not owned (#2804): full colour with a dashed ring; the circle is drawn 8px smaller in the same tap target, so it stays clear of the price below. */
+  .inv-sw.dim::before,.inv-sw.dim::after{inset:0 4px 8px}
   .inv-sw.dim::after{border-style:dashed}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
   .item-bar .inv-sw:focus-visible{outline:none}
