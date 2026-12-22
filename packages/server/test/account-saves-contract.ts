@@ -3,6 +3,8 @@ import { contractSuite } from './contract-guard';
 import { newProfileStats, normalizeCollection, type AccountCollection } from '@wobble/shared';
 import type { DocStore } from '../src/store';
 import type { AuthStore } from '../src/auth-store';
+import { loadAuthPolicy } from '../src/auth-config';
+import { testApp } from './test-app';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 export const collection=(n:number):AccountCollection=>[{key:'streak:1',body:{cur:n,best:n},updatedAt:0}];
 export async function accountHarness(store:DocStore,auth:AuthStore) {
@@ -18,6 +20,13 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
  };
  return {store,auth,proof,device,other,advance:(n:number)=>{now+=n;}};
 }
+/** The harness behind the HTTP routes: its account signed in on its device. The caller closes `app`. */
+export async function harnessHttp(f:Awaited<ReturnType<typeof accountHarness>>) {
+ const app=await testApp({store:f.store,hashSecret:s=>s,now:f.proof.now,matches:{enabled:true,sweepMs:0},auth:{store:f.auth,policy:loadAuthPolicy({})}});
+ return {app,headers:{authorization:'Bearer device-one',origin:'https://wobble-beach.gg',cookie:'wobble_session=session-one','x-csrf-token':'csrf','content-type':'application/json'}};
+}
+/** Text JSON allows and `jsonb` refuses (#2781). */
+export const UNSTORABLE:readonly [string,string][]=[['a NUL','a\u0000b'],['a high surrogate alone','a\ud83d'],['a low surrogate alone','\ude00b']];
 export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
  contractSuite(`223 ${name} atomic account save contract`,()=>{
   it('1865 refuses local selection from a linked device and leaves the saved collection intact',async()=>{
@@ -34,6 +43,31 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    expect(await store.accounts.read(proof,device)).toEqual({account:{collection:collection(2),revision:1},device:{collection:[],revision:1,linked:true}});
    expect(store.accounts).not.toHaveProperty('snapshots');expect(store.accounts).not.toHaveProperty('restore');
    await expect(store.upsert(device,collection(3))).rejects.toMatchObject({code:'account-linked'});await expect(store.since(device,0,500)).rejects.toMatchObject({code:'account-linked'});
+  });
+  it.each(UNSTORABLE)('2781 refuses a save with %s and keeps answering the profile check',async(_label,text)=>{
+   const f=await make();const {app,headers}=await harnessHttp(f);
+   const save=(id:string,name:string):AccountCollection=>[{key:`profile:${id}`,body:{id,name,ballEquipmentVersion:2},updatedAt:0}];
+   const profileCheck=async()=>(await app.inject({url:'/account/economy/p',headers})).statusCode;
+   try {
+    const select=(local:AccountCollection)=>app.inject({method:'POST',url:'/v4/account/saves/select',headers,payload:JSON.stringify({local,accountRevision:0,deviceRevision:0,choice:'local'})});
+    const refusedSelect=await select(save('p',text));
+    expect([refusedSelect.statusCode,await profileCheck()]).toEqual([400,404]);
+    expect((await select(save('p','Ada'))).statusCode).toBe(200);
+    for(const collection of [save('p',text),[...save('p','Ada'),...save(text,'Bob')]]){
+     const put=await app.inject({method:'PUT',url:'/v4/account/saves',headers,payload:JSON.stringify({collection,revision:1})});
+     expect([put.statusCode,put.json(),await profileCheck()]).toEqual([400,{error:'collection'},200]);
+    }
+    expect((await f.store.accounts.read(f.proof,f.device)).account?.revision).toBe(1);
+   } finally {await app.close();}
+  });
+  it('2781 cuts an over-long name in a save before the emoji, so the profile check answers',async()=>{
+   const f=await make();const {app,headers}=await harnessHttp(f);
+   try {
+    const local=[{key:'profile:p',body:{id:'p',name:'a'.repeat(17)+'😀',ballEquipmentVersion:2},updatedAt:0}];
+    const saved=await app.inject({method:'POST',url:'/v4/account/saves/select',headers,payload:{local,accountRevision:0,deviceRevision:0,choice:'local'}});
+    expect(saved.json().collection[0].body.name).toBe('a'.repeat(17));
+    expect((await app.inject({url:'/account/economy/p',headers})).statusCode).toBe(200);
+   } finally {await app.close();}
   });
   it('limits stats growth by the server write time and caps the first write',async()=>{
    const {store,proof,device,advance}=await make();

@@ -29,7 +29,7 @@ import { mountAccountTab, type AccountPorts } from './account';
 import { inviteOffered, mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
 import { applyI18n } from '../i18n-dom';
-import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
+import { clipPlayerName, PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { t } from '../../i18n';
 
 /** `BoardUi.choose` rejected because the chosen profile's country is locked (#1699). */
@@ -364,7 +364,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
   }
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, PLAYER_NAME_MAX)); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
+  $('pf-name').addEventListener('input', e => { const v = clipPlayerName((e.target as HTMLInputElement).value); if (v) { ctx.profileActions.setName(v); renderHead(); const on = $('pf-switch').querySelector<HTMLButtonElement>('.chip.on'); if (on) renderChipLabel(on, personOption(s.profile!.id, s.profile!.name)); pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => { const v = (e.target as HTMLSelectElement).value; showFlagPreview($('pf-flag'), v); ctx.profileActions.setCountry(v); });
   // The rank is re-rendered with the header, so the click is taken on the stable header element.
