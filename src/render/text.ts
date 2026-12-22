@@ -18,7 +18,11 @@ export const LABEL_LINE_H = 17;
 export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
 /** Whether the display font can paint now. Pictures that are painted once with lettering ask, so they can be painted again when it arrives. */
 export function labelFontReady(): boolean {
-  return typeof document === 'undefined' || !document.fonts || document.fonts.check('16px "Luckiest Guy"');
+  if (typeof document === 'undefined' || !document.fonts) return true;
+  // WebKit answers `check` with true while a `font-display: swap` font still loads, so a loaded face must exist too.
+  for (const face of document.fonts)
+    if (face.status === 'loaded' && face.family.replace(/["']/g, '') === 'Luckiest Guy') return document.fonts.check('16px "Luckiest Guy"');
+  return false;
 }
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
 /**

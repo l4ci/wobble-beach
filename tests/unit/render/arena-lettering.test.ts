@@ -13,6 +13,8 @@ const BOARDS = 8;
 let boards: string[] = [];
 let canvases = 0;
 let fontLoaded = true;
+/** WebKit with `font-display: swap`: `check` is true and the face reads `error` while the font is still on its way. */
+let webkit = false;
 
 function canvas(width = 1000, height = 600) {
   const state: Record<string, unknown> = { globalAlpha: 1 };
@@ -32,11 +34,17 @@ function court(id: Arena) {
 }
 
 beforeEach(() => {
-  boards = []; canvases = 0; fontLoaded = true;
+  boards = []; canvases = 0; fontLoaded = true; webkit = false;
   vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} });
   vi.stubGlobal('document', {
     createElement: () => { canvases++; return canvas().canvas; },
-    fonts: { check: () => fontLoaded, addEventListener: () => {} },
+    fonts: {
+      check: () => fontLoaded || webkit, addEventListener: () => {},
+      *[Symbol.iterator]() {
+        yield { family: 'Luckiest Guy Fallback', status: 'loaded' };
+        yield { family: '"Luckiest Guy"', status: fontLoaded ? 'loaded' : webkit ? 'error' : 'loading' };
+      },
+    },
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -53,7 +61,8 @@ describe('lettering on the stadium boards', () => {
     expect(boards).toHaveLength(BOARDS);
   });
 
-  it('is painted again exactly once when the font arrives after the first paint', () => {
+  it.each([['Chromium', false], ['WebKit', true]])('is painted again exactly once when the font arrives after the first paint (%s)', (_engine, quirk) => {
+    webkit = quirk;
     fontLoaded = false;
     const draw = court('stadium');
     draw(3);
