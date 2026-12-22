@@ -442,3 +442,27 @@ describe('exact previous positions for correction drawing (#1893)', () => {
     expect(runner.previousPositions).toEqual(retained);
   });
 });
+
+describe('confirmBuffered: the ticks both sides can have run (#2775)', () => {
+  /** Three free ticks (delay 3), then the runner waits with its own frames 0–3 sent; the other side's 0–20 arrive in one burst. */
+  const burst = () => {
+    const channel = handChannel(), p = peer(0, channel);
+    for (let i = 0; i < 6; i++) p.runner.tick();
+    expect(p.runner.ticks).toBe(3);
+    for (let tick = 0; tick <= 20; tick++) channel.deliver({ t: 'input', tick, frame: LOG.frames[tick]![1] });
+    return p;
+  };
+  it('runs every complete pair past the presented tick, and only those', () => {
+    const p = burst();
+    p.runner.confirmBuffered();
+    expect([p.runner.ticks, p.runner.confirmedTicks, p.runner.stepped]).toEqual([7, 7, 7]);
+    expect(p.samples).toEqual([0, 1, 2, 3]);
+    expect(checksumMatch(p.match)).toBe(nodeSum(3, 7));
+  });
+  it('stops where the caller says, the agreed AFK cutoff', () => {
+    const p = burst();
+    p.runner.confirmBuffered(() => p.runner.confirmedTicks >= 5);
+    expect(p.runner.confirmedTicks).toBe(5);
+    expect(checksumMatch(p.match)).toBe(nodeSum(3, 5));
+  });
+});
