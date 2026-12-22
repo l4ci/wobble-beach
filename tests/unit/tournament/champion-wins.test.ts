@@ -32,7 +32,7 @@ function finish(n: number, format: TournamentFormat, aWins: (a: number, b: numbe
   startRun(t, seededRng(n));
   for (let i = 0; nextMatch(t); i++) {
     const m = t.cur!.m;
-    recordResult(t, { winIdx: aWins(m.a as number, m.b as number) ? 0 : 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+    recordResult(t, { winIdx: aWins(m.a as number, m.b as number) ? 0 : 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     if (i > 400) throw new Error('bracket does not end');
   }
   return t;

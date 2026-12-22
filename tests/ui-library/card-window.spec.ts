@@ -8,6 +8,9 @@ const SIZES = [[1280, 800], [1920, 1080], [2560, 1440]] as const;
 async function open(page: Page, id: string, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await openCase(page, id, { frame: true, query: 'locale=en' });
+  // Cards and mode tiles move in when they open (the tiles start 60 px low, `cardIn` in mode-select.css): measure them where they end (#2799).
+  await expect.poll(() => page.evaluate(() => document.getAnimations()
+    .filter(a => a.playState !== 'finished' && a.effect?.getComputedTiming().endTime !== Infinity).length), { message: 'the entry animations have ended' }).toBe(0);
 }
 
 // A long list, a long form, the match setup with the most rows, a short card and a popup board.

@@ -18,7 +18,7 @@ const ST: MatchStats = { longest: 0, rally: 0, smashes: [1, 2], faults: [0, 1], 
 /** Plays next match; the lower-index player (side a) wins when aWins. */
 function play(t: Tournament, winIdx: 0 | 1 = 0): Match {
   const m = beginMatch(t)!.m;
-  recordResult(t, { winIdx, score: winIdx === 0 ? [15, 7] : [7, 15], sets: [1, 0], setsMode: 1, stats: ST });
+  recordResult(t, { winIdx, score: winIdx === 0 ? [15, 7] : [7, 15], points: winIdx === 0 ? [15, 7] : [7, 15], sets: [1, 0], setsMode: 1, stats: ST });
   return m;
 }
 function playAll(t: Tournament, winIdx: 0 | 1 = 0) { let g = 0; while (nextMatch(t) && g++ < 100) play(t, winIdx); }

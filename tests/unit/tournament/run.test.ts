@@ -15,7 +15,7 @@ function lobby(n: number, format: TourFormat = 'single'): Tournament {
   for (let i = 0; i < n; i++) t.players.push({ name: 'P' + i, color: COLOR_NAMES[i % COLOR_NAMES.length], device: DEVS[i % DEVS.length], profileId: null, stats: newPlayerStats() });
   return t;
 }
-const result = (winIdx: 0 | 1) => ({ winIdx, score: (winIdx === 0 ? [15, 7] : [7, 15]) as [number, number], sets: [1, 0] as [number, number], setsMode: 1, stats: ST });
+const result = (winIdx: 0 | 1) => ({ winIdx, score: (winIdx === 0 ? [15, 7] : [7, 15]) as [number, number], points: (winIdx === 0 ? [15, 7] : [7, 15]) as [number, number], sets: [1, 0] as [number, number], setsMode: 1, stats: ST });
 
 describe('tournament run', () => {
   it('recordResult accumulates stats and score text', () => {
@@ -34,7 +34,7 @@ describe('tournament run', () => {
     const t = lobby(2);
     startRun(t, seededRng(1));
     const m = nextMatch(t)!.m;
-    recordResult(t, { winIdx: 1, score: [3, 15], sets: [0, 2], setsMode: 3, stats: ST });
+    recordResult(t, { winIdx: 1, score: [3, 15], points: [3, 15], sets: [0, 2], setsMode: 3, stats: ST });
     expect(m.score).toBe('0:2 (3:15)');
     expect(t.lastResult).toEqual({ m, winner: m.b, loser: m.a });
   });

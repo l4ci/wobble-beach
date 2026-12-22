@@ -271,7 +271,7 @@ export function tournamentContract(name: string, make: (startMarkSince?: number)
       // A started ticket of the profile that was never played to the end (open, or expired unsent) is left out the same way.
       const c = await open(f, 'br-o');
       await localMatch(f, 'o0', 'tournament', [null, 'p1'], undefined, { bracketId: c, issuedAt: 90 });
-      expect(await f.store.matches.markStarted(f.proof, f.device, 'o0', 95)).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.markStarted(f.proof, f.device, 'o0', 95, V)).toMatchObject({ kind: 'ok' });
       expect(await register(f, c, await path(f, c, 'g', [true, true]))).toEqual({ kind: 'refused' });
       expect(podium(await l.entries(f.proof.accountId))).toEqual([]);
       // A ticket of another profile in the bracket (a match the champion did not play) does not count against it.
@@ -327,8 +327,8 @@ export function tournamentContract(name: string, make: (startMarkSince?: number)
       await withDocs(f, { ids: ['p1', 'p2'] });
       const b = await open(f, 'br-s');
       await localMatch(f, 's0', 'tournament', ['p1', 'p2'], undefined, { bracketId: b, issuedAt: 90 });
-      expect(await m.markStarted(f.proof, f.device, 's0', AT - 10)).toEqual({ kind: 'ok', seed: 5 });
-      expect(await m.markStarted(f.proof, f.device, 's0', AT - 5)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 10, V)).toEqual({ kind: 'ok', seed: 5 });
+      expect(await m.markStarted(f.proof, f.device, 's0', AT - 5, V)).toEqual({ kind: 'ok', seed: 5 });
       expect(await m.release(f.proof, f.device, 's0', AT)).toEqual({ kind: 'started' });
       expect(await m.read(f.proof, f.device, 's0')).toMatchObject({ status: 'open', startedAt: AT - 10 });
       expect(await register(f, b, await path(f, b, 's', [true, true]))).toEqual({ kind: 'refused' });
@@ -339,7 +339,7 @@ export function tournamentContract(name: string, make: (startMarkSince?: number)
       await localMatch(f, 'r0', 'tournament', ['p1', null], undefined, { issuedAt: 95 });
       expect(await m.release(f.proof, f.device, 'r0', AT)).toEqual({ kind: 'released' });
       expect(await m.release(f.proof, f.device, 'r0', AT + 1)).toEqual({ kind: 'released' });
-      expect(await m.markStarted(f.proof, f.device, 'r0', AT + 2)).toEqual({ kind: 'closed' });
+      expect(await m.markStarted(f.proof, f.device, 'r0', AT + 2, V)).toEqual({ kind: 'closed' });
       expect(await m.read(f.proof, f.device, 'r0')).toMatchObject({ status: 'void', reason: 'released', closedAt: AT, startedAt: null });
     });
 

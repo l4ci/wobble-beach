@@ -211,7 +211,7 @@ export interface MatchStore {
    */
   voidOpen(id: string, now: number): Promise<boolean>;
   /** The start mark of a local ticket the account issued (`startMarkStep`), under the ticket's row lock. */
-  markStarted(proof: AccountProof, device: string, id: string, now: number): Promise<StartResult>;
+  markStarted(proof: AccountProof, device: string, id: string, now: number, serverVersion: string): Promise<StartResult>;
   /** Releases a local ticket the account issued and never marked started (`ticketReleaseStep`), under the ticket's row lock. */
   release(proof: AccountProof, device: string, id: string, now: number): Promise<ReleaseResult>;
   /** Whether `profileId` is a live profile of the account's synced collection, read under its session and device check. */
@@ -244,14 +244,17 @@ export type ReleaseResult = { kind: 'released' | 'not-found' | 'online' | 'start
  * it issued starts, and gets the match seed only here (`ticketOf` leaves it out of the issue answer), so no log can exist before
  * the mark. Only the issuing account marks (seat 1 of a local ticket is the same account); an online ticket has its join and
  * checkpoints instead. The first mark is kept; a repeat is `ok` with the same seed and writes nothing. A closed ticket (settled,
- * rejected, void) is `closed` and gives no seed.
+ * rejected, void) is `closed` and gives no seed. So is an open one of another canonical version, marked before or not: like every other
+ * request (`versionStep`) the mark closes it void first, because its log could no longer count (#2787).
  * The mark binds the result (maintainer decision of 2026-12-21): a local log counts only from it (`matchStartOf`, `allowedTicks`),
  * so a log of an unmarked ticket, or one marked less than its play time before it arrived, is `too-fast`. Shared by both stores.
  */
-export function startMarkStep(t: StoredTicket | null, accountId: string, now: number): { result: StartResult; patch: TicketPatch | null } {
+export function startMarkStep(t: StoredTicket | null, accountId: string, now: number, serverVersion: string): { result: StartResult; patch: TicketPatch | null } {
   if (!t || t.accountId !== accountId) return { result: { kind: 'not-found' }, patch: null };
   if (t.mode === 'online') return { result: { kind: 'online' }, patch: null };
   if (t.status !== 'open') return { result: { kind: 'closed' }, patch: null };
+  const version = versionStep(t, now, serverVersion);
+  if (version) return { result: { kind: 'closed' }, patch: version };
   return { result: { kind: 'ok', seed: t.seed }, patch: t.startedAt === null ? { seat: 0, startedAt: now } : null };
 }
 
@@ -405,7 +408,7 @@ export function evolve(t: StoredTicket, p0: TicketPatch, now: number, lim: Endin
 }
 
 /**
- * What every request applies first to the locked ticket (submit, checkpoint, status; join has its own version rule): an open
+ * What every request applies first to the locked ticket (submit, checkpoint, status, start mark; join has its own version rule): an open
  * ticket of another canonical version becomes void (R0). Nothing else: the request's own presence and marker count from its
  * arrival (design 9.8, rule 20), so the decision table runs once, after them (`evolve`). Null when nothing changes.
  */
@@ -646,7 +649,7 @@ export const underLock = <T extends { now: number; clock?: () => number }>(input
 /**
  * Whether a ticket counts in the score of its two accounts (#2329): a settled online ticket, whose result names the winning seat
  * (an early ending too, as the server settled it), with both seats still set. Ranked, quick, room and challenge matches are all
- * online; bot, local and tournament tickets never count, nor open, rejected, void or parked ones. The SQL twin is `SCORES` (pg-friends.ts).
+ * online; bot, local and tournament tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
  */
 export const countsInScore = (t: StoredTicket): t is StoredTicket & { accountId: string; opponentAccountId: string; result: VerifiedResult } =>
   t.mode === 'online' && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
@@ -788,9 +791,9 @@ export function memoryMatchStore(
       write(t, { seat: 0, status: 'void', reason: 'interrupted', closedAt: now, dueAt: null }, now, DEFAULT_ENDINGS);
       return true;
     },
-    async markStarted(proof, device, id, now) {
+    async markStarted(proof, device, id, now, serverVersion) {
       return guard(proof, device, () => {
-        const t = tickets.get(id), step = startMarkStep(t ?? null, proof.accountId, now);
+        const t = tickets.get(id), step = startMarkStep(t ?? null, proof.accountId, now, serverVersion);
         if (t && step.patch) write(t, step.patch, now, DEFAULT_ENDINGS);
         return step.result;
       });
@@ -855,9 +858,12 @@ export function memoryMatchStore(
           && ![t.accountId, t.opponentAccountId].some(id => id !== null && fenced(id)))
         .sort(sweepOrder).slice(0, max);
       for (const t of due) {
-        const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        try { if (patch) write(t, patch, at, endings); } catch (e) { failures.skipped(t.id, e); continue; }
-        if (patch?.status) { failures.settled(t.id); n++; }
+        const at = clock?.() ?? now;
+        try {
+          const patch = refreshStep(t, at, serverVersion, endings);
+          if (patch) write(t, patch, at, endings);
+          if (patch?.status) { failures.settled(t.id); n++; }
+        } catch (e) { failures.skipped(t.id, e); }
       }
       return n;
     },

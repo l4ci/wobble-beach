@@ -58,6 +58,26 @@ describe('settleVerified: a server-verified result settled with the client rules
     expect(st).toMatchObject({ xp: 114, gold: 70 });
   });
 
+  it.each(['bot', '2p', 'tournament', 'online'] as const)('%s: a finished match of several sets counts the points of all sets (#2789)', mode => {
+    const result = facts({ score: [15, 13], sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]] });
+    for (const side of [0, 1] as const) {
+      const st = newProfileStats();
+      settleVerified(st, result, { ...online, mode, level: 1 }, side, ctx);
+      expect([st.points, st.pointsAgainst]).toEqual(side === 0 ? [39, 40] : [40, 39]);
+    }
+  });
+
+  it.each(['afk', 'departure', 'giveup'] as const)('%s counts each set once, in an open set and at a set break (#2789)', ending => {
+    const rules: ReplayRules = ending === 'giveup' ? { ...online, mode: 'bot', level: 1 } : online;
+    const points = (score: [number, number]) => {
+      const st = newProfileStats();
+      settleVerified(st, facts({ ending, giver: 0, winner: 1, score, sets: [1, 0], setScores: [[15, 8]] }), rules, 0, ctx);
+      return [st.points, st.pointsAgainst];
+    };
+    expect(points([4, 2])).toEqual([19, 10]);
+    expect(points([15, 8])).toEqual([15, 8]);
+  });
+
   it('the leaver of a departure earns the points played, not a game, and its reward streak breaks', () => {
     const st = { ...newProfileStats(), rewardStreak: 4 };
     const s = settleVerified(st, facts({ ending: 'departure', score: [1, 3] }), online, 1, ctx);

@@ -172,7 +172,7 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   for (let i = 0; i < spec.played; i++) {
     if (!nextMatch(tour)) break;
     const bo3 = i % 2 === 1;
-    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
+    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
   }
   tour.cur = null;
   hideMenu();
@@ -311,14 +311,14 @@ let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | 
  * level gold and milestone items paid already, so a state that shows them adds them itself.
  */
 async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
-  const [{ awardFor, milestoneItemsUpTo }, { settleGame }, { newProfileStats }] = await Promise.all([
+  const [{ awardFor, milestoneItemsUpTo }, { matchPoints, settleGame }, { newProfileStats }] = await Promise.all([
     import('../../../src/profile/economy'), import('../../../src/profile/settle'), import('../../../src/profile/model'),
   ]);
   const winner: 0 | 1 = won ? 0 : 1, sets: [number, number] = won ? [2, 1] : [1, 2], setScores = [[15, 9], [11, 15], [15, 12]] as const, smashes: [number, number] = [3, 1];
   const base = awardFor({ winner, side: 0, sets, setScores, smashes, target: 15, pointsToWin: 15, mode: 'bot', botLevel: 1 });
   const st: ProfileStats = { ...newProfileStats(), xp: xpBefore, rewardStreak: won ? streak - 1 : 0, rewardLevel: Number.MAX_SAFE_INTEGER, firstWinGold: true };
   const result = {
-    winner, score: [15, 12] as [number, number], sets, stats: { longest: 4, rally: 4, smashes, faults: [0, 1] as [number, number], touches: [40, 38] as [number, number] },
+    winner, score: [15, 12] as [number, number], points: matchPoints({ score: [15, 12], setScores }), sets, stats: { longest: 4, rally: 4, smashes, faults: [0, 1] as [number, number], touches: [40, 38] as [number, number] },
     maxDeficit: [4, 4] as [number, number], playSeconds: 300, level: 1, mode: 'bot' as const, turbo: false, setsMode: 3,
   };
   const { view } = settleGame(st, { kind: 'game', name, side: 0, result, base, full: true }, { hour: 12, inventory: milestoneItemsUpTo(Number.MAX_SAFE_INTEGER) });
