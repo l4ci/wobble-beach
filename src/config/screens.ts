@@ -20,6 +20,8 @@ export interface ScreenMeta {
   readonly brand?: true;
   /** Selects the home camera in menus; the wardrobe keeps its own target. */
   readonly zoom?: true;
+  /** Only the beach shows behind the panel: no wobble, ball, net or court bounds (#2800). */
+  readonly emptyBeach?: true;
   /** Settings gear visible, and an origin that Settings returns to. */
   readonly toolbar?: true;
   /** Menu ball: `home` lies at the main-menu spot, `wardrobe` rests beside the wardrobe and shows the preview. */
@@ -34,9 +36,9 @@ export interface ScreenMeta {
 
 const SCREEN_META = {
   'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home' },
-  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', zoom: true, toolbar: true },
-  'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', toolbar: true, deviceBound: true },
-  'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', toolbar: true, deviceBound: true },
+  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', zoom: true, emptyBeach: true, toolbar: true },
+  'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
+  'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },
   'm-online-status': { group: 'menu', primary: { back: true }, path: '/play/online/status', backButton: 'os-back', toolbar: true },
   'm-settings': { group: 'menu', primary: { back: true }, path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
@@ -46,11 +48,11 @@ const SCREEN_META = {
   'm-player': { route: 'player', group: 'menu', primary: { back: true }, backButton: 'pl-back', rerender: true },
   // The friends list (#2326), opened by the home Friends tile; signed-in players only.
   'm-friends': { group: 'menu', primary: { back: true }, path: '/friends', backButton: 'fr-back', rerender: true, session: true },
-  'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', deviceBound: true, rerender: true },
+  'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', zoom: true, emptyBeach: true, deviceBound: true, rerender: true },
   'm-inventory': { group: 'menu', primary: { back: true }, path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
   // Opened from the play screen (#1725), like the leaderboard: no logo behind it.
-  'm-career': { group: 'menu', primary: { resolve: 'career' }, path: '/career', backButton: 'career-back', rerender: true },
+  'm-career': { group: 'menu', primary: { resolve: 'career' }, path: '/career', backButton: 'career-back', zoom: true, emptyBeach: true, rerender: true },
   'm-replays': { group: 'menu', primary: { back: true }, path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
   'm-replay-viewer': { group: 'menu', primary: 'replay-toggle', path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.

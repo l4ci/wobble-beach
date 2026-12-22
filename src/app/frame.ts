@@ -4,6 +4,7 @@ import { createImpactMotion } from '../fx/impact-motion';
 import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0, GROUND } from '../config/constants';
 import { screenMeta, type ScreenId } from '../config/screens';
+import { shownSet } from './match-phase';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
 import { equippedBall, legacyReplayBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
@@ -70,8 +71,6 @@ export interface FrameDeps {
   screenCamera?: ReturnType<typeof createScreenCamera>;
   /** The home camera's target and its canvas size: every menu scene paints the beach at that size, whatever its own camera does. */
   homeView?(): { width: number; height: number; camera: Camera };
-  /** Local onboarding draft, read only while its screen is visible. */
-  onboardingColor?(): ColorName | null;
   /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
   menuColorPreview?(): ColorName | null;
   menuBallPreview?(): BallId | null;
@@ -243,13 +242,17 @@ export function createFrame(d: FrameDeps) {
   /**
    * The beach at the home size with its ground line under the figure of the current camera. The painted stage depends on the width of
    * its view, so one size for all menu scenes also keeps the cached stage through every camera tween. Undefined: the camera shows just that.
+   * The board covers the beach alone, so it shows the home view itself instead of its own camera's ground line.
    */
-  function beachView(): View | undefined {
-    const home = d.homeView?.();
+  let homeSeen: ReturnType<NonNullable<typeof d.homeView>> | undefined;
+  function beachView(board: boolean): View | undefined {
+    // The closed menu behind the tournament board has no layout to read: the board keeps the last home view, unless the window changed.
+    const home = board ? homeSeen : homeSeen = d.homeView?.();
     if (!home) return undefined;
-    const { width, height } = home, { s, ox } = cameraTransform(width, height, home.camera);
+    const { width, height } = home, fitted = cameraTransform(width, height, home.camera), { s, ox } = fitted;
+    if (board && (Math.abs((view.x1 - view.x0) * view.s - width) > 1 || Math.abs((view.y1 - view.y0) * view.s - height) > 1)) return undefined;
     if (s === view.s && ox === view.ox) return undefined;
-    const oy = view.oy + (view.s - s) * GROUND;
+    const oy = board ? fitted.oy : view.oy + (view.s - s) * GROUND;
     return { s, ox, oy, dpr: view.dpr, x0: -ox / s, x1: (width - ox) / s, y0: -oy / s, y1: (height - oy) / s };
   }
   /** Starts decoding the drawings the scene shows (#1460): label marks and bubbles decode on demand; the canvas holds them back until ready. */
@@ -259,14 +262,16 @@ export function createFrame(d: FrameDeps) {
     const doc = S.replayPlayer?.doc;
     const id = doc ? doc.scenery?.arena ?? (doc.rules.custom.on ? arenaOf(doc.rules.custom.arena, doc.seed) : undefined) : S.arena;
     const art = arenaArt();
-    const screen = match.phase === 'menu' && !doc ? d.visibleScreen() : null;
-    const opened = screen === 'm-sub' || screen === 'm-inventory' ? screen : scene.lobby ? 'm-step1' : null;
+    const board = !doc && match.phase === 'tourney' && !!scene.noFigures;
+    const screen = !doc && (match.phase === 'menu' || S.attract) ? d.visibleScreen() : null;
+    const opened = board ? 'tour' : screen === 'm-inventory' || screen && screenMeta(screen).emptyBeach ? screen : scene.lobby ? 'm-step1' : null;
     if (opened !== menuScene) { if (menuScene !== undefined) menuSceneChanged(); menuScene = opened; }
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
       scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
     } else if (opened && art && !homeArenaHeld()) {
-      // Home, Play and the wardrobe show one beach in the menu's own time of day. Art that came late waits for the next of them.
-      scene.backdrop = beachView();
+      // The menus show one beach in the menu's own time of day. Art that came late waits for the next of them.
+      // The match behind the welcome card is played on it, so there the scenery follows the court.
+      if (!S.attract) scene.backdrop = beachView(board);
       scene.arena = { draw: art.drawArena, id: 'beach', owner: fxState, identity: 'home', reduced: d.reducedMotion?.() ?? false };
     } else art?.forgetArena(fxState);
     shownArena = scene.arena?.id; shownBackdrop = scene.backdrop;
@@ -309,7 +314,7 @@ export function createFrame(d: FrameDeps) {
     if (S.viewZoomPreview === null) stillCourt = null;
     else if (shownMatch.phase === 'menu') shownMatch = stillCourtOf(shownMatch);
     const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
-    const preview = menuScreen === 'm-onboard' ? d.onboardingColor?.() : menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
+    const preview = menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
     if (preview) {
       const [color, light] = COLORS[preview];
       // Copy presentation data only: language/chip saves and wardrobe previews must never persist the color.
@@ -333,14 +338,15 @@ export function createFrame(d: FrameDeps) {
     }
     const level = effectiveBotLevel(S);
     const screen = d.visibleScreen();
+    const set = S.viewZoomPreview === null ? shownSet(match.phase, screen) : { figures: true, bounds: true };
     const ballScreen = lobby ? 'm-step1' : screen;
     const ballKind = lobby ? 'home' : screen ? screenMeta(screen).ball : undefined;
-    const menuBall = match.phase === 'menu' && ballScreen && ballKind
+    const menuBall = match.phase === 'menu' && set.figures && ballScreen && ballKind
       ? { ...(d.menuBallPlacement?.(ballScreen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: lobby || menuScreen === 'm-inventory',
+      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: lobby || !set.bounds, noFigures: !set.figures, noBounds: !set.bounds,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },

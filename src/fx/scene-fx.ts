@@ -21,6 +21,8 @@ export interface SceneFxEnv {
   /** Sun centre for the time of day (world); omitted = legacy sun. At night the host turns `fx.sun` off. */
   sunPos?: { x: number; y: number };
   postVisible?: boolean;
+  /** False: the scene has no flag poles to hit. */
+  boundsVisible?: boolean;
   netTop?: number;
   menuBall?: SceneEnv['menuBall'];
   secretSun?: boolean;
@@ -70,9 +72,10 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   }
   // Blobs and outer posts: no click-through to sand/water
   if (hits.blob) return;
-  if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
+  const poles = env.boundsVisible !== false;
+  if (poles && (Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
   // Pennants on the outer posts
-  for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
+  if (poles) for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
   if (fx.gimmicks && clickGimmicks(st, { st, rng, fx, x: wx, y: wy, scale, pad: (touch ? 6 : 3) / scale, touch, visibleBounds: env.visibleBounds,
     near: (x, y, r) => Math.hypot(wx - x, wy - y) < r })) return;
   if (env.backgroundTap) { env.backgroundTap(); return; }

@@ -3,14 +3,14 @@ import { createSceneInteraction, createWardrobeCamera } from '../../../src/app/s
 import { createCameraState, stepCamera, wardrobeTarget } from '../../../src/game/camera';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
-import { NET_X, NET_TOP } from '../../../src/config/constants';
+import { GROUND, NET_X, NET_TOP } from '../../../src/config/constants';
 import type { Daytime } from '../../../src/data/daytime';
 import { postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
 import { hitTestBlob, hitTestMenuBall, hitTestSun, sceneHits } from '../../../src/fx/scene';
 
 vi.mock('../../../src/audio/sfx', async importOriginal => ({
   ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
-  postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
+  flagFlap: vi.fn(), postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
 }));
 vi.mock('../../../src/fx/scene', async importOriginal => {
   const scene = await importOriginal<typeof import('../../../src/fx/scene')>();
@@ -30,6 +30,22 @@ const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string;
 };
 
 describe('sceneClick', () => {
+  it('2800 a hidden wobble does not swallow the tap, and a hidden flag does not flap', () => {
+    const click = (hidden: boolean, x: number, y: number) => {
+      const fxState = createFxState();
+      createSceneInteraction({
+        view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false, particles: true } as never, fxState, rng: seededRng(1),
+        session: { profile: null, ballR: 20, daytime: 'noon', purist: false }, match: { phase: 'menu', ball: { x: 800, y: 100 } },
+        blobs: [{ x: 300, y: GROUND }], clouds: [], menuOpen: () => true, secret() {}, postVisible: () => false,
+        figuresVisible: () => !hidden, boundsVisible: () => !hidden,
+      }).sceneClick(x, y, { ground: true, menu: true });
+      return { sand: fxState.particles.length + fxState.puffs.length, flap: fxState.flagFlapT[0] };
+    };
+    expect(click(false, 300, GROUND - 10).sand).toBe(0);
+    expect(click(false, 12, GROUND - 220).flap).toBe(50);
+    expect(click(true, 12, GROUND - 220).flap).toBe(0);
+    expect(click(true, 300, GROUND + 5).sand).toBeGreaterThan(0);
+  });
   it('does not play the hidden home pole sound or count its secret (#1557 AC-1)', () => {
     vi.mocked(postKnock).mockClear();
     const { s, secret } = mk({ phase: 'menu', menuOpen: true, postVisible: false });

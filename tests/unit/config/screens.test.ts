@@ -57,7 +57,7 @@ describe('screen registry', () => {
     expect(selectors).not.toContain('#m-notfound-back');
   });
   it('derives the screen lookup tables', () => {
-    expect(screensWhere('zoom')).toEqual(['m-step1', 'm-sub', 'm-settings', 'm-inventory', 'm-replays', 'm-me', 'm-profile', 'm-quests-screen', 'm-stats', 'm-news']);
+    expect(screensWhere('zoom')).toEqual(['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-settings', 'm-onboard', 'm-inventory', 'm-career', 'm-replays', 'm-me', 'm-profile', 'm-quests-screen', 'm-stats', 'm-news']);
     expect(screensWhere('brand').sort()).toEqual(['m-credits', 'm-me', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
     const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-player': 'pl-back', 'm-friends': 'fr-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-me': 'me-back', 'm-stats': 'st-back',
       'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-career': 'career-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-tour': 't-back', 'm-pause': 'p-close', 'm-zoom': 'zoom-cancel' };

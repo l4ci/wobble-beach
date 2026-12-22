@@ -25,6 +25,9 @@ export interface SceneInteractionDeps {
   menuOpen(): boolean;
   /** Matches the renderer's net visibility for the currently shown scene. */
   postVisible?(): boolean;
+  /** Whether the shown scene has its wobbles, and its flag poles; absent: yes. */
+  figuresVisible?(): boolean;
+  boundsVisible?(): boolean;
   /** Top edge of the drawn net (#1691). */
   netTop?(): number;
   /** Main menu (#577): placement of the resting menu ball (with its own transform), or undefined when the free menu is not showing it. */
@@ -61,10 +64,10 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       radius: BALL_R0, scale: transform.s / d.view.s,
     } : undefined;
     // Home draws only blob 0, centred; other menus and matches keep their existing targets.
-    const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
+    const blobs = d.figuresVisible?.() === false ? [] : placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
     // legacy: the old secret test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check:
     // at night the effects skip the sun, but the secret still counts the legacy sun spot
-    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, secretSun: !sun && d.fx.sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, secretSun: !sun && d.fx.sun, postVisible: d.postVisible?.(), boundsVisible: d.boundsVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
       visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
         ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
       phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds };

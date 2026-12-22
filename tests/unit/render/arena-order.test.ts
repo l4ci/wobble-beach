@@ -32,6 +32,13 @@ const env = (gimmicks: Gimmick[], over: object = {}) => ({
 beforeEach(() => { log.length = 0; bottles.length = 0; });
 
 describe('draw order of an arena', () => {
+  it('2800 leaves the flag poles and side strips out for a menu scene, and paints them on a court', () => {
+    const { ctx } = recordingCanvas({ width: 1000, height: 600 }), owner = createFxState();
+    drawArena(ctx, { id: 'beach', owner, identity: 1, reduced: false }, env([], { noBounds: true }));
+    expect(log).not.toContain('court');
+    drawArena(ctx, { id: 'beach', owner, identity: 1, reduced: false }, env([]));
+    expect(log).toContain('court');
+  });
   it('paints the cruise ship and the other sea and sky gimmicks after the sky and water and before the beach and foreground', () => {
     const { ctx } = recordingCanvas({ width: 1000, height: 600 });
     drawArena(ctx, { id: 'beach', owner: createFxState(), identity: 1, reduced: false }, env([gimmick('cruise'), gimmick('gulls'), gimmick('crab')]));

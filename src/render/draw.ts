@@ -40,8 +40,12 @@ export interface Scene extends HudScene {
   menuBall?: MenuBall;
   /** Lobby home (#1126): the wobble stands alone in the middle of the beach. */
   lobby?: boolean;
-  /** Home, Play and the wardrobe: a beach without the net pole. */
+  /** The menus and the wardrobe: a beach without the net pole. */
   noNet?: boolean;
+  /** Behind a panel: neither wobble nor ball. */
+  noFigures?: boolean;
+  /** Behind a panel and in the wardrobe: no flag poles and no darker strips beside the court. */
+  noBounds?: boolean;
   /** The view the arena is painted in when it is not `view`: the wardrobe camera is closer than its scenery. */
   backdrop?: View;
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
@@ -69,7 +73,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   setViewTransform(ctx, view);
   ctx.save();
-  const background = { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, actors: decor.actors, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
+  const background = { view, fx, noBounds: scene.noBounds, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, actors: decor.actors, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
   const { backdrop } = scene;
   const inBackdrop = <T,>(paint: () => T): T => {
     if (!backdrop) return paint();
@@ -89,7 +93,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const menuScene = match.phase === 'menu';
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
     colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i], swing: scene.swing?.[i] });
-  drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
+  if (!scene.noFigures) drawBlob(ctx, blobs[0], 0, blobEnv(0));
+  if (!menuScene && !scene.noFigures) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Touch indicator below each figure (follows the blob)
   if (isMatchRunning(match.phase)) {
     for (let s2 = 0; s2 < 2; s2++) {
@@ -113,7 +118,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     }
     ctx.globalAlpha = 1;
   }
-  if (!menuScene) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle, GROUND, scene.ballDeformation);
+  if (!menuScene && !scene.noFigures) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle, GROUND, scene.ballDeformation);
   else if (scene.menuBall) {
     const prop = scene.menuBall;
     ctx.save();
