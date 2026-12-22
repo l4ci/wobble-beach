@@ -1,4 +1,4 @@
-import { INK } from '../config/constants';
+import { INK, LABEL_FONT } from '../config/constants';
 import type { View } from './view';
 import type { LabelMetrics } from './hud-layout';
 import { onLangChange } from '../i18n';
@@ -14,17 +14,6 @@ export function inkText(ctx: CanvasRenderingContext2D, t: string, x: number, y: 
 export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / view.s)); }
 /** Nominal height of a one-line label from `y`; the HUD hint line sits below it. */
 export const LABEL_LINE_H = 17;
-/** Canvas font of the jelly lettering (labels, score, HUD lines) at `size` px. */
-export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
-/** Whether the display font can paint now. Pictures that are painted once with lettering ask, so they can be painted again when it arrives. */
-export function labelFontReady(): boolean {
-  if (typeof document === 'undefined' || !document.fonts) return true;
-  // WebKit answers `check` with true while a `font-display: swap` font still loads, so a loaded face must exist too.
-  // The family has two files; only the one whose range starts at U+0 has the basic Latin letters, and a name with "Ł" can load latin-ext first.
-  for (const face of document.fonts)
-    if (face.status === 'loaded' && face.family.replace(/["']/g, '') === 'Luckiest Guy' && /U\+0+-/i.test(face.unicodeRange)) return document.fonts.check('16px "Luckiest Guy"');
-  return false;
-}
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
 /**
  * Drawn mark in front of the first line (flag, robot). `w`/`h` are its size in em of the fitted font; `gap` the space to the text.

@@ -7,8 +7,8 @@ import { drawKiteBoats } from '../gimmicks';
 import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';
-import { labelFontReady } from '../text';
 import { createIllustration } from './illustration';
+import { labelFontReady } from './lettering';
 import { visitorPainter } from './visitors';
 
 export interface ArenaScene {

@@ -1,11 +1,11 @@
 import type { Arena } from '../../config/arenas';
+import { LABEL_FONT } from '../../config/constants';
 import type { Daytime } from '../../config/sky';
 import type { FxFlags } from '../../config/types';
 import type { Gimmick, GimmickType } from '../../config/gimmick-state';
 import { brushes, type Paint } from './brushes';
 import { ACTOR_TICKS_PER_SECOND, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
 import { discoveries, type Bottle } from './discoveries';
-import { LABEL_FONT } from '../text';
 import { fadeMask } from './fade';
 import { visitorPainter } from './visitors';
 

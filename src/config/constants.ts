@@ -2,6 +2,8 @@ export const W = 800, H = 600, GROUND = 500;
 export const SEA_TOP = 440, SEA_BOTTOM = 472;   // Sea strip from horizon to beach (dune strip when the sea is off)
 export const SAND_TOP = 465;                    // Sand starts under the sea strip's lower edge
 export const INK = '#1d2340';   // Jelly-style outline colour (like --ink in the menu)
+/** Canvas font of the jelly lettering (labels, score, HUD lines) at `size` px. */
+export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
 export const NET_X = 400, NET_W = 14, NET_TOP = 318;
 export const BALL_R0 = 28, BALL_G0 = 0.28, HIT_SPEED = 13.2, MAX_FALL = 18;
 export const BLOB_R_LOW = 31, BLOB_R_UP = 23, BLOB_LOW_Y = 31, BLOB_UP_Y = 70;

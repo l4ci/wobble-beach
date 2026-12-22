@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Arena } from '../../../src/config/arenas';
 import { createFxState } from '../../../src/fx/state';
-import { LABEL_FONT } from '../../../src/render/text';
+import { LABEL_FONT } from '../../../src/config/constants';
 import { recordingCanvas } from '../fx/recording-canvas';
 
 vi.mock('../../../src/render/background', () => ({ drawCourtBounds: () => undefined }));
