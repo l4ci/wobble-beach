@@ -16,16 +16,13 @@ export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / v
 export const LABEL_LINE_H = 17;
 /** Canvas font of the jelly lettering (labels, score, HUD lines) at `size` px. */
 export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
-/** Whether a `unicode-range` covers the letters A to Z. */
-const coversBasicLatin = (range: string): boolean =>
-  [...range.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/gi)].some(([, from, to = from]) => parseInt(from, 16) <= 0x41 && parseInt(to, 16) >= 0x5a);
 /** Whether the display font can paint now. Pictures that are painted once with lettering ask, so they can be painted again when it arrives. */
 export function labelFontReady(): boolean {
   if (typeof document === 'undefined' || !document.fonts) return true;
   // WebKit answers `check` with true while a `font-display: swap` font still loads, so a loaded face must exist too.
-  // The family has two files; only the one with the basic Latin letters counts, as a name with "Ł" can load latin-ext first.
+  // The family has two files; only the one whose range starts at U+0 has the basic Latin letters, and a name with "Ł" can load latin-ext first.
   for (const face of document.fonts)
-    if (face.status === 'loaded' && face.family.replace(/["']/g, '') === 'Luckiest Guy' && coversBasicLatin(face.unicodeRange)) return document.fonts.check('16px "Luckiest Guy"');
+    if (face.status === 'loaded' && face.family.replace(/["']/g, '') === 'Luckiest Guy' && /U\+0+-/i.test(face.unicodeRange)) return document.fonts.check('16px "Luckiest Guy"');
   return false;
 }
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
