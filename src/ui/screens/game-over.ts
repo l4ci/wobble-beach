@@ -6,6 +6,7 @@ import { insertBefore } from './types';
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { boardHtml, setBoardTitle } from '../components/board';
+import { createBoardFocus } from '../board-focus';
 import { createAwardPresenter } from '../components/award-presenter';
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
@@ -178,30 +179,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     'go-plan': () => ctx.actions.showTournament(),
   };
   let shownMode: GameMode | null = null, shownLang = getLang(), shownResult = '';
-  // Match the online end board (#1661): only keyboard input moves focus automatically; the toolbar joins the Tab ring.
-  let keyboardInput = false, opener: HTMLElement | null = null;
-  document.addEventListener('pointerdown', () => { keyboardInput = false; }, true);
-  document.addEventListener('keydown', () => { keyboardInput = true; }, true);
-  const usable = (b: HTMLButtonElement): boolean => !b.disabled && !b.closest('[hidden], [inert]') && b.getClientRects().length > 0;
-  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('button')].filter(usable);
-  const ring = (): HTMLButtonElement[] => [...actions(), ...[...document.querySelectorAll<HTMLButtonElement>('#app-controls button')].filter(usable)];
-  const coveredByLayer = (): boolean => !!document.querySelector('#menu:not(.hidden), [role="dialog"][aria-modal="true"]:not([hidden])');
-  const focusIn = (target: HTMLElement | undefined): void => target?.focus({ preventScroll: true });
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Tab' || el.hidden || coveredByLayer()) return;
-    const list = ring(); if (!list.length) return;
-    const active = document.activeElement, at = list.indexOf(active as HTMLButtonElement);
-    if (at < 0 && active && active !== document.body && active !== document.documentElement) return;
-    e.preventDefault();
-    focusIn(at < 0 ? list[e.shiftKey ? list.length - 1 : 0] : list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
-  });
-  function close(holding: boolean): void {
-    el.hidden = true;
-    const back = opener; opener = null;
-    if (!holding) return;
-    if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) focusIn(back);
-    else (document.activeElement as HTMLElement | null)?.blur();
-  }
+  const focus = createBoardFocus(el, 'button');
   const def = screenDef('gameover');
   return {
     el, def,
@@ -209,10 +187,8 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     render() {
       const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);
-      const focused = document.activeElement as HTMLElement | null;
-      const opening = el.hidden && show, holding = !el.hidden && !!focused && el.contains(focused);
-      if (!show) { scoreFloor(null); if (!el.hidden) close(holding); return; }
-      if (opening) { opener = focused && focused !== document.body ? focused : null; el.hidden = false; }
+      if (!show) scoreFloor(null);
+      if (!focus.show(show)) return;
       const overview = ctx.query.matchOverview, result = ctx.query.matchScore;
       presentAwards(ctx.session.lastAwards, ctx.query.features.progression, [overview.participants[0].color, overview.participants[1].color]);
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
@@ -242,8 +218,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         }
         foot.replaceChildren(...primary, left);
       }
-      const active = document.activeElement as HTMLButtonElement | null;
-      if ((opening && keyboardInput) || (holding && (!active || !el.contains(active) || active.disabled || active.closest('[hidden]')))) focusIn(actions()[0]);
+      focus.settle();
     },
   };
 }
