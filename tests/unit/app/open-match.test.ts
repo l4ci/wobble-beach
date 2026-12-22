@@ -211,7 +211,7 @@ describe('the open bot match across a reload (#2407)', () => {
       const { b, expectStored } = await onlineOverOpen();
       expect(onlineMatch(b.app).giveUp()).toBe(true);
       const clicks: Record<string, () => void> = {}, calls: string[] = [];
-      const node = (id: string) => ({ hidden: false, disabled: false, textContent: '', innerHTML: '', dataset: {}, replaceChildren: noop,
+      const node = (id: string) => ({ querySelectorAll: () => [], hidden: false, disabled: false, textContent: '', innerHTML: '', dataset: {}, replaceChildren: noop,
         addEventListener: (type: string, fn: () => void) => { if (type === 'click') clicks[id] = fn; } });
       const nodes: Record<string, unknown> = {};
       const element = { hidden: true, classList: { toggle: noop }, querySelectorAll: () => [], querySelector: (id: string) => nodes[id] ??= node(id) };
