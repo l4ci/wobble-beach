@@ -24,13 +24,13 @@ describe('screen → camera (seam: Router.onShow)', () => {
     expect(st.cur.zoom).toBeGreaterThan(1);   // the wardrobe keeps the zoom
   });
 
-  it.each(['m-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
+  it.each(['m-sub', 'm-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
     expect(st.cur.zoom).toBeGreaterThan(1);
   });
-  it.each(['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'] as ScreenId[])('%s (Spielen) zooms to the whole court', id => {
+  it.each(['m-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'] as ScreenId[])('%s (Spielen) zooms to the whole court', id => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
@@ -41,7 +41,7 @@ describe('screen → camera (seam: Router.onShow)', () => {
 
 // Deliberately exhaustive: adding a registry id requires a camera decision here.
 const DECISIONS = {
-  'm-step1': 'home', 'm-sub': 'court', 'm-step2': 'court', 'm-tour': 'court', 'm-online': 'court', 'm-online-status': 'court',
+  'm-step1': 'home', 'm-sub': 'home', 'm-step2': 'court', 'm-tour': 'court', 'm-online': 'court', 'm-online-status': 'court',
   'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-player': 'court', 'm-friends': 'court', 'm-onboard': 'court', 'm-inventory': 'keep',
   'm-credits': 'inherit', 'm-career': 'court', 'm-replays': 'home', 'm-replay-viewer': 'court', 'm-zoom': 'court',
   'm-me': 'home', 'm-profile': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
@@ -91,7 +91,7 @@ it('Credits inherits the camera and backdrop of its opener', () => {
   policy.sync('m-credits', 'menu');
   expect(st).toEqual(before);
   expect(policy.isHome('m-credits', 'menu')).toBe(true);
-  policy.sync('m-sub', 'menu');
+  policy.sync('m-step2', 'menu');
   policy.sync('m-credits', 'menu');
   expect(st.cur).toEqual(createCameraState().cur);
   expect(policy.isHome('m-credits', 'menu')).toBe(false);

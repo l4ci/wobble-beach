@@ -8,7 +8,9 @@ import { matchConfig } from '../../../src/game/session';
 import { pointFor } from '../../../src/sim/rules';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { snapshotMatch } from '../../../src/sim/snapshot';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadArenaArt, settleHomeArena } from '../../../src/app/arena-load';
+import * as draw from '../../../src/render/draw';
 import { createFrame as createAppFrame, type FrameDeps } from '../../../src/app/frame';
 import * as gameView from '../../../src/app/game-view';
 import { hudLabels } from '../../../src/render/hud';
@@ -748,6 +750,59 @@ it.each(['m-quests-screen', 'm-stats', 'm-profile', 'm-replays', 'm-news', 'm-se
   expect(scene.lobby).toBe(true);
   expect(scene.match.blobs[0].x).toBe(400);
   expect(app.session.match.blobs[0].x).toBe(200);
+});
+
+describe('2800 the beach behind Play and the wardrobe', () => {
+  const home = { width: 800, height: 600, camera: { x: 400, y: 512, zoom: 1.5, ax: .5, ay: .8 } };
+  function menuFrame() {
+    let screen: ScreenId = 'm-step1';
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.match.phase = 'menu';
+    const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, homeView: () => home,
+      input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+      sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+    });
+    const paint = vi.spyOn(draw, 'drawFrame').mockImplementation(() => {});
+    setFit(800, 600, 1);
+    return { app, open(next: ScreenId, camera = home.camera): Scene {
+      screen = next; setCameraTarget(app.session.camera, camera, 0); frame.draw(1);
+      return paint.mock.lastCall![1];
+    } };
+  }
+  const wardrobe = { x: 165, y: 427, zoom: 3, ax: .25, ay: .5 };
+  beforeAll(loadArenaArt);
+  beforeEach(() => settleHomeArena(true));
+
+  it('Play keeps the home scene: same beach stage, same time of day, no net', () => {
+    const m = menuFrame(), start = m.open('m-step1');
+    m.app.session.daytime = 'night';
+    const play = m.open('m-sub'), back = m.open('m-step1');
+    expect(play.arena).toMatchObject({ id: 'beach', identity: start.arena!.identity });
+    expect([play.lobby, play.noNet]).toEqual([true, true]);
+    expect([play.daytime, back.daytime]).toEqual(['night', 'night']);
+  });
+  it('the wardrobe paints the beach at the home size, on the ground line of its own camera, without the net', () => {
+    const scene = menuFrame().open('m-inventory', wardrobe);
+    expect(scene.arena?.id).toBe('beach');
+    expect([scene.lobby, scene.noNet]).toEqual([false, true]);
+    const b = scene.backdrop!, v = scene.view;
+    expect(b.s).toBeCloseTo(1.5);
+    expect(b.x1 - b.x0).toBeCloseTo(800 / 1.5);
+    expect(b.oy + b.s * 500).toBeCloseTo(v.oy + v.s * 500);
+  });
+  it('the resting home and Play need no second view', () => {
+    const m = menuFrame();
+    expect(m.open('m-step1').backdrop).toBeUndefined();
+    expect(m.open('m-sub').backdrop).toBeUndefined();
+  });
+  it('a screen opened while the art is held keeps the old scenery, still without the net', () => {
+    const m = menuFrame();
+    m.open('m-step1');
+    settleHomeArena(false);
+    const scene = m.open('m-step1');
+    expect([scene.arena, scene.backdrop, scene.noNet]).toEqual([undefined, undefined, true]);
+    expect(m.open('m-sub').arena?.id).toBe('beach');   // the next screen may show it: the art is here
+  });
 });
 
 it('2301 squashes a confirmed wall contact outside the simulation', () => {

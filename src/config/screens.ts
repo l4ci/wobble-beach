@@ -34,7 +34,7 @@ export interface ScreenMeta {
 
 const SCREEN_META = {
   'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home' },
-  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', toolbar: true },
+  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', zoom: true, toolbar: true },
   'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', toolbar: true, deviceBound: true },
   'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', toolbar: true, deviceBound: true },
   'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },

@@ -38,8 +38,12 @@ export interface Scene extends HudScene {
   /** Local colour effects; disabled by Purist mode, including during replay. */
   colorEffects?: boolean;
   menuBall?: MenuBall;
-  /** Lobby home (#1126): the wobble stands alone in the middle of the beach, without the net pole. */
+  /** Lobby home (#1126): the wobble stands alone in the middle of the beach. */
   lobby?: boolean;
+  /** Home, Play and the wardrobe: a beach without the net pole. */
+  noNet?: boolean;
+  /** The view the arena is painted in when it is not `view`: the wardrobe camera is closer than its scenery. */
+  backdrop?: View;
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
   trailIntensity: number;
   ballDeformation?: BallDeformation;
@@ -66,14 +70,20 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   setViewTransform(ctx, view);
   ctx.save();
   const background = { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, actors: decor.actors, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
-  const arena = scene.arena?.draw(ctx, scene.arena, background);
+  const { backdrop } = scene;
+  const inBackdrop = <T,>(paint: () => T): T => {
+    if (!backdrop) return paint();
+    ctx.save(); setViewTransform(ctx, backdrop);
+    try { return paint(); } finally { ctx.restore(); }
+  };
+  const arena = inBackdrop(() => scene.arena?.draw(ctx, scene.arena, backdrop ? { ...background, view: backdrop } : background));
   if (!arena) drawBackground(ctx, background);
   // Keep the full-bleed background covered; only court objects move under the fixed sky and HUD.
   if (scene.impactShake) ctx.translate(scene.impactShake.x / view.s, scene.impactShake.y / view.s);
   const shadow = arena ? arena.shadow : fx.shadows ? daytimeLook(scene.daytime).shadow : null;
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
-  if (!scene.lobby) drawNet(ctx, shadow, false, rules.netTop);
+  if (!scene.noNet) drawNet(ctx, shadow, false, rules.netTop);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; const d = 4 * (p.scale ?? 1); ctx.fillRect(p.x - d / 2, p.y - d / 2, d, d); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
@@ -114,7 +124,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     drawBall(ctx, prop.ball, prop.radius, shadow, prop.style, prop.ground);
     ctx.restore();
   }
-  if (ballBehind && !scene.lobby) drawNet(ctx, shadow, true, rules.netTop);
+  if (ballBehind && !scene.noNet) drawNet(ctx, shadow, true, rules.netTop);
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
@@ -133,7 +143,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
-  if (arena) arena.foreground();
+  if (arena) inBackdrop(arena.foreground);
   else drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
   ctx.restore();
   if (!scene.attract) scene.drawHud?.(ctx, scene);
