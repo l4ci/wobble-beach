@@ -9,7 +9,11 @@ import { NEWS, newestFirst, unreadCount } from '../../../src/data/news';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
-vi.mock('../../../src/ui/components/chips', () => ({ chips: () => {} }));
+vi.mock('../../../src/ui/components/chips', () => ({ chips: vi.fn() }));
+vi.mock('../../../src/render/skins/item-image', () => ({ drawResultWobble: vi.fn() }));
+import { chips } from '../../../src/ui/components/chips';
+import { drawResultWobble } from '../../../src/render/skins/item-image';
+import { COLORS } from '../../../src/data/colors';
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips: () => {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: () => {}, screenToast: vi.fn() }));
 import { screenToast } from '../../../src/ui/components/toast';
@@ -48,9 +52,7 @@ describe('onboarding mount', () => {
     const screen = mountOnboarding(d.root, p.ctx);
     expect(typeof screen.def.primary).toBe('function');
     expect(d.get('ob-go')).toBeDefined();
-    expect(screen.previewColor).toBeNull();
     screen.render();
-    expect(screen.previewColor).toBe('Orange');
   });
   it('shares one accessible globe language control outside the four view bodies (#2318)', () => {
     vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
@@ -81,9 +83,46 @@ describe('onboarding mount', () => {
     expect(p.title).toHaveBeenCalledOnce();
     expect(p.refreshButton).toHaveBeenCalledOnce();
     expect(p.render).toHaveBeenCalledOnce();
-    expect(screen.previewColor).toBeNull();
     // The welcome belongs to the main menu: it closes on the next screen (#2160).
     expect(screenToast).toHaveBeenCalledWith(expect.any(String), d.get('m-step1'));
+  });
+
+  describe('the wobble beside the profile form (#2811)', () => {
+    const fills = () => vi.mocked(drawResultWobble).mock.calls.map(call => call[1].fill);
+    function opened() {
+      vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+      vi.mocked(drawResultWobble).mockClear(); vi.mocked(chips).mockClear();
+      const d = fakeDom(), p = ports();
+      withLanguageSelect(d);
+      mountOnboarding(d.root, p.ctx).render();
+      return { d, hops: () => d.get('ob-wobble').classList.contains('hop') };
+    }
+    it('draws nothing on the start view and the draft colour once the form opens, without a hop', async () => {
+      const { d, hops } = opened();
+      expect(fills()).toEqual([]);
+      d.get('ob-new').fire('click');
+      await vi.waitFor(() => expect(fills()).toEqual([COLORS.Orange[0]]));
+      expect(hops()).toBe(false);
+    });
+    it('takes a picked colour and hops', async () => {
+      const { d, hops } = opened();
+      d.get('ob-new').fire('click');
+      const pick = vi.mocked(chips).mock.lastCall![3] as (color: string) => void;
+      pick('Blau');
+      await vi.waitFor(() => expect(fills().at(-1)).toBe(COLORS.Blau[0]));
+      expect(hops()).toBe(true);
+    });
+    it('hops for a rolled name in the same colour, and not again when the form reopens', async () => {
+      const { d, hops } = opened();
+      d.get('ob-new').fire('click');
+      await vi.waitFor(() => expect(fills()).toHaveLength(1));
+      d.get('ob-rnd').fire('click');
+      expect(hops()).toBe(true);
+      expect(fills()).toHaveLength(1);
+      // Back and in again: a class that stays would replay the hop without a choice.
+      d.get('ob-back').fire('click'); d.get('ob-new').fire('click');
+      expect(hops()).toBe(false);
+    });
   });
 
   it('keeps the developer note and the legal notice off the onboarding; the legal links stay (#2163)', async () => {

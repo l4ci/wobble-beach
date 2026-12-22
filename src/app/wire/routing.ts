@@ -12,10 +12,10 @@ import { createScreenNav, createSetPurist, createTiltDenied, createRerenderVisib
 import { createScreenCamera } from '../camera-policy';
 import { late } from '../late';
 import { createScreenLeave, type ScreenLeave } from '../navigation/screen-leave';
-import { menuBallVisible } from '../match-phase';
+import { menuBallVisible, shownSet } from '../match-phase';
 import { assignMenuSkins, assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
-import { view } from '../../render/view';
+import { view, type View } from '../../render/view';
 import { ScreenRouter, createHomeReturn, type HomeReturn } from '../../ui/router';
 import { $, clearQuickReturn, replay } from '../../ui/dom';
 import { withPanelClose } from '../../ui/panel-close';
@@ -36,6 +36,8 @@ type Slot<T extends object> = ReturnType<typeof late<T>>;
 
 export interface RoutingGroup {
   updateSettingsUiSlot: Slot<() => void>;
+  /** The frame writes the view it painted the scenery in; taps on the scenery read it. */
+  sceneryView: { current?: View };
   menuBrandSlot: Slot<ReturnType<typeof createMenuBrand>>;
   replayLinksSlot: Slot<ReturnType<typeof bindReplayLinks>>;
   router: ScreenRouter;
@@ -108,9 +110,11 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   router.onShow = id => onShow(callbacks, id);
   router.transition = withPanelClose;
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
+  const shown = () => shownSet(match.phase, router.visible(), screenCamera.isHome(router.visible(), match.phase));
+  const sceneryView: RoutingGroup['sceneryView'] = {};
   const scene = createSceneInteraction({ view, fx, fxState,
     arena: () => !S.replayPlayer && S.arena ? arenaArt()?.activeArena(fxState) : undefined, rng: h.match.fxRng, session: S, match, blobs, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
-    postVisible: () => !(match.phase === 'menu' && router.visible() === 'm-step1'),
+    postVisible: () => shown().net, figuresVisible: () => shown().figures, boundsVisible: () => !S.attract && shown().bounds, sceneryView: () => sceneryView.current,
     netTop: () => match.phase === 'menu' ? NET_TOP : netTop(ruleInputs(S)),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });
   const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu, 'm-online': () => h.menuScreens.onlineLobby } as const;
@@ -140,7 +144,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, replayViewer, replayState, router, menuSceneLayout, wardrobe, homeCamera, screenCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, replayViewer, replayState, router, menuSceneLayout, wardrobe, homeCamera, screenCamera, scene, sceneryView, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave };
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'screenCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {

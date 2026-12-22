@@ -245,7 +245,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null]; s.giveUp = null;
   newGameFx(app, deps);
-  const fixed = s.daytimePin ?? career?.daytime;
+  const fixed = s.daytimePin ?? (s.attract ? 'noon' : career?.daytime);   // the attract match keeps the time of day of the menus
   s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
   pickSetDaytime(app);
   s.replayRecorder = null;

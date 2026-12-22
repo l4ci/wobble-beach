@@ -77,3 +77,103 @@ for (const size of [DESKTOP, { width: 390, height: 844 }, PHONE, { width: 360, h
     expect(metrics.overflow, 'no scrolling').toBeLessThanOrEqual(0);
   });
 }
+
+/** The drawn wobble in window pixels (its canvas has empty room for hats), the form around it and the canvas pixel in its body. */
+async function wobble(page: Page) {
+  return page.locator('#m-onboard').evaluate(card => {
+    const canvas = document.getElementById('ob-wobble') as HTMLCanvasElement, { width, height } = canvas;
+    const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3]! < 20) continue;
+      left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+    }
+    const box = canvas.getBoundingClientRect(), k = box.width / width, frame = card.getBoundingClientRect();
+    const rect = (id: string) => { const r = document.getElementById(id)!.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+    const body = (Math.round((top + bottom) / 2) * width + Math.round((left + right) / 2)) * 4;
+    return {
+      figure: { left: box.left + left * k, top: box.top + top * k, right: box.left + right * k, bottom: box.top + bottom * k },
+      frame: { left: frame.left, top: frame.top, right: frame.right, bottom: frame.bottom },
+      name: rect('ob-name'), color: rect('ob-color'), go: rect('ob-go'),
+      footerTop: card.querySelector('#ob-profile > .actions')!.getBoundingClientRect().top,
+      sideways: card.scrollWidth - card.clientWidth, rgb: [...data.slice(body, body + 3)].join(),
+    };
+  });
+}
+
+for (const size of [DESKTOP, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  test(`the whole wobble shows with the name and colour fields and answers a choice in place at ${size.width}x${size.height} (#2811)`, async ({ page }) => {
+    await open(page, size, 'default');
+    await expect(page.locator('#ob-wobble[data-ready]')).toHaveCount(1);
+    const first = await wobble(page);
+    console.log(`WOBBLE ${size.width}x${size.height} ${JSON.stringify(first)}`);
+    const inside = (box: typeof first.figure, name: string, bottom: number): void => {
+      expect.soft(box.left, `${name} left`).toBeGreaterThanOrEqual(first.frame.left);
+      expect.soft(box.top, `${name} top`).toBeGreaterThanOrEqual(first.frame.top);
+      expect.soft(box.right, `${name} right`).toBeLessThanOrEqual(first.frame.right);
+      expect.soft(box.bottom, `${name} bottom`).toBeLessThanOrEqual(bottom);
+    };
+    inside(first.figure, 'wobble', first.footerTop); inside(first.name, 'name', first.footerTop); inside(first.color, 'colours', first.footerTop);
+    inside(first.go, 'submit', first.frame.bottom);
+    const beside = first.figure.left >= first.name.right, above = first.figure.bottom <= first.name.top;
+    expect(beside || above, 'the wobble covers no field').toBe(true);
+    expect(first.sideways, 'no scrolling sideways').toBeLessThanOrEqual(0);
+
+    await page.locator('#ob-color .chip').nth(1).click();
+    await expect.poll(async () => (await wobble(page)).rgb, 'the picked colour').not.toBe(first.rgb);
+    const picked = await wobble(page);
+    await page.locator('#ob-rnd').click();
+    const rolled = await wobble(page);
+    for (const [name, now] of [['colour', picked], ['dice', rolled]] as const) {
+      expect.soft({ ...now, rgb: '' }, `${name}: nothing moves`).toEqual({ ...first, rgb: '' });
+    }
+    expect(rolled.rgb).toBe(picked.rgb);
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`a colour and the dice ${reducedMotion === 'reduce' ? 'change the wobble without a hop' : 'make the wobble hop'} with motion ${reducedMotion} (#2811)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize(DESKTOP);
+    await openVerifiedFrame(page, 'onboarding', 'default');
+    const animation = () => page.locator('#ob-wobble').evaluate(canvas => getComputedStyle(canvas).animationName);
+    expect(await animation(), 'at rest').toBe('none');
+    for (const control of [page.locator('#ob-color .chip').nth(1), page.locator('#ob-rnd')]) {
+      await page.locator('#ob-wobble').evaluate(canvas => canvas.classList.remove('hop'));
+      await control.click();
+      expect(await animation()).toBe(reducedMotion === 'reduce' ? 'none' : 'ob-hop');
+    }
+  });
+}
+
+for (const locale of ['de', 'es']) {
+  test(`the name field shows every random name on the smallest phone in ${locale} (#2811)`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openVerifiedFrame(page, 'onboarding', 'default', 'noon', { locale });
+    const result = await page.evaluate(() => {
+      const field = document.querySelector<HTMLInputElement>('#ob-name')!, dice = document.querySelector<HTMLElement>('#ob-rnd')!, card = document.querySelector('#m-onboard')!;
+      const cut = new Set<string>();
+      for (let i = 0; i < 200; i++) { dice.click(); if (field.scrollWidth > field.clientWidth) cut.add(field.value); }
+      return { cut: [...cut], scrolls: card.scrollHeight - card.clientHeight, label: field.labels?.[0]?.textContent };
+    });
+    expect(result.cut, 'names that do not fit').toEqual([]);
+    expect(result.scrolls, 'the form does not scroll').toBeLessThanOrEqual(0);
+    expect(result.label, 'the field keeps its label').toBeTruthy();
+  });
+}
+
+for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }, { width: 667, height: 375 }, { width: 640, height: 360 }]) {
+  test(`the card shows the full height of the title at ${size.width}x${size.height} (#2811)`, async ({ page }) => {
+    await open(page, size, 'default');
+    const result = await page.evaluate(() => {
+      const card = document.querySelector('#m-onboard')!, title = document.querySelector('#ob-profile-heading')!, style = getComputedStyle(title);
+      const pen = document.createElement('canvas').getContext('2d')!; pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const text = pen.measureText(title.textContent!), range = document.createRange(); range.selectNodeContents(title);
+      // The letters stand higher than their line box: the ink starts at the glyph's top, less half of the outline.
+      const ink = range.getClientRects()[0]!.top + text.fontBoundingBoxAscent - text.actualBoundingBoxAscent - parseFloat(style.webkitTextStrokeWidth) / 2;
+      return { above: ink - card.getBoundingClientRect().top - card.clientTop, scrolls: card.scrollHeight - card.clientHeight };
+    });
+    expect(result.above, 'room above the letters').toBeGreaterThanOrEqual(2);
+    expect(result.scrolls, 'the form does not scroll').toBeLessThanOrEqual(0);
+  });
+}

@@ -11,6 +11,8 @@ export interface SceneEnv {
   sunOn: boolean;
   /** `view.y0` (the sun drifts with the zoomed-out camera). */
   viewY0: number;
+  /** The click in the view that paints the scenery, when that is not the camera's own: sun and animals are hit there. */
+  sceneryPoint?: { x: number; y: number };
   phase: string;
   ball: { x: number; y: number };
   ballR: number;
@@ -43,15 +45,16 @@ export interface SceneHits {
 
 /** One click's hit test in world coordinates: effect, secret and menu targets together. */
 export function sceneHits(wx: number, wy: number, env: SceneEnv): SceneHits {
-  const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
-  const sun = (env.sunOn || !!env.secretSun) && hitTestSun(wx, wy, env.sunPos, env.viewY0);
+  const { x: sx, y: sy } = env.sceneryPoint ?? { x: wx, y: wy };
+  const painted = (x: number, y: number, r: number) => Math.hypot(sx - x, sy - y) < r;
+  const sun = (env.sunOn || !!env.secretSun) && hitTestSun(sx, sy, env.sunPos, env.viewY0);
   const post = env.postVisible !== false && Math.abs(wx - NET_X) < 12 && wy > (env.netTop ?? NET_TOP) - 8 && wy < GROUND;
   const menuBall = !!env.menuBall && hitTestMenuBall(wx, wy, env.menuBall, env.menuBall.radius, env.menuBall.scale);
-  const deadBall = (env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && near(env.ball.x, env.ball.y, env.ballR + 6);
+  const deadBall = (env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && Math.hypot(wx - env.ball.x, wy - env.ball.y) < env.ballR + 6;
   let pet: SceneHit | null = null;
   for (const g of env.gimmicks) {
-    if (g.type === 'turtle' && near(g.x, g.y, 26)) { pet = { target: 'turtle', ref: g }; break; }
-    if (g.type === 'fish' && near(g.x, g.y - 30 * seaSize(g), 40 * seaSize(g))) { pet = { target: 'fish', ref: g }; break; }
+    if (g.type === 'turtle' && painted(g.x, g.y, 26)) { pet = { target: 'turtle', ref: g }; break; }
+    if (g.type === 'fish' && painted(g.x, g.y - 30 * seaSize(g), 40 * seaSize(g))) { pet = { target: 'fish', ref: g }; break; }
   }
   const effect: SceneHit | null = sun && env.sunOn ? { target: 'sun' } : post ? { target: 'post' } : menuBall || deadBall ? { target: 'ball' } : pet;
   const secret: SceneTarget | null = sun ? 'sun' : post ? 'post' : deadBall ? 'ball' : pet?.target ?? null;

@@ -13,7 +13,7 @@ import { recordingCanvas, type Call } from './recording-canvas';
 beforeEach(() => vi.stubGlobal('Path2D', class { ellipse() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-function frame(st: FxState): Call[] {
+function frame(st: FxState, over: Partial<Scene> = {}): Call[] {
   const skin = resolveSkin(DEFAULT_SKIN_REF);
   const scene: Scene = {
     view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
@@ -24,7 +24,7 @@ function frame(st: FxState): Call[] {
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },
     ballStyle: BALL_STYLES['ball:white'], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     hud: createHud(), drawHud: drawHudLayer,
-    names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(99),
+    names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(99), ...over,
   };
   const { ctx, calls } = recordingCanvas();
   drawFrame(ctx, scene);
@@ -42,6 +42,16 @@ function expectedFrame(back: Call[], front: Call[]): Call[] {
 }
 
 describe('particle canvas calls', () => {
+  it('2800 paints the droplets and rings of an animal in the view of the scenery, and those of a tap in the camera view', () => {
+    const backdrop = { s: 2, ox: 7, oy: 9, x0: 0, y0: 0, x1: 400, y1: 300, dpr: 1 };
+    const transforms = (scenery?: true) => {
+      const st = createFxState();
+      st.particles.push({ x: 1, y: 2, vx: 0, vy: 0, life: 20, color: '#abc', scenery });
+      st.ripples.push({ x: 3, y: 4, t: 10, scenery });
+      return JSON.stringify(frame(st, { backdrop })).split(JSON.stringify(['setTransform', 2, 0, 0, 2, 7, 9])).length - 1;
+    };
+    expect(transforms(true) - transforms()).toBe(2);
+  });
   it('pins seeded spawn + one tick + draw, including particle order behind the blobs', () => {
     const run = () => {
       const st = createFxState(), rng = seededRng(7);

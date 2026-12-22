@@ -40,6 +40,15 @@ describe('attract match behind onboarding', () => {
     expect(s.botIdentities.every(b => b !== null)).toBe(true);
   });
 
+  it('2800 plays in the time of day of the menus, whatever a match would draw', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { app, deps } = fixture();
+      startAttract(app, { ...deps, rng: seededRng(seed) });
+      expect(app.session.daytime, `seed ${seed}`).toBe('noon');
+      expect(app.session.setDaytimes).toEqual(['noon']);
+    }
+  });
+
   it('plays by the standard rules even when the saved settings have Custom on', () => {
     const { app, deps } = fixture();
     app.session.custom = { ...CUSTOM_DEFAULT, on: true, points: 3, gravity: 0.7 };
