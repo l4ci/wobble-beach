@@ -160,6 +160,7 @@ online-card-unreachable composition
 online-end composition
 online-end-afk composition
 online-end-departure composition
+online-end-figures composition
 online-end-friend composition
 online-end-give-up composition
 online-end-ranked composition

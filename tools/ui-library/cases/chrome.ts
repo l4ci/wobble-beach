@@ -311,7 +311,7 @@ let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | 
  * the streak and the gold factor. A won game ends on win `streak` (default 1, a first win). The profile has its first-win gold,
  * level gold and milestone items paid already, so a state that shows them adds them itself.
  */
-async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
+export async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
   const [{ awardFor, milestoneItemsUpTo }, { matchPoints, settleGame }, { newProfileStats }] = await Promise.all([
     import('../../../src/profile/economy'), import('../../../src/profile/settle'), import('../../../src/profile/model'),
   ]);
@@ -347,6 +347,8 @@ async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): P
   hideMenu();
   const handle = mountGameOver(model.ctx);
   live = { ctx: model.ctx, render: () => handle.render() };
+  // The game renders per frame; here the board follows the window by its resize event (figure size, #2809).
+  window.addEventListener('resize', live.render);
   window.__gameOverFixture = { set: (mode, phase) => setGameOver({ mode, phase })() };
   setGameOver(spec)();
 }

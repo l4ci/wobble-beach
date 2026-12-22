@@ -1,12 +1,11 @@
 import type { FaceKind } from '../../config/face-kind';
 import { drawResultWobble } from '../../render/skins/item-image';
-import type { MatchOverview, MatchScore } from '../context';
+import type { MatchOverview } from '../context';
 
 export type FigurePlace = 'winner' | 'loser' | 'even';
 
-/** Where each side stands: the winner large, the loser small; both alike when nobody won (two players ended early, #2410). */
-export function figurePlaces(score: MatchScore): [FigurePlace, FigurePlace] {
-  const { winner } = score.result;
+/** Where each side stands: the winner large, the loser small; both alike when nobody won (two players ended early #2410, an online end that counts for nobody). */
+export function figurePlaces(winner: 0 | 1 | null): [FigurePlace, FigurePlace] {
   if (winner === null) return ['even', 'even'];
   return winner === 0 ? ['winner', 'loser'] : ['loser', 'winner'];
 }
@@ -16,15 +15,26 @@ const FACES: Record<FigurePlace, FaceKind> = { winner: 'cheer', loser: 'lost', e
 
 /**
  * The two wobbles on a result board's top edge (#2809), in the markup `boardHtml({ figures: true })` puts there: side 0 left and
- * side 1 right, as in the score line. Call it per frame while the board shows; it draws again only when a look, the result or
- * the laid-out size changes. Size, place and motion are CSS (screens/pause.css, `data-place`).
+ * side 1 right, as in the score line. Call it per frame while the board shows, before the score floor measures the board; it
+ * draws again only when a look, the winner or the laid-out size changes. Size, place and motion are CSS (screens/pause.css,
+ * `data-place`); this publishes only the height the board leaves free (`--figure-free`), so the figures never cost the body room.
  */
-export function createResultFigures(host: HTMLElement): (overview: MatchOverview, score: MatchScore, colorEffects: boolean) => void {
+export function createResultFigures(host: HTMLElement): (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean) => void {
+  const board = host.querySelector<HTMLElement>('.board'), body = host.querySelector<HTMLElement>('.board-body');
   const canvases = [...host.querySelector('.board-figures')?.querySelectorAll('canvas') ?? []];
-  let shown = '';
-  return (overview, score, colorEffects) => {
+  let shown = '', free = '';
+  const publishFree = (): void => {
+    if (!board || !body) return;
+    const { paddingTop, paddingBottom } = getComputedStyle(host);
+    // The board's full height: what it takes now plus what its body scrolls.
+    const full = board.offsetHeight + body.scrollHeight - body.clientHeight;
+    const next = `${Math.max(0, Math.floor(host.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - full))}px`;
+    if (next !== free) { free = next; host.style.setProperty('--figure-free', next); }
+  };
+  return (overview, winner, colorEffects) => {
     if (!canvases.length) return;
-    const places = figurePlaces(score);
+    publishFree();
+    const places = figurePlaces(winner);
     canvases.forEach((canvas, i) => { canvas.dataset.place = places[i]; });
     const dpr = Math.min(2, window.devicePixelRatio || 1), heights = canvases.map(canvas => Math.round(canvas.offsetHeight * dpr));
     const key = JSON.stringify([overview.participants.map(p => [p.color, p.skin]), places, colorEffects, heights]);

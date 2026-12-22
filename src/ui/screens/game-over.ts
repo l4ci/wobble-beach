@@ -92,7 +92,7 @@ export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElemen
     const need = row ? noticeHeight() : 0;
     if (!row || !(need > 0)) { closeRow(); publish(`${layoutBottom(score) + 8}px`); return; }
     const board = row.closest<HTMLElement>('.board'), body = row.parentElement;
-    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}`;
+    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}|${board?.parentElement?.style?.getPropertyValue('--figure-free') ?? ''}`;
     if (key() !== measured) {
       // Measure the board without the row, then with it: the difference in its bottom edge is what the row pushed down.
       row.hidden = true;
@@ -206,7 +206,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         score.innerHTML = setScoreHtml(result, overview.maxSets);
         stats.innerHTML = statsHtml(result);
       }
-      drawFigures(overview, result, ctx.query.features.skins);
+      drawFigures(overview, result.result.winner, ctx.query.features.skins);
       scoreFloor(score, noticeRow);
       if (shownMode !== mode) {
         shownMode = mode;
