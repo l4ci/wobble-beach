@@ -15,7 +15,7 @@ test('Play and back keep the time of day (#2800) @desktop @mobile', async ({ pag
   await goTo(page, '', '#m-step1'); expect(await daytime()).toBe('night');
 });
 
-test('the scenery settings apply behind a menu panel (#2800) @desktop', async ({ page, context }) => {
+test('the scenery settings apply behind a menu panel (#2800) @desktop', async ({ context }) => {
   const shot = async (off?: string) => {
     const p = await context.newPage(), settings = JSON.parse(PRESETS.player['bv.settings']!);
     settings.fx = { ...settings.fx, sun: true, clouds: true, sea: true, shadows: true, ...(off ? { [off]: false } : {}) };
