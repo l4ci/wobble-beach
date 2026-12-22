@@ -60,7 +60,7 @@
      in front of them. `--figure-top` is the part of the host's free top row (72px) they may use; a taller winner adds the rest as
      the board's top margin, up to the height the board leaves free (`--figure-free`, components/result-figures.ts), so the body
      never scrolls because of them. */
-  :is(#gameover,#online-end){--figure-top:66px;--figure-max:clamp(66px,calc(16.9 * var(--vh)),150px);--figure-h:clamp(66px,calc(var(--figure-top) + var(--figure-free,0px)),var(--figure-max));--figure-room:calc(var(--figure-h) - var(--figure-top))}
+  :is(#gameover,#online-end){--figure-top:66px;--figure-max:clamp(66px,var(--figure-share,66px),150px);--figure-h:clamp(66px,calc(var(--figure-top) + var(--figure-free,0px)),var(--figure-max));--figure-room:calc(var(--figure-h) - var(--figure-top))}
   @media (min-width:641px) and (min-height:451px){:is(#gameover,#online-end){--figure-max:200px}}
   /* The search pill docked under the score takes the top row: only the ribbon's distance is left. */
   body:has(#online-quick-bar[data-dock="below"]:not([hidden])) :is(#gameover,#online-end){--figure-top:16px}

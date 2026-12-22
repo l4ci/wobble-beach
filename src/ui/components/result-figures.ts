@@ -13,23 +13,30 @@ export function figurePlaces(winner: 0 | 1 | null): [FigurePlace, FigurePlace] {
 /** The faces the court shows at the end of a match. */
 const FACES: Record<FigurePlace, FaceKind> = { winner: 'cheer', loser: 'lost', even: 'neutral' };
 
+/** The winner's share of the window height on a phone (screens/pause.css caps it); a larger window has its own fixed size. */
+const PHONE_SHARE = .17;
+
 /**
  * The two wobbles on a result board's top edge (#2809), in the markup `boardHtml({ figures: true })` puts there: side 0 left and
  * side 1 right, as in the score line. Call it per frame while the board shows, before the score floor measures the board; it
  * draws again only when a look, the winner or the laid-out size changes. Size, place and motion are CSS (screens/pause.css,
- * `data-place`); this publishes only the height the board leaves free (`--figure-free`), so the figures never cost the body room.
+ * `data-place`); this publishes only the height the board leaves free (`--figure-free`) and a share of the window (`--figure-share`), so the figures never cost the body room.
  */
 export function createResultFigures(host: HTMLElement): (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean) => void {
   const board = host.querySelector<HTMLElement>('.board'), body = host.querySelector<HTMLElement>('.board-body');
   const canvases = [...host.querySelector('.board-figures')?.querySelectorAll('canvas') ?? []];
-  let shown = '', free = '';
+  let shown = '', free = '', share = '';
+  /** Even whole pixels: the centred board moves by half of the figures' room and must stay on the pixel grid. */
+  const even = (value: number): number => Math.max(0, 2 * Math.floor(value / 2));
   const publishFree = (): void => {
     if (!board || !body) return;
     const { paddingTop, paddingBottom } = getComputedStyle(host);
     // The board's full height: what it takes now plus what its body scrolls.
     const full = board.offsetHeight + body.scrollHeight - body.clientHeight;
-    const next = `${Math.max(0, Math.floor(host.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - full))}px`;
+    const next = `${even(host.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - full)}px`;
     if (next !== free) { free = next; host.style.setProperty('--figure-free', next); }
+    const portion = `${even(host.clientHeight * PHONE_SHARE)}px`;
+    if (portion !== share) { share = portion; host.style.setProperty('--figure-share', portion); }
   };
   return (overview, winner, colorEffects) => {
     if (!canvases.length) return;
