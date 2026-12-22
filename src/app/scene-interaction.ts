@@ -8,7 +8,7 @@ import type { Cloud } from '../fx/clouds';
 import type { FxState } from '../fx/state';
 import type { SceneClick } from '../input/types';
 import type { Rng } from '../sim/rng';
-import { naturalAnchor } from '../render/view';
+import { naturalAnchor, type View } from '../render/view';
 import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeViewport } from '../game/camera';
 
 /** What clicks into the scene need. Every read is a live object or thunk; the sim stays untouched. */
@@ -25,6 +25,8 @@ export interface SceneInteractionDeps {
   menuOpen(): boolean;
   /** Matches the renderer's net visibility for the currently shown scene. */
   postVisible?(): boolean;
+  /** The view that paints the scenery, when that is not `view`: the wardrobe camera is closer than its beach. */
+  sceneryView?(): View | undefined;
   /** Whether the shown scene has its wobbles, and its flag poles; absent: yes. */
   figuresVisible?(): boolean;
   boundsVisible?(): boolean;
@@ -53,9 +55,11 @@ const ARENA_COUNTERS: Record<string, string> = {
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */
-  const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
-  const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
+  const scenery = () => d.sceneryView?.() ?? d.view;
+  const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), scenery().y0) ?? undefined;
+  const world = (cx: number, cy: number, v: { ox: number; oy: number; s: number } = d.view) => [(cx - v.ox) / v.s, (cy - v.oy) / v.s] as const;
   function fxEnv(sun: { x: number; y: number } | undefined, pointerType: string): SceneFxEnv {
+    const seen = scenery();
     const placement = d.menuBallAt?.(), transform = placement?.transform ?? d.view;
     // The home prop has its own stationary transform, including its smaller scale (#1126).
     const menuBall = placement ? {
@@ -67,21 +71,21 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
     const blobs = d.figuresVisible?.() === false ? [] : placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
     // legacy: the old secret test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check:
     // at night the effects skip the sun, but the secret still counts the legacy sun spot
-    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, secretSun: !sun && d.fx.sun, postVisible: d.postVisible?.(), boundsVisible: d.boundsVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
-      visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
-        ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
+    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, secretSun: !sun && d.fx.sun, postVisible: d.postVisible?.(), boundsVisible: d.boundsVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: seen.y0, viewScale: seen.s, pointerType,
+      visibleBounds: seen.x0 !== undefined && seen.x1 !== undefined && seen.y1 !== undefined
+        ? { x0: seen.x0, x1: seen.x1, y0: seen.y0, y1: seen.y1 } : undefined,
       phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds };
   }
   return {
     sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false }) {
-      const [wx, wy] = world(canvasX, canvasY);
+      const [wx, wy] = world(canvasX, canvasY), [sx, sy] = world(canvasX, canvasY, scenery());   // figures and grains; what the scenery paints
       const arena = menu ? undefined : d.arena?.();
-      const env = fxEnv(arena ? arena.sun() : sunHit(), pointerType);
+      const env = { ...fxEnv(arena ? arena.sun() : sunHit(), pointerType), sceneryPoint: { x: sx, y: sy } };
       if (arena) {
         env.secretSun = false;
         env.fx = { ...env.fx, sea: arena.sea, gimmicks: env.fx.gimmicks && !d.session.purist };
         env.backgroundTap = () => {
-          const reaction = arena.tap(wx, wy, ground);
+          const reaction = arena.tap(sx, sy, ground);
           if (!reaction || !d.session.profile || d.menuOpen()) return;
           const counter = ARENA_COUNTERS[reaction];
           if (counter) d.secret(counter);

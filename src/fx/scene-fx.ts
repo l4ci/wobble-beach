@@ -14,7 +14,9 @@ export interface SceneFxEnv {
   backgroundTap?(): void;
   fx: FxFlags;
   viewY0: number;
-  /** CSS pixels per world unit, including camera zoom (DPR is already excluded). */
+  /** The click in the view that paints the scenery; absent: the camera paints it. Only the grains and rings a tap throws up are painted by the camera. */
+  sceneryPoint?: SceneEnv['sceneryPoint'];
+  /** CSS pixels per world unit of the scenery, including camera zoom (DPR is already excluded). */
   viewScale?: number;
   pointerType?: string;
   visibleBounds?: { x0: number; x1: number; y0: number; y1: number };
@@ -35,7 +37,7 @@ export interface SceneFxEnv {
 
 /** The scene hit test for one click (`sceneHits`), over the gimmicks in `st`. */
 export function sceneHit(st: FxState, env: SceneFxEnv, wx: number, wy: number): SceneHits {
-  return sceneHits(wx, wy, { sunOn: env.fx.sun, sunPos: env.sunPos, secretSun: env.secretSun, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, blobs: env.blobs,
+  return sceneHits(wx, wy, { sunOn: env.fx.sun, sunPos: env.sunPos, sceneryPoint: env.sceneryPoint, secretSun: env.secretSun, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, blobs: env.blobs,
     viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
 }
 
@@ -60,7 +62,7 @@ function clickGimmicks(st: FxState, c: GimmickClick): boolean {
 
 // Click effects in the scene: sand puffs, water splashes; purely cosmetic. `hits` is the click's scene hit test, when the caller already ran it.
 export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean, hits: SceneHits = sceneHit(st, env, wx, wy)): void {
-  const { fx } = env;
+  const { fx } = env, { x: sx, y: sy } = env.sceneryPoint ?? { x: wx, y: wy };
   const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
   const touch = env.pointerType === 'touch';
   // Sun, visible net post (sceneClick counts the achievement), dead ball / turtle / fish: own click targets, no sand/water effect over them
@@ -76,16 +78,16 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   if (poles && (Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
   // Pennants on the outer posts
   if (poles) for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
-  if (fx.gimmicks && clickGimmicks(st, { st, rng, fx, x: wx, y: wy, scale, pad: (touch ? 6 : 3) / scale, touch, visibleBounds: env.visibleBounds,
-    near: (x, y, r) => Math.hypot(wx - x, wy - y) < r })) return;
+  if (fx.gimmicks && clickGimmicks(st, { st, rng, fx, x: sx, y: sy, scale, pad: (touch ? 6 : 3) / scale, touch, visibleBounds: env.visibleBounds,
+    near: (x, y, r) => Math.hypot(sx - x, sy - y) < r })) return;
   if (env.backgroundTap) { env.backgroundTap(); return; }
   if (fx.clouds) {
     const lift = Math.min(0, env.viewY0) * 0.75;
-    const c = env.clouds.find(c => Math.abs(wx - c.x) < 120 * c.s && Math.abs(wy - (c.y + lift - 35 * c.s)) < 55 * c.s);
+    const c = env.clouds.find(c => Math.abs(sx - c.x) < 120 * c.s && Math.abs(sy - (c.y + lift - 35 * c.s)) < 55 * c.s);
     if (c) { pokeCloud(c); return; }
   }
   if (!ground) return;
-  if (wy >= SEA_TOP && wy < SEA_BOTTOM && fx.sea) {
+  if (sy >= SEA_TOP && sy < SEA_BOTTOM && fx.sea) {
     if (fx.particles) for (let i = 0; i < 14; i++) {
       const a = -Math.PI / 2 + rnd(rng, -0.9, 0.9), sp = rnd(rng, 1.5, 4.5);
       st.particles.push({ x: wx + rnd(rng, -6, 6), y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: rnd(rng, 18, 34), size: rnd(rng, 2, 3.5), sand: true, drop: true, floor: wy + rnd(rng, 0, 3),
@@ -93,7 +95,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
     }
     st.ripples.push({ x: wx, y: wy, t: 0 }); st.ripples.push({ x: wx, y: wy, t: -8 });
     splash();
-  } else if (wy >= SEA_BOTTOM) {
+  } else if (sy >= SEA_BOTTOM) {
     if (fx.particles) for (let i = 0; i < 12; i++) {
       const sd = rng.next() < 0.5 ? -1 : 1;
       st.particles.push({ x: wx + sd * rnd(rng, 2, 14), y: wy - rnd(rng, 0, 4), vx: sd * rnd(rng, 0.8, 3.2), vy: -rnd(rng, 1.5, 4.2), life: rnd(rng, 18, 30), size: rnd(rng, 2, 4), sand: true, floor: wy + rnd(rng, 0, 2),

@@ -28,3 +28,19 @@ test('the scenery settings apply behind a menu panel (#2800) @desktop', async ({
   expect(await shot(), 'the same settings paint the same beach').toBe(all);
   for (const off of ['sun', 'clouds', 'sea', 'shadows']) expect(await shot(off) === all, `${off} off changes the beach`).toBe(false);
 });
+
+test('a tap in the wardrobe hits an animal where it is painted (#2800) @desktop', async ({ page }) => {
+  const settings = JSON.parse(PRESETS.player['bv.settings']!);
+  settings.fx = { ...settings.fx, gimmicks: true };
+  await bootPage(page, { preset: { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, clock: 'deterministic', pins: { daytime: 'noon', ticks: 40 } });
+  const view = () => page.evaluate(() => { window.__tick(60); return window.__wbDebug!.sceneView(); });
+  await goTo(page, '/play', '#m-sub'); const home = await view();
+  await goTo(page, '/inventory', '#m-inventory'); const camera = await view();
+  expect(camera.s, 'the wardrobe camera is closer than the scenery').toBeGreaterThan(home.s * 1.2);
+  await page.evaluate(() => window.__wbDebug!.setGimmicks([{ type: 'starfish', x: 200, y: 565, t: 100, dir: 1, done: false, angle: 0, turn: 0 }]));
+  const turning = () => page.evaluate(() => window.__wbDebug!.gimmicks().map(g => g.type === 'starfish' && g.turn > 0));
+  expect(await turning()).toEqual([false]);
+  // The scenery stands at the home size on the wardrobe's ground line (y 500).
+  await page.mouse.click(home.ox + 200 * home.s, camera.oy + 500 * camera.s + 65 * home.s);
+  expect(await turning()).toEqual([true]);
+});

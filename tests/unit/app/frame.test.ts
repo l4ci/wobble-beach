@@ -760,13 +760,14 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
     let screen: ScreenId | null = 'm-step1';
     const app = createAppState({ createFxState, rng: seededRng(1) });
     app.session.match.phase = 'menu';
-    const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, homeView: () => home,
+    const sceneryView: { current?: Scene['backdrop'] } = {};
+    const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, homeView: () => home, sceneryView,
       input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
       sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
     });
     const paint = vi.spyOn(draw, 'drawFrame').mockImplementation(() => {});
     setFit(800, 600, 1);
-    return { app, open(next: ScreenId | null, camera = home.camera): Scene {
+    return { app, sceneryView, open(next: ScreenId | null, camera = home.camera): Scene {
       screen = next; setCameraTarget(app.session.camera, camera, 0); frame.draw(1);
       return paint.mock.lastCall![1];
     } };
@@ -791,6 +792,12 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
     expect(b.s).toBeCloseTo(1.5);
     expect(b.x1 - b.x0).toBeCloseTo(800 / 1.5);
     expect(b.oy + b.s * 500).toBeCloseTo(v.oy + v.s * 500);
+  });
+  it('hands the view it painted the scenery in to the taps, and clears it when the camera paints it again', () => {
+    const m = menuFrame(), scene = m.open('m-inventory', wardrobe);
+    expect(m.sceneryView.current).toBe(scene.backdrop); expect(scene.backdrop).toBeDefined();
+    m.open('m-step1');
+    expect(m.sceneryView.current).toBeUndefined();
   });
   it('the resting home and Play need no second view', () => {
     const m = menuFrame();

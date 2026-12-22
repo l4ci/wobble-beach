@@ -71,6 +71,8 @@ export interface FrameDeps {
   screenCamera?: ReturnType<typeof createScreenCamera>;
   /** The home camera's target and its canvas size: every menu scene paints the beach at that size, whatever its own camera does. */
   homeView?(): { width: number; height: number; camera: Camera };
+  /** Written with every frame: the view it painted the scenery in, when the camera of the screen shows another one. Taps read it. */
+  sceneryView?: { current?: View };
   /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
   menuColorPreview?(): ColorName | null;
   menuBallPreview?(): BallId | null;
@@ -138,8 +140,7 @@ export function createFrame(d: FrameDeps) {
   let reactionMatch = -1;
   /** The arena the last frame painted: its water carries the sea gimmicks. */
   let shownArena: Arena | undefined;
-  /** The view the last frame painted the scenery in, when the camera of the screen shows another one. */
-  let shownBackdrop: View | undefined;
+  const sceneryView = d.sceneryView ?? {};
   /** The menu scene of the last frame: home with its cards, a panel over the beach, the wardrobe, the tournament board, or none of them. */
   let menuScene: ScreenId | null | undefined;
   const impact = createImpactMotion();
@@ -203,7 +204,7 @@ export function createFrame(d: FrameDeps) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) restartScenery(fxState, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(clouds, fxRng, view);
-        updateGimmicks(fxState, fxRng, { arena: S.arena, shown: shownArena, fx: shownFlags(), view: shownBackdrop ?? view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
+        updateGimmicks(fxState, fxRng, { arena: S.arena, shown: shownArena, fx: shownFlags(), view: sceneryView.current ?? view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces, celebrates: side => !G.deviceLost(app, side) });
       },
@@ -273,7 +274,7 @@ export function createFrame(d: FrameDeps) {
       scene.backdrop = beachView(board);
       scene.arena = { draw: art.drawArena, id: 'beach', owner: fxState, identity: 'home', reduced: d.reducedMotion?.() ?? false };
     } else art?.forgetArena(fxState);
-    shownArena = scene.arena?.id; shownBackdrop = scene.backdrop;
+    shownArena = scene.arena?.id; sceneryView.current = scene.backdrop;
     if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;
@@ -337,7 +338,7 @@ export function createFrame(d: FrameDeps) {
     }
     const level = effectiveBotLevel(S);
     const screen = d.visibleScreen();
-    const set = S.viewZoomPreview === null ? shownSet(match.phase, screen) : { figures: true, bounds: true };
+    const set = S.viewZoomPreview === null ? shownSet(match.phase, screen, lobby) : { figures: true, bounds: true, net: !lobby };
     const ballScreen = lobby ? 'm-step1' : screen;
     const ballKind = lobby ? 'home' : screen ? screenMeta(screen).ball : undefined;
     const menuBall = match.phase === 'menu' && set.figures && ballScreen && ballKind
@@ -345,7 +346,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: lobby || !set.bounds, noFigures: !set.figures, noBounds: !set.bounds || !!S.attract,
+      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: !set.net, noFigures: !set.figures, noBounds: !set.bounds || !!S.attract,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
