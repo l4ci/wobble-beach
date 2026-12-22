@@ -1,19 +1,31 @@
 import { ensurePgTag, type TagDraw } from './account-numbers';
 import type pg from 'pg';
+import type { AccountProof } from './account-save-store';
 import { adminAccountPage, ADMIN_ACCOUNT_PAGE_SIZE } from './admin-accounts';
 import { DAY_MS, seriesStart } from './admin-store';
-import { LAST_ONLINE_WRITE_MS, VISIT_GAP_MS, type AuthStore, type CodeAttempt } from './auth-store';
+import { LAST_ONLINE_WRITE_MS, VISIT_GAP_MS, sameHash, type AuthStore, type CodeAttempt } from './auth-store';
 import { DEFAULT_POOL_CONFIG } from './config';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
 import { liveAccount, liveDevice } from './pg-read-fence';
 import { withTransaction } from './pg-transaction';
 import { CloudUnavailableError } from './store';
-export interface PgAuthStoreOptions { drawTag?:TagDraw; /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
+/**
+ * A sign-out code (#2649) is a row of `account_login_grants`, one per session: that table already holds a code hash with an atomic
+ * guess counter and an expiry. Both lookup keys of a login (`token_hash`, `request_hash`) carry this prefix, which no hex hash can
+ * equal, so no sign-in route ever finds the row. A used row stays as the receipt, with `SIGN_OUT_DONE` as its `request_hash`.
+ */
+const SIGN_OUT_KEY='sign-out-others:',SIGN_OUT_DONE=`${SIGN_OUT_KEY}done`;
+export interface PgAuthStoreOptions { drawTag?:TagDraw; /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem'|'sign-out-others')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
  const lockTimeoutMs=options.lockTimeoutMs??DEFAULT_POOL_CONFIG.lockTimeoutMs;
  /** Takes the deletion-journal lock, waiting at most `lockTimeoutMs` (this transaction only). */
  const journalLock=async(c:pg.PoolClient)=>{await c.query("SELECT set_config('lock_timeout',$1,true)",[String(lockTimeoutMs)]);await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);};
+ /** Locks the account and checks that its session is live at the time after the lock wait; null when it is not. */
+ const lockWithSession=async(c:pg.PoolClient,proof:AccountProof):Promise<{email:string;auth_epoch:string}|null>=>{
+  const a=(await c.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId])).rows[0];if(!a)return null;await assertAccountNotFenced(c,proof.accountId);
+  const s=await c.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);return s.rowCount?a:null;
+ };
  return {
   ensureTag:id=>ensurePgTag(pool,id,lockTimeoutMs,options.drawTag),
   async accountsPage(cursor){
@@ -121,9 +133,28 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     const r=await c.query('UPDATE accounts SET is_admin=$2,auth_epoch=auth_epoch+1 WHERE id=$1 AND activated AND is_admin<>$2 RETURNING id',[id,isAdmin]);if(r.rowCount)await c.query('DELETE FROM account_sessions WHERE account_id=$1',[id]);const exists=await c.query('SELECT id FROM accounts WHERE id=$1 AND activated',[id]);return !!exists.rowCount;
    });},
   async issueDeletion(hash,proof,expiresAt){return withTransaction(pool,async c=>{await journalLock(c);
-    const a=(await c.query<{email:string;auth_epoch:string}>('SELECT email,auth_epoch FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId])).rows[0];if(!a)return null;await assertAccountNotFenced(c,proof.accountId);
-    const s=await c.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);if(!s.rowCount)return null;
+    const a=await lockWithSession(c,proof);if(!a)return null;
     await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[proof.now()]);await c.query('INSERT INTO account_deletion_grants(token_hash,account_id,session_hash,auth_epoch,expires_at) VALUES($1,$2,$3,$4,$5)',[hash,proof.accountId,proof.sessionHash,a.auth_epoch,expiresAt]);return a.email;
+   });},
+  async issueSignOutOthers(proof,codeHash,expiresAt){return withTransaction(pool,async c=>{await journalLock(c);
+    const a=await lockWithSession(c,proof);if(!a)return null;const key=SIGN_OUT_KEY+proof.sessionHash;
+    await c.query(`INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch,request_hash,code_hash) VALUES($1,$2,$3,$4,$5,$1,$6)
+     ON CONFLICT(token_hash) DO UPDATE SET email=excluded.email,account_id=excluded.account_id,expires_at=excluded.expires_at,auth_epoch=excluded.auth_epoch,
+      request_hash=excluded.request_hash,code_hash=excluded.code_hash,code_attempts=0`,[key,a.email,proof.accountId,expiresAt,a.auth_epoch,codeHash]);
+    return a.email;
+   });},
+  async signOutOthers(proof,codeHash,maxAttempts){return withTransaction(pool,async c=>{await journalLock(c);
+    // The journal lock and the account row serialise this with every login; account writes check their session under the same row lock.
+    const a=await lockWithSession(c,proof);if(!a)return 'unauthorized';const key=SIGN_OUT_KEY+proof.sessionHash;
+    const g=(await c.query<{code_hash:string;code_attempts:number;request_hash:string}>('SELECT code_hash,code_attempts,request_hash FROM account_login_grants WHERE token_hash=$1 AND account_id=$2 AND auth_epoch=$3 AND expires_at>$4 FOR UPDATE',[key,proof.accountId,a.auth_epoch,proof.now()])).rows[0];
+    if(!g)return 'expired';if(g.code_attempts>=maxAttempts)return 'locked';
+    // A refusal returns instead of throwing, so the counted guess is committed.
+    if(!sameHash(g.code_hash,codeHash)){await c.query('UPDATE account_login_grants SET code_attempts=code_attempts+1 WHERE token_hash=$1',[key]);return g.code_attempts+1>=maxAttempts?'locked':'wrong-code';}
+    if(g.request_hash===SIGN_OUT_DONE)return 'repeated';
+    await c.query('DELETE FROM account_sessions WHERE account_id=$1 AND token_hash<>$2',[proof.accountId,proof.sessionHash]);
+    await c.query('DELETE FROM account_redeemed_grants WHERE account_id=$1',[proof.accountId]);
+    await c.query('UPDATE account_login_grants SET request_hash=$2 WHERE token_hash=$1',[key,SIGN_OUT_DONE]);
+    await options.beforeCommit?.('sign-out-others');return 'done';
    });},
  };
 }

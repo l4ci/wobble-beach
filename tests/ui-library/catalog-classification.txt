@@ -9,6 +9,7 @@ account-deletion-status composition
 account-form composition
 account-save-status composition
 account-session composition
+account-sign-out-others composition
 account-sign-out-refused composition
 account-status composition
 admin-accounts composition

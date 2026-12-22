@@ -4,6 +4,15 @@ export interface AccountSession { readonly accountId: string; readonly isAdmin: 
   readonly previousVisit?: string;
   /** Fixed random player number of this account; absent with an older server. */
   readonly tag?: number }
+/**
+ * "Sign out other devices" (#2649). `idle`: nothing asked for, or the code is void; `code`: a code is on its way and can be confirmed; `done`.
+ * `problem`: why the last step did not go through. All but `unknown` mean that no session ended; with `unknown` no answer
+ * came back, and confirming the same code again is safe. In `idle` a problem asks for a new code.
+ */
+export interface SignOutOthersView {
+  readonly stage: 'idle' | 'code' | 'done';
+  readonly problem: null | 'failed' | 'rate-limited' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unknown';
+}
 export interface AccountView {
   readonly enabled: boolean;
   readonly session: AccountSession | null;
@@ -18,12 +27,19 @@ export interface AccountView {
   readonly retryAfterMs?: number;
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
+  readonly signOutOthers?: SignOutOthersView;
 }
 export interface AccountActions {
   requestDeletion?(): Promise<void>;
   confirmDeletion?(): Promise<void>;
   /** Clears a failed deletion request so the box can close; the final stage keeps its status. */
   dismissDeletion?(): void;
+  /** Mails the code that `confirmSignOutOthers` needs; ends no session. */
+  requestSignOutOthers?(): Promise<void>;
+  /** Ends every other session of the account with the code from the mail. Never repeated on its own. */
+  confirmSignOutOthers?(code: string): Promise<void>;
+  /** Drops the open attempt; sends nothing. No effect while a request runs. */
+  dismissSignOutOthers?(): void;
   /** Reads the session. Without one, an open mail (`sent`, `wrong-code`) and a link or sign-out message stay; other states reset. */
   refresh(): Promise<void>;
   /** Sends nothing while another request runs (`AccountView.busy`) and then resolves to `false`: the status is not this mail's. */

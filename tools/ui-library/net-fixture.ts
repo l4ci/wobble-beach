@@ -119,6 +119,8 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     actions: {
       refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), submitCode: note('account.submitCode'), logout: note('account.logout'),
       requestDeletion: note('account.requestDeletion'), confirmDeletion: note('account.confirmDeletion'),
+      requestSignOutOthers: note('account.requestSignOutOthers'), confirmSignOutOthers: note('account.confirmSignOutOthers'),
+      dismissSignOutOthers: () => { emit('account.dismissSignOutOthers'); accountView.signOutOthers = { stage: 'idle', problem: null }; },
     },
     saves: saves ? { get view() { return saves; }, actions: {
       refresh: note('saves.refresh'), resolve: note('saves.resolve'), newDevice: note('saves.newDevice'), reactivate: note('saves.reactivate'),

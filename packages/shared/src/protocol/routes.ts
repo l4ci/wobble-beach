@@ -1,7 +1,7 @@
 import { isAdminAccounts, isAdminStats } from './admin';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
-  isAccountSaveCandidates, isAccountSavePoll, isAccountSaveWriteRequest, isAccountSelectionRequest, isSentReply, isSessionReply,
+  isAccountLogoutOthersCodeRequest, isAccountLogoutOthersRequest, isAccountSaveCandidates, isAccountSavePoll, isAccountSaveWriteRequest, isAccountSelectionRequest, isSentReply, isSessionReply,
 } from './account';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite } from './board';
 import { isAccountRating } from './rating';
@@ -49,6 +49,10 @@ export const ROUTES = {
   /** Completes a login with the 6-digit code from the mail, in the browser that requested it. */
   accountLoginCode: { method: 'POST', path: '/account/login/code', req: isAccountLoginCodeRequest, res: isSessionReply },
   accountLogout: { method: 'POST', path: '/account/logout' },
+  /** Sign out other devices (#2649): mails a 6-digit code to the account's address, bound to this session. */
+  accountLogoutOthersCode: { method: 'POST', path: '/account/logout-others/code', req: isAccountLogoutOthersCodeRequest, res: isSentReply },
+  /** Ends every other session of the account; 204. A refused code answers 403 or 429, never 401. The same code again ends nothing more. */
+  accountLogoutOthers: { method: 'POST', path: '/account/logout-others', req: isAccountLogoutOthersRequest },
   /** Slow keep-alive of a signed-in, visible page: records last-online. Session cookie and CSRF token like logout; 204. */
   accountHeartbeat: { method: 'POST', path: '/account/heartbeat' },
   accountDeleteLink: { method: 'POST', path: '/account/delete-link', req: isAccountDeleteLinkRequest, res: isSentReply },

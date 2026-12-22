@@ -1,6 +1,6 @@
 import type { Lang } from '../i18n/registry';
 import { ROUTES, normalizeLoginCode } from '@wobble/shared/protocol';
-import type { AccountSession, AccountView, AccountActions, AccountSaveReply } from '../ui/contracts/account';
+import type { AccountSession, AccountView, AccountActions, AccountSaveReply, SignOutOthersView } from '../ui/contracts/account';
 import type { AccountReply, AccountRequestsFor } from './account-request';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
@@ -80,6 +80,9 @@ export interface AccountService extends AccountActions {
   requestDeletion(): Promise<void>;
   confirmDeletion(): Promise<void>;
   dismissDeletion(): void;
+  requestSignOutOthers(): Promise<void>;
+  confirmSignOutOthers(code: string): Promise<void>;
+  dismissSignOutOthers(): void;
 }
 
 /** The JSON body of a reply, null when there is none or it is not JSON. */
@@ -88,6 +91,8 @@ const bodyOf = (res: AccountReply): unknown => res.kind === 'signed-out' ? null 
 const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : res.status;
 
 const ACCOUNT_ROUTE = { refresh: ROUTES.accountSession, login: ROUTES.accountLogin, confirm: ROUTES.accountConfirm, logout: ROUTES.accountLogout, 'delete-link': ROUTES.accountDeleteLink, delete: ROUTES.accountDelete } as const;
+
+const NO_ATTEMPT: SignOutOthersView = { stage: 'idle', problem: null };
 
 function sessionOf(value: unknown, onRegistered?: () => void): AccountSession {
   if (!ROUTES.accountSession.res(value)) throw new Error('bad reply');
@@ -106,6 +111,9 @@ export function createAccountService(d: AccountDeps): AccountService {
   let session: AccountSession | null = null;
   let status: AccountView['status'] = api === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
   let busy = false, retryAfterMs: number | undefined, mailTo: string | undefined;
+  /** The open "sign out other devices" attempt. The server binds its code to the session that asked, so it ends with that session. */
+  let others: { session: string; state: SignOutOthersView } | null = null;
+  const othersOf = (): SignOutOthersView => session && others?.session === session.csrfToken ? others.state : NO_ATTEMPT;
   /** A sign-in mail is out and its code can still be typed. */
   const mailOpen = (): boolean => !session && (status === 'sent' || status === 'wrong-code');
   let read: SessionRead = { failed: false, count: 0 };
@@ -115,6 +123,7 @@ export function createAccountService(d: AccountDeps): AccountService {
   const view: AccountView = {
     get enabled() { return api !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
+    get signOutOthers() { return othersOf(); },
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
     get retryAfterMs() { return retryAfterMs; }, get mailTo() { return mailOpen() ? mailTo : undefined; },
   };
@@ -207,6 +216,39 @@ export function createAccountService(d: AccountDeps): AccountService {
     } catch { status = 'error'; }
     finally { busy = false; d.changed(); }
   }
+  /** One step of "sign out other devices": the request for a code, or with `raw` its confirmation. */
+  async function signOutOthers(raw?: string): Promise<void> {
+    if (busy || api === null || !session) return;
+    const own = session.csrfToken, confirming = raw !== undefined, code = confirming ? normalizeLoginCode(raw) : null;
+    const settle = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null): void => { others = { session: own, state: { stage, problem } }; };
+    // Not six digits: no request, the same message as a wrong code.
+    if (confirming && code === null) { settle('code', 'wrong-code'); d.changed(); return; }
+    busy = true; retryAfterMs = undefined; d.changed();
+    const auth = { session: 'required', device: 'none' } as const;
+    const reply = confirming
+      ? await api.send(ROUTES.accountLogoutOthers, { auth, body: { code, confirm: true }, errorBody: true })
+      : await api.send(ROUTES.accountLogoutOthersCode, { auth, body: { lang: d.language?.() }, errorBody: true });
+    const res = statusOf(reply), error = (bodyOf(reply) as { error?: unknown } | null)?.error;
+    const stay = confirming ? 'code' : 'idle';
+    if (reply.kind === 'ok') {
+      if (confirming) settle('done');
+      else if (ROUTES.accountLogoutOthersCode.res(reply.body)) settle('code');
+      else settle('idle', 'failed');
+    }
+    else if (error === 'wrong-code') settle('code', 'wrong-code');
+    else if (error === 'code-expired') settle('idle', 'code-expired');
+    else if (error === 'too-many-attempts') settle('idle', 'code-locked');
+    else if (res === 429) settle(stay, 'rate-limited');
+    // No answer or a server error to a confirmation: the sessions may have ended. The same code again settles it.
+    else settle(stay, confirming && (res === 0 || res >= 500) ? 'unknown' : 'failed');
+    busy = false; d.changed();
+    // The session itself was refused. Read it instead of dropping it: another tab may have signed in again with a newer one.
+    if (res === 401 || res === 410 || error === 'csrf') await launch('refresh');
+  }
+  function dismissSignOutOthers(): void {
+    if (busy || !others) return;
+    others = null; d.changed();
+  }
   function launch(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy) return Promise.resolve();
     const task = run(kind, email); active = task;
@@ -218,7 +260,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
     deletionStatus = 'idle'; d.changed();
   }
-  return { view, sessionRead: () => read, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
+  return { view, sessionRead: () => read, heartbeat, dismissDeletion, requestSignOutOthers: () => signOutOthers(), confirmSignOutOthers: raw => signOutOthers(raw), dismissSignOutOthers, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || api === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: async email => busy ? false : launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };

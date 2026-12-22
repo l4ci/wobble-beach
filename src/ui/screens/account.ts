@@ -9,6 +9,7 @@ import { accountStatusHintKey, accountStatusKey, type AccountStatusId } from '..
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+import { mountSignOutOthers, signOutOthersHtml } from '../components/sign-out-others';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 export { collectionSummary } from '../components/collection-summary';
@@ -26,6 +27,7 @@ const HTML = `
     ${loginCodeHtml('account-code')}
     <p id="account-note" class="mute"></p>
     ${legalLinksHost('account-legal')}
+    ${signOutOthersHtml('account-others')}
     <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>`;
 
 export interface AccountTabHandle {
@@ -163,6 +165,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   let deleteOpened = false;
   let emailInvalid = false;
   const code = mountLoginCode('account-code', raw => { void signInWithCode(raw); });
+  const others = mountSignOutOthers('account-others', () => ctx.cloud?.account);
   let submitting = false, wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
     const account = ctx.cloud?.account;
@@ -195,6 +198,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     $('account-send').textContent = t(model.form === 'resend' ? 'account.resend' : 'account.send');
     $('account-note').hidden = !model.showLocalNote;
     $('account-note').textContent = model.showLocalNote ? t(account.view.session ? 'account.note.local' : 'account.note.guest') : '';
+    others.render();
     const del = accountDeleteModel(account.view, deleteOpened);
     $('account-deletion').hidden = !saves || !del.visible;
     $('account-del-text').textContent = del.text;

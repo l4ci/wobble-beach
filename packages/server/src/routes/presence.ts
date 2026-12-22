@@ -22,13 +22,19 @@ export const PRESENCE_MESSAGES_PER_MINUTE = 60;
 /** What may wait unsent on one socket; a client that reads nothing is dropped, not buffered. */
 export const PRESENCE_MAX_BUFFERED_BYTES = 16 * 1024;
 
+/** The registry plus the sockets behind it: only this module knows which session opened which socket. */
+export interface PresenceRoutes extends Presence {
+  /** Sign out other devices (#2649): closes every socket of `accountId` that another session than `keptSession` (its hash) opened. */
+  dropOtherSessions(accountId: string, keptSession: string): void;
+}
+
 /**
  * Presence (#2327): `POST /account/presence/pass` proves the account over HTTP and answers a single-use pass; the socket
  * `GET /presence` redeems it with its first message (`hello`), so no secret goes into a URL. A redeemed socket hears its friends'
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms): Presence {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms): PresenceRoutes {
   const store = deps.store.friends;
   const presence = createPresence({ now: clock.now, rooms });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
@@ -38,8 +44,12 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
   const options = { bodyLimit: 1024, config: { rateLimit: false as const, surface: 'board' as const } };
   const perConnection = createBudget(clock.now, { messages: PRESENCE_MESSAGES_PER_MINUTE, bytes: PRESENCE_MESSAGES_PER_MINUTE * PRESENCE_MAX_BYTES });
 
+  /** A pass outlives its session by up to a minute; this read does not extend the idle deadline. */
+  const sessionLive = async (session: string): Promise<boolean> => !!deps.auth && !!(await deps.auth.store.session(session, clock.now(), deps.auth.policy.idleMs, clock.now, false));
+
   /** `heard`: when the client last answered or sent anything; `dead`: dropped for a missed ping. */
-  interface Live { socket: { terminate(): void; ping(): void }; alive: boolean; heard: number; dead: boolean }
+  interface Live { socket: { terminate(): void; ping(): void; close(code: number, reason: string): void }; alive: boolean; heard: number; dead: boolean;
+    /** Whose pass the socket redeemed; null before `hello`. */ owner: { accountId: string; session: string } | null }
   const sockets = new Set<Live>();
   const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
   sweeper.unref();
@@ -59,7 +69,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
     const { proof } = await admit(req, reply, passBudget);
     // No published, live entry: no presence (the client stops asking until something changes).
     if (!(await store.presence(proof.accountId))) return reply.code(409).send({ error: 'no-entry' });
-    return reply.code(201).send(passes.pass(proof.accountId) satisfies PresencePass);
+    return reply.code(201).send(passes.pass(proof.accountId, proof.sessionHash) satisfies PresencePass);
   });
   app.put(ROUTES.presenceSettings.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, settingsBudget);
@@ -75,7 +85,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
     config: { rateLimit: { max: PRESENCE_CONNECTS_PER_MINUTE_PER_IP, timeWindow: '1 minute', keyGenerator: req => `presence:${clientKey(req.ip)}` } },
   }, socket => {
     const id = `p${nextConnection++}`;
-    const live: Live = { socket, alive: true, heard: clock.now(), dead: false };
+    const live: Live = { socket, alive: true, heard: clock.now(), dead: false, owner: null };
     sockets.add(live);
     const conn: PresenceConnection = { send: msg => sendBounded(socket, JSON.stringify(msg), PRESENCE_MAX_BUFFERED_BYTES), close: () => socket.close(4410, 'gone') };
     /** The redeemed account; null until `hello`, 'pending' while its store read runs. */
@@ -92,11 +102,15 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
       if (!msg) { socket.close(1008, 'bad-request'); return; }
       if (msg.t === 'hello') {
         if (account !== null) { socket.close(1008, 'bad-request'); return; }
-        const accountId = passes.redeem(msg.pass);
-        if (accountId === null) { socket.close(4401, 'pass'); return; }
+        const owner = passes.redeem(msg.pass);
+        if (owner === null) { socket.close(4401, 'pass'); return; }
+        const { accountId } = owner;
         account = 'pending';
-        void store.presence(accountId).then(found => {
+        // From here `dropOtherSessions` finds the socket; a session that ended before is caught by the read below.
+        live.owner = owner;
+        void Promise.all([store.presence(accountId), sessionLive(owner.session)]).then(([found, signedIn]) => {
           if (closed) return;
+          if (!signedIn) { socket.close(4401, 'pass'); return; }
           if (!found) { socket.close(4403, 'no-entry'); return; }
           if (presence.connections(accountId) >= PRESENCE_CONNECTIONS_MAX) { socket.close(4429, 'too-many'); return; }
           account = accountId;
@@ -128,5 +142,10 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
       if (account !== null && account !== 'pending') presence.disconnect(account, conn, live.dead ? live.heard : clock.now());
     });
   });
-  return presence;
+  return {
+    ...presence,
+    dropOtherSessions(accountId, keptSession) {
+      for (const { owner, socket } of sockets) if (owner?.accountId === accountId && owner.session !== keptSession) socket.close(4410, 'gone');
+    },
+  };
 }
