@@ -816,13 +816,16 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
     expect(scene.view.s).not.toBeCloseTo(s);
     expect(scene.backdrop).toMatchObject({ s, ox, oy });
   });
-  it('the match behind the welcome card plays on the beach, with its net and players', () => {
+  it('the match behind the welcome card plays on the home-sized beach, with its net and players but no court bounds', () => {
     const m = menuFrame();
     m.app.session.attract = { prevMode: 'bot' };
     m.app.session.match.phase = 'play';
-    const scene = m.open('m-onboard');
-    expect(scene.arena?.id).toBe('beach');
-    expect(scene).toMatchObject({ noFigures: false, noNet: false, noBounds: false });
+    const scene = m.open('m-onboard', { x: 500, y: 300, zoom: 1, ax: .5, ay: .5 });
+    expect(scene.arena).toMatchObject({ id: 'beach', identity: 'home' });
+    expect(scene).toMatchObject({ noFigures: false, noNet: false, noBounds: true });
+    const b = scene.backdrop!, v = scene.view;
+    expect(b.s).toBeCloseTo(1.5);
+    expect(b.oy + b.s * 500).toBeCloseTo(v.oy + v.s * 500);   // the players stand on the painted sand
   });
   it('the welcome match keeps the old scenery when the art came late', () => {
     const m = menuFrame();

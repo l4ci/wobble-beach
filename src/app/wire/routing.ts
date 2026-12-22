@@ -111,7 +111,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const scene = createSceneInteraction({ view, fx, fxState,
     arena: () => !S.replayPlayer && S.arena ? arenaArt()?.activeArena(fxState) : undefined, rng: h.match.fxRng, session: S, match, blobs, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
     postVisible: () => !(match.phase === 'menu' && (router.visible() === 'm-inventory' || screenCamera.isHome(router.visible(), match.phase))),
-    figuresVisible: () => shownSet(match.phase, router.visible()).figures, boundsVisible: () => shownSet(match.phase, router.visible()).bounds,
+    figuresVisible: () => shownSet(match.phase, router.visible()).figures, boundsVisible: () => !S.attract && shownSet(match.phase, router.visible()).bounds,
     netTop: () => match.phase === 'menu' ? NET_TOP : netTop(ruleInputs(S)),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });
   const homeScreens = { 'm-step1': () => h.menuScreens.mainMenu, 'm-sub': () => h.menuScreens.modeSelect, 'm-pause': () => h.menuScreens.pauseMenu, 'm-online': () => h.menuScreens.onlineLobby } as const;

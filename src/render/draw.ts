@@ -44,7 +44,7 @@ export interface Scene extends HudScene {
   noNet?: boolean;
   /** Behind a panel: neither wobble nor ball. */
   noFigures?: boolean;
-  /** Behind a panel and in the wardrobe: no flag poles and no darker strips beside the court. */
+  /** Behind every menu panel and in the wardrobe: no flag poles and no darker strips beside the court. */
   noBounds?: boolean;
   /** The view the arena is painted in when it is not `view`: the wardrobe camera is closer than its scenery. */
   backdrop?: View;
