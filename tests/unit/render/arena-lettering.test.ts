@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Arena } from '../../../src/config/arenas';
+import { createFxState } from '../../../src/fx/state';
+import { LABEL_FONT } from '../../../src/render/text';
+import { recordingCanvas } from '../fx/recording-canvas';
+
+vi.mock('../../../src/render/background', () => ({ drawCourtBounds: () => undefined }));
+
+const { drawArena } = await import('../../../src/render/arenas');
+
+const BOARDS = 8;
+/** The canvas font at each painted board, over all canvases of the test. */
+let boards: string[] = [];
+let canvases = 0;
+let fontLoaded = true;
+
+function canvas(width = 1000, height = 600) {
+  const state: Record<string, unknown> = { globalAlpha: 1 };
+  return recordingCanvas({ width, height, state, handlers: {
+    fillText: (text: string) => { if (text === 'WOBBLE BEACH') boards.push(String(state.font)); },
+  } });
+}
+const env = () => ({
+  view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 1000, y1: 600, dpr: 1 },
+  fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: false, particles: false, fps: false, screenShake: true },
+  frame: 0, sunFlash: 0, flagFlapT: [0, 0] as [number, number], clouds: [], glitter: [], gimmicks: [], actors: [], sandTex: {} as HTMLCanvasElement,
+  rng: { next: () => 0 }, daytime: 'noon' as const,
+});
+function court(id: Arena) {
+  const { ctx } = canvas(), owner = createFxState();
+  return (frames: number) => { for (let i = 0; i < frames; i++) drawArena(ctx, { id, owner, identity: 1, reduced: false }, env()); };
+}
+
+beforeEach(() => {
+  boards = []; canvases = 0; fontLoaded = true;
+  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} });
+  vi.stubGlobal('document', {
+    createElement: () => { canvases++; return canvas().canvas; },
+    fonts: { check: () => fontLoaded, addEventListener: () => {} },
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('lettering on the stadium boards', () => {
+  it('uses the display font of the game', () => {
+    court('stadium')(1);
+    expect(boards).toHaveLength(BOARDS);
+    for (const font of boards) expect(font).toBe(LABEL_FONT(parseFloat(font)));
+  });
+
+  it('is painted once while the font stays the same', () => {
+    court('stadium')(5);
+    expect(boards).toHaveLength(BOARDS);
+  });
+
+  it('is painted again exactly once when the font arrives after the first paint', () => {
+    fontLoaded = false;
+    const draw = court('stadium');
+    draw(3);
+    expect(boards).toHaveLength(BOARDS);
+    fontLoaded = true;
+    draw(5);
+    expect(boards).toHaveLength(2 * BOARDS);
+  });
+
+  it('does not rebuild an arena without lettering when the font arrives', () => {
+    fontLoaded = false;
+    const draw = court('city');
+    draw(2);
+    const before = canvases;
+    fontLoaded = true;
+    draw(2);
+    expect(canvases).toBe(before);
+  });
+});

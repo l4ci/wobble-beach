@@ -5,6 +5,7 @@ import type { Gimmick, GimmickType } from '../../config/gimmick-state';
 import { brushes, type Paint } from './brushes';
 import { ACTOR_TICKS_PER_SECOND, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
 import { discoveries, type Bottle } from './discoveries';
+import { LABEL_FONT } from '../text';
 import { fadeMask } from './fade';
 import { visitorPainter } from './visitors';
 
@@ -842,7 +843,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     for (let x = 0; x < 1100; x += 152) {
       rect(x, 442, 148, 19, x % 304 ? '#2976da' : '#ffc645', 2);
       ctx.fillStyle = x % 304 ? '#fff' : ink;
-      ctx.font = '13px Luck';
+      ctx.font = LABEL_FONT(13);
       ctx.textAlign = 'center';
       ctx.fillText('WOBBLE BEACH', x + 74, 458);
     }

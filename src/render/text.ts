@@ -16,6 +16,10 @@ export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / v
 export const LABEL_LINE_H = 17;
 /** Canvas font of the jelly lettering (labels, score, HUD lines) at `size` px. */
 export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
+/** Whether the display font can paint now. Pictures that are painted once with lettering ask, so they can be painted again when it arrives. */
+export function labelFontReady(): boolean {
+  return typeof document === 'undefined' || !document.fonts || document.fonts.check('16px "Luckiest Guy"');
+}
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
 /**
  * Drawn mark in front of the first line (flag, robot). `w`/`h` are its size in em of the fitted font; `gap` the space to the text.

@@ -7,6 +7,7 @@ import { drawKiteBoats } from '../gimmicks';
 import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';
+import { labelFontReady } from '../text';
 import { createIllustration } from './illustration';
 import { visitorPainter } from './visitors';
 
@@ -109,7 +110,9 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   const { id, owner, identity, reduced } = scene,
     { fx, daytime } = env;
   const width = ctx.canvas.width > 1250 ? 1500 : 1000;
-  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks].join('/');
+  // The stadium boards carry lettering in the cached art: when the font arrives late, the art is built once more.
+  const lettering = id !== 'stadium' || labelFontReady();
+  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks, lettering].join('/');
   let stage = active.get(owner);
   if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
     stage = makeStage(ctx, scene, env, signature, width);
