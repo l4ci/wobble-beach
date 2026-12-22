@@ -36,13 +36,13 @@ const wardrobeNew: LibraryCase = {
     { state: 'worn', selector: '#inv-grid .inv-tile.on:has([data-part="sharktooth"])', act: () => { click('#inv-grid [data-part="sharktooth"]'); click('#inv-buy'); } },
   ],
   async mount(fixture) {
-    const [{ mountInventory }, { equip }, model] = await Promise.all([
+    const [{ mountInventory }, { wearItem }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'sharktooth'], skinParts: [], gold: 500 }),
     ]);
     const p = model.ctx.session.profile!;
     const screen = mountInventory(cardRoot(), { ...model.ctx,
-      profileActions: { ...model.ctx.profileActions, equip(id) { p.skin = equip(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
+      profileActions: { ...model.ctx.profileActions, equip(id) { wearItem(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
     });
     model.ctx.router.register(screen.def, screen.el);
     screen.show({ tab: 'featured' });
@@ -50,8 +50,8 @@ const wardrobeNew: LibraryCase = {
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
 async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
-  const [{ mountInventory }, { equip, equipBall }, { colorOfItem }, model] = await Promise.all([
-    import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
+  const [{ mountInventory }, { wearItem }, model] = await Promise.all([
+    import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
     screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
@@ -61,13 +61,7 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinPar
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
     ...live ? { cloud: { ...(model.ctx.cloud ?? inertCloud()), economy: economyPorts(model.ctx.session, { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } } : {},
-    profileActions: { ...model.ctx.profileActions, equip(id) {
-      const color = colorOfItem(id);
-      if (color) { p.color = color; delete p.colorRandom; }
-      else if (id.startsWith('ball:')) { p.ball = equipBall(p, id); delete p.ballRandom; }
-      else p.skin = equip(p, id);
-      fixture.emit({ name: 'profile.equip', value: id });
-    } },
+    profileActions: { ...model.ctx.profileActions, equip(id) { wearItem(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
   });
   model.ctx.router.register(screen.def, screen.el);
   screen.show({ tab: options.tab });
@@ -401,7 +395,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
     ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-foot:not([hidden])' }]
     : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-foot:not([hidden])' }],
   async mount(fixture) {
-    const [{ mountInventory }, { activeSeasons }, { equipBall }, model] = await Promise.all([
+    const [{ mountInventory }, { activeSeasons }, { wearItem }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/inventory'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
     ]);
@@ -409,9 +403,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
     const p = model.ctx.session.profile!;
     Object.assign(model.ctx.query, { itemSeasons: () => seasons });
     const inventory = mountInventory(cardRoot(), { ...model.ctx,
-      profileActions: { ...model.ctx.profileActions, equip(id) {
-        p.ball = equipBall(p, id); delete p.ballRandom; fixture.emit({ name: 'profile.equip', value: id });
-      } },
+      profileActions: { ...model.ctx.profileActions, equip(id) { wearItem(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
     });
     model.ctx.router.register(inventory.def, inventory.el); inventory.show();
     pickTab('ball');

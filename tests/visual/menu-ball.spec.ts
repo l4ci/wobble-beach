@@ -159,7 +159,7 @@ for (const [width, height] of [[1280, 800], [393, 851]]) {
     for (const point of [wobble, ballPoint]) {
       expect(await page.evaluate(p => {
         const target = document.elementFromPoint(p.x, p.y);
-        return { present: !!target, control: !!target?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row') };
+        return { present: !!target, control: !!target?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip') };
       }, point), 'object click reaches the page clear of menu controls').toEqual({ present: true, control: false });
       const before = await nodes();
       await page.mouse.click(point.x, point.y);
@@ -174,7 +174,7 @@ for (const [width, height] of [[1280, 800], [393, 851]]) {
         for (let x = 16; x < innerWidth - 16; x += 8) {
           if (Math.abs(x - wobble.x) < 60 * v.s || Math.hypot(x - ball.x, y - ball.y) < ball.radius + 16) continue;
           const target = document.elementFromPoint(x, y);
-          if (target && !target.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) return { x, y };
+          if (target && !target.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip')) return { x, y };
         }
       }
       throw new Error('no free sand patch found');

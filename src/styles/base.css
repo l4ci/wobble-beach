@@ -45,7 +45,6 @@
   /* The board panel (#1204): one rule set for both hosts, the menu card (#cardwrap) and the game overlay (.board, board-overlay.css). */
   .cardwrap{display:none}
   .cardwrap,.board{position:relative;flex-direction:column;box-sizing:border-box;width:min(720px,100%);max-height:min(calc(var(--app-height,calc(100 * var(--vh))) * .96),calc(var(--app-height,calc(100 * var(--dvh))) - max(var(--panel-top,36px),var(--panel-floor,0px)) - 12px - var(--safe-area-bottom)));color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);padding:30px 0 0;font-size:16px;box-shadow:0 8px 0 var(--ink),0 28px 40px rgba(0,0,0,.32)}
-  .cardwrap.wide{width:min(980px,100%)}
   /* Desktop upper bound (#1626): on a tall desktop window a menu card stops at --card-max-height and its body scrolls. Phones and tablets
      (narrow, portrait or coarse pointer) keep the window-relative limit; the game boards (.board) keep theirs. */
   @media (min-width:900px) and (orientation:landscape) and (pointer:fine){

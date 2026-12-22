@@ -34,7 +34,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
   { selector: '.modebtn, .mode-career, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist, .rp-main', reason: 'card, tile and display-type buttons: layout, not menu controls (.rp-main is a whole replay row, #2612) (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
-  { selector: '.go, .slot.add', reason: 'display-type call-to-action buttons (Luckiest Guy, 24 to 38px): not drawn in the mockup, maintainer decision pending' },
+  { selector: '.slot.add', reason: 'display-type call-to-action button (Luckiest Guy, 26px): not drawn in the mockup, maintainer decision pending' },
 ];
 
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.

@@ -56,8 +56,8 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon });
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), refused = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon, refused });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
@@ -75,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -624,10 +624,11 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p1', estimate: NOTHING }] }));
   });
-  it('a 4xx refusal is only logged', async () => {
+  it('a 4xx refusal is logged and never handed over; another account hears nothing of it (#2788)', async () => {
     const r = await finished(async () => ({ ok: false, status: 422, error: 'ticket-void', reason: null, retryAfterMs: null }));
     expect(r.unsent).not.toHaveBeenCalled();
     expect(r.logs.some(l => l.includes('log upload failed'))).toBe(true);
+    expect(r.refused).not.toHaveBeenCalled();   // `finished` signs another account in before the log goes out
   });
   it('an accepted upload hands nothing over', async () => {
     const r = await finished(async () => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner: 0, ticks: 1 } } }) as never);

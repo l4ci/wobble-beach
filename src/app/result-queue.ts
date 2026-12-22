@@ -27,7 +27,7 @@ export interface ResultQueueDeps {
   account(): string | null;
   now(): number;
   schedule(ms: number, fn: () => void): void;
-  /** The server booked the result of this profile. */
+  /** The server booked the result of this profile, or may have (`unread`): its economy is read again. */
   onBooked(profileId: string): void;
   /** Accepted finished career win, after account and participant fencing. */
   careerWon?(profileId: string, opponentId: string): void;
@@ -51,9 +51,10 @@ export const GIVE_UP_KEEP_MS = 30 * 24 * 60 * 60_000;
 
 /** What one entry did in one pass: gone for good (booked or not), moved to `pending`, or left as it is. */
 type Step = 'booked' | 'dropped' | 'pending' | 'keep';
-type Attempt = { step: Step; result?: VerifiedResult };
+/** `unread`: a success answer that could not be read, so the server may have booked the result (#2788). */
+type Attempt = { step: Step; result?: VerifiedResult; unread?: boolean };
 /** The queue's step per upload outcome (`match-upload.ts`): a transient failure waits for the next pass, a final one is gone. */
-const QUEUE_STEP: Record<UploadOutcome, Step> = { booked: 'booked', stored: 'pending', transient: 'keep', final: 'dropped' };
+const QUEUE_STEP: Record<UploadOutcome, Step> = { booked: 'booked', stored: 'pending', transient: 'keep', unknown: 'keep', final: 'dropped' };
 
 export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   const { kv, client } = deps;
@@ -65,7 +66,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   /** A queued entry: send the log. A stored log (pending, or `ticket-used`) leaves only its verdict to read. */
   async function submit(e: QueuedResult): Promise<Attempt> {
     const reply = await client.submit(e.ticketId, e.submission);
-    return { step: QUEUE_STEP[uploadOutcome(reply)], ...(reply.ok && reply.body.status === 'accepted' ? { result: reply.body.result } : {}) };
+    const outcome = uploadOutcome(reply);
+    return { step: QUEUE_STEP[outcome], unread: outcome === 'unknown', ...(reply.ok && reply.body.status === 'accepted' ? { result: reply.body.result } : {}) };
   }
   /** A pending entry: the log is stored, read how the ticket closed. */
   async function read(e: QueuedResult): Promise<Attempt> {
@@ -84,10 +86,14 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
     }
   }
 
-  function replace(e: QueuedResult, state: 'queued' | 'pending' | null): void {
+  function replace(e: QueuedResult, state: 'queued' | 'pending' | null, unread = false): void {
     const q = readResultQueue(kv);
-    q.entries = q.entries.flatMap(x => !same(x, e) ? [x] : state === null ? [] : [{ ...x, state }]);
+    q.entries = q.entries.flatMap(x => !same(x, e) ? [x] : state === null ? [] : [{ ...x, state, ...(unread ? { unread: true as const } : {}) }]);
     writeResultQueue(kv, q);
+  }
+  /** The wait ended without a sure answer: a result the server may have booked reads the economy again and says nothing (#2788). */
+  function unanswered(e: QueuedResult): void {
+    if (e.unread) e.participants.forEach(p => deps.onBooked(p.profileId)); else deps.onNotBooked(e);
   }
   /** Expired entries of other accounts go without a word: their ticket is closed, and that account may never sign in here again. */
   function evicted(entries: QueuedResult[]): QueuedResult[] {
@@ -102,10 +108,10 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       const e = readResultQueue(kv).entries.find(x => same(x, snapshot));
       if (!e) continue;
       if (!mine(e)) continue;   // another account's results wait for that account
-      if (over(e)) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
-      const { step, result } = await (e.state === 'queued' ? submit(e) : read(e));
+      if (over(e)) { replace(e, null); unanswered(e); progress = true; continue; }
+      const { step, result, unread } = await (e.state === 'queued' ? submit(e) : read(e));
       if (!mine(e)) continue;   // the account changed while the request ran: the answer is still true, nothing else is touched
-      if (step === 'keep') continue;
+      if (step === 'keep') { if (unread) replace(e, 'queued', true); continue; }
       progress = true;
       if (step === 'pending') { replace(e, 'pending'); continue; }
       // Participants may have been removed while the request ran. Only those still waiting receive its effects.
@@ -158,7 +164,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   function lastTry(entry: QueuedResult): void {
     directEntries.add(entry);
     direct = direct.then(async () => {
-      const { step: outcome, result }: Attempt = mine(entry) && entry.participants.length ? await (entry.state === 'pending' ? read(entry) : submit(entry)).catch((): Attempt => ({ step: 'keep' })) : { step: 'dropped' };
+      const { step: outcome, result, unread }: Attempt = mine(entry) && entry.participants.length ? await (entry.state === 'pending' ? read(entry) : submit(entry)).catch((): Attempt => ({ step: 'keep' })) : { step: 'dropped' };
       const step = entry.state === 'pending' && outcome === 'keep' ? 'pending' : outcome;
       directEntries.delete(entry);
       if (!entry.participants.length) return;
@@ -166,7 +172,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
         if (step === 'booked') confirmCareer(entry, result);
         entry.participants.forEach(p => deps.onBooked(p.profileId));
       }
-      else if (step !== 'booked' && step !== 'pending') deps.onNotBooked(entry);
+      else if (step === 'keep') unanswered(unread ? { ...entry, unread } : entry);
+      else if (step === 'dropped') deps.onNotBooked(entry);
     });
   }
 

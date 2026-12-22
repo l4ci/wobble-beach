@@ -329,7 +329,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (s.mode === 'bot') deps.openMatch?.clear();   // a given-up match is no open match (#2407)
   s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
   const ticket = s.ticketLog; s.ticketLog = null;
-  s.giveUp = { giver: by, ...(ticket ? { ticketId: ticket.id } : {}) };
+  s.giveUp = { giver: by };
   s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
   s.match.autoRestart = overHoldTicks(s.mode);   // after the checksum, which covers it: the board stands as long as after a played end (#2782)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum, giveUp: { seat: by } });

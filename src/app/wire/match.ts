@@ -55,7 +55,7 @@ import type { MatchScreens, ProfileScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 import { pickPersonality } from '../personality-pick';
-import { endUnpaid, matchAwards } from '../settlement';
+import { matchAwards } from '../settlement';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -90,7 +90,7 @@ interface MatchInputs {
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
   online: Pick<OnlineGroup, 'online' | 'eventNow'>;
-  account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'board' | 'careerWon'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career opens (#1852): the screens are mounted after this group. */
   profileScreens: Pick<ProfileScreens, 'career'>;
@@ -131,8 +131,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)) },
-    // A live profile's give-up that earns nothing after all: with the switch off the client paid it itself (AC-6 of #1346).
-    refused: (ticketId, profileId) => { if (h.account.economy?.live(profileId)) { endUnpaid(S, ticketId); toast(t('screens.menu.resultNotBooked')); } },
+    // A match that earns nothing after all (#2788): the result queue's notice, for live profiles only.
+    refused: (ticketId, profileIds) => h.account.resultRefused?.(ticketId, profileIds),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
     careerWon: h.account.careerWon,
     settled: id => h.account.economy?.settled(id),

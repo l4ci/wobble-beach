@@ -22,7 +22,7 @@ for (const [width, height] of SIZES) for (const [id, selector] of CARDS) {
     expect(k, 'the menu is zoomed at this size').toBeGreaterThan(1);
     const box = await page.locator(selector).evaluate(card => {
       // The ribbon and the close X overhang the card, and its shadow hangs 8 of its own px below it.
-      const rects = [card, ...card.querySelectorAll('.ptitle,.pclose,.event-ribbon,.event-close')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
+      const rects = [card, ...card.querySelectorAll('.ptitle,.pclose,.event-ribbon')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
       return { top: Math.min(...rects.map(r => r.top)), left: Math.min(...rects.map(r => r.left)), right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom)), zoom: card.getBoundingClientRect().width / (card as HTMLElement).offsetWidth };
     });
     expect(box.top).toBeGreaterThanOrEqual(0); expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width);
