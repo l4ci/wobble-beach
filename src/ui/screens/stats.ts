@@ -146,15 +146,17 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
   }
   filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
-  /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. */
+  /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. A player who moved the focus meanwhile keeps it. */
   $('pf-ach').addEventListener('click', e => {
     const btn = closestTarget<HTMLButtonElement>(e, 'button[data-claim]'), id = btn?.dataset.claim;
     if (!btn || !id || statsFrom === 'pause' || !ctx.profileActions) return;
     const claims = () => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
     const at = claims().indexOf(btn), hadFocus = document.activeElement === btn;
     const done = (): void => {
+      // A repaint before the answer takes the pressed button away and leaves the focus on the body.
+      const focused = document.activeElement, untouched = focused === btn || (!btn.isConnected && focused === document.body);
       render();
-      if (hadFocus) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
+      if (hadFocus && untouched) { const left = claims(); (left[at] ?? left[at - 1] ?? filterSel).focus(); }
     };
     // A live profile claims through the server: the answer comes later (#1346); a local claim answers at once.
     const tiers = rewardTiers();

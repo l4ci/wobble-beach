@@ -378,6 +378,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     } catch { if (c === connection) status = 'error'; }
     finally { busy = false; changed(); }
     if (c === connection && token) await refresh();
+    else if (rerun) { rerun = false; arm(0); }   // the identity changed meanwhile: its save read waited for this request
   }
   return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
     guestImportNote: () => economyNote.live && economyNote.connection === connection,

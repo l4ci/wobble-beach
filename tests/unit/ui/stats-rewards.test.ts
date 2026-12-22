@@ -112,3 +112,40 @@ describe('2319 achievement order snapshots', () => {
     expect(rowIds(d.get('pf-ach').innerHTML)[0]).toBe('games');
   });
 });
+
+describe('2785 a late claim answer and the focus', () => {
+  function claiming() {
+    const d = dom(), body = {}, button = { dataset: { claim: 'wins' }, isConnected: true };
+    let answer!: (gold: number) => void;
+    const ctx = {
+      router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
+      query: { features: { achievements: true, progression: true } },
+      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), wins: 1 } } },
+      profileActions: { claimAchievement: () => new Promise<number>(resolve => { answer = resolve; }) },
+    } as unknown as StatsPorts;
+    mountStats(d.root, ctx, () => {}).show('menu', 'ach');
+    const doc = d.document as unknown as { body: unknown; activeElement: unknown };
+    doc.body = body; doc.activeElement = button;
+    // No claim button is left, so the hand-over goes to the filter.
+    const filter = vi.spyOn(d.get('pf-achfilter'), 'focus');
+    d.get('pf-ach').fire('click', { target: { closest: () => button } });
+    return { doc, body, button, filter, reply: async () => { answer(10); await settle(); } };
+  }
+  it('hands the focus over while it is still on the pressed button', async () => {
+    const c = claiming();
+    await c.reply();
+    expect(c.filter).toHaveBeenCalledOnce();
+  });
+  it('hands the focus over when a repaint took the pressed button and left the focus on nothing', async () => {
+    const c = claiming();
+    c.button.isConnected = false; c.doc.activeElement = c.body;
+    await c.reply();
+    expect(c.filter).toHaveBeenCalledOnce();
+  });
+  it('leaves the focus alone after the player moved on', async () => {
+    const c = claiming();
+    c.doc.activeElement = { id: 'st-back' };
+    await c.reply();
+    expect(c.filter).not.toHaveBeenCalled();
+  });
+});
