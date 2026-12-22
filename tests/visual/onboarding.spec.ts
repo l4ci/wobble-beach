@@ -68,8 +68,8 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   expect(await page.locator('#c-devs button:not([disabled]):not([aria-disabled="true"])').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
 });
 
-async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boolean> {
-  return page.locator('#c').evaluate((element, rgb) => {
+async function canvasHasColor(page: Page, rgb: readonly number[], canvas = '#c'): Promise<boolean> {
+  return page.locator(canvas).evaluate((element, rgb) => {
     const canvas = element as HTMLCanvasElement;
     const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
     let count = 0;
@@ -89,7 +89,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   await expect(page.locator('#ob-country')).toHaveValue('DE');
   await expect(page.locator('#ob-color .on')).toHaveAttribute('title', 'Orange');
   const profilesBefore = await page.evaluate(() => localStorage.getItem('bv.identities'));
-  await expect.poll(() => canvasHasColor(page, [255, 122, 26])).toBe(true);
+  await expect.poll(() => canvasHasColor(page, [255, 122, 26], '#ob-wobble')).toBe(true);
   await page.fill('#ob-name', 'Color draft');
   await page.selectOption('#ob-country', 'FR');
   const inputs = page.locator('#ob-dev button:not([disabled]):not([aria-disabled="true"])');
@@ -99,7 +99,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
     const choice = page.locator('#ob-color').getByRole('button', { name, exact: true });
     await choice.click();
     await expect(choice).toHaveClass(/\bon\b/);
-    await expect.poll(() => canvasHasColor(page, rgb), { message: `canvas previews ${name}` }).toBe(true);
+    await expect.poll(() => canvasHasColor(page, rgb, '#ob-wobble'), { message: `the wobble beside the form previews ${name}` }).toBe(true);
     await expect(page.locator('#ob-name')).toHaveValue('Color draft');
     await expect(page.locator('#ob-country')).toHaveValue('FR');
     expect(await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
@@ -107,7 +107,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   await page.locator('#ob-color').getByRole('button', { name: 'Yellow', exact: true }).click();
   await page.locator('#ob-lang').selectOption('de');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
+  await expect.poll(() => canvasHasColor(page, [255, 210, 31], '#ob-wobble')).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playerColor)).toBe('Blau');
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(profilesBefore);
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
