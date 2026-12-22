@@ -14,7 +14,7 @@ import type { MatchGroup } from './match';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
-import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
+import { pendingAllSkinParts } from '../skin-parts';
 import type { NavigationGroup } from '../navigation/wire';
 import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
@@ -59,7 +59,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     matchCode: gameView.load,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
-    skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
+    skinParts: pendingAllSkinParts,
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,

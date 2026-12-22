@@ -3,7 +3,7 @@ import type { AppState } from '../game/state';
 import type * as Game from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
-import type { Profile } from '../config/types';
+import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import type { LocalTickets, StartNow } from './local-tickets';
@@ -59,10 +59,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    */
   view?: { ready(): boolean; load(): Promise<unknown>; failed(retry: () => void, repeated: boolean): void };
   /**
-   * Skin parts a fresh match may draw (#2091: random bot looks, profiles, a career opponent): null when all are loaded, else
-   * the load to wait for. A fresh start waits for it like for a ticket, then goes ahead unless the session moved on. Absent: never waits.
+   * Skin parts the match draws first (#2091, #2648): of the outfits a start right now would show, or of the `stored` ones of a
+   * continued match. Null when they are loaded, else the load to wait for. A fresh start waits for it like for a ticket, then goes
+   * ahead unless the session or a seat changed. Absent: never waits.
    */
-  skinParts?(): Promise<void> | null;
+  skinParts?(stored?: readonly SkinRef[]): Promise<void> | null;
   /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
   partsFailed?(retry: () => void): void;
   /**
@@ -106,6 +107,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   };
   /** What a waiting start must find unchanged to go ahead: no other match opened and no other phase was entered meanwhile. */
   const sessionKey = (): string => { const s = app.session; return `${s.mode}|${s.match.phase}|${s.matchIdentity}|${s.attract}`; };
+  /** The same for a wait for outfits: they belong to the seated profiles, so another profile on a side ends the wait (#2648). */
+  const seatedKey = (): string => `${sessionKey()}|${seat(0)}|${seat(1)}`;
   /** The live start waiting for its ticket, or null. A second start during the wait starts nothing; any other change cancels it. */
   let waiting: object | null = null;
   let releaseWait: (() => void) | undefined;
@@ -115,28 +118,29 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * nothing), or wait (#1540). While it waits the host blocks input; the start goes ahead only if the session did not move on.
    */
   /** Holds input while `until` settles, then runs `then` unless the wait was cancelled or the session moved on; a rejection starts nothing. */
-  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}, cancel?: () => void): void => {
-    const token = {}, before = sessionKey();
+  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}, cancel?: () => void, key = sessionKey): void => {
+    const token = {}, before = key();
     waiting = token; releaseWait = cancel; d.startWait?.(true);
     const goes = (next: () => void) => (): void => { releaseWait = undefined; endWait(); next(); };
-    // Current: not cancelled meanwhile and no other match or phase entered (`sessionKey`).
-    startGate(() => waiting === token && sessionKey() === before)(until, {
+    // Current: not cancelled meanwhile and no other match or phase entered (`key`).
+    startGate(() => waiting === token && key() === before)(until, {
       run: goes(then), failed: goes(onFail),
       superseded: () => { if (waiting === token) endWait(); },   // the session moved on (an online match opened): release, start nothing
     });
   };
   /**
-   * Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing
-   * and offers a retry of this same start, which does nothing once the session has moved on (no second career climb).
+   * Runs `run` once the skin parts the match draws first are loaded (#2091); at once when they are. After the wait it asks again:
+   * an account refresh or Purist mode may have changed an outfit meanwhile. A failed load starts nothing and offers a retry of
+   * this same start, which does nothing once the session or a seat has changed (no second career climb). `cancel`: see `hold`.
    */
-  const withParts = (run: () => void): void => {
+  const withParts = (run: () => void, stored?: readonly SkinRef[], cancel?: () => void): void => {
     if (waiting !== null) return;
-    const parts = d.skinParts?.() ?? null;
+    const parts = d.skinParts?.(stored) ?? null;
     if (!parts) { run(); return; }
-    hold(parts, run, () => {
-      const key = sessionKey();
-      d.partsFailed?.(() => { if (sessionKey() === key) withParts(run); });
-    });
+    hold(parts, () => withParts(run, stored, cancel), () => {
+      const key = seatedKey();
+      d.partsFailed?.(() => { if (seatedKey() === key) withParts(run, stored, cancel); });
+    }, cancel, seatedKey);
   };
   /**
    * Runs `run` once the game-view code is there (#2088); at once when it is. A failed load starts nothing and offers
@@ -164,8 +168,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       if (app.session.matchIdentity !== before) { unpaidIdentity = now?.unpaid ? app.session.matchIdentity : null; if (now?.unpaid) d.openMatch?.markUnpaid(); }
     };
     if (answer?.kind !== 'wait') { proceed(answer); return; }
-    // `until` never rejects; a rejection still ends the wait and checks admission.
-    const after = (): void => proceed(answer.resume());
+    // `until` never rejects; a rejection still ends the wait and checks admission. An outfit may have changed during the wait (#2648).
+    const after = (): void => withParts(() => proceed(answer.resume()), undefined, answer.cancel);
     hold(answer.until, after, after, answer.cancel);
   }));
   /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. */
@@ -207,7 +211,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
         return;
       }
       announce(false);
-    })));
+    }), entry.replay.skins));
   };
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
@@ -229,7 +233,6 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });
-      else if (over) withParts(() => { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); });
       else { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); }
     },
     startMatch(): void {

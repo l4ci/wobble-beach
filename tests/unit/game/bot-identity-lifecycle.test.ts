@@ -1,7 +1,7 @@
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, nameOf, newGame, prepareBotIdentities, onMatchRestarted, pauseGame, startMatch, toMainMenu, matchConfig } from '../../../src/game/session';
+import { gameOver, nameOf, newGame, prepareBotIdentities, onMatchRestarted, pauseGame, startMatch, toMainMenu, matchConfig, startSkins } from '../../../src/game/session';
 import { pointReasonText } from '../../../src/game/hud-text';
 import { matchStatusView } from '../../../src/app/match-status';
 import { assignSkins } from '../../../src/game/skins';
@@ -10,6 +10,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { setLang } from '../../../src/i18n';
 import type { InputFrame } from '../../../src/sim/types';
 import type { Profile } from '../../../src/config/types';
+import { createBotStream } from '../../../src/profile/bot-identity';
+import { selectCareer } from '../../../src/game/career';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 
 const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 
@@ -125,5 +128,50 @@ describe('bot identity lifecycle', () => {
     expect(a.app.session.match).toEqual(b.app.session.match);
     expect(a.deps.rng.next()).toBe(b.deps.rng.next());
     expect(matchConfig(a.app).difficulty).toEqual(matchConfig(b.app).difficulty);
+  });
+});
+
+// #2648: a start loads the parts of exactly the outfits its first frame shows, and asking for them changes nothing.
+describe('the skins of the coming start', () => {
+  const anna = { id: 'p', name: 'Anna', color: 'red', skin: { id: 'spiky', parts: ['lei'] }, inventory: [] } as unknown as Profile;
+  function stream(mode: 'bot' | '2p' | 'bots' = 'bot', seed = 279) {
+    const { app, deps } = fixture(), bots = createBotStream(seededRng(seed));
+    app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];
+    let seated: Profile | null = anna;
+    const all = { ...deps, generateBot: bots.next, profileOf: (side: 0 | 1) => (side === 0 ? seated : null) };
+    return { app, deps: all, ahead: () => startSkins(app, all, bots.ahead()), seat: (p: Profile | null) => { seated = p; } };
+  }
+  it.each(['bot', '2p', 'bots'] as const)('are those of the first frame, asked once or many times (%s)', mode => {
+    const asked = stream(mode), plain = stream(mode);
+    for (let match = 0; match < 3; match++) {
+      const before = structuredClone(asked.app.session.botIdentities);
+      asked.ahead();   // a cancelled or failed attempt
+      const skins = asked.ahead();
+      expect(asked.app.session.botIdentities).toEqual(before);
+      newGame(asked.app, asked.deps); newGame(plain.app, plain.deps);
+      expect(asked.app.session.skins).toEqual(skins);
+      expect(asked.app.session.skins).toEqual(plain.app.session.skins);
+      expect(asked.app.session.botIdentities).toEqual(plain.app.session.botIdentities);
+    }
+  });
+  it('keep an identity the setup prepared', () => {
+    const f = stream();
+    prepareBotIdentities(f.app, f.deps.generateBot);
+    expect(f.ahead()[1]).toEqual(f.app.session.botIdentities[1]!.skin);
+  });
+  it('are the career opponent and the default look in Purist mode', () => {
+    const career = stream(), opponent = CAREER_OPPONENTS[0];
+    selectCareer(career.app.session, opponent.id);
+    expect(career.ahead()).toEqual([anna.skin, { id: opponent.skin.id, parts: [...opponent.skin.parts] }]);
+    const purist = stream(); purist.app.session.purist = true;
+    expect(purist.ahead()).toEqual([{ id: 'bumps', parts: [] }, { id: 'bumps', parts: [] }]);
+  });
+  it('follow a profile that changed while the start waited', () => {
+    const f = stream(); f.ahead();
+    f.seat({ ...anna, skin: { id: 'plain', parts: ['cap:rot'] } });
+    const skins = f.ahead();
+    expect(skins[0]).toEqual({ id: 'plain', parts: ['cap:rot'] });
+    newGame(f.app, f.deps);
+    expect(f.app.session.skins).toEqual(skins);
   });
 });
