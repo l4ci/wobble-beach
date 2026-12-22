@@ -15,6 +15,11 @@ const FACES: Record<FigurePlace, FaceKind> = { winner: 'cheer', loser: 'lost', e
 
 /** The winner's share of the window height on a phone (screens/pause.css caps it); a larger window has its own fixed size. */
 const PHONE_SHARE = .17;
+/**
+ * Height kept free for one notice (a 66px row, #2647), twice: the board grows upward from its centred place with the bottom edge
+ * fixed, so only half of the height around it is above it. Without it a notice would make the body scroll because of the figures.
+ */
+const NOTICE_ROOM = 2 * 66;
 
 /**
  * The two wobbles on a result board's top edge (#2809), in the markup `boardHtml({ figures: true })` puts there: side 0 left and
@@ -24,6 +29,7 @@ const PHONE_SHARE = .17;
  */
 export function createResultFigures(host: HTMLElement): (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean) => void {
   const board = host.querySelector<HTMLElement>('.board'), body = host.querySelector<HTMLElement>('.board-body');
+  const notice = host.querySelector<HTMLElement>('.go-notice');
   const canvases = [...host.querySelector('.board-figures')?.querySelectorAll('canvas') ?? []];
   let shown = '', free = '', share = '';
   /** Even whole pixels: the centred board moves by half of the figures' room and must stay on the pixel grid. */
@@ -31,9 +37,9 @@ export function createResultFigures(host: HTMLElement): (overview: MatchOverview
   const publishFree = (): void => {
     if (!board || !body) return;
     const { paddingTop, paddingBottom } = getComputedStyle(host);
-    // The board's full height: what it takes now plus what its body scrolls.
-    const full = board.offsetHeight + body.scrollHeight - body.clientHeight;
-    const next = `${even(host.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - full)}px`;
+    // The board's full height: what it takes now plus what its body scrolls, without an open notice row, so a notice resizes nothing.
+    const full = board.offsetHeight + body.scrollHeight - body.clientHeight - (notice && !notice.hidden ? notice.offsetHeight : 0);
+    const next = `${even(host.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom) - full - NOTICE_ROOM)}px`;
     if (next !== free) { free = next; host.style.setProperty('--figure-free', next); }
     const portion = `${even(host.clientHeight * PHONE_SHARE)}px`;
     if (portion !== share) { share = portion; host.style.setProperty('--figure-share', portion); }

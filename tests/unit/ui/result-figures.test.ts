@@ -14,10 +14,10 @@ const overview: MatchOverview = {
 };
 function host() {
   const canvases = [{ dataset: {} as Record<string, string>, offsetHeight: 100 }, { dataset: {} as Record<string, string>, offsetHeight: 60 }];
-  const board = { offsetHeight: 360 }, body = { scrollHeight: 250, clientHeight: 250 }, vars: Record<string, string> = {};
-  const nodes: Record<string, unknown> = { '.board': board, '.board-body': body, '.board-figures': { querySelectorAll: () => canvases } };
+  const board = { offsetHeight: 360 }, body = { scrollHeight: 250, clientHeight: 250 }, notice = { hidden: true, offsetHeight: 66 }, vars: Record<string, string> = {};
+  const nodes: Record<string, unknown> = { '.board': board, '.board-body': body, '.go-notice': notice, '.board-figures': { querySelectorAll: () => canvases } };
   const el = { clientHeight: 800, style: { setProperty: (k: string, v: string) => { vars[k] = v; } }, querySelector: (sel: string) => nodes[sel] };
-  return { canvases, board, body, vars, el: el as unknown as HTMLElement };
+  return { canvases, board, body, notice, vars, el: el as unknown as HTMLElement };
 }
 
 it('places the winner and the loser by the result, and nobody when two players ended early', () => {
@@ -47,12 +47,20 @@ it('draws again only when the result, a look, Purist mode or the size changes', 
 });
 it('publishes the height the board leaves free, counting what its body scrolls', () => {
   const h = host(), render = createResultFigures(h.el);
+  // 800 less 84 of padding, the board's 360 and the room of one notice (2 x 66).
   render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('356px');
+  expect(h.vars['--figure-free']).toBe('224px');
   h.body.scrollHeight = 300;
   render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('306px');
+  expect(h.vars['--figure-free']).toBe('174px');
   h.board.offsetHeight = 716;
   render(overview, 0, true);
   expect(h.vars['--figure-free']).toBe('0px');
+});
+it('keeps the size while a notice row is open, so the buttons do not move', () => {
+  const h = host(), render = createResultFigures(h.el);
+  render(overview, 0, true);
+  h.notice.hidden = false; h.board.offsetHeight += 66;
+  render(overview, 0, true);
+  expect(h.vars['--figure-free']).toBe('224px');
 });
