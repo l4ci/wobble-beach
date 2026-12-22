@@ -1,0 +1,31 @@
+{
+  "headline": "Version 0.33.0: Bot-Matches fortsetzen, größere Menüs auf großen Bildschirmen",
+  "extract": "Setze ein Bot-Match nach dem Neuladen fort, nutze größere Menüs auf großen Bildschirmen und gib ein Online-Match mit richtigem Endbildschirm auf.",
+  "body": [
+    "## Neu",
+    "",
+    "- Ein Bot-Match, Karriere-Match oder Match im wöchentlichen Event bleibt offen, wenn du pausierst, neu lädst oder den Tab schließt. Eine Karte auf dem Startbildschirm und dem Spielen-Bildschirm zeigt den Spielstand und wie lange du Zeit hast, es zu beenden, und Weiter öffnet das Match dort, wo es zuletzt gespeichert wurde",
+    "- Die Menüs wachsen auf großen Bildschirmen mit dem Fenster. Im Match wachsen auch der Menüknopf, die Meldungen und die Hilfezeile. Auf dem Handy bleiben die Größen wie bisher",
+    "- Aufgeben in einem Online-Match führt jetzt beide Spieler zum Endbildschirm, und in Matches ohne Rang kannst du dort eine Revanche anfragen",
+    "",
+    "## Verbessert",
+    "",
+    "- Das Spiel fragt einmal nach, bevor du ein Bot-Match in der Pause aufgibst",
+    "- Die Hintergründe der Arenen sind ruhiger: Züge, Tiere und andere bewegte Kulissen wechseln sich ab, und das Meer bewegt sich stärker",
+    "- Schiffe und andere Dinge auf dem Meer erscheinen in unterschiedlicher Entfernung",
+    "- Der Startbildschirm zeigt den Strand",
+    "- MATCHBALL erscheint in der Pause vor dem Aufschlag und verdeckt den Ballwechsel nicht mehr",
+    "- Lange Titel von Meldungen werden nicht mehr abgeschnitten",
+    "",
+    "## Behoben",
+    "",
+    "- Wenn du ein Online-Match direkt nach dem entscheidenden Punkt verlässt, zählt das gespielte Ergebnis",
+    "- Ein Kauf, der verspätet bestätigt wird, ändert in einem laufenden Match keine Outfits oder Farben mehr",
+    "- Ein auf Weiter gehaltener Gamepad-Knopf lässt deinen Wobble nicht mehr springen",
+    "- Eine Revanche nutzt wieder dein gewähltes Gamepad, sobald es zurück ist",
+    "- Lokale Matches im Eigenen Modus zählen mit ihrer eigenen Satzzahl",
+    "- Punkte aus einem Online-Match, das vorzeitig endet, zählen sofort für deine Quests",
+    "- Die Anmeldung klappt auch, wenn du Zurück drückst, während der Code geprüft wird",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
