@@ -152,6 +152,8 @@ const accountCases: LibraryCase[] = [
       { state: 'code-failed', selector: '#account-others-problem:not([hidden])', text: key('account.others.failed'), act: others('code', 'failed') },
       { state: 'unknown-result', selector: '#account-others-problem:not([hidden])', text: key('account.others.unknown'), absent: '#account-others-text:not([hidden])', act: others('code', 'unknown') },
       { state: 'unknown-result', selector: '#account-others-go:not(:disabled)', text: key('account.others.link') },
+      { state: 'refused-after-unknown', selector: '#account-others-text:not([hidden])', text: key('account.others.unsettled'), act: setView({ busy: false, signOutOthers: { stage: 'code', problem: 'wrong-code', unsettled: true } }) },
+      { state: 'refused-after-unknown', selector: '#account-others-problem:not([hidden])', text: key('account.status.wrong-code.hint') },
       { state: 'busy', selector: '#account-others-go:disabled', also: '#account-others-cancel:disabled', act: setView({ busy: true, signOutOthers: { stage: 'code', problem: null } }) },
       { state: 'done', selector: '#account-others-text', text: key('account.others.done'), absent: '#account-others-go:not([hidden])', act: others('done') },
       { state: 'done', selector: '#account-others-cancel', text: key('account.delete.hide') },

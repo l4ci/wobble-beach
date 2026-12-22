@@ -57,8 +57,8 @@ describe('2649 sign out other devices', () => {
     ['a locked code asks for a new one', reply(429, { error: 'too-many-attempts' }), { stage: 'idle', problem: 'code-locked' }],
     ['a rate limit keeps the field', reply(429, { error: 'rate-limit' }), { stage: 'code', problem: 'rate-limited' }],
     ['a refused request ended nothing', reply(400, { error: 'confirmation-required' }), { stage: 'code', problem: 'failed' }],
-    ['no answer leaves the result unknown', NO_REPLY, { stage: 'code', problem: 'unknown' }],
-    ['a server error leaves the result unknown', reply(503), { stage: 'code', problem: 'unknown' }],
+    ['no answer leaves the result unknown', NO_REPLY, { stage: 'code', problem: 'unknown', unsettled: true }],
+    ['a server error leaves the result unknown', reply(503), { stage: 'code', problem: 'unknown', unsettled: true }],
   ] as const)('%s', async (_name, answer, want) => {
     const f = await signedIn(sent(), answer);
     await f.service.requestSignOutOthers?.();
@@ -76,6 +76,25 @@ describe('2649 sign out other devices', () => {
     await f.service.confirmSignOutOthers?.('048213');
     expect(f.state()).toEqual({ stage: 'done', problem: null });
     expect(f.later()[2]).toEqual(f.later()[1]);
+  });
+
+  it.each([
+    ['a rate limit', reply(429, { error: 'rate-limit' }), { stage: 'code', problem: 'rate-limited', unsettled: true }],
+    ['a wrong code', reply(403, { error: 'wrong-code' }), { stage: 'code', problem: 'wrong-code', unsettled: true }],
+    ['a locked code', reply(429, { error: 'too-many-attempts' }), { stage: 'idle', problem: 'code-locked', unsettled: true }],
+    ['any other refusal, which proves nothing about the first try', reply(400), { stage: 'code', problem: 'unknown', unsettled: true }],
+  ] as const)('a lost answer stays unsettled through %s, a new code and Cancel, until a confirmation goes through', async (_name, refusal, want) => {
+    const f = await signedIn(sent(), NO_REPLY, refusal, sent(), reply(204, null));
+    await f.service.requestSignOutOthers?.();
+    await f.service.confirmSignOutOthers?.('048213');
+    await f.service.confirmSignOutOthers?.('048213');
+    expect(f.state()).toEqual(want);
+    f.service.dismissSignOutOthers?.();
+    expect(f.state()).toEqual({ stage: 'idle', problem: null, unsettled: true });
+    await f.service.requestSignOutOthers?.();
+    expect(f.state()).toEqual({ stage: 'code', problem: null, unsettled: true });
+    await f.service.confirmSignOutOthers?.('111222');
+    expect(f.state()).toEqual({ stage: 'done', problem: null });
   });
 
   it.each([

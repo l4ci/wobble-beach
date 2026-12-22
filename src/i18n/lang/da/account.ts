@@ -95,6 +95,7 @@ export const daAccount = {
   "account.others.done": "De andre enheder er logget ud. Du er stadig logget ind her.",
   "account.others.failed": "Det virkede ikke. Ingen enheder blev logget ud. Prøv igen.",
   "account.others.unknown": "Intet svar fra serveren. Vi ved ikke, om de andre enheder er logget ud. Tryk på knappen igen: det er sikkert at gentage.",
+  "account.others.unsettled": "Vi ved ikke, om de andre enheder allerede er logget ud.",
   'account.delete.link': "Slet konto",
   'account.delete.request': "Bestil e-mail",
   'account.delete.text': "Sletter din konto og dit online-gemte spil. Lokale kopier kan stadig spilles. Du får en e-mail til bekræftelse.",

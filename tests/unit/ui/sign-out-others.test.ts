@@ -90,6 +90,20 @@ describe('2649 box', () => {
     expect(r.d.get('x-text').textContent).toBe(t('account.others.done'));
   });
 
+  it.each([
+    ['a rate limit', replyOf(429, { error: 'rate-limit' }), 'account.status.rate-limited.hint'],
+    ['a wrong code', replyOf(403, { error: 'wrong-code' }), 'account.status.wrong-code.hint'],
+  ] as const)('after a lost answer, %s never brings back that all devices are still signed in', async (_name, refusal, hint) => {
+    const r = await rig(sent(), { kind: 'failed', status: 0, body: undefined, retryAfterMs: null }, refusal);
+    r.d.get('x').fire('click'); await r.go();
+    expect(r.d.get('x-text').textContent).toBe(t('account.others.codeText'));
+    r.d.get('x-code').value = '048213';
+    await r.go(); await r.go();
+    expect(r.d.get('x-problem').textContent).toContain(t(hint));
+    expect(r.d.get('x-text').textContent).not.toBe(t('account.others.codeText'));
+    expect(r.d.get('x-text').textContent).toBe(t('account.others.unsettled'));
+  });
+
   it('cancelling the code step sends nothing and clears the code', async () => {
     const r = await rig(sent());
     r.d.get('x').fire('click'); await r.go();

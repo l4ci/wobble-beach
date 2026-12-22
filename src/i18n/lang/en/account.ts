@@ -94,6 +94,7 @@ export const enAccount = {
   "account.others.done": "The other devices are signed out. You're still signed in here.",
   "account.others.failed": "That didn't work. No device was signed out. Please try again.",
   "account.others.unknown": "No answer from the server. We don't know whether the other devices are signed out. Press the button again: it is safe to repeat.",
+  "account.others.unsettled": "We don't know whether the other devices are already signed out.",
   "account.delete.link": "Delete account",
   "account.delete.request": "Request email",
   "account.delete.text": "Deletes your account and your online save. Local copies stay playable. You get an email to confirm.",

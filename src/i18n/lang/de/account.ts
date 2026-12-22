@@ -93,6 +93,7 @@ export const deAccount = {
   "account.others.done": "Die anderen Geräte sind abgemeldet. Du bleibst hier angemeldet.",
   "account.others.failed": "Das hat nicht geklappt. Es wurde kein Gerät abgemeldet. Bitte versuche es erneut.",
   "account.others.unknown": "Keine Antwort vom Server. Wir wissen nicht, ob die anderen Geräte abgemeldet sind. Drücke den Knopf noch einmal: Das ist gefahrlos.",
+  "account.others.unsettled": "Wir wissen nicht, ob die anderen Geräte schon abgemeldet sind.",
   "account.delete.link": "Konto löschen",
   "account.delete.request": "E-Mail anfordern",
   "account.delete.text": "Löscht dein Konto und deinen Online-Spielstand. Lokale Kopien bleiben spielbar. Du bekommst eine E-Mail zur Bestätigung.",

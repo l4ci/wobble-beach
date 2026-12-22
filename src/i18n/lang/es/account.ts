@@ -95,6 +95,7 @@ export const esAccount = {
   "account.others.done": "Las demás sesiones están cerradas. Aquí tu sesión sigue abierta.",
   "account.others.failed": "No ha funcionado. No se ha cerrado ninguna sesión. Inténtalo de nuevo.",
   "account.others.unknown": "El servidor no responde. No sabemos si las demás sesiones están cerradas. Pulsa el botón otra vez: puedes repetirlo sin riesgo.",
+  "account.others.unsettled": "No sabemos si las demás sesiones ya están cerradas.",
   'account.delete.link': 'Eliminar cuenta',
   'account.delete.request': 'Solicitar correo',
   'account.delete.text': 'Elimina tu cuenta y tu progreso en línea. Las copias locales siguen siendo jugables. Recibirás un correo de confirmación.',

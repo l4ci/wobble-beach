@@ -96,6 +96,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     const heard = (): void => { live.alive = true; live.heard = clock.now(); };
     socket.on('pong', heard);
     socket.on('message', (raw: Buffer, isBinary: boolean) => {
+      // `ws` still delivers messages after our own close() until the peer answers it.
+      if (socket.readyState !== socket.OPEN) return;
       heard();
       if (!perConnection.take(id, raw.length)) { socket.close(1008, 'rate-limited'); return; }
       const msg = isBinary || raw.length > PRESENCE_MAX_BYTES ? null : parsePresenceClientMsg(raw.toString('utf8'));

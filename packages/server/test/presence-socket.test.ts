@@ -232,6 +232,23 @@ describe('2327 presence socket', () => {
     expect([here.closed(), ben.closed()]).toEqual([null, null]);
   });
 
+  it('2649 a socket that ignores its close has no effect any more', async () => {
+    const w = await world();
+    await w.befriend('ann', 'ben');
+    w.who.lost = await login(w.app, w.store, w.auth.token, 'ann');
+    const ben = await w.open('ben'), here = await w.open('ann'), lost = await w.open('lost');
+    await until(() => [ben, here, lost].every(s => s.inbox.length > 0));
+    lost.ws.pause();   // never reads the close frame, so it never answers it
+    expect((await w.call('POST', ROUTES.accountLogoutOthersCode.path, 'ann', {})).statusCode).toBe(202);
+    expect((await w.call('POST', ROUTES.accountLogoutOthers.path, 'ann', { code: w.auth.signOutCode(), confirm: true })).statusCode).toBe(204);
+    lost.send({ t: 'state', state: 'match' });
+    await new Promise(r => setTimeout(r, 50));
+    expect(ben.inbox.filter(m => m.t === 'friend-state' && m.state === 'match')).toEqual([]);
+    lost.ws.resume();
+    await until(() => lost.closed() === 4410);
+    expect(here.closed()).toBeNull();
+  });
+
   it('a state before hello and garbage close the socket', async () => {
     const w = await world();
     const early = await w.open();

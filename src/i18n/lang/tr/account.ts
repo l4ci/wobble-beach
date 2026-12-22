@@ -95,6 +95,7 @@ export const trAccount = {
   "account.others.done": "Diğer cihazlarda oturum kapatıldı. Burada oturumun hâlâ açık.",
   "account.others.failed": "Olmadı. Hiçbir cihazda oturum kapatılmadı. Lütfen tekrar dene.",
   "account.others.unknown": "Sunucudan yanıt yok. Diğer cihazlarda oturumun kapanıp kapanmadığını bilmiyoruz. Düğmeye yeniden bas: tekrarlamak güvenli.",
+  "account.others.unsettled": "Diğer cihazlarda oturumun kapanıp kapanmadığını henüz bilmiyoruz.",
   "account.delete.link": "Hesabı sil",
   "account.delete.request": "E-posta iste",
   "account.delete.text": "Hesabını ve online kaydını siler. Yerel kopyalar oynanabilir kalır. Onay için bir e-posta alırsın.",

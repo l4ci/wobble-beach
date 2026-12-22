@@ -30,7 +30,7 @@ const PROBLEM: Record<Problem, readonly TextKey[]> = {
 export interface SignOutOthersModel {
   readonly visible: boolean; readonly open: boolean;
   readonly stage: 'request' | 'code' | 'done';
-  /** Null after a lost answer: that nothing has ended yet is then no longer certain. */
+  /** Null where the problem line says it all. After a lost answer no text claims that nothing has ended yet. */
   readonly text: TextKey | null;
   /** One line; a problem with a title and a hint has both. */
   readonly problem: readonly TextKey[];
@@ -38,11 +38,11 @@ export interface SignOutOthersModel {
 }
 /** The box needs a session; a step under way or a problem keeps it open on its own. */
 export function signOutOthersModel(view: AccountView, opened: boolean): SignOutOthersModel {
-  const { stage, problem } = view.signOutOthers ?? { stage: 'idle', problem: null };
+  const { stage, problem, unsettled }: SignOutOthersView = view.signOutOthers ?? { stage: 'idle', problem: null };
   const base = { visible: !!view.session && view.enabled, open: opened || stage !== 'idle' || problem !== null, problem: problem ? PROBLEM[problem] : [] };
   if (stage === 'done') return { ...base, stage: 'done', text: 'account.others.done', go: null };
-  if (stage === 'code') return { ...base, stage: 'code', text: problem === 'unknown' ? null : 'account.others.codeText', go: 'account.others.link' };
-  return { ...base, stage: 'request', text: 'account.others.text', go: 'account.others.request' };
+  if (stage === 'code') return { ...base, stage: 'code', text: problem === 'unknown' ? null : unsettled ? 'account.others.unsettled' : 'account.others.codeText', go: 'account.others.link' };
+  return { ...base, stage: 'request', text: problem && unsettled ? problem === 'unknown' ? null : 'account.others.unsettled' : 'account.others.text', go: 'account.others.request' };
 }
 
 export function mountSignOutOthers(id: string, account: () => AccountUi | null | undefined): { render(): void } {

@@ -12,7 +12,7 @@ export const caseDecls = [
   kase('account-form', 'send', 'resend', 'hidden'),
   kase('account-confirmation', 'pending-confirmation'),
   kase('account-busy', 'busy'),
-  kase('account-sign-out-others', 'closed', 'request', 'request-failed', 'code-locked', 'code-expired', 'code', 'wrong-code', 'rate-limited', 'code-failed', 'unknown-result', 'busy', 'done', 'hidden-signed-out'),
+  kase('account-sign-out-others', 'closed', 'request', 'request-failed', 'code-locked', 'code-expired', 'code', 'wrong-code', 'rate-limited', 'code-failed', 'unknown-result', 'refused-after-unknown', 'busy', 'done', 'hidden-signed-out'),
   kase('account-deletion', 'request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'),
   kase('account-deletion-status', 'idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'),
   kase('account-save-status', 'disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),

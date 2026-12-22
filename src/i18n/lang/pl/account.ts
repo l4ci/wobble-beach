@@ -94,6 +94,7 @@ export const plAccount = {
   "account.others.done": "Inne urządzenia są wylogowane. Tutaj sesja trwa dalej.",
   "account.others.failed": "Nie udało się. Żadne urządzenie nie zostało wylogowane. Spróbuj ponownie.",
   "account.others.unknown": "Brak odpowiedzi serwera. Nie wiemy, czy inne urządzenia są wylogowane. Naciśnij przycisk jeszcze raz: możesz to bezpiecznie powtórzyć.",
+  "account.others.unsettled": "Nie wiemy, czy inne urządzenia są już wylogowane.",
   "account.delete.link": "Usuń konto",
   "account.delete.request": "Poproś o wiadomość",
   "account.delete.text": "Usuwa konto i zapis online. Lokalne kopie nadal działają. Otrzymasz e-mail z potwierdzeniem.",

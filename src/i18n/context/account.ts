@@ -97,6 +97,7 @@ export const ctxAccount = {
   'account.others.done': 'Success: all other devices are signed out, this one is still signed in. Keep under 90 characters.',
   'account.others.failed': 'Error: the step failed and for certain no device was signed out; try again. Keep under 110 characters.',
   'account.others.unknown': 'No answer came back after the final button, so the result is unknown; pressing the same button again is safe and settles it. Do not claim success or failure. Keep under 170 characters.',
+  'account.others.unsettled': 'Shown with a later problem (for example a wrong code) after an earlier try got no answer: it is still unknown whether the other devices are signed out. Do not claim success or failure. Keep under 90 characters.',
   'account.delete.link': 'Text link that reveals the account deletion section. Keep under 22 characters.',
   'account.delete.request': 'Button: requests the deletion confirmation e-mail. Keep under 22 characters.',
   'account.delete.text': 'Explanation in the delete section: removes account and online save, local copies stay playable, a confirmation mail follows. Keep under 150 characters.',

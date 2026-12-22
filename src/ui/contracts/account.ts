@@ -6,12 +6,14 @@ export interface AccountSession { readonly accountId: string; readonly isAdmin: 
   readonly tag?: number }
 /**
  * "Sign out other devices" (#2649). `idle`: nothing asked for, or the code is void; `code`: a code is on its way and can be confirmed; `done`.
- * `problem`: why the last step did not go through. All but `unknown` mean that no session ended; with `unknown` no answer
+ * `problem`: why the last step did not go through. All but `unknown` mean that this step ended no session; with `unknown` no answer
  * came back, and confirming the same code again is safe. In `idle` a problem asks for a new code.
+ * `unsettled`: a confirmation of this session got no answer and none has gone through since, so the other sessions may have ended.
  */
 export interface SignOutOthersView {
   readonly stage: 'idle' | 'code' | 'done';
   readonly problem: null | 'failed' | 'rate-limited' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unknown';
+  readonly unsettled?: true;
 }
 export interface AccountView {
   readonly enabled: boolean;

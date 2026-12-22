@@ -94,7 +94,7 @@ export const MAIL_COPIES = {
       codePrompt: 'Ya da giriş istediğin tarayıcıya şu kodu gir:', ignore: 'Bunu sen istemediysen bu e-postayı yok say.' },
     delete: { subject: 'Wobble Beach – Hesabı sil', heading: 'Hesabın silinsin mi?', lead: 'Wobble Beach hesabının silinmesini istedin.', button: 'Silmeyi incele',
       warning: 'Bağlantıyı açmak hiçbir şeyi silmez. Hesabını ve bağlı bulut kayıtlarını yalnızca açık onayın siler. Yerel kopyalar kalır.', ignore: 'Bunu sen istemediysen bu e-postayı yok say; hesabın kalır.' },
-    signOut: { subject: 'Wobble Beach – Diğer cihazlardan çıkış', heading: 'Diğer cihazlar kapatılsın mı?', lead: 'Wobble Beach hesabından diğer tüm cihazlarda çıkış yapılmasını istedin.',
+    signOut: { subject: 'Wobble Beach – Diğer cihazlardan çıkış', heading: 'Diğer cihazlardan çıkış?', lead: 'Wobble Beach hesabından diğer tüm cihazlarda çıkış yapılmasını istedin.',
       codePrompt: 'Bu kodu, isteği yaptığın cihaza gir:', warning: 'Kod tek başına hiçbir cihazdan çıkış yapmaz. Bunu yalnızca oyundaki onayın yapar.', ignore: 'Bunu sen istemediysen bu e-postayı yok say; tüm cihazlarda oturum açık kalır.' },
   },
   da: {

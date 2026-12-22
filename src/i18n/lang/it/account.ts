@@ -93,6 +93,7 @@ export const itAccount = {
   "account.others.done": "Gli altri dispositivi sono disconnessi. Qui l’accesso è ancora attivo.",
   "account.others.failed": "Non ha funzionato. Nessun dispositivo è stato disconnesso. Riprova.",
   "account.others.unknown": "Nessuna risposta dal server. Non sappiamo se gli altri dispositivi sono disconnessi. Premi di nuovo il pulsante: puoi ripetere senza rischi.",
+  "account.others.unsettled": "Non sappiamo se gli altri dispositivi sono già disconnessi.",
   'account.delete.link': 'Elimina account',
   'account.delete.request': 'Richiedi email',
   'account.delete.text': 'Elimina account e salvataggio online. Le copie locali restano giocabili. Riceverai un’email di conferma.',

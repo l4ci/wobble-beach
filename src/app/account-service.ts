@@ -220,7 +220,12 @@ export function createAccountService(d: AccountDeps): AccountService {
   async function signOutOthers(raw?: string): Promise<void> {
     if (busy || api === null || !session) return;
     const own = session.csrfToken, confirming = raw !== undefined, code = confirming ? normalizeLoginCode(raw) : null;
-    const settle = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null): void => { others = { session: own, state: { stage, problem } }; };
+    const lost = othersOf().unsettled;
+    // A later refusal says nothing about a confirmation that got no answer: only one that goes through settles it.
+    const settle = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null): void => {
+      const unsettled = stage !== 'done' && (lost || problem === 'unknown');
+      others = { session: own, state: unsettled ? { stage, problem: problem === 'failed' ? 'unknown' : problem, unsettled } : { stage, problem } };
+    };
     // Not six digits: no request, the same message as a wrong code.
     if (confirming && code === null) { settle('code', 'wrong-code'); d.changed(); return; }
     busy = true; retryAfterMs = undefined; d.changed();
@@ -247,7 +252,7 @@ export function createAccountService(d: AccountDeps): AccountService {
   }
   function dismissSignOutOthers(): void {
     if (busy || !others) return;
-    others = null; d.changed();
+    others = othersOf().unsettled ? { ...others, state: { ...NO_ATTEMPT, unsettled: true } } : null; d.changed();
   }
   function launch(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy) return Promise.resolve();

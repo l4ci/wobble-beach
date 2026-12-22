@@ -95,6 +95,7 @@ export const frAccount = {
   "account.others.done": "Les autres appareils sont déconnectés. Ici, ta session reste ouverte.",
   "account.others.failed": "Ça n’a pas marché. Aucun appareil n’a été déconnecté. Réessaie.",
   "account.others.unknown": "Pas de réponse du serveur. Nous ne savons pas si les autres appareils sont déconnectés. Appuie encore sur le bouton : c’est sans risque.",
+  "account.others.unsettled": "Nous ne savons pas si les autres appareils sont déjà déconnectés.",
   "account.delete.link": "Supprimer le compte",
   "account.delete.request": "Demander l’e-mail",
   "account.delete.text": "Supprime ton compte et ta sauvegarde en ligne. Les copies locales restent jouables. Tu recevras un e-mail de confirmation.",

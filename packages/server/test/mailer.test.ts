@@ -14,7 +14,7 @@ const MARKERS = {
   it: { login: 'Quasi in spiaggia!', delete: 'Eliminare il tuo account?', signOut: 'Disconnettere gli altri?', subject: { login: 'Accedi', delete: 'Elimina account', signOut: 'Disconnetti dispositivi' } },
   fr: { login: 'Presque sur la plage !', delete: 'Supprimer ton compte ?', signOut: 'Déconnecter les autres ?', subject: { login: 'Connexion', delete: 'Supprimer le compte', signOut: 'Déconnecter les appareils' } },
   pl: { login: 'Prawie na plaży!', delete: 'Usunąć konto?', signOut: 'Wylogować inne urządzenia?', subject: { login: 'Logowanie', delete: 'Usuń konto', signOut: 'Wyloguj urządzenia' } },
-  tr: { login: 'Plaja az kaldı!', delete: 'Hesabın silinsin mi?', signOut: 'Diğer cihazlar kapatılsın mı?', subject: { login: 'Giriş', delete: 'Hesabı sil', signOut: 'Diğer cihazlardan çıkış' } },
+  tr: { login: 'Plaja az kaldı!', delete: 'Hesabın silinsin mi?', signOut: 'Diğer cihazlardan çıkış?', subject: { login: 'Giriş', delete: 'Hesabı sil', signOut: 'Diğer cihazlardan çıkış' } },
   da: { login: 'Næsten på stranden!', delete: 'Slet din konto?', signOut: 'Log andre enheder ud?', subject: { login: 'Log ind', delete: 'Slet konto', signOut: 'Log enheder ud' } },
 } as const;
 const lastMail = () => sendMail.mock.calls.at(-1)![0];
