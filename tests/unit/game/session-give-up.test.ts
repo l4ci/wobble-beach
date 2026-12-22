@@ -1,9 +1,11 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { gameOver, giveUp, giveUpLeaves, pauseGame, pointPlayed, resumeGame, toMainMenu } from '../../../src/game/session';
+import { gameOver, giveUp, giveUpLeaves, matchConfig, pauseGame, pointPlayed, resumeGame, showTournament, tickGame, toMainMenu } from '../../../src/game/session';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { IDLE } from '../../../src/sim/input-frame';
+import { gameOverSim } from '../../../src/sim/rules';
 import { seededRng } from '../../../src/sim/rng';
 import type { GameMode } from '../../../src/config/rules';
 import type { Phase } from '../../../src/sim/types';
@@ -51,6 +53,46 @@ describe('giveUp: the ticket log (#2410)', () => {
     const twice = setup('bot');
     giveUp(twice.app, twice.deps, 0); giveUp(twice.app, twice.deps, 0);
     expect(twice.deps.ticketEnded).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #2782: the board of a given-up match needs the same hold time as the board of a played end.
+describe('giveUp: the hold time of the board (#2782)', () => {
+  /** Ticks until the bracket opens; stops after `max`. */
+  function ticksToBracket(app: AppState, max = 1000): number {
+    const showTournamentUi = vi.fn();
+    const sinks = { onTournamentDue: () => { showTournament(app, { rng: seededRng(1), showTournamentUi }); } } as unknown as EffectSinks;
+    let n = 0;
+    while (!showTournamentUi.mock.calls.length && n < max) {
+      expect(app.session.match.phase).toBe('over');
+      tickGame(app, { rng: seededRng(1), controls: () => [IDLE, IDLE], updateDecor: () => {}, sinks });
+      n++;
+    }
+    return n;
+  }
+  it('a tournament board stays as long as after a played end, then the bracket opens', () => {
+    const played = setup('tournament'); resumeGame(played.app, played.deps);
+    gameOverSim(played.app.session.match, 0, matchConfig(played.app), []);
+    const given = setup('tournament');
+    given.app.session.match.autoRestart = 0;
+    expect(giveUp(given.app, given.deps, 1)).toBe(true);
+    const hold = ticksToBracket(given.app);
+    expect(hold).toBe(240);
+    expect(hold).toBe(ticksToBracket(played.app));
+    expect(given.app.session.match.phase).toBe('tourney');
+  });
+  it('uploads the checksum of the state before the pause: the hold time is no part of it', () => {
+    const { app, deps } = setup('tournament');
+    const before = checksumMatch({ ...app.session.match, phase: 'play' }) >>> 0;
+    giveUp(app, deps, 1);
+    expect(deps.ticketEnded.mock.calls[0]![0].checksum).toBe(before);
+    expect(checksumMatch({ ...app.session.match, phase: 'play' }) >>> 0, 'the hold time would change it').not.toBe(before);
+  });
+  it.each(['bot', '2p'] as const)('a %s board still stays until the player leaves it', mode => {
+    const { app, deps } = setup(mode);
+    giveUp(app, deps, null);
+    expect(ticksToBracket(app, 500)).toBe(500);
+    expect(app.session.match.phase).toBe('over');
   });
 });
 

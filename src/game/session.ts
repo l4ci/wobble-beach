@@ -10,6 +10,7 @@ import { levelFor, shownEconomy } from '../profile/economy';
 import { pointPlayed } from '../profile/settle';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
+import { overHoldTicks } from '../sim/rules';
 import { checksumMatch } from '../sim/checksum';
 import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
@@ -324,6 +325,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   const ticket = s.ticketLog; s.ticketLog = null;
   s.giveUp = { giver: by, ...(ticket ? { ticketId: ticket.id } : {}) };
   s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
+  s.match.autoRestart = overHoldTicks(s.mode);   // after the checksum, which covers it: the board stands as long as after a played end (#2782)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum, giveUp: { seat: by } });
   clearZoom(s.hud); clearReason(s.hud);
   deps.closeMenu();
