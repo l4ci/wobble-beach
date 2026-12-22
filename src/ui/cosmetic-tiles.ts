@@ -60,12 +60,17 @@ function baseSwatch(part: string): string {
   return swatch;
 }
 
-/** An item that is not owned: its price and, once known, whether it can be bought now. */
-export interface ItemLock { status?: BuyStatus; price: number }
-/** The visible and spoken text of a lock line: the level that opens the item, else its price. */
-export const lockText = ({ status, price }: ItemLock): string => status?.kind === 'level' ? t('screens.inv.levelLocked', { n: status.level }) : String(price);
-/** Class of a lock line (#2804): the picture stays in full colour, so only an item that can be bought now gets the filled price tag. */
-const lockClass = ({ status }: ItemLock): string => status?.kind === 'buyable' ? 'buyable' : '';
+/** An item that is not owned: its price and, once known, its buy status. `blocked` says why Buy does not work now although the gold is there (no connection, a purchase in flight). */
+export interface ItemLock { status?: BuyStatus; price: number; blocked?: string }
+/** The visible text of a lock line: the level that opens the item, else its price. */
+const lockText = ({ status, price }: ItemLock): string => status?.kind === 'level' ? t('screens.inv.levelLocked', { n: status.level }) : String(price);
+/** Class of a lock line (#2804): the picture stays in full colour, so only an item whose Buy button works now gets the filled price tag. */
+const lockClass = ({ status, blocked }: ItemLock): string => status?.kind === 'buyable' && !blocked ? 'buyable' : '';
+/** What the price tag tells the eye, for a screen reader: the missing gold, or why Buy does not work now; empty for an item that can be bought. */
+const lockReason = ({ status, blocked }: ItemLock): string => status?.kind === 'short' ? t('screens.shop.short', { missing: status.missing }) : status?.kind === 'buyable' && blocked || '';
+/** The spoken lock line of a colour circle, part of its label. */
+export const lockSpoken = (lock: ItemLock): string =>
+  [t('screens.ach.markLocked'), lock.status?.kind === 'level' ? lockText(lock) : t('screens.common.gold', { n: lock.price }), lockReason(lock)].filter(Boolean).join(', ');
 /** Content of a lock line: a lock, or the clock out of season, then the text. `spoken` names the icon; a colour circle says it in its own label. */
 function lockHtml(lock: ItemLock, spoken: boolean): string {
   const { status } = lock, label = t('screens.ach.markLocked');
@@ -74,7 +79,10 @@ function lockHtml(lock: ItemLock, spoken: boolean): string {
   return `${mark} ${esc(lockText(lock))}`;
 }
 /** The lock line of a wardrobe tile. */
-export const tileLockHtml = (lock: ItemLock): string => `<span class="${`inv-lock ${lockClass(lock)}`.trim()}">${lockHtml(lock, true)}</span>`;
+export function tileLockHtml(lock: ItemLock): string {
+  const reason = lockReason(lock);
+  return `<span class="${`inv-lock ${lockClass(lock)}`.trim()}">${lockHtml(lock, true)}${reason && `<span class="sr-only">, ${esc(reason)}</span>`}</span>`;
+}
 
 /** One colour of a part, as a 44px swatch button (wardrobe variant bar #671); `lock` puts the lock line under it. */
 export interface VariantSwatch { part: string; id: string; tint?: Tint; on: boolean; label: string; lock?: ItemLock; disabled?: boolean }

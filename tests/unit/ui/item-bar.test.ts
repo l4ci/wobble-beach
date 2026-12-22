@@ -59,4 +59,15 @@ describe('itemBarHtml', () => {
     expect(foot.priceText).toBe(t('screens.shop.owned'));
     expect(itemBarHtml(view({ line: foot }), IDS)).toContain(`id="bar-price">${t('screens.shop.owned')}<`);
   });
+
+  it('names the price of a level-locked item; its button names the level (#2804)', () => {
+    const foot = itemFootView({ id: 'crown', status: { kind: 'level', level: 30 }, action: 'blocked', price: priceOf('crown') });
+    expect(foot.priceText).toBe(t('screens.common.gold', { n: priceOf('crown') }));
+    expect(foot.label).toBe(t('screens.inv.levelLocked', { n: 30 }));
+  });
+
+  it('keeps the level on the price line of a milestone reward, which is never sold', () => {
+    const foot = itemFootView({ id: 'cap:gold', status: { kind: 'level', level: 10 }, action: 'blocked', price: 0 });
+    expect(foot.priceText).toBe(t('screens.inv.levelLocked', { n: 10 }));
+  });
 });
