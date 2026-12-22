@@ -138,9 +138,9 @@ export function createFrame(d: FrameDeps) {
   let reactionMatch = -1;
   /** The arena the last frame painted: its water carries the sea gimmicks. */
   let shownArena: Arena | undefined;
-  /** The view the last frame painted the scenery in: the wardrobe camera is closer than its scenery. */
+  /** The view the last frame painted the scenery in, when the camera of the screen shows another one. */
   let shownBackdrop: View | undefined;
-  /** The menu scene of the last frame: home with its cards, Play, the wardrobe, or none of them. */
+  /** The menu scene of the last frame: home with its cards, a panel over the beach, the wardrobe, the tournament board, or none of them. */
   let menuScene: ScreenId | null | undefined;
   const impact = createImpactMotion();
   let impactSource: MatchState | null = null, impactIdentity = -1, impactFrame = -1;
