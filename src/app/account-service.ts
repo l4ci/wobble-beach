@@ -105,7 +105,9 @@ export function createAccountService(d: AccountDeps): AccountService {
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
   let status: AccountView['status'] = api === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
-  let busy = false, retryAfterMs: number | undefined;
+  let busy = false, retryAfterMs: number | undefined, mailTo: string | undefined;
+  /** A sign-in mail is out and its code can still be typed. */
+  const mailOpen = (): boolean => !session && (status === 'sent' || status === 'wrong-code');
   let read: SessionRead = { failed: false, count: 0 };
   /** `true`: a session read got no answer; `false`: the session is known; `null`: the request settled nothing about it. */
   const settleRead = (failed: boolean | null): void => { if (failed !== null) read = { failed, count: read.count + 1, ...(failed && retryAfterMs !== undefined ? { retryAfterMs } : {}) }; };
@@ -114,7 +116,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     get enabled() { return api !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
-    get retryAfterMs() { return retryAfterMs; },
+    get retryAfterMs() { return retryAfterMs; }, get mailTo() { return mailOpen() ? mailTo : undefined; },
   };
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy || api === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
@@ -124,7 +126,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const deleting = kind === 'delete-link' || kind === 'delete';
     const reads = kind === 'refresh';
     let outcome: boolean | null = null;
-    busy = true; retryAfterMs = undefined; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
+    busy = true; retryAfterMs = undefined; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out' && !mailOpen())) status = 'idle'; d.changed();
     try {
       if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
@@ -158,7 +160,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         const signedOut = kind === 'refresh' || kind === 'logout';
         if (signedOut) await d.onSignedOut?.();
         if (deleting) deletionStatus = 'error';
-        else if (status !== 'invalid-link' && status !== 'wrong-browser') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
+        else if (status !== 'invalid-link' && status !== 'wrong-browser' && !mailOpen()) status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
       }
       else if (res.status === 429) {
         if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited';
@@ -172,7 +174,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; outcome = false; await d.onSignedOut?.(); }
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
-        if (deleting) deletionStatus = 'sent'; else status = 'sent';
+        if (deleting) deletionStatus = 'sent'; else { status = 'sent'; mailTo = email; }
       } else { session = sessionOf(data, kind === 'confirm' ? d.onRegistered : undefined); outcome = false; if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; if (reads && outcome === null) outcome = true; }
     finally { settleRead(outcome); busy = false; d.changed(); }

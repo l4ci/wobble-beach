@@ -11,6 +11,8 @@ export interface AccountView {
   /** Masked address a received sign-in link names; absent when the link carries none. */
   readonly pendingAccount?: string;
   readonly busy: boolean;
+  /** Address of the open sign-in mail, whose code can still be typed; absent when none is open. */
+  readonly mailTo?: string;
   readonly status: 'idle' | 'signed-out' | 'sent' | 'email' | 'error' | 'invalid-link' | 'wrong-browser' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unavailable' | 'rate-limited' | 'cloud-deleted' | 'save-choice-pending';
   /** The wait a refused (429) sign-in request named in its Retry-After, in ms; absent when it named none or the last request was not refused. */
   readonly retryAfterMs?: number;
@@ -22,7 +24,9 @@ export interface AccountActions {
   confirmDeletion?(): Promise<void>;
   /** Clears a failed deletion request so the box can close; the final stage keeps its status. */
   dismissDeletion?(): void;
+  /** Reads the session. Without one, an open mail (`sent`, `wrong-code`) and a link or sign-out message stay; other states reset. */
   refresh(): Promise<void>;
+  /** Sends nothing while another request runs (`AccountView.busy`). */
   requestLink(email: string): Promise<void>;
   confirm(): Promise<void>;
   /** Signs in with the 6-digit code from the mail, in the browser that asked for the link. Spaces and dashes between digits are fine. */

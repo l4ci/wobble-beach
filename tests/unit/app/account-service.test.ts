@@ -107,6 +107,23 @@ describe('223 account identity service', () => {
     await service.refresh();
     expect(service.view.status).toBe('signed-out');
   });
+  it('a session read that finds no session keeps the open mail and its address, also after an earlier sign-out (#2780)', async () => {
+    for (const signedOut of [false, true]) {
+      const { service } = make([reply({ status: 'sent' }, 202), reply({}, 401), reply({ error: 'wrong-code' }, 401), reply({}, 401)], { wasSignedOut: () => signedOut });
+      await service.requestLink(' a@example.com '); await service.refresh();
+      expect(service.view).toMatchObject({ status: 'sent', mailTo: 'a@example.com' });
+      await service.submitCode('000000'); await service.refresh();
+      expect(service.view).toMatchObject({ status: 'wrong-code', mailTo: 'a@example.com' });
+    }
+  });
+  it('a session read that finds a session, or gets no answer, ends the open mail step (#2780)', async () => {
+    for (const [answer, status] of [[reply(identity), 'idle'], [replyOf(429, {}), 'rate-limited'], [replyOf(503), 'unavailable']] as const) {
+      const { service } = make([reply({ status: 'sent' }, 202), answer]);
+      await service.requestLink('a@example.com'); await service.refresh();
+      expect(service.view.status).toBe(status);
+      expect(service.view.mailTo).toBeUndefined();
+    }
+  });
   it('keeps the wrong-browser message across a refresh', async () => {
     const { service } = setup([reply({ error: 'wrong-browser' }, 401), reply({}, 401)], 'other-browser-link');
     await service.confirm();

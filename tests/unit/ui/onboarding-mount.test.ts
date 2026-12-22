@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
+import { EMAIL_SAMPLES } from '../../support/email-samples';
+import { createAccountService } from '../../../src/app/account-service';
+import { memoryAccount, replyOf } from '../app/memory-account';
 import { fakeDom } from './fake-dom';
 import { loadLang, setLang, t } from '../../../src/i18n';
 import { NEWS, newestFirst, unreadCount } from '../../../src/data/news';
@@ -183,7 +186,7 @@ describe('onboarding mount', () => {
       expect(flags()).toEqual({ start: false, profile: true, login: true });
     });
     it('shows the check-your-mail state after a sent link, with the typed address and Back', async () => {
-      const account = { view: { status: 'idle' as 'idle' | 'sent' | 'error', session: null }, actions: { requestLink: vi.fn(async () => { account.view.status = 'sent'; }), submitCode: vi.fn(async () => {}) } };
+      const account = { view: { status: 'idle' as 'idle' | 'sent' | 'error', session: null, busy: false }, actions: { requestLink: vi.fn(async () => { account.view.status = 'sent'; }), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-login').fire('click');
       email(d, '  me@example.com ');
@@ -197,15 +200,63 @@ describe('onboarding mount', () => {
       expect(d.get('ob-mail').hidden).toBe(true);
     });
     it('does not send an invalid address', () => {
-      const account = { view: { status: 'idle' as const, session: null }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
+      const account = { view: { status: 'idle' as const, session: null, busy: false }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-login').fire('click');
       email(d, 'nope', false);
       submit(d);
       expect(account.actions.requestLink).not.toHaveBeenCalled();
     });
+    it.each(EMAIL_SAMPLES)('uses the server address rule for %s and names a refused address (#2780)', (raw, expected) => {
+      const account = { view: { status: 'idle' as const, session: null, busy: false }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
+      const { d } = mounted(account);
+      d.get('ob-login').fire('click');
+      email(d, raw, expected === null);   // the browser's own check says the opposite, so it cannot decide
+      submit(d);
+      if (expected === null) {
+        expect(account.actions.requestLink).not.toHaveBeenCalled();
+        expect(d.get('ob-login-status').textContent).toBe(`${t('account.status.email')} ${t('account.status.email.hint')}`);
+        expect(d.get('ob-email').value).toBe(raw);
+      } else expect(account.actions.requestLink).toHaveBeenCalledWith(raw);
+    });
+    it('leaves the address check to the shared rule, not to the browser (#2780)', () => {
+      const d = fakeDom(), insert = vi.spyOn(d.root, 'insertAdjacentHTML');
+      withLanguageSelect(d);
+      vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+      mountOnboarding(d.root, ports().ctx);
+      expect(insert.mock.calls.map(c => c[1]).join('')).toMatch(/<form id="ob-login-form" novalidate>/);
+    });
+    it('names the address when the server refuses it (#2780)', async () => {
+      const mem = memoryAccount(() => replyOf(400, { error: 'email' }));
+      const service = createAccountService({ requests: mem.for, changed() {} });
+      const { d } = mounted({ view: service.view, actions: service });
+      d.get('ob-login').fire('click'); email(d, 'me@example.com'); submit(d);
+      await vi.waitFor(() => expect(d.get('ob-login-send').textContent).toBe(t('account.send')));
+      expect(d.get('ob-login-status').textContent).toBe(`${t('account.status.email')} ${t('account.status.email.hint')}`);
+    });
+    it('shows no error for a mail or a code that a running session read keeps from being sent (#2780)', async () => {
+      let answerRead = (): void => {};
+      const mem = memoryAccount(req => req.method === 'GET' ? new Promise(done => { answerRead = () => done(replyOf(401, {})); }) : replyOf(202, { status: 'sent' }));
+      const service = createAccountService({ requests: mem.for, changed() {} });
+      const { d } = mounted({ view: service.view, actions: service });
+      const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+      d.get('ob-new').fire('click'); d.get('ob-login').fire('click');
+      let read = service.refresh();
+      email(d, 'me@example.com'); submit(d); await flush();
+      expect(mem.requests).toHaveLength(1);
+      expect(d.get('ob-login-status').textContent).toBe('');
+      answerRead(); await read;
+      submit(d);
+      await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+      read = service.refresh();
+      d.get('ob-code').value = '123456'; d.get('ob-code-form').fire('submit', { preventDefault() {} }); await flush();
+      expect(mem.requests.map(r => r.method)).toEqual(['GET', 'POST', 'GET']);
+      expect(d.get('ob-login-status').textContent).toBe('');
+      expect(d.get('ob-code').value).toBe('123456');
+      answerRead(); await read;
+    });
     it('keeps the form and names the problem when the link was not sent', async () => {
-      const account = { view: { status: 'rate-limited' as const, session: null }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
+      const account = { view: { status: 'rate-limited' as const, session: null, busy: false }, actions: { requestLink: vi.fn(async () => {}), submitCode: vi.fn(async () => {}) } };
       const { d } = mounted(account);
       d.get('ob-new').fire('click'); // the double starts with every node visible; this runs the reset a real mount gets from its markup
       d.get('ob-login').fire('click');
@@ -218,7 +269,7 @@ describe('onboarding mount', () => {
     it.each(['error', 'unavailable'] as const)('shows a request-link %s hint on the form and after a resend (#2236)', async status => {
       vi.useFakeTimers();
       try {
-        const view = { status: 'idle' as AccountView['status'], session: null };
+        const view = { status: 'idle' as AccountView['status'], session: null, busy: false };
         const requestLink = vi.fn(async () => { view.status = status; });
         const { d, screen } = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });
         d.get('ob-login').fire('click'); email(d, 'me@example.com'); submit(d);
@@ -239,7 +290,7 @@ describe('onboarding mount', () => {
     describe('mail view: sending state, resend and a changed address (#2312)', () => {
       /** A link request that stays open until the test settles it, so the running state can be read. */
       function pendingLogin() {
-        const view: { status: AccountView['status']; session: null; retryAfterMs?: number } = { status: 'idle', session: null };
+        const view: { status: AccountView['status']; session: null; busy: boolean; retryAfterMs?: number } = { status: 'idle', session: null, busy: false };
         let settle = (): void => {};
         const requestLink = vi.fn((_email: string) => new Promise<void>(resolve => { settle = resolve; }));
         const m = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });

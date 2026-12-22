@@ -163,7 +163,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   let deleteOpened = false;
   let emailInvalid = false;
   const code = mountLoginCode('account-code', raw => { void signInWithCode(raw); });
-  let wasBusy = false, lastStatus: AccountView['status'] | null = null;
+  let submitting = false, wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
     const account = ctx.cloud?.account;
     if (!account) return;
@@ -186,7 +186,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     if (lastHtml.get(live) !== html) { live.setAttribute('aria-live', text === lastText ? 'off' : 'polite'); setHtml(live, html); lastText = text; }
     code.show(model.showCode); code.setBusy(account.view.busy);
     // A busy field is disabled and loses focus. After a wrong code the player can type again at once; a new mail clears the old digits.
-    if (wasBusy && !account.view.busy && account.view.status === 'wrong-code') code.retry();
+    // A session read that keeps an earlier wrong code takes no focus.
+    if (wasBusy && !account.view.busy && account.view.status === 'wrong-code' && (submitting || lastStatus !== 'wrong-code')) code.retry();
     if (account.view.status === 'sent' && lastStatus !== 'sent') code.clear();
     wasBusy = account.view.busy; lastStatus = account.view.status;
     $('account-form').hidden = model.form === 'hidden';
@@ -214,6 +215,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = $<HTMLInputElement>('account-email');
+    // The field is empty after a sent mail: Resend goes to that mail's address. It stays in the field if the resend fails.
+    if (input.value === '') input.value = ctx.cloud?.account.view.mailTo ?? '';
     const raw = input.value;
     emailInvalid = normalizedEmail(raw) === null;
     if (emailInvalid) { render(); return; }
@@ -263,7 +266,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.cloud?.account;
     if (!account) return;
-    await account.actions.submitCode(raw);
+    submitting = true;
+    try { await account.actions.submitCode(raw); } finally { submitting = false; }
     if (account.view.session && account.view.status === 'idle') await pickSoleProfileSave(account.saves);
   }
   /** The link's confirm is the one click: when the account save is the only one with a profile it is chosen right away. */

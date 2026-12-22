@@ -2,6 +2,7 @@ import { EMAIL_SAMPLES } from '../../support/email-samples';
 import { createAccountService } from '../../../src/app/account-service';
 import { memoryAccount, replyOf } from '../app/memory-account';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AccountReply } from '../../../src/app/account-request';
 import { accountDeleteModel, kontoModel, mountAccountTab } from '../../../src/ui/screens/account';
 import { toast } from '../../../src/ui/components/toast';
 import { loginCodeHtml } from '../../../src/ui/components/login-code';
@@ -376,6 +377,52 @@ describe('sign-in code field in the Konto tab', () => {
         expect(d.get('account-code-form').hidden).toBe(true);
       }
     }
+  });
+  describe('an open mail outlives the session read of the next visit (#2780)', () => {
+    /** The tab over the real service: session reads find no session, mails go out, codes answer from `codes`. */
+    function mailed(codes: AccountReply[] = []) {
+      const d = dom(), c = context();
+      const mem = memoryAccount(req => req.path === '/account/login' ? replyOf(202, { status: 'sent' }) : req.method === 'POST' ? codes.shift()! : replyOf(401, {}));
+      const service = createAccountService({ requests: mem.for, changed: () => tab.render() });
+      c.ctx.cloud!.account = { ...c.ctx.cloud!.account, view: service.view, actions: service };
+      const tab = mountAccountTab(d.root, c.ctx);
+      const submit = (id: string, field: string, value: string) => { d.get(field).value = value; d.get(id).fire('submit', { preventDefault() {} }); };
+      const settled = () => vi.waitFor(() => expect(service.view.busy).toBe(false));
+      return { d, service, codes: () => mem.requests.filter(r => r.path === '/account/login/code').map(r => r.body),
+        mails: () => mem.requests.filter(r => r.path === '/account/login').map(r => r.body!.email),
+        enter: async () => { tab.activate(); await settled(); },
+        send: async (email: string) => { submit('account-form', 'account-email', email); await settled(); },
+        code: async (digits: string) => { submit('account-code-form', 'account-code', digits); await settled(); } };
+    }
+    it('keeps the code field and its digits, and still takes the code', async () => {
+      const x = mailed([replyOf(200, session)]);
+      await x.enter(); await x.send('player@example.com');
+      x.d.get('account-code').value = '123';
+      await x.enter();
+      expect(x.d.get('account-code-form').hidden).toBe(false);
+      expect(x.d.get('account-code').value).toBe('123');
+      await x.code('123456');
+      expect(x.codes()).toEqual([{ code: '123456' }]);
+      expect(x.service.view).toMatchObject({ status: 'idle', session: { accountId: 'a1' } });
+    });
+    it('keeps the code field after a wrong code, without taking the focus on the next visit', async () => {
+      const x = mailed([replyOf(401, { error: 'wrong-code' })]);
+      await x.enter(); await x.send('player@example.com'); await x.code('000000');
+      const { focus } = x.d.get('account-code');
+      expect(focus).toHaveBeenCalledOnce();
+      await x.enter();
+      expect(x.d.get('account-code-form').hidden).toBe(false);
+      expect(x.d.get('account-status').innerHTML).toContain(t('account.status.wrong-code'));
+      expect(focus).toHaveBeenCalledOnce();
+    });
+    it('resends to the address of the last mail without a new entry, also after the next visit', async () => {
+      const x = mailed();
+      await x.enter(); await x.send('first@example.com'); await x.send('player@example.com');
+      await x.send('');
+      await x.enter(); await x.send('');
+      expect(x.mails()).toEqual(['first@example.com', 'player@example.com', 'player@example.com', 'player@example.com']);
+      expect(x.d.get('account-status').innerHTML).toContain(t('account.status.sent'));
+    });
   });
   it('uses a numeric keyboard and one-time-code autofill', () => {
     const html = loginCodeHtml('x');
