@@ -52,8 +52,11 @@ export interface SettlementDeps {
 
 export type SettlementService = ReturnType<typeof createSettlement>;
 
-/** The rewards of one match, empty until its result settles. A later match gets its own object, so a held one never changes to its rewards. */
-export interface MatchAwards { readonly identity: number; views: Booked['views'] }
+/**
+ * The rewards of one match, empty until its result settles. A later match gets its own object, so a held one never changes to its
+ * rewards. `ticketId`: the local ticket the match ended on, set when its log goes out; absent for any other match.
+ */
+export interface MatchAwards { readonly identity: number; ticketId?: string; views: Booked['views'] }
 const courtAwards = new WeakMap<object, MatchAwards>();
 
 /**
@@ -75,11 +78,14 @@ export function estimateFor(awards: MatchAwards, side: Side): { gold: number; xp
 }
 
 /**
- * The server refused the give-up of a bot match for good (#2683): it booked nothing, so the result on screen shows no reward, as
- * an unpaid match. Any other match on screen keeps its cards.
+ * The server refused the log of a local match for good (#2683, #2788): it booked nothing, so the result on screen shows no reward,
+ * as an unpaid match. Only the sides whose numbers the server owns (`booksFor`) lose their card: the client paid any other side
+ * itself. Another match on screen keeps its cards.
  */
-export function endUnpaid(session: Pick<Session, 'mode' | 'giveUp' | 'lastAwards'>, ticketId: string): void {
-  if (session.mode === 'bot' && session.giveUp?.ticketId === ticketId) session.lastAwards = [null, null];
+export function endUnpaid(session: Pick<Session, 'matchIdentity' | 'lastAwards'>, ticketId: string, booksFor: (side: Side) => boolean): void {
+  if (matchAwards(session).ticketId !== ticketId) return;
+  const [a, b] = session.lastAwards;
+  session.lastAwards = [booksFor(0) ? null : a, booksFor(1) ? null : b];
 }
 
 /**

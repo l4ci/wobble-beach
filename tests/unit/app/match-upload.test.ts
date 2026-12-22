@@ -26,7 +26,8 @@ describe('uploadOutcome: one reading of a match-log upload reply for the seat, t
     ['404 not-found', failure(404, 'not-found'), 'final'],
     ['413 log-too-large', failure(413, 'log-too-large'), 'final'],
     ['400 invalid-log', failure(400, 'invalid-log'), 'final'],
-    ['200 bad reply', failure(200, 'bad-reply'), 'final'],
+    ['200 bad reply: the server may have booked it', failure(200, 'bad-reply'), 'unknown'],
+    ['422 bad reply', failure(422, 'bad-reply'), 'final'],
   ])('%s is %s', (_, reply, outcome) => {
     expect(uploadOutcome(reply)).toBe(outcome);
   });

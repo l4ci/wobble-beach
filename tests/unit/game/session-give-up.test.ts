@@ -149,7 +149,7 @@ describe('giveUp (#2410)', () => {
     const { app, deps } = setup();
     expect(giveUp(app, deps, 0)).toBe(true);
     expect(app.session.match.phase).toBe('over');
-    expect(app.session.giveUp).toEqual({ giver: 0, ticketId: 't1' });
+    expect(app.session.giveUp).toEqual({ giver: 0 });
     expect(deps.closeMenu).toHaveBeenCalledTimes(1);
     expect(deps.recordGiveUp).toHaveBeenCalledTimes(1);
     expect(deps.recordGiveUp).toHaveBeenCalledWith(0, stats(app));
@@ -186,7 +186,7 @@ describe('giveUp (#2410)', () => {
   it('two players on one device: nobody wins, the giver is null', () => {
     const { app, deps } = setup('2p');
     giveUp(app, deps, null);
-    expect(app.session.giveUp).toEqual({ giver: null, ticketId: 't1' });
+    expect(app.session.giveUp).toEqual({ giver: null });
     expect(deps.recordGiveUp).toHaveBeenCalledWith(null, stats(app));
     expect(deps.tourRecord).not.toHaveBeenCalled();
   });
@@ -205,7 +205,7 @@ describe('giveUp (#2410)', () => {
     expect(a.app.session.match.phase).toBe('paused');
     const b = setup('bot');
     giveUp(b.app, b.deps, 1);
-    expect(b.app.session.giveUp).toEqual({ giver: 0, ticketId: 't1' });
+    expect(b.app.session.giveUp).toEqual({ giver: 0 });
   });
   it('is refused outside a paused local human match', () => {
     const running = setup(); resumeGame(running.app, running.deps);

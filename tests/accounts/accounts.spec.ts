@@ -52,7 +52,7 @@ test.beforeEach(async () => {
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2328 chosen-rule friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -1135,6 +1135,40 @@ test('1725 career step syncs to a second device', async ({ browser }) => {
     await expect(second.locator('#m-profile1')).toContainText('Career Sync');
     await expect.poll(async () => (await accountStats(second))?.careerStep).toBe(1);
   } finally { await a.close(); await b.close(); }
+});
+
+test('2788 a match log refused at its first send shows the notice once and takes the shown reward back', async ({ page }) => {
+  // The live economy, and a deploy that voided the ticket while the match ran.
+  await page.route('**/api/account/economy/*', route => route.fulfill({ json: { live: true, gold: 0, xp: 0, owned: [], revision: 1 } }));
+  let sends = 0, release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/account/matches/tickets/*/result', async route => {
+    sends++; await held;
+    await route.fulfill({ status: 409, json: { error: 'ticket-void' } });
+  });
+  await profile(page, 'Void Ticket');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+  await account(page);
+  await confirmLink(page, await requestLink(page, 'void-ticket@example.test'));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.economy.v1') ?? '')).toContain('revision');
+  const issued = page.waitForResponse(r => r.url().endsWith('/api/account/matches/tickets') && r.request().method() === 'POST');
+  const marked = page.waitForResponse(r => /\/api\/account\/matches\/tickets\/[^/]+\/start$/.test(r.url()) && r.request().method() === 'POST');
+  await harness(page, h => h.startCareer('sunny'));
+  const ticket = await (await issued).json() as MatchTicket, { seed } = await (await marked).json() as MatchStartReply;
+  await expect.poll(() => harness(page, h => h.careerReady())).toBe(true);
+  const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+  await page.evaluate(frames =>
+    (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.playCareer(frames), log.frames);
+  await harness(page, h => { h.showResult(); });
+  const notice = page.locator('.toast-item', { hasText: 'A result could not be booked' }), rewards = page.locator('#gameover .awards > *');
+  await expect.poll(() => sends).toBe(1);
+  await expect(page.locator('#gameover')).toBeVisible();
+  await expect(rewards).toHaveCount(1);
+  await expect(notice).toHaveCount(0);
+  release();
+  await expect(notice).toHaveCount(1);
+  await expect(rewards).toHaveCount(0);
+  expect(sends).toBe(1);
 });
 
 test('1725 save choice keeps the higher career step and pays nothing', async ({ browser }) => {

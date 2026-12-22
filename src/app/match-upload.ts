@@ -12,10 +12,11 @@ import type { Reply } from './online/match-ticket';
  *   nothing more except for career tickets, whose queued status confirms progress.
  * - `transient`: the server never took the log: no reply (status 0, signed out included), busy (429) or failing (5xx). A
  *   later send may land: the seat and the local tickets hand it to the result queue, the queue keeps it.
- * - `final`: no later send can change it: a rejected verdict, void, expired, unjoined, not found, a bad reply or any other
- *   refusal.
+ * - `unknown`: a success status whose body cannot be read (cut off, not a verdict). The server may have booked the log, so this is
+ *   no refusal (#2788); a second send of the same log repeats the stored verdict.
+ * - `final`: no later send can change it: a rejected verdict, void, expired, unjoined, not found or any other refusal.
  */
-export type UploadOutcome = 'booked' | 'stored' | 'transient' | 'final';
+export type UploadOutcome = 'booked' | 'stored' | 'transient' | 'unknown' | 'final';
 
 /** No reply (status 0), busy (429) or failing (5xx): the server did not take the request, a later one may succeed. */
 /** A reply status a later try can change: no answer, a busy or a failing server. */
@@ -24,6 +25,7 @@ export const transientStatus = (status: number): boolean => status === 0 || stat
 export function uploadOutcome(r: Reply<MatchVerdict>): UploadOutcome {
   if (r.ok) return r.body.status === 'accepted' ? 'booked' : r.body.status === 'pending' ? 'stored' : 'final';
   if (r.error === 'ticket-used') return 'stored';
+  if (r.status >= 200 && r.status < 300) return 'unknown';
   return transientStatus(r.status) ? 'transient' : 'final';
 }
 
