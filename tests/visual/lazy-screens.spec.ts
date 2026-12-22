@@ -12,11 +12,11 @@ test.use({ locale: 'de-DE' });
 // Inventory, stats, replays and other late screens are fetched when first opened (#1878).
 const INVENTORY_SCREEN = '**/assets/inventory-*.js';
 
-async function boot(page: Page) {
+async function boot(page: Page, query = '') {
   await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Test builds mount the late screens before the menu; `wblazy` keeps them to their first open, as in production before idle.
-  await page.goto('/dist/index.html?wblazy=1');
+  await page.goto(`/dist/index.html?wblazy=1${query}`);
   await settleHome(page);
 }
 
@@ -165,4 +165,20 @@ for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the mat
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+});
+
+// #2648: a local match waits for the parts of its two outfits only. The debug bot draws from a fixed seed and never wears these.
+const UNUSED_PART = /\/assets\/sharkhood-[\w-]{8}\.js$/;
+test('a bot match starts in its full outfits while a part nobody wears cannot load @desktop', async ({ page }) => {
+  const failed: string[] = [];
+  await page.route(UNUSED_PART, route => { failed.push(route.request().url()); return route.abort('internetdisconnected'); });
+  await boot(page, '&wbdebug=1');
+  expect(failed.length).toBeGreaterThan(0);
+  await startBotMatch(page);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' })).toHaveCount(0);
+  const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+  expect(looks[1].storedSkin?.parts.length).toBeGreaterThan(0);
+  expect(looks[1].skin).toEqual(looks[1].storedSkin);
+  expect(looks[1].skin.parts).not.toContain('sharkhood');
 });

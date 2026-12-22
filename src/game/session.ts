@@ -16,7 +16,7 @@ import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
 import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
-import type { Device, Profile } from '../config/types';
+import type { Device, Profile, SkinRef } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
 import type { InputFrame, MatchStats, Side } from '../sim/types';
@@ -31,7 +31,7 @@ import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, ruleInputs, speedFactor, twoHumans } from './match-rules';
-import { assignMenuSkins, assignSkins, showsMenuFigure } from './skins';
+import { assignMenuSkins, assignSkins, localSkin, showsMenuFigure } from './skins';
 import { restoreDeviceChoice, type AppState, type Session } from './state';
 import { effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
@@ -111,14 +111,28 @@ export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatc
 
 /** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. A career match dresses the bot as its opponent (#1725). */
 export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity): void {
-  const s = app.session, career = careerMatch(s);
-  s.botIdentities = [null, null];
-  if (career) s.botIdentities[1] = { name: t(career.nameKey), skin: { id: career.skin.id, parts: [...career.skin.parts] } };
+  app.session.botIdentities = newBotIdentities(app, generate);
+  app.session.botsPrepared = true;
+}
+function newBotIdentities(app: AppState, generate?: () => BotIdentity): Session['botIdentities'] {
+  const career = careerMatch(app.session), bots: Session['botIdentities'] = [null, null];
+  if (career) bots[1] = { name: t(career.nameKey), skin: { id: career.skin.id, parts: [...career.skin.parts] } };
   else for (const i of [0, 1] as const) if (isBot(app, i) && generate) {
     const b = generate();
-    s.botIdentities[i] = { name: b.name, skin: { id: b.skin.id, parts: [...b.skin.parts] } };
+    bots[i] = { name: b.name, skin: { id: b.skin.id, parts: [...b.skin.parts] } };
   }
-  s.botsPrepared = true;
+  return bots;
+}
+/** The identities prepared for the next start fit its sides: the start takes them instead of drawing new ones. */
+const botsReady = (app: AppState): boolean => app.session.botsPrepared && app.session.botIdentities.every((b, i) => !!b === isBot(app, i));
+
+/**
+ * The two skins the first frame of a local match started now would show, by the rules of `newGame`; changes nothing (#2648).
+ * `peekBot` returns the identities the next `generateBot` calls will return, without taking them.
+ */
+export function startSkins(app: AppState, deps: Pick<MatchStartDeps, 'profileOf'>, peekBot?: () => BotIdentity): [SkinRef, SkinRef] {
+  const bots = botsReady(app) ? app.session.botIdentities : newBotIdentities(app, peekBot);
+  return [localSkin(app, 0, bots, deps.profileOf), localSkin(app, 1, bots, deps.profileOf)];
 }
 
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -191,7 +205,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
   s.personality = startPersonality(s, s.personalityDraws[0]);
   if ((s.mode === 'bot' || s.mode === 'bots') && !s.attract && deps.pickPersonality) s.personalityDraws = [s.personalityDraws[1], drawPersonalities(deps.pickPersonality)];
-  if (!s.botsPrepared || s.botIdentities.some((b, i) => !!b !== isBot(app, i))) prepareBotIdentities(app, deps.generateBot);
+  if (!botsReady(app)) prepareBotIdentities(app, deps.generateBot);
   s.botsPrepared = false;
   resetMatchHud(app);
   if (s.mode === 'tournament') {
