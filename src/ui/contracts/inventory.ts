@@ -11,9 +11,10 @@ import type { FootAction } from '../item-foot-model';
 export type InventoryTab = CosmeticCategory | ShopTabId;
 export interface WardrobeOpenOptions { tab?: InventoryTab }
 
-export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
+/** `status`: why the player does not own it and whether they can buy it now (#2804); `inventoryView` sets it, owned entries have none. */
+export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number; status?: BuyStatus }
 /** One tile = one part (not one item); `id` is the base item, `swatches` the colour dots (base first, empty without variants). */
-export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
+export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[]; status?: BuyStatus }
 /** `clear`: a tap on what is currently worn only on trial. `preview`: an owned item is only shown; it is worn only via Equip (#1237). */
 export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'preview'; id: string } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number; level?: number } | { kind: 'clear' };
 /** The selected-item bar (#1683): shown for a trial item or an open variant bar; it always names the item (#1682). */

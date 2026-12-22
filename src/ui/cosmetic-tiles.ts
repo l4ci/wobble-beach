@@ -1,9 +1,10 @@
 import type { COSMETIC_ICON_IDS } from '../config/icon-ids';
 import { icon } from './components/icon';
 import { registry as marks } from '../render/icons/mark-registry';
+import { registry as achievements } from '../render/icons/achievement-registry';
 import { RARITIES, RARITY_LEVEL, rarityOf, type Rarity } from '../data/rarity';
 import { t } from '../i18n';
-import { rarityKey } from './text-keys';
+import { rarityKey, seasonNameKey } from './text-keys';
 import { GOLD_CSS } from '../render/gold';
 import { patternOf } from '../render/patterns';
 import { patternSwatchCss } from '../render/patterns/swatch';
@@ -12,6 +13,7 @@ import { drawItemThumb, drawSetThumb } from '../render/skins/thumbnail';
 import { itemLabel } from './item-label';
 import { allSkinPartsLoaded, loadAllSkinParts, partSwatch } from '../render/skins/registry';
 import type { Tint } from '../data/items';
+import type { BuyStatus } from '../profile/shop';
 import { esc } from './dom';
 import { mountRichHelpTip, mountFilterPanel } from './components/help-tip';
 import { toggleSwitch } from './components/toggle-switch';
@@ -35,7 +37,7 @@ export const categoryIcon = (category: CosmeticCategory): typeof CATEGORY_TABS[n
 /** Icon of the shop's Sets tab; also the icon of a toast about a bought set (#1715). */
 export const SETS_ICON = 'achievement:hat';
 
-/** Snowflake remains identifiable on small and dimmed locked swatches, beside plain White. */
+/** Snowflake remains identifiable on small swatches, beside plain White. */
 const SNOW_SWATCH_ICON = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 4v32M6.14 12l27.72 16M6.14 28l27.72-16M15 8l5 5 5-5M15 32l5-5 5 5M7 18l7-2-2-7M33 22l-7 2 2 7M12 31l2-7-7-2M28 9l-2 7 7 2" fill="none" stroke="#526879" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 
 /** CSS background of a colour swatch; gold and snow have their own material, patterns their own shapes. */
@@ -58,12 +60,28 @@ function baseSwatch(part: string): string {
   return swatch;
 }
 
-/** One colour of a part, as a 44px swatch button (wardrobe variant bar #671, shop groups #1061); `note` is the small text under it. */
-export interface VariantSwatch { part: string; id: string; tint?: Tint; on: boolean; dim: boolean; label: string; note?: string; locked?: boolean; disabled?: boolean }
+/** An item that is not owned: its price and, once known, whether it can be bought now. */
+export interface ItemLock { status?: BuyStatus; price: number }
+/** The visible and spoken text of a lock line: the level that opens the item, else its price. */
+export const lockText = ({ status, price }: ItemLock): string => status?.kind === 'level' ? t('screens.inv.levelLocked', { n: status.level }) : String(price);
+/** Class of a lock line (#2804): the picture stays in full colour, so only an item that can be bought now gets the filled price tag. */
+const lockClass = ({ status }: ItemLock): string => status?.kind === 'buyable' ? 'buyable' : '';
+/** Content of a lock line: a lock, or the clock out of season, then the text. `spoken` names the icon; a colour circle says it in its own label. */
+function lockHtml(lock: ItemLock, spoken: boolean): string {
+  const { status } = lock, label = t('screens.ach.markLocked');
+  const mark = status?.kind === 'season' ? icon('achievement:clock', achievements, spoken ? { label: `${label}, ${t(seasonNameKey(status.season))}` } : {})
+    : icon('mark:lock', marks, spoken ? { label } : {});
+  return `${mark} ${esc(lockText(lock))}`;
+}
+/** The lock line of a wardrobe tile. */
+export const tileLockHtml = (lock: ItemLock): string => `<span class="${`inv-lock ${lockClass(lock)}`.trim()}">${lockHtml(lock, true)}</span>`;
+
+/** One colour of a part, as a 44px swatch button (wardrobe variant bar #671); `lock` puts the lock line under it. */
+export interface VariantSwatch { part: string; id: string; tint?: Tint; on: boolean; label: string; lock?: ItemLock; disabled?: boolean }
 export function variantSwatchHtml(w: VariantSwatch): string {
   const { bg, edge } = swatchColors(w.part, w.tint);
-  return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.dim ? ' dim' : ''}" data-part="${esc(w.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(w.label)}"${w.disabled ? ' disabled' : ''}></button>` +
-    (w.note ? `<small aria-hidden="true">${w.locked ? icon('mark:lock', marks) + ' ' : ''}${esc(w.note)}</small>` : '') + `</span>`;
+  return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.lock ? ' dim' : ''}" data-part="${esc(w.part)}" data-id="${esc(w.id)}" style="--inv-swatch:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(w.label)}"${w.disabled ? ' disabled' : ''}></button>` +
+    (w.lock ? `<small${lockClass(w.lock) && ` class="${lockClass(w.lock)}"`} aria-hidden="true">${lockHtml(w.lock, false)}</small>` : '') + `</span>`;
 }
 
 /** Ownership stays available in the spoken part list; the picture previews the whole set. */
