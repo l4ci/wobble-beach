@@ -9,6 +9,30 @@ export interface BallStyle {
   draw(ctx: CanvasRenderingContext2D, R: number): void;
 }
 
+/** Closed coast through the midpoints of flat x/y pairs, so no corner stays angular. */
+function smoothLoop(ctx: CanvasRenderingContext2D, p: readonly number[]): void {
+  const n = p.length, mid = (i: number): [number, number] => [(p[i % n] + p[(i + 2) % n]) / 2, (p[(i + 1) % n] + p[(i + 3) % n]) / 2];
+  ctx.beginPath(); ctx.moveTo(...mid(n - 2));
+  for (let i = 0; i < n; i += 2) ctx.quadraticCurveTo(p[i], p[i + 1], ...mid(i));
+  ctx.closePath();
+}
+
+// Earth ball: coarse coasts in a globe view centred on 40° W, 12° N, for a ball of radius 28.
+const EARTH_LAND: readonly (readonly number[])[] = [
+  [-9.4, -27.8, -8.2, -26.7, -9.5, -25.6, -6.7, -25.2, -6.2, -24.2, -11.2, -22, -11, -19.6, -8.1, -22, -5.7, -21.1, -4.5, -18.1, -8.7, -15.7, -12.7, -13.1, -15.7, -10.3, -16.3, -7.5, -16.8, -10.1, -20.7, -10.1, -22.2, -5.9, -19.4, -6.2, -19, -2.1, -16.7, 0.8, -19.8, -0.8, -22.4, -3.9, -23.7, -8.1, -23.2, -12.2, -21.9, -16.3, -18.3, -20.3, -14.2, -24],   // North America
+  [-17.1, 0.7, -14.1, -0.8, -9.5, 1.1, -4.9, 5.3, 2.4, 8.6, 0.5, 13.1, -3.5, 17.6, -6.8, 21.2, -8.5, 23.3, -7.8, 25.4, -10.3, 24, -12.8, 18, -13.7, 13.2, -18.3, 6.8],   // South America
+  [12.8, -11.8, 17.1, -13.5, 20.6, -12, 22.8, -12.6, 25.5, -8.6, 27.3, -4.5, 27.5, -5.3, 27.5, 2.9, 26.5, 8.5, 23.5, 14.4, 19.7, 18.2, 21.3, 11.8, 21.1, 3.8, 19.3, 1.3, 14.8, 2.5, 10.6, -1.4, 10.4, -6.3],   // Africa
+  [11.5, -12.5, 10.5, -15, 12.4, -15.7, 11, -17.2, 12, -19, 11.8, -20.6, 9.8, -22, 8.2, -24.4, 8.5, -25.2, 10.9, -25, 13.9, -24.1, 25.2, -15.1, 27.5, -10.4, 27.1, -5.5, 24, -11.6, 21.7, -15.4, 20.6, -14.7, 19.5, -14.7, 15.8, -16.9, 15, -16.2, 14.2, -13.3],   // Europe and Arabia
+  [10.3, -17.9, 11.3, -18.9, 8.9, -20.8, 8.5, -20],   // Britain
+];
+const EARTH_SAHARA: readonly number[] = [10.9, -7.8, 13.8, -11, 18, -11.8, 21.8, -11.5, 23.5, -11.3, 25.3, -7.9, 23.4, -4.3, 17.4, -2.8, 11.7, -3];
+const EARTH_GREENLAND: readonly number[] = [-1.2, -20.8, 3, -23.8, 1.7, -26, -0.6, -26.5, -3, -25.5, -2.4, -23.3];
+/** Start, control, end, width. */
+const EARTH_CLOUDS: readonly (readonly [number, number, number, number, number, number, number])[] = [
+  [-6, -13, 1, -16.5, 7, -13, 2.8], [-2, -10.6, 2, -12, 6, -10.6, 1.8], [-25, 2.6, -19, 0, -12, 2.2, 2.6],
+  [1, 13, 8, 10, 14, 13.6, 2.8], [5, 16.2, 9, 14.8, 13, 16.6, 1.8],
+];
+
 // ---------- Ball patterns, exactly one entry per ball id (the type requires every BallId) ----------
 export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
   'ball:white': { draw: (ctx, R) => {            // white, 6 groups of 3 parallel stripes
@@ -118,15 +142,19 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R * 0.18, 0, Math.PI * 2); ctx.fill();
     } },
-  'ball:earth': { draw: (ctx, R) => {                    // blue with green continents
-      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#5fb8ff'); g.addColorStop(1, '#1d5fb4');
-      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      ctx.fillStyle = '#3cb043';
-      const land = (cx: number, cy: number, pts: number[][]) => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(cx + x * R, cy + y * R) : ctx.moveTo(cx + x * R, cy + y * R)); ctx.closePath(); ctx.fill(); };
-      land(-R * 0.35, -R * 0.3, [[-0.25, -0.2], [0.1, -0.35], [0.3, -0.1], [0.15, 0.25], [-0.1, 0.4], [-0.3, 0.1]]);
-      land(R * 0.4, R * 0.1, [[-0.2, -0.3], [0.15, -0.4], [0.3, 0.0], [0.1, 0.35], [-0.15, 0.2]]);
-      land(-R * 0.1, R * 0.6, [[-0.2, -0.1], [0.2, -0.15], [0.25, 0.1], [-0.1, 0.2]]);
-      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(R * 0.1, -R * 0.75, R * 0.35, R * 0.1, 0.3, 0, Math.PI * 2); ctx.fill();   // cloud
+  'ball:earth': { draw: (ctx, radius) => {               // Atlantic view: the Americas, Africa and Europe, ice caps, thin cloud bands
+      ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const sea = ctx.createRadialGradient(-6, -6, 3, 0, 0, 29); sea.addColorStop(0, '#3f9bea'); sea.addColorStop(1, '#1b57ad');
+      ctx.fillStyle = sea; ctx.fillRect(-29, -29, 58, 58);
+      for (const coast of EARTH_LAND) { smoothLoop(ctx, coast); ctx.strokeStyle = '#8fd8f5'; ctx.lineWidth = 2.2; ctx.stroke(); }   // shallow water
+      for (const coast of EARTH_LAND) { smoothLoop(ctx, coast); ctx.fillStyle = '#4caf50'; ctx.fill(); }
+      ctx.fillStyle = '#e3c878'; smoothLoop(ctx, EARTH_SAHARA); ctx.fill();
+      ctx.fillStyle = '#2f8a43'; ctx.beginPath(); ctx.ellipse(-8, 7.6, 4.2, 3, 0.3, 0, Math.PI * 2); ctx.fill();   // Amazon
+      ctx.fillStyle = '#f2f8fc'; smoothLoop(ctx, EARTH_GREENLAND); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-18, 29); ctx.quadraticCurveTo(-8, 23.4, 1, 25); ctx.quadraticCurveTo(10, 23.2, 18, 29); ctx.closePath(); ctx.fill();   // Antarctica
+      ctx.strokeStyle = 'rgba(255,255,255,.5)';
+      for (const [x, y, cx, cy, x2, y2, w] of EARTH_CLOUDS) { ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(cx, cy, x2, y2); ctx.stroke(); }
+      ctx.restore();
     } },
   'ball:smiley': { draw: (ctx, R) => {                         // yellow with a face
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#f2b800');

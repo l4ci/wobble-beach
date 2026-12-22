@@ -3,7 +3,7 @@ import type { FaceKind } from './face';
 import type { EyeStyle, PartFrame } from './types';
 
 type Ctx = CanvasRenderingContext2D;
-const INK = '#241a14';
+const INK = '#241a14', WHITE = '#fff8ee';
 const TAU = Math.PI * 2;
 
 function stroke(ctx: Ctx, color: string, width: number): void {
@@ -15,6 +15,8 @@ const BASE = { fill: PALETTES.Gold.base, edge: PALETTES.Gold.line };
 function colors(f: PartFrame): { fill: string; edge: string } {
   return f.tint ?? BASE;
 }
+/** Lid and rim of the narrow eyes: the gold edge blends into orange and yellow bodies, so gold gets ink. */
+const rim = (f: PartFrame): string => f.tint?.edge ?? INK;
 
 function brow(ctx: Ctx, kind: FaceKind, side: number, ink: string): void {
   ctx.beginPath();
@@ -34,7 +36,7 @@ function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
   const c = colors(f), ry = kind === 'jump' ? 6.4 : kind === 'lost' ? 4.5 : 5.7;
   // Even when cheering, the round white eye shape with its coloured arc stays visible.
-  ctx.beginPath(); ctx.ellipse(0, 0, 6.1, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, 6.1, ry, 0, 0, TAU); ctx.fillStyle = WHITE; ctx.fill();
   stroke(ctx, c.edge, 1);
   ctx.save(); ctx.clip();
   if (kind === 'cheer') {
@@ -58,7 +60,7 @@ function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
 function cat(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
   const c = colors(f), top = kind === 'jump' ? -6 : kind === 'smash' ? -1 : kind === 'lost' ? -2 : -4;
   ctx.beginPath(); ctx.moveTo(-6, 1); ctx.quadraticCurveTo(0, top, 6, 1); ctx.quadraticCurveTo(0, 6, -6, 1);
-  ctx.fillStyle = '#fff8ee'; ctx.fill(); stroke(ctx, c.edge, 1.3);
+  ctx.fillStyle = WHITE; ctx.fill(); stroke(ctx, rim(f), 1.3);
   ctx.save(); ctx.clip();
   if (kind === 'cheer') {
     ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(0, -2, 5, 2); stroke(ctx, c.fill, 3);
@@ -70,7 +72,7 @@ function cat(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: 
   }
   ctx.restore();
   // Pointed outer eye corners keep the cat look even when cheering.
-  ctx.beginPath(); ctx.moveTo(side * 4, 0); ctx.lineTo(side * 7.5, -2); ctx.lineTo(side * 6, 2); stroke(ctx, c.edge, 1.3);
+  ctx.beginPath(); ctx.moveTo(side * 4, 0); ctx.lineTo(side * 7.5, -2); ctx.lineTo(side * 6, 2); stroke(ctx, rim(f), 1.3);
   brow(ctx, kind, side, f.palette.line);
 }
 
@@ -100,16 +102,16 @@ function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
     ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.quadraticCurveTo(0, -1, 5.5, 1); stroke(ctx, c.fill, 3);
     ctx.beginPath(); ctx.moveTo(-5.5, 2); ctx.quadraticCurveTo(0, 0, 5.5, 2); stroke(ctx, INK, 1.1);
   } else {
-    ctx.beginPath(); ctx.ellipse(0, 2, 6.1, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill(); stroke(ctx, c.edge, 1);
+    ctx.beginPath(); ctx.ellipse(0, 2, 6.1, ry, 0, 0, TAU); ctx.fillStyle = WHITE; ctx.fill(); stroke(ctx, rim(f), 1);
     ctx.save(); ctx.clip();
     ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 2.9, ry + 1, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill();
     ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 1, ry, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
     ctx.restore();
     // Straight heavy upper lids stay visible on jump and smash.
     ctx.beginPath(); ctx.moveTo(-6, 2 - ry * 0.45); ctx.quadraticCurveTo(0, 2 - ry * 0.15, 6, 2 - ry * 0.45); stroke(ctx, c.fill, 2.1);
-    ctx.beginPath(); ctx.moveTo(-6, 1 - ry * 0.45); ctx.quadraticCurveTo(0, 1 - ry * 0.15, 6, 1 - ry * 0.45); stroke(ctx, c.edge, 1);
+    ctx.beginPath(); ctx.moveTo(-6, 1 - ry * 0.45); ctx.quadraticCurveTo(0, 1 - ry * 0.15, 6, 1 - ry * 0.45); stroke(ctx, rim(f), 1);
   }
-  ctx.beginPath(); ctx.moveTo(side * 5.5, 1); ctx.quadraticCurveTo(side * 7, 1, side * 7, 3); stroke(ctx, c.edge, 1.1);
+  ctx.beginPath(); ctx.moveTo(side * 5.5, 1); ctx.quadraticCurveTo(side * 7, 1, side * 7, 3); stroke(ctx, rim(f), 1.1);
   brow(ctx, kind, side, f.palette.line);
 }
 
@@ -118,7 +120,7 @@ function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number
   // As with the round eye: register contour and gaze to facing (raster mirror symmetry).
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing;
   const c = colors(f), rx = 10.5, ry = kind === 'jump' ? 7.8 : kind === 'lost' ? 5.6 : 6.9, ink = f.palette.line;
-  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = WHITE; ctx.fill();
   stroke(ctx, c.edge, 1.2);
   ctx.save(); ctx.clip();
   if (kind === 'cheer') {
@@ -175,7 +177,7 @@ function googly(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
   // As with the round eye: register contour and gaze to facing (raster mirror symmetry); +x = facing side.
   ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
   const c = colors(f), r = kind === 'jump' ? 7.2 : 6.6;
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = WHITE; ctx.fill();
   ctx.save(); ctx.clip();
   const [px, py] = kind === 'jump' ? [gx * 0.6, 3.3]
     : kind === 'smash' ? [2.8, -2]
@@ -214,51 +216,53 @@ function candy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   ctx.restore();
 }
 
-/** Novelty eyes keep the coloured outline on every expression. The pupil tracks the
- * same gaze as the classic eyes and closes into a single arc during a cheer. */
-function shapedEye(id: string, outline: (ctx: Ctx) => void): EyeStyle {
+/** Novelty eyes: white shape in a dark outline that shows on every body colour, coloured iris and
+ * dark pupil as in the round eyes (`square` for the pixel eyes). The iris tracks the gaze and closes into a coloured arc during a cheer. */
+function shapedEye(id: string, outline: (ctx: Ctx) => void, square = false): EyeStyle {
+  const disc = (ctx: Ctx, r: number): void => { ctx.beginPath(); if (square) ctx.rect(-r, -r, 2 * r, 2 * r); else ctx.arc(0, 0, r, 0, TAU); };
   return {
     id, swatch: BASE.fill,
     draw(ctx, kind, side, gx, gy, f) {
       const c = colors(f);
       ctx.save(); ctx.scale(f.facing, 1);
-      brow(ctx, kind, side * f.facing, c.edge);
-      ctx.scale(1, kind === 'jump' ? 1.12 : kind === 'lost' ? 0.73 : kind === 'smash' ? 0.86 : 1);
+      ctx.save(); ctx.translate(0, -1.2); brow(ctx, kind, side * f.facing, f.tint?.edge ?? f.palette.line); ctx.restore();
+      ctx.scale(1, kind === 'jump' ? 1.1 : kind === 'lost' ? 0.76 : kind === 'smash' ? 0.88 : 1);
       ctx.beginPath(); outline(ctx); ctx.closePath();
-      ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1.1);
-      ctx.clip();
+      ctx.fillStyle = WHITE; ctx.fill();
+      ctx.save(); ctx.clip();
       if (kind === 'cheer') {
-        ctx.beginPath(); ctx.moveTo(-3.2, 1); ctx.quadraticCurveTo(0, -3, 3.2, 1);
-        stroke(ctx, INK, 1.7);
+        ctx.beginPath(); ctx.moveTo(-4.2, 1); ctx.quadraticCurveTo(0, -4.6, 4.2, 1); stroke(ctx, c.fill, 3);
+        ctx.beginPath(); ctx.moveTo(-3.6, 2); ctx.quadraticCurveTo(0, -2.6, 3.6, 2); stroke(ctx, INK, 1.4);
       } else {
-        ctx.translate(gx * f.facing, gy);
-        ctx.beginPath(); ctx.arc(0, 0, 2.15, 0, TAU);
-        ctx.fillStyle = INK; ctx.fill();
-        ctx.beginPath(); ctx.arc(-0.75, -0.85, 0.72, 0, TAU);
-        ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.translate(gx * f.facing * 0.8, gy * 0.8);
+        disc(ctx, 3.9); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, rim(f), 0.6);
+        disc(ctx, 1.9); ctx.fillStyle = INK; ctx.fill();
+        ctx.beginPath(); ctx.arc(1, -1.5, 1, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
       }
+      ctx.restore();
+      ctx.beginPath(); outline(ctx); ctx.closePath(); stroke(ctx, INK, 1.3);
       ctx.restore();
     },
   };
 }
 
 const stareyes = shapedEye('stareyes', ctx => {
-  ctx.moveTo(0, -6.4); ctx.lineTo(2.4, -2.6); ctx.lineTo(6.7, -1.7);
-  ctx.lineTo(3.6, 1.5); ctx.lineTo(4.1, 5.9); ctx.lineTo(0, 3.8);
-  ctx.lineTo(-4.1, 5.9); ctx.lineTo(-3.6, 1.5); ctx.lineTo(-6.7, -1.7); ctx.lineTo(-2.4, -2.6);
+  ctx.moveTo(0, -7.6); ctx.lineTo(2.6, -3.3); ctx.lineTo(7.4, -2.3);
+  ctx.lineTo(4.2, 1.5); ctx.lineTo(4.7, 6.5); ctx.lineTo(0, 4.5);
+  ctx.lineTo(-4.7, 6.5); ctx.lineTo(-4.2, 1.5); ctx.lineTo(-7.4, -2.3); ctx.lineTo(-2.6, -3.3);
 });
 
 const hearteyes = shapedEye('hearteyes', ctx => {
-  ctx.moveTo(0, 6);
-  ctx.bezierCurveTo(-12, -2, -4.5, -9, 0, -4);
-  ctx.bezierCurveTo(4.5, -9, 12, -2, 0, 6);
+  ctx.moveTo(0, 7);
+  ctx.bezierCurveTo(-13.6, -1.8, -5.2, -10.6, 0, -4.4);
+  ctx.bezierCurveTo(5.2, -10.6, 13.6, -1.8, 0, 7);
 });
 
 const pixeleyes = shapedEye('pixeleyes', ctx => {
-  ctx.moveTo(-4, -5.5); ctx.lineTo(4, -5.5); ctx.lineTo(4, -3.5);
-  ctx.lineTo(6, -3.5); ctx.lineTo(6, 3.5); ctx.lineTo(4, 3.5); ctx.lineTo(4, 5.5);
-  ctx.lineTo(-4, 5.5); ctx.lineTo(-4, 3.5); ctx.lineTo(-6, 3.5); ctx.lineTo(-6, -3.5); ctx.lineTo(-4, -3.5);
-});
+  ctx.moveTo(-4.4, -6.2); ctx.lineTo(4.4, -6.2); ctx.lineTo(4.4, -4);
+  ctx.lineTo(6.6, -4); ctx.lineTo(6.6, 4); ctx.lineTo(4.4, 4); ctx.lineTo(4.4, 6.2);
+  ctx.lineTo(-4.4, 6.2); ctx.lineTo(-4.4, 4); ctx.lineTo(-6.6, 4); ctx.lineTo(-6.6, -4); ctx.lineTo(-4.4, -4);
+}, true);
 
 export const EYE_STYLES: Record<string, EyeStyle> = {
   stareyes, hearteyes, pixeleyes,
