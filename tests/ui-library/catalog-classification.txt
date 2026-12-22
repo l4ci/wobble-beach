@@ -81,6 +81,7 @@ friends composition
 fullscreen-offer per-state-atom
 game-over-awards composition
 game-over-buttons composition
+game-over-figures composition
 help-tip per-state-atom
 help-tip-upward per-state-atom
 home-account-signed-in composition

@@ -56,6 +56,18 @@
      the ribbon names the winner, the set score sits under it, then a light card per side; Exit left and the primary right.
      The online end board (T11, online.css) shares the set score, the stats line and the reward card. */
   #gameover{z-index:8}
+  /* Result figures (#2809): both wobbles stand on the board's top edge, side 0 left and side 1 right of the ribbon, which stays
+     in front of them. The smallest winner fits the host's free top row (72px), so a short phone loses no board height; a taller
+     one adds its extra height as the board's top margin. */
+  #gameover{--figure-h:clamp(66px,calc(16.9 * var(--vh)),150px);--figure-room:calc(var(--figure-h) - 66px)}
+  #gameover > .board{margin-top:var(--figure-room);max-height:calc(100% - var(--figure-room))}
+  .board-figures{position:absolute;left:0;right:0;bottom:calc(100% + var(--edge-w-card));z-index:1;display:flex;align-items:flex-end;justify-content:space-between;box-sizing:border-box;padding:0 4%;pointer-events:none}
+  .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:calc(.8 * var(--figure-h));transform-origin:50% 100%}
+  .board-figure[data-place=winner]{height:var(--figure-h);animation:figure-hop 1.3s ease-in-out infinite}
+  .board-figure[data-place=loser]{height:calc(.68 * var(--figure-h));animation:figure-sigh 3.2s ease-in-out infinite}
+  @keyframes figure-hop{0%,50%,100%{transform:none}10%{transform:scale(1.05,.93)}28%{transform:translateY(-7%) scale(.98,1.03)}44%{transform:scale(1.04,.95)}}
+  @keyframes figure-sigh{0%,100%{transform:none}50%{transform:scale(1.025,.96)}}
+  @media (prefers-reduced-motion:reduce){.board-figure[data-place]{animation:none}}
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
   #gameover .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
@@ -82,6 +94,15 @@
   :is(#gameover,#online-end) .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
   /* The ribbon's dark blue: 14px text needs 4.5:1 on the light reward card, which --o-fill misses (#2647). */
   :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--ribbon-end)}
+  /* A one-set result with its award cards fits a phone in landscape without scrolling (#2809): full width keeps the stats on one line. */
+  @media (max-height:450px){
+    #gameover > .board.narrow{--board-w:720px}
+    #gameover :is(.go-score,.go-stats){margin-bottom:6px}
+    #gameover .award{padding:5px 12px}
+    /* Further in, clear of the app controls in the top right corner. */
+    #gameover .board-figures{padding:0 12%}
+    #gameover .board-body{padding-top:0}
+  }
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
