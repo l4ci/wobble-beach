@@ -303,7 +303,7 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(b.calls.given).toBe(1);
     expect(b.facade.unpaid()).toBe(false);
     expect(b.s.weekendFactor).toBe(2);   // the server books with the factor of the expiry, not of the start or of now
-    expect(b.s.giveUp).toEqual({ giver: 0, ticketId: 't1' });
+    expect(b.s.giveUp).toEqual({ giver: 0 });
     b.facade.continueOpenMatch();
     await settle();
     expect(b.ended).toHaveLength(1);

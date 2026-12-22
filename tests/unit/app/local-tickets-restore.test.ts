@@ -57,22 +57,23 @@ describe('a ticket taken up again after a reload (#2407)', () => {
     ['a void ticket (a deploy)', failure(409, 'ticket-void')],
     ['an older server', failure(410, 'ticket-expired')],
     ['a rejected log', { ok: true, status: 422, body: { status: 'rejected', reason: 'checksum' } } as Reply<MatchVerdict>],
-  ])('tells a give-up the server refuses for good, once: %s (#2683)', async (_name, reply) => {
-    const r = rig(reply, 'acc-a');
-    r.tickets.restore('t9', { account: 'acc-a', profiles: ['p0', null], expiresAt: 77 });
-    r.tickets.ended({ id: 't9', frames, checksum: 7, giveUp: { seat: 0 } });
-    await tick();
-    expect(r.refused.mock.calls).toEqual([['t9', 'p0']]);
-    expect(r.unsent).not.toHaveBeenCalled();
+  ])('tells a give-up and a finished log the server refuses for good, once: %s (#2683, #2788)', async (_name, reply) => {
+    for (const giveUp of [{ seat: 0 as const }, undefined]) {
+      const r = rig(reply, 'acc-a');
+      r.tickets.restore('t9', { account: 'acc-a', profiles: ['p0', null], expiresAt: 77 });
+      r.tickets.ended({ id: 't9', frames, checksum: 7, ...(giveUp ? { giveUp } : {}) });
+      await tick();
+      expect(r.refused.mock.calls).toEqual([['t9', ['p0']]]);
+      expect(r.unsent).not.toHaveBeenCalled();
+    }
   });
 
-  it('tells no refusal for a lost upload, a finished log or another account (#2683)', async () => {
-    const lost = rig(undefined, 'acc-a'), finished = rig(failure(409, 'ticket-void'), 'acc-a'), other = rig(failure(409, 'ticket-void'));
-    for (const r of [lost, finished, other]) r.tickets.restore('t9', { account: 'acc-a', profiles: ['p0', null], expiresAt: 77 });
+  it('tells no refusal for a lost upload or another account (#2683)', async () => {
+    const lost = rig(undefined, 'acc-a'), other = rig(failure(409, 'ticket-void'));
+    for (const r of [lost, other]) r.tickets.restore('t9', { account: 'acc-a', profiles: ['p0', null], expiresAt: 77 });
     lost.tickets.ended({ id: 't9', frames, checksum: 7, giveUp: { seat: 0 } });
-    finished.tickets.ended({ id: 't9', frames, checksum: 7 });
     other.tickets.ended({ id: 't9', frames, checksum: 7, giveUp: { seat: 0 } });
     await tick();
-    for (const r of [lost, finished, other]) expect(r.refused).not.toHaveBeenCalled();
+    for (const r of [lost, other]) expect(r.refused).not.toHaveBeenCalled();
   });
 });

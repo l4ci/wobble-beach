@@ -69,6 +69,8 @@ export interface AccountGroup {
   achievementRewards?: UiContext['achievementRewards'];
   /** Finished matches whose log the server has not taken yet; null without an account API. */
   resultQueue: ResultQueue | null;
+  /** The server refused a finished local match for good at its first send (#2788): the notice the queue gives; null without an account API. */
+  resultRefused: ReturnType<typeof createServerEconomy>['refused'] | null;
   /** The accepted invite code (#1703), handed to the server at the start and whenever the browser is online again. */
   referralIntake: ReferralIntake;
   /** The question before an invite link's code is stored (#1806); its start runs after the cloud start. */
@@ -202,7 +204,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   });
   const matchTickets = api && createTicketClient({ api });
   let achievementRewards: UiContext['achievementRewards'];
-  let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
+  let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null, resultRefused: AccountGroup['resultRefused'] = null;
   let economyConsumer: IdentityConsumers['economy'];
   let economyVisited: string | null = null;
   if (requests && matchTickets) {
@@ -230,16 +232,16 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     });
     // #2520: only a read that got no answer makes an account device `offline`; a pending first read leaves it as before.
     const answerless = noAnswer(identity);
-    const { economy: svc, queue } = createServerEconomy({
+    const { economy: svc, queue, refused } = createServerEconomy({
       kv: localStorageKv(), api: economyApi, client: matchTickets, session, unconfirmed: () => accountCloud?.view.scope != null && answerless(),
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed,
-      notBooked: ticketId => { endUnpaid(S, ticketId); toast(t('screens.menu.resultNotBooked')); },
+      notBooked: (ticketId, ids) => { endUnpaid(S, ticketId, side => { const p = h.core.profiles.profileAt(side); return !!p && ids.includes(p.id); }); toast(t('screens.menu.resultNotBooked')); },
       booked: (id, before, after) => h.core.profiles.announceBookedRarities(id, before, after),
       careerWon,
     });
-    economy = svc; resultQueue = queue;
+    economy = svc; resultQueue = queue; resultRefused = refused;
     h.core.connectServer({ economy: svc, queue });
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
     // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
@@ -282,7 +284,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, resultRefused, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */

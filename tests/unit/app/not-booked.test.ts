@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { MatchVerdict } from '@wobble/shared/protocol';
+import { createFxState } from '../../../src/fx/state';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { createLocalTickets, type SideProfiles } from '../../../src/app/local-tickets';
+import { createServerEconomy } from '../../../src/app/server-economy';
+import { endUnpaid, matchAwards } from '../../../src/app/settlement';
+import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
+import type { GameAwardView } from '../../../src/profile/economy';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import { failure } from './ticket-reply';
+
+// #2788: "the server booked nothing for good" is one outcome. The player hears it once and the board takes its reward back,
+// whether the server refused the log at once or only when the result queue sent it again.
+const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const frames = [[idle, idle]] as [typeof idle, typeof idle][];
+const tick = () => new Promise<void>(r => setTimeout(r, 0));
+const card = (name: string) => ({ name, xp: 12, gold: 9 }) as GameAwardView;
+const memory = (): KeyValueStore => {
+  const map = new Map<string, string>();
+  return { get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } };
+};
+
+const VOID = failure(409, 'ticket-void') as Reply<MatchVerdict>;
+const REJECTED: Reply<MatchVerdict> = { ok: true, status: 422, body: { status: 'rejected', reason: 'checksum' } };
+const BUSY = failure(503, 'busy') as Reply<MatchVerdict>;
+
+/** A finished match of `profiles` on ticket t1 with its reward on the board; the server answers its log with `replies`, in order. */
+async function finished(replies: Reply<MatchVerdict>[], opts: { profiles?: SideProfiles; live?: string[]; giveUp?: boolean; before?: (r: { signIn(id: string): void; nextMatch(): void }) => void } = {}) {
+  const profiles = opts.profiles ?? ['p0', null], live = opts.live ?? ['p0', 'p1'];
+  const s = createAppState({ createFxState, rng: seededRng(5) }).session, notices: string[] = [];
+  let account = 'acc-a', sends = 0;
+  const client = { usable: () => true, status: vi.fn(), submit: async () => replies[sends++] } as unknown as TicketClient;
+  const server = createServerEconomy({
+    kv: memory(), client, session: () => ({ accountId: account, csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req', now: () => 0, schedule: () => undefined, changed: () => undefined,
+    api: { usable: () => true, send: async (_route, o) => ({ kind: 'ok', status: 200, body: live.includes(o!.params!.profileId!) ? { live: true, gold: 0, xp: 0, owned: [], revision: 0 } : { live: false } }) },
+    notBooked: (ticketId, ids) => { endUnpaid(s, ticketId, side => ids.includes(profiles[side] ?? '')); notices.push(ticketId); },
+  });
+  for (const id of live) await server.economy.refresh(id);
+  const tickets = createLocalTickets({
+    client, now: () => 0, declared: () => { throw new Error('no claim'); }, account: () => account, log: { info: () => {}, warn: () => {} },
+    unsent: { awards: () => matchAwards(s), queue: e => { server.queue.enqueue(e); } }, refused: (ticketId, ids) => { server.refused(ticketId, ids); },
+  });
+  tickets.restore('t1', { account: 'acc-a', profiles, expiresAt: 1_000 });
+  s.matchIdentity = 1;
+  tickets.ended({ id: 't1', frames, checksum: 7, ...(opts.giveUp ? { giveUp: { seat: 0 as const } } : {}) });
+  s.lastAwards = [profiles[0] ? card('Ann') : null, profiles[1] ? card('Ben') : null];   // the game settles right after its log went out
+  opts.before?.({ signIn: id => { account = id; }, nextMatch: () => { s.matchIdentity = 2; } });
+  await tick(); await server.queue.drain(); await server.queue.drain();
+  return { notices, sends, board: s.lastAwards.map(a => a?.name ?? null) };
+}
+
+describe('a local match the server never books (#2788)', () => {
+  const answers = [['a refusal', VOID], ['a rejected log', REJECTED]] as const;
+
+  it.each(answers)('AC-1, AC-2, AC-7: %s at the first send shows the notice once and takes the reward back', async (_name, reply) => {
+    expect(await finished([reply])).toEqual({ notices: ['t1'], sends: 1, board: [null, null] });
+  });
+
+  it.each(answers)('AC-3: %s ends the same after a short network failure, through the queue', async (_name, reply) => {
+    expect(await finished([BUSY, reply])).toEqual({ notices: ['t1'], sends: 2, board: [null, null] });
+  });
+
+  it('holds for two players on one device, and still for a give-up', async () => {
+    expect(await finished([VOID], { profiles: ['p0', 'p1'] })).toEqual({ notices: ['t1'], sends: 1, board: [null, null] });
+    expect(await finished([VOID], { profiles: [null, 'p1'] })).toEqual({ notices: ['t1'], sends: 1, board: [null, null] });
+    expect(await finished([VOID], { giveUp: true })).toEqual({ notices: ['t1'], sends: 1, board: [null, null] });
+  });
+
+  it('keeps the reward of a side the client paid itself', async () => {
+    expect(await finished([VOID], { profiles: ['p0', 'p1'], live: ['p1'] })).toEqual({ notices: ['t1'], sends: 1, board: ['Ann', null] });
+  });
+
+  it('AC-4: shows nothing without a live economy or once another account is signed in', async () => {
+    expect(await finished([VOID], { live: [] })).toEqual({ notices: [], sends: 1, board: ['Ann', null] });
+    expect(await finished([VOID], { before: r => { r.signIn('acc-b'); } })).toEqual({ notices: [], sends: 1, board: ['Ann', null] });
+  });
+
+  it('tells it over a newer match too, whose reward stays', async () => {
+    expect(await finished([VOID], { before: r => { r.nextMatch(); } })).toEqual({ notices: ['t1'], sends: 1, board: ['Ann', null] });
+  });
+});

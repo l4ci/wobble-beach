@@ -147,8 +147,8 @@ export interface LocalTicketsDeps {
   };
   /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
   settled?(profileId: string): void;
-  /** The server refused the give-up of a bot match for good (#2683): nothing is booked, though the result already shows its reward. */
-  refused?(ticketId: string, profileId: string): void;
+  /** The server refused or rejected the log of a match for good (#2683, #2788): nothing is booked for its profiles, though the result already shows their reward. */
+  refused?(ticketId: string, profileIds: string[]): void;
   /** A completed career win, fenced to the account that took its ticket. */
   careerWon?(profileId: string, opponentId: string): void;
   /**
@@ -320,10 +320,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const submission = matchSubmission(end);
     const reply = await client.submit(end.id, submission);
     // Only the account that took the ticket hears of it, like `settled`.
-    const profileId = t?.profiles[0] ?? null;
-    if (botGiveUp && uploadOutcome(reply) === 'final' && profileId !== null && t?.account != null && t.account === deps.account()) deps.refused?.(end.id, profileId);
+    if (uploadOutcome(reply) === 'final' && t && t.account !== null && t.account === deps.account()) deps.refused?.(end.id, t.profiles.filter(p => p !== null));
     if (!reply.ok) {
-      // Career logs already stored (`ticket-used`) enter the queue for status polling; other stored logs and final refusals are only logged.
+      // Career logs already stored (`ticket-used`) enter the queue for status polling; other stored logs are only logged.
       log.warn(`match ticket ${end.id}: log upload failed (${reply.error ?? reply.status})`);
       if (uploadOutcome(reply) === 'transient') handOver(end, submission, t, awards, botGiveUp);
       else if (uploadOutcome(reply) === 'stored' && t?.career) handOver(end, submission, t, awards, botGiveUp, 'pending');
@@ -510,8 +509,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     takenOf: id => taken.get(id) ?? null,
     restore(id, t) { botTicket = id; taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
     ended(end) {
-      const t = taken.get(end.id); taken.delete(end.id);
-      const run = upload(end, t, deps.unsent?.awards(), !!end.giveUp && botTicket === end.id).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
+      const t = taken.get(end.id), awards = deps.unsent?.awards(); taken.delete(end.id);
+      if (awards) awards.ticketId = end.id;   // the board of this match can be found again by its ticket (`endUnpaid`)
+      const run = upload(end, t, awards, !!end.giveUp && botTicket === end.id).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
       track(run, uploads);
     },
     register(reg) {

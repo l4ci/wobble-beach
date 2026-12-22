@@ -285,7 +285,7 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
    * The running (or last) local match ended by a give-up (#2410); null otherwise. `giver` is the side that gave up: the human in a
    * bot match, the named player in a tournament, null for two players on one device (nobody wins). Reset by `newGame` and the menu.
    */
-  giveUp: { giver: Side | null; ticketId?: string } | null;
+  giveUp: { giver: Side | null } | null;
   resolvedColor: [ColorName | null, ColorName | null];
   /** The concrete personality pair of the running (or last) local match (#1724), set at its start; never `random`. */
   personality: readonly [BotPersonalityId, BotPersonalityId];
