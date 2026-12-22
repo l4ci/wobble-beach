@@ -18,9 +18,9 @@ const stats: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1
  * Test-only port for the accounts suite (#2455): drives the real completed-match path (ticket admission, game over, result
  * upload, account sync) through named methods, so `tests/accounts/match-harness.ts` never reads the core. Only that
  * harness imports this module, through its own Vite build (`tests/accounts/vite.config.ts`); no production build carries it.
- * `manual` runs when the harness's input frames take over the clock, so the rAF step adds no unrecorded inputs.
+ * `manual(true)` runs when the harness's input frames take over the clock, so the rAF step adds no unrecorded inputs; `false` gives it back.
  */
-export function createAccountMatchTest(core: AccountMatchCore, match: Pick<MatchGroup, 'session' | 'deps' | 'sinks'>, manual: () => void) {
+export function createAccountMatchTest(core: AccountMatchCore, match: Pick<MatchGroup, 'session' | 'deps' | 'sinks'>, manual: (on: boolean) => void) {
   const { app, S, accountCloud } = core.host;
   const result = () => ({ ...structuredClone(S.stats[S.profile!.id]!), careerGold: S.lastAwards[0]?.careerGold ?? 0 });
   return {
@@ -28,11 +28,13 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
     online: () => onlineMatchEvidence(S),
     holdMatch() { S.match.phase = 'paused'; },
     startCareer(opponent: string) {
-      manual();
+      manual(true);
       selectCareer(S, opponent);
       match.session.startMatch();
     },
     careerReady() { return S.ticketLog !== null; },
+    /** The rAF step runs again after `playCareer`, so the finished match gets its result board (#2788). */
+    showResult() { manual(false); },
     /** Legal inputs through the real game-over/upload path; the server must independently accept the resulting log. */
     async playCareer(frames: readonly (readonly [InputFrame, InputFrame])[]) {
       if (!S.ticketLog) throw new Error('Career match started without a ticket');

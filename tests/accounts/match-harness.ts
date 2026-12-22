@@ -19,6 +19,6 @@ export function buildMatch(h: Parameters<typeof appBuildMatch>[0]): MatchGroup {
  */
 export function wire(...args: Parameters<typeof appWire>): ReturnType<typeof appWire> {
   const wired = appWire(...args);
-  Object.assign(window, { accountMatchTest: createAccountMatchTest(args[0], match, () => { manualTicks = true; }) });
+  Object.assign(window, { accountMatchTest: createAccountMatchTest(args[0], match, on => { manualTicks = on; }) });
   return { ...wired, step() { if (!manualTicks) wired.step(); } };
 }
