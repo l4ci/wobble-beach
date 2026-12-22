@@ -88,16 +88,14 @@ export async function drawProfileWobble(canvas: HTMLCanvasElement, look: WornLoo
 /**
  * One side of a stored replay, as it was worn (#2612): the skin and the fill colour the match recorded, without the ball. Unknown
  * parts drop out as in `drawProfileWobble`; a fill that is no palette colour draws in the default colour. Resolves once drawn.
- * `size` is the side of the square canvas, for places that show the figure larger than a list row (#2811).
  */
-export async function drawReplayWobble(canvas: HTMLCanvasElement, skin: SkinRef, fill: string, size = PROFILE_WOBBLE_SIZE): Promise<void> {
+export async function drawReplayWobble(canvas: HTMLCanvasElement, skin: SkinRef, fill: string): Promise<void> {
   const ref = normSkinRef({ id: skin.id, parts: [...skin.parts] });
   await loadSkinParts([ref]);
-  canvas.width = canvas.height = size;
+  canvas.width = canvas.height = PROFILE_WOBBLE_SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.clearRect(0, 0, size, size);
-  ctx.scale(size / PROFILE_WOBBLE_SIZE, size / PROFILE_WOBBLE_SIZE);
+  ctx.clearRect(0, 0, PROFILE_WOBBLE_SIZE, PROFILE_WOBBLE_SIZE);
   const palette = paletteFor(fill);
   // The full figure (hats reach about 135 above the feet), centred.
   ctx.translate(12, 16);

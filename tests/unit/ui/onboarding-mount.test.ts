@@ -10,9 +10,9 @@ import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/acc
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips: vi.fn() }));
-vi.mock('../../../src/render/skins/item-image', () => ({ drawReplayWobble: vi.fn(async () => {}) }));
+vi.mock('../../../src/render/skins/item-image', () => ({ drawResultWobble: vi.fn() }));
 import { chips } from '../../../src/ui/components/chips';
-import { drawReplayWobble } from '../../../src/render/skins/item-image';
+import { drawResultWobble } from '../../../src/render/skins/item-image';
 import { COLORS } from '../../../src/data/colors';
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips: () => {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: () => {}, screenToast: vi.fn() }));
@@ -91,10 +91,10 @@ describe('onboarding mount', () => {
   });
 
   describe('the wobble beside the profile form (#2811)', () => {
-    const fills = () => vi.mocked(drawReplayWobble).mock.calls.map(call => call[2]);
+    const fills = () => vi.mocked(drawResultWobble).mock.calls.map(call => call[1].fill);
     function opened() {
       vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
-      vi.mocked(drawReplayWobble).mockClear(); vi.mocked(chips).mockClear();
+      vi.mocked(drawResultWobble).mockClear(); vi.mocked(chips).mockClear();
       const d = fakeDom(), p = ports();
       withLanguageSelect(d);
       mountOnboarding(d.root, p.ctx).render();

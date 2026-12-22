@@ -78,8 +78,8 @@ const LEGAL_HOSTS = ['ob-legal', 'ob-profile-legal', 'ob-login-legal'] as const;
 /** Seconds before the mail view offers another mail (#2312); the server's own caps are hourly and daily, this keeps a player from stacking mails. */
 export const RESEND_COOLDOWN_S = 60;
 
-/** Canvas side of the wobble beside the form: twice its largest shown size, so it stays sharp on a dense screen. */
-const WOBBLE_SIZE = 480;
+/** Canvas height of the wobble beside the form: twice its largest shown size, so it stays sharp on a dense screen. */
+const WOBBLE_HEIGHT = 360;
 
 /** The views inside the card: the start choice, the profile form, the e-mail login. */
 type OnboardView = 'start' | 'profile' | 'login';
@@ -139,7 +139,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     painted = color;
     const canvas = $<HTMLCanvasElement>('ob-wobble');
     import('../../render/skins/item-image')
-      .then(m => painted === color ? m.drawReplayWobble(canvas, { id: 'bumps', parts: [] }, COLORS[color][0], WOBBLE_SIZE) : undefined)
+      .then(m => painted === color ? m.drawResultWobble(canvas, { skin: { id: 'bumps', parts: [] }, fill: COLORS[color][0], face: 'neutral', side: 0, colorEffects: true }, WOBBLE_HEIGHT) : undefined)
       .then(() => { canvas.dataset.ready = ''; }, () => { if (painted === color) painted = null; });
   }
   /** One short hop as the answer to a choice; reduced motion has none (CSS). */
