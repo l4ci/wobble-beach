@@ -415,6 +415,17 @@ describe('sign-in code field in the Konto tab', () => {
       expect(x.d.get('account-status').innerHTML).toContain(t('account.status.wrong-code'));
       expect(focus).toHaveBeenCalledOnce();
     });
+    it('keeps the address in the field when the service dropped the resend', async () => {
+      const x = mailed();
+      await x.enter(); await x.send('player@example.com');
+      const { requestLink } = x.service;
+      // The session read starts between the click and the service, as while the cloud is put on hold.
+      x.service.requestLink = async email => { void x.service.refresh(); return requestLink(email); };
+      await x.send('');
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      expect(x.mails()).toEqual(['player@example.com']);
+      expect(x.d.get('account-email').value).toBe('player@example.com');
+    });
     it('resends to the address of the last mail without a new entry, also after the next visit', async () => {
       const x = mailed();
       await x.enter(); await x.send('first@example.com'); await x.send('player@example.com');

@@ -228,19 +228,26 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     const input = $<HTMLInputElement>('ob-email');
     if (sending) return;
     const email = input.value.trim();
-    if (normalizedEmail(email) === null) { sayWithHint('email'); return; }
+    if (normalizedEmail(email) === null) { setStatus(emailRefused); return; }
     // An address that still waits is not mailed again: after a sent mail its mail view opens as it was left (#2312).
     if (waitLeft(email) > 0) { if (wait!.sent) showSent(email); return; }
     void sendLink(email);
   });
-  $('ob-email').addEventListener('input', paintSend);
+  $('ob-email').addEventListener('input', () => {
+    if (statusCopy === emailRefused) setStatus('');
+    // Back at the refused address: its countdown says again why Send is disabled.
+    if (wait && !wait.sent && waitLeft($<HTMLInputElement>('ob-email').value) > 0) { wait.note = true; statusCopy = ''; }
+    paintSend();
+  });
   $('ob-resend').addEventListener('click', () => { if (sentTo) void sendLink(sentTo); });
   $('ob-mail-change').addEventListener('click', () => { resetLogin(); $('ob-email').focus(); });
   async function sendLink(email: string): Promise<void> {
     const account = ctx.cloud?.account;
     if (account?.view.busy) return;   // the service would drop it: nothing is sent, so there is no error to show (#2780)
     sending = true; paintSend();
-    try { await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
+    let sent: boolean | void;
+    try { sent = await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
+    if (sent === false) return;   // a request started in between, so the service dropped this one
     const status = account?.view.status;
     // After Back a sent mail still starts its cooldown; every text stays in the login view (#2710).
     if (status !== 'sent' && view !== 'login') return;
@@ -256,13 +263,14 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       startWait(email, account?.view.retryAfterMs ?? RESEND_COOLDOWN_S * 1000, sent, true);
     } else {
       // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
-      sayWithHint(status === 'unavailable' || status === 'email' ? status : 'error');
+      const id = status === 'unavailable' ? status : 'error';
+      setStatus(status === 'email' ? emailRefused : () => withHint(id));
     }
   }
   /** Why no mail went out: the title of a status and its hint. */
-  function sayWithHint(id: 'email' | 'unavailable' | 'error'): void {
-    setStatus(() => `${t(accountStatusKey(id))} ${t(accountStatusHintKey(id))}`);
-  }
+  function withHint(id: 'email' | 'unavailable' | 'error'): string { return `${t(accountStatusKey(id))} ${t(accountStatusHintKey(id))}`; }
+  /** The one line that an edit of the address clears. */
+  function emailRefused(): string { return withHint('email'); }
   /** The check-your-mail view for the address the mail went to. */
   function showSent(email: string): void {
     sentTo = email;

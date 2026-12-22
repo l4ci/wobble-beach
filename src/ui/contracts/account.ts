@@ -26,8 +26,8 @@ export interface AccountActions {
   dismissDeletion?(): void;
   /** Reads the session. Without one, an open mail (`sent`, `wrong-code`) and a link or sign-out message stay; other states reset. */
   refresh(): Promise<void>;
-  /** Sends nothing while another request runs (`AccountView.busy`). */
-  requestLink(email: string): Promise<void>;
+  /** Sends nothing while another request runs (`AccountView.busy`) and then resolves to `false`: the status is not this mail's. */
+  requestLink(email: string): Promise<boolean | void>;
   confirm(): Promise<void>;
   /** Signs in with the 6-digit code from the mail, in the browser that asked for the link. Spaces and dashes between digits are fine. */
   submitCode(code: string): Promise<void>;

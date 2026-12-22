@@ -292,7 +292,7 @@ describe('onboarding mount', () => {
       function pendingLogin() {
         const view: { status: AccountView['status']; session: null; busy: boolean; retryAfterMs?: number } = { status: 'idle', session: null, busy: false };
         let settle = (): void => {};
-        const requestLink = vi.fn((_email: string) => new Promise<void>(resolve => { settle = resolve; }));
+        const requestLink = vi.fn((_email: string) => new Promise<boolean | void>(resolve => { settle = resolve; }));
         const m = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });
         m.d.get('ob-new').fire('click'); // runs the reset a real mount gets from its markup
         m.d.get('ob-login').fire('click');
@@ -358,6 +358,37 @@ describe('onboarding mount', () => {
         await vi.advanceTimersByTimeAsync(60_000);
         expect(d.get('ob-login-send').disabled).toBe(false);
         expect(d.get('ob-login-status').textContent).toBe('');
+      });
+      const type = (d: ReturnType<typeof fakeDom>, value: string) => { email(d, value); d.get('ob-email').fire('input'); };
+      it('drops the address error when the address is edited (#2780)', () => {
+        const { d } = pendingLogin();
+        type(d, 'nope'); submit(d);
+        expect(d.get('ob-login-status').textContent).toContain(t('account.status.email'));
+        type(d, 'nope@');
+        expect(d.get('ob-login-status').textContent).toBe('');
+      });
+      it('counts a refused address down again after an invalid entry was corrected (#2780)', async () => {
+        vi.useFakeTimers();
+        const { d, settle } = pendingLogin();
+        submit(d); await settle('rate-limited', 30_000);
+        type(d, 'nope'); submit(d);
+        type(d, 'other@example.com');
+        expect(d.get('ob-login-status').textContent).toBe('');
+        type(d, 'me@example.com');
+        expect(d.get('ob-login-send').disabled).toBe(true);
+        expect(d.get('ob-login-status').textContent).toBe(t('screens.onboard.waitSeconds', { seconds: 30 }));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(d.get('ob-login-status').textContent).toBe(t('screens.onboard.waitSeconds', { seconds: 29 }));
+      });
+      it('starts no cooldown for a resend the service dropped (#2780)', async () => {
+        vi.useFakeTimers();
+        const { d, settle, requestLink } = pendingLogin();
+        submit(d); await settle();
+        await vi.advanceTimersByTimeAsync(60_000);
+        requestLink.mockImplementation(async () => false);   // the open mail keeps `sent`
+        d.get('ob-resend').fire('click'); await vi.advanceTimersByTimeAsync(0);
+        expect(d.get('ob-resend').disabled).toBe(false);
+        expect(d.get('ob-resend').textContent).toBe(t('account.resend'));
       });
       afterEach(() => { vi.useRealTimers(); });
 

@@ -221,5 +221,5 @@ export function createAccountService(d: AccountDeps): AccountService {
   return { view, sessionRead: () => read, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || api === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
-  }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };
+  }, refresh: () => active ?? launch('refresh'), requestLink: async email => busy ? false : launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };
 }

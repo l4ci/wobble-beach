@@ -222,8 +222,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     if (emailInvalid) { render(); return; }
     const account = ctx.cloud?.account;
     if (!account || account.view.busy || !account.view.enabled) return;
-    void account.actions.requestLink(raw).then(() => {
-      if (account.view.status === 'sent' && input.value === raw) input.value = '';
+    void account.actions.requestLink(raw).then(sent => {
+      if (sent !== false && account.view.status === 'sent' && input.value === raw) input.value = '';
     });
   });
   $('account-email').addEventListener('input', () => {

@@ -177,7 +177,7 @@ describe('223 account identity service', () => {
     const { mem, resolve } = holding();
     const service = createAccountService({ requests: mem.for, changed() {} });
     const pending = service.refresh();
-    await service.requestLink('ignored@example.com');
+    expect(await service.requestLink('ignored@example.com'), 'tells the caller that nothing was sent').toBe(false);
     expect(mem.requests).toHaveLength(1);
     expect(service.view.busy).toBe(true);
     resolve(replyOf(0)); await pending;
