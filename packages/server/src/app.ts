@@ -32,8 +32,7 @@ import { economyRoutes } from './routes/economy';
 import { achievementRoutes, type ClaimLimits } from './routes/achievements';
 import { questClaimRoutes } from './routes/quest-claims';
 import { friendsRoutes } from './routes/friends';
-import { presenceRoutes } from './routes/presence';
-import type { Presence } from './presence';
+import { presenceRoutes, type PresenceRoutes } from './routes/presence';
 import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
@@ -206,10 +205,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const visitStore = deps.visits?.store ?? memoryVisitStore();
   const visits = createVisitRecorder(visitStore, now, deps.visits);
   visitRoutes(app, visits, now);
-  accountsRoutes(app, deps);
   accountSavesRoutes(app, deps, deviceOf);
-  // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327).
-  let presence: Presence | undefined;
+  // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
+  let presence: PresenceRoutes | undefined;
+  accountsRoutes(app, deps, (accountId, kept) => presence?.dropOtherSessions(accountId, kept));
   accountDeletionRoutes(app,deps,()=>{runtimeReady=false;},accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);

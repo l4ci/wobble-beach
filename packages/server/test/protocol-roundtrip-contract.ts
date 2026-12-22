@@ -51,11 +51,11 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   async function accountServer() {
     const dir = await mkdtemp(join(tmpdir(), 'wobble-roundtrip-')); dirs.push(dir);
     const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
-    const links: string[] = [], codes: string[] = [], visits = memoryVisitStore(), { store, authStore, seedRating } = await backend();
+    const links: string[] = [], codes: string[] = [], signOutCodes: string[] = [], visits = memoryVisitStore(), { store, authStore, seedRating } = await backend();
     const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
     const app = await testApp({ store, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
       visits: { store: visits },
-      auth: { store: authStore, policy, mailer: { async sendLogin(_email, link, _purpose, code) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); if (code) codes.push(code); } } } });
+      auth: { store: authStore, policy, mailer: { async sendSignOutCode(_email, code) { signOutCodes.push(code); },async sendLogin(_email, link, _purpose, code) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); if (code) codes.push(code); } } } });
     apps.push(app);
     const f = via(app);
     const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ requests: accountRequestsFor({ origin: '', fetch: f }), deviceToken: () => 'device-secret', changed() {}, ...extra });
@@ -66,7 +66,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       await service.confirm();
       return service;
     }
-    return { app, f, store, authStore, links, codes, visits, account, signIn, seedRating };
+    return { app, f, store, authStore, links, codes, signOutCodes, visits, account, signIn, seedRating };
   }
   const kv = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); }, remove: (k: string) => { m.delete(k); } }; };
 
@@ -149,6 +149,10 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       expect(service.view.status).toBe('idle'); expect(service.view.session?.accountId).toBeTruthy(); // accountSession
       await service.requestDeletion();
       expect(service.view.deletionStatus).toBe('sent'); // accountDeleteLink
+      await service.requestSignOutOthers();
+      expect(service.view.signOutOthers).toEqual({ stage: 'code', problem: null }); // accountLogoutOthersCode
+      await service.confirmSignOutOthers(s.signOutCodes.at(-1)!);
+      expect(service.view.signOutOthers).toEqual({ stage: 'done', problem: null }); // accountLogoutOthers
       await service.logout();
       expect(service.view.status).toBe('signed-out'); // accountLogout
     });

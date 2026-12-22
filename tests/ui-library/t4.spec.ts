@@ -51,6 +51,19 @@ test('account: deletion request is a real action', async ({ page }) => {
   await event(page, 'account.requestDeletion');
 });
 
+test('account: signing out other devices asks for a code first; Cancel gives the focus back to its link', async ({ page }) => {
+  const frame = await openCase(page, 'account-sign-out-others', { query: pristine });
+  await frame.locator('#account-others').click();
+  await expect(frame.locator('#account-others-text')).toHaveText(deAccount['account.others.text']);
+  await expect(frame.locator('#account-others-go')).toBeFocused();
+  await frame.locator('#account-others-go').click();
+  await event(page, 'account.requestSignOutOthers');
+  await frame.locator('#account-others-cancel').click();
+  await event(page, 'account.dismissSignOutOthers');
+  await expect(frame.locator('#account-others-box')).toBeHidden();
+  await expect(frame.locator('#account-others')).toBeFocused();
+});
+
 test('account: the conflict popup emits its choice', async ({ page }) => {
   const frame = await openCase(page, 'save-conflict', { query: `${pristine}&view=whole` });
   await frame.locator('[data-keep="other"]').click();

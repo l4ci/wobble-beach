@@ -53,6 +53,28 @@ describe('223 additive ownership and token lifecycle',()=>{
   await expect(pool.query("INSERT INTO account_login_grants(token_hash,email,expires_at,request_hash) VALUES('null-hash','n@example.com',200,NULL)")).rejects.toThrow();
  });
 
+ it('2649 refuses a write, a session read and an old login retry of an ended session that waited for the confirmation to commit',async()=>{
+  await pool.query('TRUNCATE accounts,devices CASCADE');
+  let reached!:()=>void,release!:()=>void;const atCommit=new Promise<void>(r=>{reached=r;}),held=new Promise<void>(r=>{release=r;});
+  const auth=pgAuthStore(pool,{beforeCommit:async op=>{if(op==='sign-out-others'){reached();await held;}}}),store=pgStore(pool);
+  const session=(hash:string)=>({hash,csrfHash:'c',now:100,idleMs:1000,absoluteMs:2000,requestHash:'r',retryMs:500});
+  const signIn=async(hash:string)=>{await auth.issue({hash:`g-${hash}`,email:'p@example.com',accountId:(await auth.accountByEmail('p@example.com'))?.accountId??null,expiresAt:900,requestHash:'r'},100);return (await auth.redeem(`g-${hash}`,session(hash)))!;};
+  const {accountId}=await signIn('here');await signIn('lost');const device=await store.createDevice('lost-device');
+  const proof=(sessionHash:string)=>({accountId,sessionHash,now:()=>100});
+  await store.accounts.authorize(proof('lost'),device);
+  await auth.issueSignOutOthers(proof('here'),'code',200);
+  const confirm=auth.signOutOthers(proof('here'),'code',5);await atCommit;
+  const late=Promise.allSettled([store.accounts.authorize(proof('lost'),device),auth.session('lost',100,1000),auth.redeem('g-lost',session('retry'))]);
+  // Each of the three waits for a lock the confirmation holds.
+  for(;;){const n=Number((await pool.query("SELECT count(*) AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rows[0].n);if(n>=3)break;await new Promise(r=>setTimeout(r,5));}
+  release();
+  expect(await confirm).toBe('done');
+  const [write,read,retry]=await late;
+  expect(write).toMatchObject({status:'rejected',reason:{code:'unauthorized'}});
+  expect(read).toEqual({status:'fulfilled',value:null});expect(retry).toEqual({status:'fulfilled',value:null});
+  await expect(store.accounts.authorize(proof('here'),device)).resolves.toBeUndefined();
+ });
+
  it('keeps device documents untouched and reserves cascading collection ownership',async()=>{
   await pool.query('TRUNCATE accounts,devices CASCADE');const d=await pool.query("INSERT INTO devices(secret_hash) VALUES('device-w2') RETURNING id");
   await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1','{\"cur\":3}',1)",[d.rows[0].id]);

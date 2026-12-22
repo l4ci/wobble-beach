@@ -31,7 +31,7 @@ async function fixture() {
   const { store, auth, fund } = await make();
   let token = '';
   const base = { store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'),
-    auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendLogin(_email: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } } } } satisfies AppDeps;
+    auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendSignOutCode(){},async sendLogin(_email: string, link: string) { token = link.split('=')[1]!.split('&')[0]!; } } } } satisfies AppDeps;
   let stub: MockInstance | undefined;
   /** `epoch` stubs `store.cutover.epoch` for every app of this fixture; `'real'` reads the epoch T1 opened (`store.cutover.open`). */
   const appWith = async (live: boolean, epoch: CutoverEpoch | null | 'real' = OPEN): Promise<App> => {

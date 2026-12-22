@@ -2,9 +2,9 @@ import { ROUTES, isLoginCode, normalizedEmail } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DepsOf } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
-import type { AuthStore } from '../auth-store';
+import type { AccountProof } from '../account-save-store';
+import { sameHash, type AuthStore } from '../auth-store';
 import { requestedMailLang, type Mailer } from '../mailer';
-import { timingSafeEqual } from 'node:crypto';
 import { newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer;
@@ -14,12 +14,11 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
 function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
-export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>): void {
+export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>, othersSignedOut: (accountId: string, keptSession: string) => void = () => {}): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const hash = deps.hashSecret;
   /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */
   const codeHash = (requestSecret: string, code: string): string => hash(`login-code:${requestSecret}:${code}`);
-  const sameHash = (a: string, b: string): boolean => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const cookie = (secret: string, maxAge = Math.floor(policy.absoluteMs/1000)) => `${COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   const loginCookie = (secret: string, maxAge = Math.ceil(policy.loginTtlMs/1000)) => `${LOGIN_COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   app.post(ROUTES.accountLogin.path, { config:{rateLimit:false} }, async (req,reply) => {
@@ -112,5 +111,35 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     await app.accountGuard.requireSession(req);
     const secret=cookieSecret(req)!;
     await auth!.store.revoke(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
+  });
+  /** Hashed with the session's own secret and its own label: the code of another session or of a sign-in mail never matches. */
+  const signOutCodeHash = (sessionSecret: string, code: string): string => hash(`sign-out-others:${sessionSecret}:${code}`);
+  app.post(ROUTES.accountLogoutOthersCode.path, { config:{rateLimit:false} }, async(req,reply) => {
+    reply.header('Cache-Control','no-store'); const s=await app.accountGuard.requireSession(req); const secret=cookieSecret(req)!;
+    const body=req.body??{};
+    if (!ROUTES.accountLogoutOthersCode.req(body)) return reply.code(400).send({error:'invalid-request'});
+    if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
+    app.accountGuard.allowMail(req,s.email);
+    const code=(auth.newCode??newLoginCode)(); const proof:AccountProof={accountId:s.accountId,sessionHash:hash(secret),now};
+    const email=await auth.store.issueSignOutOthers(proof,signOutCodeHash(secret,code),now()+policy.loginTtlMs);
+    if (!email) return reply.code(401).send({error:'unauthorized'});
+    try { await auth.mailer.sendSignOutCode(email,code,requestedMailLang(body.lang)); }
+    catch { return reply.code(503).send({error:'account-unavailable'}); }
+    return reply.code(202).send({status:'sent'});
+  });
+  // A refused code answers 403 or 429, never 401: the client reads a 401 as a lost session.
+  app.post(ROUTES.accountLogoutOthers.path, { config:{rateLimit:false} }, async(req,reply) => {
+    reply.header('Cache-Control','no-store'); const s=await app.accountGuard.requireSession(req); const secret=cookieSecret(req)!;
+    const body=req.body;
+    if (!ROUTES.accountLogoutOthers.req(body)||body.confirm!==true) return reply.code(400).send({error:'confirmation-required'});
+    if (!isLoginCode(body.code)) return reply.code(400).send({error:'code'});
+    app.accountGuard.allowConfirmIp(req);
+    const kept=hash(secret);
+    const result=await auth!.store.signOutOthers({accountId:s.accountId,sessionHash:kept,now},signOutCodeHash(secret,body.code),policy.loginCodeAttempts);
+    if (result==='unauthorized') return reply.code(401).send({error:'unauthorized'});
+    if (result==='locked') return reply.code(429).send({error:'too-many-attempts'});
+    if (result==='expired'||result==='wrong-code') return reply.code(403).send({error:result==='expired'?'code-expired':'wrong-code'});
+    if (result==='done') othersSignedOut(s.accountId,kept);
+    return reply.code(204).send();
   });
 }

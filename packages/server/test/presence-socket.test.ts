@@ -67,7 +67,7 @@ async function world() {
     expect((await call('POST', ROUTES.accountDelete.path, as, { token: auth.token(), confirm: true })).statusCode).toBe(204);
   };
   const remove = (as: string, of: string) => app.inject({ method: 'DELETE', url: routePath(ROUTES.friendRemove.path, { publicId: ids[of]! }), headers: who[as]!.headers });
-  return { app, store, ids, accounts, call, remove, befriend, pass, open, deleteAccount, advance: (ms: number) => { now += ms; } };
+  return { app, store, auth, who, ids, accounts, call, remove, befriend, pass, open, deleteAccount, advance: (ms: number) => { now += ms; } };
 }
 /** Waits until `check` holds (socket messages arrive asynchronously). */
 async function until(check: () => boolean): Promise<void> {
@@ -214,6 +214,39 @@ describe('2327 presence socket', () => {
     expect((await w.call('POST', ROUTES.presencePass.path, 'bare')).statusCode).toBe(409);
     expect(first.closed()).toBeNull();
     expect((await w.app.inject({ method: 'POST', url: ROUTES.presencePass.path })).statusCode).toBe(401);
+  });
+
+  it('2649 signing out other devices closes their sockets and refuses their passes; the own socket and other accounts stay', async () => {
+    const w = await world();
+    w.who.lost = await login(w.app, w.store, w.auth.token, 'ann');
+    const here = await w.open('ann'), lost = await w.open('lost'), ben = await w.open('ben');
+    await until(() => [here, lost, ben].every(s => s.messages.length > 0));
+    const unused = await w.pass('lost');
+    expect((await w.call('POST', ROUTES.accountLogoutOthersCode.path, 'ann', {})).statusCode).toBe(202);
+    expect((await w.call('POST', ROUTES.accountLogoutOthers.path, 'ann', { code: w.auth.signOutCode(), confirm: true })).statusCode).toBe(204);
+    await until(() => lost.closed() === 4410);
+    const late = await w.open();
+    late.send({ t: 'hello', pass: unused });
+    await until(() => late.closed() === 4401);
+    expect((await w.call('POST', ROUTES.presencePass.path, 'lost')).statusCode).toBe(401);
+    expect([here.closed(), ben.closed()]).toEqual([null, null]);
+  });
+
+  it('2649 a socket that ignores its close has no effect any more', async () => {
+    const w = await world();
+    await w.befriend('ann', 'ben');
+    w.who.lost = await login(w.app, w.store, w.auth.token, 'ann');
+    const ben = await w.open('ben'), here = await w.open('ann'), lost = await w.open('lost');
+    await until(() => [ben, here, lost].every(s => s.inbox.length > 0));
+    lost.ws.pause();   // never reads the close frame, so it never answers it
+    expect((await w.call('POST', ROUTES.accountLogoutOthersCode.path, 'ann', {})).statusCode).toBe(202);
+    expect((await w.call('POST', ROUTES.accountLogoutOthers.path, 'ann', { code: w.auth.signOutCode(), confirm: true })).statusCode).toBe(204);
+    lost.send({ t: 'state', state: 'match' });
+    await new Promise(r => setTimeout(r, 50));
+    expect(ben.inbox.filter(m => m.t === 'friend-state' && m.state === 'match')).toEqual([]);
+    lost.ws.resume();
+    await until(() => lost.closed() === 4410);
+    expect(here.closed()).toBeNull();
   });
 
   it('a state before hello and garbage close the socket', async () => {
