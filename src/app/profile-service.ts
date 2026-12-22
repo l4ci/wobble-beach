@@ -38,7 +38,7 @@ import { onlineProfileAt } from '../game/online-match';
 import type { OnlineEvent } from '../game/online-terminal';
 import { createMatchSettlement, type SettleOutcome } from './match-settlement';
 import { createSettlement, type CareerContext, type SeatResult } from './settlement';
-import { isMatchLive } from '../sim/phase-class';
+import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import type { EconomyPort } from './economy-port';
 import type { Host } from './host';
 import type { Persistence } from './persistence';
@@ -156,9 +156,18 @@ export function createProfileService(d: ProfileServiceDeps) {
     }
     if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);
   }
+  /**
+   * The active profile as player 1. A match on screen keeps its names and devices (#2776): then only the colour pick of the
+   * profile's own side changes, which the next match start reads. The attract match has no players, so it does not count.
+   */
   function applyProfileToPlayer1(): void {
     assignMenuSkins(app, S.profile);
     if (!S.profile) return;
+    if (!S.attract && isMatchPresent(match.phase)) {
+      if (S.mode !== '2p' || profileAt(0) === S.profile) S.playerColor = S.profile.color;
+      else if (profileAt(1) === S.profile) S.botColorChoice = S.profile.color;
+      return;
+    }
     playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
     if (!twoHumans()) devs[0] = effectiveSelection()[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   }

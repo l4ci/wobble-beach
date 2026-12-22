@@ -177,14 +177,14 @@ describe('1481 achievement progress: seats', () => {
 });
 
 describe('1481 achievement progress: the streak and tickets that never settle', () => {
-  const gap = (id: string, issuedAt: number, status: TicketGap['status'], reason: TicketGap['reason'] = null): TicketGap => ({ id, issuedAt, status, reason });
+  const gap = (id: string, issuedAt: number, status: TicketGap['status'], reason: TicketGap['reason'] = null): TicketGap => ({ id, issuedAt, status, reason, mode: 'bot', startedAt: issuedAt });
 
   it('breaks the streak when a ticket issued between the last counted one and this one did not settle (a dropped losing log)', () => {
     const two = count(2, () => won()); // through 101
     const t = ticketOf('t9', { issuedAt: 120 });
-    expect(breaksStreak(two, t, [gap('open', 110, 'open')])).toBe(true);
-    expect(breaksStreak(two, t, [gap('rej', 110, 'rejected')])).toBe(true);
-    expect(breaksStreak(two, t, [gap('void', 110, 'void', 'diverged')])).toBe(true);
+    expect(breaksStreak(two, t, [gap('open', 110, 'open')], 0)).toBe(true);
+    expect(breaksStreak(two, t, [gap('rej', 110, 'rejected')], 0)).toBe(true);
+    expect(breaksStreak(two, t, [gap('void', 110, 'void', 'diverged')], 0)).toBe(true);
     const broken = advanceProgress(two, t, 0, won(), null, true);
     expect(broken!.counters.streak).toBe(1);
     expect(broken!.counters.bestStreak).toBe(2);
@@ -194,30 +194,30 @@ describe('1481 achievement progress: the streak and tickets that never settle', 
   it('breaks the streak at a ticket that settles after a later one was counted: held logs cannot reorder the streak', () => {
     // W0 (100) and a loss L (101) held open; W1 (102), W2 (103) settle; then W0 settles late. Issue order gives a best of 2.
     let p = advanceProgress(null, ticketOf('w1', { issuedAt: 102 }), 0, won(), null, false);
-    p = advanceProgress(p, ticketOf('w2', { issuedAt: 103 }), 0, won(), null, breaksStreak(p, ticketOf('w2', { issuedAt: 103 }), []));
+    p = advanceProgress(p, ticketOf('w2', { issuedAt: 103 }), 0, won(), null, breaksStreak(p, ticketOf('w2', { issuedAt: 103 }), [], 0));
     const late = ticketOf('w0', { issuedAt: 100 });
-    expect(breaksStreak(p, late, [gap('l', 101, 'open')])).toBe(true);
-    expect(breaksStreak(p, late, [])).toBe(true);
-    expect(tier(row(advanceProgress(p, late, 0, won(), null, breaksStreak(p, late, [])), null), 'streak')).toBe(0);
+    expect(breaksStreak(p, late, [gap('l', 101, 'open')], 0)).toBe(true);
+    expect(breaksStreak(p, late, [], 0)).toBe(true);
+    expect(tier(row(advanceProgress(p, late, 0, won(), null, breaksStreak(p, late, [], 0)), null), 'streak')).toBe(0);
   });
 
   it('orders tickets by issue time, then id: a ticket issued in the same millisecond as the last counted one is in the gap or out of order', () => {
     // Counted: t0 (100), then 'm' (101). Through is (101, 'm').
     const p = advanceProgress(count(1, () => won()), ticketOf('m', { issuedAt: 101 }), 0, won(), null, false);
     expect(p!.through).toEqual({ at: 101, id: 'm' });
-    expect(breaksStreak(p, ticketOf('z', { issuedAt: 102 }), [gap('n', 101, 'open')])).toBe(true); // same ms, after 'm': in the gap
-    expect(breaksStreak(p, ticketOf('z', { issuedAt: 102 }), [gap('a', 101, 'open')])).toBe(false); // same ms, before 'm': counted range
-    expect(breaksStreak(p, ticketOf('a', { issuedAt: 101 }), [])).toBe(true); // same ms, before 'm': settles out of order
-    expect(breaksStreak(p, ticketOf('n', { issuedAt: 101 }), [gap('mm', 101, 'open')])).toBe(true); // same ms, between 'm' and 'n'
-    expect(breaksStreak(p, ticketOf('n', { issuedAt: 101 }), [gap('o', 101, 'open')])).toBe(false);
+    expect(breaksStreak(p, ticketOf('z', { issuedAt: 102 }), [gap('n', 101, 'open')], 0)).toBe(true); // same ms, after 'm': in the gap
+    expect(breaksStreak(p, ticketOf('z', { issuedAt: 102 }), [gap('a', 101, 'open')], 0)).toBe(false); // same ms, before 'm': counted range
+    expect(breaksStreak(p, ticketOf('a', { issuedAt: 101 }), [], 0)).toBe(true); // same ms, before 'm': settles out of order
+    expect(breaksStreak(p, ticketOf('n', { issuedAt: 101 }), [gap('mm', 101, 'open')], 0)).toBe(true); // same ms, between 'm' and 'n'
+    expect(breaksStreak(p, ticketOf('n', { issuedAt: 101 }), [gap('o', 101, 'open')], 0)).toBe(false);
   });
 
   it('keeps the streak for settled tickets, server-side voids, tickets outside the gap and the first counted ticket', () => {
     const two = count(2, () => won());
     const t = ticketOf('t9', { issuedAt: 120 });
-    expect(breaksStreak(two, t, [gap('s', 110, 'settled'), gap('v', 111, 'void', 'version'), gap('i', 112, 'void', 'interrupted'), gap('r', 113, 'void', 'released')])).toBe(false);
-    expect(breaksStreak(two, t, [gap('old', 90, 'open'), gap('later', 130, 'open'), gap('t9', 120, 'open')])).toBe(false);
-    expect(breaksStreak(null, t, [gap('before', 50, 'open')])).toBe(false);
+    expect(breaksStreak(two, t, [gap('s', 110, 'settled'), gap('v', 111, 'void', 'version'), gap('i', 112, 'void', 'interrupted'), gap('r', 113, 'void', 'released')], 0)).toBe(false);
+    expect(breaksStreak(two, t, [gap('old', 90, 'open'), gap('later', 130, 'open'), gap('t9', 120, 'open')], 0)).toBe(false);
+    expect(breaksStreak(null, t, [gap('before', 50, 'open')], 0)).toBe(false);
     expect(tier(row(advanceProgress(two, t, 0, won(), null, false)), 'streak')).toBe(1);
   });
 });

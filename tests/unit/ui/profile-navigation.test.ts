@@ -98,6 +98,14 @@ describe('profile navigation lifecycle', () => {
     s.screen.show('step1');
     expect(s.get('pf-name').value).toBe('Valid');
   });
+  it('sets a typed name cut between whole characters and ignores one that cleans to nothing (#2781)', () => {
+    const s = setup();
+    s.screen.show('step1');
+    s.get('pf-name').fire('input', { target: { value: ' ' + 'a'.repeat(17) + '😀' } });
+    expect(s.setName.mock.calls).toEqual([['a'.repeat(17)]]);
+    s.get('pf-name').fire('input', { target: { value: '\u0000 ' } });
+    expect(s.setName).toHaveBeenCalledTimes(1);
+  });
   it('publishes actual tab changes and preserves valid edits through tab history', () => {
     const s = setup(); s.screen.show('step2');
     expect(s.screen).toHaveProperty('tab', expect.any(Function));

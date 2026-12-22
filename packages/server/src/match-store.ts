@@ -270,6 +270,21 @@ export function ticketReleaseStep(t: StoredTicket | null, accountId: string, now
   return { result: { kind: 'released' }, patch: { seat: 0, status: 'void', reason: 'released', closedAt: now, dueAt: null } };
 }
 
+/**
+ * How long after migration 055 a missing start mark still says nothing (#2779): `deploy/deploy.sh` migrates while the old API serves
+ * and recreates it afterwards, so tickets issued in between carry their seed. Too long only keeps the stricter rule for longer.
+ */
+export const START_MARK_MARGIN_MS = 60 * 60 * 1000;
+/**
+ * Whether `t` is a spare nobody can have played (#2779): an open local ticket without the start mark, whose seed therefore never left
+ * the server. It hides no match, so neither the podium's complete path (`decideRegistration`) nor the streak gap (`breaksStreak`)
+ * reads it as a loss, also when the page that held it is gone and never releases it. `startMarkSince`: the time the start mark came
+ * to this store; a ticket issued before it, or within `START_MARK_MARGIN_MS` after it, can carry its seed from issue, so its missing
+ * mark says nothing.
+ */
+export const neverPlayable = (t: Pick<StoredTicket, 'status' | 'mode' | 'startedAt' | 'issuedAt'>, startMarkSince: number): boolean =>
+  t.status === 'open' && t.mode !== 'online' && t.startedAt === null && t.issuedAt >= startMarkSince + START_MARK_MARGIN_MS;
+
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
@@ -662,7 +677,7 @@ export function memoryMatchStore(
   /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
   const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
     .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
-    .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason }));
+    .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason, mode: u.mode, startedAt: u.startedAt }));
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the

@@ -14,6 +14,7 @@ import { syncRoutes } from './routes/sync';
 import { deviceLookup } from './http/auth';
 import { registerAccountGuard } from './http/account-guard';
 import { errorHandler } from './http/errors';
+import { withholdUnstorableBodies } from './http/storable-body';
 import type { DocStore } from './store';
 import { accountsRoutes, type AuthDeps } from './routes/accounts';
 import { accountSavesRoutes } from './routes/account-saves';
@@ -117,6 +118,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
+  withholdUnstorableBodies(app);
   // Before any route: authentication reads `app.accountGuard` and does not depend on which routes are registered.
   registerAccountGuard(app, deps);
   app.addHook('onRequest', async (req,reply) => {

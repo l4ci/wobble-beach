@@ -5,6 +5,7 @@ import type { AccountProof } from './account-save-store';
 import { describeError } from './error-log';
 import { QuotaError } from './store';
 
+/** Bodies arrive without a NUL or an unpaired surrogate, which `jsonb` refuses: `withholdUnstorableBodies` (http/storable-body) holds that for every request (#2781). */
 export interface ReplayStore {
   listAccount(proof:AccountProof, device:string):Promise<ReplaySummary[]>;
   readAccount(proof:AccountProof, device:string, id:string):Promise<{body:unknown}|null>;

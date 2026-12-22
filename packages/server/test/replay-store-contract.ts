@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
-import type { accountHarness } from './account-saves-contract';
+import { harnessHttp, UNSTORABLE, type accountHarness } from './account-saves-contract';
 const doc={rules:{mode:'bot'},names:['A','B'],score:[2,0],sets:[2,0],length:600,extra:{opaque:true}};
 export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnType<typeof accountHarness>>>):void {
  contractSuite(`378 ${name} replay store contract`,()=>{
@@ -40,6 +40,24 @@ export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnT
    expect(await r.readShare(id,100+30*86400000-1)).toEqual({body:{anything:['ü',null,1]}});
    expect(await r.readShare(id,100+30*86400000)).toBeNull();expect(await r.readShare(id,100)).toBeNull();
    const scalar=await r.share(null,100);expect(await r.readShare(scalar,100)).toEqual({body:null});
+  });
+  it.each(UNSTORABLE)('2781 refuses a body with %s, in a value or a key, and stores nothing',async(_label,text)=>{
+   const f=await make();const {app,headers}=await harnessHttp(f);
+   try {
+    for(const [method,url] of [['PUT','/account/replays/id'],['POST','/replays/share']] as const)for(const body of [{names:[text,'B']},{extra:[{[text]:1}]}]){
+     const res=await app.inject({method,url,headers,payload:JSON.stringify(body)});
+     expect([res.statusCode,res.json()],`${method} ${JSON.stringify(body)}`).toEqual([400,{error:'invalid-body'}]);
+    }
+    expect(await f.store.replays.listAccount(f.proof,f.device)).toEqual([]);
+   } finally {await app.close();}
+  });
+  it('2781 stores whole emoji, other control characters and escape-like text unchanged',async()=>{
+   const f=await make();const {app,headers}=await harnessHttp(f);
+   const body={names:['a😀','👨‍👩‍👧'],'k😀':'\u0001\n\ufffd',literal:'\\u0000 \\ud83d'};
+   try {
+    expect((await app.inject({method:'PUT',url:'/account/replays/id',headers,payload:JSON.stringify(body)})).statusCode).toBe(204);
+    expect((await app.inject({url:'/account/replays/id',headers})).json()).toEqual(body);
+   } finally {await app.close();}
   });
   it('caps the stored share bytes: a share over the ceiling is refused and frees up after the purge',async()=>{
    const f=await make();const r=f.store.replays;const size=Buffer.byteLength(JSON.stringify(doc));

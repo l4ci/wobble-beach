@@ -186,7 +186,7 @@ function accountContext(h: UiContextInputs): CloudPorts['account'] {
     actions: { logout: () => identity.logout(), confirm: async () => { await identity.confirm(); await identity.settled(); }, requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
       await identity.refresh(); await identity.settled();
       if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
-    }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
+    }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); return identity.requestLink(email); } },
     saves: accountCloud ? { view: accountCloud.view, actions: accountCloud } : undefined,
     openConflict: () => h.account.saveConflictGate.open(),
     open: () => { h.profileScreens.profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
