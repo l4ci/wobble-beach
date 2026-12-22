@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 
 // #2576: a server-backed purchase answers later. The auto-equip belongs to the profile that bought; when another profile is
 // active by then, the item stays unworn and nothing is put on in the background. A deferred economy adapter holds the answer.
@@ -10,6 +11,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
+import { createWeeklyEventPorts } from '../../../src/app/weekly-event';
+import { selectCareer } from '../../../src/game/career';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import type { BuyOutcome } from '../../../src/app/economy-port';
 import type { Profile } from '../../../src/config/types';
 import { defaultSkinRef } from '../../../src/config/skin';
@@ -236,6 +240,31 @@ describe('a profile answer during a running match keeps the players of the match
     expect(names(x)).toEqual(before);
     expect(figure(x, side)).toEqual(PINK);
     expect(figure(x, side === 0 ? 1 : 0)).not.toEqual(PINK);
+  });
+
+  const directStarts = {
+    career: (x: ReturnType<typeof started>, start: () => void) => { selectCareer(x.S, CAREER_OPPONENTS[0].id); start(); },
+    'weekly event': (x: ReturnType<typeof started>, start: () => void) => {
+      const now = 1794787200000, unused = vi.fn();
+      createWeeklyEventPorts({ session: x.S, now: () => now, startMatch: start, openEvent: unused, openOnline: unused, online: { currentEvent: vi.fn(), quick: unused, host: unused } })
+        .ports.startBot(weeklyEventAt(now), 1);
+    },
+  };
+  it.each([
+    ['career', 'on side 1'], ['career', 'not playing'], ['weekly event', 'on side 1'], ['weekly event', 'not playing'],
+  ] as const)('a direct %s start after a two-player match with the buyer %s gives the buyer the bought colour', async (kind, seat) => {
+    const x = started('2p', 'play', r => [r.B, seat === 'on side 1' ? r.A : null]);
+    x.answer();
+    expect(await x.result).toBe(true);
+    G.toMainMenu(x.app, { rng: seededRng(2), openMenu: vi.fn() } as unknown as Parameters<typeof G.toMainMenu>[1]);
+    // Both starts skip the match setup, which would take the profile colour.
+    directStarts[kind](x, () => G.startMatch(x.app, {
+      rng: seededRng(2), profileOf: (i: number) => x.service.profileAt(i), closeMenu: vi.fn(), flashControlHint: vi.fn(),
+    } as unknown as Parameters<typeof G.startMatch>[1]));
+    expect(x.S.mode).toBe('bot');
+    expect(G.nameOf(x.app, 0)).toBe('Ada');
+    expect(figure(x, 0)).toEqual(PINK);
+    expect(figure(x, 1)).not.toEqual(PINK);
   });
 
   it.each(['bot', '2p'] as const)('a new name of the player on side 0 in a %s match shows from the next match on', mode => {
