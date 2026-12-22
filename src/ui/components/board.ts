@@ -27,6 +27,8 @@ export interface BoardOptions {
    * traps focus, sends Escape as `cancel` and draws it in the top layer, over every other screen (fullscreen offer, #1721).
    */
   modal?: boolean;
+  /** Both players' wobbles on the board's top edge (result boards, #2809); `createResultFigures` draws and places them. */
+  figures?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function boardHtml(o: BoardOptions): string {
   const titleId = `${o.id}-title`, labelled = `aria-labelledby="${titleId}"`;
   return `${o.modal ? `<dialog id="${o.id}" class="board-host" ${labelled}>` : `<div id="${o.id}" class="board-host" hidden>`}
     <section class="board${o.size ? ` ${o.size}` : ''}"${o.modal ? '' : ` role="dialog" ${labelled}`}>
+      ${o.figures ? '<div class="board-figures" aria-hidden="true"><canvas class="board-figure"></canvas><canvas class="board-figure"></canvas></div>' : ''}
       <div class="ptitle"><h1 id="${titleId}" data-i18n="${o.titleKey}"></h1></div>
       ${o.footStart === undefined ? '' : `<div class="actions board-foot-start">${o.footStart}</div>`}
       <div class="board-body">${o.body}</div>

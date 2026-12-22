@@ -11,6 +11,7 @@ import { specimen } from '../scaffold';
 import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
+import { PALETTES } from '../../../src/data/colors';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import type { FriendActionResult, FriendsView } from '../../../src/ui/contracts/friends';
@@ -185,6 +186,7 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
   svc.setRender(render);
   render();
   setCurrent({ ...svc, render });
+  if (which.includes('end')) window.addEventListener('resize', render);   // no frame loop here: the board follows the window (#2809)
   // The match phase from outside, as the session moves it: the end board opens on `ended` and closes on any other phase (#1661).
   // `menu` opens the menu layer over the match as the app does (`card`): settings over an ended match uses the same layer.
   window.__onlineOverlayFixture = { phase: name => { svc.online.phase = name as typeof svc.online.phase; render(); }, menu: open => card(open)() };
@@ -229,7 +231,34 @@ const friendListed = (list: 'friends' | 'outgoing') => (): void => {
 const title = (id: TextKey) => ({ selector: '#online-end-title', text: key(id) });
 /** The simulation's phase: `play` for an end before the match played out (a lost link, an abort), which counts for nobody. */
 const court = (phaseName: string) => (): void => { const { ctx, render } = cur(); (ctx.query as { phase: string }).phase = phaseName; render(); };
+/** Both players in full outfits on the end board (#2809); Purist mode shows the default look, as the session assigns it. */
+const dressed = (purist = false) => (): void => {
+  const { ctx, render } = cur(), q = ctx.query as { matchOverview: typeof ctx.query.matchOverview };
+  const wear = (parts: string[]) => ({ id: 'bumps', parts: purist ? [] : parts });
+  ctx.session.purist = purist;
+  q.matchOverview = { ...q.matchOverview, maxSets: 1, participants: [
+    { name: 'Ada', color: PALETTES.Orange.base, difficulty: null, skin: wear(['cowboyhat', 'handlebar', 'cowboyvest']) },
+    { name: 'Bo', color: PALETTES.Blau.base, difficulty: null, skin: wear(['tophat', 'bowtie', 'blacksuit']) },
+  ] };
+  (ctx.query as { matchScore: typeof ctx.query.matchScore }).matchScore = { sets: [1, 0], setScores: [[15, 9]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { givenUp: false, giver: null, winner: 0 } };
+  render();
+};
+const RATED = { kind: 'rated', before: 1012, after: 1030, provisional: false }, LOST_RATING = { kind: 'rated', before: 1030, after: 1012, provisional: false };
+/** Side 0 won a ranked match; `side` is the local player, who gets the rating row and the one reward card. */
+const onlineFigures = (side: 0 | 1, rating: unknown, purist = false) => async (): Promise<void> => {
+  const award = await (await import('./chrome')).awardView(side === 0 ? 'Ada' : 'Bo', 100, side === 0);
+  (cur().ctx.session as { lastAwards: unknown }).lastAwards = side === 0 ? [award, null] : [null, award];
+  both(court('over'), dressed(purist), () => patchOnline({ side, endReason: 'over', message: '', connectionAlive: true, rating }, { policy: RANKED, rematch: { mine: false }, error: null }))();
+};
 const overlayCases: LibraryCase[] = [
+  overlay('online-end-figures', 'Online end · both wobbles on the board', 'Both players stand on the top edge of the end board in what they wore (#2809), the host left and the guest right: the counted winner large and cheering, the loser smaller and sad, both alike when nothing counts.', ['end'],
+    { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: RANKED } } }, [
+      { state: 'win', selector: '#online-end .board-figure[data-place="winner"]:first-child + [data-place="loser"]', act: onlineFigures(0, RATED) },
+      { state: 'loss', selector: '#online-end .board-figure[data-place="winner"]:first-child + [data-place="loser"]', act: onlineFigures(1, LOST_RATING) },
+      { state: 'loss', ...title('online.end.title.loss') },
+      { state: 'purist', selector: '#online-end .board-figure[data-place="winner"]', act: onlineFigures(0, RATED, true) },
+      { state: 'no-result', selector: '#online-end .board-figure[data-place="even"] + [data-place="even"]', act: both(dressed(), court('play'), () => patchOnline({ side: 0, endReason: 'disconnected', connectionAlive: false, rating: null, message: t('online.msg.disconnected') }, { policy: UNRATED })) },
+    ], 'online-end.ts'),
   overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-remote and reconnecting show the board over the dim with the state in its ribbon; paused-local opens the player\'s own pause card, so the note keeps its corner beside it (no second board); ended shows the end overlay.', ['pause', 'end'], base,
      [
       { state: 'idle', selector: '#online-pause[hidden]', act: phase('idle') }, { state: 'idle', selector: '#online-end[hidden]' },

@@ -7,6 +7,7 @@ import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { createBoardFocus } from '../board-focus';
+import { createResultFigures } from '../components/result-figures';
 import { createAwardPresenter } from '../components/award-presenter';
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
@@ -91,12 +92,14 @@ export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElemen
     const need = row ? noticeHeight() : 0;
     if (!row || !(need > 0)) { closeRow(); publish(`${layoutBottom(score) + 8}px`); return; }
     const board = row.closest<HTMLElement>('.board'), body = row.parentElement;
-    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}`;
+    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}|${board?.parentElement?.style?.getPropertyValue('--figure-free') ?? ''}`;
     if (key() !== measured) {
       // Measure the board without the row, then with it: the difference in its bottom edge is what the row pushed down.
       row.hidden = true;
       if (board) { board.style.maxHeight = ''; board.style.translate = ''; }
-      const host = board?.parentElement, roof = host ? parseFloat(getComputedStyle(host).paddingTop) || 0 : 0;
+      // The board's own top margin is the room of the result figures (#2809).
+      const host = board?.parentElement, px = (value: string): number => parseFloat(value) || 0;
+      const roof = host && board ? px(getComputedStyle(host).paddingTop) + px(getComputedStyle(board).marginTop) : 0;
       const bottom = board ? board.offsetTop + board.offsetHeight : 0;
       // An even height: the centred board then grows by whole pixels on both sides and nothing lands on a half pixel.
       const height = need + NOTICE_GAP;
@@ -150,7 +153,7 @@ export function statsHtml(score: MatchScore): string {
 }
 
 const HTML = boardHtml({
-  id: 'gameover', titleKey: 'screens.go.winner',
+  id: 'gameover', titleKey: 'screens.go.winner', figures: true,
   body: `<div class="go-score"></div>
       <div class="go-notice" hidden></div>
       <p class="go-note" hidden></p>
@@ -172,7 +175,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
   const stats = el.querySelector<HTMLElement>('.go-stats')!, note = el.querySelector<HTMLElement>('.go-note')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
-  const scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
+  const drawFigures = createResultFigures(el), scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
     'go-exit': () => ctx.actions.exitToMenu(),
@@ -203,6 +206,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         score.innerHTML = setScoreHtml(result, overview.maxSets);
         stats.innerHTML = statsHtml(result);
       }
+      drawFigures(overview, result.result.winner, ctx.query.features.skins);
       scoreFloor(score, noticeRow);
       if (shownMode !== mode) {
         shownMode = mode;
