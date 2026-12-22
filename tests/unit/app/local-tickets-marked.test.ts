@@ -3,7 +3,7 @@ import type { MatchStartReply, MatchTicket } from '@wobble/shared/protocol';
 import { breaksStreak, type AchievementProgress } from '../../../packages/server/src/achievement-progress';
 import { startMarkStep, ticketReleaseStep, type StoredTicket } from '../../../packages/server/src/match-store';
 import { createLocalTickets, SPARE_MAX_AGE_MS, type StartAnswer, type StartNow } from '../../../src/app/local-tickets';
-import type { Reply, SeatTimers, TicketClient } from '../../../src/app/online/match-ticket';
+import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { selectCareer } from '../../../src/game/career';
@@ -28,6 +28,8 @@ function rig() {
   const write = (id: string, patch: object | null): void => { if (patch) Object.assign(row(id), patch); };
   /** `held`: the mark reaches the server, the answer waits for `answer`. `lost`: it reaches the server, no answer comes. `down`: it does not reach the server. */
   let link: 'up' | 'held' | 'lost' | 'down' = 'up';
+  /** The ticket requests: `held`: the server issues, the answer waits for `answer`. `down`: the request does not reach the server. */
+  let issuing: 'up' | 'held' | 'down' = 'up';
   const answers: (() => void)[] = [];
   const start = vi.fn((id: string): Promise<Reply<MatchStartReply>> => {
     if (link === 'down') return Promise.resolve(failure(0, 'network'));
@@ -43,10 +45,12 @@ function rig() {
   const client: TicketClient = {
     usable: () => true, start, release,
     issue: req => {
+      if (issuing === 'down') return Promise.resolve(failure(0, 'network'));
       const id = `t${rows.length + 1}`;
       rows.push({ id, accountId: 'acc-a', mode: req.mode, status: 'open', reason: null, startedAt: null, seed: 500 + rows.length, issuedAt: ++now });
-      return Promise.resolve({ ok: true, status: 201, body: { id, side: 0, mode: req.mode, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: 1, declared: DECLARED,
-        rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom }, ...(req.personality ? { personality: req.personality } : {}) } } as MatchTicket });
+      const reply: Reply<MatchTicket> = { ok: true, status: 201, body: { id, side: 0, mode: req.mode, initialFrame: req.initialFrame, version: CANONICAL_VERSION, expiresAt: 1, declared: DECLARED,
+        rules: { mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level: req.level, custom: { ...req.rules.custom }, ...(req.personality ? { personality: req.personality } : {}) } } as MatchTicket };
+      return issuing === 'held' ? new Promise(res => { answers.push(() => { res(reply); }); }) : Promise.resolve(reply);
     },
     bracket: vi.fn(), join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), register: vi.fn(),
   };
@@ -73,7 +77,7 @@ function rig() {
   /** Two won matches before the case: the streak is 2, and a spare for the next match is at hand. */
   const twoWins = async (): Promise<void> => { for (let i = 1; i <= 2; i++) expect(win((await play()).ticket!.id)).toBe(i); };
   return { s, start, release, press, play, win, twoWins, opened, row,
-    link: (l: typeof link) => { link = l; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
+    link: (l: typeof link) => { link = l; }, issuing: (i: typeof issuing) => { issuing = i; }, answer: async () => { for (const a of answers.splice(0)) a(); await pump(); },
     timeout: async () => { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); await pump(); }, advance: (ms: number) => { now += ms; } };
 }
 const calls = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([id]) => id);
@@ -146,6 +150,39 @@ describe('a spare the server has marked (#2773)', () => {
     r.link('up');
     expect((await r.play()).ticket?.id).toBe('t3');
     expect(r.win('t3')).toBe(3);
+  });
+
+  /** A start loses every mark answer of t3 and practises; the bot draws after it are distinct, and `issuing` is what its request ahead meets. */
+  const lostMark = async (issuing: 'held' | 'down') => {
+    const r = rig(); await r.twoWins();
+    r.s.personalityDraws = [r.s.personalityDraws[0], ['classic', 'wall']];
+    r.link('lost'); r.issuing(issuing);
+    const a = r.press(); await pump();
+    for (let i = 0; i < 3; i++) await r.timeout();
+    await a.until; expect(a.resume().ticket).toBeNull();
+    r.opened(['classic', 'lobber']); await pump();
+    r.link('up');
+    return r;
+  };
+
+  it('lost mark answers and a failed request ahead: after the backoff the marked ticket plays first and the streak goes on', async () => {
+    const r = await lostMark('down');
+    expect((await r.play()).ticket, 'practice during the backoff').toBeNull();
+    r.issuing('up'); r.advance(TICKETS_OFF_MS);
+    expect((await r.play()).ticket).toMatchObject({ id: 't3', seed: 502 });
+    expect(r.win('t3')).toBe(3);
+    expect((await r.play()).ticket?.id).toBe('t4');
+    expect(r.win('t4')).toBe(4);
+  });
+
+  it('a restart while the request ahead still runs plays the marked ticket first and the streak goes on', async () => {
+    const r = await lostMark('held');
+    const b = r.press(); await r.answer(); await b.until;
+    expect(b.resume().ticket).toMatchObject({ id: 't3', seed: 502 });
+    r.opened(); r.issuing('up'); await pump();
+    expect(r.win('t3')).toBe(3);
+    expect((await r.play()).ticket?.id).toBe('t4');
+    expect(r.win('t4')).toBe(4);
   });
 
   it('a start it does not fit leaves it for the next fitting one, also after SPARE_MAX_AGE_MS', async () => {

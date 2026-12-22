@@ -266,8 +266,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    */
   function drawKept(s: Session, seat: SeatOf): void {
     const req = startRequest(s, seat);
-    if (!req || req.mode !== 'bot' || req.career !== undefined || req.event || !wanted(req.mode) || kept.some(k => fits(k, req))) return;
-    const pair = kept.find(k => fits(k, { ...req, personality: k.req.personality }))?.req.personality;
+    const held = spare?.marked ? [...kept, spare] : kept;   // a marked ticket stays the spare until another one is issued
+    if (!req || req.mode !== 'bot' || req.career !== undefined || req.event || !wanted(req.mode) || held.some(k => fits(k, req))) return;
+    const pair = held.find(k => fits(k, { ...req, personality: k.req.personality }))?.req.personality;
     if (pair) s.personalityDraws = [pair, s.personalityDraws[0]];
   }
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
