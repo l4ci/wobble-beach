@@ -380,6 +380,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (ctx.query.phase === 'paused' || !s.profile) return;
     const gone = ctx.profileActions.deleteActive();
     if (!s.profile) {
+      active = false; pfDirty = false;   // the edited profile is gone: a later leave has nothing to report as saved
       ctx.home.title();
       ctx.router.show('m-onboard'); ctx.screens.onboarding.render();
       return;

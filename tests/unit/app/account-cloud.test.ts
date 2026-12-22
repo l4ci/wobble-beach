@@ -739,6 +739,22 @@ describe('223 stale revocation responses', () => {
 });
 
 
+it('2785 an identity change during a device request starts the save read of the new session', async () => {
+  const s = server(), c = await linked(s), answer = s.answer.getMockImplementation()!;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  s.answer.mockImplementation(async req => { if (req.path === '/devices') await held; return answer(req); });
+  const device = c.cloud.newDevice();
+  await c.cloud.connect({ accountId: 'a', csrfToken: 'new-csrf' });
+  c.timers.length = 0; c.delays.length = 0;
+  const before = s.log.length;
+  release(); await device;
+  expect(c.delays).toEqual([0]);
+  await settleTimers(c);
+  expect(s.log.slice(before).map(x => x.path)).toEqual(['/devices', expect.stringContaining('/saves')]);
+  expect(c.cloud.view.status).toBe('ready');
+});
+
 describe('request deadline state boundary', () => {
   it('a device request that hits the deadline cannot bind a new secret', async () => {
     const s = server(); const c = await linked(s);

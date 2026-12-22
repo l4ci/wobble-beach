@@ -902,3 +902,38 @@ describe('a purchase answer belongs to the selection that started it (#2714)', (
     expect(m.focused).toEqual(['set:chef']);
   });
 });
+
+/** The price tag of an affordable item follows the Buy button, and each lock line says why an item cannot be bought (#2804). */
+describe('lock lines while the server decides', () => {
+  const lockOf = (html: string, part: string) => new RegExp(`data-part="${part}"[^]*?(<span class="inv-lock[^]*?)</button>`).exec(html)![1];
+  const circleOf = (html: string, id: string) => new RegExp(`<span class="vsw"><button[^>]*data-id="${id}"[^]*?</small></span>`).exec(html)![0];
+  const profile = { color: 'Blau' as const, inventory: ['bumps', 'cap:rot'] };
+  const open = (live?: Parameters<typeof mount>[2]) => {
+    const colors = mount(profile, 'color', live).grid.innerHTML;
+    const hats = mount(profile, 'head-top', live);
+    hats.tap('cap');
+    return { tile: lockOf(colors, 'Pink'), circle: circleOf(hats.get('inv-foot').innerHTML, 'cap:gelb') };
+  };
+
+  it.each([['local', undefined], ['live', { mode: 'live' as const }]])('shows the tag while Buy works (%s)', (_name, live) => {
+    const { tile, circle } = open(live);
+    expect(tile).toContain('buyable');
+    expect(circle).toContain('buyable');
+  });
+  it.each([
+    ['offline', { mode: 'offline' as const }, 'screens.shop.needsConnection' as const],
+    ['a purchase in flight', { mode: 'live' as const, busy: true }, 'screens.shop.buying' as const],
+  ])('drops the tag and says why: %s', (_name, live, reason) => {
+    const { tile, circle } = open(live);
+    expect(tile).not.toContain('buyable');
+    expect(tile).toContain(`<span class="sr-only">, ${t(reason)}</span>`);
+    expect(circle).not.toContain('buyable');
+    expect(circle).toMatch(new RegExp(`aria-label="[^"]*, ${t(reason)}"`));
+  });
+  it('says how much gold is missing for an item that is too expensive', () => {
+    const { tile, circle } = open({ mode: 'live', gold: 1 });
+    expect(tile).toContain(`<span class="sr-only">, ${t('screens.shop.short', { missing: priceOf('color:Pink') - 1 })}</span>`);
+    expect(circle).toMatch(new RegExp(`aria-label="[^"]*, ${t('screens.shop.short', { missing: priceOf('cap:gelb') - 1 })}"`));
+    expect(open({ mode: 'live' }).tile).not.toContain('sr-only');
+  });
+});

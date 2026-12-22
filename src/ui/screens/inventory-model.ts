@@ -183,7 +183,9 @@ function wearsSaved(p: Pick<Profile, 'skin' | 'color' | 'ball' | 'colorRandom' |
 export function inventoryView(f: InventoryFacts, labels: InventoryLabels): InventoryView {
   const { profile: p, stats, category, picked, preview } = f;
   const skin = inventoryPreviewSkin(p.skin, preview);
-  const tiles = tilesFor(category, { ...p, skin, seasons: f.seasons, newUpTo: f.newUpTo }, labels, f.shown);
+  const withStatus = <T extends Tile | Swatch>(entry: T): T => entry.owned || !stats ? entry : { ...entry, status: buyStatus(p, stats, entry.id, f.seasons) };
+  const tiles = tilesFor(category, { ...p, skin, seasons: f.seasons, newUpTo: f.newUpTo }, labels, f.shown)
+    .map(tile => withStatus({ ...tile, swatches: tile.swatches.map(withStatus) }));
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, barTile);
   // The calendar constrains seasonal purchases, including a trial held while its season ends.
