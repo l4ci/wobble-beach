@@ -1,4 +1,5 @@
 import { clientToCanvas } from '../render/view';
+import { stickAxis } from './gamepad';
 import { sourceInputs, type InputCore } from './types';
 
 const STICK_HALF = 51; // max knob deflection in px
@@ -21,10 +22,7 @@ export function createSticks(core: InputCore) {
   function stickMove(si: number, e: PointerEvent): void {
     const sd = sides[si];
     const dx = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientX - sd.ox));
-    let v = dx / STICK_HALF;
-    const dead = 0.15;
-    v = Math.abs(v) < dead ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - dead) / (0.7 - dead));
-    inputs[si].axis = v;
+    inputs[si].axis = stickAxis(dx / STICK_HALF);
     knobs[si].style.left = `calc(50% + ${dx}px)`;
     if (Math.abs(e.clientX - sd.downX) > 12) sd.moved = true;
 

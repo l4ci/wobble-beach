@@ -241,7 +241,6 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
     const p = t - 6, w = Math.exp(-p * 0.14) * Math.sin(p * 0.75);
     sx = 1 + w * 0.35; sy = 1 - w * 0.3; rot = w * 0.05;                 // Jelly wobble
   }
-  let drift = 0;
   const fade = z.end === undefined ? 18 : 10, fadeAt = (z.end ?? 102) - fade;
   if (t >= fadeAt && !z.hold) { const p = Math.min(1, (t - fadeAt) / fade); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
   if (z.setAnnouncement) {
@@ -250,13 +249,13 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
     ctx.restore(); return;
   }
   ctx.save();
-  const k = 1 + (uiK(view) - 1) * 0.6, lines0 = z.text.split('\n');
+  const k = 1 + (uiK(view) - 1) * 0.6, lines = z.text.split('\n');
   ctx.font = LABEL_FONT(64);
-  const maxW = Math.max(...lines0.map((l: string) => ctx.measureText(l).width)), avail = (view.x1 - view.x0) - 40;
+  const maxW = Math.max(...lines.map((l: string) => ctx.measureText(l).width)), avail = (view.x1 - view.x0) - 40;
   const fit = Math.min(k, avail / Math.max(1, maxW));   // never wider than the screen
-  ctx.translate(W / 2, 250 + drift - (k - 1) * 20); ctx.rotate(rot); ctx.scale(sx * fit, sy * fit);
+  ctx.translate(W / 2, 250 - (k - 1) * 20); ctx.rotate(rot); ctx.scale(sx * fit, sy * fit);
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  const lines = z.text.split('\n'), LH = 62;
+  const LH = 62;
   const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optical centre
   // The lettering fades as one picture: its outline, shadow and fill layers must not show through each other (#2618).
   withGroupAlpha(ctx, alpha, { x: -maxW / 2 - INK_PAD, y: yOff - 80, w: maxW + 2 * INK_PAD, h: 80 + 30 + (lines.length - 1) * LH }, c => {

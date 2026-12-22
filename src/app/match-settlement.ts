@@ -32,7 +32,7 @@ export interface MatchSettlementDeps {
   settlement: Pick<SettlementService, 'settle'>;
   /** The seats a played finish settles (the profiles at both sides and their awards). */
   playedSeats(winner: Side, stats: MatchStats): readonly SeatResult[];
-  /** The seats a local give-up settles: the giver's partial reward, the tournament winner's win reward, both seats of two players. */
+  /** The seats a local give-up settles: every profile's partial reward for what was played (`giveUpBase`), the tournament's staying player included. */
   givenUpSeats(giver: Side | null, stats: MatchStats): readonly SeatResult[];
   /** Runs once a paid give-up was settled: the quest credit for the points, sets, touches and smashes played. */
   afterGivenUp(giver: Side | null, stats: MatchStats): void;

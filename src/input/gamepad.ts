@@ -58,6 +58,7 @@ type MenuHeld = { held: Set<MenuAction>; repeat: Map<MenuAction, number> };
 interface Capture { onPress(pad: Gamepad, index: number): void; onCancel(): void; armed: boolean; ready: Set<number>; claim: boolean; live?: () => boolean }
 const anyDown = (p: Gamepad): boolean => Array.prototype.some.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed);
 
+/** The one deflection curve of a stick axis (-1 to 1), for the gamepad and the touch stick: dead zone, then linear up to full. */
 export function stickAxis(x: number): number {
   const a = Math.abs(x);
   return a < DEAD ? 0 : Math.sign(x) * Math.min(1, (a - DEAD) / (FULL - DEAD));
