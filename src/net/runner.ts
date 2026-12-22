@@ -38,6 +38,11 @@ export interface Runner {
   tick(): boolean;
   /** Sends what the lockstep has queued (a resend) without waiting for the next tick. */
   flush(): void;
+  /**
+   * Runs every tick whose real inputs of both sides are here, also past `ticks` (up to the input delay): the other side may
+   * have run them too. Ignores `held`; `stop` ends it earlier. Only for a match that ends now: the skipped ticks were never sampled.
+   */
+  confirmBuffered(stop?: () => boolean): void;
   /** Presentation/transport count. Confirmation may lag by at most maxPredictionTicks. */
   readonly ticks: number;
   readonly confirmedTicks: number;
@@ -85,8 +90,8 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   // so the final state is compared at the next checkpoint without drawing from `rng`.
   const isFrozen = (): boolean => match.phase === 'over';
 
-  function confirm(): void {
-    while (confirmed < next && lockstep.state !== 'desync' && !held?.()) {
+  function confirm(limit = next, stop = held): void {
+    while (confirmed < limit && lockstep.state !== 'desync' && !stop?.()) {
       const inputs = lockstep.inputsFor(confirmed);
       if (!inputs) break;
       let events: SimEvent[] = [];
@@ -130,6 +135,12 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       return true;
     },
     flush,
+    confirmBuffered(stop = () => false) {
+      if (disposed) return;
+      confirm(Infinity, stop);
+      next = Math.max(next, confirmed);
+      if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen()); else prediction.reconcile();
+    },
     recordFrame: diagnostics.frame,
     netStats: () => ({ ...diagnostics.snapshot(), ticks: next, confirmedTicks: confirmed, verifiedThrough: lockstep.verifiedThrough, remoteNext: lockstep.remoteNext,
       delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed, provisionalTicks: prediction.bufferedTicks, maxProvisionalTicks }),
