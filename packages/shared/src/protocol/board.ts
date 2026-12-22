@@ -16,8 +16,8 @@ export const BOARD_CONTINENT: Readonly<Record<string, BoardContinent | null>> = 
 /** Longest board name in UTF-16 code units, after trim and NFC. */
 export const BOARD_NAME_MAX = PLAYER_NAME_MAX;
 
-/** Control, line/paragraph separator and format characters are refused (bidi overrides and isolates, LRM/RLM, zero-width space and non-joiner, BOM), except ZWJ and the emoji tag characters, which emoji sequences need. */
-const REFUSED = /[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/u;
+/** Half of a surrogate pair (#2781), control, line/paragraph separator and format characters are refused (bidi overrides and isolates, LRM/RLM, zero-width space and non-joiner, BOM), except ZWJ and the emoji tag characters, which emoji sequences need. */
+const REFUSED = /[\p{Cs}\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/u;
 const ALLOWED_FORMAT = /[\u200D\u{E0020}-\u{E007F}]/gu;
 
 /** The stored form of a board name (trim, then NFC), or null when it is not a valid name. */
