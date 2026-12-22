@@ -168,6 +168,15 @@ export function atSetBreak(e: Pick<EarlyEnd, 'score' | 'setScores'>): boolean {
 }
 
 /**
+ * The points of a match per side, all sets together (#2789): the one rule of the statistics for every end and the preview.
+ * `counted`: the running score is already the last entry of `setScores`, as in a set break and once the match is over.
+ */
+export function matchPoints(m: Pick<EarlyEnd, 'score' | 'setScores'>, counted = atSetBreak(m)): [number, number] {
+  const of = (i: 0 | 1): number => m.setScores.reduce((n, s) => n + s[i], counted ? 0 : m.score[i]);
+  return [of(0), of(1)];
+}
+
+/**
  * The quest result of an online early end (give-up, leave or lost connection, #2694), as the client and the server read it: the
  * finished sets, the running set (0-0 during a set break), the smashes, and no touches (a departure result carries none).
  * Both seats settle it; no match played or won.
@@ -191,6 +200,5 @@ export function settleEarlyEnd(st: ProfileStats, o: EarlyEndOutcome, ctx: Parame
   const { end, side, winner, rules } = o;
   const openScore: readonly [number, number] = o.kind === 'departure' && atSetBreak(end) ? [0, 0] : end.score;
   const base = o.kind === 'departure' ? departureBase(end, winner, side, rules, openScore) : afkBase(end, winner, side, rules);
-  const points = [0, 1].map(i => end.setScores.reduce((n, s) => n + s[i]!, 0) + openScore[i]!) as [number, number];
-  return settleGame(st, { kind: o.kind, name: o.name, side, winner, points, stats: o.stats, playSeconds: o.playSeconds, base, receiptId: o.receiptId, full: fullMatchOf(rules) }, ctx);
+  return settleGame(st, { kind: o.kind, name: o.name, side, winner, points: matchPoints(end), stats: o.stats, playSeconds: o.playSeconds, base, receiptId: o.receiptId, full: fullMatchOf(rules) }, ctx);
 }
