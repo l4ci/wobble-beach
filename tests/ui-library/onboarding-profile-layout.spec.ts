@@ -145,3 +145,35 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     }
   });
 }
+
+for (const locale of ['de', 'es']) {
+  test(`the name field shows every random name on the smallest phone in ${locale} (#2811)`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openVerifiedFrame(page, 'onboarding', 'default', 'noon', { locale });
+    const result = await page.evaluate(() => {
+      const field = document.querySelector<HTMLInputElement>('#ob-name')!, dice = document.querySelector<HTMLElement>('#ob-rnd')!, card = document.querySelector('#m-onboard')!;
+      const cut = new Set<string>();
+      for (let i = 0; i < 200; i++) { dice.click(); if (field.scrollWidth > field.clientWidth) cut.add(field.value); }
+      return { cut: [...cut], scrolls: card.scrollHeight - card.clientHeight, label: field.labels?.[0]?.textContent };
+    });
+    expect(result.cut, 'names that do not fit').toEqual([]);
+    expect(result.scrolls, 'the form does not scroll').toBeLessThanOrEqual(0);
+    expect(result.label, 'the field keeps its label').toBeTruthy();
+  });
+}
+
+for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }, { width: 667, height: 375 }, { width: 640, height: 360 }]) {
+  test(`the card shows the full height of the title at ${size.width}x${size.height} (#2811)`, async ({ page }) => {
+    await open(page, size, 'default');
+    const result = await page.evaluate(() => {
+      const card = document.querySelector('#m-onboard')!, title = document.querySelector('#ob-profile-heading')!, style = getComputedStyle(title);
+      const pen = document.createElement('canvas').getContext('2d')!; pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const text = pen.measureText(title.textContent!), range = document.createRange(); range.selectNodeContents(title);
+      // The letters stand higher than their line box: the ink starts at the glyph's top, less half of the outline.
+      const ink = range.getClientRects()[0]!.top + text.fontBoundingBoxAscent - text.actualBoundingBoxAscent - parseFloat(style.webkitTextStrokeWidth) / 2;
+      return { above: ink - card.getBoundingClientRect().top - card.clientTop, scrolls: card.scrollHeight - card.clientHeight };
+    });
+    expect(result.above, 'room above the letters').toBeGreaterThanOrEqual(2);
+    expect(result.scrolls, 'the form does not scroll').toBeLessThanOrEqual(0);
+  });
+}
