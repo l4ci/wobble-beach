@@ -198,7 +198,13 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     const p = matchParams(tour, deps.rng, pl => ownedColors((pl.profileId ? s.profiles.find(q => q.id === pl.profileId) : null) ?? s.profile));
     for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
-  } else resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
+  } else {
+    // Career and weekly event start without the setup, so the pick can still be side 0's of a local two-player match (#2776).
+    if (s.mode === 'bot') s.playerColor = deps.profileOf(0)?.color ?? s.playerColor;
+    resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
+  }
+  // A profile renamed during the last match plays under its new name from here on (#2776); a guest keeps the typed name.
+  if (s.mode === 'bot' || s.mode === '2p') for (const i of [0, 1] as const) s.playerNames[i] = deps.profileOf(i)?.name ?? s.playerNames[i];
   if (padDevices) for (const i of [0, 1] as const) if (padDevices[i] !== devs[i]) { s.padStandIn[i] = { chosen: devs[i], played: padDevices[i] }; devs[i] = padDevices[i]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
   resetFaces(s.faces);
