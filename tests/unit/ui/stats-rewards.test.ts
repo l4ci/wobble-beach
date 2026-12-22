@@ -148,4 +148,56 @@ describe('2785 a late claim answer and the focus', () => {
     await c.reply();
     expect(c.filter).not.toHaveBeenCalled();
   });
+
+  /** `pf-ach` with real claim buttons: writing the markup replaces them all, and a focused one leaves the focus on the body, as in a browser. */
+  function claimingLive() {
+    const d = dom(), st = { ...newProfileStats(), wins: 20, games: 40, points: 100 };
+    type Button = { dataset: { claim: string }; isConnected: boolean; focus(): void };
+    const body = {}, doc = d.document as unknown as { body: unknown; activeElement: unknown };
+    doc.body = body; doc.activeElement = body;
+    let buttons: Button[] = [], markup = '';
+    Object.defineProperties(d.get('pf-ach'), {
+      innerHTML: { get: () => markup, set(html: string) {
+        for (const b of buttons) { b.isConnected = false; if (doc.activeElement === b) doc.activeElement = body; }
+        markup = html;
+        buttons = [...html.matchAll(/data-claim="([^"]+)"/g)].map(m => {
+          const b: Button = { dataset: { claim: m[1] }, isConnected: true, focus() { doc.activeElement = b; } };
+          return b;
+        });
+      } },
+      querySelectorAll: { value: () => buttons },
+      contains: { value: (node: unknown) => buttons.includes(node as Button) },
+    });
+    let answer!: (gold: number) => void;
+    const ctx = {
+      router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
+      query: { features: { achievements: true, progression: true } },
+      session: { profile: { id: 'p', inventory: [] }, stats: { p: st } },
+      profileActions: { claimAchievement: (id: string) => new Promise<number>(resolve => { answer = gold => { claimAchievement(st, id); resolve(gold); }; }) },
+    } as unknown as StatsPorts;
+    const screen = mountStats(d.root, ctx, () => {});
+    screen.show('menu', 'ach');
+    const button = (id: string): Button => buttons.find(b => b.dataset.claim === id)!;
+    const ids = (): string[] => buttons.map(b => b.dataset.claim);
+    const press = (id: string): void => { const b = button(id); b.focus(); d.get('pf-ach').fire('click', { target: { closest: () => b } }); };
+    return { screen, ids, button, press, focused: () => (doc.activeElement as Partial<Button>).dataset?.claim, reply: async () => { answer(10); await settle(); } };
+  }
+  it.each([false, true])('keeps the focus on the claim button the player moved to (repaint before the answer: %s)', async repaint => {
+    const c = claimingLive(), [first, ...rest] = c.ids(), moved = rest.at(-1)!;
+    expect(rest.length).toBeGreaterThan(1);   // the last button is not the neighbour that a hand-over would pick
+    c.press(first);
+    c.button(moved).focus();
+    if (repaint) c.screen.render();
+    await c.reply();
+    expect(c.ids()).toEqual([first, ...rest].filter(id => id !== first));
+    expect(c.focused()).toBe(moved);
+  });
+  it('hands the focus to the next claim button when a repaint before the answer kept the pressed one', async () => {
+    const c = claimingLive(), [first, second] = c.ids();
+    expect(second).toBeDefined();
+    c.press(first);
+    c.screen.render();
+    await c.reply();
+    expect(c.focused()).toBe(second);
+  });
 });
