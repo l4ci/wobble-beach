@@ -13,7 +13,7 @@ import { shopItems } from '../../../src/profile/shop';
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 const BASE: Award = { gold: 100, xp: 100, goldPoints: 60, goldSets: 30, goldGame: 10 };
 const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, 'hour'> =>
-  ({ winner: 0, score: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 2, mode: 'bot', turbo: false, setsMode: 1, ...o });
+  ({ winner: 0, score: [15, 10], points: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 2, mode: 'bot', turbo: false, setsMode: 1, ...o });
 const game = (o: Partial<Omit<MatchResult, 'hour'>> = {}, side: 0 | 1 = 0): Outcome => ({ kind: 'game', name: 'Ann', side, result: result(o), base: BASE, full: true });
 const afk = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'afk', name: 'Ann', side, winner, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1', full: true });
 const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit', name: 'Ann', side, winner, full: true });

@@ -100,7 +100,7 @@ describe('tournament overlay mount', () => {
   it('a finished tournament leaves at once', () => {
     const d = dom(), p = ports();
     nextMatch(p.tour);
-    recordResult(p.tour, { winIdx: 0, score: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
+    recordResult(p.tour, { winIdx: 0, score: [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
     expect(p.tour.stage).toBe('done');
     mountTournamentOverlay(p.ctx).show();
     d.get('t-abort').onclick!();
@@ -113,12 +113,12 @@ describe('tournament overlay mount', () => {
     screen.show();
     expect(rewardSound).not.toHaveBeenCalled();
     nextMatch(p.tour);
-    recordResult(p.tour, { winIdx: 0, score: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
+    recordResult(p.tour, { winIdx: 0, score: [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
     screen.show(); screen.render(); screen.show();
     expect(rewardSound.mock.calls).toEqual([['tournament']]);
     startRun(p.tour, seededRng(2)); screen.render();
     nextMatch(p.tour);
-    recordResult(p.tour, { winIdx: 1, score: [9, 15], sets: [0, 1], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [0, 1], faults: [1, 0], touches: [8, 9] } });
+    recordResult(p.tour, { winIdx: 1, score: [9, 15], points: [9, 15], sets: [0, 1], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [0, 1], faults: [1, 0], touches: [8, 9] } });
     screen.render();
     expect(rewardSound.mock.calls).toEqual([['tournament'], ['tournament']]);
   });

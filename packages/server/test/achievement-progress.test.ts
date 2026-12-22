@@ -93,6 +93,14 @@ describe('1481 achievement progress: what the server counts', () => {
     const p = count(1, () => won({ score: [15, 0], sets: [2, 1], setScores: [[15, 10], [12, 15], [15, 0]] }), { custom: { ...custom, on: true, sets: 3 } });
     expect(p!.counters).toMatchObject({ bo3Wins: 1, shutouts: 0 });
   });
+  it('counts the points of every set of a finished match (#2789)', () => {
+    const result = (mode: MatchTicketMode) => won({ mode, score: [15, 13], sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]] });
+    for (const mode of ['bot', 'online'] as const) for (const side of [0, 1] as const) {
+      if (mode === 'bot' && side === 1) continue;
+      expect(count(1, () => result(mode), { mode, setsMode: 3, side })!.counters.points, `${mode} side ${side}`).toBe(side === 0 ? 39 : 40);
+    }
+  });
+
   it('counts the seat\'s own side: an online ticket won by side 1 counts for the profile on side 1', () => {
     const p = advanceProgress(null, ticketOf('o', { mode: 'online' }), 1, won({ mode: 'online', winner: 1, score: [3, 15], setScores: [[3, 15]] }), null, false);
     expect(tier(row(p), 'onlinewins')).toBe(1);

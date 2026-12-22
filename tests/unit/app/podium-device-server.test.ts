@@ -39,7 +39,7 @@ function finish(n: number, format: TournamentFormat, who: number, loseAt: number
       givenUp = wins && giveUps.has(k);
     }
     m.ticketId = `m${i}`;
-    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST, ...(givenUp ? { givenUp } : {}) });
+    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST, ...(givenUp ? { givenUp } : {}) });
     if (i > 200) throw new Error('bracket does not end');
   }
   return t;

@@ -225,7 +225,7 @@ it('stores three tournament matches with their bracket round and distinct match 
   startRun(tour, seededRng(12));
   // The bronze match is optional; this fixture runs only the two semifinals and final.
   tour.order = tour.order.filter(m => m !== tour.third); tour.third = null;
-  deps.tourRecord = (winner, stats) => recordResult(tour, { winIdx: winner as 0 | 1, score: app.session.match.score, sets: app.session.match.sets, setsMode: 1, stats });
+  deps.tourRecord = (winner, stats) => recordResult(tour, { winIdx: winner as 0 | 1, score: app.session.match.score, points: app.session.match.score, sets: app.session.match.sets, setsMode: 1, stats });
   const expected: NonNullable<ReplayDoc['tournament']>[] = [];
   while (nextMatch(tour)) {
     expected.push({ round: tour.cur!.m.label, matchIndex: tour.order.indexOf(tour.cur!.m) });

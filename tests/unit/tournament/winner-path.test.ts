@@ -41,7 +41,7 @@ function finish(n: number, format: TournamentFormat, seed: number, script: Scrip
     } else aWins = script.others === 'a' ? true : script.others === 'b' ? false : coin.next() < 0.5;
     m.ticketId = `m${i}`;
     played.set(m.ticketId, { a, b, winner: aWins ? a : b });
-    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+    recordResult(t, { winIdx: aWins ? 0 : 1, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     if (i > 200) throw new Error('bracket does not end');
   }
   return { tour: t, played };

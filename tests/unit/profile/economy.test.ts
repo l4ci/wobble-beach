@@ -75,7 +75,7 @@ describe('tournamentAwards', () => {
     let guard = 0;
     while (nextMatch(t) && guard++ < 20) {
       expect(tournamentAwards(t).every(a => a.gold === 0)).toBe(true);
-      recordResult(t, { winIdx: 0, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+      recordResult(t, { winIdx: 0, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     }
     expect(t.stage).toBe('done');
     const awards = tournamentAwards(t);
@@ -93,7 +93,7 @@ describe('tournamentAwards', () => {
     for (let i = 0; i < 4; i++) t.players.push({ name: 'P' + i, color: 'Orange', device: 'wasd', profileId: 'x' + i, stats: newPlayerStats() });
     startRun(t, seededRng(1), { ...CUSTOM_DEFAULT, on: true, ...over });
     let guard = 0;
-    while (nextMatch(t) && guard++ < 20) recordResult(t, { winIdx: 0, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+    while (nextMatch(t) && guard++ < 20) recordResult(t, { winIdx: 0, score: [15, 7], points: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     expect(t.stage).toBe('done');
     expect(Math.max(...tournamentAwards(t).map(a => a.gold)), `expected gold ${gold} for a custom tournament to ${over.points} points`).toBe(gold);
   });
