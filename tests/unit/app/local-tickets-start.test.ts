@@ -169,8 +169,10 @@ describe('a match start and its ticket, from a session (#1540)', () => {
   });
 
   it('a stale ticket at hand is not used: the live start waits for a fresh one', async () => {
-    const r = rig();
-    r.prime(); await r.answer('old');
+    const r = rig(), first = r.start();
+    if (first.kind !== 'wait') throw new Error('expected a waiting start');
+    await r.answer('first'); await first.until; first.resume();
+    await r.answer('old');                                     // the spare of the rematch: no start marked it (a marked one stays usable, #2773)
     r.advance(SPARE_MAX_AGE_MS);
     const a = r.start();
     expect(a.kind).toBe('wait');

@@ -1,4 +1,4 @@
-import { sameEventPlaylist, type EventPlaylist, type MatchDeclared, type MatchSubmission, type TournamentFormat, type TournamentRegistration } from '@wobble/shared/protocol';
+import { MATCH_TICKET_TTL_MS, sameEventPlaylist, type EventPlaylist, type MatchDeclared, type MatchSubmission, type TournamentFormat, type TournamentRegistration } from '@wobble/shared/protocol';
 import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
@@ -33,6 +33,8 @@ export const LOCAL_TICKET_DEADLINE_MS = 1_500;
  * when it was asked for). The unused ticket is released (#2706, `giveBack`): the server closes it void, so it is no hidden loss.
  */
 export const SPARE_MAX_AGE_MS = 5 * 60_000;
+/** A marked ticket cannot be given back (#2773), so it is used for as long as the server takes its log, less an hour to play the match. */
+const MARKED_MAX_AGE_MS = MATCH_TICKET_TTL_MS - 60 * 60_000;
 /**
  * How long a start waits for the account session the device expects (#2671). Past it the start goes ahead as without an
  * account; the ticket wait that may follow has its own bound (`LOCAL_TICKET_DEADLINE_MS`).
@@ -160,15 +162,15 @@ export interface LocalTicketsDeps {
   timers?: SeatTimers;
 }
 
-/** A start's wait for its ticket: `until` never rejects; `cancel` drops the ticket a cancelled start asked for. */
+/** A start's wait for its ticket: `until` never rejects; `cancel` drops the ticket a cancelled start asked for, unless it is marked. */
 interface TicketWait { until: Promise<void>; cancel(): void }
 /**
  * A fetched ticket no start took yet. `seed` stays null until the start mark answers it (#2706); `marking` is that mark in flight,
- * `markFailure` why it brought no seed.
+ * `markFailure` why the last one brought no seed. `marked`: a mark reached the server or may have (its answer is out or was lost).
  */
 interface Spare {
   grant: Omit<MatchTicketGrant, 'seed'>; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number;
-  seed: number | null; marking: Promise<void> | null; markFailure: TicketFailure | null;
+  seed: number | null; marking: Promise<void> | null; markFailure: TicketFailure | null; marked: boolean;
 }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
 export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
@@ -178,6 +180,11 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
   // Transient failures back off (`LOCAL_BACKOFF`): the server gets a rest. With a live economy the start meanwhile pays nothing.
   const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
+  /**
+   * Marked tickets another spare replaced (#2773), oldest first. The server refuses to release them, and one left open breaks the
+   * win streak and the podium, so each waits here for the next start it fits.
+   */
+  let kept: Spare[] = [];
   let spare: Spare | null = null, fetching = false, wasOffline = false;
   let lastFailure: TicketFailure | null = null;
   let ticketGeneration = 0;
@@ -202,34 +209,68 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /**
    * Tells the server about a ticket this module will not play (#2706): the release closes it void, so the server reads it neither
    * as a left-out bracket match nor as a streak gap. Only the account that fetched it can; a ticket of another account stays
-   * open, as every unused ticket did before #2706. Fire and forget: a failed release leaves the ticket as before.
+   * open, as every unused ticket did before #2706. Fire and forget: a failed release leaves the ticket as before. `closed` runs once
+   * the server will not take the ticket's log any more.
    */
-  function giveBack(id: string, account: string | null): void {
+  function giveBack(id: string, account: string | null, closed?: () => void): void {
     if (!client || account === null || account !== deps.account()) return;
-    void client.release(id).then(r => { if (!r.ok) log.warn(`match ticket ${id}: not released (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: not released (${String(e)})`); });
+    void client.release(id).then(r => { if (r.ok || r.error === 'ticket-closed') closed?.(); if (!r.ok) log.warn(`match ticket ${id}: not released (${r.error ?? r.status})`); }, (e: unknown) => { log.warn(`match ticket ${id}: not released (${String(e)})`); });
   }
   /**
    * The start mark of the spare a start is about to play (#2706): its answer is the match seed. From the mark on the server
    * refuses to release the ticket and counts its log. Retries after `MARK_RETRY_MS` on no answer or a busy server. Resolves once
-   * the spare has its seed or `markFailure`; never rejects. A repeat while one is in flight joins it.
+   * the spare has its seed or `markFailure`; never rejects. A repeat while one is in flight joins it; one after a failure marks
+   * again (the server answers every repeat with the same seed).
    */
   function markSpare(sp: Spare): Promise<void> {
-    if (!client || sp.seed !== null || sp.markFailure) return Promise.resolve();
+    if (!client || sp.seed !== null) return Promise.resolve();
     sp.marking ??= (async () => {
+      sp.markFailure = null;
       for (let n = 0; ; n++) {
         let why: string, status: number;
+        const before = sp.marked;
+        sp.marked = true;
         try {
           const r = await client.start(sp.grant.id);
           if (r.ok) { sp.seed = r.body.seed; return; }
           why = r.error ?? `http ${r.status}`; status = r.status;
         } catch (e) { why = e instanceof Error ? e.message : String(e); status = 0; }
+        // A final refusal marked nothing. An earlier mark without an answer may have, unless the ticket is closed or unknown.
+        if (!transientStatus(status)) sp.marked = before && status !== 404 && status !== 409;
         if (!transientStatus(status) || n >= MARK_RETRY_MS.length) { sp.markFailure = { why, status, offline: status === 0 }; return; }
         await wait(MARK_RETRY_MS[n]);
       }
     })().finally(() => { sp.marking = null; });
     return sp.marking;
   }
-  const dropSpare = (): void => { if (spare) giveBack(spare.grant.id, spare.account); spare = null; };
+  /** The spare makes room: a marked one is kept for the next start it fits (#2773), any other is given back. */
+  function dropSpare(): void {
+    const s = spare; spare = null;
+    if (!s) return;
+    if (s.marked) kept = [...kept.filter(k => deps.now() - k.at < MARKED_MAX_AGE_MS), s];
+    else giveBack(s.grant.id, s.account);
+  }
+  /** The ticket a start for `req` plays on: a kept one first, because it is older and the streak counts in issue order. */
+  const atHand = (req: LocalTicketRequest): Spare | null => kept.find(k => fits(k, req)) ?? (spare && fits(spare, req) ? spare : null);
+  const remove = (s: Spare): void => { if (spare === s) spare = null; else kept = kept.filter(k => k !== s); };
+  /**
+   * A kept ticket without a seed may not be marked at all (the mark never arrived). When this start and the next one do not fit
+   * it, its release settles that: the server closes an unmarked ticket and refuses a marked one, which stays.
+   */
+  function releaseUnmarked(req: LocalTicketRequest, next: LocalTicketRequest): void {
+    for (const k of kept) if (k.seed === null && !k.marking && !fits(k, req) && !fits(k, next)) giveBack(k.grant.id, k.account, () => { remove(k); });
+  }
+  /**
+   * A start that went ahead without its marked ticket used up the bot draw the ticket was asked for (#2773). The next regular bot
+   * start takes that draw again, so it fits the kept ticket; the draw it would have played comes after it.
+   */
+  function drawKept(s: Session, seat: SeatOf): void {
+    const req = startRequest(s, seat);
+    const held = spare?.marked ? [...kept, spare] : kept;   // a marked ticket stays the spare until another one is issued
+    if (!req || req.mode !== 'bot' || req.career !== undefined || req.event || !wanted(req.mode) || held.some(k => fits(k, req))) return;
+    const pair = held.find(k => fits(k, { ...req, personality: k.req.personality }))?.req.personality;
+    if (pair) s.personalityDraws = [pair, s.personalityDraws[0]];
+  }
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
     if (!issuer) return;
     const generation = ticketGeneration;
@@ -243,7 +284,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (got.kind === 'issued') {
       dropSpare();   // an earlier spare that no start took
       // No seed from the issue answer: it comes with the start mark (#2706, `markSpare`).
-      spare = { grant: { id: t.id, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt, seed: null, marking: null, markFailure: null };
+      spare = { grant: { id: t.id, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt, seed: null, marking: null, markFailure: null, marked: false };
     } else { log.warn(`match ticket ${t.id}: differs from the match, not used`); giveBack(t.id, account); }
   }
   function fetchNext(req: LocalTicketRequest): void {
@@ -259,7 +300,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const sameEvent = (a?: EventPlaylist, b?: EventPlaylist): boolean => (a === undefined && b === undefined) || sameEventPlaylist(a, b);
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
   const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && sameProfiles(s.req.profiles, req.profiles)
-    && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < SPARE_MAX_AGE_MS && s.account === deps.account() && s.declared === claimNow(req);
+    && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < (s.marked ? MARKED_MAX_AGE_MS : SPARE_MAX_AGE_MS) && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand over the ticket with its profile sides, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, awards: MatchAwards | undefined, lateGiveUp: boolean, state?: 'pending'): void {
     if (!t || t.account === null || !awards) return;
@@ -310,36 +351,39 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     }
   }
   function take(req: LocalTicketRequest, next: LocalTicketRequest = req): MatchTicketGrant | null {
-    const s = spare; spare = null;
-    const fit = !!s && fits(s, req);
-    if (req.mode !== 'tournament') fetchNext(next);
-    if (!fit) { if (s) giveBack(s.grant.id, s.account); return null; }
-    // `unseeded` already dropped a fitting spare without its seed; a start plays only on the seed its mark answered (#2706).
-    if (s.seed === null) { giveBack(s.grant.id, s.account); return null; }
+    const s = atHand(req), seed = s?.seed ?? null;
+    releaseUnmarked(req, next);
+    // A spare for the next start stays while a kept ticket plays; any other spare this start does not take makes room.
+    if (spare && spare !== s && !(s && fits(spare, next))) dropSpare();
+    // A start plays only on the seed its mark answered (#2706); a marked ticket without it yet stays at hand (`unseeded`).
+    if (s && seed !== null) remove(s);
+    if (req.mode !== 'tournament' && (seed === null || !atHand(next))) fetchNext(next);
+    if (!s || seed === null) return null;
     botTicket = req.mode === 'bot' ? s.grant.id : null;
     taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}) });
-    return { ...s.grant, seed: s.seed };
+    return { ...s.grant, seed };
   }
   /**
-   * A fitting spare whose mark brought no seed (#2706: refused, no answer within `MARK_WAIT_MS`): the start cannot play on it.
-   * It is given back (a mark that landed late keeps it from being released) and its failure stands for this start, so a start
-   * that needs a ticket is refused with its notice and any other goes ahead as after a failed ticket request.
+   * A fitting ticket whose mark brought no seed (#2706: refused, no answer within `MARK_WAIT_MS`): the start cannot play on it.
+   * Its failure stands for this start, so a start that needs a ticket is refused with its notice and any other goes ahead as after
+   * a failed ticket request. The ticket stays at hand for the next start when the server may have marked it (#2773); else it is
+   * given back.
    */
   function unseeded(req: LocalTicketRequest | null): void {
-    const s = spare;
-    if (!req || !s || s.seed !== null || !fits(s, req)) return;
-    spare = null;
-    giveBack(s.grant.id, s.account);
+    const s = req && atHand(req);
+    if (!req || !s || s.seed !== null) return;
+    if (s.marked && !wanted(req.mode)) return;   // no mark was sent for this start: the failure that stopped requests stands
+    if (!s.marked) { remove(s); giveBack(s.grant.id, s.account); }
     fail(s.markFailure ?? { why: 'start-mark-timeout', status: 0, offline: true }, 'start mark: ');
   }
   /** The wait of a start for the seed of the fitting spare it is about to play (#2706), or null when there is nothing to wait for. */
   function seedWait(snap: StartSnapshot): Promise<void> | null {
-    const req = snap.req, s = spare;
-    if (!client || !snap.ticketing || !req || !wanted(req.mode) || !s || s.seed !== null || !fits(s, req)) return null;
+    const req = snap.req, s = req && atHand(req);
+    if (!client || !snap.ticketing || !req || !wanted(req.mode) || !s || s.seed !== null) return null;
     return bounded(markSpare(s), MARK_WAIT_MS);
   }
   function prime(req: LocalTicketRequest): void {
-    if (fetching || (spare && fits(spare, req))) return;
+    if (fetching || atHand(req)) return;
     fetchNext(req);
   }
   function openBracket(format: TournamentFormat, players: number): Promise<string | null> {
@@ -367,7 +411,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const retryInMs = issuer?.retryInMs() ?? 0;
     const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}) };
     // Taking asks ahead. A refused start must not spend another request on a match that never opened.
-    if (needsTicket && (!spare || !snap.req || !fits(spare, snap.req))) return blocked;
+    if (needsTicket && (!snap.req || (atHand(snap.req)?.seed ?? null) === null)) return blocked;
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
     if (!ticket && needsTicket) return blocked;
     const unpaidBotOutage = ordinaryBot && serverOutage;
@@ -378,7 +422,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   async function ownTicket(req: LocalTicketRequest, idle: Promise<void>, generation: number): Promise<void> {
     await idle;
     if (generation !== ticketGeneration) return;
-    if (spare && fits(spare, req)) return;
+    if (atHand(req)) return;
     fetchNext(req);
     await pending();
   }
@@ -397,7 +441,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    */
   function ticketWait(snap: StartSnapshot): TicketWait | null {
     const req = snap.req;
-    if (!snap.ticketing || (!snap.live && !verifiedBot(snap)) || (req && spare && fits(spare, req))) return null;
+    if (!snap.ticketing || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
     // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
     const other = requests.size > 0;
     if (req && !other) fetchNext(req);
@@ -406,7 +450,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const generation = ticketGeneration;
     return { until: bounded(req && other ? ownTicket(req, idle, generation) : idle), cancel() {
       if (generation !== ticketGeneration) return;
-      ticketGeneration++; dropSpare();
+      ticketGeneration++;
+      if (!spare?.marked) dropSpare();   // a marked spare stays for the next start (#2773)
     } };
   }
   /**
@@ -437,6 +482,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   return {
     start(s, seat, live) {
+      drawKept(s, seat);
       const snap = startSnapshot(s, seat, live);
       const resume = (): StartNow => startNow(startSnapshot(s, seat, live));
       const session = sessionWait(snap);
@@ -453,7 +499,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
       }
       // The ticket first (when none fits), then its seed from the start mark (#2706); each wait has its own bound.
       const wait = ticketWait(snap);
-      if (wait) return { kind: 'wait', until: wait.until.then(() => seedWait(startSnapshot(s, seat, live)) ?? undefined), resume, cancel: wait.cancel };
+      if (wait) {
+        let stopped = false;   // a start cancelled before its ticket came marks nothing
+        return { kind: 'wait', until: wait.until.then(() => (stopped ? null : seedWait(startSnapshot(s, seat, live))) ?? undefined), resume, cancel() { stopped = true; wait.cancel(); } };
+      }
       const seeding = seedWait(snap);
       return seeding ? { kind: 'wait', until: seeding, resume } : startNow(snap);
     },
