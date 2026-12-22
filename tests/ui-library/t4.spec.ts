@@ -292,6 +292,15 @@ test('online end (#1661): a menu layer over the ended board (settings, the pause
   expect(await fixture.evaluate(() => !!document.activeElement?.closest('#online-end'))).toBe(false);
 });
 
+test('online end (#2783): Tab enters at Rematch and reaches Add friend last, though it comes first in the DOM', async ({ page }) => {
+  const frame = await openCase(page, 'online-end-friend', { query: pristine });
+  await expect(frame.locator('#oe-friend')).toBeEnabled();
+  // Enter from the page: a start on a button would give the same cycle for either order.
+  await frame.locator('#oe-rematch').focus();   // the keyboard goes to the frame
+  await page.frames().find(f => f.url().includes('frame.html'))!.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (const id of ['oe-rematch', 'oe-leave', 'oe-friend', 'oe-rematch']) { await page.keyboard.press('Tab'); await expect(frame.locator(`#${id}`)).toBeFocused(); }
+});
+
 test('online end (#1661): asking for a rematch disables the button and the focus moves on to Leave', async ({ page }) => {
   const frame = await openCase(page, 'online-end', { query: pristine });
   await frame.locator('#oe-rematch').focus();
