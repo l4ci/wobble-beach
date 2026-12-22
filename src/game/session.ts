@@ -441,9 +441,11 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
-  if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
+  const attract = endAttract(app.session);
+  if (!attract && app.session.mode === 'bots') deps.recordBotWatchTime?.();
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
-  if (app.session.mode === 'bot' && !app.session.attract) deps.openMatch?.clear();
+  // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
+  if (!attract && app.session.mode === 'bot' && app.session.localRng) deps.openMatch?.clear();
   app.session.resumedRules = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);
