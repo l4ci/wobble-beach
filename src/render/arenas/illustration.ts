@@ -1,4 +1,5 @@
 import type { Arena } from '../../config/arenas';
+import { LABEL_FONT } from '../../config/constants';
 import type { Daytime } from '../../config/sky';
 import type { FxFlags } from '../../config/types';
 import type { Gimmick, GimmickType } from '../../config/gimmick-state';
@@ -842,7 +843,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     for (let x = 0; x < 1100; x += 152) {
       rect(x, 442, 148, 19, x % 304 ? '#2976da' : '#ffc645', 2);
       ctx.fillStyle = x % 304 ? '#fff' : ink;
-      ctx.font = '13px Luck';
+      ctx.font = LABEL_FONT(13);
       ctx.textAlign = 'center';
       ctx.fillText('WOBBLE BEACH', x + 74, 458);
     }

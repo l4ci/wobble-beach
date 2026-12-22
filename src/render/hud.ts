@@ -1,6 +1,6 @@
 import { setHistory } from '../sim/set-history';
 import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
-import { GROUND, TICK_HZ, W } from '../config/constants';
+import { GROUND, TICK_HZ, W, LABEL_FONT } from '../config/constants';
 import { formatSeconds } from '../config/display-format';
 import { catchUpFactor, rallyFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
@@ -11,7 +11,7 @@ import { labelMark, markHeld } from './participant-marks';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
-import { drawFittedLabel, fittedLabelHeight, inkText, LABEL_FONT, uiK } from './text';
+import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
 import { playerTextColor } from '../data/colors';
 import { ballMarkerTop, hudMetrics, type CssBox, type HudMetrics, type HudSize } from './hud-layout';
 import { setViewTransform, type View } from './view';
