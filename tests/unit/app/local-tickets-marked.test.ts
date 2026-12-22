@@ -247,6 +247,31 @@ describe('a spare the server has marked (#2773)', () => {
     expect(calls(r.release)).not.toContain('t3');
   });
 
+  it('an online match on a newer ticket gives an older unmarked spare back: the streak goes on (#2794)', async () => {
+    const r = rig(); await r.twoWins();                         // t3 is the spare, no start took it
+    const online = r.issueOnline(); r.playOnline(online);
+    expect(r.win(online)).toBe(3);
+    const back = (await r.play()).ticket!.id;
+    expect(r.win(back), `played ${back}`).toBe(4);
+    expect(r.row('t3')).toMatchObject({ status: 'void', reason: 'released' });
+  });
+
+  it('a spare whose mark is in flight is dropped without a release (#2794)', async () => {
+    const r = rig(); await r.twoWins(); r.link('held');
+    const a = r.press(); await pump(); a.cancel?.();
+    r.playOnline(r.issueOnline());
+    await r.answer(); r.link('up');
+    expect((await r.play()).ticket?.id).not.toBe('t3');
+    expect(calls(r.release)).not.toContain('t3');
+  });
+
+  it('an online match on an older ticket leaves a newer spare (#2794)', async () => {
+    const r = rig(), online = r.issueOnline(); await r.twoWins();   // the spare is t4
+    r.playOnline(online);
+    expect((await r.play()).ticket?.id).toBe('t4');
+    expect(calls(r.release)).toEqual([]);
+  });
+
   it('an online match of another profile, or on an older ticket, leaves it (#2794)', async () => {
     const r = rig(); await r.twoWins();
     const older = r.issueOnline();

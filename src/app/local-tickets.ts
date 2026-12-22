@@ -260,12 +260,13 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /**
    * A match, local or online, is played on ticket `t`: the older marked tickets of its profiles are forgotten (#2794). The streak has
    * a gap at each already, and one played now, out of issue order, would break it again. The server counts per profile, so those of
-   * other profiles stay.
+   * other profiles stay. An older spare nobody marked is no gap yet, but would break the streak when played: it is given back.
    */
   function dropOlder(t: PlayedTicket): void {
     const stays = (k: Spare): boolean => k.account !== t.account || k.expiresAt >= t.expiresAt || !k.req.profiles.some(p => p !== null && t.profiles.includes(p));
     kept = kept.filter(stays);
-    if (spare?.marked && !stays(spare)) spare = null;
+    if (!spare || stays(spare)) return;
+    if (spare.marked) spare = null; else dropSpare();
   }
   /**
    * A kept ticket without a seed may not be marked at all (the mark never arrived). When this start and the next one do not fit
