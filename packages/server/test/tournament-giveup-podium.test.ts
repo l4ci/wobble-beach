@@ -17,7 +17,7 @@ function ticket(n: number, o: { giveUp?: boolean; lost?: boolean } = {}): Stored
   } as unknown as StoredTicket;
 }
 function decide(players: number, tickets: StoredTicket[]) {
-  const state: RegistrationState = { holdsProfile: true, bracket: bracketOf(players), tickets: new Map(tickets.map(t => [t.id, t])), bracketTickets: tickets };
+  const state: RegistrationState = { holdsProfile: true, bracket: bracketOf(players), tickets: new Map(tickets.map(t => [t.id, t])), bracketTickets: tickets, startMarkSince: 0 };
   return decideRegistration(ACCOUNT, { profileId: PROFILE, bracketId: 'br', matches: tickets.map(t => ({ ticketId: t.id, winnerSide: (t.result as { winner: 0 | 1 }).winner })) }, state).kind;
 }
 

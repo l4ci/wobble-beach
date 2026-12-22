@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { startMarkSince } from './db';
 import { issuedBeforeOpening } from './issued-before-opening';
 import { lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
 import { lockBracket } from './pg-locks';
@@ -43,6 +44,7 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
           bracket: found ? rowBracket(found) : null,
           tickets: new Map(tickets.filter(t => ids.includes(t.id)).map(t => [t.id, t])),
           bracketTickets: tickets.filter(t => t.bracketId === input.bracketId),
+          startMarkSince: await startMarkSince(client),
         });
         if (decision.kind !== 'book') return decision;
         await lockBalances(client, [[me, input.profileId]], input.at);

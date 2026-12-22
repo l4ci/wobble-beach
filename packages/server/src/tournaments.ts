@@ -6,7 +6,7 @@ import { ECONOMY_VERSION, PODIUM_MIN_WINS, podiumCounts, podiumWinsEnough, tourn
 import type { AccountProof } from './account-save-store';
 import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './account-save-view';
-import type { MatchStore, StoredTicket } from './match-store';
+import { neverPlayable, type MatchStore, type StoredTicket } from './match-store';
 
 /**
  * The tournament podium on the server (#1346 T6, AC-7; the bracket is #1497): a signed-in player opens a bracket (format and size)
@@ -53,6 +53,8 @@ export interface RegistrationState {
   tickets: ReadonlyMap<string, StoredTicket | null>;
   /** Every ticket issued for the bracket (the ticket issue records it): a path that leaves out one of the profile's is not complete. */
   bracketTickets: readonly StoredTicket[];
+  /** When the start mark came to this store (`neverPlayable`). */
+  startMarkSince: number;
 }
 
 /**
@@ -63,7 +65,7 @@ export interface RegistrationState {
  * rejected or void; an open one is `unsettled` unless another ticket is already refused (that answer is final), a settled one's
  * stored winner must be the claimed `winnerSide`. The tickets must come in the order they were issued, and the profile's path
  * (a loss where it was not the winner) must be a complete winner's path of the bracket's format and size (`winnerPathFits`),
- * the last match won, with at least `PODIUM_MIN_WINS` won matches (fewer is `refused`, nothing booked). The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses), except one released before its start (#2706).
+ * the last match won, with at least `PODIUM_MIN_WINS` won matches (fewer is `refused`, nothing booked). The path lists every ticket of the profile in the bracket (a loss left out, or a match never sent, refuses), except one released before its start (#2706) or open and never playable (`neverPlayable`, #2779).
  * Shared by both stores so they cannot disagree.
  */
 export function decideRegistration(accountId: string, input: Pick<RegisterInput, 'profileId' | 'bracketId' | 'matches'>, state: RegistrationState): RegisterResult | { kind: 'book' } {
@@ -88,9 +90,9 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
     if (claim.winnerSide === side && t.result.ending === 'giveup') givenUpWins++;
   }
   // A complete path lists every ticket of the profile in this bracket: a lost match taken out, or one never sent, is no gap to skip.
-  // A ticket released before its match started (#2706, `ticketReleaseStep`) was never a match of the path.
+  // A ticket released before its match started (#2706, `ticketReleaseStep`), or a spare lost with its page (#2779), was never a match of the path.
   const listed = new Set(matches.map(m => m.ticketId));
-  if (state.bracketTickets.some(t => !listed.has(t.id) && !(t.status === 'void' && t.reason === 'released') && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
+  if (state.bracketTickets.some(t => !listed.has(t.id) && !(t.status === 'void' && t.reason === 'released') && !neverPlayable(t, state.startMarkSince) && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
   if (open) return { kind: 'unsettled' };
   if (!winnerPathFits(bracket.format, bracket.players, lost)) return { kind: 'refused' };
   // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full (`podiumWinsEnough`, the device's rule too, #2655).
@@ -136,6 +138,7 @@ export function memoryTournamentStore(
   ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'epoch'> },
   economyVersion: number,
   brackets: BracketBook,
+  startMarkSince = -Infinity,
 ): TournamentStore {
   return {
     async openBracket(proof, device, input) {
@@ -152,7 +155,7 @@ export function memoryTournamentStore(
       return guard(proof, device, () => {
         return ledger.post(me, input.profileId, (entries, balance) => {
           const bracket = brackets.get(input.bracketId) ?? null;
-          const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket });
+          const decision = decideRegistration(me, input, { holdsProfile: holdsProfile(collectionOf(me), input.profileId), bracket, tickets: new Map(read), bracketTickets: inBracket, startMarkSince });
           if (decision.kind !== 'book') return { result: decision };
           const epoch = ledger.cutover.epoch(), final = read.find(([id]) => id === ids[ids.length - 1])![1]!;
           const entry = registrationEntry(me, input.profileId, input.bracketId, input.at, economyVersion, issuedBeforeOpening(final.issuedAt, epoch?.openedAt ?? null));

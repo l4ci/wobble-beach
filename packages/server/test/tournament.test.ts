@@ -6,7 +6,7 @@ import { limits, ticket } from './ledger-contract';
 import { withDocs } from './achievement-claims-contract';
 
 // Local tickets with a profile on side 1 and the tournament podium (#1346 slice 3) on the memory store.
-const make = () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); };
+const make = (startMarkSince?: number) => { const { store, auth } = memoryWorld(undefined, undefined, { startMarkSince }); return accountHarness(store, auth); };
 localSidesContract('memory', make);
 tournamentContract('memory', make);
 
