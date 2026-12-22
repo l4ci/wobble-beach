@@ -112,7 +112,7 @@ it.each([1, 2, 3].flatMap(dpr => [[320, 568, dpr], [844, 390, dpr], [1280, 800, 
     const { scene, ctx, containers, previews, heightFonts } = fixture();
     const scale = Math.min(width / 800, height / 600), ox = (width - 800 * scale) / 2, oy = (height - 600 * scale) / 2;
     scene.view = { s: scale, ox, oy, dpr, x0: -ox / scale, x1: (width - ox) / scale, y0: -oy / scale, y1: (height - oy) / scale };
-    scene.match.ball.x = 400; scene.match.ball.y = scene.view.y0 - 100;
+    scene.match.ball.x = scene.view.x0; scene.match.ball.y = scene.view.y0 - 100;   // beside the score; mid-court is in hud-marker-clearance.test.ts
     scene.rules.sets = 3; scene.hudObstruction = { x: 360 * scale + ox, y: 0, right: width, bottom: 120 };
     drawHUD(ctx, scene);
     const box = containers[0];

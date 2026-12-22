@@ -13,6 +13,8 @@ import { DEFAULT_BALL } from '../../src/data/balls';
 import { ownedCounts } from '../../src/data/achievements';
 import { achTiers, claimAchievement } from '../../src/profile/achievements';
 import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
+import { twoHumans } from '../../src/game/match-rules';
+import type { AppState } from '../../src/game/state';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { EconomyPorts } from '../../src/ui/contracts/economy';
 import type { WeeklyEventPorts } from '../../src/ui/contracts/weekly-event';
@@ -129,7 +131,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   if (options.custom) session.custom = { ...session.custom, on: true };
   const q = query as Mutable<typeof query>;
   q.phase = options.paused ? 'paused' : 'menu'; q.menuMode = options.paused ? 'pause' : 'start';
-  q.twoHumans = () => session.mode === '2p' || (session.mode === 'tournament' && !!session.tour.cur);
+  q.twoHumans = () => twoHumans({ session } as AppState);
   q.profileById = id => session.profiles.find(p => p.id === id) ?? null;
   q.profileAt = i => (i === 0 ? session.profile : null);
   const actions = ctx.actions as Mutable<typeof ctx.actions>;

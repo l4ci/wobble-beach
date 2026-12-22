@@ -33,6 +33,7 @@ export const caseDecls = [
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(colorTierState)),
   kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random', 'tile-focus', 'tile-worn-focus'),
+  kase('wardrobe-lock-states', 'lock-owned', 'lock-buyable', 'lock-short', 'lock-level', 'lock-season', 'lock-selected', 'lock-focus', 'lock-swatches'),
   kase('wardrobe-rarity-unlocked', 'all-unlocked'),
   kase('wardrobe-rarity-locked', 'panel-closed', 'owned-visible', 'some-locked', 'level-requirement'),
   kase('wardrobe-rarity-enabled', 'locked-enabled', 'locked-grid'),
@@ -75,9 +76,9 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.blocked', 'footer primary action', ['footer-too-expensive'], ['wardrobe-footer-states']),
   at('src/ui/components/help-tip.ts', 'control:create:button@mountFilterPanel', 'rarity filter trigger', ['panel-closed', 'some-locked'], ['wardrobe-rarity-locked']),
-  at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar)', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
+  at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar)', ['bar-worn', 'bar-owned', 'bar-locked', 'lock-swatches'], ['wardrobe-variant-bar', 'wardrobe-lock-states']),
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.
-  at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
+  at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random', 'lock-buyable', 'lock-short', 'lock-level', 'lock-season'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states', 'wardrobe-lock-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   // #2608: the five level-1 entries; Seasons shows only while a season runs, so its case is the one with two seasons.
   ...(['featured', 'seasons', 'sets', 'ball', 'wobble'] as const).flatMap(group => [`state:WardrobeGroup.${group}`, `registry:WARDROBE_GROUPS.${group}`].map(id =>

@@ -3,14 +3,14 @@ import { levelFor } from '../../profile/level';
 import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml, lockSpoken, tileLockHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
-import type { SkinRef } from '../../config/types';
+import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
@@ -110,6 +110,25 @@ export interface InventoryPorts {
   sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'> & Partial<Pick<CosmeticSetUi, 'buySet'>>;
 }
 
+/** One wardrobe tile. Pure markup from the tile and the saved profile, so the UI library shows every state with it (#2804). `blocked`: why Buy does not work now, see `ItemLock`. */
+export function itemTileHtml(tile: Tile, profile: Pick<Profile, 'ball' | 'color'> | null | undefined, picked = false, blocked?: string): string {
+  const barred = variantBarFor(tile) !== null;
+  const dots = tile.swatches.map(w => {
+    const { bg, edge } = swatchColors(tile.part, w.tint);
+    return `<span class="inv-dot${w.on ? ' on' : ''}" style="background:${bg};border-color:${edge}"></span>`;
+  }).join('');
+  const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
+  const isRandom = tile.part === RANDOM_PART;
+  const ball = isRandom && tile.slot === 'ball' ? ballById(profile?.ball ?? DEFAULT_BALL) : ballById(tile.id);
+  const color = isRandom && tile.slot === 'color' ? profile?.color : colorOfItem(tile.id);
+  const dice = isRandom ? `<span class="inv-dice" aria-hidden="true">${icon('mark:dice', marks)}</span>` : '';
+  const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
+  return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}"${isRandom ? '' : rarityAttributes(thumb)}>` +
+    `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
+    `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : tileLockHtml({ status: tile.status, price: tile.price, blocked })}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
+    (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
+}
+
 /** Wardrobe: categories and tile grid; equipping acts at once on the menu figure and is saved at once. */
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
@@ -134,32 +153,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
   function title(): void { if (!el.hidden) setCardTitle(t('screens.title.wardrobe')); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
-  const dotColors = (tile: Tile, w: Swatch) => swatchColors(tile.part, w.tint);
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
-  function variantBarHtml(tile: Tile, variants: Swatch[]): string {
+  function variantBarHtml(tile: Tile, variants: Swatch[], blocked?: string): string {
     return variants.map(w => {
-      const lock = w.level !== undefined ? t('screens.inv.levelLocked', { n: w.level }) : null;
-      return variantSwatchHtml({ part: tile.part, id: w.id, tint: w.tint, on: w.on, dim: !w.owned,
-        label: `${tile.name} ${variantLabel(w.id)}${rarityLabel(w.id) ? `, ${rarityLabel(w.id)}` : ''}${w.owned ? '' : `, ${t('screens.ach.markLocked')}, ${lock ?? t('screens.common.gold', { n: w.price })}`}`,
-        ...(w.owned ? {} : { note: `${lock ?? w.price}`, locked: true }) });
+      const lock = w.owned ? undefined : { status: w.status, price: w.price, blocked };
+      return variantSwatchHtml({ part: tile.part, id: w.id, tint: w.tint, on: w.on, lock,
+        label: [`${tile.name} ${variantLabel(w.id)}`, rarityLabel(w.id), lock && lockSpoken(lock)].filter(Boolean).join(', ') });
     }).join('');
-  }
-  function tileHtml(tile: Tile): string {
-    const barred = variantBarFor(tile) !== null;
-    const dots = tile.swatches.map(w => {
-      const { bg, edge } = dotColors(tile, w);
-      return `<span class="inv-dot${w.on ? ' on' : ''}" style="background:${bg};border-color:${edge}"></span>`;
-    }).join('');
-    const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
-    const isRandom = tile.part === RANDOM_PART;
-    const ball = isRandom && tile.slot === 'ball' ? ballById(s.profile?.ball ?? DEFAULT_BALL) : ballById(tile.id);
-    const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
-    const dice = isRandom ? `<span class="inv-dice" aria-hidden="true">${icon('mark:dice', marks)}</span>` : '';
-    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${colorBackground(color)}"></span>` : ball ? `<img width="64" height="64" alt="" data-ball-thumb="${ball.id}" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
-    return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}"${isRandom ? '' : rarityAttributes(thumb)}>` +
-      `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
-      `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
-      (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
   /** Complete and incomplete sets use one canonical card and the same category grouping. */
   const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? [], shown) : [];
@@ -237,6 +237,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
     button?.focus({ preventScroll: true });
   }
+  /** A Buy button as the server's economy allows it now: no connection or a purchase in flight turns it off (#1346 slice 4). */
+  const liveBuy = (profileId: string, button: { label: string; disabled: boolean }) =>
+    liveButton(button, ctx.cloud?.economy?.mode?.(profileId) ?? 'local', ctx.cloud?.economy?.busy?.(profileId) ?? false);
   function selectedSetBar(sets: readonly WardrobeSet[]): ItemBarView | null {
     const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
@@ -244,7 +247,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-    const button = liveButton(shopButton(status), ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false);
+    const button = liveBuy(p.id, shopButton(status));
     const money = (n: number) => t('screens.common.gold', { n });
     const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
@@ -308,6 +311,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-gold').textContent = String(gold);
     legend.render();
     const { barTile, variants } = view;
+    // The price tags follow the Buy button (#2804): none while the button is off for a reason other than gold, level or season.
+    const buyNow = liveBuy(p.id, { label: '', disabled: false }), blocked = buyNow.disabled ? buyNow.label : undefined;
     footAction = null;
     const season = shopTabSeason(cat), setsOfSeason = seasonSets(season);
     let barView: ItemBarView | null = selectedSet ? selectedSetBar(setsOfSeason) : null;
@@ -315,8 +320,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (!barView && !b.hidden && b.actionId && b.status) {
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
-      const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
-      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
+      const button = b.action === 'buy' ? liveBuy(p.id, { label: foot.label, disabled: b.disabled }) : { label: foot.label, disabled: b.disabled };
+      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
     renderItemBar($('inv-foot'), barView, BAR_IDS);
@@ -326,7 +331,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(setCardHtml).join('') + sectionHead('items', 'screens.inv.items') : '';
-    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + view.tiles.map(tileHtml).join('');
+    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked)).join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
@@ -480,8 +485,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       if (!p || !set || !ctx.sets?.buySet) return;
       const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
       if (!own || setBuyStatus(p, { ...own, gold, xp }, set, seasons).kind !== 'buyable') return;
-      const button = liveButton({ label: '', disabled: false }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false);
-      if (button.disabled) return;
+      if (liveBuy(p.id, { label: '', disabled: false }).disabled) return;
       const buySet = ctx.sets.buySet;
       purchase(() => buySet(set.id), () => { render(); focusTile({ part: `set:${set.id}` }); });
       return;

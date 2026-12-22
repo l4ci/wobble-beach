@@ -12,11 +12,11 @@ test.use({ locale: 'de-DE' });
 // Inventory, stats, replays and other late screens are fetched when first opened (#1878).
 const INVENTORY_SCREEN = '**/assets/inventory-*.js';
 
-async function boot(page: Page) {
+async function boot(page: Page, query = '') {
   await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Test builds mount the late screens before the menu; `wblazy` keeps them to their first open, as in production before idle.
-  await page.goto('/dist/index.html?wblazy=1');
+  await page.goto(`/dist/index.html?wblazy=1${query}`);
   await settleHome(page);
 }
 
@@ -57,9 +57,9 @@ test('a screen that fails to load says so, and the retry button of the notice tr
 // The game view (#2088): match-only code in its own chunk, fetched with the first match when the idle prefetch has not run.
 // `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;
-async function startBotMatch(page: Page, keyboard = false) {
+async function startBotMatch(page: Page, keyboard = false, mode: 'bot' | 'bots' = 'bot') {
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await page.click(`.modebtn[data-mode="${mode}"]`);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   if (keyboard) {
     await page.locator('#m-play').focus();
@@ -165,4 +165,60 @@ for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the mat
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+});
+
+/**
+ * Per side, whether the frame painted right now shows its outfit. A skin with a missing part paints as the default look, so the
+ * canvas then stays the same when that side is given the default look. All paints happen in one task, on one frozen frame.
+ */
+const paintedOutfits = (page: Page): Promise<{ steady: boolean; shown: boolean[] }> => page.evaluate(() => {
+  const debug = window.__wbDebug!, canvas = document.querySelector<HTMLCanvasElement>('canvas#c')!;
+  const worn = debug.botLooks().map(look => look.skin), fallback = { id: 'bumps', parts: [] as string[] };
+  const paint = (a: typeof fallback, b: typeof fallback): string => { debug.setSkins([a, b]); debug.paintScene(); return canvas.toDataURL(); };
+  const both = paint(worn[0], worn[1]), again = paint(worn[0], worn[1]);
+  const shown = [paint(fallback, worn[1]) !== both, paint(worn[0], fallback) !== both];
+  debug.setSkins([worn[0], worn[1]]);
+  return { steady: both === again, shown };
+});
+
+// #2648: a local match waits for the parts of its two outfits only. The debug bot draws from a fixed seed and never wears these.
+const UNUSED_PART = /\/assets\/sharkhood-[\w-]{8}\.js$/;
+test('a bot match starts in its full outfits while a part nobody wears cannot load @desktop', async ({ page }) => {
+  const failed: string[] = [];
+  await page.route(UNUSED_PART, route => { failed.push(route.request().url()); return route.abort('internetdisconnected'); });
+  await boot(page, '&wbdebug=1');
+  expect(failed.length).toBeGreaterThan(0);
+  await startBotMatch(page);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' })).toHaveCount(0);
+  expect(await paintedOutfits(page)).toEqual({ steady: true, shown: [true, true] });
+  const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+  expect(looks[1].skin.parts).not.toContain('sharkhood');
+});
+
+// Bot vs bot restarts itself with new random looks and has no wait there, so its first start needs every part.
+test('a bot against bot match does not start while any part cannot load @desktop', async ({ page }) => {
+  await page.route(UNUSED_PART, route => route.abort('internetdisconnected'));
+  await boot(page, '&wbdebug=1');
+  await startBotMatch(page, false, 'bots');
+  await expect(page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' })).toBeVisible();
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+});
+
+// The same bot wears a bandana: without its file nothing starts, and the notice's retry starts the match against the same bot.
+test('a worn part that cannot load stops the start with a notice, and its retry starts the match with that outfit @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  const worn = /\/assets\/bandana-[\w-]{8}\.js$/;
+  await page.route(worn, route => route.abort('internetdisconnected'));
+  await boot(page, '&wbdebug=1');
+  await startBotMatch(page);
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  await page.unroute(worn);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+  expect(looks[1].skin.parts.some(id => id.startsWith('bandana'))).toBe(true);
+  expect(await paintedOutfits(page)).toEqual({ steady: true, shown: [true, true] });
 });

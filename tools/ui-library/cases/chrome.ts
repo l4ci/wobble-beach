@@ -172,7 +172,8 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   for (let i = 0; i < spec.played; i++) {
     if (!nextMatch(tour)) break;
     const bo3 = i % 2 === 1;
-    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
+    // `points` counts all sets: a best-of-three also played 15:11 and 12:15 before the last set in `score`.
+    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: bo3 ? [15 + 12 + 15, 11 + 15 + 9 + i] : [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
   }
   tour.cur = null;
   hideMenu();

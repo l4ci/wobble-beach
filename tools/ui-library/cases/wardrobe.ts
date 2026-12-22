@@ -67,6 +67,39 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinPar
   screen.show({ tab: options.tab });
   if (options.select) click(`#inv-grid [data-part="${options.select}"]`);
 }
+/** The five states of an item, side by side, from the production tile and swatch markup and the real purchase rules. */
+async function mountLockStates(fixture: FixtureContext): Promise<void> {
+  const [{ itemTileHtml, tilesFor }, { variantSwatchHtml, paintItemThumbs }, { buyStatus }, { priceOf }, model] = await Promise.all([
+    import('../../../src/ui/screens/inventory'), import('../../../src/ui/cosmetic-tiles'), import('../../../src/profile/shop'), import('../../../src/data/rarity'),
+    screenModel(fixture, { profile: true, inventory: ['bumps'], skinParts: [], gold: 0 }),
+  ]);
+  const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
+  const rich = { ...stats, gold: 100_000, xp: thresholdFor(30) };
+  const states = ['owned', 'buyable', 'short', 'level', 'season'] as const;
+  // The same item in the first three columns; a rarer item for the level, a Christmas item for the season.
+  const ids = {
+    color: { sold: 'color:Pink', level: 'color:Lavendel', season: 'color:Schneemann' },
+    ball: { sold: 'ball:beach', level: 'ball:earth', season: 'ball:present' },
+    'head-top': { sold: 'tophat', level: 'crown', season: 'santahat' },
+  } as const;
+  const lockOf = (id: string, state: typeof states[number]) => state === 'owned' ? undefined
+    : buyStatus(p, state === 'short' ? { ...rich, gold: 0 } : state === 'level' ? { ...rich, xp: 0 } : rich, id);
+  const pick = (kind: keyof typeof ids, state: typeof states[number]) => ids[kind][state === 'level' || state === 'season' ? state : 'sold'];
+  const row = (kind: keyof typeof ids, worn = false) => states.map(state => {
+    const id = pick(kind, state);
+    const tile = tilesFor(kind, { ...p, inventory: [id] }).find(entry => entry.id === id)!;
+    return `<div data-lock-state="${state}">${itemTileHtml({ ...tile, swatches: [], owned: state === 'owned', worn, status: lockOf(id, state) }, p)}</div>`;
+  }).join('');
+  const swatches = states.map(state => {
+    const id = pick('head-top', state), status = lockOf(id, state);
+    return variantSwatchHtml({ part: 'cap', id: `cap:${state}`, tint: { fill: '#d23b3b', edge: '#7a1414' }, on: false, label: state, ...status ? { lock: { status, price: priceOf(id) } } : {} });
+  }).join('');
+  const root = cardRoot();
+  root.insertAdjacentHTML('beforeend', `<div class="cv"><div class="inv-grid" style="grid-template-columns:repeat(${states.length},minmax(0,1fr))">` +
+    `${row('color')}${row('ball')}${row('head-top')}${row('color', true)}${row('color')}</div><div class="item-bar"><div class="item-bar-strip">${swatches}</div></div></div>`);
+  for (const main of [...root.querySelectorAll('.inv-main')].slice(-states.length)) main.classList.add('focus');
+  paintItemThumbs(root, 'Orange', 64);
+}
 const wardrobeShowcases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Christmas · owned and unowned',
@@ -336,7 +369,7 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); pickTab('ball'); },
   },
   {
-    ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. Focus (#2321): the first owned tile and the worn tile carry the stylesheet's .focus helper, so their border takes the magenta focus colour; the worn tile keeps its blue halo and check. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, in full colour, with a lock and its price) and the leading Zufall tile with a dice. Focus (#2321): the first owned tile and the worn tile carry the stylesheet's .focus helper, so their border takes the magenta focus colour; the worn tile keeps its blue halo and check. ${NOTE}`,
      obligations: ['Level-locked parts are locked colours of a sold part, so they show in the variant bar (wardrobe-variant-bar), not as tiles.'],
     expectations: [
       { state: 'tile-worn', selector: '#inv-grid .inv-tile.on:not(.locked) .inv-main[data-part][aria-pressed="true"] + .inv-check, #inv-grid .inv-tile.on .inv-check' },
@@ -350,6 +383,19 @@ const wardrobe: LibraryCase[] = [
       await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); pickTab('color');
       for (const sel of ['#inv-grid .inv-tile:not(.on):not(.locked) > .inv-main[data-part]:not([data-part="random"])', '#inv-grid .inv-tile.on > .inv-main']) document.querySelector(sel)?.classList.add('focus');
     },
+  },
+  {
+    ...invMeta, ...decl('wardrobe-lock-states'), title: 'Wardrobe · owned, for sale, not for sale now', description: `One column per state (#2804): owned, can be bought (filled price tag), too expensive (plain lock and price), locked by level (lock and level) and out of season (clock and price). Every picture keeps its full colour. Rows: colour, ball and item tiles at rest, then selected, then focused, then the colour circles of the purchase bar. ${NOTE}`,
+    obligations: ['The wardrobe lists an unowned seasonal item only while its season runs, so the out-of-season column comes from the shared tile and swatch markup, not from the mounted screen.'],
+    expectations: [
+      { state: 'lock-owned', selector: '.inv-grid [data-lock-state="owned"] .inv-tile:not(.locked)', absent: '.inv-grid [data-lock-state="owned"] .inv-lock' },
+      { state: 'lock-buyable', selector: '.inv-grid [data-lock-state="buyable"] .inv-tile.locked .inv-lock.buyable' },
+      ...(['short', 'level', 'season'] as const).map(kind => ({ state: `lock-${kind}`, selector: `.inv-grid [data-lock-state="${kind}"] .inv-tile.locked .inv-lock`, absent: `.inv-grid [data-lock-state="${kind}"] .buyable` })),
+      { state: 'lock-selected', selector: '.inv-grid [data-lock-state="buyable"] .inv-tile.locked.on' },
+      { state: 'lock-focus', selector: '.inv-grid [data-lock-state="buyable"] .inv-tile.locked > .inv-main.focus' },
+      { state: 'lock-swatches', selector: '.item-bar-strip .vsw:has(.dim) small.buyable', also: '.item-bar-strip .vsw:has(.dim) small:not(.buyable)' },
+    ],
+    async mount(fixture) { await mountLockStates(fixture); },
   },
   {
     ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,

@@ -3,18 +3,20 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { withItem } from '../profile/inventory';
 import { visibleFeatures } from '../profile/features';
-import type { AppState } from './state';
+import type { AppState, Session } from './state';
 
 const copy = (s: SkinRef | undefined): SkinRef => s ? { id: s.id, parts: [...s.parts] } : defaultSkinRef();
 
 /** Skin per side from the profile playing there; without a profile the default skin. */
 export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | null): void {
   if (app.session.mode === 'online') { assignOnlineSkins(app); return; }
-  const skinsOn = visibleFeatures(app.session).skins;   // Purist mode: default skin for everyone
-  for (const i of [0, 1] as const) {
-    const bot = app.session.mode === 'bots' || (app.session.mode === 'bot' && i === 1);
-    app.session.skins[i] = skinsOn ? copy(bot ? app.session.botIdentities[i]?.skin : profileOf(i)?.skin) : defaultSkinRef();
-  }
+  for (const i of [0, 1] as const) app.session.skins[i] = localSkin(app, i, app.session.botIdentities, profileOf);
+}
+
+/** The skin a side wears in a local match between `bots` and the seated profiles; Purist mode: the default skin for everyone. */
+export function localSkin(app: AppState, side: Side, bots: Session['botIdentities'], profileOf: (side: Side) => Profile | null): SkinRef {
+  const s = app.session, bot = s.mode === 'bots' || (s.mode === 'bot' && side === 1);
+  return visibleFeatures(s).skins ? copy(bot ? bots[side]?.skin : profileOf(side)?.skin) : defaultSkinRef();
 }
 
 /** Online: skin per side from the handshake cosmetics (`[host, guest]`); Purist mode shows the default skin here too. */

@@ -30,7 +30,7 @@ import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
-import { createBotIdentity } from '../../profile/bot-identity';
+import { createBotStream, type BotStream } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
 import { equippedBall } from '../../data/balls';
 import { defaultSkinRef } from '../../config/skin';
@@ -39,7 +39,7 @@ import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '..
 import { burstConfetti as fxBurstConfetti } from '../../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../../fx/gimmicks';
 import { view } from '../../render/view';
-import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
+import { pendingAllSkinParts, pendingSkinParts } from '../skin-parts';
 import { isNight } from '../../data/daytime';
 import { gameSounds } from '../../audio/game-sounds';
 import { BUILD_ID } from '../../config/build';
@@ -77,6 +77,8 @@ export interface MatchGroup {
   session: ReturnType<typeof createSessionFacade>;
   /** The open bot match of the shown profile (#2407): its store, and what the notice and the start controls read. */
   openMatches: ReturnType<typeof createOpenMatches>;
+  /** The local matches' server tickets; an online match on a newer ticket makes them forget older ones (#2794). */
+  tickets: ReturnType<typeof createLocalTickets>;
   /** The one owner of match start and match end effects (#2095). */
   lifecycle: MatchLifecycle;
   debug: ReturnType<typeof createDebugSession>;
@@ -170,28 +172,29 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),
-    // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
-    skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
+    // #2648: only the two outfits of the first frame, so an unrelated part that is slow or gone holds no match up. Bot vs bot
+    // restarts itself with new random looks and nothing waits then: it needs every part before the first start.
+    skinParts: stored => (!stored && S.mode === 'bots' ? pendingAllSkinParts() : pendingSkinParts(stored ?? G.startSkins(app, deps, bots.ahead()))),
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
-  const deps = createDeps({ ...h, debug, fxRng, tickets, openMatches, unpaid: () => session.unpaid() });
+  const bots = createBotStream(createFxRng(debug.botSeed));
+  const deps = createDeps({ ...h, fxRng, bots, tickets, openMatches, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
   const { profileAt, tourRecord, recordProfileGame, recordGiveUp, recordBotWatchTime } = h.core.profiles;
-  const botRng = createFxRng(h.debug.botSeed);
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
-    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: () => createBotIdentity(botRng), pickPersonality,
+    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),

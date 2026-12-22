@@ -49,8 +49,8 @@ function rig(over: Partial<TicketClient> = {}) {
     status: vi.fn((): Promise<Reply<MatchTicketStatus>> => Promise.resolve(ok(OPEN))),
     ...over,
   } as unknown as TicketClient & Record<'checkpoint' | 'submit' | 'status', ReturnType<typeof vi.fn>>;
-  const t = timers(), log = { info: vi.fn(), warn: vi.fn() }, onRating = vi.fn(), onUnsent = vi.fn();
-  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log, onRating, onUnsent });
+  const t = timers(), log = { info: vi.fn(), warn: vi.fn() }, onRating = vi.fn(), onUnsent = vi.fn(), onPlayed = vi.fn();
+  const seat = createMatchSeat({ client, ticket: TICKET, timers: t, log, onRating, onUnsent, onPlayed });
   /** Lets the seat's queued requests answer (a retry may be waiting on a timer, so not `flush`). */
   const settle = () => new Promise<void>(resolve => { setTimeout(resolve, 0); });
   /** Runs every due timer and lets the seat's requests answer. */
@@ -60,8 +60,21 @@ function rig(over: Partial<TicketClient> = {}) {
    * the seat's queue, not on a timer turn: a link's digest can answer after any number of turns on a busy machine (#1638).
    */
   const play = async (n: number) => { for (let i = 0; i < n; i++) { seat.confirmed(i, frames(1)[0]!); if ((i + 1) % 30 === 0) await seat.flush(); } await seat.flush(); };
-  return { client, t, log, seat, step, play, onRating, onUnsent };
+  return { client, t, log, seat, step, play, onRating, onUnsent, onPlayed };
 }
+
+describe('the match counts as played (#2794)', () => {
+  it('from its first tick, once', async () => {
+    const r = rig();
+    await r.play(3);
+    expect(r.onPlayed).toHaveBeenCalledTimes(1);
+  });
+  it('never when it ends before a tick ran', async () => {
+    const r = rig();
+    r.seat.idle(true); r.seat.ended({ frames: [], checksum: 0, leaving: false }); await r.seat.flush();
+    expect(r.onPlayed).not.toHaveBeenCalled();
+  });
+});
 
 describe('presence while the match stands', () => {
   it('reads status every 15 s while the link is down or the match paused, and stops when play resumes', async () => {

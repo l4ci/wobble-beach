@@ -1,3 +1,4 @@
+import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import type { Device } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { countryName, flagCode } from '../../data/countries';
@@ -46,9 +47,10 @@ export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
     el.appendChild(acts);
   } else {
     const nr = document.createElement('div'); nr.className = 'prow';
-    const inp = document.createElement('input'); inp.value = o.name; inp.maxLength = 18; inp.placeholder = t('screens.common.name'); inp.spellcheck = false;
-    inp.addEventListener('input', () => o.onName(inp.value.trim()));
-    inp.addEventListener('blur', () => { if (!inp.value.trim()) inp.value = o.name; });
+    const inp = document.createElement('input'); inp.value = o.name; inp.maxLength = PLAYER_NAME_MAX; inp.placeholder = t('screens.common.name'); inp.spellcheck = false;
+    let kept = o.name;   // the last non-empty name, which the session keeps and the match uses
+    inp.addEventListener('input', () => { const v = inp.value.trim(); if (v) kept = v; o.onName(v); });
+    inp.addEventListener('blur', () => { if (!inp.value.trim()) inp.value = kept; });
     nr.append(inp, diceChip(o.onRnd));
     el.appendChild(nr);
     const sw = document.createElement('div'); sw.className = 'chips sw'; chips(sw, o.colors, o.color, o.onColor); el.appendChild(sw);
