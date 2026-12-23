@@ -1,6 +1,6 @@
   .credits{font-size:16px;line-height:1.55;color:var(--ink)}
   .credits h3{margin:12px 0 4px;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-hint)}
-  .credits .big{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .credits .big{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:34px;color:var(--ink)}
   .ptitle:has(> #m-title:empty){display:none}
   /* Profile tab (#1235): the label stays beside its fields, only the chips wrap in their own column; so all rows have the same spacing. */
   #pf-pane-settings > .row{flex-wrap:nowrap}

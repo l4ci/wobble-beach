@@ -1,5 +1,5 @@
   .slot{flex:1 1 250px;max-width:360px;background:rgba(255,255,255,.88);border:3px solid var(--ink);border-radius:22px;padding:12px 14px 14px;box-shadow:0 6px 0 var(--ink);display:flex;flex-direction:column;gap:9px;min-width:0}
-  .slot .sh{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:24px;letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);line-height:1}
+  .slot .sh{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:24px;letter-spacing:1px;color:var(--ink);line-height:1}
   .slot .sl{font-family:Fredoka,"Fredoka Fallback";font-weight:700;font-size:.6875rem;letter-spacing:.18em;text-transform:uppercase;color:#5a6280;margin-top:2px}
   .slot .pfchip{font-size:17px;padding:9px 14px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .slot .prow{margin:0}
