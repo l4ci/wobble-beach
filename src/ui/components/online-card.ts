@@ -3,7 +3,7 @@ import { t, type TextKey } from '../../i18n';
 import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { rankLabel } from '../screens/profile';
-import { modeIcon } from './mode-icons';
+import { modeScene } from './mode-icons';
 
 /** One card action: hidden actions are not rendered, disabled ones stay visible. */
 export interface OnlineCardAction { readonly shown: boolean; readonly disabled: boolean }
@@ -87,9 +87,9 @@ export interface OnlineCardPorts {
 
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
-const HTML = `<button type="button" class="modebtn" id="oc-quick"><span class="mode-art" aria-hidden="true">${modeIcon('online')}</span><span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
-  <button type="button" class="modebtn" id="oc-ranked"><span class="mode-art" aria-hidden="true">${modeIcon('ranked')}</span><span class="mode-name" id="oc-ranked-name" data-fit></span><span class="mode-sub" id="oc-ranked-place" hidden></span></button>
-  <button type="button" class="modebtn" id="oc-friend"><span class="mode-art" aria-hidden="true">${modeIcon('friend')}</span><span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
+const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('online')}<span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-name" id="oc-ranked-name" data-fit></span><span class="mode-sub" id="oc-ranked-place" hidden></span></button>
+  <button type="button" class="modebtn" id="oc-friend">${modeScene('friend')}<span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
   <div class="oc-acts">
     <p class="oc-status" id="oc-status" role="status" hidden></p>
     <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
