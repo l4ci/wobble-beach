@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { COMPLETE_LANGS } from '@wobble/shared/languages';
+import { COMPLETE_LANGS } from '../../src/i18n/registry';
 
 // Chromium only: layout facts.
 /** #2816: the lines of the tournament bracket and the title of the losers bracket, also while the bracket scrolls sideways. */
