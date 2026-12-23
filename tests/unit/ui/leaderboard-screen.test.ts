@@ -82,8 +82,8 @@ describe('leaderboard list (#1334 AC-1)', () => {
   });
   it('highlights the own row inside the top and adds no gap', () => {
     const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
-    expect(html).toMatch(/<li class="lb-row you"[^>]*>(?:(?!<\/li>).)*Bo/s);
-    expect(html.match(/class="lb-row you"/g)).toHaveLength(1);
+    expect(html).toMatch(/<li class="lb-row you place-2"[^>]*>(?:(?!<\/li>).)*Bo/s);
+    expect(html.match(/class="lb-row you[ "]/g)).toHaveLength(1);
     expect(html).not.toContain('lb-gap');
   });
   it('marks provisional ratings', () => {
