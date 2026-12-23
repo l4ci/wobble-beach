@@ -3,6 +3,7 @@ import { careerHtml, mountCareer, type CareerScreenPorts } from '../../../src/ui
 import { stubDom } from '../../support/dom-stub';
 import { drawResultWobble } from '../../../src/render/skins/item-image';
 import { loadSkinParts } from '../../../src/render/skins/registry';
+import { enterScreen } from '../../../src/ui/screens/types';
 import { CAREER_LOOK_COLOR, careerEntry } from '../../../src/ui/screens/career-model';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
 import { setLang } from '../../../src/i18n';
@@ -129,8 +130,12 @@ describe('career figures (#2821)', () => {
     const entry = open();
     entry.handle.open(); entry.handle.render();
     expect(entry.scrolled).toHaveBeenCalledTimes(1);
-    const address = open();
-    address.d.get('m-career').hidden = false; address.handle.render(); address.handle.render();
-    expect(address.scrolled).toHaveBeenCalledTimes(1);
+    // The address and the browser's Back and Forward show the screen and enter it; nothing renders it while it is hidden.
+    const address = open(), screen = address.d.get('m-career');
+    for (const showing of [1, 2]) {
+      screen.hidden = false; enterScreen(address.handle); address.handle.render();
+      expect(address.scrolled).toHaveBeenCalledTimes(showing);
+      screen.hidden = true;
+    }
   });
 });

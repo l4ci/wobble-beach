@@ -3,7 +3,7 @@ import { ORIGIN_HOME, type HomeReturn, type ScreenRouter } from '../router';
 import { $, esc } from '../dom';
 import { closeButton } from '../components/close-button';
 import { drawFigures } from '../components/figure-canvases';
-import { insertCard, setCardTitle, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type PreparedScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
@@ -66,7 +66,7 @@ export function careerHtml(step: number, playable: boolean): string {
   return `${note}${done}${leagues}`;
 }
 
-export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHandle & Pick<CareerPorts, 'open'> {
+export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): PreparedScreenHandle & Pick<CareerPorts, 'open'> {
   const el = insertCard(root, CAREER_DEF.id, HTML), list = $('career-list'), s = ctx.session;
   let shown = '', figures: ResizeObserver | null = null, visible = false;
   // The home quick play row opens the screen too (#2408); a direct address keeps the play screen, where its entry sits.
@@ -95,6 +95,8 @@ export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHa
   applyI18n(el); render();
   return {
     el, def: CAREER_DEF, render,
+    // Nothing renders the screen while it is hidden: each entry (address, Back, Forward) starts a new showing.
+    prepare() { visible = false; },
     open: (origin = 'play') => {
       if (!ctx.query.features.career) return;
       from = origin;

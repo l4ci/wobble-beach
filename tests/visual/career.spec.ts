@@ -204,6 +204,22 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
 }
 
 // #1818 AC-4: the keyboard reaches the card, opens the career with Enter, and Back returns the focus to it.
+test('browser Back and Forward to the career show the next opponent again (#2821) @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await boot(page);
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug!.session().profile)).toBe(true);
+  await page.evaluate(() => { const S = window.__wbDebug!.session(); S.stats[S.profile!.id]!.careerStep = 7; });
+  await entry(page).click();
+  const next = page.locator('#m-career .career-opp[data-state="next"]'), list = page.locator('#m-career');
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await list.evaluate(e => { e.scrollTop = 0; });
+  await expect(next).not.toBeInViewport();
+  await page.goBack();
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await page.goForward();
+  await expect(next).toBeInViewport({ ratio: 1 });
+});
+
 test('the career card takes the focus back after the career @desktop', async ({ page }) => {
   await boot(page);
   await expect(entry(page)).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
