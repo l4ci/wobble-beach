@@ -7,15 +7,15 @@ import { t } from '../../../src/i18n';
 
 const ID = 'AbCdEfGhIjKlMnOpQrSt-_';
 const row = (extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
-  ({ rank: 3, name: 'Ada', country: 'DE', rating: 1688, games: 30, provisional: false, you: false, ...extra });
+  ({ rank: 4, name: 'Ada', country: 'DE', rating: 1688, games: 30, provisional: false, you: false, ...extra });
 const prov = `<abbr class="lb-prov" title="${t('screens.leaderboard.provisional')}">?</abbr>`;
 
 describe('2326 leaderboardRow keeps its markup on playerRow', () => {
   it('a plain row, an own provisional row with a profile link: byte for byte as before', () => {
     expect(leaderboardRow(row())).toBe(
-      `<li class="lb-row"><span class="lb-rank">3</span><span class="lb-flag">${flagOf('DE')}</span><span class="lb-name">Ada</span><span class="lb-rating">1688</span></li>`);
+      `<li class="lb-row"><span class="lb-rank">4</span><span class="lb-flag">${flagOf('DE')}</span><span class="lb-name">Ada</span><span class="lb-rating">1688</span></li>`);
     expect(leaderboardRow(row({ you: true, provisional: true, publicId: ID }))).toBe(
-      `<li class="lb-row you" aria-current="true"><span class="lb-rank">3</span><span class="lb-flag">${flagOf('DE')}</span><a class="lb-name" href="#/p/${ID}">Ada</a><span class="lb-rating">1688${prov}</span></li>`);
+      `<li class="lb-row you" aria-current="true"><span class="lb-rank">4</span><span class="lb-flag">${flagOf('DE')}</span><a class="lb-name" href="#/p/${ID}">Ada</a><span class="lb-rating">1688${prov}</span></li>`);
   });
 });
 
