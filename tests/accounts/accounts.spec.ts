@@ -35,6 +35,14 @@ const requests: { method: string; path: string }[] = [];
 const sessionRequests: { method: string; route: string; status: number }[] = [];
 type Harness = import('./match-harness').AccountMatchTest;
 const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
+/**
+ * A polled read that the app's own reload may cut off. `expect.poll` stops at a read that throws, so a cut-off read answers with
+ * a text no poll waits for: "not yet". Every other error still ends the poll.
+ */
+const acrossReload = <T>(read: Promise<T>): Promise<T | string> => read.catch((error: unknown) => {
+  if (String(error).includes('Execution context was destroyed')) return 'read cut off by a reload';
+  throw error;
+});
 
 test.beforeEach(async () => {
   mail.length = 0;
@@ -135,7 +143,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await expect(second.locator('#account-identity')).toContainText('Signed in as delete@example.test');
     await second.locator('[data-action="reactivate"]').click();
     // The fresh account is empty, so the sync takes the retained local save without asking.
-    await expect.poll(() => second.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.scope !== null && !r.disabled && r.accounts[r.scope]?.dirty === false; }), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => acrossReload(second.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.scope !== null && !r.disabled && r.accounts[r.scope]?.dirty === false; })), { timeout: 30_000 }).toBe(true);
     await accountAfterReload(second);
     await expect(second.locator('#account-status')).toContainText('Save synced');
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations + 1);
@@ -346,7 +354,7 @@ async function confirmLink(page: Page, link: string, synced = true): Promise<voi
   if (!synced) return;
   await expect(page.locator('#account-status')).toContainText('Save synced');
   // The line reads "Save synced" while an upload is still pending: wait for the upload itself.
-  await expect.poll(() => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope]?.dirty; })).toBe(false);
+  await expect.poll(() => acrossReload(dirtyOf(page))).toBe(false);
 }
 /** Signs in where both sides hold progress: the sync does not pick one, the popup opens in the menu. */
 async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
@@ -791,7 +799,7 @@ for (const reason of ['expiry', 'logout'] as const) {
         authOffset += loadAuthPolicy({}).absoluteMs + 1;
         await reopen();
       } else await page.locator('#account-logout').click();
-      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope)).toBeNull();
+      await expect.poll(() => acrossReload(scopeOf(page)), { message: 'the account scope is cleared' }).toBeNull();
       // The scope transition reloads the app; re-open the card if navigation returned to the menu.
       await expect(page.locator('#m-profile1')).toContainText('Original guest');
       if (await page.locator('#pf-account').isHidden()) await account(page);
@@ -1104,6 +1112,8 @@ test('936 a conflict that arises during a match waits for the menu', async ({ br
     await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'match@example.test'));
     await resolveConflict(second, 'other');
+    // The choice reloads the app: the account name shows only after it, so the read below cannot be cut off.
+    await expect(second.locator('#m-profile1')).toContainText('Account A');
     const accountRevision = (page: Page) => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].revision as number; });
     await expect.poll(() => accountRevision(first), { timeout: 30_000 }).toBe(await accountRevision(second));
 
@@ -1193,7 +1203,8 @@ async function keptGuestCareer(browser: import('@playwright/test').Browser, emai
   // The popup shows the career step of both saves.
   await expect(popup.locator('[data-save="local"]')).toContainText(`${steps}/20`);
   await expect(popup.locator('[data-save="other"]')).toContainText('0/20');
-  await resolveConflict(page, 'local');
+  // The kept name is the same before and after the reload, so wait for the load itself: the callers read the page next.
+  await Promise.all([page.waitForEvent('load', { timeout: 20_000 }), resolveConflict(page, 'local')]);
   await expect(page.locator('#m-profile1')).toContainText('Guest Career', { timeout: 20_000 });
   return { b, page, guest: guest! };
 }
