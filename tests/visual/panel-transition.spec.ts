@@ -149,6 +149,8 @@ for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', '#/cr
       else {
         location.hash = how;
         await new Promise<void>(resolve => { const check = (): void => { if (!document.getElementById('m-career')!.hidden) resolve(); else requestAnimationFrame(check); }; check(); });
+        // The first frames read the home layout for the camera, which starts the dim afresh (#2800): pause the one that stays.
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
       }
       for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
     }, open);

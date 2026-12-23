@@ -5,6 +5,7 @@ import { expectBooted, waitForRealFrames } from './wait-for-state';
 import { finishAnimations } from './scenarios';
 
 const MENUS = [
+  { name: 'Play', button: '#m-playbig', id: 'm-sub', path: '/play', back: '#m-sub-back' },
   { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
   { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
   { name: 'Profile', button: '#m-profile1', id: 'm-me', path: '/me', back: '#me-back' },   // the pill opens the own card (#2325 T4)
@@ -67,8 +68,8 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   expect((await camera(page)).cur, 'address after reload').toEqual(home);
   // Start at a court screen, then enter by address: there is no home zoom to inherit.
-  await page.evaluate(() => { location.hash = '/play'; });
-  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => { location.hash = '/play/online'; });
+  await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
   await page.evaluate(path => { location.hash = path; }, path);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   await settle(page);
@@ -90,8 +91,8 @@ test('Credits inherits home or court; pause Settings keeps the match background 
   await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
   await settle(page);
   expect((await camera(page)).cur).toEqual(home);
-  await page.evaluate(() => { location.hash = '/play'; });
-  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => { location.hash = '/play/online'; });
+  await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
   const court = (await camera(page)).cur;
   await page.evaluate(() => { location.hash = '/credits'; });
   await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);

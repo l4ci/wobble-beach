@@ -17,10 +17,10 @@ export async function arenaArtWithin(ms: number, load: () => Promise<void> = loa
 }
 
 /**
- * The home screen paints the beach arena from the first frame, or not until the player leaves it: a chunk that comes in late must
- * not swap the background under their eyes. The next natural scene change (another screen's scene, a match) lifts the hold.
+ * A menu scene paints the beach arena from its first frame or not at all: a chunk that comes in late must not swap the background
+ * under the player's eyes. Each scene decides once, when it opens; the first one decides when the boot cover goes.
  */
-let homeHeld = false;
-export const holdHomeArena = (): void => { homeHeld = true; };
-export const releaseHomeArena = (): void => { homeHeld = false; };
+let booted = false, homeHeld = false;
+export const settleHomeArena = (inTime: boolean): void => { booted = true; homeHeld = !inTime; };
+export const menuSceneChanged = (): void => { if (booted) homeHeld = !current; };
 export const homeArenaHeld = (): boolean => homeHeld;

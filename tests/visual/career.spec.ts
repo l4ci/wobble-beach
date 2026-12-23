@@ -142,13 +142,14 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
 });
 
 for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots'], [true, 'bot']] as const) {
-  test(`home ${history ? 'last/most played' : 'default'} ${mode} quick play keeps the normal camera (#1887) @desktop @mobile`, async ({ page }) => {
+  test(`home ${history ? 'last/most played' : 'default'} ${mode} quick play ${mode === 'online' ? 'keeps the home camera' : 'starts with the normal camera'} (#1887) @desktop @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player }, ({ preset, history }) => {
       if (history) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: 'bots', playCounts: { bots: 1, bot: 3 } }));
       sessionStorage.setItem('career-seeded', '1');
     }, { preset: PRESETS.player, history });
     await boot(page, false, '');
     await settleHome(page);
+    const home = await page.evaluate(() => structuredClone(window.__wbDebug!.session().camera.to));   // the boot tween may still run
     await page.locator(`#m-step1 [data-quick="${mode}"]`).click();
     if (mode === 'online') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
     else {
@@ -156,8 +157,9 @@ for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots']
       await page.locator('#m-play').click();
       await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
     }
-    await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur))
-      .toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
+    // Online opens Play, which keeps the home beach behind its tiles (#2800); a started match has the normal camera.
+    const expected = mode === 'online' ? home : { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
+    await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur)).toEqual(expected);
   });
 }
 

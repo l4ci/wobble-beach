@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARENA_BOOT_WAIT_MS, arenaArtWithin, holdHomeArena, homeArenaHeld, releaseHomeArena } from '../../../src/app/arena-load';
+import { ARENA_BOOT_WAIT_MS, arenaArtWithin, homeArenaHeld, loadArenaArt, menuSceneChanged, settleHomeArena } from '../../../src/app/arena-load';
 
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); releaseHomeArena(); });
+afterEach(() => { vi.useRealTimers(); settleHomeArena(true); });
 
 describe('waiting for the arena art at boot', () => {
   it('is true when the art arrives before the timer', async () => {
@@ -27,11 +27,14 @@ describe('waiting for the arena art at boot', () => {
     expect(await result).toBe(false);
   });
   it('keeps the wait short', () => { expect(ARENA_BOOT_WAIT_MS).toBeLessThanOrEqual(1500); });
-  it('holds the home arena until the hold is released', () => {
-    expect(homeArenaHeld()).toBe(false);
-    holdHomeArena();
+  it('decides once per menu scene: art that came late waits for the next scene, and a scene opened without it stays plain', async () => {
+    settleHomeArena(false);
     expect(homeArenaHeld()).toBe(true);
-    releaseHomeArena();
+    menuSceneChanged();
+    expect(homeArenaHeld()).toBe(true);   // still no art: this screen keeps the old scenery too
+    await loadArenaArt();
+    expect(homeArenaHeld()).toBe(true);   // the art lands while the player looks at the screen
+    menuSceneChanged();
     expect(homeArenaHeld()).toBe(false);
   });
 });

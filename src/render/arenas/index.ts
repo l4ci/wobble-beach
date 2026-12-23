@@ -99,7 +99,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
         drawShells(ctx, shells);
       }
       const shadow = fx.shadows ? art.shadow : null;
-      drawCourtBounds(ctx, view, shadow, frame, flagFlapT);
+      if (!env.noBounds) drawCourtBounds(ctx, view, shadow, frame, flagFlapT);
       return shadow;
     },
   };
