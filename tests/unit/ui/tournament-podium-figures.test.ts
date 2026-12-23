@@ -36,7 +36,11 @@ function finished(count: number, skins = true) {
   const resized: (() => void)[] = [];
   vi.stubGlobal('window', { devicePixelRatio: 1 });
   vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized.push(cb); } observe() {} disconnect() {} });
+  let html = '', built = 0;
   const dom = fakeDom({ extend: id => id !== 't-podium' ? {} : {
+    get innerHTML() { return html; },
+    /** A new podium starts the winner's hops again. */
+    set innerHTML(value: string) { html = value; if (value) built++; },
     querySelectorAll(this: { innerHTML: string }) {
       const wanted = this.innerHTML.split('<canvas').length - 1;
       while (canvases.length < wanted) canvases.push({ dataset: {}, offsetHeight: 100 - 10 * canvases.length });
@@ -46,17 +50,20 @@ function finished(count: number, skins = true) {
   dom.get('t-abort-box').hidden = true;
   const tour = newTournament('single');
   tour.players = NAMES.slice(0, count).map((name, i) => ({ name, color: (['Orange', 'Blau', 'Rot', 'Pink'] as const)[i], device: i % 2 ? 'arrows' : 'wasd', profileId: name === 'Dan' ? null : `p-${name}`, stats: newPlayerStats() }));
-  startRun(tour, seededRng(1));
-  while (nextMatch(tour)) recordResult(tour, { winIdx: 0, score: [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 1, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] } } as unknown as Parameters<typeof recordResult>[1]);
+  const play = () => { while (nextMatch(tour)) recordResult(tour, { winIdx: 0, score: [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 1, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] } } as unknown as Parameters<typeof recordResult>[1]); };
+  startRun(tour, seededRng(1)); play();
   const ctx = {
-    padClaim: { fallback: () => null }, router: { show: vi.fn(), hide: vi.fn() }, actions: {},
+    hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
+    router: { show: vi.fn(), hide: vi.fn() }, actions: {},
     query: { profileById: (id: string | null) => id ? { skin: WEAR[id] } : null, tiltDenied: false, features: { skins } }, session: { tour },
   } as unknown as TournamentOverlayPorts;
-  mountTournamentOverlay(ctx).show();
+  const screen = mountTournamentOverlay(ctx);
+  screen.show();
   const layout = () => resized.at(-1)?.();
   layout();
   const { first, second, third } = podium(tour);
-  return { html: dom.get('t-podium').innerHTML, canvases, layout, placed: [first, second, third].filter(p => p !== null).map(p => tour.players[p]) };
+  const rematch = () => { startRun(tour, seededRng(1)); screen.render(); play(); screen.render(); };
+  return { html, canvases, layout, rematch, repaint: () => screen.render(), built: () => built, placed: [first, second, third].filter(p => p !== null).map(p => tour.players[p]) };
 }
 
 beforeEach(() => { draw.mockClear(); parts.missing.clear(); parts.arrives = false; });
@@ -79,6 +86,13 @@ describe('tournament podium figures', () => {
   it('shows the default look in Purist mode, as the court does', () => {
     finished(4, false);
     expect(draw.mock.calls.map(c => [c[1].skin, c[1].colorEffects])).toEqual(Array(3).fill([{ id: 'bumps', parts: [] }, false]));
+  });
+  it('keeps the podium on a repaint, so the winner hops once per finished run', () => {
+    const run = finished(4);
+    run.repaint(); run.repaint();
+    expect(run.built()).toBe(1);
+    run.rematch();
+    expect(run.built()).toBe(2);
   });
   it('draws again at the new size when the layout changes', () => {
     const run = finished(2);

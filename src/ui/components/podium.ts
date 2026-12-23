@@ -16,8 +16,12 @@ const pod = (player: PodiumPlayer, i: number): string => `<div class="pod p${i +
  * An outfit whose parts are missing shows as the default look until they are there. An empty list clears the podium.
  */
 export function createPodium(root: HTMLElement): (players: readonly PodiumPlayer[], colorEffects: boolean) => void {
-  let sizes: ResizeObserver | null = null;
+  let sizes: ResizeObserver | null = null, shown = '';
   return (players, colorEffects) => {
+    // A repaint with the same players (a gamepad connects, the language changes) keeps the figures and does not repeat the hops.
+    const key = JSON.stringify([players, colorEffects]);
+    if (key === shown) return;
+    shown = key;
     sizes?.disconnect(); sizes = null;
     root.innerHTML = players.length ? `<div class="podium">${players.map(pod).join('')}</div>` : '';
     if (!players.length) return;
