@@ -129,3 +129,35 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
   console.log(result);
   assert.equal(result.matrix, result.forms * 5 * 5 * 2);
 });
+
+test('shaped eyes show white, iris and pupil; gold eyes have a dark outline on every body colour (#2805)', async () => {
+  const result = await page.evaluate(async () => {
+    const { drawFace } = await import('/src/render/skins/face.ts');
+    const { resolveSkin } = await import('/src/render/skins/registry.ts');
+    const { PALETTES } = await import('/src/data/colors.ts');
+    const { ITEMS } = await import('/src/data/items.ts');
+    const count = (data, rgb) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255 && rgb.every((v, k) => data[i + k] === v)) n++; return n; };
+    const hex = (c) => c.match(/\w\w/g).map(v => parseInt(v, 16));
+    const eyes = (id, color) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+      drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES[color], gaze: 0, facing: 1 }, 'neutral', resolveSkin({ id: 'bumps', parts: [id] }).eyes);
+      return cv.getContext('2d').getImageData(0, 0, 96, 54).data;
+    };
+    const areas = {}, outline = {};
+    for (const part of ['hearteyes', 'stareyes', 'pixeleyes']) for (const item of ITEMS.filter(i => i.part === part)) {
+      const data = eyes(item.id, 'Orange');
+      areas[item.id] = { white: count(data, hex('#fff8ee')), iris: count(data, hex(item.tint?.fill ?? '#d9a400')), pupil: count(data, hex('#241a14')) };
+    }
+    // The gold rim (#735700) blends into orange and yellow; the ink outline must replace it.
+    for (const id of ['hearteyes', 'stareyes', 'pixeleyes', 'cateyes', 'sleepyeyes']) for (const color of ['Orange', 'Gelb']) {
+      outline[`${id}/${color}`] = count(eyes(id, color), hex(PALETTES.Gold.line));
+    }
+    return { areas, outline };
+  });
+  for (const [id, a] of Object.entries(result.areas)) {
+    assert.ok(a.white >= 40, `${id}: white area ${a.white} px`);
+    assert.ok(a.iris >= 40, `${id}: iris area ${a.iris} px`);
+    assert.ok(a.pupil >= 16, `${id}: pupil area ${a.pupil} px`);
+  }
+  for (const [id, px] of Object.entries(result.outline)) assert.equal(px, 0, `${id}: ${px} px of gold outline`);
+});
