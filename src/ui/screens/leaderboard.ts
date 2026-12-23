@@ -33,12 +33,13 @@ const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.le
 
 /**
  * One list row on the shared player row (#2326): rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted.
- * A row with a valid public id links its name to the public profile (#2325).
+ * A row with a valid public id links its name to the public profile (#2325). Ranks 1 to 3 carry `place-<rank>` for the medal
+ * (#2818); tied players share the rank and so the medal.
  */
 export function leaderboardRow(row: LeaderboardRow): string {
   const prov = row.provisional ? provMark() : '';
   return playerRow({
-    name: row.name, country: row.country, publicId: row.publicId, you: row.you,
+    name: row.name, country: row.country, publicId: row.publicId, you: row.you, cls: row.rank <= 3 ? `place-${row.rank}` : undefined,
     lead: `<span class="lb-rank">${row.rank}</span>`, tail: `<span class="lb-rating">${formatRating(row.rating)}${prov}</span>`,
   });
 }
@@ -76,14 +77,15 @@ export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] 
 
 /**
  * The per-state body of the leaderboard screen: status line (no account server, loading, error with Retry, empty), list and own
- * line. Every state draws into the same list area, which keeps its size (#2313).
+ * line. Every state draws into the same list area, which keeps its size (#2313). A board that is already on screen stays as it is
+ * while it reloads: a loading line above it would move every row (#2818); `aria-busy` on the area tells the state.
  */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const status = (text: string) => `<p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>`;
   const empty = (key: TextKey) => emptyState({ icon: 'achievement:trophy', text: t(key), textClass: 'lb-status', live: true });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
   if (view.status === 'off') return empty('screens.leaderboard.signin');
-  const head = view.status === 'loading' ? status(t('screens.leaderboard.loading'))
+  const head = view.status === 'loading' && !view.reply ? status(t('screens.leaderboard.loading'))
     : view.status === 'error' ? status(t('screens.leaderboard.error')) + `<button class="btn" id="lb-retry" type="button">${esc(t('screens.leaderboard.retry'))}</button>`
     : '';
   if (!view.reply) return head;

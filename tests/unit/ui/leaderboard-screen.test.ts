@@ -119,6 +119,18 @@ describe('leaderboard list (#1334 AC-1)', () => {
     const html = leaderboardBody(ready({ state: 'unrated' }, tied));
     expect([...html.matchAll(/<span class="lb-rank">(\d+)<\/span>/g)].map(m => m[1])).toEqual(['1', '2', '2', '4']);
   });
+  // Medals (#2818) follow the rank, not the position: two players on rank 2 both get silver and rank 4 gets none.
+  it('marks the places 1 to 3 for a medal, also with ties and on the own row', () => {
+    const classes = (rows: LeaderboardRow[]): string[] => [...leaderboardBody(ready({ state: 'unrated' }, rows)).matchAll(/<li class="([^"]*)"/g)].map(m => m[1]!);
+    expect(classes([row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy'), row(4, 'Di'), row(12, 'Ed')]))
+      .toEqual(['lb-row place-1', 'lb-row you place-2', 'lb-row place-3', 'lb-row', 'lb-row']);
+    expect(classes([row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')])).toEqual(['lb-row place-1', 'lb-row place-2', 'lb-row place-2', 'lb-row']);
+  });
+  // A second opening keeps the last board while it reads (#1414); a line above it would push the rows down and up again (#2818 AC-4).
+  it('draws a kept board the same while it reloads', () => {
+    const board = ready({ state: 'unrated' }, others);
+    expect(leaderboardBody({ ...board, status: 'loading' })).toBe(leaderboardBody(board));
+  });
   // The server decides (#1438): the mark follows `provisional`, whatever the game count says.
   it.each([['hidden', 'meHidden'], ['no-entry', 'meNoEntry']] as const)('%s marks the rating the server calls provisional', (state, text) => {
     const line = (games: number, provisional: boolean) =>

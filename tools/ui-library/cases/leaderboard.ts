@@ -27,6 +27,13 @@ const TOP: LeaderboardRow[] = [
   row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4, publicId: PID.Bo }), row(5, 'Kenji', 'JP', 1590, { publicId: PID.Kenji }),
 ];
 const LONG = 'Wolfgang Amadeus W';
+/** A longer board (#2818): 45 places with long names on and below the medals; the own row sits at `own`. */
+const FULL_NAMES = ['Maximiliane Sonnen', LONG, 'Bartholomew Sandy', 'Ada', 'WWWWWWWWWWWWWWWWWW', 'Kenji', 'Juno', 'Anna-Lena Sandburg', 'Bo'];
+const FULL_LANDS = ['DE', 'AT', 'GB', 'FR', 'TR', 'JP', 'XX', 'DK', 'PL'];
+const full = (own: number): LeaderboardReply => {
+  const top = Array.from({ length: 45 }, (_, i) => row(i + 1, FULL_NAMES[i % 9]!, FULL_LANDS[i % 9]!, 1712 - i * 13, { you: i + 1 === own, provisional: i % 9 === 3 }));
+  return reply({ state: 'listed', row: top[own - 1]! }, top);
+};
 const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z'), activeDays: 30, regional: [] });
 const mine = (rank: number): LeaderboardMe => ({ state: 'listed', row: row(rank, 'Ada', 'DE', rank === 2 ? 1688 : 1180, { you: true }) });
 const withMe = (me: LeaderboardMe): LeaderboardRow[] => TOP.map(r => me.state === 'listed' && r.rank === me.row.rank ? { ...r, you: true } : r);
@@ -99,6 +106,12 @@ const expectations: StateExpectation[] = [
     const me: LeaderboardMe = { state: 'listed', row: row(3, LONG, 'XX', 1650, { you: true }) };
     set('ready', reply(me, TOP.map(r => r.rank === 3 ? me.row : r)))();
   } },
+  // Medals on the places 1 to 3 (#2818): the own row keeps its highlight with a medal; a reload keeps the board without a loading line.
+  { state: 'medals', selector: '.lb-list .lb-row.place-1:nth-child(1) .lb-rank', text: '1', act: set('ready', full(2)) },
+  { state: 'medals', selector: '.lb-list .lb-row.you.place-2:nth-child(2) .lb-rank', text: '2' },
+  { state: 'medals', selector: '.lb-list .lb-row.place-3:nth-child(3) .lb-rank', text: '3', absent: '.lb-row:nth-child(n+4):is(.place-1,.place-2,.place-3)' },
+  { state: 'reloading', selector: '#lb-body[aria-busy="true"] .lb-row.you.place-2 .lb-rank', text: '2', absent: '#lb-body .lb-status', act: set('loading', full(2)) },
+  { state: 'place-40', selector: '.lb-list .lb-row.you:nth-child(40) .lb-rank', text: '40', absent: '.lb-gap', act: set('ready', full(40)) },
   { state: 'scopes', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), act: regional(REGIONAL) },
   { state: 'scopes', selector: `${TABS} #lb-scope-continent[aria-selected="false"]`, text: key('screens.leaderboard.continent.EU') },
   { state: 'scopes', selector: `${TABS} #lb-scope-country[aria-selected="false"]`, text: key('country.DE') },

@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 14;
 export const caseDecls = [
-  kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help'),
+  kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'medals', 'reloading', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'rules-help'),
   kase('leaderboard-hidden', 'hidden', 'hide-help'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
   kase('own-profile', 'public', 'private', 'friends', 'guest', 'no-matches', 'purist'),
