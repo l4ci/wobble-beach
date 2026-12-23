@@ -240,14 +240,14 @@ describe('presence passes', () => {
 
   it('a pass is single-use', () => {
     const { p } = passes();
-    const { pass } = p.pass('a');
-    expect(p.redeem(pass)).toBe('a');
+    const { pass } = p.pass('a', 's1');
+    expect(p.redeem(pass)).toEqual({ accountId: 'a', session: 's1' });
     expect(p.redeem(pass)).toBeNull();
   });
 
   it('an expired pass redeems nothing', () => {
     const { clock, p } = passes();
-    const { pass, expiresAt } = p.pass('a');
+    const { pass, expiresAt } = p.pass('a', 's1');
     expect(expiresAt).toBe(clock.t + PRESENCE_PASS_TTL_MS);
     clock.t = expiresAt;
     expect(p.redeem(pass)).toBeNull();
@@ -255,8 +255,8 @@ describe('presence passes', () => {
 
   it('a newer pass revokes the older one of the same account', () => {
     const { p } = passes();
-    const older = p.pass('a').pass, newer = p.pass('a').pass;
+    const older = p.pass('a', 's1').pass, newer = p.pass('a', 's1').pass;
     expect(p.redeem(older)).toBeNull();
-    expect(p.redeem(newer)).toBe('a');
+    expect(p.redeem(newer)).toEqual({ accountId: 'a', session: 's1' });
   });
 });

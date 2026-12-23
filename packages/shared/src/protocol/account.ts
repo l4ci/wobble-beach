@@ -91,6 +91,10 @@ export const isAccountLoginCodeRequest: Check<{ code: unknown }> = exact({ code:
 export const isAccountDeleteLinkRequest: Check<{ lang?: unknown }> = exact({ lang: opt(unchecked()) });
 /** `POST /account/delete`. */
 export const isAccountDeleteRequest: Check<{ token: unknown; confirm: unknown }> = exact({ token: unchecked(), confirm: unchecked() });
+/** `POST /account/logout-others/code` (#2649). */
+export const isAccountLogoutOthersCodeRequest: Check<{ lang?: unknown }> = exact({ lang: opt(unchecked()) });
+/** `POST /account/logout-others` (#2649). */
+export const isAccountLogoutOthersRequest: Check<{ code: unknown; confirm: unknown }> = exact({ code: unchecked(), confirm: unchecked() });
 /** `PUT` of the account save. */
 export const isAccountSaveWriteRequest: Check<{ collection: unknown; revision: unknown }> = exact({ collection: unchecked(), revision: unchecked() });
 /**

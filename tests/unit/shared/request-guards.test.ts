@@ -38,6 +38,9 @@ const accountBodies: [string, { req?: Check<unknown> }, object][] = [
   ['delete link', ROUTES.accountDeleteLink, { lang: 'de' }],
   ['delete link without lang', ROUTES.accountDeleteLink, {}],
   ['delete', ROUTES.accountDelete, { token: 't', confirm: true }],
+  ['sign out other devices code', ROUTES.accountLogoutOthersCode, { lang: 'de' }],
+  ['sign out other devices code without lang', ROUTES.accountLogoutOthersCode, {}],
+  ['sign out other devices', ROUTES.accountLogoutOthers, { code: '123456', confirm: true }],
   ['saves write', ROUTES.accountSavesWrite, { collection: [], revision: 0 }],
   ['saves select', ROUTES.accountSavesSelect, { local: [], accountRevision: 0, deviceRevision: 0, choice: 'local' }],
   // Released client v0.13.0 sends localBackups; the server accepts and ignores it.

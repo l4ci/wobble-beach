@@ -183,7 +183,8 @@ function accountContext(h: UiContextInputs): CloudPorts['account'] {
   return {
     get ready() { return h.account.account.ready; },
     view: identity.view,
-    actions: { logout: () => identity.logout(), confirm: async () => { await identity.confirm(); await identity.settled(); }, requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
+    actions: { logout: () => identity.logout(), confirm: async () => { await identity.confirm(); await identity.settled(); }, requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(),
+    requestSignOutOthers: () => identity.requestSignOutOthers(), confirmSignOutOthers: code => identity.confirmSignOutOthers(code), dismissSignOutOthers: () => identity.dismissSignOutOthers(), refresh: async () => {
       await identity.refresh(); await identity.settled();
       if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
     }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); return identity.requestLink(email); } },
