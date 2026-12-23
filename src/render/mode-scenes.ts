@@ -196,7 +196,9 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   ranked: { accent: 'online', skins: [CROWNED], paint(c) {
     block(c, -48, 78, 46, '#c9d2dc', '2'); block(c, 48, 82, 46, '#e0a36a', '3'); block(c, 0, 70, 50, '#ffc928', '1');
     wobble(c, { x: -50, y: 78, size: 0.45, side: 0, color: 'Blau', gaze: UP_RIGHT });
-    wobble(c, { x: 50, y: 82, size: 0.45, side: 1, color: 'Grün', gaze: UP_LEFT });
+    wobble(c, {
+      color: 'Grün', x: 50, y: 82, size: 0.45, side: 1, gaze: UP_LEFT,
+    });
     wobble(c, { x: 0, y: 70, size: 0.5, side: 0, color: 'Rot', skin: CROWNED, face: 'cheer' });
   } },
   // Two friends close together, and the place for one more.

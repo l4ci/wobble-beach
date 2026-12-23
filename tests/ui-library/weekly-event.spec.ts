@@ -204,8 +204,8 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
 });
 
 // #1439 Q3 (maintainer): below 667 px height the play screen may scroll. A narrow short screen (320x568) only has to keep every control
-// Each tile shows its own picture (#2812, before that none: #1439).
 // reachable by scroll and nothing cut at the sides (#1663); the other sizes, the short landscape row included, still show everything at once.
+// Each tile shows its own picture (#2812, before that none: #1439).
 test('play screen: banner, tiles and Online card fit in portrait and landscape; below 667 px height a narrow screen may scroll, every control stays reachable', async ({ page }) => {
   for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
     const [width, height] = size.split('x').map(Number);
