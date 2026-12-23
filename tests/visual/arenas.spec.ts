@@ -106,6 +106,21 @@ test('palm drops only available coconuts and saves the real count @desktop', asy
   expect(errors).toEqual([]);
 });
 
+test('a window that loses focus outside the test does not pause the match, a blur the test sends does @desktop', async ({ page }) => {
+  await start(page, 0, 2, 'keyboard');
+  const phase = () => page.evaluate(() => window.__wbDebug!.online.world().phase);
+  // Focus that moves into a frame makes the browser itself send `blur` to the window, as another window in front does.
+  const focused = await page.evaluate(() => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    frame.contentWindow!.focus();
+    return document.activeElement === frame;
+  });
+  expect(focused).toBe(true);
+  expect(await phase()).not.toBe('paused');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await phase()).toBe('paused');
+});
+
 for (const [arena, counter, x, y] of [
   [1, 'windows', 65, 263],
   [5, 'cactus', 205, 360],

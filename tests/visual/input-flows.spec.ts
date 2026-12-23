@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { dropBrowserBlur } from './boot-page';
 import { expectBooted } from './wait-for-state';
 import { openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
 import { finishOnboarding, onboard } from '../support/onboarding';
@@ -122,6 +123,7 @@ test('local gamepad choices track capacity and block start after disconnection w
       axes: [0, 0], buttons: Array.from({ length: 17 }, (_b, button) => ({ pressed: button === 0 && index === window.inputFlowPressed, touched: false, value: 0 })),
     })) });
   });
+  await dropBrowserBlur(page);
   await page.goto(BUILD); await onboard(page, 'Controllers');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await shown(page, '#m-step2');
