@@ -514,10 +514,9 @@ test.describe('menu motion', () => {
   const firstFly = (page: Page, sel: string) => page.locator(`${sel} .fly`).first().evaluate(e => {
     const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
   });
+  // The context of each test starts with empty storage: one load is a first open, no clear and reload (#2843).
   const startMenu = async (page: Page) => {
     await page.goto(BUILD);
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
     await submitOnboarding(page, 'Mira', 1); await dismissFullscreenOffer(page);
     await shown(page, '#m-step1');
   };
