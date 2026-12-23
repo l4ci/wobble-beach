@@ -128,12 +128,12 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('mode-icons', {
-    title: 'Mode icons · eight modes and the Custom rules marker at 48, 24, 20 and 16 px',
-    description: 'The production line icons of the game modes (the mode cards use them): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, Ranked (trophy, #1888), Career (quick play row, #1839), weekly event and the Custom rules marker, on sand and on white.',
+    title: 'Mode icons · seven modes and the Custom rules marker at 48, 24, 20 and 16 px',
+    description: 'The production line icons of the game modes (the play tiles show pictures instead, #2812): Vs Bot, Bot vs Bot, 2 Players, Tournament, Online, Career (quick play row, #1839), weekly event and the Custom rules marker, on sand and on white.',
     sources: [{ file: 'src/ui/components/mode-icons.ts', symbol: 'modeIcon', selector: '.mode-icon' }, style('mode-icons.css', '.mode-icon')],
 
     capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
-    obligations: ['The quick play buttons show their mode icons (home-profile case) and the weekly event icon is on the weekly event card (weekly-event cases); the play tiles show pictures instead (mode-select case, #2812); only the Custom rules icon has no screen yet and appears here only.'],
+    obligations: ['The quick play buttons show their mode icons (home-profile case), the weekly event icon is on the weekly event card (weekly-event cases), and the replay list and the quest help show the icons of their modes.'],
     expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon :is(path, rect, circle)` })),
     async mount({ card }) {
       const root = specimen(card, 'Mode icons');

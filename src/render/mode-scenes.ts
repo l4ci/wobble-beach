@@ -18,14 +18,14 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * renderer. The module loads when the Play screen opens, never with the first screen.
  *
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
- * mode apart stays within `SCENE_CORE` units of the middle, the rest is beach that only a wide tile shows.
+ * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
 export type ModeSceneId = 'online' | 'ranked' | 'friend' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
 
-export const SCENE_WIDTH = 850, SCENE_HEIGHT = 100, SCENE_CORE = 100;
+export const SCENE_WIDTH = 850, SCENE_HEIGHT = 100;
 /** Canvas pixels per unit: about three per CSS pixel at the tile's size. */
 const PIXELS = 1.44;
 /** Foot line of the figures and the top of the sand. */
@@ -248,10 +248,11 @@ function skinOf(look: SceneLook): SkinRef {
   return normSkinRef(itemById(look.item)?.slot === 'headShape' ? { id: look.item, parts: [] } : { id: 'bumps', parts: [look.item] });
 }
 
-/** Paints one tile picture; resolves once drawn. The parts a scene wears load first. */
-export async function drawModeScene(canvas: HTMLCanvasElement, id: ModeSceneId, look?: SceneLook): Promise<void> {
+/** Paints one tile picture; resolves once drawn. The parts a scene wears load first; paints nothing when `current` is false by then (a newer look was asked for). */
+export async function drawModeScene(canvas: HTMLCanvasElement, id: ModeSceneId, look?: SceneLook, current: () => boolean = () => true): Promise<void> {
   const scene = MODE_SCENES[id];
   await loadSkinParts([...scene.skins ?? [], ...look ? [skinOf(look)] : []]);
+  if (!current()) return;
   canvas.width = Math.round(SCENE_WIDTH * PIXELS); canvas.height = Math.round(SCENE_HEIGHT * PIXELS);
   const c = canvas.getContext('2d');
   if (!c) return;
