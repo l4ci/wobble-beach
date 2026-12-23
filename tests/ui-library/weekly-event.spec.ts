@@ -204,6 +204,7 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
 });
 
 // #1439 Q3 (maintainer): below 667 px height the play screen may scroll. A narrow short screen (320x568) only has to keep every control
+// Each tile shows its own picture (#2812, before that none: #1439).
 // reachable by scroll and nothing cut at the sides (#1663); the other sizes, the short landscape row included, still show everything at once.
 test('play screen: banner, tiles and Online card fit in portrait and landscape; below 667 px height a narrow screen may scroll, every control stays reachable', async ({ page }) => {
   for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
@@ -225,11 +226,11 @@ test('play screen: banner, tiles and Online card fit in portrait and landscape; 
       }).map(el => el.id || el.dataset.mode) : [];
       cards.scrollTop = 0;
       return { scrolls: mayScroll ? 'allowed' : cards.scrollHeight > cards.clientHeight + 1, unreachable,
-        cut: boxes.some(b => b.left < 0 || b.right > vw || (!mayScroll && (b.top < 0 || b.bottom > vh))), pics: root.querySelectorAll('.modebtn canvas, .modebtn .pic').length, tiles: root.querySelectorAll('.modebtn').length,
+        cut: boxes.some(b => b.left < 0 || b.right > vw || (!mayScroll && (b.top < 0 || b.bottom > vh))), pics: root.querySelectorAll('.modebtn > canvas.mode-scene:first-child').length, tiles: root.querySelectorAll('.modebtn').length,
         // every tile name stays inside its tile
         nameOutside: [...root.querySelectorAll<HTMLElement>('.modebtn')].filter(tile => { const n = tile.querySelector<HTMLElement>('.mode-name')!, t = tile.getBoundingClientRect(), r = n.getBoundingClientRect(); return n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.bottom > t.bottom || r.top < t.top || r.left < t.left || r.right > t.right; }).length };
     }, mayScroll);
-    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 0, tiles: 7, nameOutside: 0 });
+    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 7, tiles: 7, nameOutside: 0 });
   }
 });
 
