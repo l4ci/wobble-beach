@@ -1,11 +1,11 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, withDevice } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'touch' : 'mouse'} reaction and Settings switch @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
-  await seedPage(page, { preset: PRESETS.twoPlayersGimmicks, clock: 'deterministic' });
+  await seedPage(page, { preset: withDevice(PRESETS.twoPlayersGimmicks!, touch ? 'touch' : 'wasd'), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
@@ -89,7 +89,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
 });
 
 for (const touch of [false, true]) test(`hermit crab hides from native ${touch ? 'padded touch' : 'mouse'} and resumes without progress @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
-  await seedPage(page, { preset: PRESETS.twoPlayersGimmicks, clock: 'deterministic' });
+  await seedPage(page, { preset: withDevice(PRESETS.twoPlayersGimmicks!, touch ? 'touch' : 'wasd'), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(5));
   await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
