@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerHtml, mountCareer, type CareerScreenPorts } from '../../../src/ui/screens/career';
 import { stubDom } from '../../support/dom-stub';
-import { careerEntry } from '../../../src/ui/screens/career-model';
+import { drawResultWobble } from '../../../src/render/skins/item-image';
+import { loadSkinParts } from '../../../src/render/skins/registry';
+import { CAREER_LOOK_COLOR, careerEntry } from '../../../src/ui/screens/career-model';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
 import { setLang } from '../../../src/i18n';
+
+vi.mock('../../../src/render/skins/item-image', async original => ({ ...await original<object>(), drawResultWobble: vi.fn() }));
+vi.mock('../../../src/render/skins/registry', async original => ({ ...await original<object>(), skinPartsLoaded: () => false, loadSkinParts: vi.fn(() => new Promise<void>(() => {})) }));
 
 const ladder = CAREER.flatMap(l => l.opponents);
 /** Each opponent's `<li>` in ladder order. */
@@ -27,7 +32,7 @@ describe('career screen (#1725 T3)', () => {
     const r = rows(careerHtml(7, true));
     ladder.forEach((o, i) => {
       expect(r[i]).toContain(`data-opponent="${o.id}"`);
-      expect(r[i]).toContain(`data-thumb="${o.skin.parts[0]}"`);
+      expect(r[i]).toContain('<canvas class="career-look"');
       expect(r[i]).toContain(['Easy', 'Medium', 'Hard'][o.level]);
       expect(r[i]).toContain(`data-state="${i < 7 ? 'beaten' : i === 7 ? 'next' : 'locked'}"`);
       expect(r[i].includes('data-boss')).toBe(o.boss);
@@ -74,6 +79,7 @@ describe('career screen Back (#2408)', () => {
   afterEach(() => vi.unstubAllGlobals());
   /** Opens the screen (from the given origin, or as the play-screen entry does) and presses its Close. */
   function close(...from: [] | ['menu' | 'play']) {
+    vi.stubGlobal('ResizeObserver', class { observe() {} });
     const d = stubDom(), show = vi.fn(), to = vi.fn();
     const ctx: CareerScreenPorts = { router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: { career: true } as CareerScreenPorts['query']['features'] } };
     mountCareer(d.root, ctx).open(...from);
@@ -87,5 +93,44 @@ describe('career screen Back (#2408)', () => {
   it('returns to the play screen when its entry there opened it', () => {
     expect(close('play')).toHaveBeenCalledExactlyOnceWith('m-sub');
     expect(close()).toHaveBeenCalledExactlyOnceWith('m-sub');
+  });
+});
+
+describe('career figures (#2821)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Mounts the list with laid-out canvases and reports their size, as the browser does once the screen shows. */
+  function open(step = 7) {
+    const d = stubDom(), scrolled = vi.fn(), resized: (() => void)[] = [];
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized.push(cb); } observe() {} disconnect() {} });
+    const canvases = ladder.map(() => ({ dataset: {}, offsetHeight: 60 }));
+    Object.assign(d.get('career-list'), { querySelectorAll: () => canvases, querySelector: () => ({ scrollIntoView: scrolled }) });
+    const ctx = { router: { show: () => { d.get('m-career').hidden = false; } }, home: { to: vi.fn() }, session: { profile: { id: 'p' }, stats: { p: { careerStep: step } } }, query: { features: { career: true } } } as unknown as CareerScreenPorts;
+    return { d, scrolled, handle: mountCareer(d.root, ctx), layout: () => resized.forEach(cb => cb()) };
+  }
+
+  it('draws every opponent with all its items in the one shared body colour', () => {
+    vi.mocked(drawResultWobble).mockClear();
+    const { handle, layout } = open();
+    handle.open(); layout();
+    const figures = vi.mocked(drawResultWobble).mock.calls.map(call => call[1]);
+    expect(figures.map(f => f.skin)).toEqual(ladder.map(o => o.skin));
+    expect(new Set(figures.map(f => f.fill))).toEqual(new Set([CAREER_LOOK_COLOR]));
+  });
+
+  it('loads only the parts the opponents wear', () => {
+    vi.mocked(loadSkinParts).mockClear();
+    const { handle, layout } = open();
+    handle.open(); layout();
+    expect(vi.mocked(loadSkinParts).mock.calls.flatMap(([refs]) => refs)).toEqual(ladder.map(o => o.skin));
+  });
+
+  it('brings the next opponent into view from its entry and from a direct address, once per showing', () => {
+    const entry = open();
+    entry.handle.open(); entry.handle.render();
+    expect(entry.scrolled).toHaveBeenCalledTimes(1);
+    const address = open();
+    address.d.get('m-career').hidden = false; address.handle.render(); address.handle.render();
+    expect(address.scrolled).toHaveBeenCalledTimes(1);
   });
 });

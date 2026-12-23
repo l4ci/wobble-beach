@@ -18,10 +18,10 @@ export type CareerOrigin = Extract<CardOrigin, 'menu' | 'play'>;
  */
 export interface CareerPorts { start(opponentId: string): void; open(from?: CareerOrigin): void }
 
-/** One fixed body colour for every opponent's look: the thumbs compare looks, not colours. */
+/** One fixed body colour for every opponent's look: the figures compare looks, not colours. */
 export const CAREER_LOOK_COLOR = COLORS.Blau[0];
 
-/** The item that stands for an opponent's look: its first part (head, eyes or hat first in the table). */
+/** The item that stands for an opponent's look on the play screen's small tile: its first part (head, eyes or hat first in the table). */
 export const lookOf = (o: CareerOpponent): string => o.skin.parts[0] ?? '';
 
 /**
