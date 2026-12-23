@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { TagDraw } from '../src/account-numbers';
@@ -141,6 +142,123 @@ export function authStoreContract(name:string,make:(draw?:TagDraw)=>Promise<Auth
     const counted=await store.attemptCode('rq2',100,5);expect(counted).toMatchObject({status:'counted',tokenHash:'g2'});
     expect(await store.redeem('g2',sr('s2','other-browser'))).toBeNull();
     expect(await store.redeem('g2',sr('s3','rq2'))).not.toBeNull();expect(await store.redeem('g2',sr('s4','rq2'))).toBeNull();expect(await store.attemptCode('rq2',100,5)).toEqual({status:'none'});
+   });
+  });
+  describe('sign out other devices (#2649)',()=>{
+   const input=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:1000,absoluteMs:5000,requestHash:'r'});
+   const signIn=async(store:AuthStore,session:string,email='p@example.com',more:Partial<SessionInput>={})=>{
+    await store.issue({hash:`grant-${session}`,email,accountId:(await store.accountByEmail(email))?.accountId??null,expiresAt:900,requestHash:'r'},100);
+    return (await store.redeem(`grant-${session}`,{...input(session),...more}))!;
+   };
+   const world=async()=>{
+    const store=await make();const account=await signIn(store,'here');await signIn(store,'lost');await signIn(store,'tablet');const other=await signIn(store,'stranger','q@example.com');
+    const proof=(sessionHash='here',now=100,accountId=account.accountId)=>({accountId,sessionHash,now:()=>now});
+    const live=async(now=100)=>{const out:string[]=[];for(const hash of ['here','lost','tablet','stranger'])if(await store.session(hash,now,1000,undefined,false))out.push(hash);return out;};
+    return {store,account,other,proof,live};
+   };
+   const ALL=['here','lost','tablet','stranger'];
+   it('ends every other session of the account only, and keeps the initiating session with its deadlines',async()=>{
+    const w=await world();
+    expect(await w.store.issueSignOutOthers(w.proof(),'code',200)).toBe('p@example.com');
+    expect(await w.live()).toEqual(ALL);
+    expect(await w.store.signOutOthers(w.proof('here',150),'code',5)).toBe('done');
+    expect(await w.live()).toEqual(['here','stranger']);
+    expect(await w.store.session('here',1099,1000,undefined,false)).not.toBeNull();
+    expect(await w.store.session('here',1100,1000,undefined,false)).toBeNull();
+   });
+   it('answers the same code again without ending a session that began after the first confirmation',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof(),'code',200);
+    expect(await w.store.signOutOthers(w.proof(),'code',2)).toBe('done');
+    await signIn(w.store,'lost-again');
+    for(let i=0;i<4;i++)expect(await w.store.signOutOthers(w.proof(),'code',2)).toBe('repeated');
+    expect(await w.store.session('lost-again',100,1000)).not.toBeNull();
+    // The receipt ends with the code.
+    expect(await w.store.signOutOthers(w.proof('here',200),'code',2)).toBe('expired');
+    expect(await w.store.session('lost-again',200,1000)).not.toBeNull();
+   });
+   it('rejects a missing, wrong, expired and locked code without ending a session',async()=>{
+    const w=await world();
+    expect(await w.store.signOutOthers(w.proof(),'code',3)).toBe('expired');
+    await w.store.issueSignOutOthers(w.proof(),'code',200);
+    expect(await w.store.signOutOthers(w.proof(),'nope',3)).toBe('wrong-code');
+    expect(await w.store.signOutOthers(w.proof(),'nope',3)).toBe('wrong-code');
+    expect(await w.store.signOutOthers(w.proof(),'nope',3)).toBe('locked');
+    expect(await w.store.signOutOthers(w.proof(),'code',3)).toBe('locked');
+    expect(await w.live()).toEqual(ALL);
+    // A new code replaces the locked one and the old code stays dead.
+    await w.store.issueSignOutOthers(w.proof(),'next',200);
+    expect(await w.store.signOutOthers(w.proof(),'code',3)).toBe('wrong-code');
+    expect(await w.store.signOutOthers(w.proof('here',200),'next',3)).toBe('expired');
+    expect(await w.live(200)).toEqual(ALL);
+   });
+   it('binds the code to the session that asked, and refuses an ended session or a foreign account',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof(),'code',200);
+    expect(await w.store.signOutOthers(w.proof('lost'),'code',5)).toBe('expired');
+    expect(await w.store.signOutOthers(w.proof('stranger',100,w.other.accountId),'code',5)).toBe('expired');
+    expect(await w.store.signOutOthers(w.proof('here',100,w.other.accountId),'code',5)).toBe('unauthorized');
+    expect(await w.store.issueSignOutOthers(w.proof('stranger'),'x',200)).toBeNull();
+    expect(await w.live()).toEqual(ALL);
+    await w.store.revoke('here');
+    expect(await w.store.signOutOthers(w.proof(),'code',5)).toBe('unauthorized');
+    expect(await w.store.issueSignOutOthers(w.proof(),'code',200)).toBeNull();
+    expect(await w.live()).toEqual(['lost','tablet','stranger']);
+   });
+   it('never counts past the limit under parallel guesses, and ends sessions once under parallel confirmations',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof(),'code',200);
+    const guesses=await Promise.all(Array.from({length:8},()=>w.store.signOutOthers(w.proof(),'nope',3)));
+    expect(guesses.filter(g=>g==='wrong-code')).toHaveLength(2);expect(guesses.filter(g=>g==='locked')).toHaveLength(6);
+    await w.store.issueSignOutOthers(w.proof(),'code',200);
+    const confirms=await Promise.all(Array.from({length:4},()=>w.store.signOutOthers(w.proof(),'code',3)));
+    expect(confirms.sort()).toEqual(['done','repeated','repeated','repeated']);
+   });
+   it('leaves one of two devices signed in when both confirm at once',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof('here'),'a',200);await w.store.issueSignOutOthers(w.proof('lost'),'b',200);
+    const results=await Promise.all([w.store.signOutOthers(w.proof('here'),'a',5),w.store.signOutOthers(w.proof('lost'),'b',5)]);
+    expect(results.sort()).toEqual(['done','unauthorized']);
+    expect(await w.live()).toHaveLength(2);
+   });
+   it('keeps a login that a retry of an older link would bring back signed out',async()=>{
+    const w=await world();await signIn(w.store,'late','p@example.com',{retryMs:500});
+    expect(await w.store.redeem('grant-late',{...input('late-retry'),retryMs:500})).not.toBeNull();
+    await w.store.issueSignOutOthers(w.proof(),'code',200);expect(await w.store.signOutOthers(w.proof(),'code',5)).toBe('done');
+    expect(await w.store.redeem('grant-late',{...input('late-retry-2'),retryMs:500})).toBeNull();
+    expect(await w.store.session('late-retry',100,1000)).toBeNull();
+   });
+   it('drops the retry of the initiating session\'s own link too',async()=>{
+    const w=await world();await signIn(w.store,'own','p@example.com',{retryMs:500});
+    await w.store.issueSignOutOthers(w.proof('own'),'code',200);expect(await w.store.signOutOthers(w.proof('own'),'code',5)).toBe('done');
+    expect(await w.store.redeem('grant-own',{...input('own-retry'),retryMs:500})).toBeNull();
+    expect(await w.store.session('own',100,1000)).not.toBeNull();
+   });
+   it('serialises with a simultaneous login: the new session is ended or began afterwards, never half of it',async()=>{
+    const w=await world();await w.store.issue({hash:'race',email:'p@example.com',accountId:w.account.accountId,expiresAt:900,requestHash:'r'},100);
+    await w.store.issueSignOutOthers(w.proof(),'code',200);
+    const [account,result]=await Promise.all([w.store.redeem('race',{...input('racer'),retryMs:500}),w.store.signOutOthers(w.proof(),'code',5)]);
+    expect(account).not.toBeNull();expect(result).toBe('done');expect(await w.live()).toEqual(['here','stranger']);
+    // The retry row lives exactly as long as the session it belongs to.
+    const alive=await w.store.session('racer',100,1000);
+    expect(!!(await w.store.redeem('race',{...input('racer-2'),retryMs:500}))).toBe(!!alive);
+   });
+   it('can never be redeemed or guessed as a sign-in, before or after it was used',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof(),'code',200);
+    const asSignIn=async()=>{
+     // What the routes can look up: the SHA-256 of any string a client sends, here also of the keys the row is stored under.
+     for(const key of ['here','code',...['here','code','sign-out-others:here','sign-out-others:done'].map(sent=>createHash('sha256').update(sent).digest('hex'))]){
+      expect(await w.store.hasGrant(key,100)).toBe(false);
+      expect(await w.store.attemptCode(key,100,5)).toEqual({status:'none'});
+      expect(await w.store.redeem(key,{...input('stolen'),requestHash:key})).toBeNull();
+     }
+     expect(await w.store.session('stolen',100,1000)).toBeNull();
+    };
+    await asSignIn();expect(await w.store.signOutOthers(w.proof(),'code',5)).toBe('done');await asSignIn();
+    expect(await w.store.signOutOthers(w.proof(),'code',5)).toBe('repeated');
+   });
+   it('works neither as a deletion proof nor from one',async()=>{
+    const w=await world();await w.store.issueSignOutOthers(w.proof(),'code',200);
+    await expect(deletions(w.store).delete(w.proof(),'code',{read:async()=>[],append:async()=>{}})).rejects.toMatchObject({code:'invalid-choice'});
+    await w.store.issueDeletion('delete-proof',w.proof(),200);
+    expect(await w.store.signOutOthers(w.proof(),'delete-proof',5)).toBe('wrong-code');
+    expect(await w.live()).toEqual(ALL);
    });
   });
  });

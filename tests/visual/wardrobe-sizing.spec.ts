@@ -18,9 +18,11 @@ test.use({ hasTouch: true });
  * screen too and shows `#boot-error` instead: name it and the console errors at once rather than waiting out the test
  * timeout for a menu button that never comes (#2148).
  */
-async function openMenu(page: Page, consoleErrors: string[]): Promise<void> {
+async function openMenu(page: Page, consoleErrors: string[], scene = true): Promise<void> {
   consoleErrors.length = 0;
   await page.goto('/dist/index.html');
+  // The beach takes about 67 ms per frame at 3840x2160 without a GPU, and the waits below go frame by frame: tests of the drawer alone leave it out.
+  if (!scene) await page.addStyleTag({ content: '#c{display:none}' });
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   const failed = await page.locator('#boot-error').count();
   expect(failed, `boot failed: ${failed ? await page.locator('#boot-error').textContent() : ''} ${consoleErrors.join(' | ')}`).toBe(0);
@@ -193,7 +195,7 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
   // area. At 3840 and 2560 wide the cap holds from 1400 high up: 1400 against 2160 (a third lower) and 2160 against 1440 (a half taller). 1920x1080 has no other height at its factor.
   for (const [width, height, lower] of [[3840, 2160, 1400], [2560, 1440, 2160], [1920, 1080, 0]]) {
     await page.setViewportSize({ width, height });
-    await openMenu(page, consoleErrors);
+    await openMenu(page, consoleErrors, false);
     await page.click('#m-inv1');
     await page.evaluate(() => document.fonts.ready);
     const full = await tileSizes(page, `${width}x${height}`);
@@ -236,7 +238,7 @@ for (const lang of ['de', 'es'] as const) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
-      await openMenu(page, consoleErrors);
+      await openMenu(page, consoleErrors, false);
       await page.click('#m-inv1');
       await page.evaluate(() => document.fonts.ready);
       const full = await tileSizes(page, `${lang} ${width}x${height}`);

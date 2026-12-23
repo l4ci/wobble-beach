@@ -21,6 +21,8 @@ export interface BackgroundEnv {
   /** Time of day of the set; menu and setup pass noon. */
   daytime: Daytime;
   shells?: readonly ShellDecoration[];
+  /** A menu scene: no flag poles and no darker strips beside the court. */
+  noBounds?: boolean;
 }
 
 // Sand texture as an offscreen canvas; the random order matches the legacy module init
@@ -135,7 +137,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? SAND_TOP : SEA_TOP; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
   if (fx.gimmicks && env.shells) drawShells(ctx, env.shells);
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(view.x0, GROUND - 1, view.x1 - view.x0, 2);
-  drawCourtBounds(ctx,view,shadow,frame,flagFlapT);
+  if (!env.noBounds) drawCourtBounds(ctx,view,shadow,frame,flagFlapT);
 }
 
 export function drawCourtBounds(ctx: CanvasRenderingContext2D, view: View, shadow: Shadow | null, frame: number, flagFlapT: FxState['flagFlapT']): void {

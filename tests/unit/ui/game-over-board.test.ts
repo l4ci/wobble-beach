@@ -4,7 +4,7 @@ import type { MatchOverview, MatchScore } from '../../../src/ui/context';
 
 // #1204 T6: the result board names the winner in its ribbon and shows the set score, both visible (no longer canvas only).
 const overview: MatchOverview = {
-  participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null }, { name: 'Tom', color: '#2f8cff', difficulty: null }],
+  participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null, skin: { id: 'bumps', parts: [] } }, { name: 'Tom', color: '#2f8cff', difficulty: null, skin: { id: 'bumps', parts: [] } }],
   maxSets: 3, speedFactor: 1, custom: false, customRules: null, pointPlayed: true,
 };
 const PLAYED = { givenUp: false, giver: null } as const;

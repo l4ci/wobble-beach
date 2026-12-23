@@ -16,7 +16,7 @@ export const seal = {
     if (g.snort > 0) g.snort--;
     // Snort particles in the tick (60 Hz), not in the draw: independent of the frame rate.
     // After the decrement, as in the old draw path that ran after the tick: no puff on the last snort tick.
-    if (g.snort > 0 && fx.particles && g.t % 3 === 0) st.particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(rng, 1, 2), vy: -rnd(rng, 0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)' });
+    if (g.snort > 0 && fx.particles && g.t % 3 === 0) st.particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(rng, 1, 2), vy: -rnd(rng, 0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)', scenery: true });
     if (g.t > 60 * 40) { g.x += 0.6 * g.dir; if (g.x < view.x0 - 80 || g.x > view.x1 + 80) g.done = true; }
   },
   onClick: (g, c) => {

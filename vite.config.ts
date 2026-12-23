@@ -91,6 +91,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/data/news-text.ts')) return { stage: 'screen', name: 'news-text' };
     // The QR encoder (#2586): loaded by the first screen that shows a link, shared by the room board and the invite tab.
     if (/\/src\/ui\/components\/qr-(svg|encode)\.ts$/.test(id)) return { stage: 'screen', name: 'qr-code' };
+    // The wobble pictures: loaded by the first screen that shows one, and by the onboarding form after its first paint (#2811).
+    if (id.endsWith('/src/render/skins/item-image.ts')) return { stage: 'screen', name: 'item-image' };
   }
   return undefined;
 };

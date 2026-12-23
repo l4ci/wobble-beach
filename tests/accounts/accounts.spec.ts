@@ -23,6 +23,7 @@ const origin = `http://localhost:${port}`;
 const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');
 const mail: string[] = [];
 const codes: string[] = [];
+const signOutCodes: string[] = [];
 let server: Awaited<ReturnType<typeof cloudApp>> | undefined;
 let guestStore: ReturnType<typeof memoryStore>;
 let api: Awaited<ReturnType<typeof buildApp>>;
@@ -38,6 +39,7 @@ const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run
 test.beforeEach(async () => {
   mail.length = 0;
   codes.length = 0;
+  signOutCodes.length = 0;
   requests.length = 0;
   sessionRequests.length = 0;
   authOffset = 0;
@@ -60,7 +62,7 @@ test.beforeEach(async () => {
     store: guestStore, newSecret: () => randomBytes(32).toString('base64url'),
     now: () => frozenAuthTime ?? Date.now() + authOffset + matchOffset,
     auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
-      mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
+      mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); }, async sendSignOutCode(_email, code) { signOutCodes.push(code); } } },
   });
   server = await cloudApp({ root, port, api, onApi: (method, path) => requests.push({ method, path }) });
 });
@@ -811,6 +813,119 @@ for (const reason of ['expiry', 'logout'] as const) {
     } finally { await context.close(); }
   });
 }
+
+/** Asks for the sign-out code on the open Account tab; the warning and the field are then up, nothing is ended. */
+async function askSignOutOthers(page: Page): Promise<string> {
+  const count = signOutCodes.length;
+  await page.locator('#account-others').click();
+  await page.locator('#account-others-go').click();
+  await expect(page.locator('#account-others-warning')).toHaveText("You'll stay signed in here. Other devices may lose progress that hasn't synced. Offline devices will be signed out when they reconnect.");
+  expect(signOutCodes).toHaveLength(count + 1);
+  return signOutCodes[count]!;
+}
+const sessionStatus = async (context: import('@playwright/test').BrowserContext) => (await context.request.get(origin + '/api/account')).status();
+const scopeOf = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope as string | null);
+
+test('2649 signing out other devices keeps this one, ends an offline device on reconnect and brings no guest near the account', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  await a.clock.install(); await b.clock.install();
+  try {
+    const here = await a.newPage(), lost = await b.newPage();
+    for (const [page, name] of [[here, 'Account name'], [lost, 'Guest there']] as const) {
+      await profile(page, name, page === here);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+      await account(page);
+      await confirmLink(page, await requestLink(page, 'others@example.test'));
+      await expect(page.locator('#m-profile1')).toContainText('Account name');
+      await closeProfile(page);
+    }
+    const hereTab = await a.newPage(), lostTab = await b.newPage();
+    for (const page of [hereTab, lostTab]) { await page.goto('/'); await expect(page.locator('#m-profile1')).toContainText('Account name'); }
+    await dismissFullscreenOffer(lost); await goOffline(lost);
+    await renameFromMenu(lost, 'Offline edit');
+
+    // Cancel and a wrong code end nothing.
+    await account(here);
+    await askSignOutOthers(here);
+    await here.locator('#account-others-cancel').click();
+    await expect(here.locator('#account-others')).toBeFocused();
+    const code = await askSignOutOthers(here);
+    // Enter in the field does not pass the warning: only the button confirms.
+    await here.locator('#account-others-code').fill(code);
+    await here.locator('#account-others-code').press('Enter');
+    expect(requests.filter(q => q.path.endsWith('/logout-others'))).toHaveLength(0);
+    await here.locator('#account-others-code').fill(otherCode(code));
+    await here.locator('#account-others-go').click();
+    await expect(here.locator('#account-others-problem')).toContainText('That code is not right');
+    expect([await sessionStatus(a), await sessionStatus(b)]).toEqual([200, 200]);
+
+    // The answer gets lost on the way: the result is unknown, the code stays, the same button settles it.
+    await here.route('**/api/account/logout-others', async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await here.locator('#account-others-code').fill(code);
+    await here.locator('#account-others-go').click();
+    await expect(here.locator('#account-others-problem')).toContainText('No answer from the server');
+    await expect(here.locator('#account-others-code')).toHaveValue(code);
+    await here.locator('#account-others-go').click();
+    await expect(here.locator('#account-others-text')).toHaveText("The other devices are signed out. You're still signed in here.");
+    expect([await sessionStatus(a), await sessionStatus(b)]).toEqual([200, 401]);
+
+    // This device after a reload, and its other tab with a write.
+    await here.reload(); await accountAfterReload(here);
+    await expect(here.locator('#account-identity')).toContainText('Signed in');
+    await dismissFullscreenOffer(hereTab);
+    await renameFromMenu(hereTab, 'Renamed here');
+    await syncUntil(hereTab, async () => { await expect.poll(() => dirtyOf(hereTab), { timeout: 2000 }).toBe(false); });
+
+    // The other device: both tabs fall back to the guest save on their next request, the unsynced edit is gone.
+    await b.setOffline(false);
+    await syncUntil(lost, async () => { await expect.poll(() => scopeOf(lost), { timeout: 2000 }).toBeNull(); }, 2 * IDLE_MS);
+    for (const page of [lost, lostTab]) {
+      await syncUntil(page, async () => { await expect(page.locator('#m-profile1')).toContainText('Guest there', { timeout: 2000 }); });
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/);
+    }
+    expect(await lost.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/Account name|Offline edit|Renamed here/);
+
+    // Signing in again brings the account back as it is on the server, without a choice.
+    await account(lost);
+    await confirmLink(lost, await requestLink(lost, 'others@example.test'));
+    await expect(lost.locator('#m-profile1')).toContainText('Renamed here');
+    await expect(popupOf(lost)).toBeHidden();
+    expect(await sessionStatus(a)).toBe(200);
+  } finally { await a.close(); await b.close(); }
+});
+
+test('2649 a save choice open on a signed-out device keeps both saves and returns after signing in again', async ({ browser }) => {
+  await seededAccount(browser, 'choice@example.test', 'Account save', true);
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const here = await a.newPage(), lost = await b.newPage();
+    await profile(here, 'Empty guest');
+    await expect.poll(() => here.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(here); await confirmLink(here, await requestLink(here, 'choice@example.test'));
+    await profile(lost, 'Played guest', true);
+    await expect.poll(() => lost.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(lost); await confirmLinkToPopup(lost, await requestLink(lost, 'choice@example.test'));
+
+    const code = await askSignOutOthers(here);
+    await here.locator('#account-others-code').fill(code);
+    await here.locator('#account-others-go').click();
+    await expect(here.locator('#account-others-text')).toContainText('The other devices are signed out');
+
+    // The stale choice reaches no account: the server refuses it, the guest save stays.
+    const popup = popupOf(lost);
+    await popup.locator('[data-keep="local"]').click();
+    await popup.locator('[data-act="confirm"]').click();
+    await expect(popup).toBeHidden({ timeout: 20_000 });
+    await expect(lost.locator('#m-profile1')).toContainText('Played guest', { timeout: 20_000 });
+    await expect(lost.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/, { timeout: 20_000 });
+
+    await account(lost); await confirmLinkToPopup(lost, await requestLink(lost, 'choice@example.test'));
+    await expect(popup.locator('[data-save="local"]')).toContainText('Played guest');
+    await expect(popup.locator('[data-save="other"]')).toContainText('Account save');
+    await resolveConflict(lost, 'other');
+    await expect(lost.locator('#m-profile1')).toContainText('Account save');
+  } finally { await a.close(); await b.close(); }
+});
 
 /** A player whose account already holds a profile, in their own browser context. */
 async function seededAccount(browser: import('@playwright/test').Browser, email: string, name: string, played = false): Promise<void> {

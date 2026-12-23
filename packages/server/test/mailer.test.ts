@@ -8,24 +8,24 @@ const config = { host: 'smtp.example.com', port: 465, secure: true, user: 'user'
 
 // Hand-written markers per language, independent of the copy table: a mail in one language holds none of the others.
 const MARKERS = {
-  de: { login: 'Fast am Strand!', delete: 'Konto löschen?', subject: { login: 'Anmeldung', delete: 'Konto löschen' } },
-  en: { login: 'Almost on the beach!', delete: 'Delete your account?', subject: { login: 'Sign in', delete: 'Delete account' } },
-  es: { login: '¡Ya casi estás en la playa!', delete: '¿Eliminar tu cuenta?', subject: { login: 'Iniciar sesión', delete: 'Eliminar cuenta' } },
-  it: { login: 'Quasi in spiaggia!', delete: 'Eliminare il tuo account?', subject: { login: 'Accedi', delete: 'Elimina account' } },
-  fr: { login: 'Presque sur la plage !', delete: 'Supprimer ton compte ?', subject: { login: 'Connexion', delete: 'Supprimer le compte' } },
-  pl: { login: 'Prawie na plaży!', delete: 'Usunąć konto?', subject: { login: 'Logowanie', delete: 'Usuń konto' } },
-  tr: { login: 'Plaja az kaldı!', delete: 'Hesabın silinsin mi?', subject: { login: 'Giriş', delete: 'Hesabı sil' } },
-  da: { login: 'Næsten på stranden!', delete: 'Slet din konto?', subject: { login: 'Log ind', delete: 'Slet konto' } },
+  de: { login: 'Fast am Strand!', delete: 'Konto löschen?', signOut: 'Andere Geräte abmelden?', subject: { login: 'Anmeldung', delete: 'Konto löschen', signOut: 'Andere Geräte abmelden' } },
+  en: { login: 'Almost on the beach!', delete: 'Delete your account?', signOut: 'Sign out other devices?', subject: { login: 'Sign in', delete: 'Delete account', signOut: 'Sign out devices' } },
+  es: { login: '¡Ya casi estás en la playa!', delete: '¿Eliminar tu cuenta?', signOut: '¿Cerrar otras sesiones?', subject: { login: 'Iniciar sesión', delete: 'Eliminar cuenta', signOut: 'Cerrar otras sesiones' } },
+  it: { login: 'Quasi in spiaggia!', delete: 'Eliminare il tuo account?', signOut: 'Disconnettere gli altri?', subject: { login: 'Accedi', delete: 'Elimina account', signOut: 'Disconnetti dispositivi' } },
+  fr: { login: 'Presque sur la plage !', delete: 'Supprimer ton compte ?', signOut: 'Déconnecter les autres ?', subject: { login: 'Connexion', delete: 'Supprimer le compte', signOut: 'Déconnecter les appareils' } },
+  pl: { login: 'Prawie na plaży!', delete: 'Usunąć konto?', signOut: 'Wylogować inne urządzenia?', subject: { login: 'Logowanie', delete: 'Usuń konto', signOut: 'Wyloguj urządzenia' } },
+  tr: { login: 'Plaja az kaldı!', delete: 'Hesabın silinsin mi?', signOut: 'Diğer cihazlardan çıkış?', subject: { login: 'Giriş', delete: 'Hesabı sil', signOut: 'Diğer cihazlardan çıkış' } },
+  da: { login: 'Næsten på stranden!', delete: 'Slet din konto?', signOut: 'Log andre enheder ud?', subject: { login: 'Log ind', delete: 'Slet konto', signOut: 'Log enheder ud' } },
 } as const;
 const lastMail = () => sendMail.mock.calls.at(-1)![0];
-const expectOnly = (lang: keyof typeof MARKERS, purpose: 'login' | 'delete') => {
+const expectOnly = (lang: keyof typeof MARKERS, purpose: 'login' | 'delete' | 'signOut') => {
   const { subject, text, html } = lastMail();
   expect(subject).toBe(`Wobble Beach – ${MARKERS[lang].subject[purpose]}`);
   expect(html).toContain(MARKERS[lang][purpose]);
   expect(html).toContain(`<html lang="${lang}">`);
   expect(new Set([...html!.matchAll(/ lang="([a-z]+)"/g)].map(match => match[1]))).toEqual(new Set([lang]));
   for (const other of LANGS.filter(code => code !== lang)) {
-    for (const marker of [MARKERS[other].login, MARKERS[other].delete]) {
+    for (const marker of [MARKERS[other].login, MARKERS[other].delete, MARKERS[other].signOut]) {
       expect(html).not.toContain(marker);
       expect(text).not.toContain(marker);
     }
@@ -66,6 +66,25 @@ describe('branded single-language mail', () => {
     expect(text).not.toContain('048213');
     expect(html).not.toContain('048213');
     expect(html).not.toContain('account-token=');
+    mailer.close();
+  });
+
+  it.each(LANGS)('sends the %s code for signing out other devices in that language, without a link that acts', async lang => {
+    const mailer = smtpMailer(config);
+    await mailer.sendSignOutCode('player@example.com', '048213', lang);
+    const { text, html } = expectOnly(lang, 'signOut');
+    expect(text).toContain('048213');
+    expect(html).toContain('048213');
+    expect(text).not.toMatch(/https?:/);
+    expect([...html.matchAll(/href="([^"]*)"/g)].map(m => m[1])).toEqual(['https://wobble-beach.gg']);
+    mailer.close();
+  });
+
+  it('escapes the sign-out code and falls back to English', async () => {
+    const mailer = smtpMailer(config);
+    await mailer.sendSignOutCode('player@example.com', '<b>');
+    expect(expectOnly('en', 'signOut').html).toContain('&lt;b&gt;');
+    expect(lastMail().html).not.toContain('<b>');
     mailer.close();
   });
 

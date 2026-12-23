@@ -9,6 +9,7 @@ account-deletion-status composition
 account-form composition
 account-save-status composition
 account-session composition
+account-sign-out-others composition
 account-sign-out-refused composition
 account-status composition
 admin-accounts composition
@@ -81,6 +82,7 @@ friends composition
 fullscreen-offer per-state-atom
 game-over-awards composition
 game-over-buttons composition
+game-over-figures composition
 help-tip per-state-atom
 help-tip-upward per-state-atom
 home-account-signed-in composition
@@ -159,6 +161,7 @@ online-card-unreachable composition
 online-end composition
 online-end-afk composition
 online-end-departure composition
+online-end-figures composition
 online-end-friend composition
 online-end-give-up composition
 online-end-ranked composition

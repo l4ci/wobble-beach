@@ -3,11 +3,13 @@ import type { AdminStats } from '@wobble/shared';
 import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor, type AdminAccountName } from './admin-accounts';
 import type { AdminAccounts } from '@wobble/shared';
 import { inWindow, seriesStart, utcDay } from './admin-store';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AccountProof } from './account-save-store';
 import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
+/** Compares two stored or computed hashes in constant time. */
+export const sameHash=(a:string,b:string):boolean=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
 export interface Account { accountId:string; isAdmin:boolean; email:string }
 /** Only the redemption that changes an inactive account to active reports true. */
 export interface AccountSignIn extends Account { firstActivation:boolean }
@@ -22,6 +24,19 @@ export type CodeAttempt =
  | { status:'locked' }
  /** No live grant with a code for this binding: expired, used, or never issued. */
  | { status:'none' };
+/** Outcome of one confirmation of "sign out other devices" (#2649). A refusal ends no session. */
+export type SignOutOthers =
+ /** Every other session of the account ended with this call. */
+ | 'done'
+ /** This code already did so (the first answer was most likely lost): nothing ended now, so a session begun since stays. */
+ | 'repeated'
+ | 'wrong-code'
+ /** The code used all its guesses. */
+ | 'locked'
+ /** No live code for this session: expired, replaced or never asked for. */
+ | 'expired'
+ /** The initiating session is not live any more. */
+ | 'unauthorized';
 export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash:string; idleMs:number; absoluteMs:number; clock?:()=>number;
  /** How long a redeemed link may be retried by the same browser, when the response with the session was lost. 0 or absent: single use. */
  retryMs?:number }
@@ -53,6 +68,10 @@ export interface AuthStore {
  touch(accountId:string,at:number):Promise<Activity|null>;
  setRole(accountId:string,isAdmin:boolean):Promise<boolean>;
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
+ /** Keeps the one open sign-out code of this session (a new one replaces it) and returns the account's address; null without a live session. */
+ issueSignOutOthers(proof:AccountProof,codeHash:string,expiresAt:number):Promise<string|null>;
+ /** Checks the code and ends every other session of the account in one step, serialised with logins. The used code stays as a receipt until it expires. */
+ signOutOthers(proof:AccountProof,codeHash:string,maxAttempts:number):Promise<SignOutOthers>;
 }
 /** Construction-only capabilities shared with the memory document store, never part of `AuthStore`. */
 export interface MemoryAuthState {
@@ -70,6 +89,8 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
+ /** Session hash -> its open sign-out code; `done` marks the receipt. */
+ const signOutCodes=new Map<string,{accountId:string;codeHash:string;attempts:number;epoch:number;expiresAt:number;done:boolean}>();
  const redeemed=new Map<string,{requestHash:string;accountId:string;sessionHash:string;until:number}>();
  const lastOnline=new Map<string,number>();const previousVisit=new Map<string,number>();const fenced=new Set<string>();let pending:Promise<void>|undefined;
  const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
@@ -80,6 +101,7 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
   for(const [k,s] of sessions)if(s.idleAt<=now||s.absoluteAt<=now)sessions.delete(k);
   for(const [k,r] of redeemed)if(r.until<=now)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.expiresAt<=now||!sessions.has(g.sessionHash))deletionGrants.delete(k);
+  for(const [k,g] of signOutCodes)if(g.expiresAt<=now||!sessions.has(k))signOutCodes.delete(k);
  }
  function purge(id:string):void {
   const entry=[...accounts].find(([,a])=>a.accountId===id);const email=entry?.[0];
@@ -87,6 +109,7 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
   for(const [k,r] of redeemed)if(r.accountId===id)redeemed.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
+  for(const [k,g] of signOutCodes)if(g.accountId===id)signOutCodes.delete(k);
   numbers.retire(id);
   if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);lastOnline.delete(id);previousVisit.delete(id);fenced.delete(id);
  }
@@ -176,6 +199,24 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
    if(!live(proof.sessionHash,proof.accountId,proof.now()))return null;
    const entry=[...accounts].find(([,a])=>a.accountId===proof.accountId)!;
    deletionGrants.set(hash,{accountId:proof.accountId,sessionHash:proof.sessionHash,epoch:epochs.get(proof.accountId)??0,expiresAt});return entry[0];
+  },
+  async issueSignOutOthers(proof,codeHash,expiresAt){
+   if(pending)await pending;cleanup(proof.now());if(fenced.has(proof.accountId))throw new CloudUnavailableError();
+   if(!live(proof.sessionHash,proof.accountId,proof.now()))return null;
+   signOutCodes.set(proof.sessionHash,{accountId:proof.accountId,codeHash,attempts:0,epoch:epochs.get(proof.accountId)??0,expiresAt,done:false});
+   return accountOf(proof.accountId)!.email;
+  },
+  async signOutOthers(proof,codeHash,maxAttempts){
+   if(pending)await pending;cleanup(proof.now());if(fenced.has(proof.accountId))throw new CloudUnavailableError();
+   // Synchronous from here on: no login or second confirmation can interleave.
+   if(!live(proof.sessionHash,proof.accountId,proof.now()))return 'unauthorized';
+   const g=signOutCodes.get(proof.sessionHash);if(!g||g.epoch!==(epochs.get(proof.accountId)??0))return 'expired';
+   if(g.attempts>=maxAttempts)return 'locked';
+   if(!sameHash(g.codeHash,codeHash))return ++g.attempts>=maxAttempts?'locked':'wrong-code';
+   if(g.done)return 'repeated';
+   for(const [k,s] of sessions)if(s.accountId===proof.accountId&&k!==proof.sessionHash)sessions.delete(k);
+   for(const [k,r] of redeemed)if(r.accountId===proof.accountId)redeemed.delete(k);
+   g.done=true;return 'done';
   },
  };
  return {auth,isSessionLive:live,deletion:memoryDeletion};

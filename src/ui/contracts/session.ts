@@ -1,7 +1,7 @@
 import type { FirstMatch } from '../../profile/play-history';
 import type { InputSelection } from '../../profile/input-selection';
 import type { CustomRules } from '../../config/rules';
-import type { Profile, ProfileRef, ProfileStats, Settings } from '../../config/types';
+import type { Profile, ProfileRef, ProfileStats, Settings, SkinRef } from '../../config/types';
 import type { GameAwardView } from '../../profile/economy';
 import type { Tournament } from '../../tournament/model';
 import type { VisibleFeatures } from '../../profile/features';
@@ -87,4 +87,6 @@ export interface MatchParticipant {
   readonly name: string;
   readonly color: string;
   readonly difficulty: number | null;
+  /** What the side wears in this match (live); the default look in Purist mode. */
+  readonly skin: SkinRef;
 }

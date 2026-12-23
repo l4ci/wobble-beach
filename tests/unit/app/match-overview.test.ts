@@ -14,8 +14,8 @@ it.each([0, 1, 2])('shows actual identities and difficulty %i only for bots', le
   s.botIdentities[1] = { name: 'Actual Robot', skin: { id: 'bumps', parts: [] } };
   s.personality = ['wall', 'lobber'];   // #1815: the started match plays a personality, but no screen is told it
   expect(matchOverview(app).participants).toEqual([
-    { name: 'Human', color: s.match.blobs[0].color, difficulty: null },
-    { name: 'Actual Robot', color: s.match.blobs[1].color, difficulty: level },
+    { name: 'Human', color: s.match.blobs[0].color, difficulty: null, skin: s.skins[0] },
+    { name: 'Actual Robot', color: s.match.blobs[1].color, difficulty: level, skin: s.skins[1] },
   ]);
   s.mode = 'bots';
   expect(matchOverview(app).participants.map(p => p.difficulty)).toEqual([level, level]);
@@ -108,4 +108,10 @@ it('a give-up during a set break shows no extra running set', () => {
   const s = scored([1, 0], [[15, 11]], [15, 11]);
   s.giveUp = { giver: 0 };
   expect(matchScoreOf(s).setScores).toEqual([[15, 11]]);
+});
+it('carries what each side wears in the match, for the figures on the result board (#2809)', () => {
+  const app = fixture(), s = app.session;
+  s.mode = '2p';
+  s.skins = [{ id: 'spiky', parts: ['crown'] }, { id: 'bumps', parts: [] }];
+  expect(matchOverview(app).participants.map(p => p.skin)).toEqual([{ id: 'spiky', parts: ['crown'] }, { id: 'bumps', parts: [] }]);
 });

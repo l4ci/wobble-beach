@@ -1,4 +1,5 @@
 import { COLOR_NAMES, DEFAULT_COLOR, PALETTES, paletteFor, type ColorName } from '../../data/colors';
+import type { FaceKind } from '../../config/face-kind';
 import type { SkinRef } from '../../config/types';
 import { colorOfItem, itemById, normSkinRef } from '../../data/items';
 import { ballById } from '../../data/balls';
@@ -7,7 +8,7 @@ import { drawBall } from '../ball';
 import { BALL_STYLES } from '../ball-styles';
 import { mkBlob } from '../../sim/blob';
 import { drawBlob } from '../blob';
-import { loadSkinParts, resolveSkin } from './registry';
+import { DEFAULT_SKIN_REF, loadSkinParts, resolveSkin, skinPartsLoaded } from './registry';
 
 /** Fixed full-figure window: current hats reach about y=-135, feet y=2. */
 export const ITEM_IMAGE_SIZE = 160;
@@ -104,6 +105,32 @@ export async function drawReplayWobble(canvas: HTMLCanvasElement, skin: SkinRef,
   drawBlob(ctx, blob, 0, {
     shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
     look: { x: blob.x + 100, y: blob.y - 70 },
+    ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    skin: resolveSkin(ref),
+  });
+}
+
+/** Drawing window of a result figure in wobble units: hats reach about 135 above the feet, head items 57 to each side. */
+export const RESULT_FIGURE = { width: 128, height: 140, feet: 138 } as const;
+
+/** One player of a finished match: what the side wore, its face and the side it faces from (0 looks right, 1 looks left). */
+export interface ResultFigure { skin: SkinRef; fill: string; face: FaceKind; side: 0 | 1; /** False in Purist mode: plain colour paint. */ colorEffects: boolean }
+
+/** A player's wobble on the result board (#2809), feet on the canvas's bottom edge, `height` canvas pixels tall. A skin whose parts are not loaded draws as the default look, as on the court. */
+export function drawResultWobble(canvas: HTMLCanvasElement, figure: ResultFigure, height: number): void {
+  const ref = skinPartsLoaded([figure.skin]) ? normSkinRef({ id: figure.skin.id, parts: [...figure.skin.parts] }) : DEFAULT_SKIN_REF;
+  const k = height / RESULT_FIGURE.height;
+  canvas.width = Math.round(RESULT_FIGURE.width * k); canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(k, k);
+  const palette = paletteFor(figure.fill);
+  const blob = mkBlob(RESULT_FIGURE.width / 2, palette.base, palette.shade, '');
+  blob.y = RESULT_FIGURE.feet;
+  drawBlob(ctx, blob, figure.side, {
+    shadow: null, frame: 0, phase: 'menu', face: figure.face, palette, colorEffects: figure.colorEffects,
+    look: { x: blob.x + (figure.side === 0 ? 100 : -100), y: blob.y - 70 },
     ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     skin: resolveSkin(ref),
   });
