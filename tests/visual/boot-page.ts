@@ -12,18 +12,6 @@ export interface SeedOptions {
   clock?: 'deterministic' | Date;
 }
 
-/**
- * Keeps a `blur` the browser itself sends to the window away from the game, which pauses a match on lost focus (#2849).
- * `seedPage` and `bootPage` include it; a spec that plays a match without them calls it before its navigation.
- * A spec that tests the pause dispatches its own event: that one is not trusted and still reaches the production listener.
- * `visibilitychange` stays: a reload fires it too, and the game then saves the open match.
- */
-export async function dropBrowserBlur(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.addEventListener('blur', (e) => { if (e.isTrusted && e.target === window) e.stopImmediatePropagation(); }, true);
-  });
-}
-
 /** Register a preset before navigation, or apply it to the current document with `now`. */
 export async function seedPage<Arg = undefined>(page: Page, options: SeedOptions, afterSeed?: (arg: Arg) => void, arg?: Arg): Promise<void> {
   // Keep the guard, writes and custom setup in one init script. Playwright does not
@@ -47,9 +35,8 @@ export async function seedPage<Arg = undefined>(page: Page, options: SeedOptions
   // The clock still installs on every document, even when a reload keeps its save.
   if (options.clock === 'deterministic') content += '\n' + await readFile(join(import.meta.dirname, 'determinism.js'), 'utf8');
   else if (options.clock) await page.clock.setFixedTime(options.clock);
-  if (options.now) { await page.evaluate(content); return; }
-  await dropBrowserBlur(page);
-  await page.addInitScript({ content });
+  if (options.now) await page.evaluate(content);
+  else await page.addInitScript({ content });
 }
 
 export async function bootPage(page: Page, options: SeedOptions & {
