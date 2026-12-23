@@ -277,7 +277,7 @@ const modeCases: LibraryCase[] = [
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
       { state: 'career', selector: '#mg-solo > .tiles > .modebtn[data-mode="bots"] + #mode-career[data-mode="career"]:last-child:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
-      { state: 'career', selector: `#mode-career > canvas[data-thumb="${CAREER_OPPONENTS[0]!.skin.parts[0]}"]:first-child` },
+      { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
       { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name#oc-ranked-name' },
       { state: 'online-search-tiles', selector: '#oc-friend.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.friend"]' },
@@ -296,7 +296,7 @@ const modeCases: LibraryCase[] = [
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
     expectations: [
       { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
-      { state: 'career-complete', selector: `#mode-career > canvas[data-thumb="${lastBoss.skin.parts[0]}"]` },
+      { state: 'career-complete', selector: `#mode-career > .mode-scene[data-drawn="career ${lastBoss.skin.parts[0]}"][data-ready]` },
     ],
     mount: fixture => mountModes(fixture, { profile: true }, false, CAREER_OPPONENTS.length),
   },

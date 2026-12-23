@@ -133,7 +133,7 @@ export const foundations: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/mode-icons.ts', symbol: 'modeIcon', selector: '.mode-icon' }, style('mode-icons.css', '.mode-icon')],
 
     capabilities: 'Production factory; DOM only. Size follows font-size, colour follows currentColor.',
-    obligations: ['The mode cards show the mode icons in the play-screen mode-select case; the weekly event icon is on the weekly event card (weekly-event cases) and the quick play buttons show their mode icons (home-profile case); only the Custom rules icon has no screen yet and appears here only.'],
+    obligations: ['The quick play buttons show their mode icons (home-profile case) and the weekly event icon is on the weekly event card (weekly-event cases); the play tiles show pictures instead (mode-select case, #2812); only the Custom rules icon has no screen yet and appears here only.'],
     expectations: MODE_ICON_IDS.map(id => ({ state: id, selector: `#library-specimen [data-mode-icon="${id}"] .mode-icon :is(path, rect, circle)` })),
     async mount({ card }) {
       const root = specimen(card, 'Mode icons');
