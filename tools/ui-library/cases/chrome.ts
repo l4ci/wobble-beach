@@ -9,7 +9,7 @@ import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
 import { settingsFixture } from '../fixtures';
 import { mountHomeMenu, PORTS_NOTE as NOTE, showToolbar } from '../case-setup';
-import { click } from '../acts';
+import { click, until } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
 import { PALETTES } from '../../../src/data/colors';
@@ -259,6 +259,8 @@ const podiumOf = (names: readonly string[], purist = false) => async (): Promise
   };
   await playRun(tour, 99);
   render();
+  // The figures are drawn once their size is known, a frame after the render.
+  await until('.podium:not(:has(.pod-figure:not([data-ready])))');
 };
 const tourPodium: LibraryCase = {
   ...tourMeta, ...decl('tournament-podium'), title: 'Tournament overlay · wobbles on the podium',
