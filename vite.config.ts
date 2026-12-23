@@ -93,6 +93,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (/\/src\/ui\/components\/qr-(svg|encode)\.ts$/.test(id)) return { stage: 'screen', name: 'qr-code' };
     // The wobble pictures: loaded by the first screen that shows one, and by the onboarding form after its first paint (#2811).
     if (id.endsWith('/src/render/skins/item-image.ts')) return { stage: 'screen', name: 'item-image' };
+    // The pictures of the play tiles (#2812): loaded when the Play screen opens.
+    if (id.endsWith('/src/render/mode-scenes.ts')) return { stage: 'screen', name: 'mode-scenes' };
   }
   return undefined;
 };

@@ -185,12 +185,11 @@ describe('Online search tiles (#1888)', () => {
       const tile = t.$(id);
       expect(tile.classList.contains('modebtn'), id).toBe(true);
       // Ranked also holds the place line (#2588), hidden until a place is known.
-      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-art', 'mode-name', 'mode-sub'] : ['mode-art', 'mode-name']);
+      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-scene', 'mode-name', 'mode-sub'] : ['mode-scene', 'mode-name']);
       expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
-      expect(tile.querySelector('svg')).toBeTruthy();
     }
     t.modes.render();
-    expect(t.$('oc-ranked').querySelector('svg')).toBeTruthy();
+    expect(new Set(['oc-quick', 'oc-ranked', 'oc-friend'].map(id => t.$(id).querySelector('canvas')!.getAttribute('data-scene'))).size).toBe(3);
   });
   it('a blocked or hidden Online tile is skipped by initial keyboard focus', () => {
     const t = setup(SIGNED_IN, { reach: 'unreachable' });
@@ -214,13 +213,13 @@ describe('online card: the three big buttons and the Ranked place (#2588)', () =
     expect(t.doc.getElementById('oc-leaderboard')).toBeNull();
     expect(t.modes.el.querySelectorAll('.oc-link')).toHaveLength(0);
   });
-  it('Invite a friend is a big tile like Quick-Match and Ranked: icon and name, in one row, for a guest too (it opens the lobby: see the Back test above)', () => {
+  it('Invite a friend is a big tile like Quick-Match and Ranked: picture and name, in one row, for a guest too (it opens the lobby: see the Back test above)', () => {
     for (const account of [SIGNED_IN, SIGNED_OUT]) {
       const t = setup(account);
       const [quick, ranked, friend] = ['oc-quick', 'oc-ranked', 'oc-friend'].map(id => t.$(id));
       for (const tile of [quick, ranked, friend]) {
         expect(tile.classList.contains('modebtn'), `#${tile.id} is a modebtn`).toBe(true);
-        expect(tile.querySelector('.mode-art'), `#${tile.id} has an icon`).not.toBeNull();
+        expect(tile.querySelector('.mode-scene'), `#${tile.id} has a picture`).not.toBeNull();
         expect(tile.querySelector('.mode-name'), `#${tile.id} has a name`).not.toBeNull();
       }
       expect(friend.querySelector('.mode-name')!.getAttribute('data-i18n')).toBe('menu.online.friend');
