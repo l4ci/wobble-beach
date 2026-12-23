@@ -5,6 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentOverlay, type TournamentOverlayPorts } from '../../../src/ui/screens/tournament-overlay';
 import { fakeDom } from './fake-dom';
 import { t } from '../../../src/i18n';
+import { COLORS } from '../../../src/data/colors';
 
 vi.mock('../../../src/ui/device', () => ({ menuBtn: { classList: { remove: () => {} } } }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
@@ -124,5 +125,42 @@ describe('tournament overlay mount', () => {
     recordResult(p.tour, { winIdx: 1, score: [9, 15], points: [9, 15], sets: [0, 1], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [0, 1], faults: [1, 0], touches: [8, 9] } });
     screen.render();
     expect(rewardSound.mock.calls).toEqual([['tournament'], ['tournament']]);
+  });
+});
+
+// #2816: every match leads by a line to the match its winner enters, and an open place names the match that fills it.
+describe('tournament bracket lines', () => {
+  const NAMES = ['Ann', 'Ben', 'Cy', 'Di', 'Eve', 'Fay', 'Gus', 'Hal'];
+  /** The bracket markup after `played` matches; the first-named player wins each one. */
+  function bracket(format: 'single' | 'double', players: number, played: number, winIdx: 0 | 1 = 0) {
+    const d = dom(), p = ports();
+    p.tour.format = format;
+    p.tour.players = NAMES.slice(0, players).map((name, i) => ({ name, color: (['Orange', 'Blau', 'Rot', 'Gelb'] as const)[i % 4], device: 'wasd', profileId: null, stats: newPlayerStats() }));
+    startRun(p.tour, seededRng(1));
+    for (let i = 0; i < played && nextMatch(p.tour); i++) recordResult(p.tour, { winIdx, score: winIdx ? [9, 15] : [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 1, rally: 1, smashes: [0, 0], faults: [0, 0], touches: [1, 1] } });
+    mountTournamentOverlay(p.ctx).show();
+    const html = d.get('t-bracket').innerHTML;
+    return { html, tour: p.tour, links: [...html.matchAll(/<i class="link[^"]*"[^>]*>/g)].map(m => m[0]) };
+  }
+
+  it.each([['single', 4, 2], ['single', 8, 6], ['double', 2, 1], ['double', 4, 5], ['double', 8, 13]] as const)('%s with %i players draws a line for each match whose winner plays on', (format, players, lines) => {
+    expect(bracket(format, players, 0).links).toHaveLength(lines);
+  });
+  it('a finished match colours its line in the colour of its winner, an open one does not', () => {
+    const { links, tour } = bracket('single', 4, 1);
+    const winner = tour.players[tour.lastResult!.winner];
+    expect(links.filter(l => l.includes('done'))).toEqual([expect.stringContaining(`--line:${COLORS[winner.color][0]}`)]);
+  });
+  it('open places name the winner or the loser of the match that fills them', () => {
+    const { html } = bracket('double', 4, 0);
+    const open = [...html.matchAll(/tbd"><span>([^<]*)</g)].map(m => m[1]);
+    const W = (n: number) => t('menu.tour.winnerOf', { n }), L = (n: number) => t('menu.tour.loserOf', { n });
+    // Play order: 1 and 2 semi-finals, 3 losers' round 1, 4 final, 5 losers' round 2, 6 grand final.
+    expect(open).toEqual([W(1), W(2), W(4), W(5), L(1), L(2), W(3), L(4)]);
+  });
+  it('the decider after a lost grand final hangs on the grand final', () => {
+    const { links, tour } = bracket('double', 4, 6, 1);
+    expect(tour.gf).toHaveLength(2);
+    expect(links).toHaveLength(6);
   });
 });
