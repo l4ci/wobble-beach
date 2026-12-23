@@ -100,7 +100,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -132,7 +132,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);
   router.register(ONLINE_STATUS_DEF, status);
-  router.show('m-sub');
+  if (!opts.closed) router.show('m-sub');
   const menuEl = { classList: { contains: () => false, add() {}, remove() {} } } as unknown as HTMLElement;
   const keyboard = createMenuKeyboard(menuEl, router);
   /** What the app does when Back pops a history entry onto `/play`: the route shows `m-sub` and renders it. */

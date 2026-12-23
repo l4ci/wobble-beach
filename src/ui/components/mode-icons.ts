@@ -3,6 +3,8 @@
  * no fills). One module for the mode cards, the weekly event card, the quick play buttons and the UI library; quests follow.
  * Source: docs/design/2026-11-16-mode-icons-quest-help.html, section "Gewählt" (G1, G6).
  */
+import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
+
 export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'ranked' | 'career' | 'weekly' | 'custom' | 'friend';
 
 /** SVG inner markup per icon. `custom` is the Custom rules marker (mirrored wrench), not a mode. */
@@ -35,4 +37,25 @@ const SLASH = '<svg class="mode-slash" viewBox="0 0 24 24" aria-hidden="true" fo
 /** The icon with the red diagonal slash. Decorative like `modeIcon`: the text beside it says what is excluded. */
 export function modeIconCrossed(id: ModeIconId, className = ''): string {
   return `<span class="mode-cross${className ? ` ${className}` : ''}" aria-hidden="true">${modeIcon(id)}${SLASH}</span>`;
+}
+
+/** The picture of a play tile (#2812): an empty canvas in the group's colour until `paintModeScenes` draws it. */
+export function modeScene(id: ModeSceneId): string {
+  return `<canvas class="mode-scene" data-scene="${id}" width="850" height="100" aria-hidden="true"></canvas>`;
+}
+
+/**
+ * Draws the pictures under `root` that are not drawn yet; the career picture again when its opponent changed. The painter loads
+ * with the first call, so call it when the tiles show. A picture whose load failed stays plain and is tried again by the next call.
+ */
+export function paintModeScenes(root: ParentNode, career: SceneLook | null): void {
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('.mode-scene')) {
+    const id = canvas.getAttribute('data-scene') as ModeSceneId, look = id === 'career' ? career : undefined;
+    if (look === null) continue;   // no career tile on show
+    const drawn = `${id} ${look?.item ?? ''}`;
+    if (canvas.dataset.drawn === drawn) continue;
+    canvas.dataset.drawn = drawn;
+    import('../../render/mode-scenes').then(m => m.drawModeScene(canvas, id, look))
+      .then(() => { canvas.dataset.ready = ''; }, () => { if (canvas.dataset.drawn === drawn) delete canvas.dataset.drawn; });
+  }
 }

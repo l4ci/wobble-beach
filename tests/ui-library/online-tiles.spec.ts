@@ -15,7 +15,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
       const bot = root.querySelector('[data-mode="bot"]')!.getBoundingClientRect();
       const cards = root.querySelector('.cards')!;
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!;
-      const picture = (el: Element) => el.querySelector('svg')!.innerHTML;
+      const picture = (el: Element) => el.querySelector<HTMLCanvasElement>('.mode-scene[data-ready]')?.toDataURL();
       const friend = root.querySelector<HTMLElement>('#oc-friend')!;
       const card = root.querySelector('.online-card')!.getBoundingClientRect();
       return {
@@ -28,7 +28,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
         // #1439 Q3: only a narrow window under 667 px height may scroll.
         scrolls: cards.scrollHeight > cards.clientHeight + 1,
         tiles: [quick, ranked, friend].map(el => {
-          const box = el.getBoundingClientRect(), art = el.querySelector('.mode-art')!.getBoundingClientRect();
+          const box = el.getBoundingClientRect(), art = el.querySelector('.mode-scene')!.getBoundingClientRect();
           const name = el.querySelector<HTMLElement>('.mode-name')!, text = name.getBoundingClientRect();
           return { sameSize: Math.abs(box.width - bot.width) <= 1 && Math.abs(box.height - bot.height) <= 1,
             pictureAbove: art.bottom <= text.top + 1,
@@ -46,8 +46,8 @@ for (const id of ['online-card', 'online-card-lookup', 'online-card-signed-out',
     await navigateCase(page, id);
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await expect(frame.locator('#oc-quick.modebtn > .mode-art > svg')).toHaveCount(1);
-    await expect(frame.locator('#oc-ranked.modebtn > .mode-art > svg')).toHaveCount(1);
+    await expect(frame.locator('#oc-quick.modebtn > .mode-scene[data-ready]')).toHaveCount(1);
+    await expect(frame.locator('#oc-ranked.modebtn > .mode-scene[data-ready]')).toHaveCount(1);
     await expect(frame.locator('#oc-ranked > .mode-name')).not.toHaveText('');
   });
 }
@@ -86,7 +86,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
     await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
       const box = (el: Element) => el.getBoundingClientRect();
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!, friend = root.querySelector('#oc-friend')!;
-      const parts = ['.mode-art', '.mode-name', '.mode-sub'].map(sel => ranked.querySelector<HTMLElement>(sel)!);
+      const parts = ['.mode-scene', '.mode-name', '.mode-sub'].map(sel => ranked.querySelector<HTMLElement>(sel)!);
       const whole = (el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
       return {
         sameHeight: [ranked, friend].every(el => Math.abs(box(el).height - box(quick).height) <= 1),
