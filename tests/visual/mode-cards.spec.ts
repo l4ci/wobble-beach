@@ -44,21 +44,18 @@ test('Play entrance #1898: releasing off a settled tile still cancels @desktop',
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
-    test('mode tiles carry one line icon and a name, no wobble pictures, and still open setup @desktop @mobile', async ({ page }, info) => {
+    test('mode tiles carry one picture of their own and a name, and still open setup @desktop @mobile', async ({ page }, info) => {
       await seedPage(page, { preset: PRESETS.player });
       await page.goto('/dist/index.html');
       await openPlay(page);
       await finishAnimations(page);
-      await expect(page.locator('.modebtn[data-mode] .mode-art')).toHaveCount(4);
-      await expect(page.locator('.modebtn canvas, .modebtn .pic')).toHaveCount(0);
+      await expect(page.locator('.modebtn[data-mode] .mode-scene[data-ready]')).toHaveCount(4);
       const drawn = new Set<string>();
       for (const mode of modes) {
         const card = page.locator(`.modebtn[data-mode="${mode}"]`);
-        await expect(card.locator('.mode-art svg.mode-icon')).toHaveCount(1);
-        await expect(card.locator('.mode-art')).toHaveText('');
         await expect(card.locator('.mode-name')).not.toHaveText('');
         await expect(card).toHaveAttribute('title', /\S/);
-        drawn.add(await card.locator('.mode-art svg').innerHTML());
+        drawn.add(await card.locator('.mode-scene').evaluate(el => (el as HTMLCanvasElement).toDataURL()));
         if (mode === '2p' && info.project.use.hasTouch) {
           await expect(card).toHaveAttribute('aria-disabled', 'true');
           continue;
@@ -70,7 +67,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.click(mode === 'tournament' ? '#t-back' : '#m-back');
         await finishAnimations(page);
       }
-      expect(drawn.size, 'every mode tile has its own icon').toBe(modes.length);
+      expect(drawn.size, 'every mode tile has its own picture').toBe(modes.length);
     });
   });
 }

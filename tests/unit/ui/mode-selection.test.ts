@@ -33,7 +33,7 @@ function setup() {
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
-  const ctx = fakePorts<ModeSelectPorts>({ session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show, onShown() {} }, deviceEnv: () => env, query: { online: {} },
+  const ctx = fakePorts<ModeSelectPorts>({ session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show, onShown() {}, visible: () => null }, deviceEnv: () => env, query: { online: {} },
     screens: { matchSetup: { render, prepare: vi.fn() }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
   });
   const screen = mountModeSelect({ querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);

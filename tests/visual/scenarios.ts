@@ -182,6 +182,8 @@ const expectWholeTitles = async (page: Page) => {
 const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
+  // The tile pictures load with the screen (#2812); a hidden tile (career for a purist) stays undrawn.
+  await expect(page.locator('#m-sub :is(.modebtn, .mode-career):not([hidden]) > .mode-scene:not([data-ready])')).toHaveCount(0);
 };
 // 2 players is locked on phone viewports without a second input device (#79): the mobile scenarios
 // play the split screen like a tablet with a mouse attached (only `any-hover` is reported,
