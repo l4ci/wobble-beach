@@ -3,7 +3,7 @@ import { fallbackColor, type ColorName } from '../data/colors';
 import { shuffle } from '../sim/rng';
 import type { Rng } from '../sim/rng';
 import { newPlayerStats } from './model';
-import type { Match, Podium, TourPlayer, Tournament } from './model';
+import type { Match, MatchSrc, Podium, TourPlayer, Tournament } from './model';
 
 function mk(a: Match['a'], b: Match['b'], label: string): Match {
   return { a, b, srcA: null, srcB: null, winner: null, done: false, score: '', label };
@@ -125,6 +125,33 @@ export function resolveBracket(tour: Tournament): void {
 export function nextMatch(tour: Tournament): Match | null {
   for (const m of tour.order) if (!m.done && m.a !== undefined && m.b !== undefined && m.a !== null && m.b !== null) return m;
   return null;
+}
+
+type Slot = 'a' | 'b';
+const sourceOf = (m: Match, slot: Slot): MatchSrc | null => slot === 'a' ? m.srcA : m.srcB;
+
+/** Nobody will ever stand here: a bye, or a place that only a bye would fill. */
+function staysEmpty(m: Match, slot: Slot): boolean {
+  if (m[slot] !== undefined) return m[slot] === null;
+  const from = sourceOf(m, slot);
+  if (!from) return false;
+  const a = staysEmpty(from.m, 'a'), b = staysEmpty(from.m, 'b');
+  return from.kind === 'W' ? a && b : a || b;
+}
+
+/** The number of each match in the order of play, as the overlay's subtitle counts them; a match with a bye is never played and has none. */
+export function matchNumbers(tour: Tournament): Map<Match, number> {
+  const played = tour.order.filter(m => !staysEmpty(m, 'a') && !staysEmpty(m, 'b'));
+  return new Map(played.map((m, i) => [m, i + 1]));
+}
+
+/** The match whose winner or loser fills an open place, looking through byes; null when nobody will come. */
+export function filledBy(m: Match, slot: Slot): MatchSrc | null {
+  const from = sourceOf(m, slot);
+  if (!from || staysEmpty(m, slot)) return null;
+  if (staysEmpty(from.m, 'a')) return filledBy(from.m, 'b');
+  if (staysEmpty(from.m, 'b')) return filledBy(from.m, 'a');
+  return from;
 }
 
 export function podium(tour: Tournament): Podium {

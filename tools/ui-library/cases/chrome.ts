@@ -291,12 +291,15 @@ const tourAbortConfirm: LibraryCase = {
 };
 const tourDouble: LibraryCase = {
   ...tourMeta, ...decl('tournament-double'), title: 'Tournament overlay · double elimination',
-  description: `The double-elimination layout: winners and losers brackets and the grand final / decider rounds. ${NOTE}`,
+  description: `The double-elimination layout: winners and losers brackets and the grand final / decider rounds. A line leads from each match to the one its winner enters, in the winner's colour once it is played, and an open place names the match that fills it (#2816). ${NOTE}`,
    obligations: [],
   capabilities: 'Real overlay and bracket for the double format.',
   expectations: [
     { state: 'losers-bracket', selector: '#t-bracket', text: key('menu.tour.losersBracket') },
     { state: 'grand-final', selector: '#t-bracket', text: key('menu.tour.grandFinal') },
+    { state: 'winner-line', selector: '#t-bracket .link.done svg' },
+    { state: 'open-line', selector: '#t-bracket .link:not(.done) svg' },
+    { state: 'open-places', selector: '#t-bracket .match .p.tbd', text: key('menu.tour.winnerOf', { n: 4 }) },
   ],
   mount: fixture => mountTourCase(fixture, { format: 'double', names: FOUR, played: 2 }),
 };
