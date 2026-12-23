@@ -18,14 +18,14 @@ export const catalogCases: LibraryCase[] = caseDecls.map(({ id, states: [state] 
   const step = STEP[state];
   return {
     ...decl(id), title: `Career · ${state}`, group: 'Screens',
-    description: 'Production career screen (#1725) on the menu card at a fixed step of the fixture profile: four leagues of five, each opponent with its look, name, level and state; bosses carry a Boss pill and name their rules; the next opponent is the sun row with Play, a beaten one offers Play again; a finished league is marked done, the complete career shows its closing line. The start is emitted as an event.',
-    sources: [{ file: 'src/ui/screens/career.ts', symbol: 'mountCareer / careerHtml', selector: '#m-career' }, { file: 'src/data/career.ts', symbol: 'CAREER' }],
+    description: 'Production career screen (#1725) on the menu card at a fixed step of the fixture profile: four leagues of five, each opponent with its wobble in the full outfit (larger for a boss and the next opponent), name, level and state; bosses carry a Boss pill and name their rules; the next opponent is the sun row with Play, a beaten one offers Play again; a finished league is marked done, the complete career shows its closing line. The start is emitted as an event.',
+    sources: [{ file: 'src/ui/screens/career.ts', symbol: 'mountCareer / careerHtml', selector: '#m-career' }, { file: 'src/ui/components/figure-canvases.ts', symbol: 'drawFigures' }, { file: 'src/data/career.ts', symbol: 'CAREER' }],
     owners: ['m-career'],
     capabilities: 'Real career screen and progress rule; the start port is a fixture event.',
     expectations: [
       { state, selector: '#m-career .career-league[data-league="rookie"] h3', text: () => t('screens.career.league.rookie') },
       { state, selector: `#m-career .career-opp[data-opponent="${ladder[0].id}"] b`, text: nameOf(0) },
-      { state, selector: `#m-career .career-opp[data-opponent="${ladder[0].id}"] > canvas.career-look[data-thumb="${ladder[0].skin.parts[0]}"]:first-child` },
+      { state, selector: `#m-career .career-opp[data-opponent="${ladder[0].id}"] > canvas.career-look[data-ready]:first-child` },
       { state, selector: `#m-career .career-league[data-league="rookie"] .career-opp[data-boss]:last-child .career-boss`, text: () => t('screens.career.boss') },
       { state, selector: `#m-career .career-opp[data-opponent="${ladder[4].id}"] .career-rules`, text: rulesOf(4) },
       ...(state === 'fresh' ? [] : [{ state, selector: '#m-career .career-league[data-league="rookie"][data-done] h3', text: () => t('screens.career.league.rookie') }]),

@@ -2,19 +2,19 @@ import type { SessionQuery, SessionView } from '../context';
 import { ORIGIN_HOME, type HomeReturn, type ScreenRouter } from '../router';
 import { $, esc } from '../dom';
 import { closeButton } from '../components/close-button';
-import { paintItemThumbs } from '../cosmetic-tiles';
-import { insertCard, setCardTitle, type ScreenHandle } from './types';
+import { drawFigures } from '../components/figure-canvases';
+import { insertCard, setCardTitle, type PreparedScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
-import type { CareerOpponent } from '../../data/career';
+import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
 import { careerRuleInputs, careerState, type CareerSlot } from '../../profile/career';
 import { ruleChanges } from '../components/rule-pills';
-import { CAREER_LOOK_COLOR, lookOf, type CareerOrigin, type CareerPorts } from './career-model';
+import { CAREER_LOOK_COLOR, type CareerOrigin, type CareerPorts } from './career-model';
 import { CAREER_DEF } from './defs';
 
 /**
  * The career ladder (#1725) on the menu card (the beach board's menu host): four leagues of five opponents, each with its
- * look, name, level and state; bosses are marked, the next opponent is highlighted with Play, a beaten one offers Play again.
+ * wobble in its full outfit (larger for a boss and the next opponent, #2821), name, level and state; bosses are marked, the next opponent is highlighted with Play, a beaten one offers Play again.
  * The complete career shows a closing state. Purist hides the screen (`VisibleFeatures.career`); the route and the start port
  * refuse there too.
  */
@@ -47,7 +47,7 @@ function opponentHtml(o: CareerOpponent, state: CareerSlot, playable: boolean): 
   const play = playable && state !== 'locked'
     ? `<button type="button" class="btn${state === 'next' ? ' primary' : ''}" data-career="${o.id}">${t(state === 'next' ? 'screens.career.play' : 'screens.career.replay')}</button>` : '';
   return `<li class="career-opp" data-opponent="${o.id}" data-state="${state}"${o.boss ? ' data-boss' : ''}>`
-    + `<canvas class="career-look" width="40" height="40" data-thumb="${esc(lookOf(o))}" aria-hidden="true"></canvas>`
+    + `<canvas class="career-look" aria-hidden="true"></canvas>`
     + `<div class="career-who"><b>${esc(t(o.nameKey))}</b>${o.boss ? ` <span class="career-boss">${t('screens.career.boss')}</span>` : ''}`
     + `<div class="career-meta">${t(LEVEL[o.level])} · <span class="career-state">${t(STATE[state])}</span></div>`
     + `${rules ? `<div class="career-rules">${rules}</div>` : ''}`
@@ -66,9 +66,9 @@ export function careerHtml(step: number, playable: boolean): string {
   return `${note}${done}${leagues}`;
 }
 
-export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHandle & Pick<CareerPorts, 'open'> {
+export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): PreparedScreenHandle & Pick<CareerPorts, 'open'> {
   const el = insertCard(root, CAREER_DEF.id, HTML), list = $('career-list'), s = ctx.session;
-  let shown = '';
+  let shown = '', figures: ResizeObserver | null = null, visible = false;
   // The home quick play row opens the screen too (#2408); a direct address keeps the play screen, where its entry sits.
   let from: CareerOrigin = 'play';
   function render(): void {
@@ -76,8 +76,15 @@ export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHa
     if (!ctx.query.features.career && !el.hidden) { ctx.home.to('m-sub'); return; }
     const p = s.profile, html = careerHtml(p ? s.stats[p.id]?.careerStep ?? 0 : 0, !!p && !!ctx.career);
     // An unchanged list keeps its nodes: a replaced button loses a click in progress (WebKit).
-    if (html !== shown) { list.innerHTML = html; shown = html; paintItemThumbs(list, CAREER_LOOK_COLOR, 40); }
+    if (html !== shown) {
+      list.innerHTML = html; shown = html;
+      figures?.disconnect();
+      figures = drawFigures([...list.querySelectorAll('canvas')], CAREER_OPPONENTS.map(o => ({ skin: o.skin, fill: CAREER_LOOK_COLOR, face: 'neutral', side: 0, colorEffects: true })));
+    }
     if (!el.hidden) setCardTitle(t('screens.career.title'));
+    // Each showing, from an entry or its own address, starts at the next opponent, not on the beaten ones above it.
+    if (!el.hidden && !visible) list.querySelector('[data-state="next"]')?.scrollIntoView({ block: 'center' });
+    visible = !el.hidden;
   }
   list.addEventListener('click', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-career]')?.dataset.career;
@@ -88,12 +95,13 @@ export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHa
   applyI18n(el); render();
   return {
     el, def: CAREER_DEF, render,
+    // Nothing renders the screen while it is hidden: each entry (address, Back, Forward) starts a new showing.
+    prepare() { visible = false; },
     open: (origin = 'play') => {
       if (!ctx.query.features.career) return;
       from = origin;
+      visible = false;
       ctx.router.show('m-career'); render();
-      // A later league opens on the next opponent, not on the beaten ones above it.
-      list.querySelector('[data-state="next"]')?.scrollIntoView({ block: 'nearest' });
     },
   };
 }
