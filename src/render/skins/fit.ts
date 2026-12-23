@@ -27,9 +27,12 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   earmuffs: { x0: -48, y0: -42, x1: 48, y1: 30 },
   // #1591: approved V3 spans both cheeks below the shared eyewear envelope.
   freckles: { x0: -31, y0: -10, x1: 31, y1: 17 },
+  // #2806: the tie hangs to the belly and the stethoscope carries its disc in front, both below the shared neck envelope.
+  necktie: { x0: -30, y0: -6, x1: 30, y1: 33 },
+  stethoscope: { x0: -30, y0: -6, x1: 30, y1: 26 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */

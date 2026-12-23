@@ -171,6 +171,20 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
       { name: 'Dirk', color: 'Grün', device: 'touch', profileId: null },
     ]),
   },
+  /** Three players with a profile and an outfit, and a guest, for the wobbles on the podium (#2817). */
+  tournamentPodium: {
+    ...seedSave({ settings: settings('tournament'), activeId: profile.id, profiles: [
+      { ...profile, name: 'Anna', color: 'Orange', skin: { id: 'bumps', parts: ['crown'] } },
+      { ...profile, id: 'prof0002', name: 'Ben', skin: { id: 'bumps', parts: ['tophat', 'bowtie', 'blacksuit'] } },
+      { ...profile, id: 'prof0003', name: 'Cleo', color: 'Pink', skin: { id: 'bumps', parts: ['cowboyhat', 'cowboyvest'] } },
+    ] }),
+    'bv.tourPlayers': JSON.stringify([
+      { name: 'Anna', color: 'Orange', device: 'wasd', profileId: 'prof0001' },
+      { name: 'Ben', color: 'Blau', device: 'arrows', profileId: 'prof0002' },
+      { name: 'Cleo', color: 'Pink', device: 'mouse', profileId: 'prof0003' },
+      { name: 'Dirk', color: 'Grün', device: 'touch', profileId: null },
+    ]),
+  },
 };
 
 

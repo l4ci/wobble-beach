@@ -2,13 +2,14 @@ import { decl } from './chrome.decl';
 export { order } from './chrome.decl';
 import type { FixtureContext, LibraryCase, Mutable, SourceRef, StateExpectation } from '../types';
 import type { GameAwardView } from '../../../src/profile/economy';
-import type { ProfileStats } from '../../../src/config/types';
+import type { Profile, ProfileStats } from '../../../src/config/types';
+import type { Tournament } from '../../../src/tournament/model';
 import type { UiContext } from '../../../src/ui/context';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
 import { settingsFixture } from '../fixtures';
 import { mountHomeMenu, PORTS_NOTE as NOTE, showToolbar } from '../case-setup';
-import { click } from '../acts';
+import { click, until } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
 import { PALETTES } from '../../../src/data/colors';
@@ -157,9 +158,22 @@ const pauseOnline: LibraryCase = {
 
 // ---------------------------------------------------------------- Tournament overlay
 interface TourSpec { format?: 'single' | 'double'; names: readonly string[]; played: number; shared?: boolean; ask?: boolean }
+/** Starts the run of the seated players and plays its first `played` matches. */
+async function playRun(tour: Tournament, played: number): Promise<void> {
+  const [{ startRun, nextMatch, recordResult }, { seededRng }] = await Promise.all([import('../../../src/tournament/run'), import('../../../src/sim/rng')]);
+  startRun(tour, seededRng(490));
+  // Real run lifecycle: each recorded result updates stats, lastResult and the bracket exactly as a played match does.
+  for (let i = 0; i < played; i++) {
+    if (!nextMatch(tour)) break;
+    const bo3 = i % 2 === 1;
+    // `points` counts all sets: a best-of-three also played 15:11 and 12:15 before the last set in `score`.
+    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: bo3 ? [15 + 12 + 15, 11 + 15 + 9 + i] : [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
+  }
+  tour.cur = null;
+}
 async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<void> {
-  const [{ mountTournamentOverlay }, { startRun, nextMatch, recordResult }, { seededRng }, model] = await Promise.all([
-    import('../../../src/ui/screens/tournament-overlay'), import('../../../src/tournament/run'), import('../../../src/sim/rng'),
+  const [{ mountTournamentOverlay }, model] = await Promise.all([
+    import('../../../src/ui/screens/tournament-overlay'),
     screenModel(fixture, { profile: true }),
   ]);
   const { ctx } = model;
@@ -168,15 +182,7 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
   tour.players = tourPlayers(spec.names, 'p-ada');
   if (!spec.shared) tour.players.forEach((p, i) => { p.device = i % 2 ? 'arrows' : 'wasd'; });
   tour.stage = 'running';
-  startRun(tour, seededRng(490));
-  // Real run lifecycle: each recorded result updates stats, lastResult and the bracket exactly as a played match does.
-  for (let i = 0; i < spec.played; i++) {
-    if (!nextMatch(tour)) break;
-    const bo3 = i % 2 === 1;
-    // `points` counts all sets: a best-of-three also played 15:11 and 12:15 before the last set in `score`.
-    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], points: bo3 ? [15 + 12 + 15, 11 + 15 + 9 + i] : [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
-  }
-  tour.cur = null;
+  await playRun(tour, spec.played);
   hideMenu();
   const overlay = mountTournamentOverlay(ctx);
   ctx.router.register(overlay.def, overlay.host);
@@ -232,12 +238,43 @@ const tourFinished: LibraryCase = {
   capabilities: 'Real overlay with a fully recorded bracket.',
   expectations: [
     { state: 'finished', selector: '#tour .board > .ptitle > h1', text: key('menu.tour.done') },
-    { state: 'podium', selector: '#t-podium .podium .pod.p1' },
+    { state: 'podium', selector: '#t-podium .podium .pod.p1 .place' },
     { state: 'stats-box', selector: '#t-statsbox table.stats tr' },
     { state: 'again', selector: '#tour .board-foot > #t-go:not(:disabled)', text: key('menu.tour.again') },
     { state: 'to-menu', selector: '#tour .board-foot-start > #t-abort', text: key('menu.tour.toMenu') },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 99 }),
+};
+/** Names of 20 characters, the longest the setup takes. */
+const LONG_NAMES = ['Maximiliane-Sophie V', 'Bartholomäus Krügers', 'Wilhelmina Sanderson', 'Konstantin Albrechts'];
+const OUTFITS = [['cowboyhat', 'handlebar', 'cowboyvest'], ['tophat', 'bowtie', 'blacksuit'], ['crown'], ['cowboyhat']];
+/** A played-out run whose players all have a profile with an outfit (#2817). */
+const podiumOf = (names: readonly string[], purist = false) => async (): Promise<void> => {
+  const { ctx, render } = live!, { tour } = ctx.session;
+  ctx.session.purist = purist;
+  tour.players = tourPlayers(names).map((p, i) => ({ ...p, profileId: `podium-${i}`, device: i % 2 ? 'arrows' : 'wasd' }));
+  (ctx.query as Mutable<UiContext['query']>).profileById = id => {
+    const parts = OUTFITS[Number(id?.replace('podium-', ''))];
+    return parts ? { skin: { id: 'bumps', parts } } as unknown as Profile : null;
+  };
+  await playRun(tour, 99);
+  render();
+  // The figures are drawn once their size is known, a frame after the render.
+  await until('.podium:not(:has(.pod-figure:not([data-ready])))');
+};
+const tourPodium: LibraryCase = {
+  ...tourMeta, ...decl('tournament-podium'), title: 'Tournament overlay · wobbles on the podium',
+  description: `The placed players stand on gold, silver and bronze steps in the colour and outfit of their matches (#2817): the winner in the middle, highest, largest and cheering. Two steps when nobody came third. Names have 20 characters. ${NOTE}`,
+  sources: [...tourMeta.sources, src(`${C}podium.ts`, 'createPodium', '.podium'), { file: 'src/render/skins/item-image.ts', symbol: 'drawResultWobble' }],
+  obligations: ['The winner hops three times by a CSS animation; with reduced motion every figure stands still.'],
+  capabilities: 'Real overlay and tournament modules, and the wobble renderer of the game.',
+  expectations: [
+    { state: 'three-places', selector: '#t-podium .pod.p3 .pod-figure[data-ready]', act: podiumOf(LONG_NAMES) },
+    { state: 'two-places', selector: '#t-podium .pod.p2 .pod-figure[data-ready]', absent: '#t-podium .pod.p3', act: podiumOf(LONG_NAMES.slice(0, 2)) },
+    { state: 'unbroken-names', selector: '#t-podium .pod.p3 .pod-name', act: podiumOf(['W', 'M', 'Q', 'O'].map(letter => letter.repeat(20))) },
+    { state: 'purist', selector: '#t-podium .pod.p3 .pod-figure[data-ready]', act: podiumOf(LONG_NAMES, true) },
+  ],
+  async mount(fixture) { await mountTourCase(fixture, { names: FOUR, played: 0 }); await podiumOf(LONG_NAMES)(); },
 };
 const tourAbortConfirm: LibraryCase = {
   ...tourMeta, ...decl('tournament-abort-confirm'), title: 'Tournament overlay · abort asks first',
@@ -699,7 +736,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards, gameOverFigures,
+  pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourPodium, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards, gameOverFigures,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 
