@@ -140,7 +140,7 @@ describe('tournament bracket lines', () => {
     for (let i = 0; i < played && nextMatch(p.tour); i++) recordResult(p.tour, { winIdx, score: winIdx ? [9, 15] : [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 1, rally: 1, smashes: [0, 0], faults: [0, 0], touches: [1, 1] } });
     mountTournamentOverlay(p.ctx).show();
     const html = d.get('t-bracket').innerHTML;
-    return { html, tour: p.tour, links: [...html.matchAll(/<i class="link[^"]*"[^>]*>/g)].map(m => m[0]) };
+    return { html, sub: d.get('t-sub').textContent, tour: p.tour, links: [...html.matchAll(/<i class="link[^"]*"[^>]*>/g)].map(m => m[0]) };
   }
 
   it.each([['single', 4, 2], ['single', 8, 6], ['double', 2, 1], ['double', 4, 5], ['double', 8, 13]] as const)('%s with %i players draws a line for each match whose winner plays on', (format, players, lines) => {
@@ -157,6 +157,12 @@ describe('tournament bracket lines', () => {
     const W = (n: number) => t('menu.tour.winnerOf', { n }), L = (n: number) => t('menu.tour.loserOf', { n });
     // Play order: 1 and 2 semi-finals, 3 losers' round 1, 4 final, 5 losers' round 2, 6 grand final.
     expect(open).toEqual([W(1), W(2), W(4), W(5), L(1), L(2), W(3), L(4)]);
+  });
+  it('the subtitle and the box of the next match show the same number', () => {
+    for (const played of [0, 1, 4]) {
+      const { html, sub } = bracket('double', 5, played), n = html.match(/<div class="match next[^]*?match-foot"><span>([^<]*)</)![1];
+      expect(sub!.endsWith(` · ${n}`)).toBe(true);
+    }
   });
   it('the decider after a lost grand final hangs on the grand final', () => {
     const { links, tour } = bracket('double', 4, 6, 1);
