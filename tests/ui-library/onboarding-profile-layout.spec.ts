@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { menuScale } from './scale';
 import { LANGS, loadLang, setLang, tList } from '../../src/i18n';
-import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 
 // #2317: the legal links keep one place on every onboarding view, the dice button sits on the name input's line and the
 // profile rows have room between them without making the card scroll where it fits today.
@@ -164,12 +163,12 @@ for (const locale of ['de', 'es']) {
   });
 }
 
-/** Every name the dice can roll in the active language, cut like randomName (src/data/names.ts). */
+/** Every name the dice can roll in the active language (randomName in src/data/names.ts), before the cut to the field's maxlength. */
 function randomNames(): string[] {
   const nouns = tList('name.noun'), join = (first: string, noun: string) => first.endsWith('-') ? first + noun : `${first} ${noun}`;
   const all = [...tList('name.adj'), ...tList('name.title')].flatMap(first => nouns.map(noun => join(first, noun)));
   const numbered = nouns.flatMap(noun => ['42', '1337', '3000', '404', '2.0', 'Jr.', 'XXL'].map(end => `${noun} ${end}`));
-  return [...new Set([...all, ...numbered, ...tList('name.fixed')].map(name => name.slice(0, PLAYER_NAME_MAX)))];
+  return [...all, ...numbered, ...tList('name.fixed')];
 }
 
 for (const locale of LANGS) {
@@ -182,7 +181,7 @@ for (const locale of LANGS) {
       await page.setViewportSize({ width, height });
       const result = await page.evaluate(names => {
         const field = document.querySelector<HTMLInputElement>('#ob-name')!, card = document.querySelector('#m-onboard')!;
-        const rolled = field.value, cut = names.filter(name => { field.value = name; return field.scrollWidth > field.clientWidth; });
+        const rolled = field.value, cut = names.filter(name => { field.value = name.slice(0, field.maxLength); return field.scrollWidth > field.clientWidth; });
         field.value = rolled;
         const list = document.querySelector('#ob-country')!.getBoundingClientRect(), flag = document.querySelector('#ob-flag')!.getBoundingClientRect();
         return { viewport: innerWidth, cut: cut.length, example: cut[0], flagBeside: flag.left >= list.right && flag.top >= list.top && flag.bottom <= list.bottom, scrolls: card.scrollHeight - card.clientHeight, sideways: card.scrollWidth - card.clientWidth, label: field.labels?.[0]?.textContent };
