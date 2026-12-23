@@ -17,7 +17,7 @@ export const stethoscope: SkinPart = {
     ctx.scale(f.facing, 1);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const e = facingEdges(edgesAt(f, -4, 24.2), f.facing), back = e.left + 1, front = e.right - 1;
-    // The tube hinges at the neck (y −4) and bends down to the disc (y 20), which rides on its end.
+    // The tube hinges at the neck (y −4) and bends down to y 12; the disc (centre y 18) rides below that end.
     const tube = swingPath(ctx, f, [2, -4], [2, 12], STRENGTH, f.facing as 1 | -1);
     ctx.beginPath();
     tube.moveTo(back, -4); tube.quadraticCurveTo(-15, 8, 1, 9); tube.quadraticCurveTo(17, 8, front, -4);

@@ -1,6 +1,5 @@
 import { tintFill } from '../../gold';
 import type { SkinPart } from '../types';
-import { edgesAt, facingEdges } from '../wrap-band';
 import { beginHat, fillStroke } from './hat';
 
 const FILL = '#f4f1e8', EDGE = '#5d6875', TRIM = '#2fa36b';
@@ -27,11 +26,9 @@ export const visor: SkinPart = {
     ctx.beginPath(); ctx.moveTo(43, 9); ctx.bezierCurveTo(43.6, 14.6, 40, 15.2, 36, 14); ctx.bezierCurveTo(24, 10.6, 10, 12.4, -6, 7.6);
     ctx.strokeStyle = TRIM; ctx.lineWidth = 2; ctx.stroke();
     ctx.restore();
-    // Headband: both ends sit on the head outline and the band bows down across the forehead
-    const at = (y: number, halfWidth: number) => facingEdges(edgesAt(f, y, halfWidth), f.facing);
-    const top = at(0, 19.5), low = at(7, 22.5);
-    ctx.beginPath(); ctx.moveTo(top.left, 0); ctx.quadraticCurveTo(2, 4, top.right, -1.5); ctx.lineTo(low.right, 5);
-    ctx.quadraticCurveTo(4, 12.5, low.left, 8); ctx.closePath();
+    // Headband: fixed ends near the sides of the head; the band bows down across the forehead
+    ctx.beginPath(); ctx.moveTo(-19.5, 0); ctx.quadraticCurveTo(2, 4, 19.5, -1.5); ctx.lineTo(22.5, 5);
+    ctx.quadraticCurveTo(4, 12.5, -22.5, 8); ctx.closePath();
     fillStroke(ctx, fill, edge);
     ctx.restore();
   },

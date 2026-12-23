@@ -18,7 +18,10 @@ describe.each([0, 1] as const)('shapes that name the item on side %i (#2806)', (
   it('loops the stethoscope from one body side to the other in one path, with the disc below it', () => {
     const f = partFrame('stethoscope', idx), first = drawPart('stethoscope', f).log.join('\n').split('beginPath()')[1];
     expect(first.match(/moveTo/g), 'one unbroken tube').toHaveLength(1);
-    expect(box('stethoscope', idx).bottom).toBeGreaterThan(14);
+    const b = box('stethoscope', idx);
+    expect(b.left, 'reaches the back side').toBeLessThan(-20);
+    expect(b.right, 'reaches the front side').toBeGreaterThan(20);
+    expect(b.bottom).toBeGreaterThan(14);
   });
   it('gives the fangs a length that shows below the mouth', () => {
     const b = box('fangs', idx);
