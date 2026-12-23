@@ -110,7 +110,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     let html = tour.rounds.map((rd, r) => round(roundName(r, W), rd, L && r ? 2 * r : r + 1, 2, 2 ** r)).join('');
     if (tour.third) html += round(t('menu.tour.thirdHead'), [tour.third], W + 1, 2, rows);
     html += tour.gf.map((g, i) => round(t(i === 0 ? 'menu.tour.grandFinal' : 'menu.tour.deciderHead'), [g], (L || W) + 1 + i, 2, rows)).join('');
-    if (L) html += `<div class="label" style="grid-column:1/${2 * L};grid-row:${lbRow - 1}">${t('menu.tour.losersBracket')}</div>` +
+    if (L) html += `<div class="label" style="--own:${2 * L};--all:${2 * (L + tour.gf.length)};grid-row:${lbRow - 1}">${t('menu.tour.losersBracket')}</div>` +
       tour.lb.map((rd, r) => round(t('tour.round.n', { n: r + 1 }), rd, r + 1, lbRow, 2 ** (r >> 1))).join('');
     const link = (from: Match, to: Match): string => {
       const s = at.get(from)!, e = at.get(to)!, top = Math.min(s.row, e.row), size = Math.max(s.row + s.span, e.row + e.span) - top;

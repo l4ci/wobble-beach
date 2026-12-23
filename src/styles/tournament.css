@@ -19,10 +19,12 @@
   /* The bracket scrolls sideways inside the board; round titles in ink. One grid (#2816): match columns with a track for the lines between
      them, and match rows of one height. A round has no box; the screen gives every title, match and line its place. */
   #t-bracket{position:relative}
-  .bracket{scroll-padding-inline:var(--fade-size);display:grid;grid-template-rows:auto repeat(var(--rows),1fr);grid-auto-columns:auto 22px;justify-content:start;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
+  .bracket{container-type:inline-size;scroll-padding-inline:var(--fade-size);display:grid;grid-template-rows:auto repeat(var(--rows),1fr);grid-auto-columns:auto 22px;justify-content:start;overflow-x:auto;padding:4px 4px 12px;margin:0 -4px}
   .round{display:contents}
   .round h4{align-self:end;margin:0 0 4px;white-space:nowrap;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink)}
-  .bracket > .label{align-self:end;justify-self:start;white-space:nowrap}
+  /* The title of the losers bracket wraps within the visible width and stays there while a phone scrolls sideways. */
+  .bracket > .label{position:sticky;left:0;z-index:2;box-sizing:border-box;max-width:100cqw;align-self:end;justify-self:start;grid-column:1/var(--own)}
+  @media (max-width:640px){.bracket > .label{grid-column:1/var(--all)}}
   #tour .bracket > .label{margin:var(--space-3) 0 28px}
   /* A line runs from the middle of a match to the match its winner enters; the lower of two lines ends 11px lower, the upper one 11px higher. */
   .link{position:relative;pointer-events:none}
