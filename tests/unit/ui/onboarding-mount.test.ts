@@ -52,9 +52,7 @@ describe('onboarding mount', () => {
     const screen = mountOnboarding(d.root, p.ctx);
     expect(typeof screen.def.primary).toBe('function');
     expect(d.get('ob-go')).toBeDefined();
-    expect(screen.previewColor).toBeNull();
     screen.render();
-    expect(screen.previewColor).toBe('Orange');
   });
   it('shares one accessible globe language control outside the four view bodies (#2318)', () => {
     vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
@@ -85,7 +83,6 @@ describe('onboarding mount', () => {
     expect(p.title).toHaveBeenCalledOnce();
     expect(p.refreshButton).toHaveBeenCalledOnce();
     expect(p.render).toHaveBeenCalledOnce();
-    expect(screen.previewColor).toBeNull();
     // The welcome belongs to the main menu: it closes on the next screen (#2160).
     expect(screenToast).toHaveBeenCalledWith(expect.any(String), d.get('m-step1'));
   });

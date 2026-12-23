@@ -20,7 +20,7 @@ export const octopus = {
     if (g.sink === undefined) {
       g.sink = 0;
       spawnSplash(c.st, c.rng, c.fx.particles, g.x, g.y, seaSize(g));
-      c.st.ripples.push({ x: g.x, y: g.y, t: 0, scale: seaSize(g) });
+      c.st.ripples.push({ x: g.x, y: g.y, t: 0, scale: seaSize(g), scenery: true });
       splash();
     }
     return true;

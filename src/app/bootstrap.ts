@@ -25,7 +25,7 @@ import { applyDocumentLanguage, applyLanguage, languageFromPath } from './langua
 import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
 import { gameView } from './game-view-load';
-import { ARENA_BOOT_WAIT_MS, arenaArtWithin, holdHomeArena } from './arena-load';
+import { ARENA_BOOT_WAIT_MS, arenaArtWithin, settleHomeArena } from './arena-load';
 import type { Wired } from './wiring';
 import type { SaveRepository } from '../storage/repository';
 import type { ProfileStats } from '../config/types';
@@ -141,7 +141,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // The home screen paints the beach arena, so the boot screen waits (at most 1.5 s) for that art: the first frame the player sees is
   // the final one. If the art is late or fails, the old scene stands in and the arena waits for the next scene change, so the home
   // background never swaps under the player. `?wblazy=1` keeps every chunk on demand.
-  if (!(__WB_DEBUG_HOOK__ && new URLSearchParams(location.search).has('wblazy')) && !(await arenaArtWithin(ARENA_BOOT_WAIT_MS))) holdHomeArena();
+  if (!(__WB_DEBUG_HOOK__ && new URLSearchParams(location.search).has('wblazy'))) settleHomeArena(await arenaArtWithin(ARENA_BOOT_WAIT_MS));
   hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.

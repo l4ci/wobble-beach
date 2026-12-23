@@ -95,8 +95,8 @@ it.each(['match', 'tournament', 'settings', 'profile', 'onboarding'] as const)('
   const counts = { saves: f.saveSettings.mock.calls.length, redraws: f.get(countId).writes - before };
   console.info(`${name}: ${JSON.stringify(counts)}`);
   expect(counts).toEqual({ saves: 1, redraws: 1 });
-  const selected = { match: f.ctx.session.devs[0], tournament: f.ctx.session.turbo, settings: f.ctx.session.touchJump, profile: f.ctx.session.profile?.id, onboarding: (screen as ReturnType<typeof mountOnboarding>).previewColor }[name];
-  expect(selected).toBe({ match: 'mouse', tournament: true, settings: 'stick', profile: 'two', onboarding: 'Rot' }[name]);
+  const selected = { match: f.ctx.session.devs[0], tournament: f.ctx.session.turbo, settings: f.ctx.session.touchJump, profile: f.ctx.session.profile?.id, onboarding: f.get(hostId).children.findIndex((c: { className: string }) => c.className === 'chip on') }[name];
+  expect(selected).toBe({ match: 'mouse', tournament: true, settings: 'stick', profile: 'two', onboarding: 0 }[name]);
 });
 
 it('keeps picks local when another row or control is mounted and replaced', () => {
