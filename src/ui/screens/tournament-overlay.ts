@@ -1,15 +1,17 @@
 import { screenDef } from './defs';
 import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
-import type { Match } from '../../tournament/model';
+import type { Match, TourPlayer } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';
 import { nextMatch, restartRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
+import { defaultSkinRef } from '../../config/skin';
 import { $, esc, replay } from '../dom';
 import { menuBtn } from '../device';
 import { flagOf } from '../components/slot';
 import { personIcon } from '../components/participant-mark';
+import { createPodium } from '../components/podium';
 import { insertBefore, type ScreenHandle } from './types';
 import { localCoopDeviceOptions } from '../components/device-options';
 import { effectivePairing, inputConflict, padFallback } from '../../profile/player-slots';
@@ -55,7 +57,7 @@ export interface TournamentOverlayHandle extends ScreenHandle {
 export interface TournamentOverlayPorts extends DevicePorts, Pick<UiContext, 'padClaim'> {
   router: Pick<ScreenRouter, 'show' | 'hide'>;
   actions: Pick<UiActions, 'leaveTournament' | 'newGame' | 'requestTilt' | 'saveSettings'>;
-  query: Pick<SessionQuery, 'profileById' | 'tiltDenied'>;
+  query: Pick<SessionQuery, 'profileById' | 'tiltDenied' | 'features'>;
   session: SessionView;
 }
 
@@ -87,6 +89,9 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     return `<div class="match ${isNext ? 'next' : ''} ${m.done ? 'done' : ''}">${pTag(m.a, cls(m.a))}${pTag(m.b, cls(m.b))}` +
       (m.score ? `<div class="match-score">${esc(m.score)}</div>` : '') + `</div>`;
   }
+  const showPodium = createPodium($('t-podium'));
+  /** What a player wore in the matches (game/skins `localSkin`): the profile's outfit, the default look for a guest and in Purist mode. */
+  const matchSkin = (p: TourPlayer) => (ctx.query.features.skins && ctx.query.profileById(p.profileId)?.skin) || defaultSkinRef();
   /** The finished run already played its tournament-win sound. */
   let cheered = false;
   function renderTournament(): void {
@@ -107,7 +112,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     rules.innerHTML = tour.rules.on ? rulePills(customRulePills(tour.rules)) : '';
     const out = tour.players.map((_p, i) => i).filter(i => isEliminated(tour, i));
     const played = tour.players.reduce((x, p) => x + p.stats.games, 0) / 2;
-    $('t-podium').innerHTML = ''; $('t-statsbox').innerHTML = '';
+    $('t-statsbox').innerHTML = '';
     const go = $<HTMLButtonElement>('t-go'), abort = $<HTMLButtonElement>('t-abort');
     go.onclick = null; abort.onclick = null; go.disabled = true; go.hidden = false;
     $('t-input-conflict').textContent = '';
@@ -118,8 +123,8 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       setBoardTitle(el, t('menu.tour.done'));
       $('t-sub').textContent = t('menu.tour.doneSub', { n: tour.players.length, games: Math.round(played) });
       const { first, second, third } = podium(tour);
-      const pod = (pid: number | null, place: number) => pid === null || pid === undefined ? '' : `<div class="pod p${place}"><b class="place">${place}.</b><div><i class="dot" style="background:${COLORS[tour.players[pid].color][0]}"></i>${esc(tour.players[pid].name)}</div></div>`;
-      $('t-podium').innerHTML = `<div class="podium">${pod(second, 2)}${pod(first, 1)}${pod(third, 3)}</div>`;
+      const placed = [first, second, third].filter(pid => pid !== null).map(pid => tour.players[pid]);
+      showPodium(placed.map(p => ({ name: p.name, fill: COLORS[p.color][0], skin: matchSkin(p) })), ctx.query.features.skins);
       const rank = (p: (typeof tour.players)[number]) => p === tour.players[first!] ? 0 : p === tour.players[second!] ? 1 : (third !== null && p === tour.players[third]) ? 2 : 3;
       const rows = tour.players.map(p => p).sort((x, y) => rank(x) - rank(y) || y.stats.wins - x.stats.wins || y.stats.points - x.stats.points);
       $('t-statsbox').innerHTML = `<div class="label">${t('menu.tour.stats')}</div><div class="statscroll"><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
@@ -130,6 +135,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       abort.textContent = t('menu.tour.toMenu'); abort.onclick = leave;
       return;
     }
+    showPodium([], false);
     setBoardTitle(el, t('menu.tsetup.title'));
     $('t-sub').textContent = t('menu.tour.nowSub', { label: nm ? nm.label : '', n: Math.round(played) + 1 });
     abort.textContent = t('menu.tour.abort'); abort.onclick = () => openConfirm('t-abort');
