@@ -22,13 +22,8 @@
   .career-note{margin:0;color:var(--ink);font-size:15px}
 
   /* The career card on the play screen (mode-select.ts, #1725, #1818): the third tile of the Solo row, the board look and
-     size of the mode tiles (mode-select.css). The next opponent's look, "Karriere", then that opponent's name (ellipsis when
-     long). Three lines in the tile height: a smaller look, tighter gaps and a 12 px name line than a mode tile's icon and name. */
-  .mode-career{gap:2px}
+     size of the mode tiles (mode-select.css). The next opponent in the picture, "Karriere", then that opponent's name
+     in a 12 px line (ellipsis when long). */
   .mode-career[hidden]{display:none}
-  /* base.css fixes every canvas over the screen (the court): the look is a static thumb that hands touch to the button. */
-  .mode-career .mode-look{position:static;flex:none;display:block;width:32px;height:32px;touch-action:auto;pointer-events:none}
-  .mode-career .mode-sub{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.2;pointer-events:none}
-  @media (max-height:700px){.mode-career{gap:2px;padding-block:4px}.mode-career .mode-look{width:28px;height:28px}}
-  @media (max-height:600px) and (max-width:639px){.mode-career .mode-look{width:24px;height:24px}}
-  @media (max-height:520px){.mode-career .mode-look{width:24px;height:24px}}
+  .mode-career .mode-sub{padding:0 4px 4px;box-sizing:border-box;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1;pointer-events:none}
+  .mode-career .mode-name{padding-block:4px 2px}

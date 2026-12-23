@@ -200,3 +200,14 @@ export const PRESETS: Record<string, Record<string, string>> = {
   wardrobeSnowman: unlockedWardrobe(BASE_PRESETS.playerSnowman),
   wardrobeMetallic: unlockedWardrobe(BASE_PRESETS.metallicGold),
 };
+
+/**
+ * A preset whose player 1 uses `device` in a solo match. The game reads it from the profile's own choice; `settings.devs` counts
+ * for two players only. Without a choice a desktop gets the mouse, and each click on the court then asks for a pointer lock.
+ * Headless Chromium sometimes grants the lock and ends it at once, which pauses the match (#2849).
+ */
+export function withDevice(preset: Readonly<Record<string, string>>, device: 'wasd' | 'touch'): Record<string, string> {
+  const settings = JSON.parse(preset['bv.settings']!);
+  settings.inputPreferences = { version: 2, choices: { 'profile:prof0001': [device] }, recovery: {}, deleted: [] };
+  return { ...preset, 'bv.settings': JSON.stringify(settings) };
+}

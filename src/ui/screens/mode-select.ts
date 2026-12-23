@@ -8,30 +8,30 @@ import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
+import type { SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
 import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
-import { modeIcon, type ModeIconId } from '../components/mode-icons';
+import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
 import { profileRank } from './profile';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
-import { paintItemThumbs } from '../cosmetic-tiles';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
-/** One tile: icon and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
-const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>
-  `<button class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+/** One tile: picture and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
+const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
+  `<button class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
- * The career card (#1725, #1818): the third tile of the Solo row, as big as vs Bot, with the next opponent's look, the
+ * The career card (#1725, #1818): the third tile of the Solo row, as big as vs Bot, with the next opponent in its picture, the
  * title and that opponent's name. It opens the career screen, never a match setup, and Purist hides it (the bot tiles
  * then share the row again).
  */
-const careerEntryHtml = `<button type="button" class="mode-career" id="mode-career" data-mode="career"><canvas class="mode-look" width="32" height="32" aria-hidden="true"></canvas><span class="mode-name" data-i18n="screens.career.title" data-fit></span><span class="mode-sub" id="mode-career-next"></span></button>`;
+const careerEntryHtml = `<button type="button" class="mode-career" id="mode-career" data-mode="career">${modeScene('career')}<span class="mode-name" data-i18n="screens.career.title" data-fit></span><span class="mode-sub" id="mode-career-next"></span></button>`;
 
 /** One group of the play menu (#1439): a visible heading that names the group, then its content. */
 const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
@@ -45,8 +45,8 @@ const HTML = `<div id="m-sub" class="xhost" hidden>
     </div>
     <div class="cards">
       ${group('mg-online', 'menu.online.title', '', 'oc-title')}
-      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'bots', 'menu.mode.bots', 'menu.mode.botsSub')}${careerEntryHtml}</div>`)}
-      ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', '2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
+      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}${careerEntryHtml}</div>`)}
+      ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -146,19 +146,21 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
-  const career = $('mode-career'), careerNext = $('mode-career-next'), careerArt = career.querySelector<HTMLCanvasElement>('canvas')!;
+  const career = $('mode-career'), careerNext = $('mode-career-next');
+  /** The next opponent's look for the career picture; null while the card is hidden. */
+  let careerLook: SceneLook | null = null;
   career.addEventListener('click', () => { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-career'); ctx.career?.open(); });
   /** The card names the next opponent of the shown profile; Purist hides it, and so does a context without the career port. */
   function renderCareer(): void {
     career.hidden = !ctx.career || !ctx.query.features.career;
-    if (career.hidden) return;
+    if (career.hidden) { careerLook = null; return; }
     const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
     careerNext.textContent = name;
     const closed = openMatchReason(ctx.openMatch);
     career.classList.toggle('locked', closed !== null); career.setAttribute('aria-disabled', String(closed !== null));
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
     career.title = closed ?? label;
-    if (careerArt.dataset.thumb !== thumb) { careerArt.dataset.thumb = thumb; paintItemThumbs(career, CAREER_LOOK_COLOR, 32); }
+    careerLook = { item: thumb, fill: CAREER_LOOK_COLOR };
   }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
@@ -168,6 +170,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     weekend.render();
     onlineCard.render();
     renderCareer();
+    if (ctx.router.visible() === 'm-sub') paintModeScenes(el, careerLook);
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');
@@ -197,7 +200,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (doc.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
   });
   // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
-  ctx.router.onShown(id => { if (id === 'm-sub') ctx.cloud?.leaderboard.refreshPlace(); });
+  ctx.router.onShown(id => { if (id === 'm-sub') { ctx.cloud?.leaderboard.refreshPlace(); paintModeScenes(el, careerLook); } });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }

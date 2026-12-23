@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, withDevice } from './presets';
 import { bootPage, seedPage } from './boot-page';
 import { collectErrors } from './errors';
 import { openPlay } from './menu-entry';
@@ -8,12 +8,11 @@ import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 test.use({ locale: 'de-DE' });
 const ticks = (page: Page, n: number) => page.evaluate((n) => window.__tick(n), n);
 async function start(page: Page, arena: number, daytime: number, mode = 'button', fontHeld = false) {
-  const preset = { ...PRESETS.player },
+  const preset = withDevice(PRESETS.player!, mode === 'keyboard' ? 'wasd' : 'touch'),
     settings = JSON.parse(preset['bv.settings']!);
   settings.fx = { ...settings.fx, gimmicks: true, clouds: true, sea: true, sun: true, shadows: true };
   settings.custom = { ...settings.custom, on: true, arena, daytime };
   settings.touchJump = mode;
-  settings.devs = [mode === 'keyboard' ? 'wasd' : 'touch', 'arrows'];
   preset['bv.settings'] = JSON.stringify(settings);
   if (fontHeld) {
     // A held font also holds the load event, which `bootPage` waits for.
@@ -95,6 +94,9 @@ for (const mode of ['button', 'stick'])
 
 test('palm drops only available coconuts and saves the real count @desktop', async ({ page }) => {
   const errors = collectErrors(page);
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = () => { Reflect.set(window, '__lockAsked', true); return Promise.resolve(); };
+  });
   await page.setViewportSize({ width: 1000, height: 600 });
   await start(page, 0, 2, 'keyboard');
   const count = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').secret?.coconuts ?? 0);
@@ -103,6 +105,7 @@ test('palm drops only available coconuts and saves the real count @desktop', asy
   await ticks(page, 155);
   for (let i = 0; i < 2; i++) await page.mouse.click(876, 112);
   await expect.poll(count).toBe(5);
+  expect(await page.evaluate(() => Reflect.has(window, '__lockAsked')), 'a keyboard player clicks without a pointer lock').toBe(false);
   expect(errors).toEqual([]);
 });
 

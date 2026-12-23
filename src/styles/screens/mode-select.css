@@ -9,9 +9,14 @@
   #m-sub > .cards > *{width:min(100%,640px);flex:none}
   /* A group: its heading, then its tiles (Solo: vs Bot, Bot vs Bot and the career card, #1818) or the Online card. */
   .mode-group{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
-  .mode-group-title{margin:0;color:#fff;font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  /* The label is a pill in the colour of its group (#2812), so it reads on bright sand and on the night sky alike.
+     The negative margin takes back the pill's padding and border: the rows below stay where a bare 18 px label put them. */
+  .mode-group{--accent:#1673c4}
+  #mg-solo{--accent:#c94f14}
+  #mg-local{--accent:#0b7f63}
+  .mode-group-title{align-self:flex-start;margin:-4px 0 -3px;padding:5px 12px 0;border:2px solid var(--ink);border-radius:99px;background:var(--accent);color:#fff;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .tiles{display:flex;gap:var(--space-3)}
-  :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;flex:1 1 0;min-width:0;height:clamp(72px,calc(var(--app-height,calc(100 * var(--vh))) - 576px),84px);padding:var(--space-2);margin:0;color:var(--ink);font:inherit;cursor:pointer;
+  :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;flex:1 1 0;min-width:0;overflow:hidden;height:clamp(72px,calc(var(--app-height,calc(100 * var(--vh))) - 576px),84px);padding:0;margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
   /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
@@ -21,23 +26,24 @@
   @media (hover:hover){:is(.modebtn,.mode-career):hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .modebtn.locked{filter:grayscale(.8) opacity(.6)}
   :is(.modebtn,.mode-career):active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
-  :is(.modebtn,.mode-career) .mode-name{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
+  /* The tile's picture (#2812, render/mode-scenes.ts) takes the height the text leaves. It is far wider than any tile and `cover` keeps
+     its middle, so one drawing serves every tile width. Until it is drawn the strip shows the group's colour. */
+  .mode-scene{position:static;flex:1 1 0;display:block;width:100%;min-height:0;object-fit:cover;touch-action:auto;pointer-events:none;border-bottom:2px solid var(--ink);background:var(--accent)}
+  :is(.modebtn,.mode-career) .mode-name{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none;box-sizing:border-box;padding:5px 6px 4px}
   /* Three tiles share the Solo row (#1818): a name stays on one line (#1439), and `data-fit` shrinks a longer translation
      ("Bot contra bot" at 390 px) until it fits the tile; below the fit floor it ends in an ellipsis. `flex:none`: a clipped name must not
      shrink with a full tile (the career card has three lines).  */
   :is(.modebtn,.mode-career) .mode-name{flex:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   /* Portrait: the three Solo tiles take a thinner side padding, so the longest names (Polish, Spanish) keep the text-fit floor at a 130 % root (#1818). */
-  @media (max-width:639px){#mg-solo :is(.modebtn,.mode-career){padding-inline:4px}}
+  @media (max-width:639px){#mg-solo .mode-name{padding-inline:4px}}
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
-  @media (max-width:360px){:is(.modebtn,.mode-career){padding:var(--space-2) 4px}:is(.modebtn,.mode-career) .mode-name{font-size:12px;letter-spacing:0}}
+  @media (max-width:360px){:is(.modebtn,.mode-career) .mode-name{padding-inline:4px;font-size:12px;letter-spacing:0}}
 
   /* Online (#1888, #2588): Quick-Match, Ranked and Invite a friend are three tiles of one size and surface as Vs Bot, in one row. The status
      line and Retry take the row below them; DOM and visual order agree. The Ranked place sits under its name inside the same tile height. */
   .online-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:var(--space-3);color:var(--ink)}
   #m-sub:not([hidden]) .online-card{animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
-  .online-card .modebtn{gap:4px;padding-block:4px;padding-inline:4px}
   .online-card .oc-acts{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
   .online-card .oc-acts:not(:has(:not([hidden]))){display:none}
   .online-card .btn{min-width:0;padding:3px var(--space-2);line-height:1.05}
@@ -49,7 +55,7 @@
   .online-card .mode-sub{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;line-height:1.2;pointer-events:none}
   .online-card .oc-status{margin:0;font-size:14px;font-weight:700}
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep the banner, the groups and the card on one screen at 375x667. */
-  @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px;gap:var(--space-1)}}
+  @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px}}
   /* Short portrait (320x568): the content may scroll here (#1439 Q3); tighter gaps and 68 px tiles keep most of it in view. */
   @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}:is(.modebtn,.mode-career){height:68px}.online-card{row-gap:4px}}
 
@@ -115,7 +121,6 @@
     #m-sub:not([hidden]){padding-top:max(calc(8 * var(--vh)),calc(84px + var(--safe-area-top)))}
     #m-sub .mode-heading .screentitle{font-size:28px}   /* the mockup's 26 px; the saved height keeps a clear gap between the rows */
     :is(.modebtn,.mode-career){height:68px}
-    .modebtn .mode-art{font-size:26px}
     /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
     .event-pop{padding-top:calc(52px + var(--safe-area-top))}
     .event-board{width:min(660px,100%);padding-top:26px}
@@ -139,6 +144,7 @@
     /* The extra search-tile row keeps the banner and both local groups in view at 844x390. */
     #m-sub > .cards{row-gap:4px}
     .mode-group{gap:3px}
+    .mode-group-title{margin:0 0 -2px;padding:2px 10px 0;font-size:14px}   /* 20 px with its border, 18 in the row */
     /* Five tile columns like the rows below: the three search tiles take the first three, the status line and Retry the rest. */
     .online-card{grid-template-columns:repeat(5,minmax(0,1fr))}
     .online-card .oc-acts{grid-column:4 / -1;grid-row:1}
@@ -146,4 +152,3 @@
     #m-sub .cards:has(#mode-career[hidden]) .online-card{grid-template-columns:repeat(4,minmax(0,1fr))}
     #m-sub .cards:has(#mode-career[hidden]) .oc-acts{grid-column:4 / -1}
   }
-  @media (max-height:700px){.online-card .mode-art{font-size:26px}}

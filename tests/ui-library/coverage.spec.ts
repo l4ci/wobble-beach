@@ -128,9 +128,9 @@ test('foundation fields use production controls', async ({ page }) => {
 test('foundation mode icons verify every state with drawn content', async ({ page }) => {
   await openCase(page, 'foundation-mode-icons', { query: '&view=whole' });
   const results = page.locator('#expectations li');
-  await expect(results).toHaveCount(10);
-  await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(10);
-  await expect(page.locator('#expectations li[data-state="ranked"]')).toHaveAttribute('data-status', 'pass');
+  await expect(results).toHaveCount(8);
+  await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(8);
+  await expect(page.locator('#expectations li[data-state="career"]')).toHaveAttribute('data-status', 'pass');
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
 });
 

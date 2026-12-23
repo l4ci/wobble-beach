@@ -6,7 +6,7 @@ import type { Msg } from '../../../src/i18n/types';
 
 describe('mode icons', () => {
   it('has one icon per mode plus the Custom rules marker', () => {
-    expect([...MODE_ICON_IDS].sort()).toEqual(['2p', 'bot', 'bots', 'career', 'custom', 'friend', 'online', 'ranked', 'tournament', 'weekly']);
+    expect([...MODE_ICON_IDS].sort()).toEqual(['2p', 'bot', 'bots', 'career', 'custom', 'online', 'tournament', 'weekly']);
   });
   it('gives every icon its own drawing (the two bot modes differ)', () => {
     expect(new Set(Object.values(MODE_ICON_PATHS)).size).toBe(MODE_ICON_IDS.length);

@@ -293,12 +293,18 @@
   /* The dice box plus its 4 px shadow ledge (.chip) spans the input's height, so it is centred at rest; pressed it moves 3 px
      like every button and its 1 px ledge still ends on the input's bottom edge. */
   #ob-rnd{height:calc(var(--ctl-h) - 4px);margin-bottom:4px}
-  /* The smallest phones (#2811): the title right above asks for the name, so the label is for screen readers only and the field shows a
-     full random name (18 characters). The row starts below the wobble, also under a short title. */
-  @media (max-width:360px) and (orientation:portrait){
+  /* Phones in portrait (#2811, #2840): the title right above asks for the name, so the label is for screen readers only and the field
+     shows a full random name (18 characters). The row starts below the wobble, also under a short title. */
+  @media (max-width:450px) and (orientation:portrait){
     #ob-profile > .prow{clear:right}
     #ob-profile > .prow > .rl{position:absolute;width:1px;min-width:0;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    #ob-rnd{padding-inline:12px}
+  }
+  @media (max-width:360px) and (orientation:portrait){#ob-rnd{padding-inline:12px}}
+  /* The flag stands in the country list's right margin, so the two wrap below the label together (#2840). 32px: the 24 px flag and its gap.
+     320 px keeps its approved layout (#2811). */
+  @media (min-width:321px) and (max-width:450px) and (orientation:portrait){
+    #ob-country{max-width:calc(100% - 32px);margin-right:32px}
+    #ob-flag{margin-left:-32px}
   }
   /* The new wobble (#2811): right of the title, name and colour rows; the rows below keep the full width. --wob is the canvas height.
      The figure fills 46 % of that in width and 71 % in height (the rest is room for hats, which a new wobble lacks), so the stage is
