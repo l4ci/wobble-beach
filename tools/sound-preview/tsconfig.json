@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["./**/*.ts", "../../src/env.d.ts"],
+  "exclude": ["dist"],
+  "compilerOptions": { "resolveJsonModule": true, "types": ["vite/client"] }
+}

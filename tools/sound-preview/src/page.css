@@ -1,0 +1,47 @@
+:root { --ink: #17323a; --soft: #567079; --paper: #fdf6e8; --card: #fffdf8; --line: #e6dac1; --today: #4d6f8f; --new: #d9482b; --sea: #147d86; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: linear-gradient(#cfeaea 0, var(--paper) 26rem); color: var(--ink); font: 1rem/1.5 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+main { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; display: grid; gap: 2.5rem; }
+main > * { min-width: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; margin: 0 0 .4rem; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 1.5rem; margin: 0 0 .6rem; }
+h3 { font-size: 1.05rem; margin: 0; }
+p { margin: 0; }
+header p { font-size: 1.15rem; color: var(--soft); }
+.hint { color: var(--soft); max-width: 44rem; margin-bottom: .8rem; }
+.card, .hero, .mix { background: var(--card); border-radius: 1.25rem; padding: 1.25rem; box-shadow: 0 1px 2px #17323a1f, 0 8px 24px #17323a14; }
+.hero { padding: 1.75rem; }
+.hero h3 { font-size: 1.5rem; }
+.what { color: var(--soft); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 1rem 0; }
+button { font: inherit; font-weight: 700; color: #fff; border: 0; border-radius: .8rem; min-height: 2.75rem; padding: .5rem 1rem; cursor: pointer; transition: transform .12s, background-color .12s; }
+button:active { transform: scale(.97); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
+button:disabled { background: #ece4d3 !important; color: #6d6656; cursor: default; }
+button.today { background: var(--today); } button.new { background: var(--new); } button.both { background: none; color: var(--sea); padding-inline: .5rem; margin-left: -.5rem; }
+button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px currentColor; } button.today.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--today); } button.new.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--new); } button.both.on { box-shadow: none; text-decoration: underline; }
+.hero .pair button { min-height: 6rem; font-size: 1.7rem; border-radius: 1.2rem; }
+.track { display: block; width: 100%; height: 3.4rem; border-radius: .6rem; background: #f3ead6; }
+.mix { display: grid; gap: 1rem; }
+.arena { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.arena label { position: relative; }
+.arena input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.arena span { display: block; padding: .55rem 1rem; border-radius: 2rem; background: #f3ead6; font-weight: 700; }
+.arena input:checked + span { background: var(--sea); color: #fff; }
+.arena input:focus-visible + span { outline: 3px solid var(--sea); outline-offset: 3px; }
+.arena button { background: none; color: var(--sea); }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+.sliders label { display: grid; font-weight: 700; } .sliders input { width: 100%; accent-color: var(--sea); height: 1.75rem; }
+.mix .hint { margin: 0; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
+.group { margin-top: 1.25rem; }
+.group h3 { color: var(--sea); margin-bottom: .25rem; }
+.row { display: grid; grid-template-columns: 1fr 8.5rem 6.5rem; gap: .6rem; align-items: center; padding: .55rem 0; border-top: 1px solid var(--line); }
+.row small { display: block; color: var(--soft); font-size: .9rem; }
+.tag { font-size: .78rem; font-weight: 700; color: var(--sea); white-space: nowrap; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .4rem .7rem .4rem 0; border-top: 1px solid var(--line); vertical-align: top; } thead th { border: 0; color: var(--soft); }
+a { color: var(--sea); }
+@media (max-width: 34rem) { .row { grid-template-columns: 1fr 1fr; } .row > div { grid-column: 1 / -1; } .hero .pair button { min-height: 4.5rem; font-size: 1.35rem; } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }

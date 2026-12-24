@@ -1,0 +1,733 @@
+{
+ "moments": {
+  "close": {
+   "today": {
+    "loudness": -49.8,
+    "quick": -43.8,
+    "peak": -30.8,
+    "delay": 7.6,
+    "attack": 8.0,
+    "length": 71.0,
+    "low": 0.0,
+    "mid": 100.0,
+    "high": 0.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -49.8,
+    "quick": -43.9,
+    "peak": -30.4,
+    "delay": 0.1,
+    "attack": 66.1,
+    "length": 185.2,
+    "low": 7.2,
+    "mid": 84.7,
+    "high": 8.2,
+    "edge": -120.0
+   }
+  },
+  "countdown": {
+   "today": {
+    "loudness": -43.6,
+    "quick": -37.6,
+    "peak": -20.4,
+    "delay": 0.0,
+    "attack": 1.1,
+    "length": 40.7,
+    "low": 1.0,
+    "mid": 98.6,
+    "high": 0.4,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -43.6,
+    "quick": -37.7,
+    "peak": -25.3,
+    "delay": 0.3,
+    "attack": 12.1,
+    "length": 208.4,
+    "low": 1.5,
+    "mid": 64.9,
+    "high": 33.6,
+    "edge": -120.0
+   }
+  },
+  "crowdRise": {},
+  "equip": {
+   "today": {
+    "loudness": -48.7,
+    "quick": -42.7,
+    "peak": -29.5,
+    "delay": 7.6,
+    "attack": 8.4,
+    "length": 112.2,
+    "low": 0.0,
+    "mid": 99.0,
+    "high": 1.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -48.7,
+    "quick": -42.8,
+    "peak": -30.6,
+    "delay": 0.2,
+    "attack": 71.0,
+    "length": 166.5,
+    "low": 4.9,
+    "mid": 88.8,
+    "high": 6.3,
+    "edge": -120.0
+   }
+  },
+  "error": {
+   "today": {
+    "loudness": -47.4,
+    "quick": -44.2,
+    "peak": -28.2,
+    "delay": 8.3,
+    "attack": 116.9,
+    "length": 165.4,
+    "low": 90.9,
+    "mid": 9.1,
+    "high": 0.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -47.4,
+    "quick": -43.9,
+    "peak": -36.6,
+    "delay": 0.5,
+    "attack": 174.0,
+    "length": 347.5,
+    "low": 0.0,
+    "mid": 94.3,
+    "high": 5.7,
+    "edge": -120.0
+   }
+  },
+  "gold": {
+   "today": {
+    "loudness": -43.5,
+    "quick": -37.5,
+    "peak": -28.0,
+    "delay": 7.5,
+    "attack": 58.2,
+    "length": 113.0,
+    "low": 0.0,
+    "mid": 31.5,
+    "high": 68.5,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -43.5,
+    "quick": -39.9,
+    "peak": -25.6,
+    "delay": 0.1,
+    "attack": 129.8,
+    "length": 232.8,
+    "low": 0.1,
+    "mid": 2.0,
+    "high": 97.9,
+    "edge": -120.0
+   }
+  },
+  "hitHard": {
+   "today": {
+    "loudness": -32.5,
+    "quick": -26.5,
+    "peak": -12.7,
+    "delay": 0.1,
+    "attack": 6.9,
+    "length": 72.9,
+    "low": 73.1,
+    "mid": 26.2,
+    "high": 0.7,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -30.4,
+    "quick": -24.4,
+    "peak": -5.9,
+    "delay": 0.1,
+    "attack": 1.5,
+    "length": 69.1,
+    "low": 37.7,
+    "mid": 60.4,
+    "high": 1.9,
+    "edge": -120.0
+   }
+  },
+  "hitNormal": {
+   "today": {
+    "loudness": -37.5,
+    "quick": -31.5,
+    "peak": -17.4,
+    "delay": 0.1,
+    "attack": 6.8,
+    "length": 79.8,
+    "low": 85.2,
+    "mid": 14.1,
+    "high": 0.7,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -35.5,
+    "quick": -29.5,
+    "peak": -11.1,
+    "delay": 0.2,
+    "attack": 1.6,
+    "length": 73.5,
+    "low": 48.3,
+    "mid": 50.3,
+    "high": 1.5,
+    "edge": -120.0
+   }
+  },
+  "hitSoft": {
+   "today": {
+    "loudness": -41.8,
+    "quick": -35.8,
+    "peak": -22.2,
+    "delay": 0.1,
+    "attack": 6.4,
+    "length": 85.7,
+    "low": 91.0,
+    "mid": 8.3,
+    "high": 0.7,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -39.7,
+    "quick": -33.7,
+    "peak": -15.7,
+    "delay": 0.2,
+    "attack": 1.7,
+    "length": 77.6,
+    "low": 54.9,
+    "mid": 44.9,
+    "high": 0.2,
+    "edge": -120.0
+   }
+  },
+  "jump": {
+   "new": {
+    "loudness": -46.5,
+    "quick": -40.5,
+    "peak": -22.5,
+    "delay": 0.1,
+    "attack": 1.1,
+    "length": 64.6,
+    "low": 29.4,
+    "mid": 64.5,
+    "high": 6.1,
+    "edge": -120.0
+   }
+  },
+  "land": {
+   "new": {
+    "loudness": -44.5,
+    "quick": -38.5,
+    "peak": -23.5,
+    "delay": 0.2,
+    "attack": 8.6,
+    "length": 118.8,
+    "low": 63.2,
+    "mid": 36.2,
+    "high": 0.6,
+    "edge": -120.0
+   }
+  },
+  "levelUp": {
+   "today": {
+    "loudness": -37.7,
+    "quick": -33.2,
+    "peak": -22.1,
+    "delay": 9.9,
+    "attack": 276.8,
+    "length": 488.4,
+    "low": 2.5,
+    "mid": 94.5,
+    "high": 3.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -37.7,
+    "quick": -36.3,
+    "peak": -28.5,
+    "delay": 0.4,
+    "attack": 192.4,
+    "length": 693.8,
+    "low": 0.0,
+    "mid": 84.4,
+    "high": 15.6,
+    "edge": -120.0
+   }
+  },
+  "matchLost": {
+   "today": {
+    "loudness": -19.4,
+    "quick": -19.2,
+    "peak": -12.4,
+    "delay": 0.5,
+    "attack": 211.0,
+    "length": 813.5,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -22.4,
+    "quick": -21.1,
+    "peak": -15.2,
+    "delay": 0.1,
+    "attack": 233.3,
+    "length": 2410.8,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   }
+  },
+  "matchWon": {
+   "today": {
+    "loudness": -19.4,
+    "quick": -19.2,
+    "peak": -12.4,
+    "delay": 0.5,
+    "attack": 211.0,
+    "length": 813.5,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -22.4,
+    "quick": -21.1,
+    "peak": -13.5,
+    "delay": 0.1,
+    "attack": 233.3,
+    "length": 2135.3,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   }
+  },
+  "net": {
+   "today": {
+    "loudness": -36.4,
+    "quick": -30.4,
+    "peak": -13.7,
+    "delay": 0.0,
+    "attack": 5.7,
+    "length": 42.8,
+    "low": 86.2,
+    "mid": 4.1,
+    "high": 9.7,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -35.4,
+    "quick": -29.6,
+    "peak": -15.3,
+    "delay": 0.0,
+    "attack": 2.6,
+    "length": 182.7,
+    "low": 42.4,
+    "mid": 42.3,
+    "high": 15.3,
+    "edge": -120.0
+   }
+  },
+  "open": {
+   "today": {
+    "loudness": -47.5,
+    "quick": -41.4,
+    "peak": -29.1,
+    "delay": 7.3,
+    "attack": 8.3,
+    "length": 94.0,
+    "low": 0.0,
+    "mid": 100.0,
+    "high": 0.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -47.5,
+    "quick": -42.2,
+    "peak": -24.5,
+    "delay": 0.1,
+    "attack": 16.0,
+    "length": 193.5,
+    "low": 7.7,
+    "mid": 85.9,
+    "high": 6.4,
+    "edge": -120.0
+   }
+  },
+  "point": {
+   "today": {
+    "loudness": -19.3,
+    "quick": -19.2,
+    "peak": -12.4,
+    "delay": 0.4,
+    "attack": 137.2,
+    "length": 463.4,
+    "low": 0.0,
+    "mid": 0.1,
+    "high": 99.9,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -22.3,
+    "quick": -16.5,
+    "peak": -10.1,
+    "delay": 0.1,
+    "attack": 32.0,
+    "length": 257.2,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   }
+  },
+  "purchase": {
+   "today": {
+    "loudness": -45.9,
+    "quick": -40.0,
+    "peak": -28.4,
+    "delay": 8.0,
+    "attack": 67.9,
+    "length": 145.6,
+    "low": 0.0,
+    "mid": 98.6,
+    "high": 1.4,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -45.9,
+    "quick": -42.4,
+    "peak": -29.3,
+    "delay": 0.1,
+    "attack": 4.8,
+    "length": 355.6,
+    "low": 0.2,
+    "mid": 0.8,
+    "high": 98.9,
+    "edge": -120.0
+   }
+  },
+  "sand": {
+   "new": {
+    "loudness": -38.5,
+    "quick": -32.9,
+    "peak": -19.9,
+    "delay": 0.2,
+    "attack": 4.8,
+    "length": 184.3,
+    "low": 70.6,
+    "mid": 26.9,
+    "high": 2.4,
+    "edge": -120.0
+   }
+  },
+  "serve": {
+   "today": {
+    "loudness": -38.1,
+    "quick": -32.1,
+    "peak": -18.7,
+    "delay": 0.0,
+    "attack": 1.0,
+    "length": 88.5,
+    "low": 0.2,
+    "mid": 98.3,
+    "high": 1.5,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -38.1,
+    "quick": -33.0,
+    "peak": -25.6,
+    "delay": 0.4,
+    "attack": 18.4,
+    "length": 416.5,
+    "low": 0.0,
+    "mid": 85.7,
+    "high": 14.3,
+    "edge": -120.0
+   }
+  },
+  "setEnd": {
+   "today": {
+    "loudness": -19.4,
+    "quick": -19.2,
+    "peak": -12.4,
+    "delay": 0.5,
+    "attack": 211.0,
+    "length": 813.5,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -22.4,
+    "quick": -21.4,
+    "peak": -13.7,
+    "delay": 0.1,
+    "attack": 33.3,
+    "length": 1349.8,
+    "low": 0.0,
+    "mid": 0.0,
+    "high": 100.0,
+    "edge": -120.0
+   }
+  },
+  "smash": {
+   "today": {
+    "loudness": -31.5,
+    "quick": -25.5,
+    "peak": -11.0,
+    "delay": 0.0,
+    "attack": 6.8,
+    "length": 70.2,
+    "low": 93.9,
+    "mid": 4.5,
+    "high": 1.6,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -29.6,
+    "quick": -23.6,
+    "peak": -5.0,
+    "delay": 0.2,
+    "attack": 1.5,
+    "length": 110.5,
+    "low": 39.8,
+    "mid": 53.6,
+    "high": 6.6,
+    "edge": -120.0
+   }
+  },
+  "tab": {
+   "today": {
+    "loudness": -52.2,
+    "quick": -46.2,
+    "peak": -29.6,
+    "delay": 2.6,
+    "attack": 3.3,
+    "length": 35.8,
+    "low": 0.0,
+    "mid": 98.5,
+    "high": 1.5,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -52.2,
+    "quick": -46.2,
+    "peak": -30.0,
+    "delay": 0.1,
+    "attack": 1.1,
+    "length": 55.9,
+    "low": 2.5,
+    "mid": 97.4,
+    "high": 0.2,
+    "edge": -120.0
+   }
+  },
+  "tap": {
+   "today": {
+    "loudness": -51.1,
+    "quick": -45.0,
+    "peak": -28.4,
+    "delay": 2.5,
+    "attack": 3.1,
+    "length": 29.2,
+    "low": 0.0,
+    "mid": 100.0,
+    "high": 0.0,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -51.1,
+    "quick": -45.1,
+    "peak": -25.4,
+    "delay": 0.3,
+    "attack": 1.1,
+    "length": 62.2,
+    "low": 20.8,
+    "mid": 77.4,
+    "high": 1.9,
+    "edge": -120.0
+   }
+  },
+  "wall": {
+   "today": {
+    "loudness": -32.5,
+    "quick": -26.4,
+    "peak": -11.8,
+    "delay": 0.3,
+    "attack": 5.0,
+    "length": 59.2,
+    "low": 96.8,
+    "mid": 3.1,
+    "high": 0.1,
+    "edge": -120.0
+   },
+   "new": {
+    "loudness": -31.5,
+    "quick": -25.5,
+    "peak": -10.1,
+    "delay": 0.1,
+    "attack": 5.2,
+    "length": 111.7,
+    "low": 84.7,
+    "mid": 14.8,
+    "high": 0.4,
+    "edge": -120.0
+   }
+  }
+ },
+ "crowd": {
+  "crowdRise.beach": {
+   "loudness": -41.5,
+   "quick": -40.9,
+   "peak": -30.6
+  },
+  "crowdRise.stadium": {
+   "loudness": -41.5,
+   "quick": -40.9,
+   "peak": -30.6
+  },
+  "matchLost.beach": {
+   "loudness": -40.5,
+   "quick": -39.8,
+   "peak": -29.5
+  },
+  "matchLost.stadium": {
+   "loudness": -40.5,
+   "quick": -39.8,
+   "peak": -29.5
+  },
+  "point.beach": {
+   "loudness": -39.5,
+   "quick": -38.8,
+   "peak": -27.6
+  },
+  "point.stadium": {
+   "loudness": -37.5,
+   "quick": -36.1,
+   "peak": -25.8
+  }
+ },
+ "beds": {
+  "beach": {
+   "loudness": -46.5
+  },
+  "city": {
+   "loudness": -46.5
+  },
+  "stadium": {
+   "loudness": -44.5
+  }
+ },
+ "scenes": {
+  "long.new-beach": {
+   "loudness": -31.6,
+   "loudest": -22.2,
+   "peak": -5.7
+  },
+  "long.new-city": {
+   "loudness": -31.4,
+   "loudest": -22.2,
+   "peak": -5.8
+  },
+  "long.new-fx": {
+   "loudness": -30.3,
+   "loudest": -22.3,
+   "peak": -6.0
+  },
+  "long.new-stadium": {
+   "loudness": -31.9,
+   "loudest": -22.2,
+   "peak": -5.6
+  },
+  "long.today": {
+   "loudness": -29.7,
+   "loudest": -19.3,
+   "peak": -10.8
+  },
+  "matchPoint.new-beach": {
+   "loudness": -29.4,
+   "loudest": -22.3,
+   "peak": -7.2
+  },
+  "matchPoint.new-city": {
+   "loudness": -29.0,
+   "loudest": -22.3,
+   "peak": -7.0
+  },
+  "matchPoint.new-fx": {
+   "loudness": -27.1,
+   "loudest": -22.4,
+   "peak": -5.4
+  },
+  "matchPoint.new-stadium": {
+   "loudness": -29.6,
+   "loudest": -22.3,
+   "peak": -7.1
+  },
+  "matchPoint.today": {
+   "loudness": -27.2,
+   "loudest": -19.4,
+   "peak": -11.0
+  },
+  "menu.new-fx": {
+   "loudness": -48.7,
+   "loudest": -43.7,
+   "peak": -24.3
+  },
+  "menu.today": {
+   "loudness": -48.3,
+   "loudest": -43.5,
+   "peak": -28.0
+  },
+  "normal.new-beach": {
+   "loudness": -30.6,
+   "loudest": -21.7,
+   "peak": -6.6
+  },
+  "normal.new-city": {
+   "loudness": -30.4,
+   "loudest": -21.7,
+   "peak": -6.9
+  },
+  "normal.new-fx": {
+   "loudness": -28.6,
+   "loudest": -21.7,
+   "peak": -7.1
+  },
+  "normal.new-stadium": {
+   "loudness": -30.9,
+   "loudest": -21.6,
+   "peak": -6.7
+  },
+  "normal.today": {
+   "loudness": -28.3,
+   "loudest": -19.3,
+   "peak": -10.4
+  },
+  "six.new-fx": {
+   "loudness": -35.3,
+   "loudest": -34.3,
+   "peak": -10.0
+  },
+  "six.today": {
+   "loudness": -37.0,
+   "loudest": -35.5,
+   "peak": -16.3
+  }
+ }
+}

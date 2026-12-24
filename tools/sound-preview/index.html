@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound preview: today and new</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<main>
+  <header><h1>Today or new?</h1><p>Listen to the same moment twice. The game has not changed.</p></header>
+  <section class="hero" id="hero" aria-label="Long rally"></section>
+  <section class="mix" aria-label="Volume and background">
+    <div class="arena" role="radiogroup" aria-label="Background" id="arena"></div>
+    <div class="sliders" id="sliders"></div>
+    <p class="hint">Background and crowd play only with the new sounds. Today the game has none.</p>
+  </section>
+  <section><h2>More scenes</h2><div class="scenes" id="scenes"></div></section>
+  <section><h2>Single sounds</h2><p class="hint">Press “New” again to hear the next variation. <b>Synthetic layer</b> means that code adds a soft tone below the recording.</p><div id="moments"></div></section>
+  <section><h2>Measured values</h2><p class="hint" id="measured-note"></p><div class="scroll" id="measured"></div></section>
+  <section><h2>Recordings and licences</h2><p class="hint" id="size"></p><div class="scroll" id="credits"></div></section>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
