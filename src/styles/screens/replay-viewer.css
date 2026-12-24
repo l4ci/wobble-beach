@@ -1,15 +1,38 @@
-/* The bar itself is the shared control bar (components/control-bar.css); this file styles the timeline and the play button. */
+/* The bar itself is the shared control bar (components/control-bar.css); this file makes it one slim row on the sand below the
+   ground line (#2819) and styles the timeline. The timeline keeps its 44 px touch height, so it sets the height of the row. */
+#m-replay-viewer { padding-bottom:max(6px,env(safe-area-inset-bottom)) }
+/* Wider than the shared bar: the buttons share the row with the timeline, and the point marks need its length. */
+#m-replay-viewer .control-bar { width:min(900px,100%);padding:0 28px 0 12px }
+#m-replay-viewer .control-bar-buttons { display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto }
+#replay-time { font-variant-numeric:tabular-nums;white-space:nowrap }
+/* One row leaves the corner no room above the ground line: the close X sits on the middle of the right edge. */
+#m-replay-viewer .pclose { top:9px }
 #replay-timeline { position:relative;height:44px;touch-action:none;cursor:pointer;margin:0 8px }
 #replay-timeline::before,#replay-progress { content:'';position:absolute;top:19px;left:0;height:6px;border-radius:3px;background:#d9dce5;width:100% }
 #replay-progress { background:var(--ink) }
 #replay-thumb { position:absolute;top:14px;width:14px;height:14px;transform:translateX(-50%);background:var(--sun);border:2px solid var(--ink);border-radius:50% }
 .replay-mark { position:absolute;top:0;transform:translateX(-50%);font-size:.75rem;line-height:16px;text-shadow:0 1px 0 var(--ink) }
-#replay-toggle { flex:1 }
-#replay-loading { margin:8px 0 0;text-align:center }
+/* Wide enough for "Play" and "Pause" in every language, so the timeline keeps its place when the label changes. */
+#replay-toggle { min-width:7.5rem }
+#replay-loading { margin:0;padding-bottom:4px;text-align:center }
+/* A phone in portrait has no room for one row: the buttons and the time, then the whole width for the timeline. */
+@media(max-width:600px) {
+  #m-replay-viewer .control-bar { padding:8px 10px 0 }
+  #m-replay-viewer .control-bar-buttons { grid-template-columns:auto minmax(0,1fr) auto auto auto;row-gap:6px }
+  #replay-toggle { min-width:0 }
+  #replay-timeline { grid-area:2 / 1 / auto / -1 }
+  #m-replay-viewer .pclose { top:-16px }
+}
+/* The narrowest phones: the time moves next to the timeline, so the play label is not clipped. */
+@media(max-width:350px) {
+  #m-replay-viewer .control-bar-buttons { grid-template-columns:auto minmax(0,1fr) auto auto }
+  #replay-hide { grid-area:1 / 4 }
+  #replay-timeline { grid-area:2 / 1 / auto / span 2 }
+  #replay-time { grid-area:2 / 3 / auto / span 2 }
+}
 
 /* Replay-only visibility controls leave the shared transport and zoom bar unchanged. */
 #m-replay-viewer .control-bar[hidden], #replay-show[hidden] { display:none }
-#m-replay-viewer .control-bar-heading output { margin-left:auto }
 #replay-hide, #replay-show { flex:none;width:var(--ctl-h);height:var(--ctl-h);min-height:var(--ctl-h);padding:0;touch-action:manipulation }
 /* A geometric chevron stays centered independently of the font glyph's baseline. */
 #replay-hide span { display:block;width:12px;height:8px;font-size:0;background:var(--select-chevron) no-repeat center/12px 8px }
@@ -17,7 +40,7 @@
 #replay-show svg { width:24px;height:24px }
 
 /* Player names of a replay with public ids (#2365): a linked name reads like the leaderboard's, focus shows the ring. */
-#replay-players { margin:8px 0 0;text-align:center;overflow-wrap:anywhere }
+#replay-players { margin:0;padding-bottom:4px;text-align:center;overflow-wrap:anywhere }
 #replay-players[hidden] { display:none }
 #replay-players a.replay-player { color:inherit;text-decoration:underline;text-underline-offset:2px }
 #replay-players a.replay-player:focus-visible, #menu.kb #replay-players a.replay-player:focus { outline:3px solid var(--ink);outline-offset:2px;border-radius:4px }

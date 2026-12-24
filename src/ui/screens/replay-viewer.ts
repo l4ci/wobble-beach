@@ -15,13 +15,14 @@ import { REPLAY_VIEWER_DEF } from './defs';
 export { REPLAY_VIEWER_DEF } from './defs';
 const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden aria-label="Replay">
   ${controlBarHtml({
-    heading: '<strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output><button id="replay-hide" class="btn" aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.hideControls"><span aria-hidden="true">⌄</span></button>',
-    body: `<div id="replay-timeline" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="screens.replayViewer.timeline">
-      <div id="replay-progress"></div><div id="replay-marks"></div><span id="replay-thumb"></span>
-    </div>`,
     buttons: `<button id="replay-backward" class="btn" data-i18n="screens.replayViewer.backward"></button>
       <button id="replay-toggle" class="btn primary"></button>
-      <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>`,
+      <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>
+      <div id="replay-timeline" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="screens.replayViewer.timeline">
+        <div id="replay-progress"></div><div id="replay-marks"></div><span id="replay-thumb"></span>
+      </div>
+      <output id="replay-time"></output>
+      <button id="replay-hide" class="btn" aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.hideControls"><span aria-hidden="true">⌄</span></button>`,
     close: closeButton('replay-close', 'screens.common.back'),
     footer: '<p id="replay-players" class="replay-players" hidden></p><p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
   })}
