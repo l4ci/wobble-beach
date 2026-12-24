@@ -201,7 +201,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
   const revealChips = (): void => { revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
-  /** Level 1 shows icon and name on every tab while they fit the row, if need be at closer spacing. Otherwise only the selected tab keeps
+  /** Level 1 shows icon and name on every tab while they fit the row, if need be with less room inside each tab. Otherwise only the selected tab keeps
    * its name (#2813); the others show their icon and are named for the reader and as a tooltip (#2608). */
   function fitLevelOne(): void {
     const row = $('inv-cats');

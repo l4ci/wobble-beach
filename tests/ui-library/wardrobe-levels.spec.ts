@@ -82,7 +82,8 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
       icons: row.classList.contains('icons'),
       // On a narrow phone only the selected chip draws its name; each other chip still has it for a screen reader and as a tooltip (#2813).
       named: chips.filter(chip => chip.getAttribute('aria-selected') !== 'true').every(chip => !!chip.title && chip.title === chip.textContent!.trim() && chip.getAttribute('aria-label') === chip.title),
-      tap: Math.min(...rects.map(r => r.width)),
+      // The tap area reaches half the gap past each side of a chip.
+      gap: Math.min(...rects.slice(1).map((r, i) => r.left - rects[i]!.right)), narrowest: Math.min(...rects.map(r => r.width)),
     };
   });
   console.log(`level 1 at 320 px, ${lang}: content ${facts.width} px of ${facts.have} px`);
@@ -93,7 +94,8 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
   expect(facts.outside, 'every chip is inside the row').toBe(false);
   expect(facts.icons, 'the names give way to the icons').toBe(true);
   expect(facts.named, 'icon-only chips keep their names').toBe(true);
-  expect(facts.tap, 'an icon chip stays a 44 px target with its hit area').toBeGreaterThanOrEqual(40);
+  expect(facts.gap, 'chips keep the 8 px gap between controls').toBeGreaterThanOrEqual(7.5);
+  expect(facts.narrowest + facts.gap, 'an icon chip stays a 44 px target with its hit area').toBeGreaterThanOrEqual(43.5);
 });
 
 test('level 1 keeps the names while they fit and names the icons when they do not', async ({ page }) => {
@@ -127,10 +129,11 @@ for (const lang of LANGS) test(`the selected level 1 tab shows its name at every
           scrolls: row.scrollWidth > row.clientWidth, lines: new Set(chips.map(chip => chip.offsetTop)).size, tabs: tabs(),
           selected: chips.filter(chip => chip.getAttribute('aria-selected') === 'true').map(shown),
           hidden: chips.filter(chip => !shown(chip)).length,
+          tight: chips.slice(1).filter((chip, i) => chip.offsetLeft - chips[i]!.offsetLeft - chips[i]!.offsetWidth < 7).length,
           noTooltip: chips.filter(chip => !shown(chip) && (!chip.title || chip.title !== chip.textContent!.trim())).map(chip => chip.dataset.chip),
           allFit: false,
         };
-        // Do all the names fit at the closer spacing? Asked of the stylesheet, so a row that hides names without need is found.
+        // Do all the names fit in the narrower tabs? Asked of the stylesheet, so a row that hides names without need is found.
         const classes = row.className;
         row.classList.remove('icons', 'name-only'); row.classList.add('close');
         found.allFit = row.scrollWidth <= row.clientWidth;
@@ -140,6 +143,7 @@ for (const lang of LANGS) test(`the selected level 1 tab shows its name at every
       const label = `${entry} at ${viewport} in ${lang}`;
       expect(facts.selected, `${label}: the selected tab shows its name`).toEqual([true]);
       expect(facts.scrolls, `${label}: the row does not scroll`).toBe(false);
+      expect(facts.tight, `${label}: tabs keep the 8px gap`).toBe(0);
       expect(facts.lines, `${label}: the row stays on one line`).toBe(1);
       expect(facts.hidden === 0, `${label}: every name shows when all fit`).toBe(facts.allFit);
       expect(facts.noTooltip, `${label}: tabs without a name keep their tooltip`).toEqual([]);

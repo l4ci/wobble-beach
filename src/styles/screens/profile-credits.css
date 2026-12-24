@@ -102,11 +102,10 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
-  /* Level 1 in a narrow row (#2813): first the tabs stand closer (close), then only the selected tab shows its name (icons); the others
+  /* Level 1 in a narrow row (#2813): first the tabs get narrower (close), then only the selected tab shows its name (icons); the others
      keep it as accessible name and tooltip (#2608). The longest name fits beside four icons in a 307px row (844x390). */
-  #inv-cats.close{gap:4px;--hit-half-x:2px}
   #inv-cats.close .chip{padding-inline:8px;gap:4px;font-size:calc(var(--ctl-font) - 1px)}
-  #inv-cats.icons .chip:not(.on){font-size:0;gap:0;padding-inline:7px}
+  #inv-cats.icons .chip:not(.on){font-size:0;gap:0;padding-inline:5px}   /* 36px and the 8px gap: a 44px tap target */
   #inv-cats.name-only .chip.on .ci{display:none}   /* a 320px phone: the longest names stand without their icon instead of making the row scroll */
   #m-inventory .inv-cats .chip.on .ci{color:var(--ink)}   /* the drawings take their ink from the text colour: white on the selected fill would blank the clock and the ball (#2608) */
   #m-inventory.inv-two-rows{--inv-body-min:calc(180px + 2 * (var(--ctl-h) + 19px))}   /* the second chip row (#2608) */
