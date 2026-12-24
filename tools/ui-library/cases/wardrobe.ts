@@ -106,6 +106,8 @@ const wardrobeShowcases: LibraryCase[] = [
     description: `Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
       { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasons"].on', absent: '#inv-subcats:not([hidden])' },
+      // #2813: the selected tab shows its name; a tab that shows only its icon has the name as a tooltip.
+      { state: 'selected-tab-named', selector: '#inv-cats [data-chip="seasons"].on:not([title])', text: () => t('screens.inv.seasons'), absent: '#inv-cats.icons [data-chip]:not(.on):not([title])' },
       { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="christmas"]', text: '3d 04:12:09' },
       { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
       { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
@@ -345,6 +347,8 @@ const wardrobe: LibraryCase[] = [
       { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-subcats:not([hidden]) > ${sel}:first-child`), '') + ':last-child', act: () => pickTab('hair') },
       { state: 'wobble-selected', selector: '#inv-cats [data-chip="wobble"].on[aria-selected="true"]', act: () => pickTab('hair') },
       { state: 'no-second-row', selector: '#inv-cats [data-chip="ball"].on', absent: '#inv-subcats:not([hidden])', act: () => pickTab('ball') },
+      // #2814: once the grid is sized, no name is still being measured and none has a style that cuts it.
+      { state: 'whole-names', selector: '#inv-grid:not(.fit-words) .inv-main .cosmetic-name > b', act: () => pickTab('body') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },

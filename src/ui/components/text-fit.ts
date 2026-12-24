@@ -47,6 +47,39 @@ export function fitText(el: HTMLElement): void {
   } while (overflows() && size > min);
 }
 
+/** Class that lets a name break inside a word: set only when a word is wider than its tile at the smallest size. */
+const BREAK = 'fit-break';
+/** Class on the container while each name is as wide as its longest word. */
+const MEASURE = 'fit-words';
+const NAME_MIN_PX = 12, NAME_LINES = 2;
+
+/** Sizes the tile names of a grid (#2814): each name keeps the stylesheet size while its longest word fits `box(label)` and the name takes
+ *  at most two lines; otherwise it shrinks in half-pixel steps, never under 12px (at a 16px root). A name that is still longer takes a third
+ *  line, never an ellipsis. All labels are read together and written together, so a grid costs a few layouts, not some per name. */
+export function fitNames(container: HTMLElement, labels: readonly HTMLElement[], box: (label: HTMLElement) => HTMLElement): void {
+  for (const el of labels) { el.style.removeProperty('font-size'); el.classList.remove(BREAK); }
+  container.classList.add(MEASURE);
+  const names = labels.map(el => {
+    const base = parseFloat(getComputedStyle(el).fontSize);
+    return { el, size: base, min: Math.min(base, NAME_MIN_PX * rootPx() / 16), ratio: layoutWidth(box(el)) / layoutWidth(el) };
+  }).filter(n => n.ratio > 0 && Number.isFinite(n.ratio));   // a hidden tile has no width
+  container.classList.remove(MEASURE);
+  for (const n of names) {
+    if (n.ratio >= 1) continue;
+    const fits = Math.floor(n.size * n.ratio / STEP_PX) * STEP_PX;
+    n.el.classList.toggle(BREAK, fits < n.min);
+    n.size = Math.max(n.min, fits);
+    n.el.style.fontSize = `${n.size}px`;
+  }
+  const tooLong = (n: typeof names[number]): boolean => {
+    const css = getComputedStyle(n.el);
+    return n.size > n.min && Math.round(parseFloat(css.height) / parseFloat(css.lineHeight)) > NAME_LINES;
+  };
+  for (let long = names.filter(tooLong); long.length; long = long.filter(tooLong)) {
+    for (const n of long) { n.size = Math.max(n.min, n.size - STEP_PX); n.el.style.fontSize = `${n.size}px`; }
+  }
+}
+
 /** Keeps every `data-fit` label under `root` fitted when its text, its screen or its box changes. Returns a disposer. */
 export function installTextFit(root: HTMLElement): () => void {
   const bound = new Map<HTMLElement, HTMLElement>();   // box (observed) → label

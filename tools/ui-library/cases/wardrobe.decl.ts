@@ -18,7 +18,7 @@ export const order = 11.5;
 export const caseDecls = [
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
-  kase('wardrobe-seasonal', 'christmas-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
+  kase('wardrobe-seasonal', 'christmas-tab', 'selected-tab-named', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
   kase('wardrobe-season-overlap', 'level-one', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
@@ -28,7 +28,7 @@ export const caseDecls = [
   kase('wardrobe-buy-pending', 'buy-pending'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-footer-states', 'footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'),
-  kase('wardrobe-categories', 'ball', 'color', 'chip-order', 'second-row-order', 'wobble-selected', 'no-second-row', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
+  kase('wardrobe-categories', 'ball', 'color', 'chip-order', 'second-row-order', 'wobble-selected', 'no-second-row', 'whole-names', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
   kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(colorTierState)),

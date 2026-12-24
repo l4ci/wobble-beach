@@ -229,8 +229,8 @@ function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
 
 const LONG_NAMES = { de: deScreens, es: esScreens } as const;
 
-// #2295, maintainer decision 2026-12-11: a roomy tile name takes at most two lines and a longer one ends in an ellipsis,
-// so every tile keeps one height in every language. The full name stays the tile's accessible name and shows in the item panel.
+// #2295, #2814 (maintainer decision 2026-12-24, replaces the ellipsis of 2026-12-11): a roomy tile name takes at most two lines and a longer
+// one gets smaller, so every tile keeps one height in every language and the tile shows the full name, as its accessible name and the item panel do.
 for (const lang of ['de', 'es'] as const) {
   test(`wardrobe tiles keep one height in ${lang} on large desktops @desktop`, async ({ page }) => {
     await seedPage(page, { preset: inventoryIn(lang), clear: true });
@@ -254,6 +254,8 @@ for (const lang of ['de', 'es'] as const) {
         const tile = page.locator(`#inv-grid .inv-main[data-part="${part}"]`);
         const lines = await tile.locator('.cosmetic-name b').evaluate(b => Math.round(b.getBoundingClientRect().height / (parseFloat(getComputedStyle(b).lineHeight) * (Number.parseFloat(getComputedStyle(b.closest('#menu') ?? b).zoom) || 1))));   // the rect is in window pixels, the line height in menu lengths (#2584)
         expect(lines, `${lang} ${part} name lines at ${width}x${height}`).toBeLessThanOrEqual(2);
+        expect(await tile.locator('.cosmetic-name b').evaluate(b => ({ clamp: getComputedStyle(b).webkitLineClamp, cut: b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2 })),
+          `${lang} ${part} whole name at ${width}x${height}`).toEqual({ clamp: 'none', cut: false });
         // Soft hyphens may or may not reach the accessible name; the words must.
         const spoken = new RegExp(name.split('\u00ad').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\u00ad?'));
         await expect(tile, `${lang} ${part} accessible name`).toHaveAccessibleName(spoken);
