@@ -13,7 +13,7 @@ import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
 import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
 import { playerTextColor } from '../data/colors';
-import { ballMarkerTop, hudMetrics, type CssBox, type HudMetrics, type HudSize } from './hud-layout';
+import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import { setViewTransform, type View } from './view';
 import { drawBall } from './ball';
 import { withGroupAlpha } from './group-alpha';
@@ -74,26 +74,20 @@ function scoreAnchor(view: View, sets: number, obstruction: HudScene['hudObstruc
 
 /** Half the block width in HUD units: the name columns at ±58 with 104-wide labels, the 1/2 badges at ±64 beyond. */
 const BLOCK_HALF = 130;
-/** Room between the block and the ball marker below it, in HUD units; it holds the lettering's outline. */
-const MARKER_GAP = 6;
 
 /**
  * App-local CSS box of the score block: set diamonds, score, names (two lines at most) and the reason line under them.
  * DOM overlays that share the top of a match keep clear of it (#1719).
  */
-export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): CssBox {
-  const m = hudMetrics(size);
-  return blockBox(view, scoreAnchor(view, sets, obstruction), sets, m.nameY + (ruleLine ? 3 : 2) * m.lineH + m.reasonGap + 16);
-}
-/** The block from its anchor down to `foot` (HUD units below the score top). */
-function blockBox(view: View, { k, scoreY }: { k: number; scoreY: number }, sets: number, foot: number): CssBox {
+export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): { left: number; right: number; top: number; bottom: number } {
+  const m = hudMetrics(size), { k, scoreY } = scoreAnchor(view, sets, obstruction);
   const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
   const row = sets > 1 ? setDiamondLayout(sets, scale, scoreTop) : null;
   const cx = view.ox + W / 2 * view.s, half = BLOCK_HALF * scale;
   return {
     left: cx - half, right: cx + half,
     top: row ? scoreTop + (row.y - row.radius) * scale - 1 : scoreTop,
-    bottom: scoreTop + foot * scale,
+    bottom: scoreTop + (m.nameY + (ruleLine ? 3 : 2) * m.lineH + m.reasonGap + 16) * scale,
   };
 }
 
@@ -105,7 +99,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
   // Score: moves up and grows when there is room above the court
-  const anchor = scoreAnchor(view, rules.sets, s.hudObstruction), { k, scoreY } = anchor;
+  const { k, scoreY } = scoreAnchor(view, rules.sets, s.hudObstruction);
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
@@ -180,11 +174,9 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     inkText(ctx, txt, W / 2, 188, '#fff');
   }
   // Paint last within the canvas HUD; DOM controls retain their own layer above it.
-  // The ball marker stays clear of the lines this frame draws: names, rule line and point reason.
-  const foot = reasonTimer > 0 ? reasonY(labelH, m) + ruleH + 16 : ruleH ? reasonY(labelH, m) + ruleH : m.nameY + labelH;
-  const block = blockBox(view, anchor, rules.sets, foot + MARKER_GAP), court = s.courtView;
-  if (!court) { drawBallIndicator(ctx, s, block); return; }
-  ctx.save(); setViewTransform(ctx, court); drawBallIndicator(ctx, { ...s, view: court }, block); ctx.restore();
+  const court = s.courtView;
+  if (!court) { drawBallIndicator(ctx, s); return; }
+  ctx.save(); setViewTransform(ctx, court); drawBallIndicator(ctx, { ...s, view: court }); ctx.restore();
 }
 /** `m:ss` left of the running set; null once the time is over. */
 export function timeLeftText(limit: number, clock: number): string | null {
@@ -207,8 +199,8 @@ function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: Mat
     if (lost) inkText(ctx, t('hud.catchup', { n: lost }), cols[i]! * 1.2, y, playerTextColor(match.blobs[i].color));
   }
 }
-/** Top-edge preview, below the score `block` near mid-court: CSS minimums remain readable when the court is scaled down. */
-function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene, block: CssBox): void {
+/** Top-edge preview, also over the score (#2870): CSS minimums remain readable when the court is scaled down. */
+function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { match, view, rules } = s, { ball } = match;
   if (match.phase !== 'play' || ball.y >= view.y0 - rules.ballR) return;
   // view.s is CSS pixels per world unit; drawFrame applies DPR separately to the canvas transform.
@@ -220,9 +212,8 @@ function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene, block: Cs
   const half = Math.max(extent + 5, 22 / view.s, ctx.measureText(height).width / 2 + 2);
   const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
   const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
-  // The tip touches the view edge (or its safe-area inset), including on phones, unless the score block is in the way.
-  const css = (x: number) => view.ox + x * view.s, edge = view.oy + view.y0 * view.s + Math.max(0, s.hudSafeTop ?? 0);
-  const tipY = (ballMarkerTop(edge, { left: css(ax - half - 1.5), right: css(ax + half + 1.5) }, block) - view.oy) / view.s;
+  // The tip touches the view edge (or its safe-area inset), including on phones.
+  const tipY = view.y0 + Math.max(0, s.hudSafeTop ?? 0) / view.s;
   const caretHalf = half * 0.35, caretHeight = caretHalf * 18 / 13;
   // Join the caret at the circle boundary; omit the covered cap for one continuous outline.
   const joinY = tipY + caretHeight, cy = joinY + Math.sqrt(half * half - caretHalf * caretHalf);

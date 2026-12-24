@@ -40,14 +40,3 @@ export function isPhone(c: Partial<HudCapabilities>): boolean {
   return Math.min(c.width, c.height) < 600 && (c.anyCoarsePointer === true || (c.maxTouchPoints ?? 0) > 0);
 }
 export function hudSize(c: Partial<HudCapabilities>): HudSize { return isCompactDesktop(c) ? 'compact' : isPhone(c) ? 'phone' : 'full'; }
-
-/** A box in app-local CSS pixels. */
-export interface CssBox { left: number; right: number; top: number; bottom: number }
-/** Way beside the score block, in CSS pixels, over which the ball marker slides between the top edge and its place below the block. */
-const MARKER_SLIDE = 20;
-/** Top of the ball marker (CSS px): the view edge, or below the score block while the marker's span would meet it (#2820). */
-export function ballMarkerTop(edge: number, span: { left: number; right: number }, block: CssBox): number {
-  const beside = Math.max(block.left - span.right, span.left - block.right);
-  const share = Math.min(1, Math.max(0, 1 - beside / MARKER_SLIDE));
-  return edge + share * Math.max(0, block.bottom - edge);
-}

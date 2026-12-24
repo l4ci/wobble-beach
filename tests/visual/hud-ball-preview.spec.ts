@@ -94,9 +94,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       expect(result.previews).toHaveLength(1); expect(result.containers).toHaveLength(1);
       const box = result.containers[0], p = result.previews[0];
       expect(box.x).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(width);
-      // Mid-court the marker hangs below the score and names (#2820); its place is measured in tests/unit/render/hud-marker-clearance.test.ts.
-      if (position === 'center') { expect(box.y).toBeGreaterThan(safeTop + 44); expect(result.labels.at(-1)!.bottom).toBeLessThan(height * .6); }
-      else expect(box.y).toBeCloseTo(safeTop, 3);
+      expect(box.y).toBeCloseTo(safeTop, 3);
       expect(box.caretRatio).toBeCloseTo(.35, 6);
       expect(box.right - box.x - 3 * result.scale).toBeGreaterThanOrEqual(44 - .0001);
       expect(p.r * 2).toBeGreaterThanOrEqual(28 - .0001);
