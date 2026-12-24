@@ -107,11 +107,14 @@ export function afkAward(r: AfkResult): Award {
 /** The agreed score of an online match that ended early (AFK or departure): won sets, finished sets and the running set. */
 export interface EarlyEnd { sets: readonly [number, number]; setScores: readonly (readonly [number, number])[]; score: readonly [number, number]; smashes: readonly [number, number] }
 
-/** Base award of a scored AFK end for `side` (the client's `match-settlement` and the server ledger). Online, so no bot factor. */
-export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs): Award {
+/**
+ * Base award of a scored AFK end for `side` (the client's `match-settlement` and the server ledger), with `openScore` as the
+ * running set (0-0 during a set break, as in `departureBase`, #2869). Online, so no bot factor.
+ */
+export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs, openScore: readonly [number, number]): Award {
   return afkAward({
-    winner, side, sets: e.sets, setScores: e.setScores, score: e.score, smashes: e.smashes,
-    target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, e.score]), setsToWin: Math.floor(effSets(rules) / 2) + 1,
+    winner, side, sets: e.sets, setScores: e.setScores, score: openScore, smashes: e.smashes,
+    target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, openScore]), setsToWin: Math.floor(effSets(rules) / 2) + 1,
   });
 }
 
