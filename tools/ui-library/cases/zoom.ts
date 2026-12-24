@@ -80,7 +80,7 @@ const REPLAY_VIEW: ReplayViewerUi['view'] = { tick: 900, length: 3600, playing: 
 
 const controlBar: LibraryCase = {
   ...decl('control-bar'), presentation: 'atom', cellHeight: 200, title: 'Control bar · shared bottom bar', group: 'Controls', owners: ['control-bar'],
-  description: 'The one bottom control bar markup and stylesheet (controlBarHtml, control-bar.css) that the replay viewer and the zoom bar both build on: heading with a live value, a track, a row of buttons.',
+  description: 'The one bottom control bar markup and stylesheet (controlBarHtml, control-bar.css) that the replay viewer and the zoom bar both build on. The zoom bar has a heading with a live value, a track and a row of buttons; the replay viewer puts its track and time into the row of buttons (#2819).',
   sources: [{ file: 'src/ui/components/control-bar.ts', symbol: 'controlBarHtml', selector: '.control-bar' }],
   capabilities: 'Both real screens mounted with fixture ports; each state isolates one bar.',
   obligations: ['A pixel check of the replay viewer bar is the replay-viewer visual scenario; this sheet only shows both users side by side.'],
