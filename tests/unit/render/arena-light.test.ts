@@ -43,8 +43,8 @@ describe('light of the arena scenery', () => {
     }
   });
 
-  it('2803 lays no flat veil over the moon of the jungle at night', () => {
-    const calls = scenery('jungle', 'night');
+  it.each(['night', 'deepnight'] as const)('2803 lays no flat veil over the moon of the jungle at %s', daytime => {
+    const calls = scenery('jungle', daytime);
     let fill: unknown;
     const veils: unknown[] = [];
     for (const [op, ...args] of calls) {
@@ -61,5 +61,12 @@ describe('light of the arena scenery', () => {
     const noon = at('noon');
     expect(noon).not.toBe(night);
     expect(at('afternoon')).toBe(noon);
+  });
+
+  it('2803 puts out the roof lamps of the pagodas and their streaks on the water by day', () => {
+    const LAMP = '#ff8042', STREAK = '#ffc980a1';
+    const used = (daytime: Daytime) => { layers = []; return fills(scenery('lake', daytime)).filter(c => c === LAMP || c === STREAK).sort(); };
+    for (const daytime of ['dusk', 'night', 'deepnight', 'dawn'] as const) expect(used(daytime), daytime).toEqual([LAMP, STREAK]);
+    for (const daytime of ['noon', 'afternoon'] as const) expect(used(daytime), daytime).toEqual([]);
   });
 });
