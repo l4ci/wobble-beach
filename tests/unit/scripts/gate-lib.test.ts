@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
 import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
@@ -13,13 +13,28 @@ describe('the step table', () => {
   it('derives the step lists in the order they had as literals', () => {
     expect(STEPS).toEqual(['check', 'visual', 'engines', 'ui-library', 'accounts', 'assets', 'deploy']);
     expect(BROWSER).toEqual(['visual', 'engines', 'ui-library', 'accounts']);
-    expect(PORT_BLOCKS).toEqual({ visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 11] });
-    expect(PORT_SPAN).toBe(27);
+    expect(PORT_BLOCKS).toEqual({ visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 12] });
+    expect(PORT_SPAN).toBe(28);
     expect([...KEEP_NAMES].sort()).toEqual(['accounts', 'engines', 'gate-logs', 'ui-library', 'visual']);
   });
 
   it('reserves one port per asset test file', () => {
     expect(PORT_BLOCKS.assets![1]).toBe(ASSET_SLOTS.length);
+  });
+
+  it('gives every asset test file that boots a browser its own port slot', () => {
+    // `pnpm test:assets` runs these files side by side; helper scripts (`*.mjs`) get the port of the test that spawns them.
+    const dir = new URL('../../assets/', import.meta.url);
+    const slots: string[] = [];
+    for (const file of readdirSync(dir).filter(f => f.endsWith('.test.mjs'))) {
+      const text = readFileSync(new URL(file, dir), 'utf8');
+      const boots = text.match(/bootAssetBrowser\([^)]*/g) ?? [];
+      for (const call of boots) expect(call, `${file}: pass { port: assetPort('<slot>') }`).toMatch(/port: assetPort\('/);
+      const used = [...new Set([...text.matchAll(/assetPort\('([^']+)'\)/g)].map(m => m[1]!))];
+      if (boots.length || text.includes('spawnSync(')) expect(used, `${file}: one slot of its own`).toHaveLength(1);
+      slots.push(...used);
+    }
+    expect(slots.sort()).toEqual([...ASSET_SLOTS].sort());
   });
 
   it('names only known steps in the path rules and the step needs', () => {
@@ -223,8 +238,8 @@ describe('portPlan', () => {
   });
 
   it('starts at the allocated base and refuses a block that is too small', () => {
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '27' })!.steps.accounts).toEqual({ PORT: '30015' });
-    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '24' })).toBeNull();
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '28' })!.steps.accounts).toEqual({ PORT: '30015' });
+    expect(portPlan({ ROTA_PORT_BASE: '30000', ROTA_PORT_BLOCK: '27' })).toBeNull();
     expect(portPlan({ PORT: '65530' })).toBeNull();
   });
 });

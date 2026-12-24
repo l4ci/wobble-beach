@@ -74,7 +74,7 @@ export async function measureHeadFit(page, options = {}) {
   }, options);
 }
 
-/** Horizontal background at the helmet's lower collar, in world pixels. */
+/** Background between the body and the helmet's outer edge at the lower collar, in world pixels per side. */
 export async function measureHelmetGap(page) {
   return page.evaluate(async () => {
     const { PARTS } = await import('/src/render/skins/registry.ts');
@@ -99,7 +99,7 @@ export async function measureHelmetGap(page) {
       reset(body); body.save(); body.scale(g.sx * g.shr, g.sy * g.shr);
       buildBodyPath(body, g, HEAD_SHAPES.bumps); body.fill();
       body.lineWidth = 2.6; body.lineJoin = 'round'; body.stroke(); body.restore();
-      reset(helmet); PARTS.divinghelmet.draw(helmet, f);
+      reset(helmet); PARTS.divinghelmet.drawBehind?.(helmet, f); PARTS.divinghelmet.draw(helmet, f);
       // This band contains the collar/body joint. The dome may overhang above it.
       const y0 = Math.floor(Y + (f.y + 16 * g.sy * g.shr) * S);
       const y1 = Math.ceil(Y + (f.y + 19 * g.sy * g.shr) * S);
@@ -107,15 +107,18 @@ export async function measureHelmetGap(page) {
       const h = helmet.getImageData(0, y0, N, y1 - y0).data;
       let left = 0, right = 0, sampledLeft = 0, sampledRight = 0;
       for (let y = 0; y < y1 - y0; y++) {
-        let bl = N, br = -1, hl = -1, hr = N;
+        let bl = N, br = -1, hl = N, hr = -1;
+        const solid = (d, x) => d[(y * N + x) * 4 + 3] > 40;
         for (let x = X - 900; x <= X + 900; x++) {
-          const a = (y * N + x) * 4 + 3;
-          if (b[a] > 40) { bl = Math.min(bl, x); br = Math.max(br, x); }
-          if (h[a] > 40) { if (x < X) hl = Math.max(hl, x); else hr = Math.min(hr, x); }
+          if (solid(b, x)) { bl = Math.min(bl, x); br = Math.max(br, x); }
+          if (solid(h, x)) { hl = Math.min(hl, x); hr = Math.max(hr, x); }
         }
         if (br < 0) continue;
-        if (hl >= 0) { sampledLeft++; left = Math.max(left, bl - hl - 1); }
-        if (hr < N) { sampledRight++; right = Math.max(right, hr - br - 1); }
+        let openLeft = 0, openRight = 0;
+        for (let x = hl; x < bl; x++) if (!solid(h, x)) openLeft++;
+        for (let x = br + 1; x <= hr; x++) if (!solid(h, x)) openRight++;
+        if (hl < bl) { sampledLeft++; left = Math.max(left, openLeft); }
+        if (hr > br) { sampledRight++; right = Math.max(right, openRight); }
       }
       rows.push({ state: state.label, idx, left: left / S, right: right / S, sampledLeft, sampledRight });
     }

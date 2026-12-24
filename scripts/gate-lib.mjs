@@ -25,7 +25,7 @@ export const GATE_STEPS = [
   { name: 'ui-library', scripts: ['check:ui-library', 'test:ui-library'], browser: true, ports: 5, seconds: 391 },
   { name: 'accounts', scripts: ['test:accounts'], browser: true, ports: 1, seconds: 261 },
   // One port per asset test file: the width is ASSET_SLOTS.length (tests/assets/asset-port.mjs), checked by gate-lib.test.ts.
-  { name: 'assets', scripts: ['test:assets'], ports: 11, portEnv: 'ROTA_PORT_BASE', seconds: 9 },
+  { name: 'assets', scripts: ['test:assets'], ports: 12, portEnv: 'ROTA_PORT_BASE', seconds: 9 },
   // Serves the shared `dist` through the real Caddyfile. It reuses the accounts port (one port, no API port: the upstream probe takes any free one), so it waits for that step.
   { name: 'deploy', scripts: ['test:deploy'], needs: ['build-dist'], after: ['accounts'], portsOf: 'accounts', seconds: 27 },
 ];
