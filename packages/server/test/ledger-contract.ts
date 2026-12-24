@@ -279,6 +279,9 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(await m.commit(b.proof, b.device, 'af1', input(3, null, { now: 61_000 }))).toMatchObject({ verdict: { status: 'accepted', result: { ending: 'afk' } } });
       expect(ofTicket(await l.entries(me), 'af1').map(e => e.source)).toContain('afk');
       expect(ofTicket(await l.entries(b.proof.accountId), 'af1').map(e => e.source)).toContain('afk');
+      // The log ends in the set break after 15:3: the finished set is paid once (#2869).
+      expect(ofTicket(await l.entries(me), 'af1')).toContainEqual(expect.objectContaining({ source: 'afk', gold: 30, xp: 112 }));
+      expect(ofTicket(await l.entries(b.proof.accountId), 'af1')).toContainEqual(expect.objectContaining({ source: 'afk', gold: 3, xp: 50 }));
 
       await m.issue(f.proof, f.device, ticket('dp1', 'online', 'p1'), limits);
       await m.join(b.proof, b.device, 'dp1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });

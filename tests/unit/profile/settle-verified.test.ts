@@ -78,6 +78,21 @@ describe('settleVerified: a server-verified result settled with the client rules
     expect(points([15, 8])).toEqual([15, 8]);
   });
 
+  // #2869. XP: 2 a point, 2 a smash (2 and 1), 40 for the game, 40 for the win. Gold: finished sets only, at least 20 for the winner.
+  const timed: ReplayRules = { ...online, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3, time: 60 } };
+  it.each([
+    { at: 'the break after set 1', rules: online, end: { score: [15, 8], sets: [1, 0], setScores: [[15, 8]] }, pay: [[20, 114], [8, 58]] },
+    { at: 'the break after set 2', rules: online, end: { score: [9, 15], sets: [1, 1], setScores: [[15, 8], [9, 15]] }, pay: [[29, 132], [28, 88]] },
+    { at: 'the start of set 2', rules: online, end: { score: [0, 0], sets: [1, 0], setScores: [[15, 8]] }, pay: [[20, 114], [8, 58]] },
+    { at: 'open set 1', rules: online, end: { score: [8, 3], sets: [0, 0], setScores: [] }, pay: [[20, 100], [0, 48]] },
+    { at: 'open set 2', rules: online, end: { score: [4, 2], sets: [1, 0], setScores: [[15, 8]] }, pay: [[20, 122], [8, 62]] },
+    { at: 'a time-limit set break', rules: timed, end: { score: [12, 8], sets: [1, 0], setScores: [[12, 8]] }, pay: [[20, 92], [8, 50]] },
+    { at: 'a time-limit open set above the finished one', rules: timed, end: { score: [12, 8], sets: [1, 0], setScores: [[6, 3]] }, pay: [[20, 104], [3, 56]] },
+  ] as const)('2869 an AFK end at $at pays each finished set and each point once', ({ rules, end, pay }) => {
+    const awards = ([0, 1] as const).map(side => settleVerified(newProfileStats(), facts({ ending: 'afk', ...end } as Partial<VerifiedFacts>), rules, side, ctx)!.award!);
+    expect(awards.map(a => [a.gold, a.xp])).toEqual(pay);
+  });
+
   it('the leaver of a departure earns the points played, not a game, and its reward streak breaks', () => {
     const st = { ...newProfileStats(), rewardStreak: 4 };
     const s = settleVerified(st, facts({ ending: 'departure', score: [1, 3] }), online, 1, ctx);

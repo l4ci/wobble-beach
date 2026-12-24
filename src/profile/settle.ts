@@ -194,11 +194,11 @@ export interface EarlyEndOutcome {
 
 /**
  * Settles an AFK or departure end into `st` (mutated): the one rule of the client's end card and the server ledger (#1993).
- * A departure pays the running set as a played game, 0-0 during a set break, where the score is already in `setScores`.
+ * Both pay the running set as 0-0 during a set break, where the score is already in `setScores` (#2869).
  */
 export function settleEarlyEnd(st: ProfileStats, o: EarlyEndOutcome, ctx: Parameters<typeof settleGame>[2]): Settlement {
   const { end, side, winner, rules } = o;
-  const openScore: readonly [number, number] = o.kind === 'departure' && atSetBreak(end) ? [0, 0] : end.score;
-  const base = o.kind === 'departure' ? departureBase(end, winner, side, rules, openScore) : afkBase(end, winner, side, rules);
+  const openScore: readonly [number, number] = atSetBreak(end) ? [0, 0] : end.score;
+  const base = (o.kind === 'departure' ? departureBase : afkBase)(end, winner, side, rules, openScore);
   return settleGame(st, { kind: o.kind, name: o.name, side, winner, points: matchPoints(end), stats: o.stats, playSeconds: o.playSeconds, base, receiptId: o.receiptId, full: fullMatchOf(rules) }, ctx);
 }
