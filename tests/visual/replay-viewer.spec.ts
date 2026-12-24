@@ -127,6 +127,19 @@ for (const size of [{ width: 1280, height: 800 }, { width: 844, height: 390 }, {
     const { ground, top, height } = await coverage(page);
     console.log(`replay controls ${size.width}x${size.height}: ground ${ground.toFixed(1)}, top ${top.toFixed(1)}, covered height ${height.toFixed(1)}`);
     expect(top).toBeGreaterThanOrEqual(ground);
+    // Each point mark stays in view on the bar, and a click on it seeks to its point.
+    await page.locator('#replay-toggle').click();
+    const timeline = page.locator('#replay-timeline'), marks = page.locator('.replay-mark');
+    const { width } = (await timeline.boundingBox())!, length = Number(await timeline.getAttribute('aria-valuemax'));
+    const count = await marks.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await expect(marks.nth(i)).toBeInViewport({ ratio: 1 });
+      const at = Math.round(await marks.nth(i).evaluate(el => parseFloat((el as HTMLElement).style.left) / 100) * length);
+      await marks.nth(i).click();
+      // One CSS pixel of the pointer's position, plus half a pixel of the mark's centre.
+      expect(Math.abs(Number(await timeline.getAttribute('aria-valuenow')) - at)).toBeLessThanOrEqual(Math.ceil(1.5 * length / width));
+    }
   });
 }
 

@@ -13,7 +13,7 @@ import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
 import { REPLAY_VIEWER_DEF } from './defs';
 
 export { REPLAY_VIEWER_DEF } from './defs';
-const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden aria-label="Replay">
+const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden data-i18n-aria-label="screens.replayViewer.title">
   ${controlBarHtml({
     buttons: `<button id="replay-backward" class="btn" data-i18n="screens.replayViewer.backward"></button>
       <button id="replay-toggle" class="btn primary"></button>
@@ -59,7 +59,7 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
   function toggle(): void { playback.toggle(); render(); }
   function render(): void {
     const p = playback.view;
-    applyI18n(el);
+    applyI18n(el, true);
     $('replay-hide').title = `${t('screens.replayViewer.hideControls')} (H)`;
     $('replay-show').title = `${t('screens.replayViewer.showControls')} (H)`;
     const toggleLabel = t(p.playing ? 'screens.replayViewer.pause' : 'screens.replayViewer.play');
