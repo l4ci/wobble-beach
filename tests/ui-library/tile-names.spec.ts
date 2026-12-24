@@ -136,3 +136,43 @@ for (const locale of LANGS) test(`every wardrobe name is whole and the prices of
     }
   }
 });
+
+/** Every name in the grid as its lines, soft hyphens shown as `|`; a line that ends inside a word ends in `-`, or in `!` when the text names no part there. */
+const nameLines = (page: Page) => page.locator('#inv-grid .inv-tile .cosmetic-name b:visible').evaluateAll(labels => labels.map(b => {
+  const text = b.firstChild as Text;
+  let out = '', last: number | null = null;
+  for (let i = 0; i < text.data.length; i++) {
+    const char = text.data[i]!;
+    if (char === '\u00ad') { out += '|'; continue; }
+    if (/\s/.test(char)) { out += char; continue; }
+    const letter = document.createRange();
+    letter.setStart(text, i); letter.setEnd(text, i + 1);
+    // A letter after a hyphenation point also reports the end of the line before it: its own box is the last one.
+    const top = Math.round([...letter.getClientRects()].at(-1)!.top);
+    if (last !== null && top - last > 4) out += /[\s-]$/.test(out) ? '/' : out.endsWith('|') ? '-/' : '!/';
+    out += char;
+    last = top;
+  }
+  return out;
+}));
+
+// #2866: a German compound breaks between its parts, not at any syllable ("Superheldenum-hang").
+test('long German names break between their parts at 390x844', async ({ page }) => {
+  await open(page, 'wardrobe-categories', 'de', '390x844');
+  await pickTab(page, 'wobble');
+  const chips = await page.locator('#inv-cats [data-chip]:not([data-chip="wobble"]), #inv-subcats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+  const seen: string[] = [];
+  for (const chip of chips) {
+    await pickTab(page, chip);
+    await expect(page.locator(`#inv-cats [data-chip="${chip}"], #inv-subcats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await nameLines(page)).filter(name => name.includes('!/')), { message: `${chip}: names broken inside a part`, timeout: 1500 }).toEqual([]);
+    seen.push(...await nameLines(page));
+  }
+  expect(seen).toContain('Superhelden|-/umhang');
+  expect(seen).toContain('Superhelden|-/anzug');
+  await pickTab(page, 'body');
+  for (const [part, name] of [['herocape', 'Superheldenumhang'], ['superherosuit', 'Superheldenanzug']] as const) {
+    const spoken = await page.locator(`#inv-grid .inv-main[data-part="${part}"]`).ariaSnapshot();
+    expect(spoken.replaceAll('\u00ad', '')).toContain(name);
+  }
+});
