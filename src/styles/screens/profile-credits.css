@@ -102,7 +102,12 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
-  #inv-cats.icons .chip{font-size:0;gap:0;padding-inline:10px}   /* level 1 on a phone: the icons alone fit five entries in every language; the names are the chips' accessible names (#2608) */
+  /* Level 1 in a narrow row (#2813): first the tabs stand closer (close), then only the selected tab shows its name (icons); the others
+     keep it as accessible name and tooltip (#2608). The longest name fits beside four icons in a 307px row (844x390). */
+  #inv-cats.close{gap:4px;--hit-half-x:2px}
+  #inv-cats.close .chip{padding-inline:8px;gap:4px;font-size:calc(var(--ctl-font) - 1px)}
+  #inv-cats.icons .chip:not(.on){font-size:0;gap:0;padding-inline:7px}
+  #inv-cats.name-only .chip.on .ci{display:none}   /* a 320px phone: the longest names stand without their icon instead of making the row scroll */
   #m-inventory .inv-cats .chip.on .ci{color:var(--ink)}   /* the drawings take their ink from the text colour: white on the selected fill would blank the clock and the ball (#2608) */
   #m-inventory.inv-two-rows{--inv-body-min:calc(180px + 2 * (var(--ctl-h) + 19px))}   /* the second chip row (#2608) */
   /* Showcase and category tabs share one scrolling row at every size (#2296). */
@@ -236,9 +241,6 @@
   .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:1rem;--inv-dots-h:calc(21px * var(--inv-scale,1))}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main{flex:1;justify-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b{line-height:1.1;min-height:2.2em}
-  /* A name takes at most two lines and a longer one ends in an ellipsis, in every language (maintainer, 2026-12-11).
-     The full name stays in the button text (its accessible name), the title and the item panel. */
-  .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b,.inv-scaled .inv-tile:not(.inv-set) > .inv-main .cosmetic-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
   .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block;height:var(--inv-lock-h);line-height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main:not(:has(.inv-lock))::after{content:"";flex:none;height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-dots{min-height:var(--inv-dots-h);margin-top:0;align-content:flex-start}
@@ -365,9 +367,11 @@
   .inv-tile[data-rarity].locked{border-style:dashed}
   .cosmetic-name{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;min-height:22px}
   .cosmetic-name b{min-width:0;font-weight:600}
-  /* A card name wraps instead of ending in an ellipsis (#1894), and every card keeps room for two lines so the prices of a row share one line. */
-  /* A long word breaks by hyphenation in the document language (as the pause names); break-word stays the last resort. */
-  .inv-main .cosmetic-name b{hyphens:auto;-webkit-hyphens:auto}
+  /* A card name wraps between words and never ends in an ellipsis (#1894, #2814); every card keeps room for two lines so the prices of a row share one line.
+     fitNames (text-fit.ts) makes a name smaller when a word or a third line needs it. Only a word wider than the tile at 12px breaks, by hyphenation in the document language. */
+  .inv-main .cosmetic-name b{hyphens:none;-webkit-hyphens:none;overflow-wrap:normal}
+  .fit-words .inv-main .cosmetic-name b{width:min-content;max-width:none;flex:none}
+  .inv-main .cosmetic-name b.fit-break{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
   /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556). */
   .inv-main .cosmetic-name{line-height:1.1;min-height:2.2em}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}

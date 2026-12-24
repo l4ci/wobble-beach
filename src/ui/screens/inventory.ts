@@ -24,6 +24,7 @@ import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
+import { fitNames } from '../components/text-fit';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
@@ -200,15 +201,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
   const revealChips = (): void => { revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
-  /** Level 1 shows icon and name while both fit the row. On a narrow phone it keeps the icons and names them for the reader and as a tooltip (#2608). */
+  /** Level 1 shows icon and name on every tab while they fit the row, if need be at closer spacing. Otherwise only the selected tab keeps
+   * its name (#2813); the others show their icon and are named for the reader and as a tooltip (#2608). */
   function fitLevelOne(): void {
     const row = $('inv-cats');
     if (!row.clientWidth) return;   // the screen is hidden
-    row.classList.remove('icons');
-    const icons = row.scrollWidth > row.clientWidth;
-    row.classList.toggle('icons', icons);
+    const tooWide = () => row.scrollWidth > row.clientWidth;
+    row.classList.remove('close', 'icons', 'name-only');
+    for (const step of ['close', 'icons', 'name-only']) if (tooWide()) row.classList.add(step);
+    const icons = row.classList.contains('icons');
     for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
-      if (!icons) { chip.removeAttribute('aria-label'); chip.removeAttribute('title'); }
+      if (!icons || chip.getAttribute('aria-selected') === 'true') { chip.removeAttribute('aria-label'); chip.removeAttribute('title'); }
       else if (!chip.hasAttribute('aria-label')) { const name = chip.textContent?.trim() ?? ''; chip.setAttribute('aria-label', name); chip.title = name; }
     }
   }
@@ -272,7 +275,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); }
+  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
   function render(): void {
     const active = document.activeElement;
     const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
@@ -350,6 +353,21 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
     else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
+  /** Names break between words only (#2814). A row whose longest name needs a third line gives every name that room, so its prices stay on one line. */
+  function fitTileNames(grid: HTMLElement): void {
+    const names = [...grid.querySelectorAll<HTMLElement>('.inv-main .cosmetic-name')], rows = new Map<number, HTMLElement[]>();
+    for (const name of names) name.style.removeProperty('min-height');
+    fitNames(grid, names.map(name => name.querySelector('b')!), b => b.closest<HTMLElement>('.inv-main')!);
+    for (const name of names) {
+      const top = name.closest<HTMLElement>('.inv-tile')!.offsetTop;
+      rows.set(top, [...rows.get(top) ?? [], name]);
+    }
+    const heights = [...rows.values()].map(row => ({ row, all: row.map(name => parseFloat(getComputedStyle(name).height)) }));
+    for (const { row, all } of heights) {
+      const tallest = Math.max(...all);
+      if (all.some(height => height < tallest)) for (const name of row) name.style.minHeight = `${tallest}px`;
+    }
+  }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
     fitLevelOne();
@@ -365,6 +383,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       el.style.setProperty('--inv-thumb', `${size}px`);
       el.style.setProperty('--inv-scale', String(size / 64));
     }
+    fitTileNames(grid);
     paintItemThumbs(grid, ctx.query.blobColor(0));
     const dpr = Math.min(2, devicePixelRatio || 1);
     for (const img of grid.querySelectorAll<HTMLImageElement>('img[data-ball-thumb]')) {
@@ -376,6 +395,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   const resizeObserver = new ResizeObserver(sizeGrid);
   resizeObserver.observe($('inv-grid'));
+  // Tabs and names measured with a fallback font are wrong once the web font arrives.
+  document.fonts?.addEventListener('loadingdone', sizeGrid);
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview || trialSet) { preview = null; trialSet = null; ctx.profileActions.clearPreview(); } }
   /** Selecting a buyable set puts the whole set on the figure at once (#2610); the previous trial, item or set, ends first. */
