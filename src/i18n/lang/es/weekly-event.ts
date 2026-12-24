@@ -23,7 +23,7 @@ export const esWeeklyEvent = {
   'event.remainingMinutes': '{minutes} {minutes|minuto restante|minutos restantes}',
   'event.bannerDays': '{days} {days|día|días}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.format': '1 set a 15 · 2 puntos de ventaja · máximo 3 toques',
-  'event.ends': 'Termina el {date} a las {time}',
+  'event.ends': 'Termina: {date}, {time}',
   'event.difficulty': 'Dificultad del bot',
   'event.bot': 'Jugar contra bot',
   'event.quick': 'Buscar en línea',

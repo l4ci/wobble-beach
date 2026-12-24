@@ -12,7 +12,7 @@ export const itWeeklyEvent = {
   'event.remainingMinutes': 'Ancora {minutes} {minutes|minuto|minuti}',
   'event.bannerDays': '{days} {days|giorno|giorni}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.format': '1 set a 15 · 2 punti di vantaggio · massimo 3 tocchi',
-  'event.ends': 'Termina {date} alle {time}',
+  'event.ends': 'Termina: {date}, {time}',
   'event.difficulty': 'Difficoltà bot', 'event.bot': 'Gioca contro un bot', 'event.quick': 'Cerca online', 'event.host': 'Crea stanza', 'event.retry': 'Ricontrolla online',
   'event.offline': 'Puoi sfidare il bot anche offline. La disponibilità online viene verificata all’apertura.',
   'event.probing': 'Verifica disponibilità online …', 'event.ready': 'Online disponibile con le stesse regole fisse.',

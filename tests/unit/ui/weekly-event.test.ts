@@ -45,4 +45,7 @@ it('says once when the event ends, in local time and without a zone or UTC (#282
   }
   expect(said.de).toBe('Endet am Montag, 28. Dezember um 01:00 Uhr');
   expect(said.en).toBe('Ends Monday, December 28 at 1:00 AM');
+  // No article before the time: at 1:00 Spanish needs "a la" and Italian "all'", at other hours "a las" and "alle".
+  expect(said.es).toBe('Termina: lunes, 28 de diciembre, 1:00');
+  expect(said.it).toBe('Termina: lunedì 28 dicembre, 01:00');
 });
