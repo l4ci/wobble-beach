@@ -5,9 +5,15 @@ import type { Skin } from '../render/skins/types';
 /** Pause after a failed load before the next one may start (offline, a chunk a deploy removed): no request storm per frame. */
 const RETRY_MS = 5_000;
 let attempt: Promise<void> | null = null;
+let held = false;
 
-/** Starts one shared load of every skin part (#2091); after a failure, a call a while later tries again. */
+/** From here until `releaseSkinPreload` no shared load starts: boot keeps the line free for what the boot screen waits for (#2868). Loads of worn parts never wait. */
+export function holdSkinPreload(): void { held = true; }
+export function releaseSkinPreload(): void { held = false; }
+
+/** Starts one shared load of every skin part (#2091), unless boot holds it; after a failure, a call a while later tries again. */
 export function preloadSkinParts(): void {
+  if (held) return;
   attempt ??= loadAllSkinParts().catch(() => { setTimeout(() => { attempt = null; }, RETRY_MS); });
 }
 
