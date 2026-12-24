@@ -483,6 +483,12 @@ const padSetup = (id: string, title: string, description: string, needed: boolea
 const padClaim = (): PadClaimFixture => window.__wbPadClaim!;
 /** A click on the idle row's control, as a player does; nothing when a claim already runs. */
 const startPadClaim = (): void => { document.querySelector<HTMLButtonElement>('#m-pad-claim[data-phase=idle] .pad-claim-start')?.click(); };
+/** The environment tab with this arena and light (#2815), once the picture is painted. */
+const showArena = async (arena: number, daytime: number): Promise<void> => {
+  const api = setupApi(); Object.assign(api.ctx.session.custom, { arena, daytime }); mutableQuery(api).menuMode = 'start'; api.render();
+  document.getElementById('tab-cu-environment')!.click();
+  for (let i = 0; i < 100 && !document.querySelector(`#pv-cu-arena > [data-shows="${arena}/${daytime}"], #pv-cu-arena.is-random > svg`); i++) await wait(50);
+};
 const setupCases: LibraryCase[] = [
   setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
      [
@@ -537,6 +543,9 @@ const setupCases: LibraryCase[] = [
       { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.resetRules') },
       { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
       { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'pause'; api.render(); } },
+      { state: 'arena-preview', selector: '#pv-cu-arena > canvas[data-shows="1/4"]', act: () => showArena(1, 4) },
+      { state: 'arena-preview-night', selector: '#pv-cu-arena > canvas[data-shows="4/5"]', act: () => showArena(4, 5) },
+      { state: 'arena-preview-random', selector: '#pv-cu-arena.is-random > svg', act: () => showArena(9, 2) },
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },

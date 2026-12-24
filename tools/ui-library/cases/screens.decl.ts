@@ -45,7 +45,7 @@ export const caseDecls = [
   kase('setup-local-two-pads', 'pad-claim-idle', 'pad-claim', 'pad-claimed'),
   kase('setup-local-two-pads-claimed', 'pads-claimed'),
   kase('setup-tournament-match', 'tournament-match', 'custom-run-locked'),
-  kase('setup-custom-rules', 'environment-tab', 'special-tab', 'rule-help', 'changed-tabs', 'custom-rules', 'points-open', 'arena-open', 'daytime-open', 'gravity-open', 'locked-controls', 'reset-disabled', 'reset-enabled', 'reset-locked'),
+  kase('setup-custom-rules', 'environment-tab', 'special-tab', 'rule-help', 'changed-tabs', 'custom-rules', 'points-open', 'arena-open', 'daytime-open', 'gravity-open', 'locked-controls', 'reset-disabled', 'reset-enabled', 'reset-locked', 'arena-preview', 'arena-preview-night', 'arena-preview-random'),
   kase('setup-paused', 'paused-resume', 'locked-hint', 'close-to-pause', 'custom-locked'),
   kase('setup-vs-bot-names', 'vs-name-line', 'vs-detail-line'),
   kase('setup-vs-two-names', 'vs-two-names'),
@@ -77,7 +77,7 @@ const NEWEST_NEWS_ID = newestFirst(NEWS)[0].id;
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   ...([['credits', 'credits', 'default'], ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'], ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'], ['news', 'news', 'default'], ['not-found', 'not-found', 'default'], ['onboarding', 'onboarding', 'default'], ['tournament-setup', 'tournament-setup', 'default'], ['types', 'credits', 'default']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
-  ...([['custom-rule-controls', 'setup-custom-rules', 'custom-rules'], ['input-selection', 'setup-local-two', 'input-free'], ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['slot', 'setup-local-two', 'slots']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  ...([['arena-picture', 'setup-custom-rules', 'arena-preview'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'], ['input-selection', 'setup-local-two', 'input-free'], ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['slot', 'setup-local-two', 'slots']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'history-career', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-history-career', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest', 'purist-no-dock'], ['home-guest', 'home-purist-no-accounts']),

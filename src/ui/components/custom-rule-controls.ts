@@ -2,6 +2,7 @@ import { arenaLabel, daytimeLabel } from './custom-rule-rows';
 import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
+import { arenaPreview, arenaThumb } from './arena-picture';
 import { chips, type ChipOption } from './chips';
 import { ruleLabel, setsChoices } from './rule-icons';
 import { modifierKeys } from '../text-keys';
@@ -58,7 +59,7 @@ const activeTabs = new WeakMap<HTMLElement, RuleTab>();
 /** Stable rows, tips and tab panels: redraws after a pick retain the selected tab and help-button focus. */
 export function customRuleRowsHtml(prefix: string, separator = '\n      '): string {
   const row = (key: string) => `<div class="row cu tipped" id="r-${prefix}${key}"><span class="rule-label"><span class="rl" id="l-${prefix}${key}"></span><span id="h-${prefix}${key}"></span></span><span class="${CHIP_ROWS.includes(key) ? 'chips' : 'ddhost'}" id="${prefix}${key}"></span></div>`;
-  return `<div class="custom-rule-controls" id="rules-${prefix}"><div id="tabs-${prefix}"></div>${(Object.keys(GROUPS) as RuleTab[]).map(group => `<div role="tabpanel" id="panel-${prefix}${group}" aria-labelledby="tab-${prefix}${group}"${group === 'basic' ? '' : ' hidden'}>${GROUPS[group].map(row).join(separator)}</div>`).join(separator)}<div class="cu-reset"><button type="button" class="chip" id="reset-${prefix}"></button></div></div>`;
+  return `<div class="custom-rule-controls" id="rules-${prefix}"><div id="tabs-${prefix}"></div>${(Object.keys(GROUPS) as RuleTab[]).map(group => `<div role="tabpanel" id="panel-${prefix}${group}" aria-labelledby="tab-${prefix}${group}"${group === 'basic' ? '' : ' hidden'}>${group === 'environment' ? `<span class="arena-preview" id="pv-${prefix}arena" aria-hidden="true"></span>` : ''}${GROUPS[group].map(row).join(separator)}</div>`).join(separator)}<div class="cu-reset"><button type="button" class="chip" id="reset-${prefix}"></button></div></div>`;
 }
 
 function renderTabs(prefix: string, rules: CustomRules): void {
@@ -72,6 +73,7 @@ function renderTabs(prefix: string, rules: CustomRules): void {
     tabRow(host, groups.map(id => ({ id, label: t(`menu.setup.tab.${id}`), elId: `tab-${prefix}${id}`, controls: `panel-${prefix}${id}` })), group, id => select(id as RuleTab));
     host.setAttribute('aria-label', t('menu.setup.rules'));
     host.setAttribute('data-pad-tabs', '');
+    if (group === 'environment') arenaPreview($(`pv-${prefix}arena`), rules.arena, rules.daytime);
     for (const id of groups) {
       $(`panel-${prefix}${id}`).hidden = group !== id;
       const changed = GROUPS[id].some(key => {
@@ -143,7 +145,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
     ruleDropdown('points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), rules.points, v => rules.points = v);
     chips($(prefix + 'deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => { rules.deuce = v; onChange(); }, locked, true);
   }
-  ruleDropdown('arena', labeled(CC.arena, CC.arena.map(arenaLabel)), rules.arena, v => rules.arena = v);
+  ruleDropdown('arena', CC.arena.map(value => ({ value, label: arenaLabel(value), picture: slot => arenaThumb(slot, value) })), rules.arena, v => rules.arena = v);
   ruleDropdown('daytime', labeled(CC.daytime, CC.daytime.map(daytimeLabel)), rules.daytime, v => rules.daytime = v);
   ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
   ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);

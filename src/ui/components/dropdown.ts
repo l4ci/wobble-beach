@@ -4,7 +4,11 @@ import { icon } from './icon';
 import { menuZoom } from '../zoom';
 
 /** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
-export interface DropdownOption<T> { value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'] }
+export interface DropdownOption<T> {
+  value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'];
+  /** Fills the decorative picture slot before the name in the option row (#2815); called each time the list opens. The closed control shows the name alone. */
+  picture?: (slot: HTMLElement) => void;
+}
 export interface DropdownOptions {
   labelledBy?: string; ariaLabel?: string; disabled?: boolean;
   /** Rule editors rebuild after picks; keep their scroll offsets and the picked control focused. */
@@ -38,15 +42,17 @@ export function dropdownAction(action: DropdownAction): boolean {
  * its screen is hidden, its panel starts closing, it is detached, the page scrolls or focus leaves. The list is fixed
  * to the viewport, opens below or above the button, and scrolls when the space is short. A pick calls
  * `onPick`; the owner saves and redraws through that callback. When any option has an icon, the
- * control and every row show icon and name and the current row carries a check; without icons the markup is plain text.
+ * control and every row show icon and name and the current row carries a check; without icons the markup is plain text. When any option has a
+ * picture, the rows show picture, name and check.
  */
 export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOption<T>[], value: unknown, onPick: (v: T) => void, opts: DropdownOptions = {}): HTMLButtonElement {
   closeOpen?.();
   el.innerHTML = '';
   const id = `dd${++uid}`;
   const wrap = document.createElement('span'); wrap.className = 'dd';
-  const withIcons = options.some(o => o.icon);
+  const withIcons = options.some(o => o.icon), withPictures = options.some(o => o.picture);
   if (withIcons) wrap.classList.add('dd-icons');
+  if (withPictures) wrap.classList.add('dd-pictures');
   /** Icon slot and name; an option without an icon keeps an empty slot so the names line up. */
   const named = (o: DropdownOption<T>): HTMLSpanElement[] => {
     const ic = document.createElement('span'); ic.className = 'inline-icon dd-ic'; ic.setAttribute('aria-hidden', 'true');
@@ -54,7 +60,13 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     const txt = document.createElement('span'); txt.className = 'dd-txt'; txt.textContent = o.label;
     return [ic, txt];
   };
-  const checks: HTMLSpanElement[] = [];
+  /** Picture slot and name of a row; the slot is empty until the list opens. */
+  const pictured = (o: DropdownOption<T>): HTMLSpanElement[] => {
+    const pic = document.createElement('span'); pic.className = 'dd-pic'; pic.setAttribute('aria-hidden', 'true'); pics.push(pic);
+    const txt = document.createElement('span'); txt.className = 'dd-txt'; txt.textContent = o.label;
+    return [pic, txt];
+  };
+  const checks: HTMLSpanElement[] = [], pics: HTMLSpanElement[] = [];
   const b = document.createElement('button'); b.type = 'button'; b.className = 'dd-btn';
   b.setAttribute('role', 'combobox'); b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', `${id}-list`);
   if (opts.labelledBy) b.setAttribute('aria-labelledby', `${opts.labelledBy} ${id}-val`);
@@ -68,9 +80,9 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   list.addEventListener('mousedown', e => e.preventDefault());
   const items = options.map((o, i) => {
     const li = document.createElement('li'); li.className = 'dd-opt'; li.id = `${id}-o${i}`; li.setAttribute('role', 'option'); li.title = o.label;
-    if (withIcons) {
+    if (withIcons || withPictures) {
       const check = document.createElement('span'); check.className = 'dd-check'; check.setAttribute('aria-hidden', 'true'); check.textContent = '\u2713'; check.hidden = true;
-      li.append(...named(o), check); checks.push(check);
+      li.append(...(withPictures ? pictured(o) : named(o)), check); checks.push(check);
     } else li.textContent = o.label;
     if (o.disabled) li.setAttribute('aria-disabled', 'true');
     li.addEventListener('click', () => { if (!o.disabled) pick(i); });
@@ -105,8 +117,10 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     const below = vh - safe.bottom - r.bottom - MARGIN, above = r.top - safe.top - MARGIN;
     const up = below < Math.min(list.scrollHeight, 220) * z && above > below;   // the list's own lengths against window pixels (#2584)
     const room = Math.max(96, up ? above : below);
-    const width = Math.min(Math.max(r.width, 160), vw - safe.left - safe.right - 2 * MARGIN);
-    const left = Math.max(safe.left + MARGIN, Math.min(r.left, vw - safe.right - MARGIN - width));
+    const width = Math.min(Math.max(r.width, withPictures ? 236 * z : 160), vw - safe.left - safe.right - 2 * MARGIN);
+    // The picture list is wider than its button: in the right half of the window it grows to the left, so it stays on the card.
+    const from = withPictures && r.left + r.right > vw ? r.right - width : r.left;
+    const left = Math.max(safe.left + MARGIN, Math.min(from, vw - safe.right - MARGIN - width));
     Object.assign(list.style, { left: `${left / z}px`, width: `${width / z}px`, maxHeight: `${room / z}px`, top: '0px' });
     const top = up ? r.top - 4 - list.offsetHeight * z : r.bottom + 4;
     list.style.top = `${top / z}px`;
@@ -136,6 +150,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
     closeOpen?.();
     list.hidden = false; b.setAttribute('aria-expanded', 'true'); wrap.classList.add('open');
     place();
+    pics.forEach((pic, i) => options[i].picture?.(pic));
     setActive(enabled(selected) ? selected : step(-1, 1));
     document.addEventListener('pointerdown', onOutside, true);
     window.addEventListener('resize', onMove); document.addEventListener('scroll', onScroll, true); document.addEventListener('animationend', onMove, true);
