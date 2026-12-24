@@ -21,7 +21,7 @@ export interface BackgroundEnv {
   /** Time of day of the set; menu and setup pass noon. */
   daytime: Daytime;
   shells?: readonly ShellDecoration[];
-  /** A menu scene: no flag poles and no darker strips beside the court. */
+  /** A menu scene: no flag poles and no shade beside the court. */
   noBounds?: boolean;
 }
 
@@ -141,16 +141,52 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
 }
 
 export function drawCourtBounds(ctx: CanvasRenderingContext2D, view: View, shadow: Shadow | null, frame: number, flagFlapT: FxState['flagFlapT']): void {
-  // Court bounds: posts with pennants at the invisible walls, outer area slightly darkened
+  // Court bounds: posts with pennants at the invisible walls, the sand outside them in a soft shade
   if (view.x0 < 0 || view.x1 > W) {
-    ctx.fillStyle = 'rgba(0,0,0,.10)';
-    ctx.fillRect(view.x0, view.y0, -view.x0, view.y1 - view.y0); ctx.fillRect(W, view.y0, view.x1 - W, view.y1 - view.y0);
+    shadeSand(ctx, view);
     for (const px of [0, W]) {
       postShadow(ctx, shadow, px, 6, 95);
       drawFlagPole(ctx, px);
       const fl = flagFlapT[px ? 1 : 0], amp = fl > 0 ? 3 + fl * 0.25 : 3, spd = fl > 0 ? 0.45 : 0.08;
       ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
     }
+  }
+}
+
+const SHADE_ALPHA = 0.15, SHADE_TEX = 64;
+let shadeTex: HTMLCanvasElement | null = null;
+/** Shade for the right side: clear at the pole and at the top of the sand, full towards the lower screen edge. Stretched over the side, so no edge shows. */
+function shadeTexture(): HTMLCanvasElement {
+  if (shadeTex) return shadeTex;
+  const tex = document.createElement('canvas'); tex.width = tex.height = SHADE_TEX;
+  const c = tex.getContext('2d')!;
+  const fade = (x: number, y: number) => {
+    const g = c.createLinearGradient(0, 0, x, y);
+    for (const [at, a] of [[0, 0], [0.25, 0.16], [0.5, 0.5], [0.75, 0.84], [1, 1]] as const) g.addColorStop(at, `rgba(0,0,0,${a})`);
+    c.fillStyle = g; c.fillRect(0, 0, SHADE_TEX, SHADE_TEX);
+  };
+  fade(SHADE_TEX * 0.8, 0);
+  c.globalCompositeOperation = 'destination-in';
+  fade(0, SHADE_TEX * 0.5);
+  return shadeTex = tex;
+}
+const shadeStore = new WeakMap<CanvasRenderingContext2D, [LayerCache, LayerCache]>();
+/** Darkens the sand outside both poles. Sky and scenery above the sand stay untouched. Cached per side: stretching the texture is slow without a GPU. */
+function shadeSand(ctx: CanvasRenderingContext2D, view: View): void {
+  let caches = shadeStore.get(ctx);
+  if (!caches) shadeStore.set(ctx, caches = [new LayerCache(), new LayerCache()]);
+  const k = view.dpr * view.s, m = { a: k, d: k, e: view.ox * view.dpr, f: view.oy * view.dpr }, cv = ctx.canvas;
+  const key: LayerKey = [m.a, m.e, m.f, cv.width, cv.height, view.x0, view.x1, view.y1];
+  const band = bandRect(m, cv, SAND_TOP, view.y1);
+  for (const [i, px, width] of [[0, 0, -view.x0], [1, W, view.x1 - W]] as const) {
+    if (width <= 0) continue;
+    const pole = m.a * px + m.e, x = i ? Math.max(0, Math.floor(pole)) : 0, x2 = i ? cv.width : Math.min(cv.width, Math.ceil(pole));
+    caches[i].draw(ctx, key, band && x2 > x ? { ...band, x, w: x2 - x } : null, c => {
+      c.save();
+      c.translate(px, 0); c.scale(i ? 1 : -1, 1); c.globalAlpha = SHADE_ALPHA;
+      c.drawImage(shadeTexture(), 0, SAND_TOP, width, view.y1 - SAND_TOP);
+      c.restore();
+    }, m);
   }
 }
 

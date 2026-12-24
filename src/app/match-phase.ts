@@ -7,7 +7,7 @@ export const rendersGameOver = (phase: string): boolean => phase === 'over';
 
 /**
  * What stands on the beach behind a screen (#2800). Panels and the tournament board show the beach alone; the wardrobe keeps its
- * wobble and ball. `bounds`: the flag poles and the darker strips beside the court. `net`: home and its cards (`home`) have none.
+ * wobble and ball. `bounds`: the flag poles and the shade beside the court. `net`: home and its cards (`home`) have none.
  */
 export function shownSet(phase: string, screen: string | null | undefined, home = false): { figures: boolean; bounds: boolean; net: boolean } {
   const menu = phase === 'menu' && isScreenId(screen) ? screen : null;

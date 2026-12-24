@@ -3,6 +3,7 @@ import { PRESETS, withDevice } from './presets';
 import { bootPage, seedPage } from './boot-page';
 import { collectErrors } from './errors';
 import { openPlay } from './menu-entry';
+import { ARENAS } from '../../src/config/arenas';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
@@ -169,6 +170,62 @@ test('stadium boards show the display font with space on both sides, also when i
     expect(font).toContain('Luckiest Guy');
     expect(width, 'the font changed the lettering').not.toBeCloseTo(early[0]!.width, 1);
     expect((BOARD_WIDTH - width) / 2, 'space on each side of the board').toBeGreaterThan(8);
+  }
+  expect(errors).toEqual([]);
+});
+
+/** `undefined` is the original beach, which a replay from before the arenas still shows. */
+const SCENES = [...ARENAS, undefined];
+test('the shade beside the court darkens only the sand and fades in, in every arena @desktop', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page, 0, 2, 'keyboard');
+  const measured = await page.evaluate((scenes) => {
+    const debug = window.__wbDebug!, session = debug.session(), view = debug.sceneView();
+    const canvas = document.querySelector('canvas')!, ctx = canvas.getContext('2d')!, k = canvas.width / innerWidth;
+    const X = (x: number) => Math.round((view.ox + x * view.s) * k), Y = (y: number) => Math.round((view.oy + y * view.s) * k);
+    // The attract scene is the same picture without poles and shade, so the difference is exactly what they paint.
+    const paint = (bounds: boolean) => {
+      session.attract = bounds ? null : { prevMode: session.mode };
+      debug.paintScene();
+      return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const result = [];
+    for (const arena of scenes) for (const daytime of ['noon', 'deepnight'] as const) {
+      session.arena = arena;
+      debug.pinDaytime(daytime);
+      // A cached layer is drawn directly on its first frame and copied from the second one on, which rounds some pixels differently.
+      for (let i = 0; i < 2; i++) paint(true);
+      const plain = paint(false), bounded = paint(true);
+      let above = 0;
+      for (let y = 0; y < Y(465) - 1; y++) for (let x = 0; x < canvas.width; x++) {
+        if (x >= X(-6) && x <= X(833)) continue; // the poles, and the right flag that flies outwards
+        const i = (y * canvas.width + x) * 4;
+        if ([0, 1, 2].some((c) => plain[i + c] !== bounded[i + c])) above++;
+      }
+      /** Brightness of a small patch of sand near the lower edge, as a share of the same patch without shade. */
+      const sand = (at: number) => {
+        let lit = 0, shaded = 0;
+        for (let y = Y(560); y < Y(595); y++) for (let x = X(at) - 3; x <= X(at) + 3; x++) for (let c = 0; c < 3; c++) {
+          const i = (y * canvas.width + x) * 4 + c;
+          lit += plain[i]!;
+          shaded += bounded[i]!;
+        }
+        return shaded / lit;
+      };
+      result.push({ scene: `${arena ?? 'original beach'} ${daytime}`, above, court: [sand(20), sand(780)], left: [-5, -20, -40, -60].map(sand), right: [805, 820, 840, 860].map(sand) });
+    }
+    return result;
+  }, SCENES);
+
+  expect(measured).toHaveLength(SCENES.length * 2);
+  for (const { scene, above, court, left, right } of measured) {
+    expect.soft(above, `${scene}: pixels changed in the sky, the water and the scenery`).toBe(0);
+    for (const share of court) expect.soft(share, `${scene}: the court itself keeps its light`).toBe(1);
+    for (const side of [left, right]) {
+      expect.soft(side[0], `${scene}: no step at the pole`).toBeGreaterThan(0.97);
+      for (let i = 1; i < side.length; i++) expect.soft(side[i], `${scene}: darker further out`).toBeLessThan(side[i - 1]! - 0.01);
+      expect.soft(side.at(-1), `${scene}: clearly darker than the court`).toBeLessThan(0.9);
+    }
   }
   expect(errors).toEqual([]);
 });
