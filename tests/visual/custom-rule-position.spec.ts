@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 import { installMenuPad } from '../support/menu-pad';
@@ -99,3 +99,57 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     if (screen === 'tournament') await expect(page.locator('#t-rules-pop')).toBeVisible();
   });
 }
+
+/** The solo setup on Custom with the environment tab open; the arena list shows a picture per row (#2815). */
+async function openArenaRow(page: Page) {
+  await page.locator('[data-mode="bot"]').click();
+  await page.locator('#c-rules button').last().click();
+  await page.locator('#tab-cu-environment').click();
+  const combo = page.locator('#cu-arena [role=combobox]'), options = page.locator('#cu-arena [role=option]');
+  await combo.scrollIntoViewIfNeeded();
+  return { combo, options, names: await options.locator('.dd-txt').allTextContents(), preview: page.locator('#pv-cu-arena') };
+}
+
+test('the arena list with pictures works with keyboard and gamepad @desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedPage(page, { preset: PRESETS.playerGold });
+  const pad = await installMenuPad(page);
+  await page.goto('/dist/index.html'); await openPlay(page);
+  const { combo, options, names, preview } = await openArenaRow(page);
+  await combo.focus();
+  await combo.press('Enter');
+  await expect(page.locator('#cu-arena .dd-pic > canvas')).toHaveCount(9);
+  await combo.press('End');
+  await expect(combo).toHaveAttribute('aria-activedescendant', await options.last().getAttribute('id') ?? '');
+  await combo.press('Enter');
+  await expect(combo).toHaveText(names[9]);
+  await expect(preview).toHaveClass(/is-random/);
+  await expect(combo).toBeFocused();
+  await combo.press(' '); await combo.press('Home'); await combo.press('Escape');
+  await expect(combo).toHaveAttribute('aria-expanded', 'false');
+  await expect(combo).toHaveText(names[9]);
+  // Gamepad: A opens, up moves, A picks; B closes the list without a pick and stays on the screen.
+  await pad.tap(0); await expect(combo).toHaveAttribute('aria-expanded', 'true');
+  await pad.tap(12); await pad.tap(0);
+  await expect(combo).toHaveText(names[8]);
+  await expect(preview.locator('canvas')).toHaveAttribute('data-shows', '8/0');
+  await expect(combo).toBeFocused();
+  await pad.tap(0); await pad.tap(12); await pad.tap(1);
+  await expect(combo).toHaveAttribute('aria-expanded', 'false');
+  await expect(combo).toHaveText(names[8]);
+  await expect(page.locator('#m-step2')).toBeVisible();
+});
+
+test('the arena list with pictures works by touch @mobile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedPage(page, { preset: PRESETS.playerGold });
+  await page.goto('/dist/index.html'); await openPlay(page);
+  const { combo, options, names, preview } = await openArenaRow(page);
+  await combo.tap();
+  await expect(page.locator('#cu-arena .dd-pic > canvas')).toHaveCount(9);
+  // A tap on the picture itself picks its row.
+  await options.nth(4).locator('.dd-pic').tap();
+  await expect(combo).toHaveText(names[4]);
+  await expect(combo).toHaveAttribute('aria-expanded', 'false');
+  await expect(preview.locator('canvas')).toHaveAttribute('data-shows', '4/0');
+});

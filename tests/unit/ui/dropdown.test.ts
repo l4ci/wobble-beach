@@ -92,3 +92,23 @@ describe('dropdown without icons (settings) keeps today\'s markup', () => {
     expect(items.map(li => li.textContent)).toEqual(['Deutsch', 'English']);
   });
 });
+
+describe('dropdown with pictures (#2815)', () => {
+  const arenas = [{ value: 0, label: 'Strand', picture: vi.fn() }, { value: 9, label: 'Zufällig', picture: vi.fn() }];
+
+  it('each row has a hidden picture slot before its name; the closed control stays plain text', () => {
+    const { host, val, items } = mount(arenas, 9);
+    expect(host.find('dd')[0].classes.has('dd-pictures')).toBe(true);
+    expect(items.map(li => li.children[0]?.className)).toEqual(['dd-pic', 'dd-pic']);
+    expect(items.map(li => li.find('dd-pic')[0]?.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+    expect(items.map(li => li.find('dd-txt')[0]?.textContent)).toEqual(['Strand', 'Zufällig']);
+    expect(items.map(li => li.find('dd-check')[0]?.hidden)).toEqual([true, false]);
+    expect(val.children).toHaveLength(0);
+    expect(val.textContent).toBe('Zufällig');
+  });
+
+  it('asks for no picture before the list opens', () => {
+    mount(arenas, 0);
+    for (const { picture } of arenas) expect(picture).not.toHaveBeenCalled();
+  });
+});

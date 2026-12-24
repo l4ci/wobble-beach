@@ -1,5 +1,7 @@
 import type { Arena } from '../../config/arenas';
 import { arenaAllows, hasSea } from '../../config/arena-visitors';
+import type { Daytime } from '../../config/sky';
+import type { FxFlags } from '../../config/types';
 import type { FxState } from '../../fx/state';
 import { inLayer, type Gimmick } from '../../fx/gimmicks';
 import { HEADLAND_FOOT } from '../../fx/sea-depth';
@@ -120,4 +122,19 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   }
   const shadow = stage.draw(env, reduced);
   return { shadow, foreground: () => stage.layer(env, true) };
+}
+
+const PICTURE_FX: FxFlags = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: false, fps: false, screenShake: false };
+/** One still of an arena for the menus (#2815), 5:3. The art is built at the width of the canvas and nothing of it is kept. */
+export function paintArenaPicture(canvas: HTMLCanvasElement, id: Arena, daytime: Daytime): void {
+  const ctx = canvas.getContext('2d')!;
+  ctx.save();
+  ctx.scale(canvas.width / 1000, canvas.height / 600);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const art = createIllustration(ctx, id, daytime, PICTURE_FX, canvas.width);
+  art.paintBack(0, true, 0);
+  art.paintHeadlands();
+  art.paintFront(0, 600, []);
+  ctx.restore();
 }
