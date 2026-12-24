@@ -138,6 +138,20 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
   }
 });
 
+// #2822: each special rule is a pill with a drawing, and the pills do not cost the phone landscape popup a scroll bar.
+test('weekly event popup shows its special rules as pills with a drawing and does not scroll at 844x390', async ({ page }) => {
+  for (const locale of ['de', 'en', 'fr']) for (const [state, pills] of [['supported', 1], ['compound', 2], ['late-rules', 2], ['blitz', 2], ['giants', 2], ['trampoline', 2]] as const) {
+    const frame = await open(page, state, locale, '844x390');
+    const at = `${locale} ${state}`;
+    await expect(frame.locator('.event-body .rule-pills .pill'), at).toHaveCount(pills);
+    await expect(frame.locator('.event-body .rule-pills .pill .inline-icon svg'), at).toHaveCount(pills);
+    await expect(frame.locator('#weekly-event-quick'), at).toBeEnabled();
+    const scrolls = await frame.locator('.event-board').evaluate(el => [el, ...el.querySelectorAll('*')]
+      .filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight).map(e => e.className));
+    expect(scrolls, at).toEqual([]);
+  }
+});
+
 test('weekly event popup closes with its control, Escape and a tap outside, and holds the focus inside', async ({ page, browserName }) => {
   const frame = await open(page);
   const toggle = frame.locator('#weekly-event-toggle'), pop = frame.locator('#weekly-event-details');
