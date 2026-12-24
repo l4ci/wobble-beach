@@ -10,7 +10,7 @@ import { esc } from '../dom';
 /** One display-only rule pill: plain text plus an optional drawing; `changed` marks a rule that differs from Standard. */
 export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'> & { changed?: boolean };
 
-/** `label` with the drawing the rule's menu choice carries (`choiceKey`), if it has one. */
+/** `label` with the drawing of the rule's menu choice or of the rule itself (`choiceKey`), if it has one. */
 const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
 /** The menu key of choice `value` in `choices` (`<prefix>.<index>` or the named keys), for its drawing. */
 const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
@@ -33,16 +33,16 @@ function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
     [pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])), c.gravity !== d.gravity],
     [pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])), c.ball !== d.ball],
     [pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })), c.touches !== d.touches],
-    ...(c.net !== d.net ? [[pill(t('online.rule.net', { n: c.net })), true] as const] : []),
-    ...(c.bounce !== d.bounce ? [[pill(t('online.rule.bounce', { n: c.bounce })), true] as const] : []),
-    ...(c.blob !== d.blob ? [[pill(t('online.rule.wobble', { n: c.blob })), true] as const] : []),
+    ...(c.net !== d.net ? [[pill(t('online.rule.net', { n: c.net }), 'menu.setup.net'), true] as const] : []),
+    ...(c.bounce !== d.bounce ? [[pill(t('online.rule.bounce', { n: c.bounce }), 'menu.setup.bounce'), true] as const] : []),
+    ...(c.blob !== d.blob ? [[pill(t('online.rule.wobble', { n: c.blob }), 'menu.setup.wobble'), true] as const] : []),
     ...(c.golden ? [[pill(t('menu.setup.golden')), true] as const] : []),
-    ...(c.time ? [[pill(t('online.rule.time', { n: c.time })), true] as const] : []),
-    ...(c.catchup ? [[pill(t('menu.setup.catchup')), true] as const] : []),
-    ...(c.speedup ? [[pill(t('menu.setup.speedup')), true] as const] : []),
+    ...(c.time ? [[pill(t('online.rule.time', { n: c.time }), 'menu.setup.time'), true] as const] : []),
+    ...(c.catchup ? [[pill(t('menu.setup.catchup'), 'menu.setup.catchup'), true] as const] : []),
+    ...(c.speedup ? [[pill(t('menu.setup.speedup'), 'menu.setup.speedup'), true] as const] : []),
     ...(c.arena ? [[pill(arenaLabel(c.arena)), true] as const] : []),
     ...(c.daytime ? [[pill(daytimeLabel(c.daytime)), true] as const] : []),
-    ...(c.jump !== d.jump ? [[pill(t('online.rule.jump', { n: c.jump })), true] as const] : []),
+    ...(c.jump !== d.jump ? [[pill(t('online.rule.jump', { n: c.jump }), 'menu.setup.jump'), true] as const] : []),
   ];
 }
 
