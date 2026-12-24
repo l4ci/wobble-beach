@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
+import { assetPort } from './asset-port.mjs';
 
-const { browser, origin, close } = await bootAssetBrowser();
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('helmet-face') });
 after(close);
 const page = await browser.newPage();
 await page.goto(`${origin}/scripts/asset-sheet.html`);

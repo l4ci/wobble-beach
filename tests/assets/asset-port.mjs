@@ -3,7 +3,7 @@
 // (tests/unit/scripts/gate-lib.test.ts fails when a slot is added without widening it).
 import { assetPortBase } from '../../scripts/asset-boot.mjs';
 
-export const ASSET_SLOTS = ['eyes', 'item-images', 'logo-ball', 'monocle', 'mouth-parts', 'present-ball', 'santa-beard', 'sheet', 'winter', 'body-parts', 'head-shapes'];
+export const ASSET_SLOTS = ['eyes', 'item-images', 'logo-ball', 'monocle', 'mouth-parts', 'present-ball', 'santa-beard', 'sheet', 'winter', 'body-parts', 'head-shapes', 'helmet-face'];
 
 export function assetPort(name) {
   const slot = ASSET_SLOTS.indexOf(name);
