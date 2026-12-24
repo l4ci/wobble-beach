@@ -107,6 +107,7 @@ home-pad-navigation composition
 home-large composition
 home-profile composition
 home-purist composition
+home-purist-no-accounts composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom
@@ -375,15 +376,18 @@ weekend-bonus-play-purist composition
 weekend-bonus-summary-purist composition
 weekend-bonus-summary-with composition
 weekend-bonus-summary-without composition
+weekly-event-blitz composition
 weekly-event-boundary composition
 weekly-event-compound composition
 weekly-event-error composition
+weekly-event-giants composition
 weekly-event-late-rules composition
 weekly-event-mismatch composition
 weekly-event-no-profile composition
 weekly-event-probing composition
 weekly-event-purist composition
 weekly-event-supported composition
+weekly-event-trampoline composition
 weekly-event-unsupported composition
 stats-achievement-claim-offline composition
 quests-claim-offline composition

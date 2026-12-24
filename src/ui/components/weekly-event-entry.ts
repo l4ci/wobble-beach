@@ -1,9 +1,11 @@
 import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { getLang, t, type TextKey } from '../../i18n';
 import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
+import { eventRuleInputs } from '../../config/weekly-event';
 import { modeIcon } from './mode-icons';
 import { mkChip } from './chips';
 import { closeButton } from './close-button';
+import { ruleChanges, rulePills } from './rule-pills';
 import { mountModalPopup } from './modal-popup';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 
@@ -21,6 +23,17 @@ export function eventRemainingShort(endsAt: number, now: number): string {
   return days ? t('event.bannerDays', { days }) : hours ? t('event.bannerHours', { hours }) : t('event.bannerMinutes', { minutes });
 }
 
+/** The one end time of the popup (#2822): weekday, date and time on the player's clock, in the format of the chosen language. */
+export function eventEnds(endsAt: number): string {
+  const end = new Date(endsAt), lang = getLang();
+  return t('event.ends', { date: end.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }), time: end.toLocaleTimeString(lang, { timeStyle: 'short' }) });
+}
+
+/** One sentence per special rule whose pill has no value to explain it (#2822). */
+export function eventRuleNotes(r: WeeklyEventDescriptor['rules']): string {
+  return [...(r.catchup ? [t('event.catchup')] : []), ...(r.speedup ? [t('event.speedup')] : [])].join(' · ');
+}
+
 /**
  * The weekly event on the play screen (#1115): a wide banner that opens the event details as a popup. The popup holds the
  * rules, the bot difficulty, the status line and the start buttons. Shared by the mode screen and the catalog.
@@ -34,7 +47,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
     ${closeButton('weekly-event-close', 'screens.common.close')}
-    <div class="event-body" tabindex="0"><h3 data-event-name></h3><p data-event-rules></p><p class="event-reset" data-event-reset></p>
+    <div class="event-body" tabindex="0"><div class="event-head"><h3 data-event-name></h3><div class="rule-pills" data-event-pills></div></div><p data-event-notes></p><p class="event-quiet" data-event-format></p><p class="event-quiet" data-event-ends></p>
     <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
     <p class="event-status" role="status" data-event-status></p>
     <div class="event-foot"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button><button type="button" id="weekly-event-retry"></button></div></section>`;
@@ -53,21 +66,19 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   let supported: WeeklyEventDescriptor | null = null;
   let pending = false, generation = 0, disposed = false;
   let notice: TextKey = 'event.offline';
-  function rules(event: WeeklyEventDescriptor): string {
-    const r = event.rules;
-    const modifiers = (['net', 'bounce', 'blob'] as const).filter(k => r[k] !== 1).map(k => t(`event.${k}`, { value: r[k] }));
-    const late = [...(r.time ? [t('event.time', { value: r.time })] : []), ...(r.catchup ? [t('event.catchup')] : []), ...(r.speedup ? [t('event.speedup')] : []), ...(r.jump !== 1 ? [t('event.jump', { value: r.jump })] : [])];
-    return [t('event.gravity', { value: r.gravity }), t('event.ball', { value: r.ball }), t('event.speed', { value: r.speed }), ...modifiers, ...late, t(r.golden ? 'event.formatGolden' : 'event.format')].join(' · ');
-  }
+  let shownPills = '';
   function update(): void {
     write('[data-event-label]', t('event.title')); write('[data-event-name]', t(displayed.nameKey));
-    write('[data-event-rules]', rules(displayed));
+    const pills = rulePills(ruleChanges(eventRuleInputs(displayed, 'bot')));
+    if (pills !== shownPills) q('[data-event-pills]').innerHTML = shownPills = pills;
+    const notes = eventRuleNotes(displayed.rules);
+    write('[data-event-notes]', notes); q('[data-event-notes]').hidden = !notes;
+    write('[data-event-format]', t(displayed.rules.golden ? 'event.formatGolden' : 'event.format'));
     write('[data-event-countdown]', eventRemainingShort(displayed.endsAt, ports.now()));
     // The banner shows the short countdown; its accessible name keeps the full sentence, which no other text on the screen carries.
     const name = `${t(displayed.nameKey)}, ${eventRemaining(displayed.endsAt, ports.now())}`;
     if (q('#weekly-event-toggle').getAttribute('aria-label') !== name) q('#weekly-event-toggle').setAttribute('aria-label', name);
-    const date = new Date(displayed.endsAt);
-    write('[data-event-reset]', t('event.reset', { utc: date.toISOString().replace('T', ' ').slice(0, 16), local: date.toLocaleString(getLang(), { timeZoneName: 'short' }) }));
+    write('[data-event-ends]', eventEnds(displayed.endsAt));
     write('[data-event-difficulty]', t('event.difficulty'));
     for (const level of [0, 1, 2]) {
       const button = q<HTMLButtonElement>(`[data-level="${level}"]`);

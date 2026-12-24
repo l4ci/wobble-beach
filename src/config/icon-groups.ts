@@ -18,6 +18,13 @@ export const ICON_GROUPS = {
     { id: 'planet', iconId: 'rule:planet' },
     { id: 'basketball', iconId: 'rule:basketball' },
     { id: 'bubbles', iconId: 'achievement:deadball' },
+    { id: 'net', iconId: 'rule:net' },
+    { id: 'bounce', iconId: 'rule:bounce' },
+    { id: 'wobble', iconId: 'rule:wobble' },
+    { id: 'clock', iconId: 'achievement:clock' },
+    { id: 'catchup', iconId: 'rule:catchup' },
+    { id: 'speedup', iconId: 'rule:speedup' },
+    { id: 'jump', iconId: 'rule:jump' },
   ],
   cosmetic: [
     { id: 'palette', iconId: 'cosmetic:palette' },
