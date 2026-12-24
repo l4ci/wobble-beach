@@ -16,10 +16,10 @@ const baseEnv = (): BackgroundEnv => ({
   view: { s: 1.3, ox: 4.5, oy: 12.25, x0: -3.46, y0: -9.4, x1: 618, y1: 560, dpr: 1 },
   fx: { sea: true, sun: true, clouds: true, shadows: true } as BackgroundEnv['fx'],
   frame: 0, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], actors: [], sandTex: tex,
-  rng: { next: () => 0.5 } as BackgroundEnv['rng'], daytime: 'noon',
+  rng: { next: () => 0.5 } as BackgroundEnv['rng'], daytime: 'noon', noBounds: true,
 });
 
-/** Draws `n` frames and returns the number of blits per layer on the last one (offscreen index 0 sky, 1 sea, 2 sand). */
+/** Draws `n` frames of a menu scene (no shade beside the court, which has caches of its own) and returns the number of blits per layer on the last one (offscreen index 0 sky, 1 sea, 2 sand). */
 function frames(f: FakeCtx, env: BackgroundEnv, n = 1): number[] {
   let last: number[] = [];
   for (let i = 0; i < n; i++) {
