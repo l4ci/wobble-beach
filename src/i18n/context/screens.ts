@@ -245,7 +245,7 @@ export const ctxScreens = {
   'screens.fullscreen.failed': 'Inline Settings status or toast when entering or leaving browser fullscreen fails. Explain failure and suggest retrying in Settings. Two short sentences, max ~120 characters.',
   // ----- replay viewer, navigation -----
   'screens.replayViewer.failed': 'Error message in the replay viewer when a replay cannot be opened (corrupt or from an incompatible version). One sentence, max ~60 characters.',
-  'screens.replayViewer.title': 'Heading of the replay viewer screen. One word, max ~16 characters.',
+  'screens.replayViewer.title': 'Name of the replay viewer screen for screen readers; not shown. One word.',
   'screens.replayViewer.showControls': 'Accessible name of the small replay button that restores the hidden control bar. Verb phrase, max ~28 characters.',
   'screens.replayViewer.hideControls': 'Accessible name of the replay button that hides the control bar without changing playback. Verb phrase, max ~28 characters.',
   'screens.replayViewer.play': 'Button label and aria label of the replay play control. Verb, max ~14 characters.',

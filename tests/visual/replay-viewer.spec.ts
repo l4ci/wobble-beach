@@ -1,5 +1,6 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { GROUND } from '../../src/config/constants';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
@@ -107,6 +108,40 @@ test('hide controls preserves playback, hidden keys, touch and mouse restore, an
   await page.evaluate(async () => { for (let n = 0; n < 30; n++) { window.__tick(1); await Promise.resolve(); } });
   await expect(bar).toBeVisible(); await expect(show).toBeHidden();
 });
+
+/** Page y of the court's ground line (the sim's GROUND in the shown view) and of the highest pixel the open controls cover. */
+const coverage = (page: Page) => page.evaluate(ground => {
+  const view = window.__wbDebug!.sceneView();
+  const tops = [...document.querySelectorAll('#m-replay-viewer .control-bar, #replay-close')].map(el => el.getBoundingClientRect().top);
+  return { ground: view.oy + ground * view.s, top: Math.min(...tops), height: innerHeight - Math.min(...tops) };
+}, GROUND);
+
+for (const size of [{ width: 1280, height: 800 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+  test(`open replay controls stay below the ground line at ${size.width}x${size.height} @desktop`, async ({ page }, info) => {
+    await page.setViewportSize(size);
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
+    await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+    await openReplayFixture(page);
+    await expect(page.locator('#replay-loading')).toBeHidden();
+    await expect(page.locator('#replay-close')).toBeInViewport({ ratio: 1 });
+    const { ground, top, height } = await coverage(page);
+    console.log(`replay controls ${size.width}x${size.height}: ground ${ground.toFixed(1)}, top ${top.toFixed(1)}, covered height ${height.toFixed(1)}`);
+    expect(top).toBeGreaterThanOrEqual(ground);
+    // Each point mark stays in view on the bar, and a click on it seeks to its point.
+    await page.locator('#replay-toggle').click();
+    const timeline = page.locator('#replay-timeline'), marks = page.locator('.replay-mark');
+    const { width } = (await timeline.boundingBox())!, length = Number(await timeline.getAttribute('aria-valuemax'));
+    const count = await marks.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await expect(marks.nth(i)).toBeInViewport({ ratio: 1 });
+      const at = Math.round(await marks.nth(i).evaluate(el => parseFloat((el as HTMLElement).style.left) / 100) * length);
+      await marks.nth(i).click();
+      // One CSS pixel of the pointer's position, plus half a pixel of the mark's centre.
+      expect(Math.abs(Number(await timeline.getAttribute('aria-valuenow')) - at)).toBeLessThanOrEqual(Math.ceil(1.5 * length / width));
+    }
+  });
+}
 
 test('pad restores hidden replay controls through its focused show button @desktop', async ({ page }, info) => {
   await page.addInitScript(preset => {

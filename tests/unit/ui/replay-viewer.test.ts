@@ -24,6 +24,7 @@ function setup() {
   } });
   let visibilityChanged = () => {};
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { visibilityChanged = cb; } observe() {} });
+  vi.stubGlobal('Element', class {});
   vi.stubGlobal('window', { addEventListener: (name: string, fn: Listener) => global.set(name, fn) });
   const { doc } = replayFixture();
   const view = { tick: 900, length: doc.length, playing: true, loading: false, doc };
@@ -76,7 +77,14 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
 it('wears the shared close X as Back at the control bar corner, out of the transport row (#2309)', () => {
   const markup = setup().html();
   expect(markup).toMatch(/<div class="control-bar xhost">\s*<button id="replay-close" class="pclose" type="button"><span class="x-label" data-i18n="screens.common.back"><\/span><\/button>/);
-  expect(markup.match(/<div class="control-bar-buttons">[\s\S]*?<\/div>/)?.[0]).not.toContain('replay-close');
+  expect(markup.slice(markup.indexOf('class="control-bar-buttons"'))).not.toContain('replay-close');
+});
+it('puts transport, timeline, time and hide button in one row, in this order, without a heading (#2819)', () => {
+  const markup = setup().html();
+  expect(markup).not.toContain('control-bar-heading');
+  const row = markup.slice(markup.indexOf('class="control-bar-buttons"'), markup.indexOf('id="replay-players"'));
+  expect([...row.matchAll(/ id="(replay-(?:backward|toggle|forward|timeline|time|hide))"/g)].map(m => m[1]))
+    .toEqual(['replay-backward', 'replay-toggle', 'replay-forward', 'replay-timeline', 'replay-time', 'replay-hide']);
 });
 
 it('hides and restores only the controls, preserving playing and paused positions', () => {

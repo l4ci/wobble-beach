@@ -1,9 +1,9 @@
 /** Parts of the bottom control bar; each is trusted template markup from a screen module. */
 export interface ControlBarParts {
-  /** Title and live value, one line. */
-  heading: string;
-  /** The track: the replay timeline or the zoom slider. */
-  body: string;
+  /** Title and live value, one line. A one-row bar (the replay viewer, #2819) has none. */
+  heading?: string;
+  /** The track, for example the zoom slider. A one-row bar puts its track between the buttons. */
+  body?: string;
   /** One row of buttons. */
   buttons: string;
   /** Optional status line under the buttons. */
@@ -22,9 +22,9 @@ export const CONTROL_BAR_HOST = 'control-bar-host';
 export function controlBarHtml(parts: ControlBarParts): string {
   return `<div class="control-bar${parts.close === undefined ? '' : ' xhost'}">${parts.close === undefined ? '' : `
     ${parts.close}`}
-    <div class="control-bar-heading">${parts.heading}</div>
-    ${parts.body}
-    <div class="control-bar-buttons">
+${parts.heading === undefined ? '' : `    <div class="control-bar-heading">${parts.heading}</div>
+`}${parts.body === undefined ? '' : `    ${parts.body}
+`}    <div class="control-bar-buttons">
       ${parts.buttons}
     </div>${parts.footer === undefined ? '' : `
     ${parts.footer}`}
