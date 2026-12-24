@@ -75,6 +75,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   const range = (min: number, max: number) => min + (max - min) * rand();
   const pick = <T>(list: T[]) => list[floor(rand() * list.length)];
   const tone = <T>(day: T, evening: T, night: T) => [day, evening, night][light];
+  /** Scenery that keeps one look from dawn to dusk and has its own colours in moonlight. */
+  const moonlit = <T>(day: T, night: T) => (light === 2 ? night : day);
   const ink = '#1d2340';
   // Project height onto the sand. Small objects share the same light as the posts and the net.
   function sunlight() {
@@ -879,18 +881,18 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     for (let i = 0; i < 13; i++) {
       const a = range(-1.6, 1.6),
         h = range(42, 122) * k;
-      blade(x, y, h, h * 0.22, a, pick(['#14856a', '#096a59', '#269451']), pick(['#124c49', '#0d6547']));
+      blade(x, y, h, h * 0.22, a, pick(moonlit(['#14856a', '#096a59', '#269451'], ['#174060', '#10294a', '#1a4461'])), pick(moonlit(['#124c49', '#0d6547'], ['#111a38', '#10213f'])));
     }
     for (let i = 0; i < 8; i++) {
       const h = range(29, 82) * k;
-      blade(x, y, h, h * 0.21, range(-1.6, 1.6), pick(['#b2d246', '#64b638', '#41b962']), '#209456');
+      blade(x, y, h, h * 0.21, range(-1.6, 1.6), pick(moonlit(['#b2d246', '#64b638', '#41b962'], ['#4793a8', '#2b7387', '#26737c'])), moonlit('#209456', '#1a4a66'));
     }
     for (let j = 0; j < 3; j++) {
       const cx = x + range(-48, 48) * k,
         cy = y - range(15, 48) * k;
       for (let i = 0; i < 5; i++)
-        oval(cx + cos((i * TAU) / 5) * 7 * k, cy + sin((i * TAU) / 5) * 7 * k, 8 * k, 4 * k, '#fb6152', (i * TAU) / 5);
-      dot(cx, cy, 4 * k, '#ffd64a');
+        oval(cx + cos((i * TAU) / 5) * 7 * k, cy + sin((i * TAU) / 5) * 7 * k, 8 * k, 4 * k, moonlit('#fb6152', '#8f4a7c'), (i * TAU) / 5);
+      dot(cx, cy, 4 * k, moonlit('#ffd64a', '#d3a98a'));
     }
   }
   function ridge(x: number, y: number, w: number, b: number, col: Paint) {
@@ -905,9 +907,9 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     for (let k = 0; k < 2; k++)
       for (let x = -90; x < 1180; x += 140) {
         const y = range(185, 270) + k * 87 - abs(500 - x) * 0.18;
-        ridge(x, y, range(146, 240), 450, k ? '#3ea591' : '#6dc5ae');
+        ridge(x, y, range(146, 240), 450, k ? moonlit('#3ea591', '#47599c') : moonlit('#6dc5ae', '#6a6db0'));
       }
-    glow(508, 291, 265, '#fffbc692');
+    glow(508, 291, 265, moonlit('#fffbc692', '#b9c2ff3d'));
     // Mossy shelves and waterfall.
     for (const [x, y, w] of [
       [-60, 172, 212],
@@ -917,13 +919,13 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       [868, 127, 208],
       [645, 341, 201],
     ]) {
-      rect(x, y, w, 451 - y, grad(y, 440, '#2c7665', '#398a80', '#6bc2a5'), 20);
+      rect(x, y, w, 451 - y, grad(y, 440, ...moonlit(['#2c7665', '#398a80', '#6bc2a5'], ['#23406f', '#2f5486', '#4a78a6'])), 20);
       for (let i = 0; i < 14; i++) {
         const xx = x + range(3, w - 15);
-        rect(xx, y + 6, range(6, 23), range(32, 148), '#114e5029', 4);
-        dot(xx, y, range(12, 31), pick(['#358f53', '#61b643', '#2a9761']));
+        rect(xx, y + 6, range(6, 23), range(32, 148), moonlit('#114e5029', '#0f1f4738'), 4);
+        dot(xx, y, range(12, 31), pick(moonlit(['#358f53', '#61b643', '#2a9761'], ['#2a5a80', '#3b7694', '#25507a'])));
       }
-      for (let i = 0; i < 9; i++) rect(x + rand() * w, y - 8, range(6, 13), range(19, 77), '#308a4f', 6);
+      for (let i = 0; i < 9; i++) rect(x + rand() * w, y - 8, range(6, 13), range(19, 77), moonlit('#308a4f', '#264f79'), 6);
     }
     for (const [x, y, w] of [
       [742, 202, 73],
@@ -931,20 +933,20 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       [672, 341, 34],
       [231, 286, 23],
     ]) {
-      poly(grad(y, 440, '#f1ffff', '#82dfea', '#eefdf6'), x, y, x + w, y, x + w + 14, 440, x - 13, 440);
+      poly(grad(y, 440, ...moonlit(['#f1ffff', '#82dfea', '#eefdf6'], ['#d3e0fb', '#7fa3dc', '#c0d2f6'])), x, y, x + w, y, x + w + 14, 440, x - 13, 440);
       for (let j = 0; j < 14; j++) {
         const xx = x + rand() * w;
-        rect(xx, y + range(0, 30), range(2, 7), range(48, 180), '#ffffff65', 3);
+        rect(xx, y + range(0, 30), range(2, 7), range(48, 180), moonlit('#ffffff65', '#eaf1ff50'), 3);
       }
-      for (let j = 0; j < 19; j++) dot(x + range(-22, w + 30), range(416, 434), range(6, 25), '#e1fff4a8');
-      glow(x + w * 0.5, 414, 95, '#edffeeaf');
+      for (let j = 0; j < 19; j++) dot(x + range(-22, w + 30), range(416, 434), range(6, 25), moonlit('#e1fff4a8', '#c9dbff70'));
+      glow(x + w * 0.5, 414, 95, moonlit('#edffeeaf', '#c4d6ff70'));
     }
     for (let x = 0; x < 1000; x += 13) {
       if (x > 641 && x < 857) continue;
       const r = range(11, 28),
         y = 409 - rand() * 34;
-      dot(x, y, r, pick(['#339170', '#12785d', '#248568']));
-      dot(x, y + 21, r + 6, '#146959');
+      dot(x, y, r, pick(moonlit(['#339170', '#12785d', '#248568'], ['#234a78', '#1c3d68', '#1f4470'])));
+      dot(x, y + 21, r + 6, moonlit('#146959', '#193762'));
     }
     for (const x of [198, 363, 584]) {
       const dx = -sunlight().sx * 140;
@@ -952,6 +954,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
     water(424, ['#36a995', '#48d4bc', '#7cdec1']);
     floorArt('sand');
+    if (light === 2) rect(0, 465, 1000, 135, '#2b2f7a59');
     shoreline();
     groundShadow();
     for (const flip of [1, -1])
@@ -960,26 +963,26 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         0,
         flip,
         () => {
-          path('M-42 479 Q81 324 -23 77 L-42 -15 L105 -9 Q47 179 81 265 L132 209 Q118 253 77 310 Q60 407 125 481Z', '#214544');
-          path('M16 470 Q102 354 41 145 Q138 363 16 470', '#386251');
+          path('M-42 479 Q81 324 -23 77 L-42 -15 L105 -9 Q47 179 81 265 L132 209 Q118 253 77 310 Q60 407 125 481Z', moonlit('#214544', '#131c3c'));
+          path('M16 470 Q102 354 41 145 Q138 363 16 470', moonlit('#386251', '#3f5f95'));
           for (let i = 0; i < 7; i++) {
             const x = range(68, 302),
               y = range(78, 267) - x * 0.18;
             ctx.beginPath();
             ctx.moveTo(x, -12);
             ctx.quadraticCurveTo(x - 15, y * 0.65, x, y);
-            paint(null, '#1b6453', range(2, 5));
-            for (let j = 0; j < 4; j++) blade(x - 2, y - j * 26, range(20, 41), 11, 2 + (j % 2) * 2, '#349050', '#136349');
+            paint(null, moonlit('#1b6453', '#122446'), range(2, 5));
+            for (let j = 0; j < 4; j++) blade(x - 2, y - j * 26, range(20, 41), 11, 2 + (j % 2) * 2, moonlit('#349050', '#1f5372'), moonlit('#136349', '#10294a'));
           }
-          path('M22 29 Q123 352 256 17 M131 -5 Q220 193 338 -13', null, '#135347', 5);
+          path('M22 29 Q123 352 256 17 M131 -5 Q220 193 338 -13', null, moonlit('#135347', '#0f1d3b'), 5);
           for (let i = 0; i < 32; i++) {
             const x = range(-40, 367),
               y = 97 - x * 0.28;
-            dot(x, y - 42, range(42, 93), pick(['#075948', '#113f40', '#087150']));
+            dot(x, y - 42, range(42, 93), pick(moonlit(['#075948', '#113f40', '#087150'], ['#0e1f3e', '#0f1733', '#10264a'])));
           }
           for (let i = 0; i < 22; i++) {
             const x = range(0, 340);
-            blade(x, 62 - x * 0.26, range(50, 152), range(20, 43), range(1.63, 3.54), pick(['#0d5647', '#16844b', '#1f9855']), '#0c604a');
+            blade(x, 62 - x * 0.26, range(50, 152), range(20, 43), range(1.63, 3.54), pick(moonlit(['#0d5647', '#16844b', '#1f9855'], ['#10294a', '#1a4461', '#24607a'])), moonlit('#0c604a', '#0f2242'));
           }
           fronds(27, 461, 1.5);
           fronds(134, 473, 0.87);
@@ -988,7 +991,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         0,
         1
       );
-    if (light) rect(0, 0, 1000, 600, light === 1 ? '#bd485444' : '#14205e9a');
+    if (light === 1) rect(0, 0, 1000, 600, '#bd485444');
   }
 
   function mountain(x: number, y: number, w: number, h: number, base: string, snowcap = true) {
@@ -1445,15 +1448,18 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       );
   }
 
+  // The pagodas light up from dusk to dawn.
+  const lampsLit = daytime !== 'noon' && daytime !== 'afternoon';
   function pagoda(x: number, y: number, s: number) {
     local(x, y, s, () => {
       const beam = tone('#99474a', '#874053', '#482345'),
-        roof = tone('#343755', '#452654', '#231c47');
+        roof = tone('#343755', '#452654', '#231c47'),
+        pane = lampsLit ? '#ffac54' : '#3a4663';
       for (let k = 0; k < 4; k++) {
         const w = 74 - 10 * k,
           base = -k * 45;
         rect(-w * 0.86, base - 48, w * 1.72, 49, beam);
-        rect(-w * 0.72, base - 30, w * 1.44, 20, '#ffac54');
+        rect(-w * 0.72, base - 30, w * 1.44, 20, pane);
         for (let j = -4; j <= 4; j++) rect((j * w) / 6 - 2, base - 31, 4, 22, beam);
         line(roof, 5, -w, base - 3, w, base - 3);
         line('#e67252', 2, -w, base - 16, w, base - 16);
@@ -1462,8 +1468,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
           path('M-97 -15 Q-53 -4 0 -49 Q48 -5 97 -15 L82 1 Q0 11 -83 1Z', roof);
           path('M-97 -15 Q-53 -4 0 -49 Q48 -5 97 -15', null, '#f08955', 3);
           for (const i of [-1, 1]) {
-            dot(i * 76, 9, 5, '#ff8042');
-            glow(i * 76, 9, 15, '#ff8324a1');
+            dot(i * 76, 9, 5, lampsLit ? '#ff8042' : '#c9573f');
+            if (lampsLit) glow(i * 76, 9, 15, '#ff8324a1');
           }
         });
       }
@@ -1501,7 +1507,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
     water(381, ['#4a95c0', '#6cc1cf', '#b0e3c9']);
     for (const x of [115, 157, 251, 676, 799, 879]) {
-      for (let i = 0; i < 33; i++) oval(x + range(-28, 28), range(385, 462), range(2, 18), range(0.4, 1.35), '#ffc980a1');
+      for (let i = 0; i < 33; i++) oval(x + range(-28, 28), range(385, 462), range(2, 18), range(0.4, 1.35), lampsLit ? '#ffc980a1' : '#99474a55');
     }
     for (const flip of [1, -1])
       local(
@@ -1629,12 +1635,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       y,
       s * flip,
       () => {
-        path('M-21 0 Q57 -141 8 -317 L20 -318 Q77 -139 16 0Z', '#7f4645');
-        path('M6 -3 Q67 -169 14 -314', null, '#bd7950', 7);
+        path('M-21 0 Q57 -141 8 -317 L20 -318 Q77 -139 16 0Z', moonlit('#7f4645', '#29254b'));
+        path('M6 -3 Q67 -169 14 -314', null, moonlit('#bd7950', '#495085'), 7);
         for (let i = 0; i < 14; i++) {
           const a = i / 14,
             xx = 8 + 34 * sin(PI * a);
-          line('#602e3d99', 3, xx - 12 + 7 * a, -310 * a, xx + 9, -310 * a + 4);
+          line(moonlit('#602e3d99', '#10182f91'), 3, xx - 12 + 7 * a, -310 * a, xx + 9, -310 * a + 4);
         }
         for (let i = 0; i < 9; i++) {
           const angle = -1.24 + i * 0.52;
@@ -1645,14 +1651,14 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
             () => {
               path(
                 'M-4 5 Q15 -112 141 -65 Q109 -66 92 -52 L95 -63 L74 -47 L78 -56 Q47 -46 32 -17 L32 -28 L0 9Z',
-                i % 2 ? '#128560' : '#197153'
+                i % 2 ? moonlit('#128560', '#1a4461') : moonlit('#197153', '#10294a')
               );
-              path('M0 0 Q36 -87 141 -65 Q44 -101 0 0', '#75b832');
+              path('M0 0 Q36 -87 141 -65 Q44 -101 0 0', moonlit('#75b832', '#4793a8'));
             },
             angle
           );
         }
-        if (!collecting?.panes) for (const a of [-1, 0, 1]) dot(15 + a * 11, -306 + (a === 0 ? 10 : 0), 11, '#905539');
+        if (!collecting?.panes) for (const a of [-1, 0, 1]) dot(15 + a * 11, -306 + (a === 0 ? 10 : 0), 11, moonlit('#905539', '#45315a'));
       },
       0,
       s
@@ -1681,7 +1687,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
           }
           for (let i = 0; i < 38; i++) {
             const x = range(0, 210);
-            dot(x, 291 + x * 0.24 + range(0, 12), range(19, 38), pick(['#1c8874', '#68b852', '#52a653']));
+            dot(x, 291 + x * 0.24 + range(0, 12), range(19, 38), pick(moonlit(['#1c8874', '#68b852', '#52a653'], ['#1d4a70', '#45829b', '#2f6684'])));
           }
           for (let i = 0; i < 15; i++) oval(range(0, 283), 411, range(14, 32), range(8, 20), '#755464');
         },
@@ -1709,11 +1715,14 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     floorArt('sand');
     shoreline();
     groundShadow();
+    const veil = () => rect(0, 120, 1000, 480, grad(120, 379, '#23255b00', light === 1 ? '#bd475630' : '#14205e84'));
+    // At night the near plants have their own colours, so the veil stays behind them.
+    if (light === 2) veil();
     palm(34, 484, 1.31, 1);
     palm(960, 478, 0.8, -1);
     fronds(18, 527, 1.24);
     fronds(976, 518, 1.08);
-    if (light) rect(0, 120, 1000, 480, grad(120, 379, '#23255b00', light === 1 ? '#bd475630' : '#14205e84'));
+    if (light === 1) veil();
   }
 
   // Refreshed Beach concept. Keep the centre clear for the ball and the surface clear for visitors.
