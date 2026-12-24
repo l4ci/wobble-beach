@@ -372,12 +372,14 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (parts.length) tile.setAttribute('aria-label', [t('menu.main.friends'), ...parts].join(' · '));
     else tile.removeAttribute('aria-label');
   }
-  /** The dock is as wide as its shown entries (#2823): their number on each side of Play sizes it, and with none Play stands without a dock. */
+  /** The dock is as wide as its shown entries (#2823): their number on each side of Play sizes it. With none Play stands
+   *  without a dock (`bare`); a single one (Purist with accounts: Friends) stands free beside Play on wide screens (`loose`). */
   function fitDock(): void {
     const dock = $('m-dock'), shown = (...ids: string[]) => ids.filter(id => !$(id).hidden && $(id).style.display !== 'none').length;
     const left = shown('m-inv1', 'm-friends1'), right = shown('m-quests', 'm-ach1');
     dock.style.setProperty('--dock-left', String(left)); dock.style.setProperty('--dock-right', String(right));
     dock.classList.toggle('bare', left + right === 0);
+    dock.classList.toggle('loose', left + right === 1);
   }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {

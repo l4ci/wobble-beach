@@ -18,7 +18,7 @@ export const caseDecls = [
   kase('home-history-career', 'history-career'),
   kase('home-large', 'large-1280', 'large-1920', 'large-2560', 'large-3840'),
   kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
-  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'),
+  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-free'),
   kase('home-purist-no-accounts', 'purist-no-dock'),
   kase('home-event', 'event-chip'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed', 'leaderboard-icon'),
@@ -91,7 +91,7 @@ export const obligations: readonly Obligation[] = [
   // #2326: the Friends tile, signed in only, with and without the request mark.
   // #2588: the leaderboard icon under Replays, where the account service is on; the Online card no longer links there.
   at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
-  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out'], ['home-friends', 'home-friends-signed-out']),
+  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-free'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.

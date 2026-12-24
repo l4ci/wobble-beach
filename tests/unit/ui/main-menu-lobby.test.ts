@@ -78,11 +78,11 @@ describe('1126 Lobby home', () => {
     expect(m.d.get('m-gold-n').textContent).toBe('245');
   });
   it.each([
-    ['accounts', true, true, '2', '2', false],
-    ['no accounts', true, false, '1', '2', false],
-    ['purist with accounts', false, true, '1', '0', false],
-    ['purist without accounts', false, false, '0', '0', true],
-  ])('sizes the dock to its shown entries: %s (#2823)', (_name, on, accounts, left, right, bare) => {
+    ['accounts', true, true, '2', '2', ''],
+    ['no accounts', true, false, '1', '2', ''],
+    ['purist with accounts', false, true, '1', '0', 'loose'],
+    ['purist without accounts', false, false, '0', '0', 'bare'],
+  ])('sizes the dock to its shown entries: %s (#2823)', (_name, on, accounts, left, right, dockless) => {
     const d = dom();
     const cloud = accounts ? { account: { view: { enabled: true, session: null } }, friends: { incoming: () => 0, online: () => 0, poll: () => {} } } : null;
     const handle = mountMainMenu(d.root, fakePorts<MainMenuPorts>({ cloud: cloud as unknown as MainMenuPorts['cloud'], session: { profile: null, stats: {} },
@@ -91,7 +91,7 @@ describe('1126 Lobby home', () => {
     d.get('m-inv1').hidden = false; d.get('m-ach1').hidden = false; handle.render();
     const dock = d.get('m-dock');
     expect([dock.style['--dock-left'], dock.style['--dock-right']]).toEqual([left, right]);
-    expect(dock.classList.contains('bare')).toBe(bare);
+    expect(['bare', 'loose'].filter(c => dock.classList.contains(c)).join()).toBe(dockless);
   });
   it('opens the wardrobe New tab from the gold balance', () => {
     const m = mount(); m.d.get('m-gold').fire('click');
