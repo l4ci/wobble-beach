@@ -1,7 +1,7 @@
 /** Drawing identities shared by data, DOM and canvas. No rendering dependency. */
 export const ACHIEVEMENT_ICON_IDS = ['achievement:ball', 'achievement:medal', 'achievement:target', 'achievement:hand', 'achievement:burst', 'achievement:flame', 'achievement:robot', 'achievement:shield', 'achievement:cycle', 'achievement:bolt', 'achievement:trophy', 'achievement:bubble', 'achievement:film', 'achievement:globe', 'achievement:coin', 'achievement:hat', 'achievement:people', 'achievement:scroll', 'achievement:clock', 'achievement:tv', 'achievement:sun', 'achievement:moon', 'achievement:fish', 'achievement:turtle', 'achievement:post', 'achievement:deadball', 'achievement:zero', 'achievement:credits', 'achievement:polyglot', 'achievement:star', 'achievement:question'] as const;
 export const DEVICE_ICON_IDS = ['device:gamepad', 'device:mouse', 'device:keyboard', 'device:touch', 'device:tilt'] as const;
-export const RULE_ICON_IDS = ['rule:custom', 'rule:rocket', 'rule:planet', 'rule:basketball'] as const;
+export const RULE_ICON_IDS = ['rule:custom', 'rule:rocket', 'rule:planet', 'rule:basketball', 'rule:net', 'rule:bounce', 'rule:wobble', 'rule:catchup', 'rule:speedup', 'rule:jump'] as const;
 export const COSMETIC_ICON_IDS = ['cosmetic:palette', 'cosmetic:hair', 'cosmetic:cap', 'cosmetic:eyes', 'cosmetic:glasses', 'cosmetic:mouth', 'cosmetic:lei', 'cosmetic:body'] as const;
 export const MARK_ICON_IDS = ['mark:info', 'mark:lock', 'mark:dice', 'mark:person', 'mark:warning', 'mark:shopping', 'mark:left', 'mark:right', 'mark:fullscreen'] as const;
 export const REACTION_ICON_IDS = ['reaction:thumbs', 'reaction:laugh', 'reaction:handshake', 'reaction:sad', 'reaction:wave'] as const;

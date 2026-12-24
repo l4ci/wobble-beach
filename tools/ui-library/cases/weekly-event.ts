@@ -8,7 +8,7 @@ import { EVENT_SWITCH_MS, weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
 
-const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch', 'late-rules'].map(state => ({
+const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch', 'late-rules', 'blitz', 'giants', 'trampoline'].map(state => ({
   ...decl(`weekly-event-${state}`), title: `Weekly event · ${state}`, group: 'Screens',
   description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
@@ -20,10 +20,15 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
     { state, selector: '#weekly-event-toggle > .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
     { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
     { state, selector: '#weekly-event-details[role="dialog"][aria-modal="true"] #weekly-event-close' },
-    { state, selector: '[data-event-rules]', text: () => t('event.format') },
+    { state, selector: '[data-event-format]', text: () => t('event.format') },
+    { state, selector: '.event-body .rule-pills .pill .inline-icon svg', absent: '.event-body .pill:not(:has(.inline-icon svg))' },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
-    // The longest rule line: Smash court adds the net factor and the speed-up rally text to the standard line (#2441).
-    ...(state === 'late-rules' ? [{ state, selector: '[data-event-rules]', text: () => `${t('event.net', { value: 0.7 })} · ${t('event.speedup')}` }] : []),
+    { state, selector: '[data-event-ends]:not(:empty)' },
+    // Named after their event (#2822): with Smash court they show the drawing of every rule that has no card of its own.
+    ...(['blitz', 'giants', 'trampoline'].includes(state) ? [{ state, selector: '.event-body .rule-pills .pill:nth-child(2):last-child .inline-icon svg' }] : []),
+    ...(state === 'blitz' ? [{ state, selector: '[data-event-notes]:not([hidden])', text: () => t('event.catchup') }] : []),
+    // Smash court (#2441): a rule without a value also has its sentence under the pills.
+    ...(state === 'late-rules' ? [{ state, selector: '.event-body .pill:nth-child(2)', text: () => t('menu.setup.speedup') }, { state, selector: '[data-event-notes]:not([hidden])', text: () => t('event.speedup') }] : []),
     ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
     ...(state === 'supported' ? [0, 1, 2].map(level => ({
       state: `difficulty-${level}`, selector: `.event-body .chip.on[value="${level}"][aria-pressed="true"]`,
@@ -35,9 +40,10 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
     // The service model: the play screen's Online card reads the online view and the account port.
     const model = await serviceModel(fixture, { account: 'signed-in', profile: state !== 'no-profile', purist: state === 'purist' });
     let clock = Date.parse('2026-11-12T12:00:00Z');
-    if (state === 'late-rules') {
+    const eventId = state === 'late-rules' ? 'smash-court' : ['blitz', 'giants', 'trampoline'].find(id => id === state);
+    if (eventId) {
       clock = EVENT_SWITCH_MS;
-      while (weeklyEventAt(clock).eventId !== 'smash-court') clock += 604800000;
+      while (weeklyEventAt(clock).eventId !== eventId) clock += 604800000;
     } else if (state !== 'compound') {
       while (weeklyEventAt(clock).rules.gravity !== 1 && weeklyEventAt(clock).rules.ball !== 1 || weeklyEventAt(clock).rules.speed !== 1) clock += 604800000;
     }

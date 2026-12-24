@@ -103,7 +103,9 @@
   .event-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;overflow-wrap:anywhere}
   .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
   .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
-  .event-body .event-reset{margin-bottom:var(--space-3);color:var(--text-hint);font-size:13px}
+  .event-body .rule-pills{justify-content:flex-start;margin-bottom:var(--space-2)}
+  .event-body .event-quiet{color:var(--text-hint);font-size:13px}
+  .event-body [data-event-ends]{margin-bottom:var(--space-3)}
   .event-body fieldset{min-width:0;border:0;padding:0;margin:0 0 var(--space-3)}
   .event-body legend{padding:0;margin-bottom:var(--space-2);font-weight:700}
   @media (max-width:360px){.event-body .chips{margin-inline:calc(-1 * var(--space-3))}}
@@ -124,9 +126,12 @@
     /* The popup widens so the rules take fewer lines and the three start buttons sit in one row. */
     .event-pop{padding-top:calc(52px + var(--safe-area-top))}
     .event-board{width:min(660px,100%);padding-top:26px}
-    .event-body h3{margin-bottom:4px;font-size:20px}
+    .event-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--space-3);margin-bottom:4px}   /* name and pills share a row, so nothing scrolls (#2822) */
+    .event-body h3{margin:0;font-size:20px}
+    .event-body .rule-pills{margin:0}
     .event-body p{margin-bottom:4px}
-    .event-body .event-reset{margin-bottom:var(--space-2)}
+    .event-body .event-quiet{margin-bottom:0}
+    .event-body [data-event-ends]{margin-bottom:var(--space-1)}
     .event-body fieldset{margin-bottom:var(--space-2)}
     .event-foot{margin-top:var(--space-1);padding-top:var(--space-2);padding-bottom:var(--space-3)}
   }

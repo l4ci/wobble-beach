@@ -5,6 +5,9 @@ import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { decodeSettings, defaultSettings } from '../../src/storage/settings-codec';
 import { collectPageErrors } from '../support/page-errors';
 
+// The popup says the end in local time; one hour ahead of UTC, so a UTC time would show (#2822).
+test.use({ timezoneId: 'Europe/Berlin' });
+
 async function boot(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-15T23:59:59Z'));
   await seedPage(page, { preset: PRESETS.player });
@@ -63,7 +66,7 @@ test('weekly event refreshes the displayed rules on foreground after Monday UTC 
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('#weekly-event-toggle [data-event-name]')).not.toHaveText(previous!);
   await expect(page.locator('[data-event-status]')).toContainText('event has changed');
-  await expect(page.locator('[data-event-rules]')).toContainText('1 set to 15');
-  await expect(page.locator('[data-event-reset]')).toContainText('2026-11-23 00:00 UTC');
+  await expect(page.locator('[data-event-format]')).toContainText('1 set to 15');
+  await expect(page.locator('[data-event-ends]')).toHaveText(/^Ends Monday, November 23 at 1:00\sAM$/);
   await expect(page.locator('#weekly-event-quick')).toBeDisabled();
 });
