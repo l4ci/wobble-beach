@@ -67,7 +67,7 @@ test('show and hide controls have accessible names in all eight languages', asyn
   console.log(`localized replay show names: ${named}/8`);
 });
 
-for (const [width, height, rows] of [[1280, 800, 1], [844, 390, 1], [390, 844, 2], [320, 640, 2]] as const) {
+for (const [width, height, rows] of [[1280, 800, 1], [844, 390, 1], [390, 844, 2], [360, 740, 2], [320, 640, 2]] as const) {
   test(`replay bar at ${width}x${height}: rows, control sizes and a steady timeline`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, 'replay-viewer', 'paused');
@@ -82,6 +82,9 @@ for (const [width, height, rows] of [[1280, 800, 1], [844, 390, 1], [390, 844, 2
     const middle = (box: { top: number; height: number }) => box.top + box.height / 2;
     if (rows === 1) expect(Math.abs(middle(paused.timeline) - middle(paused.toggle))).toBeLessThanOrEqual(1);
     else expect(paused.timeline.top).toBeGreaterThanOrEqual(paused.toggle.top + paused.toggle.height);
+    // The close X and its 44 px touch area (6 px around the X) stay clear of the hide button.
+    const x = (await page.locator('#replay-close').boundingBox())!, hide = (await page.locator('#replay-hide').boundingBox())!;
+    expect(x.x - 6).toBeGreaterThanOrEqual(hide.x + hide.width);
     await page.locator('#replay-toggle').click();
     expect((await measure()).timeline).toEqual(paused.timeline);
   });
@@ -91,7 +94,7 @@ test('the play and pause labels fit their button in all eight languages', async 
   for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) {
     await page.setViewportSize({ width: 844, height: 390 });
     await openVerifiedFrame(page, 'replay-viewer', 'paused', 'noon', { locale });
-    for (const [width, height] of [[844, 390], [390, 844], [320, 640]]) {
+    for (const [width, height] of [[844, 390], [390, 844], [381, 740], [375, 667], [360, 740], [320, 640]]) {
       await page.setViewportSize({ width, height });
       for (let i = 0; i < 2; i++) {
         const [content, room] = await page.locator('#replay-toggle').evaluate(el => [el.scrollWidth, el.clientWidth]);
