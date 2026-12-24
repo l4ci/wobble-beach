@@ -66,11 +66,21 @@ export function keepControlFocus(scope: HTMLElement, rebuild: () => void): void 
   preserveControlPosition(host, active, rebuild, !!slot && slot !== host && host.contains(slot));
 }
 
-/** A pick calls this row's callback once; the owner saves and redraws through that callback. */
+/** A chip whose look (`on`) and spoken state (`aria-pressed`) come from one flag; `null` is a plain action without a state. */
+export function choiceChip(selected: boolean | null): HTMLButtonElement {
+  const b = document.createElement('button'); b.className = 'chip' + (selected ? ' on' : '');
+  if (selected !== null) b.setAttribute('aria-pressed', String(selected));
+  return b;
+}
+
+/**
+ * A pick calls this row's callback once; the owner saves and redraws through that callback.
+ * `value === null` is a row of actions (attach a profile): nothing can be selected, so its chips carry no state.
+ */
 export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean, preservePosition = false): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {
-    const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
+    const b = choiceChip(value === null ? null : o.value === value); if (o.cls) b.className += ' ' + o.cls;
     renderChipLabel(b, o); if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
     if (o.disabled) { disableChip(b, o); b.classList.add('off'); if (!o.tip) b.title += t('menu.chip.taken'); }
     // A locked row (the pause, a running bracket) keeps its chips focusable for reading but never picks: pointer-events:none stops only the mouse.

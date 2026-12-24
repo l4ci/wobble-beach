@@ -1,5 +1,5 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { C, at, chip, tip } from '../obligations.ts';
+import { C, at, tip } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
@@ -26,7 +26,6 @@ const tipCase = (member: string, state: string): Obligation => at(tip, `state:Ti
 export const obligations: readonly Obligation[] = [
   at(`${C}device-options.ts`, 'ui-module', 'shared device choices', ['unavailable-profile', 'unavailable-match', 'unavailable-tournament', 'available'], ['device-options']),
   ...([['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'], ['toggle-switch', 'toggle-switch', 'off'], ['visibility-choice', 'visibility-choice', 'public']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
-  at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
   at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'], ['dropdown']),
   // Menu and pad actions act on the open list: the open state shows the list they drive.

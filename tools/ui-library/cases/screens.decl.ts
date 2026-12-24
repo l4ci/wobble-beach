@@ -124,8 +124,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}match-setup.ts`, 'control:input#n-name1', 'name field', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
   at(`${U}match-setup.ts`, 'control:button#n-rnd1', 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
   at(`${U}match-setup.ts`, 'control:button#m-play', 'primary play button', ['regular-rules', 'input-free', 'play-disabled', 'paused-resume'], ['setup-bot', 'setup-local-two', 'setup-local-two-conflict', 'setup-paused']),
-  at(`${C}input-selection.ts`, 'control:create:button@deviceSelectionChips', 'device chips', ['default'], ['onboarding']),
-  at(`${C}input-selection.ts`, 'control:create:button@inputSelectionChips', 'device chips', ['regular-rules', 'local-two'], ['setup-bot', 'setup-local-two']),
   at(`${C}slot.ts`, 'control:create:input@renderSlot', 'slot name field', ['slots'], ['setup-local-two']),
   // Pad side claim (#2571); the disabled phase is the settings' (menu group).
   at(`${C}pad-claim.ts`, 'ui-module', 'component module', ['pad-claim'], ['setup-local-two-pads']),

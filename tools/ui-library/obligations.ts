@@ -70,6 +70,7 @@ export const obligations: readonly Obligation[] = [
     at(`${C}rule-controls.ts`, id, 'shared room rule controls', ['default', 'custom-rules', 'rules-standard', 'rules-custom'], ['online-lobby', 'friend-challenge'])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   at(`${C}participant-mark.ts`, 'ui-module', 'component module', ['found-host', 'bot'], ['online-status-views', 'setup-bot']),
+  at(chip, 'control:create:button@choiceChip', 'selection chip', ['normal', 'selected', 'native-disabled', 'default', 'regular-rules', 'local-two'], ['chips-basic', 'onboarding', 'setup-bot', 'setup-local-two']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal', 'difficulty-0', 'difficulty-1', 'difficulty-2'], ['chips-basic', 'weekly-event-supported']),
   at(`${C}online-card.ts`, 'state:RankedStart.search', 'ranked start rule', ['default', 'ranked-again'], ['online-card', 'online-end-ranked']),
   at(`${C}login-code.ts`, 'control:input.lc-input', 'sign-in code field', ['mail-sent', 'code-field', 'code-wrong', 'code-busy'], ['onboarding', 'account-code']),

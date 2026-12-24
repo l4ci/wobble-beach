@@ -1,6 +1,6 @@
 import type { DevicePorts, SessionQuery, UiActions } from '../context';
 import type { Device } from '../../config/types';
-import { renderChipLabel, disableChip, type ChipOption } from './chips';
+import { choiceChip, renderChipLabel, disableChip, type ChipOption } from './chips';
 import { profileDeviceOptions } from './device-options';
 import { effectiveInputs, toggleInput, type InputSelection, type InputDevice } from '../../profile/input-selection';
 
@@ -38,8 +38,7 @@ export function deviceSelectionChips(el: HTMLElement, ctx: PickerPorts, options:
   nextIntent(el);
   el.innerHTML = '';
   for (const option of options) {
-    const b = document.createElement('button');
-    b.className = 'chip' + (option.value === selected ? ' on' : '');
+    const b = choiceChip(option.value === selected);
     renderChipLabel(b, option); b.title = option.tip ? option.label : option.title ?? option.label;
     if (option.disabled) disableChip(b, option);
     guardChipClick(el, b, ctx, option.value, () => option.value === selected, current, () => set(option.value));
@@ -57,9 +56,8 @@ export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & PickerPo
   const latest = () => effectiveInputs(getSelected(), ctx, ctx.query.tiltDenied);
   for (const option of profileDeviceOptions(ctx, selected[0] ?? effective[0])) {
     const device = option.value as InputDevice;
-    const b = document.createElement('button');
     const active = effective.includes(device);
-    b.className = 'chip' + (active ? ' on' : ''); renderChipLabel(b, option);
+    const b = choiceChip(active); renderChipLabel(b, option);
     if (device === 'wasd' || device === 'arrows') {
       // Retain the established 24 × 20 keyboard slot and its 6px text gap.
       const drawing = b.querySelector('.inline-icon');
@@ -68,7 +66,6 @@ export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & PickerPo
     }
     if (option.title && !option.tip) b.title = option.title;
     if (option.disabled) disableChip(b, option);
-    b.setAttribute('aria-pressed', String(active));
     guardChipClick(el, b, ctx, device, () => latest().includes(device), current, () => set(toggleInput(latest(), device)));
     el.appendChild(b);
   }

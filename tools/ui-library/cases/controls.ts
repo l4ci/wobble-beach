@@ -64,8 +64,8 @@ export const controls: LibraryCase[] = [
     expectations: [
       // Keyboard operability at mount: a real, enabled, tab-reachable button. Enter/Space is driven by catalog.spec.ts.
       { state: 'keyboard', selector: 'button.chip:not(:disabled):not([tabindex="-1"])', role: 'button' },
-      { state: 'normal', selector: 'button.chip:not(.on):not(:disabled)', role: 'button' },
-      { state: 'selected', selector: 'button.chip.on', role: 'button' },
+      { state: 'normal', selector: 'button.chip:not(.on):not(:disabled)', role: 'button', attribute: ['aria-pressed', 'false'] },
+      { state: 'selected', selector: 'button.chip.on', role: 'button', attribute: ['aria-pressed', 'true'] },
       { state: 'native-disabled', selector: 'button.chip:disabled' },
     ],
     async mount({ card, emit }) {
@@ -84,7 +84,7 @@ export const controls: LibraryCase[] = [
   },
   {
     ...chipMeta, ...decl('chips-locked'), title: 'Chips · locked',
-    expectations: [{ state: 'locked', selector: '.chips.locked' }, { state: 'selected', selector: '.chips.locked .chip.on' }],
+    expectations: [{ state: 'locked', selector: '.chips.locked' }, { state: 'selected', selector: '.chips.locked .chip.on', attribute: ['aria-pressed', 'true'] }],
     description: 'A .chips.locked group (the pause, a running bracket) never picks: its styling blocks the pointer, and chips() ignores Enter, Space and a scripted click (the menu keyboard and the pad confirm). The chips stay focusable, not native disabled, so the value can still be read.',
     async mount({ card, emit }) {
       const { chips } = await import('../../../src/ui/components/chips');
@@ -99,7 +99,7 @@ export const controls: LibraryCase[] = [
     ...chipMeta, ...decl('chips-colors'), title: 'Chips · colors / random',
     sources: [...chipsSource, { file: 'src/ui/components/color-options.ts', symbol: 'colorOptions', selector: '.sw .chip.rnd' }],
     expectations: [
-      { state: 'color', selector: '.sw .chip:not(.rnd):not(:disabled)' }, { state: 'random', selector: '.sw .chip.rnd.on' }, { state: 'native-disabled', selector: '.sw button:disabled' },
+      { state: 'color', selector: '.sw .chip:not(.rnd):not(:disabled)' }, { state: 'random', selector: '.sw .chip.rnd.on', attribute: ['aria-pressed', 'true'] }, { state: 'native-disabled', selector: '.sw button:disabled' },
     ],
     description: 'Production colorOptions() enumerates the current COLORS registry, including random and the already-taken blue option.',
     async mount(fixture) {
