@@ -107,6 +107,7 @@ home-pad-navigation composition
 home-large composition
 home-profile composition
 home-purist composition
+home-purist-no-accounts composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom

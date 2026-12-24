@@ -83,7 +83,7 @@ const HTML = `<div id="m-brand" hidden>
       <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small id="m-event-time"></small></span></button>
       <button type="button" data-quick="online">${modeIcon('online')}<span data-i18n="menu.main.online"></span></button>
     </div>
-    <nav class="home-nav fly d2" data-i18n-aria-label="menu.main.nav">
+    <nav class="home-nav fly d2" id="m-dock" data-i18n-aria-label="menu.main.nav">
       <div class="home-nav-side">
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
       <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span><span id="m-friends1-online" hidden aria-hidden="true"></span></button>
@@ -372,6 +372,13 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (parts.length) tile.setAttribute('aria-label', [t('menu.main.friends'), ...parts].join(' · '));
     else tile.removeAttribute('aria-label');
   }
+  /** The dock is as wide as its shown entries (#2823): their number on each side of Play sizes it, and with none Play stands without a dock. */
+  function fitDock(): void {
+    const dock = $('m-dock'), shown = (...ids: string[]) => ids.filter(id => !$(id).hidden && $(id).style.display !== 'none').length;
+    const left = shown('m-inv1', 'm-friends1'), right = shown('m-quests', 'm-ach1');
+    dock.style.setProperty('--dock-left', String(left)); dock.style.setProperty('--dock-right', String(right));
+    dock.classList.toggle('bare', left + right === 0);
+  }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
     renderNews();
@@ -424,6 +431,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderAchClaims();
     renderQuests();
     renderFriends();
+    fitDock();
     tooltips.forEach(tip => tip.refresh());
     syncOffer();
     const back = el.dataset.returnFocus;

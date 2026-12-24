@@ -170,6 +170,11 @@ const homeCases: LibraryCase[] = [
       { state: 'gold-hidden', selector: '#m-gold[hidden]' }, { state: 'purist-label', selector: '#m-purist:not([hidden])', text: () => t('menu.main.puristEdition') },
       { state: 'purist-dock-reduced', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ], false, true),
+  // #2823: with accounts the Friends tile stays in Purist (home-purist); without accounts no entry is left, so there is no dock.
+  home('home-purist-no-accounts', 'Home · Purist without accounts', 'Purist on a build without accounts: no entry is left beside Play, so Play stands on the sand with no dock (#2823).',
+    { profile: true, purist: true }, [
+      { state: 'purist-no-dock', selector: '.home-nav.bare #m-playbig', absent: '#m-friends1:not([hidden])' },
+    ]),
   home('home-event', 'Home · weekly event chip', 'The event chip between Gegen Bot and Online shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
     { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
