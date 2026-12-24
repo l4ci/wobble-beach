@@ -1,6 +1,7 @@
 /* The bar itself is the shared control bar (components/control-bar.css); this file makes it one slim row on the sand below the
    ground line (#2819) and styles the timeline. The timeline keeps its 44 px touch height, so it sets the height of the row. */
-#m-replay-viewer { padding-bottom:max(6px,env(safe-area-inset-bottom)) }
+/* The rows below follow the bar's own room, which a phone's safe area makes narrower than the window. */
+#m-replay-viewer { container-type:inline-size;padding-bottom:max(6px,env(safe-area-inset-bottom)) }
 /* Wider than the shared bar: the buttons share the row with the timeline, and the point marks need its length. */
 #m-replay-viewer .control-bar { width:min(900px,100%);padding:0 28px 0 12px }
 #m-replay-viewer .control-bar-buttons { display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto }
@@ -16,7 +17,7 @@
 #replay-toggle { min-width:7.5rem }
 #replay-loading { margin:0;padding-bottom:4px;text-align:center }
 /* A phone in portrait has no room for one row: the buttons and the time, then the whole width for the timeline. */
-@media(max-width:600px) {
+@container (width <= 576px) {
   #m-replay-viewer .control-bar { padding:8px 10px 0 }
   #m-replay-viewer .control-bar-buttons { grid-template-columns:auto minmax(0,1fr) auto auto auto;row-gap:6px }
   #replay-toggle { min-width:0 }
@@ -26,7 +27,7 @@
   #m-replay-viewer .pclose { top:-16px }
 }
 /* The narrowest phones: the time moves next to the timeline, so the play label is not clipped. */
-@media(max-width:380px) {
+@container (width <= 356px) {
   #m-replay-viewer .control-bar-buttons { grid-template-columns:auto minmax(0,1fr) auto auto }
   #replay-hide { grid-area:1 / 4 }
   #replay-timeline { grid-area:2 / 1 / auto / span 2 }
