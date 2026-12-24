@@ -4,6 +4,7 @@ import { CUSTOM_DEFAULT, QUICK_RULES, type CustomRules, type RuleInputs } from '
 import { ruleChanges, rulePills } from '../../../src/ui/components/rule-pills';
 import { CAREER } from '../../../src/data/career';
 import { careerRuleInputs } from '../../../src/profile/career';
+import { EVENT_PRESETS_V3 } from '@wobble/shared/protocol';
 
 afterEach(() => setLang('de'));
 
@@ -48,4 +49,13 @@ describe('ruleChanges with career inputs', () => {
     expect(ruleChanges(careerRuleInputs(CAREER[0].opponents[4])).map(p => p.label)).toEqual(['Best of 3', 'Net height ×1.3']);
     expect(ruleChanges(careerRuleInputs(CAREER[3].opponents[4])).map(p => p.label)).toEqual(['Speed ×1.25', 'Best of 3', 'to 21', 'Jump power ×1.25']);
   });
+});
+
+it('every special rule of every weekly event has its own drawing beside its value (#2822)', () => {
+  for (const preset of EVENT_PRESETS_V3) {
+    const pills = ruleChanges({ mode: 'bot', turbo: false, setsMode: 1, custom: { ...preset.rules } });
+    expect(pills.length, preset.eventId).toBeGreaterThan(0);
+    expect(pills.filter(p => !p.icon).map(p => p.label), preset.eventId).toEqual([]);
+    expect(new Set(pills.map(p => p.icon!.id)).size, `${preset.eventId}: two rules never share a drawing`).toBe(pills.length);
+  }
 });

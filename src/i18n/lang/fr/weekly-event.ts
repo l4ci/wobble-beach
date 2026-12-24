@@ -1,6 +1,5 @@
 import type { deWeeklyEvent } from '../de/weekly-event';
 import type { Msg } from '../../types';
-
 export const frWeeklyEvent = {
   "event.standardQuick": "Match rapide standard",
   "event.playNew": "Jouer au nouvel événement",
@@ -23,12 +22,8 @@ export const frWeeklyEvent = {
   "event.remainingHours": "Encore {hours} {hours|heure|heures} et {minutes} {minutes|minute|minutes}",
   "event.remainingMinutes": "Encore {minutes} {minutes|minute|minutes}",
   "event.bannerDays": "{days} {days|jour|jours}", "event.bannerHours": "{hours} h", "event.bannerMinutes": "{minutes} min",
-  "event.gravity": "Gravité : {value}×",
-  'event.net': "Hauteur filet: {value}×", 'event.bounce': "Rebond: {value}×", 'event.blob': "Taille wobble: {value}×",
-  "event.ball": "Taille du ballon : {value}×",
-  "event.speed": "Vitesse : {value}×",
   "event.format": "1 set en 15 · 2 points d’écart · 3 touches maximum",
-  "event.reset": "Change lundi à 00:00 UTC : {utc} UTC (heure locale : {local})",
+  'event.ends': 'Se termine le {date} à {time}',
   "event.difficulty": "Difficulté du bot",
   "event.bot": "Jouer contre le bot",
   "event.quick": "Trouver un match en ligne",
@@ -39,9 +34,7 @@ export const frWeeklyEvent = {
   "event.ready": "Disponible en ligne avec les mêmes règles fixes.",
   "event.unavailable": "Mode en ligne indisponible ou serveur à mettre à jour. Le bot reste disponible.",
   "event.changed": "L’événement a changé. Vérifie les nouvelles règles et confirme ton choix.",
-  "event.time": "Chrono : {value} s par set",
   "event.catchup": "Rattrapage : le meneur court moins vite",
   "event.formatGolden": "1 set · point en or · 3 touches maximum",
   "event.speedup": "Échange rapide : la balle accélère à chaque touche",
-  "event.jump": "Force de saut: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

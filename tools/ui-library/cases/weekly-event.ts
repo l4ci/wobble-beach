@@ -20,10 +20,11 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
     { state, selector: '#weekly-event-toggle > .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
     { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
     { state, selector: '#weekly-event-details[role="dialog"][aria-modal="true"] #weekly-event-close' },
-    { state, selector: '[data-event-rules]', text: () => t('event.format') },
+    { state, selector: '[data-event-format]', text: () => t('event.format') },
+    { state, selector: '.event-body .rule-pills .pill .inline-icon svg', absent: '.event-body .pill:not(:has(.inline-icon svg))' },
     { state, selector: ['unsupported', 'error', 'probing', 'mismatch'].includes(state) ? '#weekly-event-quick:disabled' : '#weekly-event-quick:enabled' },
-    // The longest rule line: Smash court adds the net factor and the speed-up rally text to the standard line (#2441).
-    ...(state === 'late-rules' ? [{ state, selector: '[data-event-rules]', text: () => `${t('event.net', { value: 0.7 })} · ${t('event.speedup')}` }] : []),
+    // Smash court (#2441): a rule without a value also has its sentence under the pills.
+    ...(state === 'late-rules' ? [{ state, selector: '.event-body .pill:nth-child(2)', text: () => t('menu.setup.speedup') }, { state, selector: '[data-event-notes]:not([hidden])', text: () => t('event.speedup') }] : []),
     ...(['unsupported', 'error'].includes(state) ? [{ state, selector: '[data-event-status]', text: () => t('event.unavailable') }] : []),
     ...(state === 'supported' ? [0, 1, 2].map(level => ({
       state: `difficulty-${level}`, selector: `.event-body .chip.on[value="${level}"][aria-pressed="true"]`,

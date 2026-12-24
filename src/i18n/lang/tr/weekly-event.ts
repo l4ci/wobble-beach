@@ -1,6 +1,5 @@
 import type { deWeeklyEvent } from '../de/weekly-event';
 import type { Msg } from '../../types';
-
 export const trWeeklyEvent = {
   "event.standardQuick": "Standart hızlı arama",
   "event.playNew": "Yeni etkinliği oyna",
@@ -23,12 +22,8 @@ export const trWeeklyEvent = {
   "event.remainingHours": "{hours}{hours||} saat ve {minutes}{minutes||} dakika kaldı",
   "event.remainingMinutes": "{minutes}{minutes||} dakika kaldı",
   "event.bannerDays": "{days}{days||} gün", "event.bannerHours": "{hours} sa", "event.bannerMinutes": "{minutes} dk",
-  "event.gravity": "Yerçekimi: {value}×",
-  'event.net': "File yüksekliği: {value}×", 'event.bounce': "Sekme: {value}×", 'event.blob': "Wobble boyutu: {value}×",
-  "event.ball": "Top boyutu: {value}×",
-  "event.speed": "Hız: {value}×",
   "event.format": "1 set 15'e kadar · 2 puan fark · en fazla 3 vuruş",
-  "event.reset": "Pazartesi 00:00 UTC'de değişir: {utc} UTC (yerel saat: {local})",
+  'event.ends': 'Bitiş: {date}, {time}',
   "event.difficulty": "Bot zorluğu",
   "event.bot": "Bota karşı oyna",
   "event.quick": "Online ara",
@@ -39,9 +34,7 @@ export const trWeeklyEvent = {
   "event.ready": "Online hazır. Aynı sabit kurallar geçerli.",
   "event.unavailable": "Online kullanılamıyor ya da sunucu güncellemesi gerekli. Bot yine de oynanır.",
   "event.changed": "Etkinlik değişti. Güncel kuralları kontrol et ve seçimini yeniden onayla.",
-  "event.time": "Süre sınırı: set başına {value} sn",
   "event.catchup": "Yakalama: öndeki daha yavaş koşar",
   "event.formatGolden": "1 set · altın sayı · en fazla 3 temas",
   "event.speedup": "Hızlanan seri: top her vuruşta hızlanır",
-  "event.jump": "Zıplama gücü: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

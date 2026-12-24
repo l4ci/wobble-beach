@@ -105,7 +105,7 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
     const frame = await open(page, 'compound', locale, size);
     const toggle = frame.locator('#weekly-event-toggle'), pop = frame.locator('#weekly-event-details');
     await expect(pop).toBeVisible();
-    await expect(frame.locator('[data-event-rules]')).toBeVisible();
+    await expect(frame.locator('.event-body .rule-pills .pill').last()).toBeVisible();
     await expect(frame.locator('#weekly-event-close')).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await frame.locator('.event-board').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the open lift scales the box

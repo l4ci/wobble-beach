@@ -13,6 +13,14 @@ const RULE_ICONS = {
   'menu.setup.gravity.jupiter': 'rule:planet',
   'menu.setup.ball.huge': 'rule:basketball',
   'menu.setup.ball.mini': 'achievement:deadball',
+  // One drawing per rule, not per choice (#2822): its value stands in the label.
+  'menu.setup.net': 'rule:net',
+  'menu.setup.bounce': 'rule:bounce',
+  'menu.setup.wobble': 'rule:wobble',
+  'menu.setup.time': 'achievement:clock',
+  'menu.setup.catchup': 'rule:catchup',
+  'menu.setup.speedup': 'rule:speedup',
+  'menu.setup.jump': 'rule:jump',
 } as const;
 
 const SETS_KEYS = { 1: 'menu.setup.oneSet', 3: 'menu.setup.bo3', 5: 'menu.setup.bo5' } as const;

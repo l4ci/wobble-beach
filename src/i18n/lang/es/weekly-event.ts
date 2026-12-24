@@ -1,6 +1,5 @@
 import type { deWeeklyEvent } from '../de/weekly-event';
 import type { Msg } from '../../types';
-
 export const esWeeklyEvent = {
   'event.standardQuick': 'Partido rápido estándar',
   'event.playNew': 'Jugar al nuevo evento',
@@ -23,12 +22,8 @@ export const esWeeklyEvent = {
   'event.remainingHours': 'Quedan {hours} {hours|hora|horas} y {minutes} {minutes|minuto|minutos}',
   'event.remainingMinutes': '{minutes} {minutes|minuto restante|minutos restantes}',
   'event.bannerDays': '{days} {days|día|días}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
-  'event.gravity': 'Gravedad: {value}×',
-  'event.net': "Altura de red: {value}×", 'event.bounce': "Rebote: {value}×", 'event.blob': "Tamaño wobble: {value}×",
-  'event.ball': 'Tamaño del balón: {value}×',
-  'event.speed': 'Velocidad: {value}×',
   'event.format': '1 set a 15 · 2 puntos de ventaja · máximo 3 toques',
-  'event.reset': 'Cambia el lunes a las 00:00 UTC: {utc} UTC (hora local: {local})',
+  'event.ends': 'Termina el {date} a las {time}',
   'event.difficulty': 'Dificultad del bot',
   'event.bot': 'Jugar contra bot',
   'event.quick': 'Buscar en línea',
@@ -39,9 +34,7 @@ export const esWeeklyEvent = {
   'event.ready': 'Disponible en línea con las mismas reglas fijas.',
   'event.unavailable': 'Sin juego en línea o falta actualizar el servidor. El bot sigue disponible.',
   'event.changed': 'El evento ha cambiado. Revisa las reglas actuales y confirma de nuevo tu elección.',
-  "event.time": "Límite: {value} s por set",
   "event.catchup": "Remontada: quien va ganando corre más lento",
   "event.formatGolden": "1 set · punto de oro · máximo 3 toques",
   "event.speedup": "Rally veloz: la pelota acelera con cada toque",
-  "event.jump": "Fuerza de salto: {value}×",
 } as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;
