@@ -153,7 +153,7 @@ export function drawCourtBounds(ctx: CanvasRenderingContext2D, view: View, shado
   }
 }
 
-const SHADE_ALPHA = 0.22, SHADE_TEX = 64;
+const SHADE_ALPHA = 0.15, SHADE_TEX = 64;
 let shadeTex: HTMLCanvasElement | null = null;
 /** Shade for the right side: clear at the pole and at the top of the sand, full towards the lower screen edge. Stretched over the side, so no edge shows. */
 function shadeTexture(): HTMLCanvasElement {
