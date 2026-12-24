@@ -1,5 +1,48 @@
 # Changelog
 
+## v0.34.0 — 2026-12-24
+
+See your wobble celebrate on the result board, find your way in redrawn menus, and sign out your other devices.
+
+## New
+- The result board shows both wobbles in their outfits. The winner cheers.
+- The tournament podium shows the first three wobbles on gold, silver and bronze steps.
+- Career shows each opponent in their full outfit.
+- The custom rules show a picture of every arena, in the light you choose.
+- Sign out all your other devices from the Account tab with a code sent by email.
+
+## Improved
+- The menus and the wardrobe show the beach from the home screen.
+- Each play mode has its own small picture.
+- The welcome screen shows your new wobble in the colour you pick.
+- Lines connect the matches in the tournament bracket.
+- The leaderboard marks the top three in gold, silver and bronze.
+- The weekly event shows its rules as icons and says when it ends.
+- Locked wardrobe items appear in full colour, and the selected tab shows its name.
+- The diving and knight helmets go around the face. Ten more items are redrawn, including the Earth ball and the heart, star and pixel eyes.
+- Coral Cove, Jungle and Lantern Lake follow the time of day.
+- A soft shade on the sand replaces the dark strips beside the court.
+- The replay controls are one slim row below the court.
+- A local match no longer waits for outfit parts that nobody wears.
+
+## Fixed
+- The ball marker no longer covers the score.
+- XP and player headings are easy to read on light cards.
+- Match statistics count the points of every set.
+- If your opponent leaves right after the deciding point, the played result counts for both of you.
+- Leaving an online match no longer deletes your open bot match.
+- A cancelled or slow match start no longer breaks your win streak.
+- If a local match cannot be booked, the game tells you and removes the reward from the result board.
+- A late purchase no longer changes names in a running match.
+- The code field stays open when you leave the Account tab to read the email.
+- Long names are no longer cut off on the welcome screen on phones.
+- Security, performance and server optimisations.
+
+## Stats
+237 commits, 1007 files changed, +9256 −1571 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.33.0...v0.34.0
+
 ## v0.33.0 — 2026-12-22
 
 Continue a bot match after a reload, use bigger menus on large screens, and give up an online match with a proper end screen.
