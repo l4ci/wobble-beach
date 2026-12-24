@@ -30,7 +30,7 @@ const leafGreen = (hex: string): boolean => {
 function fillOfRect(calls: Call[], args: number[]): unknown {
   const at = calls.findIndex(c => c[0] === 'fillRect' && args.every((v, i) => Math.abs((c[i + 1] as number) - v) < 0.01));
   expect(at).toBeGreaterThan(0);
-  return calls.slice(0, at).findLast(c => c[0] === 'fillStyle')![1];
+  return calls.slice(0, at).filter(c => c[0] === 'fillStyle').at(-1)![1];
 }
 
 describe('light of the arena scenery', () => {
