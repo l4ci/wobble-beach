@@ -18,7 +18,7 @@ import { inputKey } from '../profile/input-selection';
 import { countryMark } from '../profile/participant-label';
 import { carryEdits, carryInputEdits, holdSave, type HeldSave } from '../profile/window-edits';
 import { loadAllSkinParts, loadSkinParts } from '../render/skins/registry';
-import { preloadSkinParts } from './skin-parts';
+import { holdSkinPreload, preloadSkinParts, releaseSkinPreload } from './skin-parts';
 import { createHost } from './host';
 import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
@@ -124,6 +124,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   resetPositions();
   // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.
   if (document.fonts?.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
+  holdSkinPreload();   // the ticks below already ask for every part (the demo match behind onboarding)
   startLoop(() => { observeQuestMatch(); step(); }, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs, painted }) => { if (painted && fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock,
@@ -135,14 +136,16 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       }
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
-  // Fetch the late screens, the game view and every skin part once the menu works, so a later first open, wardrobe or match
-  // start is instant; a failure waits for that open (screens and match starts load what they need again).
-  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); gameView.warm(); preloadSkinParts(); });
   // The home screen paints the beach arena, so the boot screen waits (at most 1.5 s) for that art: the first frame the player sees is
   // the final one. If the art is late or fails, the old scene stands in and the arena waits for the next scene change, so the home
   // background never swaps under the player. `?wblazy=1` keeps every chunk on demand.
   if (!(__WB_DEBUG_HOOK__ && new URLSearchParams(location.search).has('wblazy'))) settleHomeArena(await arenaArtWithin(ARENA_BOOT_WAIT_MS));
   hideBootLoading();
+  releaseSkinPreload();
+  // Fetch the late screens, the game view and every skin part once the menu shows, so a later first open, wardrobe or match
+  // start is instant; a failure waits for that open (screens and match starts load what they need again). Not earlier: on a slow
+  // line these files would take the bandwidth of the arena art that the boot screen waits for (#2868).
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); gameView.warm(); preloadSkinParts(); });
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   // The loads below take time (flag and skin images), and the menu stays usable meanwhile. What the player changes in
