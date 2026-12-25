@@ -5,7 +5,7 @@
 .rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:16px;background:var(--panel-light);box-shadow:0 4px 0 var(--ink);color:var(--ink)}
 .rp-pic{--fig:92px;flex:none;height:112px;border-bottom:2px solid var(--ink)}
-#replays-list .rp-card:not([data-unplayable]) .rp-pic{cursor:pointer}
+#replays-list .rp-card:not([data-unplayable],:has(.replay-delete[hidden])) .rp-pic{cursor:pointer}
 /* The backdrop is the first child, the wobbles are the second and the third. */
 .rp-pic .beach-figure{bottom:9px}
 .rp-pic .beach-figure:nth-child(2){left:9%}

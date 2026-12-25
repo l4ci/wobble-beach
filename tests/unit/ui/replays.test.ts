@@ -93,6 +93,7 @@ it.each(['de', 'en'] as const)('shows a notice on the list only while the latest
   c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, get refused() { return refused; } };
   const screen = mountReplays(d.root, c.ctx);
   expect(d.html()).toContain('data-i18n="screens.replays.refused"');
+  for (const id of ['replays-notice', 'replays-offline']) expect(d.html(), 'both notices use one box').toContain(`<p id="${id}" class="rp-note"`);
   expect(d.get('replays-notice').hidden).toBe(false);
   refused = false; screen.open();
   expect(d.get('replays-notice').hidden).toBe(true);
@@ -421,6 +422,17 @@ describe('Share and Delete behind the "…" button (#2883)', () => {
     press('more', '0'); expect(dismissStack.back()).toBe(true); expect(shown()).toEqual(['foot', 'foot']);
     press('more', '0'); d.get('rp-del-0').fire('click'); d.get('rp-del-0-cancel').fire('click');
     expect(shown()).toEqual(['foot', 'foot']); expect(dismissStack.back()).toBe(false);
+  });
+  it('a click on the picture plays, but not while Delete asks', () => {
+    const { d, press } = open(), play = vi.fn();
+    const card = { querySelector: (selector: string) => selector === '.replay-delete[hidden]' ? (d.get('rp-del-0').hidden ? {} : null) : { click: play } };
+    const picture = { target: { closest: (selector: string) => selector === '.rp-pic' ? { parentElement: card } : null } };
+    d.get('rp-del-0').hidden = false;
+    d.get('replays-list').fire('click', picture); expect(play).toHaveBeenCalledTimes(1);
+    press('more', '0'); d.get('rp-del-0').fire('click');
+    d.get('replays-list').fire('click', picture); expect(play, 'the question is open').toHaveBeenCalledTimes(1);
+    d.get('rp-del-0-cancel').fire('click');
+    d.get('replays-list').fire('click', picture); expect(play).toHaveBeenCalledTimes(2);
   });
   it('Share closes the actions, so the list is as before when the question closes', () => {
     const { d, press, shown } = open();

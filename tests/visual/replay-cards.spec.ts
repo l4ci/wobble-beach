@@ -78,8 +78,34 @@ for (const lang of LANGS) {
     await check('list');
     await page.click('#rp-more-0'); await check('actions');
     await page.click('#rp-del-0'); await page.click('#rp-del-4'); await check('delete');
+    const picture = page.locator('#replays-list .rp-pic').first();
+    await expect(picture).toHaveCSS('cursor', 'auto');
+    await picture.click(); await expect(page.locator('#m-replays'), 'the picture does not play while Delete asks').toBeVisible();
+    await expect(page.locator('#rp-del-0-go')).toBeVisible();
     await page.click('#rp-del-0-cancel'); await page.click('#rp-more-1'); await page.click('[data-replay-share="loss"]');
     await check('share question');
+    // This build has no server to publish to: show the panel as it is once the link exists.
+    await page.evaluate(() => {
+      const show = (id: string, on: boolean) => { document.getElementById(id)!.hidden = !on; };
+      for (const id of ['rp-share-title', 'rp-share-text', 'rp-share-cancel', 'rp-share-go']) show(id, false);
+      for (const id of ['rp-share-made', 'rp-share-copy', 'rp-share-done']) show(id, true);
+      document.getElementById('rp-share-link')!.textContent = 'https://wobble-beach.gg/#replay=d4d8b6a4-0b6e-4d68-9a86-d6b8e0a4b66d';
+    });
+    await check('created link');
+    const texts = ((await import(`../../src/i18n/lang/${lang}/index.ts`)) as Record<string, Record<string, string>>)[lang]!;
+    for (const status of ['shared', 'copyFailed'] as const) {
+      await page.evaluate(text => { const el = document.getElementById('rp-share-status')!; el.textContent = text; el.hidden = false; }, texts[`screens.replays.${status}`]!);
+      await check(`created link, ${status}`);
+    }
+  });
+  test(`the replay notices keep every text whole in all sizes (${lang}) @desktop`, async ({ page }) => {
+    await openReplays(page, lang);
+    await page.evaluate(() => { for (const id of ['replays-notice', 'replays-offline']) document.getElementById(id)!.hidden = false; });
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('#m-replays .rp-note:visible')).toHaveCount(2);
+      expect.soft(await faults(page), `${width}x${height}`).toEqual([]);
+    }
   });
   test(`the empty replay list keeps every text whole in all sizes (${lang}) @desktop`, async ({ page }) => {
     await openReplays(page, lang, {});

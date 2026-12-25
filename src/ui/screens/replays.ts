@@ -338,7 +338,12 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     if (closestTarget(e, '[data-replay-less]')?.dataset.replayLess !== undefined) return hideActions(true);
     const id = closestTarget(e, '[data-replay-open]')?.dataset.replayOpen;
     // The whole picture plays: it presses the card's own button, which keeps one stop for the keyboard and the pad.
-    if (id === undefined) return closestTarget(e, '.rp-pic')?.parentElement?.querySelector<HTMLElement>('[data-replay-open]')?.click();
+    if (id === undefined) {
+      const card = closestTarget(e, '.rp-pic')?.parentElement;
+      // While Delete asks, the picture is quiet: a stray tap must not leave the question.
+      if (!card?.querySelector('.replay-delete[hidden]')) card?.querySelector<HTMLElement>('[data-replay-open]')?.click();
+      return;
+    }
     const doc = ctx.replays.list().find(doc => doc.id === id);
     if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
   });
