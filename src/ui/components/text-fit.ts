@@ -49,6 +49,8 @@ export function fitText(el: HTMLElement): void {
 
 /** Class that lets a name break inside a word: set only when a word is wider than its tile at the smallest size. */
 const BREAK = 'fit-break';
+/** Class beside it when the text marks its own break points with soft hyphens: only those count then, not every syllable (#2866). */
+const PARTS = 'fit-parts';
 /** Class on the container while each name is as wide as its longest word. */
 const MEASURE = 'fit-words';
 const NAME_MIN_PX = 12, NAME_LINES = 2;
@@ -57,7 +59,7 @@ const NAME_MIN_PX = 12, NAME_LINES = 2;
  *  at most two lines; otherwise it shrinks in half-pixel steps, never under 12px (at a 16px root). A name that is still longer takes a third
  *  line, never an ellipsis. All labels are read together and written together, so a grid costs a few layouts, not some per name. */
 export function fitNames(container: HTMLElement, labels: readonly HTMLElement[], box: (label: HTMLElement) => HTMLElement): void {
-  for (const el of labels) { el.style.removeProperty('font-size'); el.classList.remove(BREAK); }
+  for (const el of labels) { el.style.removeProperty('font-size'); el.classList.remove(BREAK, PARTS); }
   container.classList.add(MEASURE);
   const names = labels.map(el => {
     const base = parseFloat(getComputedStyle(el).fontSize);
@@ -68,6 +70,7 @@ export function fitNames(container: HTMLElement, labels: readonly HTMLElement[],
     if (n.ratio >= 1) continue;
     const fits = Math.floor(n.size * n.ratio / STEP_PX) * STEP_PX;
     n.el.classList.toggle(BREAK, fits < n.min);
+    n.el.classList.toggle(PARTS, fits < n.min && !!n.el.textContent?.includes('\u00ad'));
     n.size = Math.max(n.min, fits);
     n.el.style.fontSize = `${n.size}px`;
   }

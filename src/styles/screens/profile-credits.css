@@ -371,6 +371,8 @@
   .inv-main .cosmetic-name b{hyphens:none;-webkit-hyphens:none;overflow-wrap:normal}
   .fit-words .inv-main .cosmetic-name b{width:min-content;max-width:none;flex:none}
   .inv-main .cosmetic-name b.fit-break{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+  /* `auto` also breaks between the soft hyphens of a name, at any syllable. */
+  .inv-main .cosmetic-name b.fit-parts{hyphens:manual;-webkit-hyphens:manual}
   /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556). */
   .inv-main .cosmetic-name{line-height:1.1;min-height:2.2em}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}

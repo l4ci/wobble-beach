@@ -31,6 +31,14 @@
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;height:var(--ctl-h);padding:0 10px;border-radius:var(--radius-pill);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:.2em;background:var(--surface-fill);color:var(--ink)}
   @media (min-width:640px){#m-online .olcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
+  /* The rules need more room than the code field (#2865): from 740px the longest word of a label, its "?" button and the control fit one
+     row, and the join button stays beside the field. Below that the two cards are phone-narrow, so a control stands under its label as on a phone. */
+  #rules-olcu- .rule-label .rl{flex:0 1 auto;overflow-wrap:break-word}
+  @media (min-width:740px){
+    #m-online .olcols{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+    #rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr) minmax(0,174px)}
+  }
+  @media (max-width:739px){#rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr)}}
   /* Online status (#1204 T10, #1623): a board card in #cardwrap; one centred column, the actions stand in the dashed foot. */
   #menu:has(#m-online-status:not([hidden])) .cardwrap{width:min(520px,100%)}
   #m-online-status:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}
