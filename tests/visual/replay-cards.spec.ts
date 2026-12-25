@@ -37,6 +37,12 @@ async function openReplays(page: Page, lang: string, replays = REPLAYS): Promise
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** The wobbles are drawn again for a new size, so a check waits two frames. */
+async function resize(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
 /** Every text that leaves its box or its card, and every label or score that touches a wobble. */
 const faults = (page: Page) => page.evaluate(() => {
   const out: string[] = [], host = document.querySelector<HTMLElement>('#m-replays')!;
@@ -70,8 +76,7 @@ for (const lang of LANGS) {
     await openReplays(page, lang);
     const check = async (state: string) => {
       for (const [width, height] of SIZES) {
-        await page.setViewportSize({ width, height });
-        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await resize(page, width, height);
         expect.soft(await faults(page), `${state} ${width}x${height}`).toEqual([]);
       }
     };
@@ -102,7 +107,7 @@ for (const lang of LANGS) {
     await openReplays(page, lang);
     await page.evaluate(() => { for (const id of ['replays-notice', 'replays-offline']) document.getElementById(id)!.hidden = false; });
     for (const [width, height] of SIZES) {
-      await page.setViewportSize({ width, height });
+      await resize(page, width, height);
       await expect(page.locator('#m-replays .rp-note:visible')).toHaveCount(2);
       expect.soft(await faults(page), `${width}x${height}`).toEqual([]);
     }
@@ -110,7 +115,7 @@ for (const lang of LANGS) {
   test(`the empty replay list keeps every text whole in all sizes (${lang}) @desktop`, async ({ page }) => {
     await openReplays(page, lang, {});
     for (const [width, height] of SIZES) {
-      await page.setViewportSize({ width, height });
+      await resize(page, width, height);
       await expect(page.locator('#replays-list .st-none')).toBeVisible();
       expect.soft(await faults(page), `${width}x${height}`).toEqual([]);
     }
