@@ -13,7 +13,7 @@ import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
 const DECLARED_1 = { ...DECLARED, loadout: { ...DECLARED.loadout, color: 'Blau' } };
 const RULES: RuleInputs = { mode: 'bot', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
-const ONLINE: TicketAsk = { mode: 'online', rules: { ...RULES, mode: 'online', setsMode: 1 }, declared: DECLARED };
+const ONLINE: TicketAsk = { mode: 'online', rules: { ...RULES, mode: 'online', setsMode: 1 }, profileId: 'p0', declared: DECLARED };
 const BOT: TicketAsk = { mode: 'bot', rules: RULES, level: 2, initialFrame: 77, declared: DECLARED, profiles: ['p0', null], declared1: null };
 
 const ticketOf = (ask: TicketAsk, over: Partial<MatchTicket> = {}): MatchTicket => ({
@@ -48,6 +48,50 @@ function rig(opts: { backsOff?: BackoffRule; reply?: () => Promise<Reply<MatchTi
 }
 const never = () => new Promise<Reply<MatchTicket>>(() => {});
 
+describe('#2886: an online request names the profile that plays', () => {
+  const online = ticketOf(ONLINE), expectJoin = { id: 't1', seed: 42, rules: ONLINE.rules };
+  const joinReq = { version: CANONICAL_VERSION, profileId: 'p1', declared: DECLARED };
+  /** A server that does not hold the profile: refuses every request that names one, answers the rest with `body`. */
+  function without<T>(body: T) {
+    const asked: (string | undefined | null)[] = [];
+    return { asked, reply: async (req: { profileId?: string | null }): Promise<Reply<T>> => {
+      asked.push(req.profileId);
+      return req.profileId ? { ok: false, status: 400, error: 'unknown-profile', reason: null, retryAfterMs: null } : { ok: true, status: 201, body };
+    } };
+  }
+
+  it('the ticket request carries it, and leaves the field out only for null', () => {
+    expect(ticketRequest(ONLINE)).toMatchObject({ mode: 'online', profileId: 'p0' });
+    expect(ticketRequest({ ...ONLINE, profileId: null } as TicketAsk)).not.toHaveProperty('profileId');
+  });
+
+  it('a profile the server does not hold yet: asked again without it, so the match keeps its ticket (AC-5)', async () => {
+    const r = rig({ backsOff: ONLINE_BACKOFF }), host = without(online), guest = without({ ...online, side: 1 as const }), pass = without({ pass: 'PASS1', expiresAt: 0 });
+    vi.mocked(r.client.issue).mockImplementation(req => host.reply(req));
+    vi.mocked(r.client.join).mockImplementation((_id, req) => guest.reply(req));
+    vi.mocked(r.client.rankedPass).mockImplementation(req => pass.reply(req));
+    expect(await r.issuer.issue(ONLINE)).toMatchObject({ kind: 'issued', ticket: { id: 't1' } });
+    expect(await r.issuer.join(joinReq, expectJoin)).toMatchObject({ kind: 'issued', ticket: { side: 1 } });
+    expect(await r.issuer.pass(joinReq)).toMatchObject({ ok: true, body: { pass: 'PASS1' } });
+    expect(host.asked).toEqual(['p0', undefined]);
+    expect(guest.asked).toEqual(['p1', null]);
+    expect(pass.asked).toEqual(['p1', null]);
+  });
+
+  it('any other refusal is not asked again, and both tries share one deadline', async () => {
+    const refused = rig({ reply: async () => failure(400, 'too-many') });
+    expect((await refused.issuer.join(joinReq, expectJoin)).kind).toBe('failed');
+    expect(refused.client.join).toHaveBeenCalledTimes(1);
+    const r = rig(), signals: (AbortSignal | undefined)[] = [];
+    vi.mocked(r.client.join).mockImplementation((_id, req, o) => { signals.push(o?.signal); return req.profileId ? Promise.resolve(failure(400, 'unknown-profile')) : never(); });
+    const joined = r.issuer.join(joinReq, expectJoin);
+    await vi.waitFor(() => { expect(signals).toHaveLength(2); });
+    r.clock.advance(1500);
+    expect(signals[1]).toBe(signals[0]);
+    expect(await joined).toMatchObject({ kind: 'failed', failure: { why: 'no answer in time' } });
+  });
+});
+
 describe('one deadline that aborts the request (AC-1)', () => {
   it('a ticket request past its deadline is aborted and counts as no answer, offline, in online and local mode', async () => {
     for (const ask of [ONLINE, BOT]) {
@@ -63,7 +107,7 @@ describe('one deadline that aborts the request (AC-1)', () => {
 
   it('the join and the bracket request are aborted the same way', async () => {
     const r = rig({ reply: never });
-    const joined = r.issuer.join({ version: CANONICAL_VERSION, declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
+    const joined = r.issuer.join({ version: CANONICAL_VERSION, profileId: 'p1', declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
     const bracket = r.issuer.bracket({ format: 'single', players: 4 });
     r.clock.advance(1500);
     expect(r.signals.map(s => s.aborted)).toEqual([true, true]);
@@ -200,7 +244,7 @@ describe('the backoff rule of each mode (AC-2)', () => {
     expect((await differs.issuer.issue(BOT)).kind).toBe('differs');
     expect(differs.issuer.wanted()).toBe(true);
     const join = rig({ reply: async () => failure(404, 'not-found') });
-    await join.issuer.join({ version: CANONICAL_VERSION, declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
+    await join.issuer.join({ version: CANONICAL_VERSION, profileId: 'p1', declared: DECLARED }, { id: 't1', seed: 42, rules: ONLINE.rules });
     expect(join.issuer.wanted()).toBe(true);
     await join.issuer.bracket({ format: 'single', players: 4 });
     expect(join.issuer.wanted()).toBe(false);
@@ -217,7 +261,7 @@ describe('the backoff rule of each mode (AC-2)', () => {
 
 describe('the request and its reply check', () => {
   it('builds the body of each mode: online without level and frame, a bot with its profile, 2p and tournament with both sides', () => {
-    expect(ticketRequest(ONLINE)).toEqual({ version: CANONICAL_VERSION, declared: DECLARED, mode: 'online', rules: { mode: 'online', turbo: false, setsMode: 1, custom: CUSTOM_DEFAULT } });
+    expect(ticketRequest(ONLINE)).toEqual({ version: CANONICAL_VERSION, profileId: 'p0', declared: DECLARED, mode: 'online', rules: { mode: 'online', turbo: false, setsMode: 1, custom: CUSTOM_DEFAULT } });
     const local = { version: CANONICAL_VERSION, declared: DECLARED, level: 2, initialFrame: 77 };
     expect(ticketRequest(BOT)).toEqual({ ...local, mode: 'bot', rules: { mode: 'bot', turbo: false, setsMode: 3, custom: CUSTOM_DEFAULT }, profileId: 'p0' });
     expect(ticketRequest({ ...BOT, profiles: [null, null] })).not.toHaveProperty('profileId');

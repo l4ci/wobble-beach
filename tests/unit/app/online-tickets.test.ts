@@ -163,6 +163,7 @@ describe('rematch', () => {
   it('a rematch is a new match on a new ticket', async () => {
     let n = 0;
     const tickets = fakeTickets({ issue: vi.fn(() => Promise.resolve(ok({ ...ticket(0, 700 + ++n, `T${n}`), weekendFactor: n === 1 ? 2 : 1 }, 201))) }), t = setup(tickets);
+    t.app.session.profile = { id: 'p1' } as never;
     const link = await hostLinked(t);
     const hello = helloOf(link)!;
     link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
@@ -176,7 +177,8 @@ describe('rematch', () => {
     const before = link.channel.sent.length;
     t.svc.rematch();
     await flush();
-    expect(tickets.issue).toHaveBeenCalledTimes(2);
+    // Both matches are booked for the profile that plays (#2886).
+    expect(vi.mocked(tickets.issue).mock.calls).toEqual([[expect.objectContaining({ profileId: 'p1' }), expect.anything()], [expect.objectContaining({ profileId: 'p1' }), expect.anything()]]);
     const rematchHello = link.channel.sent.slice(before).find(m => m.t === 'hello')!;
     expect(rematchHello).toMatchObject({ seed: 702, ticket: 'T2' });
     link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
@@ -236,8 +238,9 @@ describe('guest: joins before welcome', () => {
   it('joins the named ticket and only then sends welcome; its seat reads status while the link is down', async () => {
     let answer!: (r: Reply<MatchTicket>) => void;
     const tickets = fakeTickets({ join: vi.fn(() => new Promise<Reply<MatchTicket>>(resolve => { answer = resolve; })) }), t = setup(tickets);
+    t.app.session.profile = { id: 'p1' } as never;
     const link = await guestHello(t, { ticket: 'T1' });
-    expect(tickets.join).toHaveBeenCalledWith('T1', expect.objectContaining({ declared: expect.any(Object) }), { signal: expect.any(AbortSignal) });
+    expect(tickets.join).toHaveBeenCalledWith('T1', expect.objectContaining({ profileId: 'p1', declared: expect.any(Object) }), { signal: expect.any(AbortSignal) });
     expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(false);
     answer(ok(ticket(1)));
     await flush();
