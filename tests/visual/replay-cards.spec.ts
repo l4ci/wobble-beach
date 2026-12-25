@@ -27,11 +27,12 @@ function store(): Record<string, string> {
 }
 const REPLAYS = store();
 
-async function openReplays(page: Page, lang: string): Promise<void> {
-  await seedPage(page, { preset: { ...PRESETS.player, ...REPLAYS }, clear: true });
+async function openReplays(page: Page, lang: string, replays = REPLAYS): Promise<void> {
+  await seedPage(page, { preset: { ...PRESETS.player, ...replays }, clear: true });
   await page.goto(`/dist/${lang}/index.html#/replays`);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
-  await expect(page.locator('#replays-list article')).toHaveCount(5);
+  await expect(page.locator('#replays-list article')).toHaveCount(Object.keys(replays).length ? 5 : 0);
+  await expect(page.locator('#replays-list .beach').first()).toBeVisible();
   await expect(page.locator('#replays-list canvas:not([data-ready])')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -41,7 +42,7 @@ const faults = (page: Page) => page.evaluate(() => {
   const out: string[] = [], host = document.querySelector<HTMLElement>('#m-replays')!;
   const run = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
   const seen = (el: Element) => el.getClientRects().length > 0;
-  for (const el of [...host.querySelectorAll<HTMLElement>('.rp-title, .rp-sub, .rp-tag, .rp-score, .btn, .rp-note, .rp-keeps, .rp-share-side :is(h3, p, span)')].filter(seen)) {
+  for (const el of [...host.querySelectorAll<HTMLElement>('.rp-title, .rp-sub, .rp-tag, .rp-score, .btn, .rp-note, .rp-keeps, .st-none, .st-none-text, .rp-share-side :is(h3, p, span)')].filter(seen)) {
     const text = run(el), outer = (el.closest('.beach, .rp-card, .btn, .rp-share') ?? host).getBoundingClientRect(), name = `${el.className || el.id} "${el.textContent}"`;
     // The card body scrolls: only its sides cut a text.
     const tall = el.closest('.beach, .rp-card, .btn') ? outer : { top: -Infinity, bottom: Infinity };
@@ -52,6 +53,8 @@ const faults = (page: Page) => page.evaluate(() => {
     const buttons = [...card.querySelectorAll('button')].filter(seen).map(b => b.getBoundingClientRect()), box = card.getBoundingClientRect();
     if (buttons.some(b => b.left < box.left || b.right > box.right || b.bottom > box.bottom)) out.push(`a button leaves the card "${card.textContent}"`);
     if (buttons.some((a, i) => buttons.slice(i + 1).some(b => a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top))) out.push(`buttons overlap in "${card.textContent}"`);
+    const ask = [...card.querySelectorAll('.btn')].filter(seen).map(b => Math.round(b.getBoundingClientRect().top));
+    if (new Set(ask).size > 1) out.push(`the buttons need two rows in "${card.textContent}"`);   // the row would jump when the countdown leaves the label
     // The canvas is wider than the wobble: its middle 76% hold the body.
     for (const figure of card.querySelectorAll('.beach-figure')) {
       const f = figure.getBoundingClientRect(), score = run(card.querySelector('.rp-score')!);
@@ -77,6 +80,14 @@ for (const lang of LANGS) {
     await page.click('#rp-del-0'); await page.click('#rp-del-4'); await check('delete');
     await page.click('#rp-del-0-cancel'); await page.click('#rp-more-1'); await page.click('[data-replay-share="loss"]');
     await check('share question');
+  });
+  test(`the empty replay list keeps every text whole in all sizes (${lang}) @desktop`, async ({ page }) => {
+    await openReplays(page, lang, {});
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('#replays-list .st-none')).toBeVisible();
+      expect.soft(await faults(page), `${width}x${height}`).toEqual([]);
+    }
   });
 }
 
