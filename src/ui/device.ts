@@ -6,9 +6,17 @@ import type { TwoPlayerEnv } from './device-lock';
 export const menuEl = $('menu');
 export const menuBtn = $('menubtn');
 
+const queries = new Map<string, MediaQueryList>();
+/** One query object per page: the input code asks on every tick, and a new query each time costs script time and garbage (#2896). */
+function matches(query: string): boolean {
+  let list = queries.get(query);
+  if (!list) queries.set(query, list = matchMedia(query));
+  return list.matches;
+}
+
 /** Pointer, tilt and Gamepad probes are live reads: hardware can change while the page is open. */
-export const hasFine = (): boolean => matchMedia('(any-pointer:fine)').matches;
-export const hasCoarse = (): boolean => matchMedia('(any-pointer:coarse)').matches;
+export const hasFine = (): boolean => matches('(any-pointer:fine)');
+export const hasCoarse = (): boolean => matches('(any-pointer:coarse)');
 /** Touch device with an orientation sensor API: "tilt" is selectable as a device (#132). */
 export const hasTilt = (): boolean => hasCoarse() && typeof DeviceOrientationEvent !== 'undefined';
 /** The browser exposes the Gamepad API; says nothing about connected pads. */
@@ -21,7 +29,7 @@ export function localInputCapabilities(): InputCapabilities {
 
 /** Collects the browser queries for `twoPlayerLock` (only here, never in the pure function). */
 export function deviceEnv(): TwoPlayerEnv {
-  const fine = hasFine() || matchMedia('(any-hover:hover)').matches;
+  const fine = hasFine() || matches('(any-hover:hover)');
   const pads = navigator.getGamepads?.() ?? [];
   return {
     coarseOnly: hasCoarse() && !fine,
