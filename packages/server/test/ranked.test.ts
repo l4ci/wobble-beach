@@ -245,6 +245,16 @@ describe('ranked queue: a failed pairing leaves no ticket', () => {
     await expectError(guest, 'ranked-failed');
   };
 
+  it('the ticket holds the profile each pass named, so both seats are booked (#2886)', async () => {
+    const r = await setup();
+    const [a, b] = [await r.account('named-a'), await r.account('named-b')];
+    await setProfile(r, a, 'p-a', true); await setProfile(r, b, 'p-b', true);
+    const seat = async (who: Account, profileId: string) => { const s = await r.connect(); s.send({ t: 'ranked', build: BUILD, pass: await r.pass(who, { profileId }) }); return s; };
+    const host = await seat(a, 'p-a'); await seat(b, 'p-b');
+    await host.next(); await host.next();   // room, peer-joined
+    expect(await r.stored(a, ticketOf(await host.next()).id)).toMatchObject({ profileId: 'p-a', opponentProfileId: 'p-b' });
+  });
+
   it('refuses a pass for a profile id the account does not hold', async () => {
     const r = await setup({ limits: { issueJoinPerMinute: 1000 } });
     const a = await r.account('pass-profile');

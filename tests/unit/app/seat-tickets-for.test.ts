@@ -17,9 +17,9 @@ const issued = (t: MatchTicket): Promise<IssueOutcome> => Promise.resolve({ kind
 
 function setup() {
   vi.useFakeTimers();
-  const issuer = { wanted: vi.fn(() => true), retryInMs: () => 0, issue: vi.fn(() => issued(ticket(0))), join: vi.fn(() => issued(ticket(1))), bracket: vi.fn(), failed: vi.fn() } satisfies TicketIssuer;
+  const issuer = { wanted: vi.fn(() => true), retryInMs: () => 0, issue: vi.fn(() => issued(ticket(0))), join: vi.fn(() => issued(ticket(1))), pass: vi.fn(() => Promise.resolve({ ok: true as const, body: { pass: 'PASS1', expiresAt: 0 } })), bracket: vi.fn(), failed: vi.fn() } satisfies TicketIssuer;
   const log = { info: vi.fn(), warn: vi.fn() };
-  const tickets = createSeatTickets({ issuer, usable: () => true, declared: () => DECLARED, log });
+  const tickets = createSeatTickets({ issuer, usable: () => true, profile: () => 'p1', declared: () => DECLARED, log });
   return { tickets, issuer, attempt: { ranked: tickets.rankedWait() } };
 }
 

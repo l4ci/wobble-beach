@@ -74,7 +74,7 @@ describe('match ticket client against the real match routes', () => {
     expect(issued.ok).toBe(true);
     const t0 = (issued as { body: MatchTicket }).body;
     expect(t0).toMatchObject({ side: 0, seed: r.fx.seed, mode: 'online' });
-    const joined = await guest.client.join(t0.id, { version: CANONICAL_VERSION, declared: DECLARED });
+    const joined = await guest.client.join(t0.id, { version: CANONICAL_VERSION, profileId: null, declared: DECLARED });
     expect(joined).toMatchObject({ ok: true, body: { id: t0.id, side: 1, seed: r.fx.seed } });
     const t1 = (joined as { body: MatchTicket }).body;
 
@@ -115,7 +115,7 @@ describe('match ticket client against the real match routes', () => {
     const [host, guest] = [await r.seat('host'), await r.seat('guest')];
     const rules = { ...request(r.fx).rules, mode: 'online' as const };
     const t0 = ((await host.client.issue({ version: CANONICAL_VERSION, declared: DECLARED, mode: 'online', rules })) as { body: MatchTicket }).body;
-    const t1 = ((await guest.client.join(t0.id, { version: CANONICAL_VERSION, declared: DECLARED })) as { body: MatchTicket }).body;
+    const t1 = ((await guest.client.join(t0.id, { version: CANONICAL_VERSION, profileId: null, declared: DECLARED })) as { body: MatchTicket }).body;
     const logs: string[] = [];
     const log = { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) };
     const timers = manualTimers();

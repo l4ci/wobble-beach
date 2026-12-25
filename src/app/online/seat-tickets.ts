@@ -11,10 +11,12 @@ export interface SeatTicketDeps {
   issuer: TicketIssuer | null;
   /** The ticket routes can be called now (signed in). */
   usable(): boolean;
+  /** The profile that plays on this seat now; null without one. The server books the match for the one a request names. */
+  profile(): string | null;
   /** What this seat claims at match start. */
   declared(): MatchDeclared;
   log: SeatLog;
-  /** Clock of the bounded waits (the ranked ticket, the ranked pass). Default: `setTimeout`. */
+  /** Clock of the bounded waits (the ranked ticket). Default: `setTimeout`. */
   timers?: SeatTimers;
 }
 
@@ -26,6 +28,8 @@ export type HostTicket = MatchTicket | null | 'refused';
 
 /** The ranked ticket of one attempt: the server sends it on the socket, the seat waits for it (#1330). Lives and dies with its attempt. */
 export interface RankedWait {
+  /** The profile the search's pass named (`pass` sets it): the server's ticket is that profile's. */
+  profileId: string | null;
   /** The server's ticket for this pairing came in; hands it to a waiter, or keeps it for the next `next`. */
   deliver(t: MatchTicket): void;
   /** The ticket held, or the next one within the deadline; null when none came in time. */
@@ -54,10 +58,10 @@ export interface SeatTickets {
   forGuest(preview: HandshakePreview): Promise<MatchTicket | null>;
   /** Ranked guest: the server's ticket when hello names exactly it; null drops the pairing. */
   forRankedGuest(ticket: MatchTicket | null, preview: HandshakePreview): MatchTicket | null;
+  /** The pass a ranked search of this attempt connects with; null when the server gave none in time. */
+  pass(wait: RankedWait): Promise<string | null>;
   /** A fresh ranked wait for one attempt. */
   rankedWait(): RankedWait;
-  /** Settles within the deadline: the value, or null when `p` did not answer in time or failed. */
-  bounded<T>(p: Promise<T>): Promise<T | null>;
   /**
    * The one call for the ticket of an attempt, ranked or not. Host: a ticket, null (unverified) or `refused` (a ranked room that never runs).
    * Guest: the ticket its handshake joins, null (unverified, casual), or `refused` (a ranked pairing the hello does not fit: dropped).
@@ -70,11 +74,15 @@ export interface SeatTickets {
 export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
   const { issuer, log } = deps;
   const wanted = (): boolean => !!issuer?.wanted();
+  /** The profile each ticket was asked for, which `seat` compares with the one that plays. */
+  const askedFor = new WeakMap<MatchTicket, string | null>();
+  const askedBy = (t: MatchTicket, profileId: string | null): MatchTicket => { askedFor.set(t, profileId); return t; };
   async function issue(rules: RuleInputs, event?: WeeklyEventDescriptor | null): Promise<MatchTicket | null> {
     if (!issuer?.wanted()) return null;
-    const got = await issuer.issue({ mode: 'online', rules, declared: deps.declared(),
+    const profileId = deps.profile();
+    const got = await issuer.issue({ mode: 'online', rules, profileId, declared: deps.declared(),
       ...(event ? { event: { kind: event.kind, catalogVersion: event.catalogVersion, weekId: event.weekId, eventId: event.eventId } } : {}) });
-    if (got.kind === 'issued') return got.ticket;
+    if (got.kind === 'issued') return askedBy(got.ticket, profileId);
     if (got.kind === 'differs') { log.warn(`match ticket ${got.ticket.id}: differs from the match, not verified`); return null; }
     if (got.failure.status !== 404) log.warn(`match ticket: not issued (${got.failure.why}), the match is not verified`);
     return null;
@@ -83,6 +91,7 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
   const rankedFits = (t: MatchTicket, side: 0 | 1, rules: RuleInputs): boolean =>
     t.side === side && t.mode === 'online' && t.initialFrame === 0 && ticketRulesAre(t.rules, 'online', rules);
   const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
+  /** Settles within the deadline: the value, or null when `p` did not answer in time or failed. */
   const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
     const timer = timers.set(() => resolve(null), TICKET_DEADLINE_MS);
     void p.then(v => { timers.clear(timer); resolve(v); }, () => { timers.clear(timer); resolve(null); });
@@ -90,13 +99,20 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
   const seats: SeatTickets = {
     wanted,
     issue,
-    bounded,
     rankedWait() {
       let held: MatchTicket | null = null, waiter: ((t: MatchTicket) => void) | null = null;
-      return {
-        deliver(t) { held = t; waiter?.(t); waiter = null; },
+      const wait: RankedWait = {
+        profileId: null,
+        deliver(t) { held = askedBy(t, wait.profileId); waiter?.(t); waiter = null; },
         next: () => held ? Promise.resolve(held) : bounded(new Promise<MatchTicket>(resolve => { waiter = resolve; })),
       };
+      return wait;
+    },
+    async pass(wait) {
+      if (!issuer) return null;
+      wait.profileId = deps.profile();
+      const got = await issuer.pass({ version: CANONICAL_VERSION, profileId: wait.profileId, declared: deps.declared() });
+      return got.ok ? got.body.pass : null;
     },
     ticketFor(attempt, intent) {
       if (intent.kind === 'host') return seats.forHost(intent.policy, intent.rules, intent.event, () => attempt.ranked.next());
@@ -114,10 +130,11 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
     async forGuest(preview) {
       const id = preview.ticket;
       if (id === undefined || !issuer || !deps.usable()) return null;
-      const got = await issuer.join({ version: CANONICAL_VERSION, declared: deps.declared() }, { id, seed: preview.seed, rules: preview.rules });
+      const profileId = deps.profile();
+      const got = await issuer.join({ version: CANONICAL_VERSION, profileId, declared: deps.declared() }, { id, seed: preview.seed, rules: preview.rules });
       if (got.kind === 'failed') { log.warn(`match ticket ${id}: not joined (${got.failure.why}), the match is not verified`); return null; }
       if (got.kind === 'differs') { log.warn(`match ticket ${id}: differs from the host's hello, the match is not verified`); return null; }
-      return got.ticket;
+      return askedBy(got.ticket, profileId);
     },
     forRankedGuest(t, preview) {
       if (t && rankedFits(t, 1, preview.rules) && t.id === preview.ticket && t.seed === preview.seed && ticketRulesAre(t.rules, 'online', QUICK_RULES)) return t;
@@ -127,6 +144,10 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
     seat(t, result, side) {
       if (!t) return null;
       if (t.side !== side || t.seed !== result.seed) { log.warn(`match ticket ${t.id}: not this match, not verified`); return null; }
+      // The profile changed after the ask (a sync from another device): the server would book the one that does not play.
+      // Without this seat's checkpoints it books nobody.
+      const asked = askedFor.get(t);
+      if (asked !== undefined && asked !== deps.profile()) { log.warn(`match ticket ${t.id}: asked for another profile, not verified`); return null; }
       return t;
     },
   };

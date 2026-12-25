@@ -1,25 +1,26 @@
-import type { EventPlaylist, MatchDeclared, MatchJoinRequest, MatchStoredRules, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest } from '@wobble/shared/protocol';
+import { MATCH_ERROR_CODES, type EventPlaylist, type MatchDeclared, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type TournamentBracket, type TournamentBracketRequest } from '@wobble/shared/protocol';
 import { samePlayRules, type RuleInputs } from '../config/rules';
 import { CLASSIC_PAIR } from '../config/bot-personality';
 import { personalityField, samePersonality, type PersonalityPair } from '../game/match-rules';
 import type { TicketMode } from '../game/session';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
-import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from './online/match-ticket';
+import { TICKETS_OFF_MS, type ForProfile, type Reply, type SeatTimers, type TicketClient } from './online/match-ticket';
 
 /**
  * The one issuer of server match tickets for online and local starts (#1599). It builds the request from the start, bounds it
  * with one deadline that aborts the fetch, applies the mode's backoff rule and checks a reply against its request. Each start
  * path keeps only its own checks (the online guest's hello, the local spare and its claim). The ranked ticket is not asked
- * for here: the server issues it on pairing.
+ * for here: the server issues it on pairing; its pass is.
  */
 
 /**
- * What a start asks a ticket for. Online names no level and no frame: the server stores the online level and frame 0. Local
+ * What a start asks a ticket for. Online names no level and no frame: the server stores the online level and frame 0; it
+ * names the profile that plays, null only without one: the server books nothing for a seat without a profile (#2886). Local
  * names both, the profile on each side (null: a guest or a bot), the side-1 claim when side 1 holds a profile, and a
  * tournament's server bracket.
  */
 export type TicketAsk =
-  | { mode: 'online'; rules: RuleInputs; declared: MatchDeclared; event?: EventPlaylist }
+  | { mode: 'online'; rules: RuleInputs; profileId: string | null; declared: MatchDeclared; event?: EventPlaylist }
   | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist;
     /** Bot only (#1725): the career opponent; the server checks its record and the profile's step. */ career?: string };
 
@@ -52,7 +53,7 @@ export const LOCAL_BACKOFF: BackoffRule = f => ticketFailureKind(f) === 'transie
 export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   const rules = { mode: ask.mode, custom: { ...ask.rules.custom }, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode };
   const event = ask.event ? { event: { kind: ask.event.kind, catalogVersion: ask.event.catalogVersion, weekId: ask.event.weekId, eventId: ask.event.eventId } } : {};
-  if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...event };
+  if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...(ask.profileId === null ? {} : { profileId: ask.profileId }), ...event };
   // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).
   const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? CLASSIC_PAIR), ...event };
   if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0], ...(ask.career ? { career: ask.career } : {}) }) };
@@ -88,7 +89,9 @@ export interface TicketIssuer {
   /** Issues a ticket for `ask`. A failure backs off by the mode's rule. Never rejects. */
   issue(ask: TicketAsk): Promise<IssueOutcome>;
   /** Joins the host's ticket (online guest). Never backs off. Never rejects. */
-  join(req: MatchJoinRequest, expect: JoinExpect): Promise<IssueOutcome>;
+  join(req: ForProfile<MatchJoinRequest>, expect: JoinExpect): Promise<IssueOutcome>;
+  /** The pass of a ranked search (#1330). Never backs off. Never rejects. */
+  pass(req: ForProfile<MatchRankedPassRequest>): Promise<TicketOutcome<MatchRankedPass>>;
   /** The server bracket of a tournament run (#1497). A failure backs off like a failed ticket. Never rejects. */
   bracket(req: TournamentBracketRequest): Promise<TicketOutcome<TournamentBracket>>;
   /** A failure on the way to a request (the start's claim could not be read) counts like a failed request. */
@@ -131,19 +134,31 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
     if (!reply.ok) return { ok: false, failure: { why: String(reply.error ?? reply.status), status: reply.status, offline: reply.status === 0 && reply.error !== 'signed-out', ...(reply.retryAfterMs !== null ? { retryAfterMs: reply.retryAfterMs } : {}) } };
     return { ok: true, body: reply.body };
   }
+  /**
+   * An online request of a profile the server does not hold yet (a new one whose first sync is not through) is asked again
+   * without it, under the same deadline: this seat is not booked, but the match stays verified, so the other seat is (#2886).
+   */
+  const sendFor = <T>(profileId: string | null, run: (profileId: string | null, signal: AbortSignal) => Promise<Reply<T>>): Promise<TicketOutcome<T>> =>
+    send(async signal => {
+      const reply = await run(profileId, signal);
+      return !reply.ok && profileId !== null && reply.error === MATCH_ERROR_CODES.unknownProfile.error ? run(null, signal) : reply;
+    });
   const outcome = (r: TicketOutcome<MatchTicket>, fits: (t: MatchTicket) => boolean): IssueOutcome =>
     !r.ok ? { kind: 'failed', failure: r.failure } : fits(r.body) ? { kind: 'issued', ticket: r.body } : { kind: 'differs', ticket: r.body };
   return {
     wanted: () => client.usable() && deps.now() >= offUntil,
     retryInMs: () => Math.max(0, offUntil - deps.now()),
     async issue(ask) {
-      const r = await send(signal => client.issue(ticketRequest(ask), { signal }));
+      const r = ask.mode === 'online'
+        ? await sendFor(ask.profileId, (profileId, signal) => client.issue(ticketRequest({ ...ask, profileId }), { signal }))
+        : await send(signal => client.issue(ticketRequest(ask), { signal }));
       if (!r.ok) failed(r.failure);
       return outcome(r, t => ticketFits(t, ask));
     },
     async join(req, expect) {
-      return outcome(await send(signal => client.join(expect.id, req, { signal })), t => joinFits(t, expect));
+      return outcome(await sendFor(req.profileId, (profileId, signal) => client.join(expect.id, { ...req, profileId }, { signal })), t => joinFits(t, expect));
     },
+    pass: req => sendFor(req.profileId, (profileId, signal) => client.rankedPass({ ...req, profileId }, { signal })),
     async bracket(req) {
       const r = await send(signal => client.bracket(req, { signal }));
       if (!r.ok) failed(r.failure);
