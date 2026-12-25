@@ -342,7 +342,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {
     const held = g.run(r => {
+      const replaced = r.link;
       r.link = l; watch(g, l);
+      if (replaced && replaced !== l) replaced.close();   // after a reconnect; its close is no news: `r.link` is the new one
       if (c.role === 'guest') { r.inbox?.dispose(); r.inbox = bufferHello(l.channel); }
       return true;
     });

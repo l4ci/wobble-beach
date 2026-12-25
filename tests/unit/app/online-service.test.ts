@@ -646,6 +646,8 @@ describe('quick match', () => {
     const adopted = fakeLink();
     attempts[1]!.resolve(adopted);
     await flush();
+    expect(link.close).toHaveBeenCalledOnce();   // the replaced connection does not stay open beside the new one (#2896)
+    expect(adopted.close).not.toHaveBeenCalled();
     expect(app.session.online.phase).toBe('reconnecting');
     adopted.channel.deliver({ t: 'pause-sync', match: app.session.online.seed, seq: 0, reason: null, point: false, serial: 0 });
     expect(app.session.online.phase).toBe('playing');
