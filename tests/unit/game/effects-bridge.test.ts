@@ -15,7 +15,7 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
   const sinks: EffectSinks = {
     hud, faces, mode: () => mode, rand,
     hitSound: rec('hitSound'), wallSound: rec('wallSound'), netSound: rec('netSound'), pointSound: rec('pointSound'), matchEndSound: rec('matchEndSound'),
-    countdownSound: rec('countdownSound'), serveSound: rec('serveSound'), buzz: rec('buzz'),
+    countdownSound: rec('countdownSound'), serveSound: rec('serveSound'), jumpSound: rec('jumpSound'), landSound: rec('landSound'), sandSound: rec('sandSound'), buzz: rec('buzz'),
     spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'), landNear: rec('landNear'),
     blobColor: i => (i === 0 ? '#aaa' : '#bbb'), nameOf: i => (i === 0 ? 'Eins' : 'Zwei'),
     onGameOver: rec('onGameOver'), onNextSet: rec('onNextSet'),
@@ -47,9 +47,9 @@ describe('handleSimEvents', () => {
   it('point: pointSound, buzz, particles, scoreFx, quip from the bot list, reason', () => {
     const { calls, hud, sinks } = setup('bot', () => 0.99);
     handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: true, x: 3, y: 4 }], sinks);
-    expect(names(calls)).toEqual(['pointSound', 'buzz', 'spawnParticles']);
-    expect(calls[1]).toEqual(['buzz', 40]);
-    expect(calls[2]).toEqual(['spawnParticles', 3, 4, '#fff', 14]);
+    expect(names(calls)).toEqual(['sandSound', 'pointSound', 'buzz', 'spawnParticles']);
+    expect(calls[2]).toEqual(['buzz', 40]);
+    expect(calls[3]).toEqual(['spawnParticles', 3, 4, '#fff', 14]);
     expect(hud.scoreFx).toEqual({ idx: 1, t: 22 });
     expect(hud.zoomFx).toEqual({ text: QUIPS.botGreedy[Math.floor(0.99 * QUIPS.botGreedy.length)], color: '#bbb', t: 0 });
     expect(hud.reason).toBe('Ball auf deiner Seite');
@@ -64,6 +64,18 @@ describe('handleSimEvents', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
     expect(names(calls).filter(n => n === 'pointSound' || n === 'matchEndSound')).toEqual(['pointSound']);
+  });
+  it('jump and landing name the side, once per event (#2877)', () => {
+    const { calls, sinks } = setup();
+    handleSimEvents([{ kind: 'jump', idx: 1, x: 3 }, { kind: 'land', idx: 0, x: 4 }], sinks);
+    expect(calls.filter(c => /Sound$/.test(c[0] as string))).toEqual([['jumpSound', 1], ['landSound', 0]]);
+  });
+  it('the ball lands in the sand only on a ground point, not after too many touches (#2877)', () => {
+    const { calls, sinks } = setup();
+    handleSimEvents([{ kind: 'point', winner: 0, reason: 'touches', greedy: false, x: 0, y: 0 }], sinks);
+    expect(names(calls)).not.toContain('sandSound');
+    handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, ends: 'game', x: 0, y: 0 }], sinks);
+    expect(names(calls).filter(n => n === 'sandSound')).toHaveLength(1);
   });
   it('point list depends on mode and greedy', () => {
     const pick = (mode: GameMode, winner: 0 | 1, greedy: boolean) => {
@@ -184,7 +196,7 @@ describe('handleSimEvents', () => {
   it('jump/land/wall/net', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'jump', idx: 0, x: 7 }, { kind: 'land', idx: 1, x: 8 }, { kind: 'wall' }, { kind: 'net' }], sinks);
-    expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['landNear', 8], ['wallSound'], ['netSound']]);
+    expect(calls).toEqual([['jumpSound', 0], ['sandSpray', 7, 8, false], ['landSound', 1], ['sandSpray', 8, 16, true], ['landNear', 8], ['wallSound'], ['netSound']]);
   });
 
   describe('faces', () => {

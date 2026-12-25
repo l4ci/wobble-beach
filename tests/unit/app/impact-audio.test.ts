@@ -68,3 +68,25 @@ it('uses replay contact velocity without reading the live match or entering prog
   expect(hitSound).toHaveBeenCalledExactlyOnceWith(1, false, 13);
   expect(forbidden).not.toHaveBeenCalled();
 });
+
+it('a replay plays each jump, landing and ground point once, from its own events (#2877)', async () => {
+  const { ReplayPlayer } = await import('../../../src/game/replay-player');
+  const { replayFixture } = await import('../../support/replay-fixture');
+  const player = new ReplayPlayer(); await player.load(replayFixture().doc);
+  vi.spyOn(player, 'advance').mockImplementation(events => {
+    player.match.frame++;
+    events?.([{ kind: 'jump', idx: 1, x: 10 }, { kind: 'land', idx: 0, x: 20 }, { kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }]);
+  });
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.replayPlayer = player;
+  const jumpSound = vi.fn(), landSound = vi.fn(), sandSound = vi.fn();
+  const frame = createFrame({ app, scenery: { clouds: [], glitter: [], sandTex: {} as HTMLCanvasElement },
+    ctx: {} as CanvasRenderingContext2D, sinks: { jumpSound, landSound, sandSound, sandSpray() {}, pointSound() {} } as unknown as EffectSinks,
+    visibleScreen: () => 'm-replay-viewer', input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  frame.step();
+  expect(jumpSound).toHaveBeenCalledExactlyOnceWith(1);
+  expect(landSound).toHaveBeenCalledExactlyOnceWith(0);
+  expect(sandSound).toHaveBeenCalledOnce();
+});

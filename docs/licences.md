@@ -2,7 +2,7 @@
 
 ## Original code and assets
 
-Original code/assets use MIT (`LICENSE`). Sound effects are synthesized at runtime (`src/audio/`); the one bundled audio file is the menu music below.
+Original code/assets use MIT (`LICENSE`). Most sound effects are synthesized at runtime (`src/audio/`). The bundled audio files are the ball and player recordings and the menu music below.
 
 ## Country flags
 
@@ -13,6 +13,10 @@ MIT, Copyright (c) 2013 Panayiotis Lipiridis; full notice: `src/ui/components/FL
 ## Third-party material (non-MIT)
 
 Luckiest Guy uses Apache License 2.0; Fredoka uses SIL Open Font License 1.1. Both are self-hosted with licence texts since PR #907 (`index.html` preloads); see [font files and provenance](../src/styles/fonts/README.md). Copies in `tests/visual/fonts/` use the same licences.
+
+## Ball and player recordings
+
+`src/audio/sounds/*.mp3` are mixes of recordings by Versilian Studios LLC (Versilian Community Sample Library) and Kenney (Impact Sounds, RPG Audio), all CC0 1.0, so no credit is required (#2877). Source, commit and licence of each pack: [`src/audio/sounds/README.md`](../src/audio/sounds/README.md), `credits.json` and `layers.json` beside it.
 
 ## Menu music
 

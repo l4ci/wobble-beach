@@ -65,7 +65,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
   const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
-    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+    hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop, onGameOver: w => G.gameOver(app, w, s.match.stats, deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
   const controls = () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y > 300 }, idle] as const;
   const tick = (n = 1) => { for (let i = 0; i < n && s.match.phase !== 'over'; i++) G.tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks, openMatch: deps.openMatch }); };

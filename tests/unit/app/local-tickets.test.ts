@@ -83,7 +83,7 @@ const tick = () => new Promise<void>(r => setTimeout(r, 0));
 const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 function sinksOf(r: ReturnType<typeof rig>): G.TickDeps['sinks'] {
   return { hud: r.s.hud, faces: r.s.faces, mode: () => r.s.mode, rand: () => 0, blobColor: (i: 0 | 1) => r.s.match.blobs[i].color, nameOf: (i: 0 | 1) => r.s.playerNames[i],
-    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop, buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
+    hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop, buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
     onGameOver: (w: 0 | 1) => G.gameOver(r.app, w, r.s.match.stats, r.deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop } as unknown as G.TickDeps['sinks'];
 }
 /** Ends the running match and asks for the rematch, as the game-over screen does. */

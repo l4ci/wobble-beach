@@ -1,0 +1,121 @@
+{
+ "hit-1": [
+  "kimpact/footstep_concrete_001.ogg",
+  "kimpact/impact_soft_medium_000.ogg",
+  "vcsl/BongoL_HitMuted2_v3_rr1_Mid.wav",
+  "vcsl/SoloClap_vl2.wav"
+ ],
+ "hit-2": [
+  "kimpact/impact_generic_light_002.ogg",
+  "kimpact/impact_soft_medium_002.ogg",
+  "vcsl/BongoL_HitMuted2_v2_rr2_Mid.wav",
+  "vcsl/SoloClap_vl4.wav"
+ ],
+ "hit-3": [
+  "kimpact/footstep_concrete_002.ogg",
+  "kimpact/impact_soft_medium_003.ogg",
+  "vcsl/BongoL_HitMuted2_v3_rr2_Mid.wav",
+  "vcsl/SoloClap_vl1.wav"
+ ],
+ "hit-4": [
+  "kimpact/impact_generic_light_004.ogg",
+  "kimpact/impact_soft_medium_004.ogg",
+  "vcsl/BongoL_HitMuted2_v2_rr1_Mid.wav",
+  "vcsl/SoloClap_vl4.wav"
+ ],
+ "smash-1": [
+  "kimpact/footstep_concrete_000.ogg",
+  "kimpact/impact_punch_heavy_001.ogg",
+  "vcsl/SoloClap_vl4.wav",
+  "vcsl/TomL_HitM_v4_rr1_Mid.wav"
+ ],
+ "smash-2": [
+  "kimpact/footstep_concrete_000.ogg",
+  "kimpact/impact_punch_heavy_003.ogg",
+  "vcsl/SoloClap_vl3.wav",
+  "vcsl/TomL_HitM_v4_rr2_Mid.wav"
+ ],
+ "smash-3": [
+  "kimpact/footstep_concrete_000.ogg",
+  "kimpact/impact_punch_heavy_004.ogg",
+  "vcsl/SoloClap_vl2.wav",
+  "vcsl/TomH_HitM_v4_rr2_Mid.wav"
+ ],
+ "net-1": [
+  "kimpact/impact_soft_medium_000.ogg",
+  "krpg/cloth_4.ogg",
+  "vcsl/LShaker_Hit_rr1_Mid.wav"
+ ],
+ "net-2": [
+  "kimpact/impact_soft_medium_001.ogg",
+  "krpg/cloth_belt_2.ogg",
+  "vcsl/LShaker_Hit_rr1_Mid.wav"
+ ],
+ "net-3": [
+  "kimpact/impact_soft_medium_002.ogg",
+  "krpg/cloth_2.ogg",
+  "vcsl/LShaker_Hit_rr1_Mid.wav"
+ ],
+ "wall-1": [
+  "kimpact/impact_generic_light_000.ogg",
+  "kimpact/impact_plank_medium_004.ogg",
+  "vcsl/Quinto_HitN_v3_rr1_Sum.wav"
+ ],
+ "wall-2": [
+  "kimpact/impact_generic_light_001.ogg",
+  "kimpact/impact_plank_medium_000.ogg",
+  "vcsl/Quinto_HitN_v3_rr2_Sum.wav"
+ ],
+ "wall-3": [
+  "kimpact/impact_generic_light_002.ogg",
+  "kimpact/impact_plank_medium_003.ogg",
+  "vcsl/Quinto_HitN_v3_rr1_Sum.wav"
+ ],
+ "sand-1": [
+  "kimpact/footstep_snow_000.ogg",
+  "kimpact/impact_soft_heavy_000.ogg",
+  "vcsl/LShaker_Shake1D_rr2_Mid.wav"
+ ],
+ "sand-2": [
+  "kimpact/footstep_snow_001.ogg",
+  "kimpact/impact_soft_heavy_001.ogg",
+  "vcsl/LShaker_Shake1D_rr3_Mid.wav"
+ ],
+ "sand-3": [
+  "kimpact/footstep_snow_003.ogg",
+  "kimpact/impact_soft_heavy_002.ogg",
+  "vcsl/LShaker_Shake1D_rr2_Mid.wav"
+ ],
+ "land-1": [
+  "kimpact/footstep_snow_002.ogg",
+  "kimpact/impact_soft_medium_000.ogg"
+ ],
+ "land-2": [
+  "kimpact/footstep_snow_004.ogg",
+  "kimpact/impact_soft_medium_001.ogg"
+ ],
+ "land-3": [
+  "kimpact/footstep_snow_000.ogg",
+  "kimpact/impact_soft_medium_002.ogg"
+ ],
+ "land-4": [
+  "kimpact/footstep_snow_003.ogg",
+  "kimpact/impact_soft_medium_003.ogg"
+ ],
+ "jump-1": [
+  "kimpact/footstep_grass_000.ogg",
+  "krpg/cloth_4.ogg"
+ ],
+ "jump-2": [
+  "kimpact/footstep_grass_001.ogg",
+  "krpg/cloth_2.ogg"
+ ],
+ "jump-3": [
+  "kimpact/footstep_grass_002.ogg",
+  "krpg/cloth_4.ogg"
+ ],
+ "jump-4": [
+  "kimpact/footstep_grass_004.ogg",
+  "krpg/cloth_2.ogg"
+ ]
+}

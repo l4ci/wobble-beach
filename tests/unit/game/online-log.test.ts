@@ -51,7 +51,7 @@ function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Pe
     onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
       burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recordReplay(); recorded.push(w2); },
     }),
-    hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+    hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(tick++), IDLE], updateDecor() {}, sinks };

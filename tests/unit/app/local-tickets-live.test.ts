@@ -63,7 +63,7 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
   };
   const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
     blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
-    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+    hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
     onGameOver: winner => { over++; gameOver(state, winner, s.match.stats, deps); }, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
   const offline: number[] = [];

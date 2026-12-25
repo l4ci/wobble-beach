@@ -15,7 +15,7 @@ const noop = () => {};
 const sinksFor = (hud: HudState, m: MatchState, cfg: MatchConfig): EffectSinks => ({
   hud, faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], mode: () => '2p', rand: () => 0,
   nameOf: i => ['A', 'B'][i]!, blobColor: () => '#fff', matchPoint: () => matchPointSides(m, cfg).length > 0,
-  hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+  hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
   buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop, onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop,
 });
 interface Seen { phase: string; matchPoint: boolean; reason: boolean; zoom: boolean }

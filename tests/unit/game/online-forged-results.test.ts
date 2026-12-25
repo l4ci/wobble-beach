@@ -132,7 +132,7 @@ function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
       onGameOver() {}, onMatchEnd() {},
-      hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+      hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     let n = 0;

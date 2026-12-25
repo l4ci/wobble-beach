@@ -18,12 +18,30 @@ export const volumeGain = (v: number): number => (v / MAX_VOLUME) ** 2;
 export type Bus = 'fx' | 'ui' | 'music';
 /** Music sits below the effects at equal slider positions: the track is mastered loud, the effects are short peaks. */
 const MUSIC_LEVEL = 0.35;
-const busVolume = (bus: Bus): number => bus === 'fx' ? volumeGain(audio.volume) : bus === 'ui' ? volumeGain(audio.uiVolume) : volumeGain(audio.musicVolume) * MUSIC_LEVEL;
+/** Mute closes the effects at once, tails included (#2877); the music fades out by itself. */
+const busVolume = (bus: Bus): number => bus === 'fx' ? (audio.muted ? 0 : volumeGain(audio.volume)) : bus === 'ui' ? volumeGain(audio.uiVolume) : volumeGain(audio.musicVolume) * MUSIC_LEVEL;
 const buses = new Map<Bus, GainNode>();
+/** Below this level (1 is full scale) the effects pass unchanged; the loudest single sound stays under it. */
+const LIMIT_FROM = 0.9;
+/**
+ * Input of a safety limit in front of `out` (#2877): sounds that fall together and pass 0.9 are rounded off below full scale
+ * instead of clipping. A fixed curve, so it adds no delay and leaves everything below 0.9 as it is. The curve covers twice
+ * full scale, hence the halved input.
+ */
+export function limited(ac: BaseAudioContext, out: AudioNode): AudioNode {
+  const half = ac.createGain(), shaper = ac.createWaveShaper(), steps = 2000, room = 1 - LIMIT_FROM;
+  half.gain.value = 0.5;
+  shaper.curve = Float32Array.from({ length: 2 * steps + 1 }, (_, i) => {
+    const x = (i - steps) / steps * 2, over = Math.abs(x) - LIMIT_FROM;
+    return over <= 0 ? x : Math.sign(x) * (LIMIT_FROM + room * Math.tanh(over / room));
+  });
+  half.connect(shaper).connect(out);
+  return half;
+}
 /** Single output of every sound of `bus`; its volume setting only moves this gain. */
 export function busOut(ac: AudioContext, bus: Bus): AudioNode {
   let g = buses.get(bus);
-  if (!g || g.context !== ac) { g = ac.createGain(); g.connect(ac.destination); buses.set(bus, g); }
+  if (!g || g.context !== ac) { g = ac.createGain(); g.connect(bus === 'fx' ? limited(ac, ac.destination) : ac.destination); buses.set(bus, g); }
   g.gain.value = busVolume(bus);
   return g;
 }

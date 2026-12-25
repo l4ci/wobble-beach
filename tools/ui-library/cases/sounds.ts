@@ -10,6 +10,8 @@ export const catalogCases: LibraryCase[] = [{
   capabilities: 'Play a sound to hear it. The checks verify the controls without starting playback.',
   sources: [
     { file: 'tools/ui-library/sound-catalog.ts', symbol: 'SOUNDS / SEQUENCES' },
+    { file: 'src/audio/ball-sounds.ts', symbol: 'createBallSounds' },
+    { file: 'src/audio/recordings.ts', symbol: 'RECORDINGS' },
     { file: 'src/audio/music.ts', symbol: 'createMusicPlayer' },
     { file: 'src/audio/context.ts', symbol: 'volumeGain' },
   ],
@@ -17,12 +19,13 @@ export const catalogCases: LibraryCase[] = [{
     state, selector: state === 'music' ? '#music-play' : state === 'mixer' ? '#volume' : `li[data-code="${state}"] button`,
   })),
   async mount() {
-    // Serve only the shipped track as a lazy module. Fixture fetch and network requests stay disabled.
+    // Serve only the shipped track and recordings as lazy modules. Fixture fetch and network requests stay disabled.
+    const bytes = (url: string): ArrayBuffer => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer;
+    const recordings = import.meta.glob<string>('../../../src/audio/sounds/*.mp3', { query: '?inline', import: 'default' });
     const { mountSounds } = await import('../sounds');
     mountSounds(async () => {
       const { default: url } = await import('../../../src/audio/music/beach.mp3?inline');
-      const data = atob(url.slice(url.indexOf(',') + 1));
-      return Uint8Array.from(data, c => c.charCodeAt(0)).buffer;
-    });
+      return bytes(url);
+    }, async url => bytes(await recordings[`../../../src/audio/sounds/${url.slice(url.lastIndexOf('/') + 1)}`]!()));
   },
 }];

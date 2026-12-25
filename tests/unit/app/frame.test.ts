@@ -452,7 +452,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   } }) as unknown as CanvasRenderingContext2D;
   const forbidden = vi.fn(), sound = vi.fn(), sample = vi.fn(() => [IDLE, IDLE] as const);
   const scenery = sceneryFixture();
-  const sinks = new Proxy({ hitSound: sound, wallSound: sound, netSound: sound, pointSound: sound, matchEndSound: sound, countdownSound: sound, serveSound: sound, spawnParticles() {}, sandSpray() {} }, {
+  const sinks = new Proxy({ hitSound: sound, wallSound: sound, netSound: sound, jumpSound: sound, landSound: sound, sandSound: sound, pointSound: sound, matchEndSound: sound, countdownSound: sound, serveSound: sound, spawnParticles() {}, sandSpray() {} }, {
     get: (t, k) => Reflect.get(t, k) ?? forbidden,
   }) as unknown as EffectSinks;
   const frame = createFrame({ app, scenery, ctx, hudSafeTop: () => 30, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample, look: { x: 0, y: 0 } }, sinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden, renderMatchStatus: forbidden });

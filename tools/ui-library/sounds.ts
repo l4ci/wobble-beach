@@ -1,20 +1,21 @@
 import { MAX_VOLUME } from '../../src/config/constants';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
 import { audio, setMusicVolume, setUiVolume, setVolume, unlockAudio, volumeGain } from '../../src/audio/context';
+import { RECORDINGS, loadRecordings, recording, type RecordingName } from '../../src/audio/recordings';
 import { MENU_TRACK, createMusicPlayer, type MusicDeps } from '../../src/audio/music';
 import { SOUNDS, SEQUENCES, sequenceSteps, type SoundEntry } from './sound-catalog';
 import panel from './sound-panel.html?raw';
 import './sounds.css';
 
 const GROUPS: Record<SoundEntry['group'], string> = {
-  ball: 'Ball, wall, net', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds',
+  ball: 'Ball, wall, net, sand', player: 'Jump and landing', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds',
   ui: 'Menu sounds', reward: 'Reward sounds', scenery: 'Scenery',
 };
 const byCode = new Map(SOUNDS.map(s => [s.code, s]));
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 /** The catalog frame and the standalone player use the same controls and audio. */
-export function mountSounds(fetchBytes: MusicDeps['fetchBytes']): void {
+export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?: MusicDeps['fetchBytes']): void {
   const root = document.createElement('main');
   root.id = 'sound-library';
   root.lang = 'en';
@@ -83,6 +84,11 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes']): void {
     unlockAudio(); cancelSequence(); play(byCode.get(`point.${currentStyle()}`)!);
   });
   installMusic(fetchBytes);
+  // The ball and player sounds play today's synthetic voice (or nothing) until their recordings are there, as in the game.
+  void loadRecordings(fetchRecording).then(() => {
+    const names = Object.keys(RECORDINGS) as RecordingName[];
+    $('recordings-status').textContent = `Recordings: ${names.filter(recording).length} of ${names.length}`;
+  });
   window.addEventListener('pagehide', cancelSequence);
 }
 
