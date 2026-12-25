@@ -193,7 +193,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   /**
    * Sharing (#2644). `asked` is the replay the share panel is open for. Publishing waits for the player's yes in that panel.
    * `links` keeps the link of each replay published while this screen lives: every later copy, and a second Share on the same
-   * row, reuses it and publishes nothing. `sharing` holds the ids with a publish request under way.
+   * card, reuses it and publishes nothing. `sharing` holds the ids with a publish request under way.
    */
   let asked: string | null = null;
   let copyStatus: TextKey | null = null;
@@ -206,7 +206,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     if (asked !== null && !doc && !links.has(asked)) { asked = null; copyStatus = null; offStack(); }
     const open = asked !== null, link = asked === null ? undefined : links.get(asked), busy = asked !== null && sharing.has(asked);
     $('rp-share').hidden = !open;
-    $('replays-list').hidden = open; $('replays-keeps').hidden = open;
+    $('replays-list').hidden = open; $('replays-keeps').hidden = open || !shown.length;
     if (doc) {
       const card = `<article class="rp-card">${picture(doc)}<div class="rp-foot">${info(doc, true, Date.now())}</div></article>`;
       if (card !== sharedCard) {
@@ -271,7 +271,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
       return;
     }
     sharing.delete(id);
-    // The panel was closed meanwhile: the link stays in `links`, the next Share on this row shows it.
+    // The panel was closed meanwhile: the link stays in `links`, the next Share on this card shows it.
     if (asked !== id) return;
     showShare();
     $('rp-share-copy').focus();

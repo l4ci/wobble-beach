@@ -74,10 +74,10 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   let docs: readonly ReplayDoc[] = [];
   c.ctx.replays = { list: () => docs, verify: () => 'ok', remove: () => true };
   const screen = mountReplays(d.root, c.ctx);
-  expect(d.get('replays-list').innerHTML).toContain('Noch keine Replays');
+  expect(d.get('replays-list').innerHTML).toContain('Noch keine Replays'); expect(d.get('replays-keeps').hidden, 'no limit line without a replay').toBe(true);
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
-  expect(d.get('replays-list').innerHTML).toContain('Latest');
+  expect(d.get('replays-list').innerHTML).toContain('Latest'); expect(d.get('replays-keeps').hidden).toBe(false);
   expect(d.get('m-title').textContent).toBe('Replays');
   d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledExactlyOnceWith('m-step1');
   expect(screen.def.primary).toBe('m-replays-back');
