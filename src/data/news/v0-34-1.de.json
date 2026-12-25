@@ -1,0 +1,15 @@
+{
+  "headline": "Version 0.34.1: Ruhige Ballmarkierung, schnelleres Menü",
+  "extract": "Die Ballmarkierung bleibt wieder ruhig am oberen Rand, und das Menü öffnet sich bei langsamer Verbindung früher.",
+  "body": [
+    "## Verbessert",
+    "",
+    "- Das Menü öffnet sich bei langsamer Verbindung früher",
+    "",
+    "## Behoben",
+    "",
+    "- Die Markierung für einen hohen Ball bleibt am oberen Bildschirmrand. Sie springt nicht mehr unter den Punktestand",
+    "- Ein Online-Match, das zwischen zwei Sätzen wegen Inaktivität endet, zahlt die XP des letzten Satzes nicht mehr doppelt",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

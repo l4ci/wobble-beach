@@ -187,6 +187,16 @@ describe('AFK settlement through injected dependencies', () => {
     expect(S.lastAwards[0]).toMatchObject({ goldPoints: 15, goldSets: 5, goldGame: 10 });
   });
 
+  it.each([[0, 114, 20], [1, 58, 8]] as const)('2869 does not count a finished set twice when the match ends for inactivity during its break (side %i)', async (side, xp, gold) => {
+    const { S, settlement } = fixture();
+    S.online.side = side;
+    S.match.phase = 'setend';
+    S.match.stats.smashes = [2, 1];
+    S.match.score = [15, 8]; S.match.sets = [1, 0]; S.match.setScores = [[15, 8]];
+    await settlement.end(endOf({ kind: 'scored', id: '77:break', winner: 0, basis: 'sets', evidence: { sets: [1, 0], score: [15, 8], setScores: [[15, 8]] } }));
+    expect(S.lastAwards[side]).toMatchObject({ xp, gold });
+  });
+
   it('keeps claims and pending retries isolated between instances', async () => {
     const a = fixture(), b = fixture();
     vi.spyOn(a.repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });

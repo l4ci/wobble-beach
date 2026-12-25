@@ -24,9 +24,10 @@ beforeEach(() => {
   vi.stubGlobal('document', { addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
     createElement: () => ({ setAttribute: () => {}, style: {} }), body: { append: () => {} } });
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/render/skins/parts/tophat.ts'); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/render/skins/parts/tophat.ts');
+  vi.doUnmock('../../../src/render/skins/parts/apron.ts'); vi.doUnmock('../../../src/render/arenas'); });
 
-async function bootWith(drawnBy: 'registry' | 'frame') {
+async function bootWith(drawnBy: 'registry' | 'frame', firstTick: () => Promise<void> = async () => {}) {
   vi.resetModules();
   const registry = await import('../../../src/render/skins/registry');
   const { boot } = await import('../../../src/app/bootstrap');
@@ -42,7 +43,7 @@ async function bootWith(drawnBy: 'registry' | 'frame') {
   const resolve = drawnBy === 'frame' ? drawableSkin : registry.resolveSkin;
   const drawn = (): string[] | string => { try { return resolve(S.skins[0]).parts.map(p => p.id); } catch (e) { return String(e); } };
   const seen: Record<string, string[] | string> = {};
-  vi.mocked(startLoop).mockImplementation(() => { seen.firstFrame = drawn(); });
+  vi.mocked(startLoop).mockImplementation(() => { seen.firstFrame = drawn(); void firstTick(); });
   const core = async (): Promise<AppCore> => ({
     host: {
       app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
@@ -80,4 +81,19 @@ it('a part chunk that fails at boot still opens the menu: the figure wears the d
   gone = false;
   await registry.loadSkinParts([equipped.skin]);
   expect(drawn()).toEqual(['tophat']);
+});
+
+// #2868: about 180 small files on the same slow line would hold the beach art, and with it the boot screen, back.
+it('fetches no part that nobody wears until the boot screen has its beach art', async () => {
+  const order: string[] = [];
+  vi.doMock('../../../src/render/skins/parts/apron.ts', async (orig) => { order.push('unworn part'); return orig(); });
+  vi.doMock('../../../src/render/arenas', async (orig) => {
+    await new Promise(resolve => setTimeout(resolve, 100));   // the art is slow; idle time and ticks pass meanwhile
+    order.push('beach art');
+    return orig();
+  });
+  // The demo match behind the onboarding card asks for every part on each tick.
+  await bootWith('registry', async () => { (await import('../../../src/app/skin-parts')).skinPartsReady(); });
+  await vi.waitFor(() => expect(order).toContain('unworn part'));
+  expect(order).toEqual(['beach art', 'unworn part']);
 });
