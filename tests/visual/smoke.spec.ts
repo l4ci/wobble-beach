@@ -431,8 +431,7 @@ test.describe('smoke', () => {
     await page.click('#me-stats');
     await shown(page, '#m-stats');
     await expect(page.locator('#st-tabs')).toBeHidden();   // statistics only from the card (#2325 T4)
-    const games = page.locator('#pf-stats [data-stat="games"]');
-    await expect(games).toHaveText('0 Spiele');   // the ended match counted its rallies, but has no result
+    await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no finished match: the empty screen (#2881)
     await page.click('#st-back');   // stats -> own card
     await shown(page, '#m-me');
     await page.click('#me-back');   // own card -> menu

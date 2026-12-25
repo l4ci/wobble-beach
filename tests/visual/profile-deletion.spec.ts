@@ -38,7 +38,7 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await settleHome(page);
   await page.click('#m-profile1');
   await page.click('#me-stats');
-  await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
+  await expect(page.locator('#pf-stats .beach')).toBeVisible();
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
   await page.click('#st-back');

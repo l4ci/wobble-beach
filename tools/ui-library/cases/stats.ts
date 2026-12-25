@@ -179,7 +179,7 @@ export const stats: LibraryCase[] = [
     ], mount: async fixture => { await mountStatsScreen(fixture, 'card', 'stats', { inventory: [...FREE_ITEMS, ...OUTFIT] }, stats => { live = stats; }, false, undefined, OUTFIT); await numbers(HIGH)(); },
   },
   {
-    ...decl('stats-icons'), presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, title: 'Stat tile · every icon', group: 'Screens', owners: ['m-stats', 'm-me', 'm-player'],
+    ...decl('stats-icons'), presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, title: 'Stat tile · every icon', group: 'Foundations', owners: ['m-stats', 'm-me', 'm-player'],
     description: 'The statistics tile of the statistics screen and the profile card, once with each drawn icon.',
     sources: [{ file: 'src/ui/components/stat-tile.ts', symbol: 'statTile', selector: '.stat' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }],
     capabilities: 'Production statTile() over every id of the icon registry; the values are samples.',

@@ -775,12 +775,12 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => { await page.addStyleTag({ content: '#toast{visibility:hidden}' }); if (layout !== 'desktop') await resizeTo(page, layout); await settleMenuScene(page); },
   }))),
   // 'ach' overflowed 800px and was clipped; now fits (#55)
-  ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
+  ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: tab === 'stats' ? 'playerPlayed' : 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
   // The player overlay and the stats screen at the compact landscape and portrait sizes of the header scenarios.
   ...(['compact', 'portrait'] as const).flatMap((layout): Scenario[] => [
     { name: `profile-settings-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, layout); } },
     { name: `profile-account-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: async (page) => { await openAccountTab(page); await resizeTo(page, layout); } },
-    { name: `stats-stats-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'stats'); await resizeTo(page, layout); } },
+    { name: `stats-stats-${layout}`, preset: 'playerPlayed', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'stats'); await resizeTo(page, layout); } },
     { name: `stats-ach-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'ach'); await resizeTo(page, layout); } },
   ]),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

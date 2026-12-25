@@ -20,7 +20,7 @@ const PICTURES: Readonly<Record<string, readonly [BeachPicture, ...ResultFigure[
 };
 
 const beachPictureCases: LibraryCase[] = [{
-  ...decl('beach-picture'), presentation: 'atom', cellHeight: 210, title: 'Beach picture · wobbles, text and props', group: 'Screens', owners: ['m-stats'],
+  ...decl('beach-picture'), presentation: 'atom', cellHeight: 210, title: 'Beach picture · wobbles, text and props', group: 'Foundations', owners: ['m-stats'],
   description: 'The beach of the play tiles as a picture for card screens (#2881): the statistics, and next the leaderboard and the replays. `wide` is the backdrop of wobbles or text, `tile` a small picture with a prop. The sky names the kind of match: blue online, orange alone, green on one device.',
   sources: [{ file: 'src/ui/components/beach-picture.ts', symbol: 'beachPicture / paintBeachPictures', selector: '.beach' }, { file: 'src/render/beach-picture.ts', symbol: 'drawBeachPicture' }, { file: 'src/styles/components/beach-picture.css', symbol: '.beach', selector: '.beach' }],
   capabilities: 'Production beachPicture() and paintBeachPictures(). The sheet sets the size of the picture and the place of the wobbles, as each owning screen does.',
