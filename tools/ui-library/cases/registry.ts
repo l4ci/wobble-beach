@@ -67,7 +67,7 @@ export const registry: LibraryCase[] = [
   {
     ...meta, ...decl('registry-career'), title: 'Career skins', fluidSize: true,
     description: 'Every career opponent in their full outfit. Filter by league or search for a name or item.',
-    sources: [{ file: 'src/data/career.ts', symbol: 'CAREER' }, { file: 'src/render/skins/item-image.ts', symbol: 'drawReplayWobble' }],
+    sources: [{ file: 'src/data/career.ts', symbol: 'CAREER' }, { file: 'src/render/skins/item-image.ts', symbol: 'drawResultWobble' }],
     capabilities: 'Each opponent wears their match skin in the career preview color.',
     expectations: decl('registry-career').states.map(canvasMember),
     async mount({ card }) {

@@ -4,7 +4,7 @@ import { drawBeach, globe, robot, trophy, type BeachLayout, type BeachSky, type 
  * The backdrops of `ui/components/beach-picture.ts`. Each is painted once around x = 0 and CSS crops it with `object-fit: cover`,
  * so what tells the picture apart stays near the middle. A new shape is one more row in `FRAMES`.
  */
-export type BeachFrame = 'wide' | 'tile';
+export type BeachFrame = 'wide' | 'tile' | 'card';
 /** What stands in the middle of a picture without a player. */
 export type BeachMotif = 'botEasy' | 'botMedium' | 'botHard' | 'globe' | 'trophy';
 
@@ -13,6 +13,8 @@ const FRAMES: Readonly<Record<BeachFrame, BeachLayout>> = {
   wide: { width: 720, height: 180, sand: 142, clouds: [[-30, 28, 1.2], [110, 18, 0.8], [240, 36, 1.3], [-320, 30, 0.9]], palms: [[330, 154, -1, 1.35], [-340, 152, 1, 1.1]] },
   // Wider than any tile, so the height sets the scale and a motif is never cropped.
   tile: { width: 420, height: 70, sand: 52, clouds: [[-58, 16, 0.8], [58, 20, 0.7], [-150, 20, 0.7], [150, 15, 0.8]], palms: [] },
+  // A replay card (#2883): a wobble at each side, the score between them.
+  card: { width: 420, height: 100, sand: 76, clouds: [[-136, 20, 1], [-60, 11, 0.6], [75, 14, 0.7], [142, 26, 0.95]], palms: [] },
 };
 /** Canvas pixels per unit: about two per CSS pixel at the size the screens show. */
 const PIXELS = 2.4;

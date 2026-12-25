@@ -3,7 +3,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 36;
-const STATES = ['figure', 'two-figures', 'text', 'sky-online', 'sky-solo', 'sky-local', 'botEasy', 'botMedium', 'botHard', 'globe', 'trophy'] as const;
+const STATES = ['figure', 'two-figures', 'text', 'sky-online', 'sky-solo', 'sky-local', 'botEasy', 'botMedium', 'botHard', 'globe', 'trophy', 'card'] as const;
 export const caseDecls = [
   kase('beach-picture', ...STATES),
 ];

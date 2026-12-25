@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
-import { mountReplays, replayList, replayOrder, replayResult, replayScore, replayWinner } from '../../../src/ui/screens/replays';
+import { mountReplays, replayList, replayLooks, replayOrder, replayResult, replayScore, replayWinner } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
 import { toast } from '../../../src/ui/components/toast';
@@ -56,17 +56,16 @@ function doc(id: string, createdAt: number, name: string): ReplayDoc {
     skins: [skin, skin], colors: [['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']] } as unknown as ReplayDoc;
 }
 const NOW = Date.parse('2026-11-19T12:00:00Z');
-it.each(['de', 'en'] as const)('lists newest first with the day, time, length, mode, names and the set score in %s', lang => {
+it.each(['de', 'en'] as const)('lists newest first with the date, mode, names and the set score in %s', lang => {
   setLang(lang);
   const docs = [doc('older', Date.UTC(2026, 10, 1), 'Older'), doc('newer', Date.UTC(2026, 10, 4), '<Newer>')];
   const html = replayList(docs, () => 'ok', false, false, NOW);
   expect(html.indexOf('&lt;Newer&gt;')).toBeLessThan(html.indexOf('Older'));
-  expect(html).toContain('2026-11-04T00:00:00.000Z');
-  expect(html).toContain(new Date(docs[1].createdAt).toLocaleTimeString(lang, { timeStyle: 'short' }));
+  expect(html).toContain(`<time datetime="2026-11-04T00:00:00.000Z">${new Date(docs[1].createdAt).toLocaleDateString(lang, { dateStyle: 'medium' })}</time>`);
   expect(html).toContain(lang === 'de' ? 'Gegen Bot' : 'Vs Bot');
-  expect(html).toContain('1:00'); expect(html).not.toContain('>Me<');
-  expect(html).toContain('<span class="rp-score">2<i>:</i>1</span>');
-  expect(html).not.toContain('15<i>');
+  expect(html, 'no match length').not.toContain('1:00'); expect(html).not.toContain('>Me<');
+  expect(html).toContain('<span class="rp-score">2:1</span>');
+  expect(html).not.toContain('15:8');
   expect(html).not.toContain('<Newer>');
   expect(docs.map(d => d.id)).toEqual(['older', 'newer']);
 });
@@ -107,8 +106,7 @@ describe('delete and unplayable entries (#381)', () => {
     const html = replayList(docs, d => verdicts[d.id]!);
     expect(html.match(/data-unplayable/g)).toHaveLength(2);
     expect(html.match(/id="rp-del-\d"/g)).toHaveLength(3);
-    expect(html).toContain(lang === 'de' ? 'Nicht abspielbar' : 'Cannot play');
-    expect(html).toContain(lang === 'de' ? 'Alte Versionen' : 'Old versions');
+    expect(html).toContain(lang === 'de' ? 'Passt nicht mehr zum Spiel' : 'No longer fits the game');
     expect(html).toContain(lang === 'de' ? 'Löschen' : 'Delete');
   });
   it('deletes a confirmed entry through the service and refreshes the list', () => {
@@ -144,14 +142,14 @@ describe('delete and unplayable entries (#381)', () => {
       expect(verify).toHaveBeenCalledTimes(2);
     } finally { vi.useRealTimers(); }
   });
-  it('disables Play for a checksum-mismatch entry and refuses to open it', () => {
+  it('offers no Play for a checksum-mismatch entry and refuses to open it', () => {
     const d = dom(), c = context();
     const open = vi.fn();
     const good = doc('good', 2, 'Good'), bad = doc('bad', 1, 'Bad');
     c.ctx.replays = { list: () => [good, bad], verify: x => x.id === 'bad' ? 'checksum' : 'ok', remove: () => true, open };
     mountReplays(d.root, c.ctx).open();
     const html = d.get('replays-list').innerHTML;
-    expect(html.match(/data-replay-open="[a-z]+"( disabled)?/g)).toEqual(['data-replay-open="good"', 'data-replay-open="bad" disabled']);
+    expect(html.match(/data-replay-open="[a-z]+"/g)).toEqual(['data-replay-open="good"']);
     const click = (id: string) => (d.get('replays-list') as unknown as { fire(e: string, ev?: unknown): void }).fire('click', { target: { closest: () => ({ dataset: { replayOpen: id } }) } });
     click('bad'); expect(open).not.toHaveBeenCalled();
     click('good'); expect(open).toHaveBeenCalledWith(good);
@@ -164,12 +162,10 @@ describe('delete and unplayable entries (#381)', () => {
   });
 });
 
-it.each(['de', 'en'] as const)('shows an escaped tournament round and match number (%s)', lang => {
+it.each(['de', 'en'] as const)('shows an escaped tournament round (%s)', lang => {
   setLang(lang);
-  const match = { ...doc('tour', 100, 'A'), tournament: { round: '<Semifinal>', matchIndex: 1 } };
-  const html = replayList([match]);
-  expect(html).toContain('&lt;Semifinal&gt;');
-  expect(html).toContain('Match 2');
+  const html = replayList([{ ...doc('tour', 100, 'A'), tournament: { round: '<Semifinal>', matchIndex: 1 } }]);
+  expect(html).toContain('&lt;Semifinal&gt;'); expect(html).not.toContain('<Semifinal>');
 });
 
 it.each(['de', 'en'] as const)('refreshes the account list on open and shows the local fallback hint only while signed in (%s)', async lang => {
@@ -204,7 +200,7 @@ it('waits for a confirmed account deletion before rendering the updated list', a
 describe('share a replay (#383)', () => {
   it('offers Share for playable entries', () => {
     expect(replayList([doc('good', 1, 'Good')], () => 'ok', true, true)).toContain('data-replay-share="good"');
-    expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true, true)).toMatch(/data-replay-share="bad" disabled/);
+    expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true, true)).not.toContain('data-replay-share');
   });
   const LINK = 'https://wobble-beach.gg/#replay=secret';
   beforeEach(() => { vi.mocked(toast).mockClear(); });
@@ -222,7 +218,8 @@ describe('share a replay (#383)', () => {
     expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
     ask();
     expect(d.get('rp-share').hidden).toBe(false); expect(d.get('replays-list').hidden).toBe(true);
-    expect(d.get('rp-share-match').textContent).toBe('gegen Good');
+    expect(d.get('rp-share-card').innerHTML).toContain('</span> Good'); expect(d.get('rp-share-card').innerHTML).not.toContain('<button');
+    expect(d.get('rp-share-title').hidden).toBe(false); expect(d.get('rp-share-text').hidden).toBe(false);
     expect(d.get('rp-share-go').hidden).toBe(false); expect(d.get('rp-share-cancel').hidden).toBe(false);
     expect(d.get('rp-share-made').hidden).toBe(true); expect(d.get('rp-share-copy').hidden).toBe(true);
     d.get('rp-share-cancel').fire('click');
@@ -234,7 +231,7 @@ describe('share a replay (#383)', () => {
     expect(d.html()).toMatch(/id="rp-share-text"[^>]*data-i18n="screens\.replays\.shareExplain"/);
     for (const lang of ['de', 'en'] as const) { setLang(lang); expect(t('screens.replays.shareExplain')).toContain('30'); }
     setLang('en');
-    expect(t('screens.replays.shareExplain')).toBe('Anyone with the link can watch this replay. It shows the recorded names and looks. The link works for 30 days, also after you delete the replay or your account.');
+    expect(t('screens.replays.shareExplain')).toBe('Anyone with the link can watch it for 30 days, including the names and looks. The link still works after you delete the replay or your account.');
   });
   it('2644 publishes once on the yes, shows the link and copies it', async () => {
     let finish!: (url: string) => void;
@@ -250,6 +247,7 @@ describe('share a replay (#383)', () => {
     expect(d.get('rp-share-link').textContent).toBe(LINK);
     expect(d.get('rp-share-made').hidden).toBe(false); expect(d.get('rp-share-copy').hidden).toBe(false); expect(d.get('rp-share-done').hidden).toBe(false);
     expect(d.get('rp-share-go').hidden).toBe(true); expect(d.get('rp-share-cancel').hidden).toBe(true);
+    expect(d.get('rp-share-title').hidden, 'the question is answered').toBe(true); expect(d.get('rp-share-text').hidden).toBe(true);
     expect(toast).not.toHaveBeenCalled();
     d.get('rp-share-done').fire('click');
     expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
@@ -314,7 +312,7 @@ describe('share a replay (#383)', () => {
   });
 });
 
-describe('a row tells the result at a glance (#2612)', () => {
+describe('a card tells the result at a glance (#2612, #2883)', () => {
   const match = (mode: ReplayDoc['rules']['mode'], sets: [number, number], score: [number, number] = [15, 8], extra: Partial<ReplayDoc> = {}): ReplayDoc =>
     ({ ...doc('m', 1, 'Sunny'), rules: { mode, setsMode: 3 } as ReplayDoc['rules'], sets, score, ...extra });
   it('names the winner by sets, then by points, and none for a level result', () => {
@@ -338,21 +336,28 @@ describe('a row tells the result at a glance (#2612)', () => {
     expect(replayResult(match('2p', [2, 0]))).toBeNull();
     expect(replayResult(match('bot', [0, 2], [0, 0], { ownSide: 1 }))).toBe('win');
     setLang('en');
-    const row = replayList([match('online', [2, 0], [0, 0], { ownSide: 1 })]);
-    expect(row).toContain('rp-row rp-l'); expect(row).toContain('<span class="rp-res">Defeat</span>');
-    expect(replayList([match('online', [0, 2], [0, 0], { ownSide: 1 })])).toContain('rp-row rp-w');
-    expect(replayList([match('tournament', [2, 1], [0, 0], { ownSide: 0 })])).toContain('rp-row rp-w');
-    expect(replayList([match('tournament', [2, 1], [0, 0])]), 'no side stored: neutral row').not.toMatch(/rp-row rp-[wl]|rp-res/);
+    const tag = (d: ReplayDoc) => /class="rp-tag[^>]*>[^<]*/.exec(replayList([d]))?.[0];
+    expect(tag(match('online', [2, 0], [0, 0], { ownSide: 1 }))).toBe('class="rp-tag loss">Loss');
+    expect(tag(match('online', [0, 2], [0, 0], { ownSide: 1 }))).toBe('class="rp-tag win">Win');
+    expect(tag(match('tournament', [2, 1], [0, 0], { ownSide: 0 }))).toBe('class="rp-tag win">Win');
+    expect(tag(match('tournament', [2, 1], [0, 0])), 'no side stored: no label').toBeUndefined();
   });
-  it('shows a bot win with its stripe and word, and a neutral row with a trophy on the winner only', () => {
-    setLang('en');
-    const bot = replayList([match('bot', [2, 0])]);
-    expect(bot).toContain('rp-row rp-w'); expect(bot).toContain('<span class="rp-res">Victory</span>'); expect(bot).not.toContain('rp-won');
-    expect(replayList([match('bot', [0, 2])])).toContain('rp-row rp-l');
-    const online = replayList([match('online', [0, 2])]);
-    expect(online).toContain('rp-row rp-n'); expect(online).not.toContain('rp-res');
-    expect(online.match(/class="rp-won"/g)).toHaveLength(1);
-    expect(online).toMatch(/rp-name">Me[^]*rp-name"><span class="rp-won"/);
+  it('2883 marks the winning side of the picture, and none for a level result', () => {
+    const won = (d: ReplayDoc) => /class="beach rp-pic([^"]*)"/.exec(replayList([d]))?.[1];
+    expect(won(match('online', [2, 0]))).toBe(' won-0');
+    expect(won(match('2p', [0, 2]))).toBe(' won-1');
+    expect(won(match('2p', [1, 1], [9, 9]))).toBe('');
+  });
+  it('2883 gives the winner a happy and the loser a sad face in the outfits of the match', () => {
+    const hat = { id: 'bumps', parts: ['cowboyhat'] }, plain = { id: 'bumps', parts: [] };
+    const looks = (sets: [number, number], score: [number, number] = [0, 0]) => replayLooks(match('bot', sets, score, { skins: [hat, plain] }), true);
+    expect(looks([0, 2]).map(l => [l.face, l.side, l.fill, l.skin.parts])).toEqual([['lost', 0, '#ff7a1a', ['cowboyhat']], ['cheer', 1, '#2f8cff', []]]);
+    expect(looks([2, 0]).map(l => l.face)).toEqual(['cheer', 'lost']);
+    expect(looks([1, 1]).map(l => l.face)).toEqual(['neutral', 'neutral']);
+  });
+  it('2883 shows the kind of match as the sky of the Play menu', () => {
+    const sky = (mode: ReplayDoc['rules']['mode']) => /data-sky="(\w+)"/.exec(replayList([match(mode, [2, 0])]))?.[1];
+    expect((['online', 'bot', 'bots', '2p', 'tournament'] as const).map(sky)).toEqual(['online', 'solo', 'solo', 'local', 'local']);
   });
   it('shows the points when the match was one set, the sets otherwise', () => {
     expect(replayScore(match('bot', [1, 0], [21, 17], { rules: { mode: 'bot', setsMode: 1 } as ReplayDoc['rules'] }))).toEqual([21, 17]);
@@ -364,16 +369,17 @@ describe('a row tells the result at a glance (#2612)', () => {
     expect(level).toContain('Vs Bot · Hard');
     const flag = replayList([match('online', [2, 0], [15, 8], { countries: ['DE', null] })]);
     expect(flag).toContain('data-icon="flag:DE"');
-    expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('Tournament · Final · Match 1');
+    expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('Tournament · Final<');
   });
-  it('groups by day with Today and Yesterday in words and puts replays that cannot play last', () => {
+  it('2883 says today and yesterday with the time, else the date, without headings, and puts replays that cannot play last', () => {
     setLang('en');
     const day = (id: string, daysAgo: number) => doc(id, NOW - daysAgo * 86_400_000, id);
     const docs = [day('today', 0), day('yesterday', 1), day('last-week', 6), day('old', 0)];
     const html = replayList(docs, d => d.id === 'old' ? 'checksum' : 'ok', true, true, NOW);
-    expect([...html.matchAll(/<h3 class="rp-day">([^<]*)</g)].map(m => m[1]).slice(0, 2)).toEqual(['Today', 'Yesterday']);
-    expect(html.match(/<h3 class="rp-day">/g)).toHaveLength(4);
-    expect(html.lastIndexOf('Old versions')).toBeGreaterThan(html.indexOf('last-week'));
+    const clock = new Date(NOW).toLocaleTimeString('en', { timeStyle: 'short' });
+    expect([...html.matchAll(/<time [^>]*>([^<]*)</g)].map(m => m[1])).toEqual([`Today ${clock}`, `Yesterday ${clock}`, 'Nov 13, 2026']);
+    expect(html).not.toContain('<h3');
+    expect(html.indexOf('No longer fits the game')).toBeGreaterThan(html.indexOf('last-week'));
     expect(replayOrder(docs, d => d.id === 'old' ? 'checksum' : 'ok').map(d => d.id)).toEqual(['today', 'yesterday', 'last-week', 'old']);
   });
   it('says how many replays the device or the account keeps, and when the list is full', () => {
@@ -384,5 +390,42 @@ describe('a row tells the result at a glance (#2612)', () => {
     expect(d.get('replays-keeps').textContent).toBe('This device keeps the latest 5 replays.');
     source = 'account'; n = 6; screen.render();
     expect(d.get('replays-keeps').textContent).toBe('Your account keeps the latest 20 replays.');
+  });
+});
+
+describe('Share and Delete behind the "…" button (#2883)', () => {
+  const at = (key: string, value: string) => ({ target: { closest: (selector: string) => selector === `[data-replay-${key}]` ? { dataset: { [`replay${key[0]!.toUpperCase()}${key.slice(1)}`]: value } } : null } });
+  function open() {
+    const d = dom(), c = context();
+    c.ctx.replays = { list: () => [doc('a', 2, 'Alpha'), doc('b', 1, 'Beta')], verify: () => 'ok', remove: () => true, open: () => {}, share: async () => '' };
+    mountReplays(d.root, c.ctx).open();
+    d.get('m-replays').hidden = false;
+    // The markup of the list is a string here: give the nodes the state it starts with.
+    for (const i of [0, 1]) { d.get(`rp-foot-${i}`).hidden = false; d.get(`rp-acts-${i}`).hidden = true; }
+    const press = (key: string, value: string) => d.get('replays-list').fire('click', at(key, value));
+    const shown = () => [0, 1].map(i => d.get(`rp-acts-${i}`).hidden ? (d.get(`rp-foot-${i}`).hidden ? 'none' : 'foot') : 'acts');
+    return { d, press, shown };
+  }
+  it('starts closed and names both actions in words', () => {
+    const { d } = open(), html = d.get('replays-list').innerHTML;
+    expect(html.match(/id="rp-acts-\d" hidden/g)).toHaveLength(2);
+    expect(html).toMatch(/data-replay-share="a">Teilen<\/button>/);
+    expect(html).toMatch(/id="rp-del-0" class="btn danger replay-delete">Löschen<\/button>/);
+  });
+  it('opens one card at a time; X, Back and the cancelled question close it', () => {
+    const { d, press, shown } = open();
+    press('more', '0'); expect(shown()).toEqual(['acts', 'foot']);
+    press('more', '1'); expect(shown()).toEqual(['foot', 'acts']);
+    press('less', '1'); expect(shown()).toEqual(['foot', 'foot']);
+    expect(dismissStack.back(), 'nothing left to close').toBe(false);
+    press('more', '0'); expect(dismissStack.back()).toBe(true); expect(shown()).toEqual(['foot', 'foot']);
+    press('more', '0'); d.get('rp-del-0').fire('click'); d.get('rp-del-0-cancel').fire('click');
+    expect(shown()).toEqual(['foot', 'foot']); expect(dismissStack.back()).toBe(false);
+  });
+  it('Share closes the actions, so the list is as before when the question closes', () => {
+    const { d, press, shown } = open();
+    press('more', '0'); press('share', 'a');
+    expect(d.get('rp-share').hidden).toBe(false); expect(shown()).toEqual(['foot', 'foot']);
+    expect(dismissStack.back()).toBe(true); expect(d.get('rp-share').hidden).toBe(true); expect(dismissStack.back()).toBe(false);
   });
 });

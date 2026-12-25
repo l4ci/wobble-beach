@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test';
+import { contrast, parseColor } from '../support/contrast';
+import { LANGS } from '../../src/i18n/registry';
+import type { ReplayDoc } from '../../src/storage/replay-codec';
+import { ReplayStore } from '../../src/storage/replay-store';
+import { replayFixture } from '../support/replay-fixture';
+import { seedPage } from './boot-page';
+import { PRESETS } from './presets';
+
+// The replay cards (#2883): in every language and size all texts stay whole and apart, also with the longest names.
+const SIZES = [[1280, 800], [390, 844], [844, 390]] as const;
+const LONG = ['WWWWWWWWWWWWWWWWWW', 'Maximiliane-Sophie'] as [string, string];
+
+/** Five real replays with the longest names; the last one no longer fits the game. */
+function store(): Record<string, string> {
+  const values: Record<string, string> = {};
+  const replays = new ReplayStore({ get: key => values[key] ?? null, set: (key, value) => { values[key] = value; }, remove: key => { delete values[key]; } });
+  const add = (id: string, hoursAgo: number, rules: Parameters<typeof replayFixture>[1], patch: Partial<ReplayDoc>) => {
+    if (!replays.save({ ...replayFixture(120, rules).doc, id, createdAt: Date.now() - hoursAgo * 3_600_000, names: LONG, score: [21, 19], sets: [2, 1], ...patch })) throw new Error('fixture refused');
+  };
+  add('win', 0, { mode: 'bot', level: 2, setsMode: 1 }, {});
+  add('loss', 1, { mode: 'online' }, { ownSide: 1, countries: ['DE', 'NL'] });
+  add('tour', 24, { mode: 'tournament' }, { tournament: { round: 'Quarterfinal', matchIndex: 3 }, ownSide: 1, sets: [0, 2] });
+  add('two', 400, { mode: '2p' }, {});
+  add('old', 500, { mode: 'online' }, { ownSide: 0, finalChecksum: 1 });
+  return values;
+}
+const REPLAYS = store();
+
+async function openReplays(page: Page, lang: string): Promise<void> {
+  await seedPage(page, { preset: { ...PRESETS.player, ...REPLAYS }, clear: true });
+  await page.goto(`/dist/${lang}/index.html#/replays`);
+  await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  await expect(page.locator('#replays-list article')).toHaveCount(5);
+  await expect(page.locator('#replays-list canvas:not([data-ready])')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Every text that leaves its box or its card, and every label or score that touches a wobble. */
+const faults = (page: Page) => page.evaluate(() => {
+  const out: string[] = [], host = document.querySelector<HTMLElement>('#m-replays')!;
+  const run = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+  const seen = (el: Element) => el.getClientRects().length > 0;
+  for (const el of [...host.querySelectorAll<HTMLElement>('.rp-title, .rp-sub, .rp-tag, .rp-score, .btn, .rp-note, .rp-keeps, .rp-share-side :is(h3, p, span)')].filter(seen)) {
+    const text = run(el), outer = (el.closest('.beach, .rp-card, .btn, .rp-share') ?? host).getBoundingClientRect(), name = `${el.className || el.id} "${el.textContent}"`;
+    // The card body scrolls: only its sides cut a text.
+    const tall = el.closest('.beach, .rp-card, .btn') ? outer : { top: -Infinity, bottom: Infinity };
+    if (text.left < outer.left - .5 || text.right > outer.right + .5 || text.top < tall.top - 1 || text.bottom > tall.bottom + 1) out.push(`${name} leaves its box`);
+    if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth) out.push(`${name} is cut`);
+  }
+  for (const card of [...host.querySelectorAll('.rp-card')].filter(seen)) {
+    const buttons = [...card.querySelectorAll('button')].filter(seen).map(b => b.getBoundingClientRect()), box = card.getBoundingClientRect();
+    if (buttons.some(b => b.left < box.left || b.right > box.right || b.bottom > box.bottom)) out.push(`a button leaves the card "${card.textContent}"`);
+    if (buttons.some((a, i) => buttons.slice(i + 1).some(b => a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top))) out.push(`buttons overlap in "${card.textContent}"`);
+    // The canvas is wider than the wobble: its middle 76% hold the body.
+    for (const figure of card.querySelectorAll('.beach-figure')) {
+      const f = figure.getBoundingClientRect(), score = run(card.querySelector('.rp-score')!);
+      if (score.left < f.right - f.width * .12 && score.right > f.left + f.width * .12) out.push(`the score touches a wobble in "${card.textContent}"`);
+    }
+  }
+  if (host.scrollWidth > host.clientWidth) out.push('the replays scroll sideways');
+  return out;
+});
+
+for (const lang of LANGS) {
+  test(`replay cards keep every text whole and apart in all sizes (${lang}) @desktop`, async ({ page }) => {
+    await openReplays(page, lang);
+    const check = async (state: string) => {
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        expect.soft(await faults(page), `${state} ${width}x${height}`).toEqual([]);
+      }
+    };
+    await check('list');
+    await page.click('#rp-more-0'); await check('actions');
+    await page.click('#rp-del-0'); await page.click('#rp-del-4'); await check('delete');
+    await page.click('#rp-del-0-cancel'); await page.click('#rp-more-1'); await page.click('[data-replay-share="loss"]');
+    await check('share question');
+  });
+}
+
+test('replay card texts reach 4.5:1 on their own backgrounds @desktop', async ({ page }) => {
+  await openReplays(page, 'de');
+  const pairs = await page.locator('#replays-list').evaluate(host => ([['.rp-tag.win', '.rp-tag'], ['.rp-tag.loss', '.rp-tag'], ['.rp-sub', '.rp-card'], ['.rp-vs', '.rp-card'], ['.replay-delete', '.btn']] as const).map(([text, bg]) => {
+    const el = host.querySelector(text)!;
+    return { name: text, text: getComputedStyle(el).color, bg: getComputedStyle(el.closest(bg)!).backgroundColor };
+  }));
+  for (const p of pairs) expect(contrast(parseColor(p.text), parseColor(p.bg)), p.name).toBeGreaterThanOrEqual(4.5);
+});

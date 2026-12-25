@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
 import { replayFixture } from '../support/replay-fixture';
@@ -17,6 +17,8 @@ export async function openReplayListFixture(page: Page, count = 1, patch: Partia
   await seedPage(page, { preset: Object.fromEntries(values), now: true });
   await settleHome(page);
   await page.locator('#m-replays1').click();
+  // The pictures are painted by a lazy module.
+  await expect(page.locator('#replays-list canvas:not([data-ready])')).toHaveCount(0);
 }
 
 export async function openReplayFixture(page: Page, patch: Partial<ReplayDoc> = {}): Promise<void> {

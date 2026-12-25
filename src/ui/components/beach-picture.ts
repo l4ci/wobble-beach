@@ -4,7 +4,7 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { drawFigures } from './figure-canvases';
 
 export interface BeachPicture {
-  /** The shape of the backdrop: `wide` for a hero with figures, `tile` for a small picture with a motif. */
+  /** The shape of the backdrop: `wide` for a hero with figures, `tile` for a small picture with a motif, `card` for a replay. */
   frame: BeachFrame;
   /** The kind of match, as in the Play menu. */
   sky: BeachSky;

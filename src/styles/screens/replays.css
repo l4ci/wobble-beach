@@ -1,64 +1,61 @@
-/* Replays (#2612, direction "Clean list"): one row per match, grouped by day. A result stripe, both looks, the opponent with mode,
-   time and length, the score. The row's main part is one button that plays; Share and Delete are small buttons at its end.
-   While Delete asks, the row shows only the confirm buttons (the shared confirm toggles the Delete button's hidden attribute). */
-#replays-list{display:flex;flex-direction:column;gap:var(--space-3);margin:0}
-.rp-group{display:flex;flex-direction:column;gap:6px}
-.rp-day{margin:0;font-size:14px;font-weight:700;color:var(--text-hint)}
-.rp-row{position:relative;display:grid;grid-template-columns:6px minmax(0,1fr) auto;align-items:stretch;min-height:52px;overflow:hidden;box-sizing:border-box;border:2px solid var(--panel-line);border-radius:12px;background:var(--panel-light);color:var(--ink);overflow-wrap:anywhere}
-.rp-bar{background:#c9bd9b}
-.rp-w .rp-bar{background:var(--ok-fill)}
-.rp-l .rp-bar{background:#d34330}
-.rp-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;margin:0;padding:4px 8px;box-sizing:border-box;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;box-shadow:none}
-button.rp-main{cursor:pointer;outline:none}
-button.rp-main:is(:active,.pressed){background:rgba(29,35,64,.06)}
-button.rp-main:disabled{cursor:default;opacity:.6}
-.rp-looks{display:flex}
-/* base.css fixes every canvas over the screen (the court): a look is a static picture here. */
-.rp-look{position:static;display:block;width:26px;height:26px;touch-action:auto}
-.rp-look + .rp-look{margin-left:-5px}
-.rp-mid{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.rp-title{font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.rp-vs{font-weight:400;color:var(--text-hint)}
-.rp-name .flag-icon{display:inline-block;width:1.2em;vertical-align:-.15em}
-.rp-won{display:inline-block;width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
-.rp-won svg{display:block;width:100%;height:100%}
-.rp-sub{display:block;font-size:12px;line-height:1.25;color:var(--text-hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rp-old{white-space:normal}
-.rp-mode .mode-icon{width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
-.rp-old{color:var(--danger-text);font-weight:700}
-.rp-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.rp-score{font-size:20px;font-weight:700;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
-.rp-score i{font-style:normal;margin:0 2px;opacity:.6}
-.rp-res{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
-.rp-w .rp-res{color:#157a4b}
-.rp-l .rp-res{color:var(--danger-text)}
-.rp-act{--ctl-h:36px;display:flex;align-items:center;gap:var(--ctl-gap);padding:0 4px 0 0}
-/* Share and Delete are quiet icon buttons: the row is the loud action. */
-/* 36px with a mouse, 44px under a touch pointer (the touch-hit rule of #2014). */
-.rp-ib{min-width:var(--ctl-h);min-height:var(--ctl-h);padding:0;border-color:transparent;background:none;box-shadow:none;color:var(--ink)}
-.rp-ib.replay-delete{color:var(--danger-text)}
-@media (pointer:coarse){.rp-act{--ctl-h:44px}}
-.rp-ico{display:block;width:18px;height:18px}
-#replays-list .btn.danger:not(.rp-ib){background:linear-gradient(#d34330,#c9331f);color:#fff}
-#replays-list .btn:disabled{opacity:.45;cursor:default}
-/* The confirm buttons keep their words and take the row's width; the row's other actions step aside. */
-.rp-row:has(.replay-delete[hidden]) > .rp-main{display:none}
-.rp-row:has(.replay-delete[hidden]) .rp-act{grid-column:2 / -1;justify-content:flex-end;padding:6px 8px}
-.rp-row:has(.replay-delete[hidden]) [data-replay-share]{display:none}
-.rp-row .rp-act .btn:not(.rp-ib){min-height:var(--ctl-h);padding:4px 14px;font-size:14px}
-.rp-empty{margin:0;color:var(--ink);font-size:15px;line-height:1.4}
-.rp-keeps{margin:var(--space-3) 0 0;font-size:13px;color:var(--text-hint);text-align:center}
+/* Replays (#2883): one card per match. The picture shows both wobbles as they were worn and the score; below it stand the names with
+   the date, the Play button and "…", which puts Share and Delete in place of the text. The empty list looks like the statistics
+   without a match (screens/stats.css). */
+.rp-note{margin:0 0 12px;padding:9px 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35}
+.rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:16px;background:var(--panel-light);box-shadow:0 4px 0 var(--ink);color:var(--ink)}
+.rp-pic{--fig:92px;flex:none;height:112px;border-bottom:2px solid var(--ink)}
+#replays-list .rp-card:not([data-unplayable]) .rp-pic{cursor:pointer}
+/* The backdrop is the first child, the wobbles are the second and the third. */
+.rp-pic .beach-figure{bottom:9px}
+.rp-pic .beach-figure:nth-child(2){left:9%}
+.rp-pic .beach-figure:nth-child(3){right:9%}
+.rp-pic.won-1 .beach-figure:nth-child(2){--fig:66px;left:13%}
+.rp-pic.won-0 .beach-figure:nth-child(3){--fig:66px;right:13%}
+.rp-score{position:absolute;left:0;right:0;bottom:14px;text-align:center;font:400 42px/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-shadow:0 .07em 0 var(--ink);white-space:nowrap}
+.rp-tag{position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:5px 11px 1px;border:2px solid var(--ink);border-radius:99px;background:#157a4b;color:#fff;font:400 15px/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap}
+.rp-tag.loss{background:#c9331f}
+.rp-foot,.rp-acts{--ctl-h:36px;display:flex;flex:1;align-items:center;gap:6px;box-sizing:border-box;min-height:56px;padding:6px 8px 6px 12px}
+.rp-acts{flex-wrap:wrap;gap:8px;padding:6px 8px 6px 10px}
+@media (pointer:coarse){.rp-foot,.rp-acts{--ctl-h:44px}}
+.rp-info{flex:1 1 0;min-width:0}
+.rp-title{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.rp-vs{font-weight:500;color:var(--text-hint)}
+.rp-title .flag-icon{display:inline-block;width:1.2em;vertical-align:-.15em}
+.rp-sub{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--text-hint);overflow-wrap:anywhere}
+/* A 34px disc in a 44px button: the touch target of #2014. */
+.rp-round{flex:none;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);cursor:pointer}
+.rp-round span{display:grid;place-items:center;box-sizing:border-box;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;background:#fff}
+.rp-round svg{display:block;width:18px;height:18px}
+.rp-round:is(:active,.pressed) span{transform:translateY(2px)}
+.rp-round[data-replay-open] span{background:linear-gradient(#fff09a,var(--sun));box-shadow:0 2px 0 var(--ink)}
+.rp-round[data-replay-open]:is(:active,.pressed) span{box-shadow:none}
+.rp-acts .btn{flex:1 1 auto}
+.rp-card .btn.danger{color:var(--danger-text)}
+.rp-card .btn.danger:not(.replay-delete){background:linear-gradient(#d34330,#c9331f);color:#fff}
+.rp-card .btn:disabled{opacity:.45;cursor:default}
+/* While Delete asks, only its two buttons show (the shared confirm hides the Delete button). */
+.rp-foot:has(.replay-delete[hidden]) .btn{flex:1 1 auto}
+.rp-foot[hidden],.rp-acts[hidden],:is(.rp-foot,.rp-acts):has(.replay-delete[hidden]) :is(.rp-info,.rp-round,[data-replay-share]){display:none}
+.rp-card[data-unplayable] .rp-pic{filter:grayscale(1);opacity:.6}
+.rp-keeps{margin:16px 0 0;font-size:14px;color:var(--text-hint);text-align:center}
 .rp-keeps.full{font-weight:700;color:var(--ink)}
-/* Share (#2644): the panel takes the list's place. It says what becomes public and asks; after the yes it shows the link to
-   select and copy. No element here has a global [hidden] rule to rely on. */
-#replays-list[hidden],.rp-keeps[hidden],.rp-share[hidden],.rp-share-made[hidden],.rp-share-status[hidden]{display:none}
-.rp-share{display:flex;flex-direction:column;gap:var(--space-3);box-sizing:border-box;padding:14px;border:2px solid var(--panel-line);border-radius:12px;background:var(--panel-light);color:var(--ink)}
-.rp-share-title{margin:0;font-size:17px;font-weight:700}
-.rp-share-match{margin:0;font-size:14px;font-weight:700;color:var(--text-hint);overflow-wrap:anywhere}
-.rp-share-text{margin:0;font-size:15px;line-height:1.4}
-.rp-share-made{display:flex;flex-direction:column;gap:6px}
-.rp-share-link{display:block;padding:8px 10px;border:2px dashed var(--panel-line);border-radius:8px;background:#fff;font-size:14px;font-weight:700;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
-.rp-share-status{margin:0;font-size:14px;font-weight:700}
-.rp-share-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ctl-gap)}
+/* Share (#2644): the card and the question take the list's place; after the yes the link takes the place of the question. */
+#replays-list[hidden],.rp-keeps[hidden],.rp-share[hidden]{display:none}
+.rp-share{display:flex;flex-direction:column;gap:14px;color:var(--ink)}
+.rp-share .rp-card{width:100%;max-width:360px;box-sizing:border-box;margin:0 auto}
+.rp-share-side{box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;text-align:center}
+.rp-share-title{margin:0 0 6px;font:400 22px/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.rp-share-text{margin:0 0 12px;font-size:15px;line-height:1.4}
+.rp-share-link{display:block;margin:0 0 12px;padding:9px;border:2px dashed var(--ink);border-radius:10px;background:#fff;font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.rp-share-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .rp-share .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .rp-share .btn:disabled{opacity:.45;cursor:default}
+@media (max-width:640px){
+  .rp-grid{grid-template-columns:minmax(0,1fr)}
+  .rp-pic{--fig:86px;height:108px}
+}
+@media (max-height:450px){
+  .rp-pic{--fig:82px;height:104px}
+  .rp-share{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:center}
+}
