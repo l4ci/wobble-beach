@@ -17,14 +17,19 @@ import type { OnlineRating } from '../../config/online-view';
 
 /** A reply, or why there is none: `status` 0 for a network error, a timeout or a seat that cannot call (signed out). */
 export type Reply<T> = { ok: true; status: number; body: T } | { ok: false; status: number; error: string | null; reason: string | null; retryAfterMs: number | null };
+/**
+ * A request that must say which profile plays: the protocol leaves `profileId` out for "none", and a request that merely forgot
+ * it was paid to nobody (#2886). Here null is that "none", on purpose; the client turns it into the absent field.
+ */
+export type ForProfile<T extends { profileId?: string }> = Omit<T, 'profileId'> & { profileId: string | null };
 export interface TicketClient {
   /** A signed-in account with a device secret: only then can a ticket be taken or joined. */
   usable(): boolean;
-  /** `signal` aborts the request: the reply settles at once as a failure (status 0). Issue, join and bracket take one (#1599). */
+  /** `signal` aborts the request: the reply settles at once as a failure (status 0). Issue, join, the ranked pass and bracket take one (#1599). */
   issue(req: MatchTicketRequest, opts?: TicketCallOptions): Promise<Reply<MatchTicket>>;
-  join(id: string, req: MatchJoinRequest, opts?: TicketCallOptions): Promise<Reply<MatchTicket>>;
+  join(id: string, req: ForProfile<MatchJoinRequest>, opts?: TicketCallOptions): Promise<Reply<MatchTicket>>;
   /** A single-use pass for the signal socket's ranked queue (#1330); the server issues the ticket itself once two accounts paired. */
-  rankedPass(req: MatchRankedPassRequest): Promise<Reply<MatchRankedPass>>;
+  rankedPass(req: ForProfile<MatchRankedPassRequest>, opts?: TicketCallOptions): Promise<Reply<MatchRankedPass>>;
   checkpoint(id: string, cp: MatchCheckpoint): Promise<Reply<null>>;
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
@@ -50,6 +55,9 @@ export const TICKETS_OFF_MS = 10 * 60_000;
 
 const failed = (status: number, error: string | null, reason: string | null = null, retryAfterMs: number | null = null) => ({ ok: false as const, status, error, reason, retryAfterMs });
 
+/** The wire form of a `ForProfile` request: no profile is an absent field. */
+const wireOf = <T extends { profileId?: string }>({ profileId, ...rest }: ForProfile<T>) => (profileId === null ? rest : { ...rest, profileId });
+
 /** Sends through the account adapter, which owns the session, the headers and the deadline; this maps its reply to `Reply`. */
 export function createTicketClient(deps: { api: AccountRequests }): TicketClient {
   async function call<T>(route: { method: string; path: string }, params: Record<string, string>, body: unknown, guard: ((v: unknown) => v is T) | null, verdictStatus = false, signal?: AbortSignal): Promise<Reply<T>> {
@@ -66,8 +74,8 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
   return {
     usable: () => deps.api.usable(),
     issue: (req, opts) => call(ROUTES.matchTicket, {}, req, ROUTES.matchTicket.res, false, opts?.signal),
-    join: (id, req, opts) => call(ROUTES.matchJoin, { id }, req, ROUTES.matchJoin.res, false, opts?.signal),
-    rankedPass: req => call(ROUTES.matchRankedPass, {}, req, ROUTES.matchRankedPass.res),
+    join: (id, req, opts) => call(ROUTES.matchJoin, { id }, wireOf(req), ROUTES.matchJoin.res, false, opts?.signal),
+    rankedPass: (req, opts) => call(ROUTES.matchRankedPass, {}, wireOf(req), ROUTES.matchRankedPass.res, false, opts?.signal),
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),

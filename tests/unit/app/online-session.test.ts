@@ -13,7 +13,7 @@ function fakeSignaling() {
 
 function setup(over: Partial<OnlineSessionPorts> = {}) {
   const event = { release: vi.fn() };
-  const ranked = { deliver: () => {}, next: () => Promise.resolve(null) };
+  const ranked = { profileId: null, deliver: () => {}, next: () => Promise.resolve(null) };
   const sockets: Array<ReturnType<typeof fakeSignaling>> = [];
   const ports: OnlineSessionPorts = {
     connect: vi.fn(() => { const s = fakeSignaling(); sockets.push(s); return s; }),
