@@ -40,7 +40,6 @@ import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import type { PlayedTicket } from './local-tickets';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
-import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { estimateFor, matchAwards, type MatchAwards } from './settlement';
 import type { HandshakePreview } from '../net/handshake';
 
@@ -172,7 +171,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const issuer = tickets ? createTicketIssuer({ client: tickets, now: d.now, timers, deadlineMs: TICKET_DEADLINE_MS, backsOff: ONLINE_BACKOFF }) : null;
   /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
   const declared = (): MatchDeclared => declaredOf(own(), d.wallNow?.() ?? Date.now());
-  const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), declared, log: seatLog, timers });
+  const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), profile: () => S.profile?.id ?? null, declared, log: seatLog, timers });
   /** The other seat's hello public id, confirmed on this match's ticket (#2370); the replay links only a confirmed one. */
   const peerPublicId = createPeerPublicId(tickets);
   /** The guest's ticket, before `welcome`: casual joins the host's (the join precedes `start`, the server bounds checkpoints from it), ranked takes the server's. A ranked hello that does not fit ends the pairing, never an unverified match. */
@@ -636,11 +635,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       match.conn.apply({ type: 'quick', policy: RANKED, since: d.now() }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.apply({ type: 'searching' });
       startSearchTicker();
-      void seatTickets.bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
+      void seatTickets.pass(g.run(r => r.ranked) ?? seatTickets.rankedWait()).then(pass => {
         if (!g.isCurrent()) return;
-        if (!reply?.ok) { fail(g, new RankedFailed()); return; }
+        if (pass === null) { fail(g, new RankedFailed()); return; }
         match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
-        startQuickAttempt(g, reply.body.pass);
+        startQuickAttempt(g, pass);
       });
     },
     playBotWhileWaiting() {

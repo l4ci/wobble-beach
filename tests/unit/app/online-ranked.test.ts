@@ -119,10 +119,11 @@ describe('ranked(): signed out', () => {
 describe('ranked(): the search', () => {
   it('takes a pass, marks the search ranked and connects with it; no alternatives offer', async () => {
     const tickets = fakeTickets(), t = setup(tickets);
+    t.app.session.profile = { id: 'p1' } as never;
     t.svc.ranked();
     expect(t.conn()).toMatchObject({ phase: 'waiting', policy: RANKED, quick: true, searchSince: Date.now() });
     await flush();
-    expect(tickets.rankedPass).toHaveBeenCalledWith(expect.objectContaining({ version: expect.any(String), declared: expect.any(Object) }));
+    expect(tickets.rankedPass).toHaveBeenCalledWith(expect.objectContaining({ version: expect.any(String), profileId: 'p1', declared: expect.any(Object) }), expect.anything());
     expect(rankedOf(t).pass).toBe('PASS1');
     await vi.advanceTimersByTimeAsync(QUICK_ALTERNATIVES_MS * 2);
     expect(t.conn().alternatives).toBe(false);

@@ -9,6 +9,7 @@ import { testApp } from '../../packages/server/test/test-app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { openPlay, pickSetupInput } from '../visual/menu-entry';
 import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
@@ -57,12 +58,15 @@ test.beforeEach(async () => {
   const journalPath = join(journalDirectory, 'journal.jsonl');
   await initializeDeletionJournal(journalPath);
   const deletion = { deletion: { journalPath } };
-  const { store, auth } = memoryWorld(() => Date.now() + matchOffset);
+  // 2886 pays from the server's economy, so its world is live and open before the first sign-in.
+  const live = test.info().title.startsWith('2886');
+  const { store, auth } = memoryWorld(() => Date.now() + matchOffset, undefined, {}, { economyLive: live });
+  if (live) await store.cutover.open(Date.now());
   guestStore = store;
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -1689,4 +1693,67 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     expect(requests.some(r => r.method === 'POST' && /^\/api\/account\/matches\/tickets\/[^/]+\/join$/.test(r.path))).toBe(true);
     expect(requests.filter(r => r.method === 'GET' && r.path === '/api/account/friends')).toHaveLength(readsBefore);
   } finally { await a.close(); await b.close(); }
+});
+
+test('2886 an online match and its rematch pay both signed-in players what the result screen shows', async ({ browser }) => {
+  test.setTimeout(240_000);   // two real matches to five points, about 30 s each
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  let stirring: ReturnType<typeof setInterval> | undefined;
+  try {
+    const host = await a.newPage(), guest = await b.newPage(), pages = [host, guest];
+    for (const [page, name, email] of [[host, 'Paid Host', 'paid-host@example.test'], [guest, 'Paid Guest', 'paid-guest@example.test']] as const) {
+      await profile(page, name, true);
+      await account(page);
+      await confirmLink(page, await requestLink(page, email));
+      await closeProfile(page);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.economy.v1') ?? '')).toContain('revision');
+    }
+    const seats = await Promise.all(pages.map(async page => ({
+      page, accountId: (await (await page.request.get(origin + '/api/account')).json() as { accountId: string }).accountId,
+      profileId: (await page.evaluate(() => localStorage.getItem('bv.activeProfile')))!,
+    })));
+    const booked = async (s: (typeof seats)[number]) => { const e = await guestStore.ledger.profileEconomy(s.accountId, s.profileId); return { gold: e.gold, xp: e.xp }; };
+    /** What the result card of this player promises: the totals, plus the gold it lists on lines of its own. */
+    const shown = async (page: Page) => {
+      const card = page.locator('#online-end .award');
+      await expect(card).toHaveCount(1);
+      return card.evaluate(el => {
+        const sum = (selector: string) => [...el.querySelectorAll(selector)].reduce((n, line) => n + Number(/\d+/.exec(line.textContent ?? '')?.[0] ?? 0), 0);
+        return { gold: sum('.awtotals .gold, .levelgold, .firstwingold'), xp: sum('.awtotals .plus:not(.gold)') };
+      });
+    };
+
+    for (const page of pages) { await openPlay(page); await page.locator('#oc-friend').click(); await expect(page.locator('#m-online')).toBeVisible(); }
+    await host.locator('#ol-rules .chip').last().click();
+    await pickSetupInput(host.locator('#olcu-points'), /^to 5$/);
+    // Without a two-point lead: idle players take turns at scoring, so a lead of two might never come.
+    await host.locator('#ol-custom .row', { hasText: 'Lead' }).locator('.chip', { hasText: 'Any' }).click();
+    await host.locator('#ol-create').click();
+    await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    await guest.locator('#ol-code').fill((await host.locator('#os-code').textContent())!);
+    await guest.locator('#ol-join').click();
+    await expect(host.locator('#os-start')).toBeVisible({ timeout: 20_000 });
+    await host.locator('#os-start').click();
+    // A short press now and then is real activity (no AFK end) and hardly moves the player, so the points fall by themselves.
+    stirring = setInterval(() => { for (const p of pages) void p.keyboard.press('d', { delay: 250 }).catch(() => {}); }, 4_000);
+
+    const promised = seats.map(() => ({ gold: 0, xp: 0 }));
+    for (const match of [1, 2]) {
+      for (const page of pages) await expect(page.locator('#online-end')).toBeVisible({ timeout: 90_000 });
+      for (const [i, s] of seats.entries()) {
+        const card = await shown(s.page);
+        expect(card.xp).toBeGreaterThan(0);
+        promised[i]!.gold += card.gold; promised[i]!.xp += card.xp;
+        await expect.poll(() => booked(s), { timeout: 20_000 }).toEqual(promised[i]);
+        // Quests and achievements count the match for the profile that played it.
+        expect((await guestStore.achievements.progress(s.accountId, s.profileId)).progress?.counters.games).toBe(match);
+        expect((await guestStore.quests.state(s.accountId, s.profileId))?.settlementSequence).toBe(match);
+        // Nothing is paid twice: one match row per ticket.
+        expect((await guestStore.ledger.entries(s.accountId)).filter(e => e.source === 'match')).toHaveLength(match);
+      }
+      if (match === 2) break;
+      for (const page of pages) await page.locator('#oe-rematch').click();
+      for (const page of pages) await expect(page.locator('#online-end')).toBeHidden({ timeout: 20_000 });
+    }
+  } finally { clearInterval(stirring); await a.close(); await b.close(); }
 });

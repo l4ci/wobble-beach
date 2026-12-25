@@ -24,21 +24,53 @@ function setup(over: Partial<TicketIssuer> | null = {}, usable = true) {
     retryInMs: () => 0,
     issue: vi.fn(() => issued(ticket(0))),
     join: vi.fn(() => issued(ticket(1))),
-    bracket: vi.fn(),
+    pass: vi.fn(() => Promise.resolve({ ok: true as const, body: { pass: 'PASS1', expiresAt: 0 } })), bracket: vi.fn(),
     failed: vi.fn(),
     ...over,
   } satisfies TicketIssuer;
   const log = { info: vi.fn(), warn: vi.fn() };
-  const deps: SeatTicketDeps = { issuer, usable: () => usable, declared: () => DECLARED, log };
-  return { tickets: createSeatTickets(deps), issuer, log };
+  const who = { profile: 'p1' as string | null };
+  const deps: SeatTicketDeps = { issuer, usable: () => usable, profile: () => who.profile, declared: () => DECLARED, log };
+  return { tickets: createSeatTickets(deps), issuer, log, who };
 }
 const noRanked = () => Promise.reject(new Error('a casual host never waits for a ranked ticket'));
+
+describe('#2886: the ticket belongs to the profile that plays', () => {
+  it('host, guest and ranked search each name it; null only without a profile', async () => {
+    const t = setup(), named = expect.objectContaining({ profileId: 'p1' }) as unknown;
+    const wait = t.tickets.rankedWait();
+    await t.tickets.issue(RULES);
+    await t.tickets.forGuest(preview());
+    await expect(t.tickets.pass(wait)).resolves.toBe('PASS1');
+    expect(t.issuer!.issue).toHaveBeenCalledWith(named);
+    expect(t.issuer!.join).toHaveBeenCalledWith(named, expect.anything());
+    expect(t.issuer!.pass).toHaveBeenCalledWith(named);
+    t.who.profile = null;
+    await t.tickets.issue(RULES);
+    expect(t.issuer!.issue).toHaveBeenLastCalledWith(expect.objectContaining({ profileId: null }));
+  });
+
+  it('a profile switch between the ask and the start drops the ticket: the wrong profile is never booked', async () => {
+    const t = setup(), wait = t.tickets.rankedWait();
+    const host = await t.tickets.issue(RULES), guest = await t.tickets.forGuest(preview());
+    await t.tickets.pass(wait);
+    wait.deliver(ticket(0));
+    const ranked = await wait.next();
+    for (const [got, side] of [[host, 0], [guest, 1], [ranked, 0]] as const) {
+      t.who.profile = 'p1';
+      expect(t.tickets.seat(got, result(), side)).toBe(got);
+      t.who.profile = 'p2';
+      expect(t.tickets.seat(got, result(), side)).toBeNull();
+    }
+    expect(t.log.warn).toHaveBeenCalledWith('match ticket T1: asked for another profile, not verified');
+  });
+});
 
 describe('host: which ticket the hello names', () => {
   it('issued and wanted: asks the route with the rules and the event, and takes its ticket', async () => {
     const t = setup(), event = weeklyEventAt(Date.UTC(2026, 10, 18, 12));
     await expect(t.tickets.forHost('issued', RULES, event, noRanked)).resolves.toMatchObject({ id: 'T1', side: 0 });
-    expect(t.issuer!.issue).toHaveBeenCalledWith({ mode: 'online', rules: RULES, declared: DECLARED,
+    expect(t.issuer!.issue).toHaveBeenCalledWith({ mode: 'online', rules: RULES, profileId: 'p1', declared: DECLARED,
       event: { kind: event.kind, catalogVersion: event.catalogVersion, weekId: event.weekId, eventId: event.eventId } });
   });
 
