@@ -1,32 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
-import { visibilityChoice } from '../../../src/ui/components/visibility-choice';
+import { paintBeachPictures } from '../../../src/ui/components/beach-picture';
 import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
-vi.mock('../../../src/ui/components/visibility-choice', () => ({ visibilityChoice: vi.fn() }));
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/components/beach-picture', async original => ({ ...await original<typeof import('../../../src/ui/components/beach-picture')>(), paintBeachPictures: vi.fn(() => null) }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-function screen(board?: NonNullable<LeaderboardPorts['cloud']>['board'], view: unknown = { status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }) {
+const reply = (me: unknown, extra: object = {}) => ({ top: [], me, asOf: 1, activeDays: 30, regional: [], ...extra });
+const look = (id: string, color: string) => ({ id, name: id, color, country: 'DE', skin: { id: 'bumps', parts: [] } });
+function screen(view: unknown = { status: 'ready', reply: reply({ state: 'unrated' }) }, more: { phase?: string; boardProfileId?: string } = {}) {
   /** A closed menu hides every node's ancestor. */
   const menu = { closed: false };
   const dom = fakeDom({ hidden: true, document: { hidden: false }, extend: () => ({ closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) }) });
   const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
   const refresh = vi.fn(async (_opts?: { background?: boolean }) => {});
+  const actions = { online: { ranked: vi.fn() }, showProfile: vi.fn() }, status = vi.fn(), account = vi.fn();
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {} }, ...(board ? { board } : {}) },
+    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
+      board: { view: () => ({ boardProfileId: more.boardProfileId ?? null }) }, account: { open: account } },
+    session: { profile: look('p-ada', 'Orange'), profiles: [look('p-ada', 'Orange'), look('p-bo', 'Blau')] },
+    query: { features: { skins: true }, phase: more.phase ?? 'menu' }, actions, screens: { onlineStatus: { open: status } },
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, left);
   /** The router hides the screen (any way out, not only Back). */
   const close = () => { dom.get('m-leaderboard').hidden = true; };
   const back = () => { dom.get('lb-back').fire('click'); };
-  return { ...dom, setMenuClosed, handle, refresh, open, svcClose, left, close, back };
+  return { ...dom, actions, status, account, setMenuClosed, handle, refresh, open, svcClose, left, close, back };
 }
 
 describe('leaderboard screen and its reload (#1414, #1438)', () => {
@@ -41,24 +46,6 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     s.close();
     expect(state()).toBe('closed');
   });
-  it('#2322 a guest gets the rules tip, never the Hide-me row', () => {
-    const s = screen({ view: () => ({ status: 'ready', visibility: 'public', saving: false }) } as unknown as NonNullable<LeaderboardPorts['cloud']>['board'],
-      { status: 'ready', reply: { top: [], me: { state: 'guest' }, asOf: 1, activeDays: 30, regional: [] } });
-    s.handle.show();
-    expect(s.get('lb-rulesrow').hidden).toBe(false);
-    expect(s.get('lb-visrow').hidden).toBe(true);
-  });
-  it('#2313 the scope tabs hold their row while the board loads', () => {
-    const s = screen(undefined, { status: 'loading', reply: null });
-    s.handle.show();
-    expect(s.get('lb-scopes').hidden).toBe(false);
-  });
-  it('#1699 the rules tip shows for a signed-in player without a board entry, the Hide-me row does not', () => {
-    const s = screen();
-    s.handle.show();
-    expect(s.get('lb-rulesrow').hidden).toBe(false);
-    expect(s.get('lb-visrow').hidden).toBe(true);
-  });
   it('Back closes the reload through the service before it leaves (AC-3)', () => {
     const s = screen();
     s.handle.show('direct');
@@ -66,23 +53,54 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     expect(s.svcClose).toHaveBeenCalledTimes(1);
     expect(s.left).toHaveBeenCalledTimes(1);
   });
-  it('a failed visibility save rebuilds the chips, so they show the saved state again', async () => {
-    let onPick: ((v: 'public' | 'private') => void) | undefined;
-    vi.mocked(visibilityChoice).mockImplementation((_el, _value, fn) => { onPick = fn; });
-    const board = { view: () => ({ status: 'ready', visibility: 'public', saving: false }), setVisibility: vi.fn(() => Promise.reject(new Error('500'))) } as unknown as NonNullable<LeaderboardPorts['cloud']>['board'];
-    const s = screen(board);
-    s.handle.show('direct');
-    const built = vi.mocked(visibilityChoice).mock.calls.length;
-    onPick?.('private');
-    await vi.waitFor(() => expect(vi.mocked(visibilityChoice).mock.calls.length).toBeGreaterThan(built));
-    expect(vi.mocked(visibilityChoice).mock.lastCall?.[1]).toBe('public');
+});
+
+describe('the bar and its buttons (#2882)', () => {
+  it('has no bar before a reply and without an account server; the tabs stand only beside a regional board (AC-4)', () => {
+    for (const view of [{ status: 'loading', reply: null }, { status: 'error', reply: null }, { status: 'off', reply: null }]) {
+      const s = screen(view); s.handle.show();
+      expect(s.get('lb-foot').hidden, view.status).toBe(true);
+      expect(s.get('lb-scopes').hidden, view.status).toBe(true);
+      expect(s.get('lb-top').hidden, view.status).toBe(view.status === 'off');
+    }
+    const s = screen(); s.handle.show();
+    expect(s.get('lb-foot').hidden).toBe(false);
+    expect(s.get('lb-scopes').hidden).toBe(true);
+    const r = screen({ status: 'ready', reply: reply({ state: 'unrated' }, { regional: [{ scope: 'country', region: 'DE', top: [], me: { state: 'unrated' } }] }) });
+    r.handle.show();
+    expect(r.get('lb-scopes').hidden).toBe(false);
   });
-  it('a re-render with the same board entry keeps the visibility chips, so their focus stays (AC-4)', () => {
-    const board = { view: () => ({ status: 'ready', visibility: 'public', saving: false }), setVisibility: vi.fn() } as unknown as NonNullable<LeaderboardPorts['cloud']>['board'];
-    const s = screen(board);
-    s.handle.show('direct');
-    const built = vi.mocked(visibilityChoice).mock.calls.length;
+  it('Play Ranked starts the search as the Play menu does', () => {
+    const s = screen(); s.handle.show();
+    s.get('lb-play').click();
+    expect(s.actions.online.ranked).toHaveBeenCalledTimes(1);
+    expect(s.status).toHaveBeenCalledExactlyOnceWith('play');
+  });
+  it('a match under the screen offers no search', () => {
+    const s = screen(undefined, { phase: 'paused' }); s.handle.show();
+    expect(s.get('lb-foot').innerHTML).not.toContain('lb-play');
+  });
+  it('Change opens the profile editor, Sign in the account', () => {
+    const s = screen({ status: 'ready', reply: reply({ state: 'hidden', rating: 1200, games: 20, provisional: false }) }); s.handle.show();
+    s.get('lb-change').click();
+    expect(s.actions.showProfile).toHaveBeenCalledExactlyOnceWith('leaderboard');
+    const g = screen({ status: 'ready', reply: reply({ state: 'guest' }) }); g.handle.show();
+    g.get('lb-signin').click();
+    expect(g.account).toHaveBeenCalledTimes(1);
+  });
+  it('the wobble is the profile that stands on the board, else the active one', () => {
+    const fills = () => vi.mocked(paintBeachPictures).mock.calls.flatMap(([, looks]) => looks.map(l => l.fill));
+    screen(undefined, { boardProfileId: 'p-bo' }).handle.show();
+    const bo = fills(); vi.mocked(paintBeachPictures).mockClear();
+    screen().handle.show();
+    expect(new Set(bo).size).toBe(1);
+    expect(new Set(fills()).size).toBe(1);
+    expect(fills()[0]).not.toBe(bo[0]);
+  });
+  it('a re-render of the same view paints nothing again, so nodes and focus stay (#1414 AC-4)', () => {
+    const s = screen(); s.handle.show();
+    const painted = vi.mocked(paintBeachPictures).mock.calls.length;
     s.handle.render(); s.handle.render();
-    expect(vi.mocked(visibilityChoice).mock.calls.length).toBe(built);
+    expect(vi.mocked(paintBeachPictures).mock.calls.length).toBe(painted);
   });
 });

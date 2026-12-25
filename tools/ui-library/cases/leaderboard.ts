@@ -5,15 +5,16 @@ import { cardRoot } from '../case-setup';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } from '@wobble/shared/protocol';
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
+import type { LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { screenModel } from '../screen-fixture';
 import { click } from '../acts';
 import { cloudOf } from '../cloud-fixture';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const NOTE = 'Production view + fixture ports: the leaderboard port returns a view the case sets per state, refresh and "Hide me" are emitted as events; nothing leaves the frame.';
+const NOTE = 'Production view + fixture ports: the leaderboard port returns a view the case sets per state; refresh, sign-in, the ranked search and the way to the profile editor are emitted as events; nothing leaves the frame.';
 const sources: SourceRef[] = [
-  { file: 'src/ui/screens/leaderboard.ts', symbol: 'mountLeaderboard / leaderboardBody / leaderboardRow / leaderboardMe', selector: '#m-leaderboard' },
+  { file: 'src/ui/screens/leaderboard.ts', symbol: 'mountLeaderboard / leaderboardBody / leaderboardRow / leaderboardBar', selector: '#m-leaderboard' },
   { file: 'src/ui/contracts/leaderboard.ts', symbol: 'LeaderboardView' }, { file: 'packages/shared/src/protocol/leaderboard.ts', symbol: 'LeaderboardReply' },
 ];
 const obligations = ['The request, the 401/410/500 mapping and the stale-reply guard are covered by tests/unit/app/leaderboard.test.ts; the HTML per state by tests/unit/ui/leaderboard-screen.test.ts.'];
@@ -27,7 +28,7 @@ const TOP: LeaderboardRow[] = [
   row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4, publicId: PID.Bo }), row(5, 'Kenji', 'JP', 1590, { publicId: PID.Kenji }),
 ];
 const LONG = 'Wolfgang Amadeus W';
-/** A longer board (#2818): 45 places with long names on and below the medals; the own row sits at `own`. */
+/** A longer board (#2818): 45 places with long names on and below the podium; the own row sits at `own`. */
 const FULL_NAMES = ['Maximiliane Sonnen', LONG, 'Bartholomew Sandy', 'Ada', 'WWWWWWWWWWWWWWWWWW', 'Kenji', 'Juno', 'Anna-Lena Sandburg', 'Bo'];
 const FULL_LANDS = ['DE', 'AT', 'GB', 'FR', 'TR', 'JP', 'XX', 'DK', 'PL'];
 const full = (own: number): LeaderboardReply => {
@@ -40,10 +41,13 @@ const withMe = (me: LeaderboardMe): LeaderboardRow[] => TOP.map(r => me.state ==
 
 /** The mounted case: its view object (returned by the fixture port) and the screen's render. */
 let live: { view: Mutable<LeaderboardView>; render(): void } | null = null;
-const set = (status: LeaderboardView['status'], next: LeaderboardReply | null) => (): void => {
+const set = (status: LeaderboardView['status'], next: LeaderboardReply | null) => async (): Promise<void> => {
   if (!live) throw new Error('No leaderboard case is mounted');
   Object.assign(live.view, { status, reply: next }); live.render();
+  await painted();
 };
+/** The picture and the wobbles draw after the markup stands. */
+const painted = async (): Promise<void> => { while (document.querySelector('#m-leaderboard :is(.beach-back, #lb-foot:not([hidden]) canvas):not([data-ready])')) await new Promise(done => requestAnimationFrame(done)); };
 
 async function mount(fixture: FixtureContext, visibility: 'public' | 'private', initial: LeaderboardView): Promise<void> {
   const view: Mutable<LeaderboardView> = { ...initial };
@@ -51,10 +55,15 @@ async function mount(fixture: FixtureContext, visibility: 'public' | 'private', 
     import('../../../src/ui/screens/leaderboard'),
     screenModel(fixture, { profile: true, account: 'signed-in', board: { status: 'ready', visibility }, leaderboard: view }),
   ]);
-  const handle = mountLeaderboard(cardRoot(), model.ctx, () => fixture.emit({ name: 'leaderboard.back' }));
+  const handle = mountLeaderboard(cardRoot(), {
+    ...model.ctx,
+    actions: { showProfile: from => fixture.emit({ name: 'leaderboard.change', value: from }), online: { ranked: () => fixture.emit({ name: 'leaderboard.ranked' }) } },
+    screens: { onlineStatus: { open: from => fixture.emit({ name: 'leaderboard.search', value: from }) } } as LeaderboardPorts['screens'],
+  }, () => fixture.emit({ name: 'leaderboard.back' }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show();
   live = { view, render: () => handle.render() };
+  await painted();
 }
 
 /** Regional boards (#1699): the reply of an Austrian-German player with the EU and DE boards open. */
@@ -66,85 +75,96 @@ const regional = (boards: LeaderboardReply['regional']) => set('ready', { ...rep
 const TABS = '#lb-scopes:not([hidden])[role=tablist]';
 /** The board without an account (#2322): the public rows, no own row, and the regional boards of the local profile's country. */
 const GUEST: LeaderboardReply = { ...reply({ state: 'guest' }), regional: REGIONAL.map(b => ({ ...b, top: b.top.map(r => ({ ...r, you: false })), me: { state: 'guest' } })) };
-const VIS = '#lb-visrow:not([hidden]) #lb-vis[role=group][aria-labelledby="l-lb-vis"]';
 const ready = (me: LeaderboardMe) => set('ready', reply(me, withMe(me)));
+/** A place on the podium by its column: 1 in the middle, 2 left, 3 right. */
+const at = (column: number, rest = '') => `.lb-steps > .lb-at-${column}${rest}`;
+/** The one button of the bar, and the bar without a rank. */
+const say = (state: string, text: TextKey, button: [string, TextKey] | null, act?: StateExpectation['act'], params?: Record<string, string | number>): StateExpectation[] => [
+  { state, selector: '#lb-foot:not([hidden]) > .lb-face + .lb-say', text: key(text, params), absent: button ? '#lb-foot .lb-place' : '#lb-foot :is(.lb-place, button)', ...(act ? { act } : {}) },
+  ...(button ? [{ state, selector: `#lb-foot > button#${button[0]}:only-of-type`, text: key(button[1]), role: 'button' as const }] : []),
+];
 const expectations: StateExpectation[] = [
-  { state: 'off', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-visrow:not([hidden])', act: set('off', null) },
+  { state: 'off', selector: '#lb-body .empty-state .lb-status', text: key('screens.leaderboard.signin'), absent: ':is(#lb-top, #lb-foot):not([hidden])', act: set('off', null) },
   { state: 'off', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
-  { state: 'off', selector: '#lb-body', absent: '#lb-rulesrow:not([hidden])' },
-  { state: 'off', selector: '#lb-body', absent: '#lb-scopes:not([hidden])' },
-  // Loading and error keep the tab row and the list area of the board (#2313).
-  { state: 'loading', selector: '#lb-body[aria-busy="true"] .lb-status', text: key('screens.leaderboard.loading'), absent: '.lb-list', act: set('loading', null) },
-  { state: 'loading', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal') },
-  { state: 'error', selector: '#lb-body .lb-status', text: key('screens.leaderboard.error'), act: set('error', null) },
-  { state: 'error', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal') },
-  { state: 'error', selector: '#lb-retry', text: key('screens.leaderboard.retry') },
-  { state: 'empty', selector: '#lb-body .lb-status', text: key('screens.leaderboard.empty'), absent: '.lb-row', act: set('ready', reply({ state: 'unrated' }, [])) },
+  { state: 'off', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), role: 'button' },
+  { state: 'loading', selector: '#lb-body[aria-busy="true"] .lb-status', text: key('screens.leaderboard.loading'), absent: '.lb-stage, #lb-foot:not([hidden]), #lb-scopes:not([hidden])', act: set('loading', null) },
+  { state: 'loading', selector: '#lb-top:not([hidden]) #lb-when', text: key('screens.leaderboard.when', { days: 30 }) },
+  { state: 'error', selector: '#lb-body .lb-status', text: key('screens.leaderboard.error'), absent: '.lb-stage, #lb-foot:not([hidden])', act: set('error', null) },
+  { state: 'error', selector: '#lb-retry', text: key('screens.leaderboard.retry'), role: 'button' },
+  { state: 'empty', selector: '#lb-body .lb-status', text: key('screens.leaderboard.empty'), absent: '.lb-row, .lb-stage', act: set('ready', reply({ state: 'unrated' }, [])) },
   { state: 'empty', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
-  { state: 'empty', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated') },
-  { state: 'ready', selector: '.lb-list .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '.lb-gap', act: ready(mine(2)) },
-  { state: 'ready', selector: '.lb-row:nth-child(4) .lb-prov[title]', text: '?' },
-  // A name with a public id links to the public profile (#2325); a row without one keeps the plain name.
-  { state: 'ready', selector: `.lb-row:nth-child(1) a.lb-name[href="#/p/${PID.Malik}"]`, text: 'Malik', role: 'link' },
-  { state: 'ready', selector: '.lb-row:nth-child(3) span.lb-name', text: 'Juno' },
-  { state: 'ready', selector: `${VIS} .chip.on:nth-child(1)[aria-pressed="true"]`, text: key('screens.profile.visibilityPublic') },
-  { state: 'ready', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-continent' },
-  { state: 'ready', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
-  { state: 'rules-help', selector: '#lb-rules-help .helppanel:not([hidden])', text: () => `${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`, act: () => click('#lb-rules-help .helpbtn') },
-  { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rank', text: '140', act: ready(mine(140)) },
-  { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rating', text: '1180' },
-  { state: 'no-entry', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meNoEntry', { rating: 1180 }), absent: '.lb-row.you', act: ready({ state: 'no-entry', rating: 1180, games: 9, provisional: true }) },
-  { state: 'no-entry', selector: '#lb-body .lb-me .lb-prov[title]', text: '?' },
-  { state: 'unrated', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated'), absent: '.lb-row.you', act: ready({ state: 'unrated' }) },
-  { state: 'inactive', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meInactive', { days: 30 }), absent: '.lb-row.you', act: ready({ state: 'inactive', rating: 1180, games: 9, provisional: true, hidden: false }) },
-  { state: 'tie', selector: '.lb-list .lb-row:nth-child(2) .lb-rank', text: '2', act: set('ready', reply({ state: 'unrated' }, [
+  ...say('empty', 'screens.leaderboard.meUnrated', ['lb-play', 'screens.leaderboard.play']),
+  // The own rank below the podium: the row in the list, and the bar with rank and rating.
+  { state: 'ready', selector: '.lb-board .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '#lb-scopes:not([hidden])', act: set('ready', full(4)) },
+  { state: 'ready', selector: '#lb-foot .lb-place > b', text: '4', also: '#lb-foot .lb-face canvas[data-ready]' },
+  { state: 'ready', selector: '#lb-foot .lb-value > span', text: key('screens.leaderboard.provisional') },
+  { state: 'ready', selector: '.lb-stage > .beach-back[data-frame="stage"][data-ready]', also: `${at(1, '.place-1')} .lb-pole .flag-icon img` },
+  { state: 'ready', selector: '#lb-when', text: key('screens.leaderboard.when', { days: 30 }) },
+  // You on the podium: your wobble in place of the flag. A name with a public id links to the public profile (#2325), one without stays plain.
+  { state: 'top', selector: `${at(2, '.place-2.you[aria-current="true"]')} .lb-step .beach-figure > canvas[data-ready]`, absent: `${at(2)} .lb-pole`, act: ready(mine(2)) },
+  { state: 'top', selector: `${at(1)} a.lb-plate[href="#/p/${PID.Malik}"] .lb-plate-name`, text: 'Malik' },
+  { state: 'top', selector: `${at(3)} span.lb-plate .lb-plate-name`, text: 'Juno' },
+  { state: 'top', selector: '#lb-foot .lb-place > b', text: '2' },
+  { state: 'top', selector: '.lb-board .lb-row:nth-child(1) .lb-rank', text: '4' },
+  // The rating is provisional: words under the name (list and podium), no "?" (#2882 AC-5).
+  { state: 'provisional', selector: `${at(3)} .lb-plate small`, text: key('screens.leaderboard.provisional'), absent: '#m-leaderboard .lb-prov', act: set('ready', reply(mine(2), withMe(mine(2)).map(r => r.rank === 3 ? { ...r, provisional: true } : r))) },
+  { state: 'provisional', selector: '.lb-board .lb-row:nth-child(1) .lb-who small', text: key('screens.leaderboard.provisional') },
+  { state: 'outside', selector: '#lb-foot .lb-place > b', text: '140', absent: '.lb-row.you, .lb-steps .you', act: ready(mine(140)) },
+  { state: 'outside', selector: '#lb-foot .lb-value > b', text: '1180' },
+  ...say('no-entry', 'screens.leaderboard.meNoEntry', null, ready({ state: 'no-entry', rating: 1180, games: 9, provisional: true })),
+  ...say('unrated', 'screens.leaderboard.meUnrated', ['lb-play', 'screens.leaderboard.play'], ready({ state: 'unrated' })),
+  ...say('inactive', 'screens.leaderboard.meIdle', ['lb-play', 'screens.leaderboard.play'], ready({ state: 'inactive', rating: 1180, games: 9, provisional: true, hidden: false }), { days: 30 }),
+  { state: 'few', selector: `${at(2)} .lb-plate-name`, text: 'Ada', absent: `${at(3)}, .lb-row`, act: set('ready', reply({ state: 'unrated' }, TOP.slice(0, 2))) },
+  // Ties: the same height and colour for the same rank; tied players without a step lead the list with rank and medal.
+  { state: 'tie', selector: `${at(2, '.place-2')} .lb-block`, text: '2', act: set('ready', reply({ state: 'unrated' }, [
     row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(2, 'Juno', 'XX', 1688), row(4, 'Bo', 'AT', 1604),
   ])) },
-  { state: 'tie', selector: '.lb-list .lb-row:nth-child(3) .lb-rank', text: '2' },
-  { state: 'tie', selector: '.lb-list .lb-row:nth-child(4) .lb-rank', text: '4' },
-  { state: 'long-name', selector: '.lb-row.you .lb-name', text: LONG, act: () => {
+  { state: 'tie', selector: `${at(3, '.place-2')} .lb-block`, text: '2', absent: '.lb-steps .place-3' },
+  { state: 'tie', selector: '.lb-board .lb-row:nth-child(1) .lb-rank', text: '4', absent: '.lb-row[class*="place-"]' },
+  { state: 'tie-list', selector: `${at(3, '.place-1')} .lb-block`, text: '1', act: set('ready', reply({ state: 'listed', row: row(1, 'Bo', 'AT', 1712, { you: true }) }, [
+    row(1, 'Malik', 'TR', 1712), row(1, 'Ada', 'DE', 1712), row(1, 'Juno', 'XX', 1712), row(1, 'Bo', 'AT', 1712, { you: true }), row(1, LONG, 'AT', 1712), row(6, 'Kenji', 'JP', 1590),
+  ])) },
+  { state: 'tie-list', selector: '.lb-board .lb-row.you.place-1:nth-child(1) .lb-rank', text: '1' },
+  { state: 'tie-list', selector: '.lb-board .lb-row.place-1:nth-child(2) .lb-rank', text: '1', absent: '.lb-row:nth-child(3)[class*="place-"]' },
+  { state: 'long-name', selector: `${at(3, '.you')} .lb-plate-name`, text: LONG, act: () => {
     const me: LeaderboardMe = { state: 'listed', row: row(3, LONG, 'XX', 1650, { you: true }) };
-    set('ready', reply(me, TOP.map(r => r.rank === 3 ? me.row : r)))();
+    return set('ready', reply(me, [row(1, 'WWWWWWWWWWWWWWWWWW', 'TR', 1712), row(2, 'Bartholomäus Krüge', 'DE', 1688, { provisional: true }), me.row, row(4, 'WWWWWWWWWWWWWWWWWW', 'AT', 1604, { provisional: true })]))();
   } },
-  // Medals on the places 1 to 3 (#2818): the own row keeps its highlight with a medal; a reload keeps the board without a loading line.
-  { state: 'medals', selector: '.lb-list .lb-row.place-1:nth-child(1) .lb-rank', text: '1', act: set('ready', full(2)) },
-  { state: 'medals', selector: '.lb-list .lb-row.you.place-2:nth-child(2) .lb-rank', text: '2' },
-  { state: 'medals', selector: '.lb-list .lb-row.place-3:nth-child(3) .lb-rank', text: '3', absent: '.lb-row:nth-child(n+4):is(.place-1,.place-2,.place-3)' },
-  { state: 'reloading', selector: '#lb-body[aria-busy="true"] .lb-row.you.place-2 .lb-rank', text: '2', absent: '#lb-body .lb-status', act: set('loading', full(2)) },
-  { state: 'place-40', selector: '.lb-list .lb-row.you:nth-child(40) .lb-rank', text: '40', absent: '.lb-gap', act: set('ready', full(40)) },
+  // A reload keeps the board without a loading line (#2818); a failed one says so above it.
+  { state: 'reloading', selector: `#lb-body[aria-busy="true"] ${at(2, '.you')} .lb-block`, text: '2', absent: '#lb-body .lb-status', act: set('loading', full(2)) },
+  { state: 'reload-error', selector: '#lb-body > .lb-msg .lb-status', text: key('screens.leaderboard.error'), also: '#lb-body > .lb-msg + .lb-split .lb-stage', act: set('error', full(2)) },
+  { state: 'place-40', selector: '.lb-board .lb-row.you:nth-child(37) .lb-rank', text: '40', act: set('ready', full(40)) },
+  { state: 'place-40', selector: '#lb-foot .lb-place > b', text: '40' },
   { state: 'scopes', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), act: regional(REGIONAL) },
   { state: 'scopes', selector: `${TABS} #lb-scope-continent[aria-selected="false"]`, text: key('screens.leaderboard.continent.EU') },
   { state: 'scopes', selector: `${TABS} #lb-scope-country[aria-selected="false"]`, text: key('country.DE') },
-  { state: 'scopes', selector: '.lb-list .lb-row:nth-child(5) .lb-name', text: 'Kenji' },
+  { state: 'scopes', selector: '.lb-board .lb-row:nth-child(2) .lb-name', text: 'Kenji' },
   { state: 'scope-country', selector: `${TABS} #lb-scope-country[aria-selected="true"]`, text: key('country.DE'), act: () => click('#lb-scope-country') },
-  { state: 'scope-country', selector: '.lb-list .lb-row.you .lb-rank', text: '1' },
-  { state: 'scope-country', selector: '.lb-list .lb-row:nth-child(2) .lb-name', text: 'Lena', absent: '.lb-row:nth-child(3)' },
+  { state: 'scope-country', selector: `${at(1, '.you')} .lb-block`, text: '1', also: '#lb-foot .lb-place' },
+  { state: 'scope-country', selector: `${at(2)} .lb-plate-name`, text: 'Lena', absent: `${at(3)}, .lb-row` },
   { state: 'scope-fallback', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-country', act: regional(REGIONAL.slice(0, 1)) },
-  { state: 'scope-fallback', selector: '.lb-list .lb-row.you .lb-rank', text: '2', absent: '#lb-retry' },
-  { state: 'guest', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meGuest'), absent: '.lb-row.you', act: set('ready', GUEST) },
-  { state: 'guest', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), absent: '#lb-visrow:not([hidden])' },
-  { state: 'guest', selector: `${TABS} #lb-scope-country`, text: key('country.DE') },
-  { state: 'guest', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
+  { state: 'scope-fallback', selector: '#lb-foot .lb-place > b', text: '2', absent: '#lb-retry' },
+  { state: 'scopes-long', selector: `${TABS} #lb-scope-continent`, text: key('screens.leaderboard.continent.NA'), act: regional([{ ...REGIONAL[0]!, region: 'NA' }, { ...REGIONAL[1]!, region: 'US' }]) },
+  { state: 'scopes-long', selector: `${TABS} #lb-scope-country`, text: key('country.US') },
+  ...say('guest', 'screens.leaderboard.meGuest', ['lb-signin', 'screens.leaderboard.signIn'], set('ready', GUEST)),
+  { state: 'guest', selector: `${TABS} #lb-scope-country`, text: key('country.DE'), absent: '.you' },
 ];
 
 const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
-    description: `Sign-in hint (only without an account server), loading (Global tab and list area already in place), error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) a long name that wraps to two lines, the medals on the places 1 to 3 with the own row on place 2 (#2818), the same list while it reloads, and the own row on place 40 of a longer list. The rules tip (who is listed, when regional boards appear) in its own row. With regional boards (#1699) the scope tabs Global, continent and country; the country board selected; and Global again when the selected board is gone from the next reply. A player without an account (#2322) sees the public board with the regional boards of the local profile's country and, in place of the own line, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
-    sources, obligations, capabilities: 'Real leaderboard factory, flags, visibility chips and close X; the profile and board entry live in the fixture.',
+    description: `The board (#2882): the first three players on the podium with name, flag and rating, your own wobble when you are one of them, the list from place 4, the window of the board beside the tabs, and one bar at the bottom with your state. States: the sign-in hint (only without an account server), loading, an error with Retry, an empty board, the own place in the list, on the podium, outside the list (rank 140) and on place 40 of a longer list, provisional ratings in words, no entry, unrated, inactive (no ranked duel in 30 days), two players, ties on the podium (1, 2, 2, 4: equal steps) and past it (five on rank 1: the last two lead the list with the medal), long names, the same board while it reloads and after a failed reload. With regional boards (#1699) the tabs Global, continent and country; the country board selected; Global again when the selected board is gone from the next reply; and region names too long for one line on a phone. A player without an account (#2322) sees the public board and, in the bar, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
+    sources, obligations, capabilities: 'Real leaderboard factory, beach picture, flags, wobble renderer and close X; the profile and board entry live in the fixture.',
      expectations,
     mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
   },
   {
     ...decl('leaderboard-hidden'), title: 'Leaderboard · private', group: 'Screens', owners: ['m-leaderboard'],
-    description: `The profile is Private (#2325 T3, the former "Hide me"): the Private chip is selected and the own line names the rating (20 games, so no provisional mark). ${NOTE}`,
-    sources, obligations, capabilities: 'Real leaderboard factory and visibility chips; the board entry port is the fixture one.',
+    description: `The profile is not public (#2325 T3, #2882): the bar says so without the rating, and Change leads to the visibility in the profile editor. ${NOTE}`,
+    sources, obligations, capabilities: 'Real leaderboard factory; the board entry port is the fixture one.',
      expectations: [
-      { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
-      { state: 'hidden', selector: `${VIS} .chip.on:nth-child(3)[aria-pressed="true"]`, text: key('screens.profile.visibilityPrivate') },
-      { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
-      { state: 'hidden', selector: '#lb-vis-help .helpbtn', attribute: ['aria-expanded', 'false'] },
-      { state: 'hide-help', selector: '#lb-vis-help .helppanel:not([hidden])', text: key('screens.profile.visibilityHint'), act: () => click('#lb-vis-help .helpbtn') },
+      ...say('hidden', 'screens.leaderboard.meHidden', ['lb-change', 'screens.leaderboard.change']),
+      { state: 'hidden', selector: '#lb-foot', absent: '.lb-row.you, .lb-steps .you, #lb-foot .lb-value' },
     ],
     mount: fixture => mount(fixture, 'private', { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },

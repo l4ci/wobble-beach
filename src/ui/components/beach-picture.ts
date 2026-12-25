@@ -4,7 +4,7 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { drawFigures } from './figure-canvases';
 
 export interface BeachPicture {
-  /** The shape of the backdrop: `wide` for a hero with figures, `tile` for a small picture with a motif. */
+  /** The shape of the backdrop: `wide` for a hero with figures, `tile` for a small picture with a motif, `stage` for the podium. */
   frame: BeachFrame;
   /** The kind of match, as in the Play menu. */
   sky: BeachSky;
@@ -18,13 +18,16 @@ export interface BeachPicture {
   content?: string;
 }
 
+/** The place of one wobble, for an owner that puts it into its own markup; `paintBeachPictures` finds it there too. */
+export const beachFigure = (): string => '<span class="beach-figure"><canvas aria-hidden="true"></canvas></span>';
+
 /**
  * The beach of the play tiles as a framed picture (#2881): statistics, leaderboard and replays put a wobble, a prop or text on it.
  * The canvases are decoration and stay empty until `paintBeachPictures` runs; place and size are CSS (components/beach-picture.css).
  */
 export function beachPicture({ frame, sky, motif, figures = 0, className, content = '' }: BeachPicture): string {
   return `<div class="beach${className ? ` ${className}` : ''}"><canvas class="beach-back" data-frame="${frame}" data-sky="${sky}"${motif ? ` data-motif="${motif}"` : ''} aria-hidden="true"></canvas>`
-    + '<span class="beach-figure"><canvas aria-hidden="true"></canvas></span>'.repeat(figures) + `${content}</div>`;
+    + beachFigure().repeat(figures) + `${content}</div>`;
 }
 
 /**
