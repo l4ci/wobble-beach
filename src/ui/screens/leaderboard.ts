@@ -61,12 +61,12 @@ function podium(rows: readonly LeaderboardRow[]): string {
 }
 
 /** The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here. */
-export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: boolean): string {
+export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: boolean, hidden = false): string {
   const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
   const ranked = play ? button('lb-play', 'screens.leaderboard.play') : '';
   const text = (): string => {
-    // An inactive player who is also hidden: a ranked match alone brings nobody back, so the visibility comes first.
-    if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden)) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
+    // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
+    if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
     switch (me.state) {
       case 'listed': return `<p class="lb-place"><span>${esc(t('screens.leaderboard.rank'))}</span><b>${me.row.rank}</b></p>`
         + `<p class="lb-value"><span>${esc(t(me.row.provisional ? 'screens.leaderboard.provisional' : 'online.rating.label'))}</span><b>${formatRating(me.row.rating)}</b></p>`;
@@ -171,7 +171,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     body(leaderboardBody(view, scope), look('cheer'));
     $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-foot').hidden = !view.reply;
-    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), ctx.query.phase === 'menu') : '', look('neutral'));
+    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), ctx.query.phase === 'menu', ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'));
   }
   /** The scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
   function renderTop(view: LeaderboardView, scope: LeaderboardScope): void {

@@ -23,7 +23,7 @@ function screen(view: unknown = { status: 'ready', reply: reply({ state: 'unrate
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
     cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
-      board: { view: () => ({ boardProfileId: more.boardProfileId ?? null }) }, account: { open: account } },
+      board: { view: () => ({ visibility: 'public', boardProfileId: more.boardProfileId ?? null }) }, account: { open: account } },
     session: { profile: look('p-ada', 'Orange'), profiles: [look('p-ada', 'Orange'), look('p-bo', 'Blau')] },
     query: { features: { skins: true }, phase: more.phase ?? 'menu' }, actions, screens: { onlineStatus: { open: status } },
   } as unknown as LeaderboardPorts;

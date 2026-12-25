@@ -200,3 +200,13 @@ describe('leaderboard name links to the public profile (#2325)', () => {
     }
   });
 });
+
+// The server says "unrated" before it looks at the visibility: a first ranked match alone would not list this player.
+describe('the bar of a private profile without a rank (#2882 AC-3)', () => {
+  it.each([{ state: 'unrated' }, { state: 'no-entry', rating: 1180, games: 9, provisional: true }] as LeaderboardMe[])('$state leads to the visibility', me => {
+    const html = leaderboardBar({ me, activeDays: 30 }, true, true);
+    expect(html).toContain(t('screens.leaderboard.meHidden'));
+    expect(html).toContain('id="lb-change"');
+    expect(html).not.toContain('id="lb-play"');
+  });
+});

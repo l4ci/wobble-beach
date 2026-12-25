@@ -84,9 +84,10 @@
   .lb-face > .beach-figure{left:50%;top:-5px;transform:translateX(-50%)}
   .lb-say{flex:1 1 auto;min-width:0}
   #lb-foot > .btn{flex:0 1 auto}
-  #lb-foot > .lb-place{flex:none;margin-right:auto;display:flex;align-items:center;gap:8px}
+  /* The label of the rating wraps first, that of the rank only when a phone has no room left. */
+  #lb-foot > .lb-place{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:8px}
   .lb-place > b{position:relative;top:3px;font:400 32px/1 var(--digits);letter-spacing:.5px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .lb-value{display:flex;align-items:center;gap:6px;text-align:right}
+  .lb-value{flex:0 100 auto;display:flex;align-items:center;gap:6px;text-align:right}
   .lb-value > b{position:relative;top:2px;font:400 22px/1 var(--digits)}
 
   @media (min-width:900px) and (min-height:600px){
