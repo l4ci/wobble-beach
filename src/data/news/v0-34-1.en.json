@@ -1,0 +1,15 @@
+{
+  "headline": "Version 0.34.1: Steady ball marker, faster menu",
+  "extract": "The ball marker stays still at the top edge again, and the menu opens sooner on slow connections.",
+  "body": [
+    "## Improved",
+    "",
+    "- The menu opens sooner on slow connections",
+    "",
+    "## Fixed",
+    "",
+    "- The marker for a high ball stays at the top edge of the screen. It no longer jumps down below the score",
+    "- An online match that ends for inactivity between two sets no longer pays the XP of the last set twice",
+    "- Security, performance and server optimisations."
+  ]
+}

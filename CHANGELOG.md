@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.34.1 — 2026-12-25
+
+The ball marker stays still at the top edge again, and the menu opens sooner on slow connections.
+
+## Improved
+- The menu opens sooner on slow connections.
+
+## Fixed
+- The marker for a high ball stays at the top edge of the screen. It no longer jumps down below the score.
+- An online match that ends for inactivity between two sets no longer pays the XP of the last set twice.
+- Security, performance and server optimisations.
+
+## Stats
+7 commits, 23 files changed, +108 −94 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.34.0...v0.34.1
+
 ## v0.34.0 — 2026-12-24
 
 See your wobble celebrate on the result board, find your way in redrawn menus, and sign out your other devices.

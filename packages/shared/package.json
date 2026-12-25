@@ -2,7 +2,7 @@
   "name": "@wobble/shared",
   "private": true,
   "license": "MIT",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "type": "module",
   "main": "index.ts",
   "types": "index.ts",
