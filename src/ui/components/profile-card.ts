@@ -7,7 +7,7 @@ import { profileLook } from '../../profile/model';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { flagOf } from './slot';
-import { statTile } from './stat-groups';
+import { statTile } from './stat-tile';
 
 /**
  * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (T3: the screen does not

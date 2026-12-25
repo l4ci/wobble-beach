@@ -26,7 +26,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts
   const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
-  const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[] };
+  const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[], skin: { id: 'bumps', parts: [] as string[] } };
   // Like the router: the shown card is visible, the other cards are hidden.
   const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
@@ -53,7 +53,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts
 }
 
 describe('stats preview', () => {
-  const previewed = () => { const st = newProfileStats(); st.smashes = 77; return st; };
+  const previewed = () => { const st = newProfileStats(); st.smashes = 77; st.touches = 80; return st; };
   it('shows the running game only when opened from the pause list', () => {
     const running = vi.fn(() => previewed());
     const s = setup({ preview: { running } });
@@ -70,6 +70,7 @@ describe('stats preview', () => {
   });
   it('falls back to stored stats when no game is running', () => {
     const s = setup({ preview: { running: () => null } });
+    s.ctx.session.stats.p1.seconds = 60;
     s.stats.show('pause', 'stats');
     expect(s.get('pf-stats').innerHTML).toContain('0 : 0');
   });
@@ -187,20 +188,18 @@ describe('player overlay in purist mode', () => {
 });
 
 describe('stats screen in purist mode', () => {
-  it('hides the Erfolge chip and the gold stat and always shows the Statistik title', () => {
+  it('hides the Erfolge chip and always shows the Statistik title', () => {
     const s = setup({ purist: true });
     s.stats.show('menu', 'ach');
     expect(s.stats.tab()).toBe('stats');
     expect(tabsOf(s.get('st-tabs')).ids).toEqual(['stats']);
-    expect(s.get('pf-stats').innerHTML).not.toContain('data-stat="gold"');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
-  it('shows the gold stat and switches the title with the chip outside purist mode (the tab row is the pause list\'s, #2325 T4)', () => {
+  it('switches the title with the chip outside purist mode (the tab row is the pause list\'s, #2325 T4)', () => {
     const s = setup();
     s.stats.show('pause', 'ach');
     expect(s.get('m-title').textContent).toBe('Erfolge');
     expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
-    expect(s.get('pf-stats').innerHTML).toContain('data-stat="gold"');
     s.stats.setTab('stats');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });

@@ -11,21 +11,21 @@ import type { ProfileStats } from '../../../src/config/types';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
-import { STAT_GROUP_ICON, STAT_ICON, STAT_ICON_PATHS, STAT_IDS, type StatGroupId } from '../../../src/ui/components/stat-icons';
+import { STAT_ICON_PATHS, type StatIconId } from '../../../src/ui/components/stat-icons';
 
-const GROUP_IDS = Object.keys(STAT_GROUP_ICON) as StatGroupId[];
-const ICON_IDS = Object.keys(STAT_ICON_PATHS) as (keyof typeof STAT_ICON_PATHS)[];
+const ICON_IDS = Object.keys(STAT_ICON_PATHS) as StatIconId[];
 
-const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/ui/components/stat-groups.ts', symbol: 'statGroupsHtml', selector: '.sg' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }, { file: 'src/styles/screens/stat-groups.css', symbol: '.sg / .stat', selector: '.sg' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
+const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/ui/components/stats-overview.ts', symbol: 'statsOverviewHtml / statsEmptyHtml', selector: '#pf-stats' }, { file: 'src/ui/components/beach-picture.ts', symbol: 'beachPicture / paintBeachPictures', selector: '.beach' }, { file: 'src/styles/screens/stats.css', symbol: '.st-*', selector: '.st-main' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
 const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, capabilities: 'Real stats factory; stats and achievements derive from the fixture profile (42 games, mixed tiers).' } as const;
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
 let handle: StatsHandle | null = null;
 let showPendingRewards: ((offline: boolean) => void) | null = null;
 let showKnownRewards: ((offline: boolean) => void) | null = null;
-async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers): Promise<void> {
+async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers, outfit?: readonly string[]): Promise<void> {
   const [{ mountStats }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/stats'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
+  if (outfit && profile) profile.skin = { id: 'bumps', parts: [...outfit] };
   if (shape && profile) shape(model.ctx.session.stats[profile.id]);
   // The shape can raise tiers; unless the case asks for open claims they count as claimed, like the screenModel default.
   if (shape && profile && !options.openClaims) settleClaims(model.ctx.session.stats[profile.id], profile);
@@ -48,6 +48,21 @@ const reopen = (from: StatsFrom, tab: StatsTab) => (): void => handle!.show(from
 const pickFilter = (value: string) => (): void => {
   const sel = document.getElementById('pf-achfilter') as HTMLSelectElement;
   sel.value = value; sel.dispatchEvent(new Event('change'));
+};
+
+const OUTFIT = ['cowboyhat', 'cowboyvest'] as const;
+const PLAYED: Partial<ProfileStats> = { games: 42, wins: 25, losses: 17, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, longestRally: 17, bestStreak: 6, botWins: [9, 6, 3], onlineWins: 5, tournaments: 3, tournamentWins: 1, seconds: 5400 };
+const HIGH: Partial<ProfileStats> = { games: 246912, wins: 123456, losses: 123456, points: 123456, pointsAgainst: 120345, touches: 9183000, smashes: 482100, longestRally: 2048, bestStreak: 123456, botWins: [123456, 123456, 123456], onlineWins: 123456, tournaments: 12345, tournamentWins: 12345, seconds: 9999 * 3600 + 59 * 60 };
+/** The stored statistics of the mounted fixture, for acts that change them. */
+let live: ProfileStats | null = null;
+/** The pictures arrive after the markup: a state shows once every beach and its wobble are drawn. */
+const painted = async (): Promise<void> => {
+  while (document.querySelector('#pf-stats .beach canvas:not([data-ready])')) await new Promise(done => requestAnimationFrame(done));
+};
+const numbers = (values: Partial<ProfileStats>) => async (): Promise<void> => {
+  Object.assign(live!, newProfileStats(), values);
+  handle!.show('card', 'stats');
+  await painted();
 };
 
 export const stats: LibraryCase[] = [
@@ -137,21 +152,44 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { Object.assign(stats, newProfileStats()); }),
   },
   {
-    ...meta, ...decl('stats-stats'), title: 'Stats · all my statistics', description: `Statistics grid and the Close button, opened by "All my statistics" on the own profile card (#2325 T4): no tab row, the achievements have their own home entry. ${NOTE}`,
+    ...meta, ...decl('stats-stats'), title: 'Stats · all my statistics', description: `The wins on the beach beside the wobble in its outfit, with a bar against the losses (#2881); chips for matches, best streak and time; the play tiles; the wins by opponent as small beach pictures. Opened by "All my statistics" on the own profile card (#2325 T4): no tab row, the achievements have their own home entry. ${NOTE}`,
      obligations: ['The opener (the own profile card) is shown by own-profile; the tab row over the pause list by stats-achievements.'], expectations: [
       { state: 'stats', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])' },
       { state: 'no-tabs', selector: '#m-stats #st-tabs[hidden]', also: '#m-stats #st-back' },
-    ], mount: fixture => mountStatsScreen(fixture, 'card', 'stats'),
+      { state: 'wins', selector: '#pf-stats .st-hero .beach-figure canvas[data-ready]', also: '#pf-stats .st-hero .st-bar i' },
+      { state: 'chips', selector: '.st-chip[data-stat="games"] + .st-chip[data-stat="streak"] + .st-chip[data-stat="time"]' },
+      { state: 'play', selector: '.stat[data-stat="points"] + .stat[data-stat="smashes"] + .stat[data-stat="rally"] + .stat[data-stat="touches"]', absent: '#pf-stats :is([data-stat="gold"],[data-stat="faults"])' },
+      ...['botEasy', 'botMedium', 'botHard', 'online', 'tournaments'].map(id => ({ state: 'opponents', selector: `.st-win[data-stat="${id}"] .beach-back[data-ready]` })),
+    ], mount: async fixture => { await mountStatsScreen(fixture, 'card', 'stats', { inventory: [...FREE_ITEMS, ...OUTFIT] }, stats => { Object.assign(stats, PLAYED); }, false, undefined, OUTFIT); await painted(); },
   },
   {
-    ...meta, ...decl('stats-icons'), title: 'Stats · four subject groups, every value with its icon',
-    description: `Matches (blue), points and rallies (orange), opponents and tournaments (violet), time and gold (green): heading, drawn icon and colour edge per group, one drawn icon per value, one wide headline value per group. Two columns on the phone, four on desktop: pick the portrait (390 wide), landscape and desktop viewport presets. ${NOTE}`,
-     obligations: [], expectations: [
-      { state: 'groups', selector: '#pf-stats .sg h3 .sg-ic .stat-icon' },
-      ...ICON_IDS.map(id => ({ state: `icon-${id}`, selector: `#pf-stats [data-icon="${id}"] :is(path, rect, circle)` })),
-      ...STAT_IDS.map(id => ({ state: `stat-${id}`, selector: `#pf-stats .stat[data-stat="${id}"] .si [data-icon="${STAT_ICON[id]}"]` })),
-      ...GROUP_IDS.map(id => ({ state: `group-${id}`, selector: `#pf-stats .sg[data-g="${id}"] h3 .sg-ic .stat-icon[data-icon="${STAT_GROUP_ICON[id]}"]` })),
-    ], mount: fixture => mountStatsScreen(fixture, 'card', 'stats'),
+    ...meta, ...decl('stats-empty'), title: 'Stats · before the first match', description: `A player without a match sees the wobble, one line and the way to the Play menu instead of zeros (#2881). Over a paused match there is no button. ${NOTE}`,
+    obligations: [], expectations: [
+      { state: 'empty', selector: '#pf-stats .st-none', text: () => t('screens.stats.emptyTitle'), absent: '#pf-stats [data-stat]', also: '#pf-stats #st-play', act: async () => { reopen('card', 'stats')(); await painted(); } },
+      { state: 'empty-pause', selector: '#st-tabs:not([hidden]) button[data-tab="stats"]', absent: '#st-play', also: '#pf-stats .st-none', act: async () => { reopen('pause', 'stats')(); await painted(); } },
+    ], mount: async fixture => { await mountStatsScreen(fixture, 'card', 'stats', {}, stats => { Object.assign(stats, newProfileStats()); }); await painted(); },
+  },
+  {
+    ...meta, ...decl('stats-numbers'), title: 'Stats · high numbers and one-sided results', description: `Values shrink with their length and chips take a second row, so six digits stay whole (#2881). The bar is plain sand before the first result and unbroken while one side is zero. ${NOTE}`,
+    obligations: [], expectations: [
+      { state: 'high', selector: '.st-wins[data-stat="wins"] b', text: '123456', act: numbers(HIGH) },
+      { state: 'no-result', selector: '.st-bar.none', absent: '.st-bar i', act: numbers({ points: 3, pointsAgainst: 5, touches: 21, smashes: 1, longestRally: 6, seconds: 95 }) },
+      { state: 'only-wins', selector: '.st-bar.all i', act: numbers({ games: 1, wins: 1, seconds: 60, bestStreak: 1 }) },
+      { state: 'only-losses', selector: '.st-bar:not(.none)', absent: '.st-bar i', act: numbers({ games: 1, losses: 1, seconds: 60 }) },
+    ], mount: async fixture => { await mountStatsScreen(fixture, 'card', 'stats', { inventory: [...FREE_ITEMS, ...OUTFIT] }, stats => { live = stats; }, false, undefined, OUTFIT); await numbers(HIGH)(); },
+  },
+  {
+    ...decl('stats-icons'), presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, title: 'Stat tile · every icon', group: 'Screens', owners: ['m-stats', 'm-me', 'm-player'],
+    description: 'The statistics tile of the statistics screen and the profile card, once with each drawn icon.',
+    sources: [{ file: 'src/ui/components/stat-tile.ts', symbol: 'statTile', selector: '.stat' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }],
+    capabilities: 'Production statTile() over every id of the icon registry; the values are samples.',
+    expectations: ICON_IDS.map(id => ({ state: `icon-${id}`, selector: `.stat .si [data-icon="${id}"] :is(path, rect, circle)` })),
+    async mount() {
+      const { statTile } = await import('../../../src/ui/components/stat-tile');
+      const sheet = document.createElement('div'); sheet.className = 'pcard-stats';
+      sheet.innerHTML = ICON_IDS.map((id, i) => statTile('stat', id, id, String(i * 7), id)).join('');
+      document.body.append(sheet);
+    },
   },
   {
     ...meta, ...decl('stats-achievements'), title: 'Stats · achievements', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows. From the home entry the screen shows the achievements only (#2325 T4); over the pause list a tab chip switches to the running statistics. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
@@ -171,7 +209,7 @@ export const stats: LibraryCase[] = [
     }),
   },
   {
-    ...meta, ...decl('stats-purist'), title: 'Stats · Purist', description: `Purist removes the achievements tab and the gold figure: over the pause list the tab row keeps the statistics alone, and a request for the achievements tab falls back to statistics. ${NOTE}`,
+    ...meta, ...decl('stats-purist'), title: 'Stats · Purist', description: `Purist removes the achievements tab: over the pause list the tab row keeps the statistics alone, and a request for the achievements tab falls back to statistics. ${NOTE}`,
      obligations: [], expectations: [
       { state: 'no-achievements-tab', selector: '#st-tabs:not([hidden]) button[data-tab="stats"]', absent: '#st-tab-ach' },
       { state: 'ach-request-falls-back', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => handle!.setTab('ach') },

@@ -140,9 +140,9 @@ test('Stats over a paused match count the running game without saving it @deskto
   const storage = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
   const before = await storage();
   await page.click('#p-stats');
-  const cell = (label: string) => page.locator('#pf-stats .stat', { hasText: label }).locator('b');
-  await expect(cell('Points')).not.toHaveText('0 : 0');
-  await expect(cell('Games')).toHaveText('0');
+  const value = (stat: string) => page.locator(`#pf-stats [data-stat="${stat}"] b`);
+  await expect(value('points')).not.toHaveText('0 : 0');
+  await expect(value('games')).toHaveText('0');
   expect(await storage()).toBe(before);
 });
 

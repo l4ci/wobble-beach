@@ -1,0 +1,45 @@
+import type { BeachFrame, BeachMotif } from '../../render/beach-picture';
+import type { BeachSky } from '../../render/beach';
+import type { ResultFigure } from '../../render/skins/item-image';
+import { drawFigures } from './figure-canvases';
+
+export interface BeachPicture {
+  /** The shape of the backdrop: `wide` for a hero with figures, `tile` for a small picture with a motif. */
+  frame: BeachFrame;
+  /** The kind of match, as in the Play menu. */
+  sky: BeachSky;
+  /** A drawn prop in the middle, for a picture without a player. */
+  motif?: BeachMotif;
+  /** How many wobbles stand on the sand; `paintBeachPictures` gets their looks in the same order. */
+  figures?: number;
+  /** Class of the owner, which sets the size of the picture and, per figure, `--fig` (height), `left` and `bottom`. */
+  className?: string;
+  /** Markup on top of the picture. */
+  content?: string;
+}
+
+/**
+ * The beach of the play tiles as a framed picture (#2881): statistics, leaderboard and replays put a wobble, a prop or text on it.
+ * The canvases are decoration and stay empty until `paintBeachPictures` runs; place and size are CSS (components/beach-picture.css).
+ */
+export function beachPicture({ frame, sky, motif, figures = 0, className, content = '' }: BeachPicture): string {
+  return `<div class="beach${className ? ` ${className}` : ''}"><canvas class="beach-back" data-frame="${frame}" data-sky="${sky}"${motif ? ` data-motif="${motif}"` : ''} aria-hidden="true"></canvas>`
+    + '<span class="beach-figure"><canvas aria-hidden="true"></canvas></span>'.repeat(figures) + `${content}</div>`;
+}
+
+/**
+ * Paints every beach under `root`; `looks` dress its figures in document order. Call it once per new markup. A canvas has
+ * `data-ready` once it shows its picture. The painter loads with the first call. Disconnect the result before the next markup.
+ */
+export function paintBeachPictures(root: ParentNode, looks: readonly ResultFigure[]): ResizeObserver | null {
+  const backs = [...root.querySelectorAll<HTMLCanvasElement>('.beach-back')];
+  if (backs.length) import('../../render/beach-picture').then(({ drawBeachPicture }) => {
+    for (const canvas of backs) {
+      const { frame, sky, motif } = canvas.dataset;
+      drawBeachPicture(canvas, frame as BeachFrame, sky as BeachSky, motif as BeachMotif | undefined);
+      canvas.dataset.ready = '';
+    }
+  }, () => {});   // the plain sky colour of the frame stays
+  const figures = [...root.querySelectorAll<HTMLCanvasElement>('.beach-figure > canvas')];
+  return figures.length ? drawFigures(figures, looks) : null;
+}

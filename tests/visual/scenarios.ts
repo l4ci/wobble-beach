@@ -359,6 +359,8 @@ const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'addres
   else if (tab === 'ach') await click(page, '#m-ach1');
   else { await click(page, '#m-profile1'); await tick(page, 2); await click(page, '#me-stats'); }
   await tick(page, 2);
+  // The beach and the wobble load after the screen (#2881).
+  if (tab === 'stats') await expect(page.locator('#pf-stats .beach canvas:not([data-ready])')).toHaveCount(0);
 };
 /**
  * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,
