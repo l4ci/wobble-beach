@@ -73,15 +73,17 @@ it('a replay plays each jump, landing and ground point once, from its own events
   const { ReplayPlayer } = await import('../../../src/game/replay-player');
   const { replayFixture } = await import('../../support/replay-fixture');
   const player = new ReplayPlayer(); await player.load(replayFixture().doc);
-  vi.spyOn(player, 'advance').mockImplementation(events => {
+  vi.spyOn(player, 'advance').mockImplementation((events, matchPoint) => {
     player.match.frame++;
-    events?.([{ kind: 'jump', idx: 1, x: 10 }, { kind: 'land', idx: 0, x: 20 }, { kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }]);
+    const point = { kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 } as const;
+    events?.([{ kind: 'jump', idx: 1, x: 10 }, { kind: 'land', idx: 0, x: 20 }, point, { ...point, winner: 1, reason: 'touches', ends: 'game' }, { kind: 'countdownTick', n: 1 }]);
+    matchPoint?.();
   });
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.replayPlayer = player;
-  const jumpSound = vi.fn(), landSound = vi.fn(), sandSound = vi.fn();
+  const jumpSound = vi.fn(), landSound = vi.fn(), sandSound = vi.fn(), pointSound = vi.fn(), matchEndSound = vi.fn(), matchPointSound = vi.fn(), countdownSound = vi.fn();
   const frame = createFrame({ app, scenery: { clouds: [], glitter: [], sandTex: {} as HTMLCanvasElement },
-    ctx: {} as CanvasRenderingContext2D, sinks: { jumpSound, landSound, sandSound, sandSpray() {}, pointSound() {} } as unknown as EffectSinks,
+    ctx: {} as CanvasRenderingContext2D, sinks: { jumpSound, landSound, sandSound, sandSpray() {}, pointSound, matchEndSound, matchPointSound, countdownSound } as unknown as EffectSinks,
     visibleScreen: () => 'm-replay-viewer', input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -89,4 +91,8 @@ it('a replay plays each jump, landing and ground point once, from its own events
   expect(jumpSound).toHaveBeenCalledExactlyOnceWith(1);
   expect(landSound).toHaveBeenCalledExactlyOnceWith(0);
   expect(sandSound).toHaveBeenCalledOnce();
+  expect(pointSound).toHaveBeenCalledExactlyOnceWith(0);
+  expect(matchEndSound).toHaveBeenCalledExactlyOnceWith(1, 'game');
+  expect(countdownSound).toHaveBeenCalledExactlyOnceWith(1);
+  expect(matchPointSound).toHaveBeenCalledOnce();
 });

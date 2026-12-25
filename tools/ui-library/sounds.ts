@@ -8,7 +8,7 @@ import panel from './sound-panel.html?raw';
 import './sounds.css';
 
 const GROUPS: Record<SoundEntry['group'], string> = {
-  ball: 'Ball, wall, net, sand', player: 'Jump and landing', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds',
+  ball: 'Ball, wall, net, sand', player: 'Jump and landing', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', crowd: 'Crowd',
   ui: 'Menu sounds', reward: 'Reward sounds', scenery: 'Scenery',
 };
 const byCode = new Map(SOUNDS.map(s => [s.code, s]));
@@ -84,7 +84,7 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?
     unlockAudio(); cancelSequence(); play(byCode.get(`point.${currentStyle()}`)!);
   });
   installMusic(fetchBytes);
-  // The ball and player sounds play today's synthetic voice (or nothing) until their recordings are there, as in the game.
+  // The match sounds play today's synthetic voice (or nothing) until their recordings are there, as in the game.
   void loadRecordings(fetchRecording).then(() => {
     const names = Object.keys(RECORDINGS) as RecordingName[];
     $('recordings-status').textContent = `Recordings: ${names.filter(recording).length} of ${names.length}`;

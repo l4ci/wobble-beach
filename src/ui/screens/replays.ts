@@ -1,4 +1,5 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
+import { replayOwnSide } from '../../storage/replay-own-side';
 import type { UiContext } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
@@ -61,11 +62,10 @@ export function replayWinner(doc: ReplayDoc): 0 | 1 | null {
   return null;
 }
 /**
- * Win or loss from the player's side (#2641): the stored own side, or the left side in a bot match, where the player always is. A
- * replay with neither (two players, bots only, recorded before #2641) has no result: the row marks the winning name instead.
+ * Win or loss from the player's side (#2641, `replayOwnSide`). A replay without one has no result: the row marks the winning name instead.
  */
 export function replayResult(doc: ReplayDoc): 'win' | 'loss' | null {
-  const own = doc.ownSide ?? (doc.rules.mode === 'bot' ? 0 : null), winner = own === null ? null : replayWinner(doc);
+  const own = replayOwnSide(doc), winner = own === null ? null : replayWinner(doc);
   return winner === null ? null : winner === own ? 'win' : 'loss';
 }
 /** The headline score: sets, or the points when the match was one set (the sets then read 1 : 0 and say nothing). */

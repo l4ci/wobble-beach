@@ -787,6 +787,10 @@ export const ctxScreens = {
   'screens.credits.dev': 'Credits line: made by Volker with the tool rota and AI. {volker} is replaced by the bold name "Volker", {rota} by the bold name "rota", each followed by a small link icon; keep both placeholders. Max ~100 characters.',
   'screens.credits.musicTitle': 'Heading of the credits section that names the music. One word, max ~16 characters.',
   'screens.credits.music': 'Credits line naming the menu music track. {author} is replaced by the bold name "Marco Conti", {source} by the bold site name "Pixabay", each followed by a small link icon; keep both placeholders, never translate the names. Max ~60 characters.',
+  'screens.credits.soundsTitle': 'Heading of the credits section that names a recording used in the sound effects. One word, max ~16 characters.',
+  'screens.credits.sounds': 'Credits line for the recording of a big stadium crowd. {work} is replaced by the bold title "Football Austria vs. Sweden", {author} by "Work With Sounds / Torsten Nilsson", {licence} by the bold name "CC BY 4.0"; title and licence are each followed by a small link icon. Keep all three placeholders. The end says that we changed the recording (the licence asks for that). Max ~70 characters without the names.',
+  'screens.credits.linkCrowd': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after the title of a football crowd recording in the credits; the icon opens its page on Wikimedia Commons in a new tab. Say where it leads and that it opens a new tab.',
+  'screens.credits.linkCcBy': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "CC BY 4.0" in the credits; the icon opens the licence text on creativecommons.org in a new tab. Use the official name of the licence in your language and say that it opens a new tab.',
 
   // ----- game end -----
   'screens.go.plan': 'Button on the game-over screen that returns to the tournament schedule (fixture list). Max ~18 characters.',

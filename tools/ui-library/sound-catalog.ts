@@ -1,6 +1,8 @@
 import type { Gap } from './types';
 import * as sfx from '../../src/audio/sfx';
+import { CROWD_RECIPES, crowd, type CrowdMoment } from '../../src/audio/crowd';
 import { gameSounds } from '../../src/audio/game-sounds';
+import type { End } from '../../src/audio/match-sounds';
 import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
 import { REWARD_LENGTH, REWARD_RECIPES, playRewardSound, type RewardSound } from '../../src/audio/reward-sounds';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
@@ -9,11 +11,11 @@ import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types
 export interface SoundEntry {
   /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
   code: string;
-  group: 'ball' | 'player' | 'rally' | 'point' | 'end' | 'ui' | 'reward' | 'scenery';
+  group: 'ball' | 'player' | 'rally' | 'point' | 'end' | 'crowd' | 'ui' | 'reward' | 'scenery';
   label: string;
   /** When the game plays it. */
   when: string;
-  /** Audio exports this entry exercises, as `gameSounds.<name>`, `sfx.<name>`, `uiSounds.<name>` (a key of `UI_RECIPES`) or `rewardSounds.<name>` (a key of `REWARD_RECIPES`). */
+  /** Audio exports this entry exercises, as `gameSounds.<name>`, `crowdSounds.<name>` (a key of `CROWD_RECIPES`), `sfx.<name>`, `uiSounds.<name>` (a key of `UI_RECIPES`) or `rewardSounds.<name>` (a key of `REWARD_RECIPES`). */
   uses: string[];
   play: () => void;
 }
@@ -53,6 +55,14 @@ const reward = (kind: RewardSound): SoundEntry => ({
 const ui = (kind: UiSound): SoundEntry => ({ code: `ui.${kind}`, group: 'ui', label: UI_WHEN[kind][0], when: UI_WHEN[kind][1], uses: [`uiSounds.${kind}`], play: () => playUiSound(kind) });
 const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle', bell: 'bell', bubup: 'two-note bu-bup' };
 
+const END_WHEN: Record<End, [string, string]> = {
+  set: ['Set end', 'A set ends and the match goes on'], won: ['Match won', 'The match ends and nobody at this device lost'], lost: ['Match lost', 'The bot or the online opponent wins the match'],
+};
+/** The crowd (#2878): silent until its recordings are loaded, the same in every arena, never in the attract match. */
+const people = (moment: CrowdMoment, label: string, when: string, big = false): SoundEntry => ({
+  code: `crowd.${moment.toLowerCase()}${big ? '.big' : ''}`, group: 'crowd', label, when, uses: [`crowdSounds.${moment}`], play: () => crowd.react(moment, big),
+});
+
 export const SOUNDS: SoundEntry[] = [
   ball('hit.normal.s0', 'Normal hit, side 0', 'A player of side 0 touches the ball without a smash.', HIT, () => gameSounds.hitSound(0, false, 13.2)),
   ball('hit.normal.s1', 'Normal hit, side 1', 'A player of side 1 touches the ball without a smash.', HIT, () => gameSounds.hitSound(1, false, 13.2)),
@@ -67,16 +77,30 @@ export const SOUNDS: SoundEntry[] = [
     { code: `jump.s${side}`, group: 'player', label: `Jump, side ${side}`, when: `The player of side ${side} jumps. Silent until its recording is loaded.`, uses: ['gameSounds.jumpSound'], play: () => gameSounds.jumpSound(side) },
     { code: `land.s${side}`, group: 'player', label: `Landing, side ${side}`, when: `The player of side ${side} lands in the sand. Silent until its recording is loaded.`, uses: ['gameSounds.landSound'], play: () => gameSounds.landSound(side) },
   ]),
-  { code: 'countdown', group: 'rally', label: 'Countdown beep', when: 'Each step of the countdown before a serve.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound() },
-  { code: 'serve', group: 'rally', label: 'Serve beep', when: 'The countdown ends and the ball is served.', uses: ['gameSounds.serveSound'], play: () => gameSounds.serveSound() },
+  { code: 'countdown', group: 'rally', label: 'Countdown', when: 'The countdown before the first serve shows 2.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound(2) },
+  { code: 'countdown.last', group: 'rally', label: 'Countdown, last step', when: 'The countdown shows 1; a little higher than the step before.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound(1) },
+  { code: 'serve', group: 'rally', label: 'Serve', when: 'The countdown ends and the ball is served.', uses: ['gameSounds.serveSound'], play: () => gameSounds.serveSound() },
   ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
     code: `point.${style}`, group: 'point', label: `Point, ${STYLE_LABEL[style]}`, when: `A point is scored, with the point sound set to ${style}.`,
     uses: ['gameSounds.pointSound'], play: () => gameSounds.pointSound(style),
   })),
   ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
-    code: `end.${style}`, group: 'end', label: `Set or match end, ${STYLE_LABEL[style]}`, when: `A set or match ends, with the point sound set to ${style}.`,
-    uses: ['gameSounds.matchEndSound', ...(style === 'whistle' ? ['sfx.jingle'] : [])], play: () => gameSounds.matchEndSound(style),
+    code: `end.${style}`, group: 'end', label: `${style === 'whistle' ? 'Match won' : 'Set or match end'}, ${STYLE_LABEL[style]}`,
+    when: `${style === 'whistle' ? END_WHEN.won[1] : 'A set or match ends'}, with the point sound set to ${style}.`,
+    uses: ['gameSounds.matchEndSound', ...(style === 'whistle' ? ['sfx.jingle'] : [])], play: () => gameSounds.matchEndSound(style, 'won'),
   })),
+  ...(['set', 'lost'] as const).map((end): SoundEntry => ({
+    code: `end.whistle.${end}`, group: 'end', label: `${END_WHEN[end][0]}, ${STYLE_LABEL.whistle}`, when: `${END_WHEN[end][1]}, with the point sound set to whistle.`,
+    uses: ['gameSounds.matchEndSound', 'sfx.jingle'], play: () => gameSounds.matchEndSound('whistle', end),
+  })),
+  people('point', 'Small cheer', 'A point is scored.'),
+  people('point', 'Big cheer', 'A smash wins the point: about every second time, never on two points in a row.', true),
+  people('set', 'Set end, small cheer', `${END_WHEN.set[1]}.`),
+  people('set', 'Set end, big cheer', 'A smash wins the last point of a set; the same chance as for a point.', true),
+  people('won', 'Match won, small cheer', `${END_WHEN.won[1]}.`),
+  people('won', 'Match won, big cheer', 'A smash wins the match; the same chance as for a point.', true),
+  people('lost', 'Match lost, sigh', `${END_WHEN.lost[1]}.`),
+  people('matchPoint', 'Match point, ooh and clapping', 'MATCHPOINT appears: in the pause after a point, or with the first serve of a golden point match.'),
   ...(Object.keys(UI_RECIPES) as UiSound[]).map(ui),
   ...(Object.keys(REWARD_RECIPES) as RewardSound[]).map(reward),
   scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
@@ -108,6 +132,10 @@ export const SEQUENCES: Sequence[] = [
   { id: 'seq.smash-net-land', label: 'Smash, net and landing at once: must not clip', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0, code: 'net' }, { at: 0, code: 'land.s1' }] },
   { id: 'seq.jump-smash-sand', label: 'Jump, smash, landing, ball in the sand', steps: [{ at: 0, code: 'jump.s0' }, { at: 0.35, code: 'hit.smash.s0' }, { at: 0.8, code: 'ballsand' }, { at: 0.95, code: 'land.s0' }] },
   { id: 'seq.point', label: 'Rally to a point', steps: [{ at: 0, code: 'serve' }, { at: 0.5, code: 'hit.normal.s0' }, { at: 1.1, code: 'hit.normal.s1' }, { at: 1.7, code: 'hit.smash.s0' }, { at: 2.3, code: 'point' }] },
+  { id: 'seq.point-crowd', label: 'Smash, point and big cheer, then a hit during the cheer', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'ballsand' }, { at: 0.4, code: 'point' }, { at: 0.4, code: 'crowd.point.big' }, { at: 1.4, code: 'hit.normal.s1' }] },
+  { id: 'seq.match-point', label: 'Point, match point, serve and rally', steps: [{ at: 0, code: 'point' }, { at: 0, code: 'crowd.point' }, { at: 0.83, code: 'crowd.matchpoint' }, { at: 2.6, code: 'hit.normal.s0' }, { at: 3.4, code: 'hit.normal.s1' }] },
+  { id: 'seq.match-won', label: 'Smash wins the match', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.5, code: 'end' }, { at: 0.5, code: 'crowd.won' }] },
+  { id: 'seq.match-lost', label: 'The match is lost', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.5, code: 'end.whistle.lost' }, { at: 0.5, code: 'crowd.lost' }] },
   { id: 'seq.set-end', label: 'Last point and set end', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'net' }, { at: 1.0, code: 'point' }, { at: 2.0, code: 'end' }] },
 ];
 
@@ -116,9 +144,10 @@ export function sequenceSteps(seq: Sequence, style: PointSoundStyle): { at: numb
   return seq.steps.map(s => (s.code === 'point' || s.code === 'end' ? { at: s.at, code: `${s.code}.${style}` } : s));
 }
 
-/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` / `rewardSounds.<name>` form. */
+/** Every sound export of the audio modules, in `gameSounds.<name>` / `crowdSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` / `rewardSounds.<name>` form. */
 export function liveSoundIds(): string[] {
   const ids = Object.keys(gameSounds).map(n => `gameSounds.${n}`);
+  for (const name of Object.keys(CROWD_RECIPES)) ids.push(`crowdSounds.${name}`);
   for (const [name, value] of Object.entries(sfx)) if (typeof value === 'function') ids.push(`sfx.${name}`);
   for (const name of Object.keys(UI_RECIPES)) ids.push(`uiSounds.${name}`);
   for (const name of Object.keys(REWARD_RECIPES)) ids.push(`rewardSounds.${name}`);

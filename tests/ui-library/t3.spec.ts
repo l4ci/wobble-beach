@@ -540,7 +540,8 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   // Every outside link has the Homage look (#2405): a link icon after the bold name, named after its target.
   for (const [href, label] of [['https://dos.zone/arcade-volleyball-1987/', /Arcade Volleyball/], ['https://blobbyvolley.de/', /Blobby Volley 2/],
     ['https://volkerotto.net', /volkerotto\.net/], ['https://github.com/l4ci/rota', /rota.*GitHub|GitHub.*rota/],
-    ['https://pixabay.com/users/velariomusic-54515099/', /Marco Conti/], ['https://pixabay.com/music/', /pixabay\.com/]] as const) {
+    ['https://pixabay.com/users/velariomusic-54515099/', /Marco Conti/], ['https://pixabay.com/music/', /pixabay\.com/],
+    ['https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg', /Wikimedia Commons/], ['https://creativecommons.org/licenses/by/4.0/', /Creative Commons/]] as const) {
     const link = frame.locator(`#m-credits a.link-icon[href="${href}"]`);
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('target', '_blank');
@@ -549,7 +550,7 @@ test('credits: shared title, native anchors and branded background', async ({ pa
     await expect(link.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   }
   await expect(frame.locator('#m-credits a[href]:not(.link-icon)')).toHaveCount(0);
-  await expect(frame.locator('#m-credits b + a.link-icon')).toHaveCount(6);
+  await expect(frame.locator('#m-credits b + a.link-icon')).toHaveCount(8);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
   // The version is back above the logo (#1232) and stays in the settings (asserted in the settings test above).

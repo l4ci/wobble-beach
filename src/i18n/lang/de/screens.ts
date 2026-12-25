@@ -773,6 +773,10 @@ export const deScreens = {
   'screens.credits.dev': `Entwickelt von {volker} mithilfe von {rota} und AI.`,
   'screens.credits.musicTitle': 'Musik',
   'screens.credits.music': 'Musik von {author} auf {source}',
+  'screens.credits.soundsTitle': 'Sounds',
+  'screens.credits.sounds': 'Stadionpublikum: {work} von {author}, {licence}, geschnitten und gefiltert',
+  'screens.credits.linkCrowd': 'Fußballaufnahme auf Wikimedia Commons (öffnet in neuem Tab)',
+  'screens.credits.linkCcBy': 'Creative Commons Namensnennung 4.0 (öffnet in neuem Tab)',
 
   // ----- Game end -----
   'screens.go.plan': 'Zum Spielplan',

@@ -39,3 +39,9 @@ export function matchLiveness(s: LivenessSource): MatchLiveness {
   const overResult = isMatchPaused(phase) && s.pausedFrom === 'over';
   return { present, live: isMatchLive(phase) && !overResult, paused: isMatchPaused(phase), ended: phase === 'over' || overResult };
 }
+
+/** The match is on screen and moves on, or shows its result: nobody pauses it and, online, the link is there. */
+export function matchRuns(s: LivenessSource): boolean {
+  const { present, live, paused } = matchLiveness(s);
+  return present && !paused && (s.mode !== 'online' || !live || s.online.phase === 'playing');
+}

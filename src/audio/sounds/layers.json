@@ -117,5 +117,49 @@
  "jump-4": [
   "kimpact/footstep_grass_004.ogg",
   "krpg/cloth_2.ogg"
+ ],
+ "tick-1": [
+  "vcsl/Marimba_hit_Outrigger_C6_med_01.wav",
+  "vcsl/wood_click_f_rr2.wav"
+ ],
+ "whistle-short-1": [
+  "vcsl/Main_BallWhistle_Short-001.wav"
+ ],
+ "whistle-long-1": [
+  "vcsl/Main_BallWhistle_Long-001.wav"
+ ],
+ "marimba-c5-1": [
+  "vcsl/Marimba_hit_Outrigger_B4_med_01.wav"
+ ],
+ "marimba-c4-1": [
+  "vcsl/Marimba_hit_Outrigger_C4_loud_01.wav"
+ ],
+ "xylo-c6-1": [
+  "vcsl/Xylo_Medium_C6_ff_01_far.wav"
+ ],
+ "glock-c6-1": [
+  "vcsl/glock_medium_C6_01.wav"
+ ],
+ "belltree-1": [
+  "vcsl/BellTree_Stroke_6_Mid.wav"
+ ],
+ "clap-1": [
+  "vcsl/Clap_rr1.wav",
+  "vcsl/Clap_rr3.wav",
+  "vcsl/Clap_rr5.wav",
+  "vcsl/Clap_rr6.wav"
+ ],
+ "cheer-small-1": [
+  "applause2",
+  "hurray"
+ ],
+ "cheer-big-1": [
+  "football"
+ ],
+ "ooh-1": [
+  "ooh"
+ ],
+ "aah-1": [
+  "ooh"
  ]
 }

@@ -65,6 +65,12 @@ describe('handleSimEvents', () => {
     handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
     expect(names(calls).filter(n => n === 'pointSound' || n === 'matchEndSound')).toEqual(['pointSound']);
   });
+  it('the point and end sounds learn who won, and what ended (#2878)', () => {
+    const { calls, sinks } = setup();
+    const point = { kind: 'point', winner: 1, reason: 'touches', greedy: false, x: 0, y: 0 } as const;
+    handleSimEvents([point, { ...point, ends: 'set' }, { ...point, winner: 0, ends: 'game' }], sinks);
+    expect(calls.filter(c => /Sound$/.test(c[0] as string))).toEqual([['pointSound', 1], ['matchEndSound', 1, 'set'], ['matchEndSound', 0, 'game']]);
+  });
   it('jump and landing name the side, once per event (#2877)', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'jump', idx: 1, x: 3 }, { kind: 'land', idx: 0, x: 4 }], sinks);
@@ -111,7 +117,7 @@ describe('handleSimEvents', () => {
     const { calls, hud, sinks } = setup();
     handleSimEvents([{ kind: 'countdownTick', n: 2 }], sinks);
     expect(hud.zoomFx).toEqual({ text: '2', color: '#ffffff', t: 0 });
-    expect(calls).toEqual([['countdownSound']]);
+    expect(calls).toEqual([['countdownSound', 2]]);
     handleSimEvents([{ kind: 'serveStart' }], sinks);
     expect(hud.zoomFx?.text).toBe("LOS GEHT'S!");
     expect(calls[1]).toEqual(['serveSound']);

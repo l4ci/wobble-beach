@@ -1,9 +1,9 @@
 """Bakes src/audio/sounds/*.mp3 and layers.json from the source recordings (#2877).
 
 Usage: python3 -I scripts/build-sounds.py <source folder> src/audio/sounds
-The source folder holds one folder per pack (vcsl, kimpact, krpg); src/audio/sounds/credits.json lists every pack with its
+The source folder holds one folder per pack (vcsl, kimpact, krpg) and commons/<name>/orig.<ending> for each single recording; src/audio/sounds/credits.json lists every pack with its
 page, commit and licence. The source recordings are not in the repo. Needs numpy and ffmpeg. Each layer is cut at its real start, so a hit has no silence in
-front; layers are mixed, faded at both ends and brought to one peak. Loudness per moment is set in src/audio/ball-sounds.ts.
+front; layers are mixed, faded at both ends and brought to one peak. Loudness per moment is set in src/audio/ball-sounds.ts, match-sounds.ts and crowd.ts.
 """
 import json, math, os, subprocess, sys, tempfile
 import numpy as np
@@ -14,10 +14,11 @@ INDEX = {}
 for root, _, files in os.walk(SRC):
     for f in files:
         INDEX.setdefault(os.path.relpath(os.path.join(root, f), SRC).split(os.sep)[0] + '/' + f, os.path.join(root, f))
+COMMONS = {k: os.path.join(SRC, 'commons', k, 'orig.' + e) for k, e in dict(football='ogg', hurray='ogg', ooh='ogg', applause2='wav').items()}
 used = {}
 
 def load(name):
-    path = INDEX[name]
+    path = COMMONS.get(name) or INDEX[name]
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).astype(np.float64)
 
@@ -54,16 +55,16 @@ def layer(name, gain=0.0, rate=1.0, dur=0.3, hp=None, lp=None, decay=None, at=0.
     x = fade(x, 0.0003, min(0.06, dur * 0.4))
     return name, int(at * SR), x / (np.abs(x).max() + 1e-9) * 10 ** (gain / 20)
 
-def write(out, x):
+def write(out, x, bitrate):
     x = x / np.abs(x).max() * 10 ** (-2 / 20)
     with tempfile.NamedTemporaryFile(suffix='.f32') as t:
         t.write(x.astype(np.float32).tobytes()); t.flush()
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', t.name, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', '112k', os.path.join(OUT, out + '.mp3')], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', t.name, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', bitrate, os.path.join(OUT, out + '.mp3')], check=True)
 
-def bake(out, *layers):
+def bake(out, *layers, bitrate='112k'):
     end = max(at + len(x) for _, at, x in layers); mix = np.zeros(end)
     for _, at, x in layers: mix[at:at + len(x)] += x
-    used[out] = sorted({n for n, _, _ in layers}); write(out, mix)
+    used[out] = sorted({n for n, _, _ in layers}); write(out, mix, bitrate)
 
 V, K, R = 'vcsl/', 'kimpact/', 'krpg/'
 # Ball hit: a short slap (attack 1 ms), a muted drum skin for the body of the ball, a dull thud under it.
@@ -89,6 +90,21 @@ for i in range(4):
     bake(f'land-{i + 1}', layer(K + f'impact_soft_medium_00{i}.ogg', -2, 0.95, 0.16), layer(K + f'footstep_snow_00{[2, 4, 0, 3][i]}.ogg', 0, 1.15, 0.24, hp=180, decay=0.09))
 for i in range(4):
     bake(f'jump-{i + 1}', layer(K + f'footstep_grass_00{[0, 1, 2, 4][i]}.ogg', 0, 1.2, 0.12, hp=160, decay=0.05), layer(R + f'cloth_{[4, 2, 4, 2][i]}.ogg', -6, [1.9, 2.1, 2.2, 1.8][i], 0.14, hp=400, decay=0.05, onset=0.3))
+# Countdown, serve, whistles and the tunes of a set or match end (#2878).
+bake('tick-1', layer(V + 'wood_click_f_rr2.wav', 0, 0.8, 0.22, onset=0.15), layer(V + 'Marimba_hit_Outrigger_C6_med_01.wav', -8, 1.0, 0.25))
+bake('whistle-short-1', layer(V + 'Main_BallWhistle_Short-001.wav', 0, 1.0, 0.42, hp=900, onset=0.3), bitrate='96k')
+bake('whistle-long-1', layer(V + 'Main_BallWhistle_Long-001.wav', 0, 1.0, 1.05, hp=900, onset=0.3), bitrate='96k')
+bake('marimba-c5-1', layer(V + 'Marimba_hit_Outrigger_B4_med_01.wav', 0, 2 ** (1 / 12), 0.9, hp=250), bitrate='80k')
+bake('marimba-c4-1', layer(V + 'Marimba_hit_Outrigger_C4_loud_01.wav', 0, 1.0, 1.0, hp=150), bitrate='80k')
+bake('xylo-c6-1', layer(V + 'Xylo_Medium_C6_ff_01_far.wav', 0, 1.0, 0.45), bitrate='80k')
+bake('glock-c6-1', layer(V + 'glock_medium_C6_01.wav', 0, 1.0, 1.0), bitrate='96k')
+bake('belltree-1', layer(V + 'BellTree_Stroke_6_Mid.wav', 0, 1.0, 1.3), bitrate='96k')
+bake('clap-1', *[layer(V + f'Clap_rr{n}.wav', -2, r, 0.3, hp=300, at=t, decay=0.06, onset=0.2) for n, r, t in [(1, 1.0, 0), (3, 0.9, 0.012), (5, 1.1, 0.02), (6, 0.95, 0.007)]], bitrate='96k')
+# Crowd: a small beach crowd, a stadium roar, the breath before a match point, the sigh after a loss.
+bake('cheer-small-1', layer('hurray', 0, 1.0, 1.9, hp=200, skip=5.85), layer('applause2', -3, 1.0, 3.0, hp=200, skip=0.75), bitrate='56k')
+bake('cheer-big-1', layer('football', 0, 1.0, 4.6, hp=140, skip=58.6), bitrate='56k')
+bake('ooh-1', layer('ooh', 0, 1.0, 1.7, hp=180, skip=0.22), bitrate='56k')
+bake('aah-1', layer('ooh', 0, 0.92, 1.7, hp=160, skip=2.72), bitrate='56k')
 with open(os.path.join(OUT, 'layers.json'), 'w') as f: json.dump(used, f, indent=1); f.write('\n')
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.mp3'))
 print(len(used), 'files', total, 'bytes')

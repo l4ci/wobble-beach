@@ -774,6 +774,10 @@ export const enScreens = {
   'screens.credits.dev': `Built by {volker} with the help of {rota} and AI.`,
   'screens.credits.musicTitle': 'Music',
   'screens.credits.music': 'Music by {author} from {source}',
+  'screens.credits.soundsTitle': 'Sounds',
+  'screens.credits.sounds': 'Stadium crowd: {work} by {author}, {licence}, cut and filtered',
+  'screens.credits.linkCrowd': 'Football recording on Wikimedia Commons (opens in a new tab)',
+  'screens.credits.linkCcBy': 'Creative Commons Attribution 4.0 (opens in a new tab)',
 
   // ----- game over -----
   'screens.go.plan': 'To the bracket',

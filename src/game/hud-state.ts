@@ -36,8 +36,8 @@ export function showReason(hud: HudState, text: string, ticks = REASON_FRAMES): 
 export function clearReason(hud: HudState): void { hud.reason = ''; hud.reasonTimer = 0; }
 export function clearMessage(hud: HudState): void { hud.message = ''; hud.msgTimer = 0; }
 
-/** One game tick: count timers down, advance the zoom text (hold at ZOOM_HOLD_T, else end after its `end` or ZOOM_END_T), show queued text when due. */
-export function tickHud(hud: HudState): void {
+/** One game tick: count timers down, advance the zoom text (hold at ZOOM_HOLD_T, else end after its `end` or ZOOM_END_T), show queued text when due. True in the tick that shows it. */
+export function tickHud(hud: HudState): boolean {
   if (hud.scoreFx && --hud.scoreFx.t <= 0) hud.scoreFx = null;
   if (hud.msgTimer > 0) hud.msgTimer--;
   if (hud.reasonTimer > 0) hud.reasonTimer--;
@@ -45,7 +45,9 @@ export function tickHud(hud: HudState): void {
   if (z && !z.setAnnouncement) { z.t++; if (z.hold) z.t = Math.min(z.t, ZOOM_HOLD_T); else if (z.t > (z.end ?? ZOOM_END_T)) hud.zoomFx = null; }
   // After the advance: due text starts at t 0 like text a sim event shows in this tick.
   const p = hud.pendingZoom;
-  if (p && --p.in <= 0) { clearReason(hud); showTimedZoom(hud, p.text, p.color, p.end + 1); }
+  if (!p || --p.in > 0) return false;
+  clearReason(hud); showTimedZoom(hud, p.text, p.color, p.end + 1);
+  return true;
 }
 
 /** Confirmed simulation progress also freezes the set entrance during pause/network holds. */
