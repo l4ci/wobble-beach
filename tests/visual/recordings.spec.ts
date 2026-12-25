@@ -6,10 +6,10 @@ import { PRESETS } from './presets';
 
 declare global { interface Window { recordingFetches: boolean[] } }
 
-/** Boots the test build and notes for each recording fetch whether the boot screen was gone. */
-async function boot(page: Page, query: string): Promise<void> {
+/** Notes for each recording fetch whether the boot screen was gone. Once per page: a second script would count each fetch twice. */
+async function watchFetches(page: Page): Promise<void> {
   await seedPage(page, { preset: PRESETS.playerGold });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });   // else the menu ball never rests and cannot be clicked
   await page.addInitScript(() => {
     window.recordingFetches = [];
     const original = window.fetch;
@@ -18,6 +18,8 @@ async function boot(page: Page, query: string): Promise<void> {
       return original(input, init);
     };
   });
+}
+async function boot(page: Page, query: string): Promise<void> {
   await page.goto(`/dist/index.html${query}`);
   await settleHome(page);
 }
@@ -25,6 +27,7 @@ const fetches = (page: Page): Promise<boolean[]> => page.evaluate(() => window.r
 
 test('the sound recordings load after the boot screen, and only where a test asks for them (#2877) @desktop', async ({ page }) => {
   const errors = collectPageErrors(page);
+  await watchFetches(page);
   await boot(page, '');
   expect(await fetches(page)).toEqual([]);
   await boot(page, '?wbsounds=1');
@@ -37,9 +40,12 @@ test('recordings that fail to load leave the menu and its logo ball working, wit
   await page.route(/-\w+\.mp3$/, route => route.fulfill({ status: 404 }));
   const failures: string[] = [];
   page.on('pageerror', e => failures.push(e.message));
+  await watchFetches(page);
   await boot(page, '?wbsounds=1');
   await expect.poll(async () => (await fetches(page)).length).toBeGreaterThanOrEqual(7);
-  await page.locator('#m-brand').click();
+  const ball = page.locator('#m-logo-ball');
+  await ball.click();
+  await expect.poll(() => ball.locator('.spin').evaluate(e => (e as HTMLElement).style.transform)).toMatch(/rotate\(/);
   await page.locator('#m-inv1').click();
   await expect(page.locator('#m-inventory')).toBeVisible();
   expect(failures).toEqual([]);
