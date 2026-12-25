@@ -322,7 +322,7 @@ stats-achievement-filter composition
 stats-achievement-filter-empty composition
 stats-achievement-rows composition
 stats-achievements composition
-stats-icons composition
+stats-icons single-sheet-atom
 stats-origin composition
 stats-purist composition
 stats-seasonal-wardrobe composition
@@ -418,3 +418,6 @@ open-match-home-expired composition
 open-match-home-open composition
 open-match-play-expired composition
 open-match-play-open composition
+beach-picture per-state-atom
+stats-empty composition
+stats-numbers composition

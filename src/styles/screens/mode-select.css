@@ -14,7 +14,8 @@
   .mode-group{--accent:#1673c4}
   #mg-solo{--accent:#c94f14}
   #mg-local{--accent:#0b7f63}
-  .mode-group-title{align-self:flex-start;margin:-4px 0 -3px;padding:5px 12px 0;border:2px solid var(--ink);border-radius:99px;background:var(--accent);color:#fff;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .mode-group-title{margin:-4px 0 -3px}
+  .mode-group-title,.st-head{align-self:flex-start;padding:5px 12px 0;border:2px solid var(--ink);border-radius:99px;background:var(--accent);color:#fff;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .tiles{display:flex;gap:var(--space-3)}
   :is(.modebtn,.mode-career){display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;flex:1 1 0;min-width:0;overflow:hidden;height:clamp(72px,calc(var(--app-height,calc(100 * var(--vh))) - 576px),84px);padding:0;margin:0;color:var(--ink);font:inherit;cursor:pointer;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));

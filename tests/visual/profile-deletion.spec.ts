@@ -38,7 +38,7 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await settleHome(page);
   await page.click('#m-profile1');
   await page.click('#me-stats');
-  await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
+  await expect(page.locator('#pf-stats .beach')).toBeVisible();
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
   await page.click('#st-back');
@@ -106,7 +106,8 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   await clickHomeEntry(page, '#m-profile1');
   await page.click('#me-stats');
-  await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
+  await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet: the empty screen (#2881)
+  await expect(page.locator('#pf-stats [data-stat]')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);

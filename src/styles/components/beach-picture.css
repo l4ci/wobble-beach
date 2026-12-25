@@ -1,0 +1,8 @@
+/* The beach picture (src/ui/components/beach-picture.ts, #2881). The owner sets the size of the picture and the place of its figures. */
+.beach{position:relative;overflow:hidden;box-sizing:border-box;background:#bfe6fb}
+/* base.css fixes every canvas over the screen (the court): these are static pictures that hand touch on. */
+.beach canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:auto;pointer-events:none}
+.beach-back{object-fit:cover;object-position:var(--beach-x,50%) 100%}
+/* A wobble with its shadow on the sand. The box has the drawing's proportions (RESULT_FIGURE). */
+.beach-figure{position:absolute;height:var(--fig);aspect-ratio:128/140;pointer-events:none}
+.beach-figure::before{content:"";position:absolute;left:19.5%;right:19.5%;bottom:-3.5%;height:8.5%;border-radius:50%;background:rgba(90,60,20,.22)}

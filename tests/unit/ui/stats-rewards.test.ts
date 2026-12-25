@@ -29,7 +29,7 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
       router: { show: (id: string) => { d.get(id).hidden = false; } },
       home: { title() {} },
       query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), games: 10, wins: 20 } } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: { ...newProfileStats(), games: 10, wins: 20 } } },
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
     const stats = mountStats(d.root, ctx, () => {});
@@ -44,29 +44,6 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
   });
 });
 
-describe('1983 the Gold tile reads the gold the profile shows', () => {
-  const goldTile = (economy?: { shown: () => { gold: number; xp: number; pending: number } | null }): string => {
-    const d = dom();
-    const ctx = {
-      cloud: economy ? { economy: { ...economy, mode: () => 'live' } } : null,
-      router: { show: (id: string) => { d.get(id).hidden = false; } },
-      home: { title() {} },
-      query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), gold: 120 } } },
-    } as unknown as StatsPorts;
-    mountStats(d.root, ctx, () => {}).show('menu', 'stats');
-    return /data-stat="gold"[^]*?<b[^>]*>([^<]*)</.exec(d.get('pf-stats').innerHTML)?.[1] ?? 'no tile';
-  };
-  it('shows the server balance while the economy is live, not the frozen local gold', () => {
-    expect(goldTile({ shown: () => ({ gold: 4321, xp: 0, pending: 0 }) })).toBe('4321');
-  });
-  it('shows the local gold for a guest or with the switch off', () => {
-    expect(goldTile()).toBe('120');
-    expect(goldTile({ shown: () => null })).toBe('120');
-  });
-});
-
-
 describe('2319 achievement order snapshots', () => {
   const rowIds = (html: string): string[] => [...html.matchAll(/data-ach="([^"]+)"/g)].map(m => m[1]);
   it('keeps the opening order through claims and rerenders, then sorts on reopening', () => {
@@ -74,7 +51,7 @@ describe('2319 achievement order snapshots', () => {
     const ctx = {
       router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
       query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: st } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: (id: string) => claimAchievement(st, id) },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});
@@ -98,7 +75,7 @@ describe('2319 achievement order snapshots', () => {
       achievementRewards: rewards,
       router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
       query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: st } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});
@@ -120,7 +97,7 @@ describe('2785 a late claim answer and the focus', () => {
     const ctx = {
       router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
       query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: { ...newProfileStats(), wins: 1 } } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: { ...newProfileStats(), wins: 1 } } },
       profileActions: { claimAchievement: () => new Promise<number>(resolve => { answer = resolve; }) },
     } as unknown as StatsPorts;
     mountStats(d.root, ctx, () => {}).show('menu', 'ach');
@@ -172,7 +149,7 @@ describe('2785 a late claim answer and the focus', () => {
     const ctx = {
       router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { title() {} },
       query: { features: { achievements: true, progression: true } },
-      session: { profile: { id: 'p', inventory: [] }, stats: { p: st } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: (id: string) => new Promise<number>(resolve => { answer = gold => { claimAchievement(st, id); resolve(gold); }; }) },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});

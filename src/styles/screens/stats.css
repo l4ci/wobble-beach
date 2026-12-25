@@ -1,0 +1,64 @@
+/* Statistics (#2881): the wins on the beach beside the player's wobble, three chips, the play tiles and the wins by opponent.
+   The tiles (.stat) also show the numbers of the profile card (components/profile-card.css). */
+  .stat .si{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:var(--g);color:#fff}
+  .stat-icon{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .stat .si .stat-icon{width:17px;height:17px}
+  .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
+  /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
+  .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
+  .stat b{display:block;font:400 min(24px,calc(100cqw / (var(--n,1) * .6)))/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+  .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
+
+  /* The hero: the wobble left, the numbers in the free sky. */
+  .st-hero{--fig:154px;height:178px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+  .st-hero .beach-figure{left:5%;bottom:12px}
+  .st-main{position:absolute;left:29%;right:104px;top:14px;display:flex;flex-direction:column;gap:7px;container-type:inline-size;color:var(--ink)}
+  .st-main p{margin:0}
+  /* --n is the length of number and word in digits; .64em is a digit of the display face with its outline. */
+  .st-wins{font:400 min(40px,calc(100cqw / (var(--n) * .64)))/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
+  .st-wins b{font-weight:inherit}
+  .st-wins span{font-size:.8em}
+  .st-bar{display:flex;box-sizing:border-box;height:24px;overflow:hidden;border:3px solid var(--ink);border-radius:99px;background:#e2503d}
+  .st-bar.none{background:var(--panel-light)}
+  .st-bar i{display:block;box-sizing:border-box;background:#36c27a;border-right:3px solid var(--ink)}
+  .st-bar.all i{border-right:0}
+  .st-key{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;font-size:15px;font-weight:700;line-height:1.2}
+  .st-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .st-chip{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;min-height:38px;padding:4px 10px;border:2px solid var(--ink);border-radius:99px;background:var(--panel-light);font-size:15px;font-weight:600;white-space:nowrap}
+  .st-chip b:not(.st-time){position:relative;top:2px;font:400 19px/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif}
+  .st-time{font-weight:inherit}
+  .st-chip .stat-icon{flex:none;width:20px;height:20px}
+  .st-sect{--g:#1673c4;--accent:var(--g);display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .st-sect[data-g="wins"]{--g:#c8501a}
+  .st-head{margin:0}   /* the pill itself: .mode-group-title in mode-select.css */
+  .st-tiles{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:8px}
+  .st-winlist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  .st-win{display:flex;flex-direction:column;min-width:0;overflow:hidden;container-type:inline-size;border:3px solid var(--ink);border-radius:14px;background:var(--panel-light);box-shadow:0 3px 0 var(--ink);text-align:center}
+  .st-win .beach{flex:none;height:68px;border-bottom:2px solid var(--ink)}
+  .st-win b{padding-top:8px;font:400 min(26px,calc(92cqw / (var(--n) * .64)))/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif}
+  .st-win > span{padding:0 4px 7px;overflow-wrap:anywhere;font-size:13px;font-weight:600;line-height:1.2;color:var(--text-hint)}
+  /* A player without a match. */
+  .st-empty .beach-figure{left:50%;transform:translateX(-50%)}
+  .st-none{margin:16px 0 0;text-align:center;font:400 22px/1.2 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+  .st-none-text{margin:0;text-align:center;font-size:16px;line-height:1.4}
+  .st-act{display:flex;justify-content:center;margin-top:12px}
+  .st-act .primary{background:linear-gradient(#fff09a,var(--sun))}
+  @media (max-width:640px){
+    .st-hero{--fig:102px;--beach-x:62%;height:auto;padding:12px 12px 108px}
+    .st-hero .beach-figure{left:50%;bottom:8px;transform:translateX(-50%)}
+    .st-main{position:relative;left:auto;right:auto;top:auto;text-align:center}
+    .st-empty{--fig:170px;height:220px;padding:0}
+    .st-empty .beach-figure{bottom:12px}
+    .st-chips{gap:5px}
+    .st-chip{gap:5px;padding:4px;font-size:14px}
+    .st-played{display:none}
+    .st-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .st-winlist{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .st-win{grid-column:span 2}
+    .st-win:nth-child(n+4){grid-column:span 3}
+  }
+  @media (max-height:450px){
+    .st-hero{--fig:130px;height:150px}
+    .st-main{top:9px;gap:5px}
+    .st-none{margin-top:10px}
+  }

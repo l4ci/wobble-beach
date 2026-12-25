@@ -147,6 +147,9 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */
   playerSignedOut: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': signedOutRoot },
+  /** 42 finished matches in an outfit: the statistics screen (#2881). `playerPurist` has none and shows its empty view. */
+  playerPlayed: withProfile('bot', { ...profile, skin: { id: 'bumps', parts: ['cowboyhat', 'cowboyvest'] }, inventory: ['cowboyhat', 'cowboyvest'], stats: { games: 42, wins: 25, losses: 17, bestStreak: 6, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, longestRally: 17,
+    botWins: [9, 6, 3], onlineWins: 5, tournaments: 3, tournamentWins: 1, seconds: 5400 } }),
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Custom game with every rule changed from its default (#458 pause overview). */

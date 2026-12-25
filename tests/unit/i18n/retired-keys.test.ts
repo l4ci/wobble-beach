@@ -8,8 +8,9 @@ const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
 );
 /** #1815: the bot personality is never shown, so its setup row, chips and lines have no text.
  * #1835: the wardrobe showcase has one tab per season (screens.shop.seasonName.*), so the combined Seasonal label has no reader.
- * #2274: no code reads the wardrobe save note or the shop sale badge. */
-const RETIRED = /^(menu\.setup\.personality(\.|$)|menu\.setup\.mainMenu$|menu\.setup\.continue$|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$)/;
+ * #2274: no code reads the wardrobe save note or the shop sale badge.
+ * #2881: the statistics lost their gold and fault tiles; wins, losses and tournaments have texts with their number (screens.stats.*). */
+const RETIRED = /^(menu\.setup\.personality(\.|$)|menu\.setup\.mainMenu$|menu\.setup\.continue$|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$|screens\.stat\.(wins|losses|faults|botWins|tournaments|gold)$|screens\.statGroup\.(match|foe|time)$)/;
 
 describe('retired text keys', () => {
   it('finds every catalogue', () => {

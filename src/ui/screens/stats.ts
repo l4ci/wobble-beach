@@ -4,7 +4,6 @@ import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
-import { shownEconomy } from '../../profile/economy';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -13,13 +12,16 @@ import type { EconomyPorts } from '../contracts/economy';
 import { achievementRow } from '../components/achievement-row';
 import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
-import { statGroupsHtml } from '../components/stat-groups';
+import { paintBeachPictures } from '../components/beach-picture';
+import { hasStats, statsEmptyHtml, statsOverviewHtml } from '../components/stats-overview';
+import { COLORS } from '../../data/colors';
+import type { Profile, ProfileStats } from '../../config/types';
 import { STATS_DEF } from './defs';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
       <div id="st-tabs"></div>
       <div class="sect" data-sec="stats" id="st-pane-stats">
-        <div id="pf-stats" class="sgs"></div>
+        <div id="pf-stats"></div>
       </div>
       <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
         <div class="ach-head"><select id="pf-achfilter" data-i18n-aria-label="screens.ach.filterLabel"></select><span id="pf-achcount"></span></div>
@@ -56,10 +58,10 @@ export interface StatsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface StatsPorts {
   achievementRewards?: UiContext['achievementRewards'];
-  /** The server's economy (#1346): offline, the claim buttons are disabled; live, the Gold tile shows its balance (#1983). */
-  cloud?: { economy?: Pick<EconomyPorts, 'mode' | 'shown'> } | null;
+  /** The server's economy (#1346): offline, the claim buttons are disabled; live, the server pays them. */
+  cloud?: { economy?: Pick<EconomyPorts, 'mode'> } | null;
   router: Pick<ScreenRouter, 'show'>;
-  home: Pick<HomeReturn, 'title'>;
+  home: Pick<HomeReturn, 'title' | 'to'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
   /** Achievements reached this page session; only used when opened from pause. */
@@ -102,6 +104,18 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const claims = (): HTMLButtonElement[] => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
   /** The achievement whose claim button has the focus. */
   const focusedClaim = (): string | undefined => claims().find(b => b === document.activeElement)?.dataset.claim;
+  let shownStats = '', figures: ResizeObserver | null = null;
+  /** Identical markup and look keep their nodes and their drawn pictures (a claim or a server read renders the screen again). */
+  function renderStats(profile: Profile, st: ProfileStats): void {
+    const played = hasStats(st), html = played ? statsOverviewHtml(st) : statsEmptyHtml(statsFrom !== 'pause');
+    const look = { skin: profile.skin, fill: COLORS[profile.color][0], face: played ? 'cheer' : 'neutral', side: 0, colorEffects: ctx.query.features.skins } as const;
+    const key = JSON.stringify([html, look]);
+    if (key === shownStats) return;
+    shownStats = key;
+    figures?.disconnect();
+    $('pf-stats').innerHTML = html;
+    figures = paintBeachPictures($('pf-stats'), [look]);
+  }
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
@@ -109,7 +123,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (!el.hidden) ctx.achievementRewards?.load(profile.id);
     const tiers = rewardTiers();
     const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    $('pf-stats').innerHTML = statGroupsHtml({ ...st, gold: shownEconomy(ctx.cloud?.economy?.shown(profile.id), st).gold }, { gold: ctx.query.features.progression });
+    renderStats(profile, st);
     renderTabs();
     const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
@@ -166,6 +180,11 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const tiers = rewardTiers();
     const paid = ctx.profileActions.claimAchievement(id, tiers === undefined ? undefined : tiers?.tiers[id] ?? 0);
     if (typeof paid === 'number') done(); else void paid.then(done);
+  });
+  $('pf-stats').addEventListener('click', e => {
+    if (!closestTarget(e, '#st-play')) return;
+    statsFrom = 'menu';
+    ctx.home.to('m-sub');
   });
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
