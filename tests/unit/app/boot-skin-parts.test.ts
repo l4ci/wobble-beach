@@ -25,7 +25,7 @@ beforeEach(() => {
     createElement: () => ({ setAttribute: () => {}, style: {} }), body: { append: () => {} } });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/render/skins/parts/tophat.ts');
-  vi.doUnmock('../../../src/render/skins/parts/apron.ts'); vi.doUnmock('../../../src/render/arenas'); });
+  vi.doUnmock('../../../src/render/skins/parts/apron.ts'); vi.doUnmock('../../../src/render/arenas'); vi.doUnmock('../../../src/audio/recordings'); });
 
 async function bootWith(drawnBy: 'registry' | 'frame', firstTick: () => Promise<void> = async () => {}) {
   vi.resetModules();
@@ -96,4 +96,14 @@ it('fetches no part that nobody wears until the boot screen has its beach art', 
   await bootWith('registry', async () => { (await import('../../../src/app/skin-parts')).skinPartsReady(); });
   await vi.waitFor(() => expect(order).toContain('unworn part'));
   expect(order).toEqual(['beach art', 'unworn part']);
+});
+
+it('fetches the sound recordings last: after the beach art and every skin part (#2877)', async () => {
+  const order: string[] = [];
+  vi.doMock('../../../src/audio/recordings', async (orig) => ({ ...await orig<object>(), loadRecordings: async () => { order.push('recordings'); } }));
+  vi.doMock('../../../src/render/arenas', async (orig) => { order.push('beach art'); return orig(); });
+  vi.doMock('../../../src/render/skins/parts/apron.ts', async (orig) => { await new Promise(resolve => setTimeout(resolve, 100)); order.push('slow part'); return orig(); });
+  await bootWith('registry');
+  await vi.waitFor(() => expect(order).toContain('recordings'));
+  expect(order).toEqual(['beach art', 'slow part', 'recordings']);
 });

@@ -88,7 +88,7 @@ export class ReplayPlayer {
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
     const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0,
       nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
-      hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+      hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
     handleSimEvents(events, sinks);

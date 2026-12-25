@@ -9,8 +9,8 @@ describe('effects volume', () => {
   });
   it('setVolume moves the shared master gain at once', () => {
     const gain = { value: 1 };
-    const out = { connect: () => {}, gain };
-    const ac = { createGain: () => out, destination: {} } as unknown as AudioContext;
+    const node = { connect: <T>(next: T) => next }, out = { ...node, gain }, gains = [out];
+    const ac = { createGain: () => gains.pop() ?? { ...node, gain: { value: 1 } }, createWaveShaper: () => ({ ...node, curve: null }), destination: {} } as unknown as AudioContext;
     audio.volume = 10;
     expect(audioOut(ac)).toBe(out);
     expect(gain.value).toBe(1);

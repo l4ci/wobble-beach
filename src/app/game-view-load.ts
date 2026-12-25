@@ -9,8 +9,8 @@ export interface GameViewLoader {
   current(): GameView | null;
   /** Fetches the chunk once; a failed fetch is tried again by the next call. */
   load(): Promise<GameView>;
-  /** Starts the fetch without waiting (idle prefetch); a failure waits for the next `load`. */
-  warm(): void;
+  /** The idle prefetch: settles with the fetch and never rejects; a failure waits for the next `load`. */
+  warm(): Promise<void>;
 }
 
 /**
@@ -28,7 +28,7 @@ export function createGameViewLoader(module: () => Promise<GameView> = loadGameV
   return {
     current: () => loaded,
     load,
-    warm() { load().catch(() => undefined); },
+    async warm() { await load().catch(() => undefined); },
   };
 }
 

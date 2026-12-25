@@ -14,7 +14,7 @@ describe('game-view loader (#2088)', () => {
     const module = vi.fn(() => Promise.resolve(real as GameView));
     const loader = createGameViewLoader(module);
     expect(loader.current()).toBeNull();
-    loader.warm();
+    void loader.warm();
     const [a, b] = await Promise.all([loader.load(), loader.load()]);
     expect(a).toBe(real); expect(b).toBe(real);
     expect(module).toHaveBeenCalledTimes(1);
@@ -23,7 +23,7 @@ describe('game-view loader (#2088)', () => {
   it('a failed import is tried again by the next load; warm swallows the failure', async () => {
     const module = vi.fn<() => Promise<GameView>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(real as GameView);
     const loader = createGameViewLoader(module);
-    loader.warm();
+    void loader.warm();
     await expect(loader.load()).rejects.toThrow('offline');
     expect(loader.current()).toBeNull();
     await expect(loader.load()).resolves.toBe(real);

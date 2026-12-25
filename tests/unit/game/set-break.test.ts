@@ -16,7 +16,7 @@ function setup() {
   const sinks: EffectSinks = {
     hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
     nameOf: i => s.playerNames[i], blobColor: i => s.match.blobs[i].color,
-    hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+    hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onGameOver() {}, onNextSet: next, onMatchRestarted() {}, onTournamentDue() {},
   };
   const idle = { axis: 0, left: false, right: false, jump: false, jumpPressed: false, dragX: null };

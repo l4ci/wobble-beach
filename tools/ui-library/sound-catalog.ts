@@ -9,7 +9,7 @@ import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types
 export interface SoundEntry {
   /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
   code: string;
-  group: 'ball' | 'rally' | 'point' | 'end' | 'ui' | 'reward' | 'scenery';
+  group: 'ball' | 'player' | 'rally' | 'point' | 'end' | 'ui' | 'reward' | 'scenery';
   label: string;
   /** When the game plays it. */
   when: string;
@@ -62,6 +62,11 @@ export const SOUNDS: SoundEntry[] = [
   ball('hit.fast.s0', 'Fast hit, side 0', 'A hit at 24 world units per tick; compare its loudness and pitch with the soft touch.', HIT, () => gameSounds.hitSound(0, false, 24)),
   ball('wall', 'Wall bounce', 'The ball bounces off the rubber wall.', ['gameSounds.wallSound'], () => gameSounds.wallSound()),
   ball('net', 'Net', 'The ball touches the net.', ['gameSounds.netSound'], () => gameSounds.netSound()),
+  ball('ballsand', 'Ball in the sand', 'The ball lands in the sand and ends the rally. Silent until its recording is loaded.', ['gameSounds.sandSound'], () => gameSounds.sandSound()),
+  ...([0, 1] as const).flatMap((side): SoundEntry[] => [
+    { code: `jump.s${side}`, group: 'player', label: `Jump, side ${side}`, when: `The player of side ${side} jumps. Silent until its recording is loaded.`, uses: ['gameSounds.jumpSound'], play: () => gameSounds.jumpSound(side) },
+    { code: `land.s${side}`, group: 'player', label: `Landing, side ${side}`, when: `The player of side ${side} lands in the sand. Silent until its recording is loaded.`, uses: ['gameSounds.landSound'], play: () => gameSounds.landSound(side) },
+  ]),
   { code: 'countdown', group: 'rally', label: 'Countdown beep', when: 'Each step of the countdown before a serve.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound() },
   { code: 'serve', group: 'rally', label: 'Serve beep', when: 'The countdown ends and the ball is served.', uses: ['gameSounds.serveSound'], play: () => gameSounds.serveSound() },
   ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
@@ -100,6 +105,8 @@ export const SEQUENCES: Sequence[] = [
   { id: 'seq.hit-hit-smash', label: 'Hit, hit, smash', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.6, code: 'hit.normal.s1' }, { at: 1.2, code: 'hit.smash.s0' }] },
   { id: 'seq.hit-wall-hit', label: 'Hit, wall, hit', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.5, code: 'wall' }, { at: 1.0, code: 'hit.normal.s1' }] },
   { id: 'seq.smash-net', label: 'Smash into the net', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.35, code: 'net' }] },
+  { id: 'seq.smash-net-land', label: 'Smash, net and landing at once: must not clip', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0, code: 'net' }, { at: 0, code: 'land.s1' }] },
+  { id: 'seq.jump-smash-sand', label: 'Jump, smash, landing, ball in the sand', steps: [{ at: 0, code: 'jump.s0' }, { at: 0.35, code: 'hit.smash.s0' }, { at: 0.8, code: 'ballsand' }, { at: 0.95, code: 'land.s0' }] },
   { id: 'seq.point', label: 'Rally to a point', steps: [{ at: 0, code: 'serve' }, { at: 0.5, code: 'hit.normal.s0' }, { at: 1.1, code: 'hit.normal.s1' }, { at: 1.7, code: 'hit.smash.s0' }, { at: 2.3, code: 'point' }] },
   { id: 'seq.set-end', label: 'Last point and set end', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'net' }, { at: 1.0, code: 'point' }, { at: 2.0, code: 'end' }] },
 ];

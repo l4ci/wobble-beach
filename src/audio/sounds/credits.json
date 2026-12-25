@@ -1,0 +1,7 @@
+{
+ "packs": {
+  "vcsl": {"author": "Versilian Studios LLC", "title": "Versilian Community Sample Library", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://github.com/sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"},
+  "kimpact": {"author": "Kenney", "title": "Impact Sounds", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://github.com/Boyquotes/kenney-impact-sounds-for-godot", "commit": "999dd1684873f8b020a3aa5b26e713da21688924"},
+  "krpg": {"author": "Kenney", "title": "RPG Audio", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://github.com/Boyquotes/kenney-rpg-audio-for-godot", "commit": "22eb79bb843bbcadcaa6ed119353a33265ffad11"}
+ }
+}

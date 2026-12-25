@@ -186,7 +186,8 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     // Flags stay files: inlined as data URLs they would land back in the first-load JS (#1878).
-    assetsInlineLimit: file => (/\/src\/render\/icons\/flags\/[^/]+\.svg$/.test(posix(file)) ? false : undefined),
+    // Recordings too: most are under Vite's 4 KB limit (#2877).
+    assetsInlineLimit: file => (/\/src\/(render\/icons\/flags\/[^/]+\.svg|audio\/sounds\/[^/]+\.mp3)$/.test(posix(file)) ? false : undefined),
     rollupOptions: {
       // A table chunk would otherwise be called "index-<hash>": name it after its language.
       output: { chunkFileNames: chunk => `assets/${langChunkName(chunk.facadeModuleId) ?? '[name]'}-[hash].js` },

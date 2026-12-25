@@ -27,7 +27,7 @@ function rig(mode: 'bot' | '2p' | 'tournament' = 'bot') {
   } as unknown as SessionDeps;
   const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
     blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
-    hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+    hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
     onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
   // A scripted player that chases the ball and jumps, so points are played and the sim does real work.

@@ -13,6 +13,7 @@ import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/fps-overlay';
 import { prepareParticipantMarks } from '../render/participant-marks';
 import { audio } from '../audio/context';
+import { loadRecordings } from '../audio/recordings';
 import { resolveActiveRef } from '../profile/player-slots';
 import { inputKey } from '../profile/input-selection';
 import { countryMark } from '../profile/participant-label';
@@ -144,8 +145,10 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   releaseSkinPreload();
   // Fetch the late screens, the game view and every skin part once the menu shows, so a later first open, wardrobe or match
   // start is instant; a failure waits for that open (screens and match starts load what they need again). Not earlier: on a slow
-  // line these files would take the bandwidth of the arena art that the boot screen waits for (#2868).
-  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); gameView.warm(); preloadSkinParts(); });
+  // line these files would take the bandwidth of the arena art that the boot screen waits for (#2868). The sound recordings (#2877)
+  // come last, after everything a match needs. Test builds fetch none, so the suites stay fast; `?wbsounds=1` turns them on there.
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void Promise.all([preloadScreens(), gameView.warm(), preloadSkinParts()]).then(() => loadRecordings()); });
+  else if (new URLSearchParams(location.search).has('wbsounds')) void loadRecordings();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   // The loads below take time (flag and skin images), and the menu stays usable meanwhile. What the player changes in

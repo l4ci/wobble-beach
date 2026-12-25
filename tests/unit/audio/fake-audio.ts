@@ -10,7 +10,7 @@ export class FakeParam {
   peak(): number { return Math.max(0, ...this.events.filter(e => e.kind !== 'cancel').map(e => e.value)); }
 }
 
-export interface FakeSource { kind: 'osc' | 'buffer'; type: string; frequency: FakeParam; buffer: unknown; loop: boolean; loopStart: number; loopEnd: number; startAt: number | null; offset: number | null; stopAt: number | null; context: FakeAudioContext; connect<T>(n: T): T }
+export interface FakeSource { kind: 'osc' | 'buffer'; type: string; frequency: FakeParam; playbackRate: FakeParam; buffer: unknown; loop: boolean; loopStart: number; loopEnd: number; startAt: number | null; offset: number | null; stopAt: number | null; context: FakeAudioContext; connect<T>(n: T): T }
 export interface FakeGain { gain: FakeParam; context: FakeAudioContext; connect<T>(n: T): T }
 
 export class FakeAudioContext {
@@ -27,7 +27,7 @@ export class FakeAudioContext {
   createGain(): FakeGain { const g = { gain: new FakeParam(), context: this, connect: <T>(n: T) => n }; this.gains.push(g); return g; }
   private source(kind: FakeSource['kind']): FakeSource {
     const s: FakeSource = {
-      kind, type: '', frequency: new FakeParam(), buffer: null, loop: false, loopStart: 0, loopEnd: 0, startAt: null, offset: null, stopAt: null, context: this,
+      kind, type: '', frequency: new FakeParam(), playbackRate: new FakeParam(), buffer: null, loop: false, loopStart: 0, loopEnd: 0, startAt: null, offset: null, stopAt: null, context: this,
       connect: <T>(n: T) => n,
     };
     Object.assign(s, { start: (at = 0, offset?: number) => { s.startAt = at; s.offset = offset ?? null; }, stop: (at = 0) => { s.stopAt = at; } });
@@ -36,6 +36,7 @@ export class FakeAudioContext {
   }
   createOscillator() { return this.source('osc'); }
   createBufferSource() { return this.source('buffer'); }
+  createWaveShaper() { return { curve: null, connect: <T>(n: T) => n }; }
   createBiquadFilter() { return { type: '', frequency: new FakeParam(), Q: new FakeParam(), connect: <T>(n: T) => n }; }
   createBuffer(channels: number, length: number) { const data = Array.from({ length: channels }, () => new Float32Array(length)); return { numberOfChannels: channels, length, getChannelData: (i: number) => data[i]! }; }
   decodeAudioData(bytes: ArrayBuffer) { return FakeAudioContext.decode(bytes); }

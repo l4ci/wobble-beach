@@ -11,16 +11,16 @@ let held = false;
 export function holdSkinPreload(): void { held = true; }
 export function releaseSkinPreload(): void { held = false; }
 
-/** Starts one shared load of every skin part (#2091), unless boot holds it; after a failure, a call a while later tries again. */
-export function preloadSkinParts(): void {
+/** Starts one shared load of every skin part (#2091), unless boot holds it; after a failure, a call a while later tries again. Settles with that load, never rejects. */
+export async function preloadSkinParts(): Promise<void> {
   if (held) return;
-  attempt ??= loadAllSkinParts().catch(() => { setTimeout(() => { attempt = null; }, RETRY_MS); });
+  await (attempt ??= loadAllSkinParts().catch(() => { setTimeout(() => { attempt = null; }, RETRY_MS); }));
 }
 
 /** For a per-tick check: true when every skin part is loaded; false starts their load, and a later tick asks again. */
 export function skinPartsReady(): boolean {
   if (allSkinPartsLoaded()) return true;
-  preloadSkinParts();
+  void preloadSkinParts();
   return false;
 }
 
@@ -40,6 +40,6 @@ export function pendingAllSkinParts(): Promise<void> | null {
  */
 export function drawableSkin(ref: SkinRef): Skin {
   if (allSkinPartsLoaded() || skinPartsLoaded([ref])) return resolveSkin(ref);
-  preloadSkinParts();
+  void preloadSkinParts();
   return resolveSkin(DEFAULT_SKIN_REF);
 }

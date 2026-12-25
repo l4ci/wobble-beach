@@ -37,6 +37,10 @@ export interface EffectSinks {
   hitSound(idx: Side, smash: boolean, speed?: number): void;
   wallSound(): void;
   netSound(): void;
+  jumpSound(idx: Side): void;
+  landSound(idx: Side): void;
+  /** The ball lands in the sand (a point by ground contact). */
+  sandSound(): void;
   /** Single whistle for a rally point that does not end a set. */
   pointSound(): void;
   /** Three-part final whistle: point that ends a set or the game (replaces pointSound, no double sound). */
@@ -68,8 +72,8 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
   for (const e of events) {
     if (e.kind === 'hit' || e.kind === 'wall' || e.kind === 'net' || e.kind === 'point') s.onBallContact?.(e);
     switch (e.kind) {
-      case 'jump': s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
-      case 'land': s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
+      case 'jump': s.jumpSound(e.idx); s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
+      case 'land': s.landSound(e.idx); s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
         if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.hitSound(idx, true); s.buzz(25); }
@@ -81,6 +85,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'net': s.netSound(); break;
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
+        if (e.reason === 'ground') s.sandSound();
         if (e.ends) s.matchEndSound(); else s.pointSound();
         forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);

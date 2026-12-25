@@ -160,7 +160,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
       onGameOver: (w: Side) => over.push(w), onMatchEnd: (e: OnlineEvent) => { if (e.kind === 'afk') scored.push(e.outcome); },
-      hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+      hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     const samples = { n: 0 }, busy = { on: side === 1 };
