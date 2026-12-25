@@ -15,16 +15,17 @@ const browser = await chromium.launch();
 const open = async () => { const p = await browser.newPage(); await p.goto(url); await p.waitForFunction(() => window.moments); return p; };
 const page = await open();
 const { moments, scenes } = await page.evaluate(() => ({ moments: window.moments, scenes: window.scenes }));
+const ARENAS = ['beach', 'city', 'stadium', 'jungle', 'snow', 'canyon', 'lake', 'moon', 'cove'];
 const jobs = [];
 const add = (name, job) => jobs.push([name, job]);
 for (const id of moments) {
   for (const seed of [1, 2, 3, 4]) { add(`m.${id}.today.${seed}`, { id, style: 'today', arena: 'off', parts: ['fx'], seed }); add(`m.${id}.new.${seed}`, { id, style: 'new', arena: 'off', parts: ['fx'], seed }); }
 }
-for (const id of ['point', 'matchLost', 'crowdRise']) for (const arena of ['beach', 'stadium']) add(`c.${id}.${arena}`, { id, style: 'new', arena, parts: ['crowd'] });
-for (const arena of ['beach', 'city', 'stadium']) add(`b.${arena}`, { id: 'none', style: 'new', arena, parts: ['bed'] });
+for (const id of ['point', 'matchWon', 'matchLost', 'crowdRise']) for (const crowd of ['small', 'big']) add(`c.${id}.${crowd}`, { id, style: 'new', arena: 'beach', crowd, parts: ['crowd'] });
+for (const arena of ARENAS) add(`b.${arena}`, { id: 'none', style: 'new', arena, parts: ['bed'] });
 for (const id of scenes) {
   add(`s.${id}.today`, { id, style: 'today', arena: 'off', parts: ['fx'] }); add(`s.${id}.new-fx`, { id, style: 'new', arena: 'off', parts: ['fx'] });
-  if (id !== 'menu' && id !== 'six') for (const arena of ['beach', 'city', 'stadium']) add(`s.${id}.new-${arena}`, { id, style: 'new', arena, parts: ['fx', 'crowd', 'bed'] });
+  if (id !== 'menu' && id !== 'six') for (const arena of id === 'long' ? ARENAS : ['beach', 'city', 'stadium']) add(`s.${id}.new-${arena}`, { id, style: 'new', arena, parts: ['fx', 'crowd', 'bed'] });
 }
 const total = jobs.length;
 await Promise.all([page, await open(), await open()].map(async p => {

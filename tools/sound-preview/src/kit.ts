@@ -13,14 +13,23 @@ function soundStart(data: Float32Array, rate: number): number {
   return Math.max(0, first / rate - 0.0005);
 }
 
+async function loadSample(ctx: BaseAudioContext, name: string): Promise<Sample> {
+  const response = await fetch(urls[`../sounds/${name}.mp3`]!);
+  if (!response.ok) throw new Error(`${name}: ${response.status}`);
+  const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+  return { buffer, start: soundStart(buffer.getChannelData(0), buffer.sampleRate) };
+}
+/** Everything but the backgrounds. Those load one by one, when their arena is chosen. */
 export async function loadSamples(ctx: BaseAudioContext): Promise<Samples> {
-  const entries = await Promise.all(SAMPLE_NAMES.map(async (name): Promise<[string, Sample]> => {
-    const response = await fetch(urls[`../sounds/${name}.mp3`]!);
-    if (!response.ok) throw new Error(`${name}: ${response.status}`);
-    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-    return [name, { buffer, start: soundStart(buffer.getChannelData(0), buffer.sampleRate) }];
-  }));
-  return new Map(entries);
+  return new Map(await Promise.all(SAMPLE_NAMES.filter(name => !name.startsWith('bed-')).map(async (name): Promise<[string, Sample]> => [name, await loadSample(ctx, name)])));
+}
+const loading = new Map<string, Promise<void>>();
+/** Loads one background once, also when two callers ask at the same time. After an error the next call tries again. */
+export function loadBed(ctx: BaseAudioContext, samples: Samples, name: string): Promise<void> {
+  if (samples.has(name)) return Promise.resolve();
+  const load = loading.get(name) ?? loadSample(ctx, name).then(sample => { samples.set(name, sample); }).finally(() => loading.delete(name));
+  loading.set(name, load);
+  return load;
 }
 
 export interface Buses { fx: AudioNode; crowd: AudioNode; bed: AudioNode }

@@ -3,9 +3,11 @@ import credits from './credits.json';
 import layers from './layers.json';
 import measured from './measured.json';
 import scenes from './scenes.json';
-import { Kit, loadSamples, playBed, type Samples } from './kit';
+import { ARENAS, type Arena as GameArena } from '../../../src/config/arenas';
+import { paintArenaPicture } from '../../../src/render/arenas/index';
+import { Kit, loadBed, loadSamples, playBed, type Samples } from './kit';
 import { MOMENTS, scheduleNew, scheduleToday, type SceneEvent } from './moments';
-import { BEDS, bedGain, type Arena } from './recipes';
+import { BEDS, bedGain, type Arena, type Crowd } from './recipes';
 
 declare const __SOUND_SIZES__: Record<string, number>;
 type Part = 'fx' | 'crowd' | 'bed';
@@ -18,10 +20,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 // ---- Sound: nothing plays before a click; the recordings are only decoded in advance. ----
 const START: Record<Part, number> = { bed: 60, crowd: 60, fx: 80 };
 const volume = { ...START };
-let arena: Arena = 'beach';
+let arena: Arena = 'jungle';
+let crowdSize: Crowd = 'small';
+const NAMES: Record<GameArena, string> = { beach: 'Beach', city: 'City', stadium: 'Stadium', jungle: 'Jungle', snow: 'Snow Mountain', canyon: 'Canyon', lake: 'Lantern Lake', moon: 'Moon Base', cove: 'Coral Cove' };
 let ctx: AudioContext | null = null;
 let samples: Samples | null = null;
-const ready = loadSamples(new OfflineAudioContext(1, 1, 48000)).then(s => { samples = s; document.documentElement.dataset['ready'] = ''; });
+const ready = loadSamples(new OfflineAudioContext(1, 1, 48000)).then(s => { samples = s; void fetchBed(); document.documentElement.dataset['ready'] = ''; });
+/** Loads the background of the chosen arena, and no other. */
+async function fetchBed(): Promise<void> { if (samples && arena !== 'off') await loadBed(new OfflineAudioContext(1, 1, 48000), samples, BEDS[arena].sample); }
 /** The slider's start position is the measured level; the scale is quadratic, as in the game's settings. */
 const gainOf = (part: Part): number => (volume[part] / START[part]) ** 2;
 
@@ -37,6 +43,7 @@ async function play({ button, events, style, length, bed, crowd = arena, onFrame
   const mine = turn;
   ctx ??= new AudioContext();
   await Promise.all([ready, ctx.resume()]);
+  if (bed) await fetchBed();
   if (mine !== turn) return false;
   const audio = ctx, out = audio.createGain(); out.connect(audio.destination);
   const bus = (part: Part): GainNode => { const g = audio.createGain(); g.gain.value = gainOf(part); g.connect(out); return g; };
@@ -46,7 +53,7 @@ async function play({ button, events, style, length, bed, crowd = arena, onFrame
   else {
     const kit = new Kit(audio, samples!, buses);
     if (bed && arena !== 'off') stopBed = playBed(kit, BEDS[arena].sample, start - 0.05, bedGain(BEDS[arena].moment));
-    scheduleNew(kit, crowd, events, start);
+    scheduleNew(kit, crowd, events, start, crowdSize);
   }
   button.classList.add('on'); button.setAttribute('aria-pressed', 'true');
   return new Promise(resolve => {
@@ -107,14 +114,53 @@ $('scenes').append(...([
   ['menu', 'Menu visit', 'Open, change tabs, buy and wear an item, one error, gold.', 0.8], ['six', 'Six equal hits', 'Listen for the machine effect.', 0.6],
 ] as const).map(([id, title, what, tail]) => el('div', { className: 'card' }, ...scene(id, title, what, tail))));
 
+// ---- The new part: six arenas and the crowd ----
+const WHAT: Partial<Record<GameArena, string>> = {
+  jungle: 'Birds, insects, a waterfall.', snow: 'Wind in the firs, a thin cold whistle.', canyon: 'Dry wind, desert crickets, a far raven.',
+  lake: 'Small waves, frogs at dusk, a wind chime.', moon: 'The hum of the base, three radio blips, far singing ice.', cove: 'A calm bay, two far gulls.',
+};
+const beds = new Map<GameArena, HTMLButtonElement>();
+/** One place for the choice: the cards, the switch below and the scenes all follow it. */
+function choose(next: Arena): void {
+  if (next !== arena) stop();
+  arena = next;
+  void fetchBed();
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name=arena]')) input.checked = input.value === arena;
+  for (const [id, button] of beds) button.classList.toggle('chosen', id === arena);
+  bedOnly.disabled = arena === 'off';
+  $('here').textContent = arena === 'off' ? 'No background' : NAMES[arena];
+}
+const playBedOnly = (button: HTMLButtonElement): Promise<boolean> => play({ button, events: [], style: 'new', length: Infinity, bed: true });
+const bedOnly = el('button', { textContent: 'Play background only' });
+press(bedOnly, () => playBedOnly(bedOnly));
+$('cards').append(...ARENAS.filter(id => WHAT[id]).map(id => {
+  const picture = el('canvas', { width: 480, height: 288 }), button = el('button', { className: 'arena-card' }, picture, el('b', { textContent: NAMES[id] }), el('small', { textContent: WHAT[id] }));
+  if (id === 'moon') button.append(el('span', { className: 'tag', textContent: 'Synthetic layer' }));
+  picture.setAttribute('aria-hidden', 'true'); button.dataset['bed'] = id;
+  paintArenaPicture(picture, id, 'noon');
+  press(button, () => { choose(id); return playBedOnly(button); });
+  beds.set(id, button);
+  return button;
+}));
+$('crowd').append(el('b', { textContent: 'Crowd' }), ...(['small', 'big'] as const).map(size => {
+  const input = el('input', { type: 'radio', name: 'crowd', value: size, checked: size === crowdSize });
+  input.addEventListener('change', () => { stop(); crowdSize = size; });
+  return el('label', {}, input, el('span', { textContent: size === 'small' ? 'Small crowd' : 'Big crowd' }));
+}));
+$('try').append(...([['long', 'Long rally', allScenes['long']!, 2.6], ['point', 'Point', [{ at: 0.6, kind: 'point' }], 2.8], ['matchPoint', 'Match point and win', allScenes['matchPoint']!, 5.4]] as [string, string, SceneEvent[], number][]).map(([id, text, events, tail]) => {
+  const button = el('button', { className: 'new', textContent: text });
+  button.dataset['try'] = id;
+  press(button, () => play({ button, events, style: 'new', length: events.at(-1)!.at + tail, bed: true, crowd: arena === 'off' ? 'beach' : arena }));
+  return button;
+}));
+
 // ---- Mix ----
-const beds = el('button', { textContent: 'Play background only' });
-press(beds, () => play({ button: beds, events: [], style: 'new', length: Infinity, bed: true }));
-$('arena').append(el('b', { textContent: 'Background' }), ...(['off', 'beach', 'city', 'stadium'] as const).map(name => {
-  const input = el('input', { type: 'radio', name: 'arena', value: name, checked: name === arena });
-  input.addEventListener('change', () => { const live = playing?.button === beds; arena = name; beds.disabled = name === 'off'; stop(); if (live && name !== 'off') beds.click(); });
-  return el('label', {}, input, el('span', { textContent: name[0]!.toUpperCase() + name.slice(1) }));
-}), beds);
+$('arena').append(el('b', { textContent: 'Background' }), ...(['off', ...ARENAS] as const).map(name => {
+  const input = el('input', { type: 'radio', name: 'arena', value: name });
+  input.addEventListener('change', () => { const live = playing?.button === bedOnly; choose(name); if (live && name !== 'off') bedOnly.click(); });
+  return el('label', {}, input, el('span', { textContent: name === 'off' ? 'Off' : NAMES[name] }));
+}), bedOnly);
+choose(arena);
 $('sliders').append(...([['bed', 'Background'], ['crowd', 'Crowd'], ['fx', 'Effects']] as const).map(([part, text]) => {
   const input = el('input', { type: 'range', min: '0', max: '100', value: String(START[part]), id: `volume-${part}` });
   input.addEventListener('input', () => { volume[part] = Number(input.value); if (playing) playing.buses[part].gain.value = gainOf(part); });
@@ -147,10 +193,11 @@ $('measured-note').textContent = 'Loudness is in LUFS (loudest 0.4 s; whole scen
 $('measured').append(table(['Sound', 'Loudness today', 'Loudness new', 'Peak today', 'Peak new', 'Starts after (ms)'], [
   ...MOMENTS.filter(x => rows[x.id]?.new).map(x => { const r = rows[x.id]!; return [x.label, r.today ? n(r.today.loudness) : 'silent', n(r.new!.loudness), n(r.today?.peak), n(r.new!.peak), n(r.new!.delay)]; }),
   ...([['long', 'Scene: long rally', 'new-beach'], ['normal', 'Scene: normal rally', 'new-beach'], ['matchPoint', 'Scene: match point', 'new-beach'], ['menu', 'Scene: menu', 'new-fx']] as const).map(([id, label, key]) => [label, n(sceneRows[`${id}.today`]?.loudness), n(sceneRows[`${id}.${key}`]?.loudness), n(sceneRows[`${id}.today`]?.peak), n(sceneRows[`${id}.${key}`]?.peak), '–']),
-  ...(Object.entries(measured.beds) as [string, { loudness: number }][]).map(([id, r]) => [`Background: ${id}`, 'silent', n(r.loudness), '–', '–', '–']),
+  ...(Object.entries(measured.beds) as [string, { loudness: number }][]).map(([id, r]) => [`Background: ${NAMES[id as GameArena]}`, 'silent', n(r.loudness), '–', '–', '–']),
 ]));
 const sizes = Object.values(__SOUND_SIZES__), total = sizes.reduce((a, b) => a + b, 0);
-$('size').textContent = `All new sounds together: ${Math.round(total / 1000)} KB in ${sizes.length} MP3 files. Every licence allows commercial use and changes, without a share-alike duty. All recordings are cut and mixed.`;
+const kb = (bytes: number): number => Math.round(bytes / 1000), bedKb = ARENAS.map(id => __SOUND_SIZES__[BEDS[id].sample]!), allBeds = bedKb.reduce((a, b) => a + b, 0);
+$('size').textContent = `All new sounds together: ${kb(total)} KB in ${sizes.length} MP3 files. A match loads ${kb(total - allBeds)} KB of effects and crowd, and one background of ${kb(Math.min(...bedKb))} to ${kb(Math.max(...bedKb))} KB. Every licence allows commercial use and changes, without a share-alike duty. All recordings are cut and mixed.`;
 interface Pack { author: string; title: string; license: string; licenseUrl?: string; page: string; changes?: string }
 const packs = credits.packs as Record<string, Pack>;
 const link = (text: string, href: string): HTMLAnchorElement => el('a', { textContent: text, href, rel: 'noreferrer', target: '_blank' });
@@ -161,6 +208,7 @@ for (const [sound, parts] of Object.entries(layers as Record<string, string[]>))
   entry.sounds.add(sound); uses.set(pack, entry);
 }
 $('credits').append(table(['Recording', 'Author', 'Licence', 'Used in'], [...uses].map(([key, use]) => {
+  if (key === 'synthetic') return ['Made in code, not a recording', '–', '–', [...use.sounds].join(', ')];
   const p = packs[key]!, files = [...use.files].sort();
   return [el('span', {}, link(p.title, p.page), ...(files.length ? [el('details', {}, el('summary', { textContent: `${files.length} files` }), files.join(', '))] : [])), p.author, el('span', {}, p.licenseUrl ? link(p.license, p.licenseUrl) : p.license, p.changes ? ` ${p.changes}` : ''), [...use.sounds].join(', ')];
 })));

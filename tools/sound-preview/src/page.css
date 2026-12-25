@@ -45,3 +45,11 @@ th, td { text-align: left; padding: .4rem .7rem .4rem 0; border-top: 1px solid v
 a { color: var(--sea); }
 @media (max-width: 34rem) { .row { grid-template-columns: 1fr 1fr; } .row > div { grid-column: 1 / -1; } .hero .pair button { min-height: 4.5rem; font-size: 1.35rem; } }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+.badge { background: var(--new); color: #fff; border-radius: 2rem; padding: .15rem .7rem; font-size: .9rem; vertical-align: .2rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.arena-card { display: grid; align-content: start; gap: .1rem; padding: .5rem .5rem .75rem; background: #f7efdd; color: var(--ink); text-align: left; border-radius: 1.1rem; }
+.arena-card canvas { width: 100%; aspect-ratio: 5 / 3; border-radius: .7rem; margin-bottom: .4rem; }
+.arena-card > :not(canvas) { padding-inline: .3rem; } .arena-card small { font-weight: 400; color: var(--soft); font-size: .92rem; }
+.arena-card.chosen { box-shadow: 0 0 0 3px var(--sea); } .arena-card.on { box-shadow: 0 0 0 5px var(--new); }
+#crowd + .hint { margin-top: .6rem; }
+.try { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .6rem; }

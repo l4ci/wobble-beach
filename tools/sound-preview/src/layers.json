@@ -192,5 +192,31 @@
  ],
  "bed-stadium": [
   "football"
+ ],
+ "bed-jungle": [
+  "npsrush",
+  "rainwalk"
+ ],
+ "bed-snow": [
+  "howling",
+  "npswindtrees"
+ ],
+ "bed-canyon": [
+  "npscabinwind",
+  "npscricket",
+  "npsraven"
+ ],
+ "bed-lake": [
+  "waves",
+  "windchime",
+  "ychorusfrogs1"
+ ],
+ "bed-moon": [
+  "synthetic",
+  "ysinginglake0"
+ ],
+ "bed-cove": [
+  "npsgull",
+  "waves"
  ]
 }

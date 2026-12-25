@@ -14,7 +14,8 @@ INDEX = {}
 for root, _, files in os.walk(SRC):
     for f in files:
         INDEX.setdefault(os.path.relpath(os.path.join(root, f), SRC).split(os.sep)[0] + '/' + f, os.path.join(root, f))
-COMMONS = {k: os.path.join(SRC, 'commons', k, 'orig.' + e) for k, e in dict(waves='ogg', street='mp3', football='ogg', hurray='ogg', ooh='ogg', applause2='wav').items()}
+COMMONS = {k: os.path.join(SRC, 'commons', k, 'orig.' + e) for k, e in dict(waves='ogg', street='mp3', football='ogg', hurray='ogg', ooh='ogg', applause2='wav', howling='ogg', rainwalk='ogg', windchime='ogg').items()}
+COMMONS.update({k: os.path.join(SRC, 'nps', k, 'orig.mp3') for k in ('npsrush', 'npswindtrees', 'npscabinwind', 'npscricket', 'npsraven', 'npsgull', 'ychorusfrogs1', 'ysinginglake0')})
 used = {}
 
 def load(name):
@@ -55,11 +56,11 @@ def layer(name, gain=0.0, rate=1.0, dur=0.3, hp=None, lp=None, decay=None, at=0.
     x = fade(x, 0.0003, min(0.06, dur * 0.4))
     return name, int(at * SR), x / (np.abs(x).max() + 1e-9) * 10 ** (gain / 20)
 
-def write(out, x, bitrate):
+def write(out, x, bitrate, rate=SR):
     x = x / np.abs(x).max() * 10 ** (-2 / 20)
     with tempfile.NamedTemporaryFile(suffix='.f32') as t:
         t.write(x.astype(np.float32).tobytes()); t.flush()
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', t.name, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', bitrate, os.path.join(OUT, out + '.mp3')], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', t.name, '-map_metadata', '-1', '-ar', str(rate), '-c:a', 'libmp3lame', '-b:a', bitrate, os.path.join(OUT, out + '.mp3')], check=True)
 
 def bake(out, *layers, bitrate='112k'):
     end = max(at + len(x) for _, at, x in layers); mix = np.zeros(end)
@@ -73,6 +74,36 @@ def bed(out, name, start, dur, hp, lp, bitrate='48k'):
     w = int(1.5 * SR); env = np.sqrt(np.convolve(np.pad(x * x, w, mode='reflect'), np.ones(w) / w, 'same')[w:-w]) + 1e-6
     x = x * (env / env.mean()) ** -0.5
     used[out] = [name]; write(out, x, bitrate)
+
+LONG = 15   # seconds of a mixed background
+def part(name, start, level, hp=None, lp=None, dur=LONG, at=0.0, rate=1.0, even=0.5):
+    """A stretch of one recording for a mixed background. level is its RMS in dB; `even` flattens slow level changes."""
+    x = load(name)[int(start * SR):int((start + dur * rate) * SR) + 2]
+    if rate != 1: x = np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
+    if hp: x = biquad(x, 'hp', hp)
+    if lp: x = biquad(x, 'lp', lp)
+    if dur < LONG: x = fade(x, 0.15, 0.4)
+    else:
+        w = int(1.5 * SR); env = np.sqrt(np.convolve(np.pad(x * x, w, mode='reflect'), np.ones(w) / w, 'same')[w:-w]) + 1e-6; x = x * (env / env.mean()) ** -even
+    return name, int(at * SR), x / (np.sqrt(np.mean(x * x)) + 1e-9) * 10 ** (level / 20)
+
+def station():
+    """Synthetic: the hum of a base on the moon. Two slow beating chords, air from a vent, and three far radio blips."""
+    t = np.arange(int(LONG * SR)) / SR; rng = np.random.default_rng(2875)
+    hum = sum(g * np.sin(2 * math.pi * f * t + p) for f, g, p in [(110, 1, 0), (110.4, .3, 1), (165, .5, 2), (220.3, .4, 0), (220.9, .12, 3), (330.2, .18, 1), (440.6, .1, 2)])
+    hum *= 1 + 0.18 * np.sin(2 * math.pi * t / LONG * 2)
+    air = biquad(biquad(rng.standard_normal(len(t)), 'hp', 350), 'lp', 1100); air *= (1 + 0.3 * np.sin(2 * math.pi * t / LONG * 3)) / air.std()
+    blips = np.zeros(len(t))
+    for when, f in ((3.2, 1320), (3.42, 1760), (9.6, 1175)):
+        n = int(.16 * SR); k = int(when * SR); u = np.arange(n) / SR
+        for echo in range(4): blips[k + int(echo * .27 * SR):][:n] += 10 ** (-echo * 7 / 20) * np.sin(2 * math.pi * f * u) * np.sin(math.pi * np.arange(n) / n) ** 2
+    return 'synthetic', 0, 0.1 * hum / hum.std() + 0.05 * air + 0.05 * blips
+
+def bedmix(out, *parts, bitrate='32k'):
+    """Several recordings in one loop. 24 kHz is enough for a quiet background and halves the file."""
+    mix = np.zeros(int(LONG * SR))
+    for _, at, x in parts: x = x[:len(mix) - at]; mix[at:at + len(x)] += x
+    used[out] = sorted({n for n, _, _ in parts}); write(out, mix, bitrate, 24000)
 
 V, K, R, C, I = 'vcsl/', 'kimpact/', 'krpg/', 'kcasino/', 'kiface/'
 # Ball hit: a short slap (attack 1 ms), a muted drum skin for the body of the ball, a dull thud under it.
@@ -121,6 +152,13 @@ bake('aah', layer('ooh', 0, 0.92, 1.7, hp=160, skip=2.72), bitrate='56k')
 bed('bed-beach', 'waves', 170, 14, 90, 9000)
 bed('bed-city', 'street', 141, 14, 90, 9000)
 bed('bed-stadium', 'football', 101, 14, 120, 8000)
+# The other six arenas. Each one follows the picture: what stands in the scene is what sounds.
+bedmix('bed-jungle', part('rainwalk', 5, -23, 700, 9000), part('npsrush', 40, -20, 150, 1800))                       # birds and insects, the waterfall
+bedmix('bed-snow', part('npswindtrees', 90, -20, 130, 5000, even=.3), part('howling', 64, -32, 500, 4000, even=0))     # wind in the firs, a thin cold whistle
+bedmix('bed-canyon', part('npscabinwind', 7, -20, 110, 3000, even=.3), part('npscricket', 7, -33, 2500, 10000), part('npsraven', 2.6, -32, 500, 2600, dur=2.6, at=8.2, rate=.92))   # dry wind, desert crickets, a far raven
+bedmix('bed-lake', part('waves', 217.9, -20, 180, 3500), part('ychorusfrogs1', 9, -32, 1500, 9000), part('windchime', 34, -31, 500, 7000, even=0))   # small water, the evening chorus, a wind chime under the lanterns
+bedmix('bed-moon', station(), part('ysinginglake0', 82, -34, 180, 2500, rate=.8, even=.3))                               # the base hums; far away the ice of a lake sings
+bedmix('bed-cove', part('waves', 90, -20, 110, 5000, even=.8), part('npsgull', .2, -33, 900, 4000, dur=1.7, at=3.0, rate=.95), part('npsgull', 2.2, -37, 900, 3000, dur=1.5, at=10.4))   # a calm bay, two far gulls
 json.dump(used, open(os.path.join(OUT, '../src/layers.json'), 'w'), indent=1)
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.mp3'))
 print(len(used), 'files', total, 'bytes')

@@ -1,15 +1,18 @@
+import { ARENAS, type Arena as GameArena } from '../../../src/config/arenas';
 import { createHitVoice } from '../../../src/audio/hit-voice';
 import levels from './levels.json';
 import type { Buses, Kit, Shot } from './kit';
 
-export type Arena = 'off' | 'beach' | 'city' | 'stadium';
+export type Arena = 'off' | GameArena;
+/** The size of the crowd. It does not depend on the arena: the same people come to every one. */
+export type Crowd = 'small' | 'big';
 export type NewSound = keyof ReturnType<typeof newSounds>;
 
 /**
  * The new style: a real recording gives the attack, code adds the cartoon part (a small pitch bend and a rubber tone).
  * `levels.json` holds one correction in dB per moment, measured against today's sound (scripts/measure.py).
  */
-export function newSounds(base: Kit, arena: Arena) {
+export function newSounds(base: Kit, arena: Arena, size: Crowd = arena === 'stadium' ? 'big' : 'small') {
   /** The kit with one moment's measured correction on every layer. */
   const at = (moment: string): Pick<Kit, 'shot' | 'rubber'> => {
     const fix = (levels as Record<string, number>)[moment] ?? 0;
@@ -27,7 +30,7 @@ export function newSounds(base: Kit, arena: Arena) {
     last.set(name, next);
     return `${name}-${next + 1}`;
   };
-  const big = arena === 'stadium', people = arena !== 'off';
+  const big = size === 'big', people = arena !== 'off';
   const crowd = (moment: string, name: string, t: number, gain: number, shot: Shot = {}): void => {
     if (people) at(moment).shot(name, t, { ...shot, gain, bus: 'crowd' });
   };
@@ -125,8 +128,6 @@ export function newSounds(base: Kit, arena: Arena) {
 }
 
 /** Background level per arena, in dB. */
-export const BEDS: Record<Exclude<Arena, 'off'>, { sample: string; moment: string }> = {
-  beach: { sample: 'bed-beach', moment: 'bedBeach' }, city: { sample: 'bed-city', moment: 'bedCity' }, stadium: { sample: 'bed-stadium', moment: 'bedStadium' },
-};
+export const BEDS = Object.fromEntries(ARENAS.map(id => [id, { sample: `bed-${id}`, moment: `bed${id[0]!.toUpperCase()}${id.slice(1)}` }])) as Record<GameArena, { sample: string; moment: string }>;
 export const bedGain = (moment: string): number => (levels as Record<string, number>)[moment] ?? -20;
 export type { Buses };

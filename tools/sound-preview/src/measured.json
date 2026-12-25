@@ -139,7 +139,7 @@
     "delay": 0.1,
     "attack": 6.9,
     "length": 72.9,
-    "low": 73.1,
+    "low": 73.0,
     "mid": 26.2,
     "high": 0.7,
     "edge": -120.0
@@ -165,8 +165,8 @@
     "delay": 0.1,
     "attack": 6.8,
     "length": 79.8,
-    "low": 85.2,
-    "mid": 14.1,
+    "low": 85.3,
+    "mid": 14.0,
     "high": 0.7,
     "edge": -120.0
    },
@@ -189,7 +189,7 @@
     "quick": -35.8,
     "peak": -22.2,
     "delay": 0.1,
-    "attack": 6.4,
+    "attack": 6.3,
     "length": 85.7,
     "low": 91.0,
     "mid": 8.3,
@@ -591,42 +591,70 @@
   }
  },
  "crowd": {
-  "crowdRise.beach": {
+  "crowdRise.big": {
    "loudness": -41.5,
    "quick": -40.9,
    "peak": -30.6
   },
-  "crowdRise.stadium": {
+  "crowdRise.small": {
    "loudness": -41.5,
    "quick": -40.9,
    "peak": -30.6
   },
-  "matchLost.beach": {
+  "matchLost.big": {
    "loudness": -40.5,
    "quick": -39.8,
    "peak": -29.5
   },
-  "matchLost.stadium": {
+  "matchLost.small": {
    "loudness": -40.5,
    "quick": -39.8,
    "peak": -29.5
   },
-  "point.beach": {
-   "loudness": -39.5,
-   "quick": -38.8,
-   "peak": -27.6
+  "matchWon.big": {
+   "loudness": -34.2,
+   "quick": -32.8,
+   "peak": -22.8
   },
-  "point.stadium": {
+  "matchWon.small": {
+   "loudness": -35.9,
+   "quick": -35.4,
+   "peak": -24.6
+  },
+  "point.big": {
    "loudness": -37.5,
    "quick": -36.1,
    "peak": -25.8
+  },
+  "point.small": {
+   "loudness": -39.5,
+   "quick": -38.8,
+   "peak": -27.6
   }
  },
  "beds": {
   "beach": {
    "loudness": -46.5
   },
+  "canyon": {
+   "loudness": -46.5
+  },
   "city": {
+   "loudness": -46.5
+  },
+  "cove": {
+   "loudness": -46.5
+  },
+  "jungle": {
+   "loudness": -46.5
+  },
+  "lake": {
+   "loudness": -46.5
+  },
+  "moon": {
+   "loudness": -46.5
+  },
+  "snow": {
    "loudness": -46.5
   },
   "stadium": {
@@ -639,15 +667,45 @@
    "loudest": -22.2,
    "peak": -5.7
   },
+  "long.new-canyon": {
+   "loudness": -31.2,
+   "loudest": -22.2,
+   "peak": -5.8
+  },
   "long.new-city": {
    "loudness": -31.4,
    "loudest": -22.2,
    "peak": -5.8
   },
+  "long.new-cove": {
+   "loudness": -31.4,
+   "loudest": -22.2,
+   "peak": -5.7
+  },
   "long.new-fx": {
    "loudness": -30.3,
    "loudest": -22.3,
    "peak": -6.0
+  },
+  "long.new-jungle": {
+   "loudness": -31.4,
+   "loudest": -22.2,
+   "peak": -5.7
+  },
+  "long.new-lake": {
+   "loudness": -31.5,
+   "loudest": -22.2,
+   "peak": -5.8
+  },
+  "long.new-moon": {
+   "loudness": -31.6,
+   "loudest": -22.2,
+   "peak": -5.7
+  },
+  "long.new-snow": {
+   "loudness": -31.4,
+   "loudest": -22.2,
+   "peak": -5.7
   },
   "long.new-stadium": {
    "loudness": -31.9,
@@ -657,7 +715,7 @@
   "long.today": {
    "loudness": -29.7,
    "loudest": -19.3,
-   "peak": -10.8
+   "peak": -11.5
   },
   "matchPoint.new-beach": {
    "loudness": -29.4,
@@ -715,9 +773,9 @@
    "peak": -6.7
   },
   "normal.today": {
-   "loudness": -28.3,
+   "loudness": -28.2,
    "loudest": -19.3,
-   "peak": -10.4
+   "peak": -9.9
   },
   "six.new-fx": {
    "loudness": -35.3,

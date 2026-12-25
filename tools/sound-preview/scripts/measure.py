@@ -1,4 +1,5 @@
-"""Measures the offline renders: measure.py <wav folder> <src folder> [--fit]. Needs numpy.
+"""Measures the offline renders: measure.py <wav folder> <src folder> [--fit [name ...]]. Needs numpy.
+--fit rewrites levels.json, for the named moments only when names follow.
 
 Loudness is the loudest 400 ms with the K weighting of ITU-R BS.1770 (the "momentary" value of an EBU R128 meter), so a
 short sound counts with all its energy. Values are the mean of four renders with different variations.
@@ -6,7 +7,7 @@ short sound counts with all its energy. Values are the mean of four renders with
 import json, math, os, sys
 import numpy as np
 
-WAV, SRC, FIT = sys.argv[1], sys.argv[2], '--fit' in sys.argv
+WAV, SRC, FIT, ONLY = sys.argv[1], sys.argv[2], '--fit' in sys.argv, sys.argv[4:]
 SR, START = 48000, 0.1
 N = 1 << 20
 
@@ -61,8 +62,8 @@ hit = out['moments']['hitNormal']['today']['loudness']
 BELOW = dict(jump=9, land=7, sand=1)
 # Wanted steps away from today: the whistle is 18 dB above a normal hit, so it goes down and the ball comes up.
 STEP = dict(hit=2, smash=2, net=1, wall=1, point=-3, setEnd=-3, matchWon=-3, matchLost=-3)
-CROWD = dict(cheer=('point.beach', 2), cheerBig=('point.stadium', 0), aah=('matchLost.beach', 3), ooh=('crowdRise.beach', 4), clap=('crowdRise.beach', 4))
-BED = dict(bedBeach=('beach', 9), bedCity=('city', 9), bedStadium=('stadium', 7))
+CROWD = dict(cheer=('point.small', 2), cheerBig=('point.big', 0), aah=('matchLost.small', 3), ooh=('crowdRise.small', 4), clap=('crowdRise.small', 4))
+BED = dict(bedBeach=('beach', 9), bedCity=('city', 9), bedStadium=('stadium', 7), **{'bed' + a.title(): (a, 9) for a in ('jungle', 'snow', 'canyon', 'lake', 'moon', 'cove')})
 gap = {}
 for n, r in out['moments'].items():
     if 'new' not in r or n in ('hitSoft', 'hitHard', 'crowdRise'): continue
@@ -72,7 +73,8 @@ for k, (c, d) in CROWD.items(): gap[k] = hit - d - out['crowd'][c]['loudness']
 for k, (b, d) in BED.items(): gap[k] = hit - d - out['beds'][b]['loudness']
 if FIT:
     path = os.path.join(SRC, 'levels.json'); levels = json.load(open(path))
-    for k, g in gap.items(): levels[k] = round(levels.get(k, -20 if k.startswith('bed') else 0) + g, 1)
+    for k, g in gap.items():
+        if not ONLY or k in ONLY: levels[k] = round(levels.get(k, -20 if k.startswith('bed') else 0) + g, 1)
     json.dump(dict(sorted(levels.items())), open(path, 'w'), indent=1); open(path, 'a').write('\n')
 print('largest gap to the target: %.1f dB (%s)' % max((abs(g), k) for k, g in gap.items()))
 fmt = lambda r: 'silent' if not r else '%6.1f LUFS pk%6.1f d%4.1f a%5.1f len%5.0f  %3.0f/%3.0f/%3.0f e%4.0f' % tuple(r[k] for k in ('loudness', 'peak', 'delay', 'attack', 'length', 'low', 'mid', 'high', 'edge'))

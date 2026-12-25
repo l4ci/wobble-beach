@@ -21,6 +21,7 @@ const tap = () => {
 };
 async function run(type) {
   const browser = await type.launch(type === chromium ? { args: ['--mute-audio'] } : {}), page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  const beds = []; page.on('request', r => { const m = /bed-([a-z]+)[^/]*\.mp3/.exec(r.url()); if (m) beds.push(m[1]); });
   const errors = [], fail = m => errors.push(m);
   page.on('pageerror', e => fail(String(e))); page.on('console', m => { if (m.type() === 'error') fail(m.text()); }); page.on('requestfailed', r => fail(r.url()));
   await page.addInitScript(tap); await page.goto(url);
@@ -35,8 +36,23 @@ async function run(type) {
     if (heard[name] < -60) fail(`${name}: nothing heard (${heard[name].toFixed(0)} dB)`);
     if (heard[name] > -1) fail(`${name}: too loud (${heard[name].toFixed(1)} dB)`);
   }
-  for (const arena of ['beach', 'city', 'stadium']) {
+  const loud = async (name, wait) => { await page.waitForTimeout(wait); heard[name] = 20 * Math.log10(await page.evaluate(() => window.listen()) + 1e-9); if (heard[name] < -60) fail(`${name}: nothing heard`); if (heard[name] > -1) fail(`${name}: too loud`); };
+  const wanted = beds.filter(b => b !== 'jungle');
+  if (wanted.length) fail(`loaded without a choice: ${wanted}`);
+  for (const card of await page.locator('[data-bed]').all()) {
+    const arena = await card.getAttribute('data-bed');
+    await card.click(); await loud(`card.${arena}`, 1300);
+    if (!await page.locator(`input[value=${arena}]`).isChecked()) fail(`${arena}: the card does not choose the background`);
+    if (beds.filter(b => b === arena).length !== 1) fail(`${arena}: loaded ${beds.filter(b => b === arena).length} times`);
+    await card.click(); if (await page.locator('.on').count()) fail(`${arena}: the second press does not stop it`);
+  }
+  for (const size of ['big', 'small']) {
+    await page.locator(`input[value=${size}]`).check({ force: true });
+    for (const id of ['long', 'point', 'matchPoint']) { await page.locator(`[data-try=${id}]`).click(); await loud(`try.${size}.${id}`, 1500); }
+  }
+  for (const arena of ['off', 'beach', 'city', 'stadium', 'moon']) {
     await page.locator(`input[value=${arena}]`).check({ force: true }); const bed = page.getByRole('button', { name: 'Play background only' });
+    if (arena === 'off') { if (!await bed.isDisabled()) fail('a background plays although it is off'); continue; }
     await bed.click(); await page.waitForTimeout(1500); const on = await page.evaluate(() => window.listen());
     await page.locator('#volume-bed').fill('0'); await page.waitForTimeout(900); const off = await page.evaluate(() => window.listen());
     await page.locator('#volume-bed').fill('60'); await bed.click(); await page.waitForTimeout(200);

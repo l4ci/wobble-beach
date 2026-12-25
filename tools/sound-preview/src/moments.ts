@@ -1,5 +1,5 @@
 import type { Kit } from './kit';
-import { newSounds, type Arena } from './recipes';
+import { newSounds, type Arena, type Crowd } from './recipes';
 import { playToday, today } from './today';
 
 export interface SceneEvent { at: number; kind: string; side?: number; smash?: boolean; speed?: number; step?: number }
@@ -58,8 +58,8 @@ export function scheduleToday(ctx: BaseAudioContext, out: AudioNode, events: rea
 }
 
 /** Plays the same events on the new sounds. */
-export function scheduleNew(kit: Kit, arena: Arena, events: readonly SceneEvent[], start: number): void {
-  const s = newSounds(kit, arena);
+export function scheduleNew(kit: Kit, arena: Arena, events: readonly SceneEvent[], start: number, crowd?: Crowd): void {
+  const s = newSounds(kit, arena, crowd);
   for (const e of events) {
     const t = start + e.at;
     switch (e.kind) {

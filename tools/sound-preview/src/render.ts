@@ -1,7 +1,7 @@
 import scenes from './scenes.json';
-import { Kit, loadSamples, playBed } from './kit';
+import { Kit, loadBed, loadSamples, playBed } from './kit';
 import { MOMENTS, scheduleNew, scheduleToday, type SceneEvent } from './moments';
-import { BEDS, bedGain, type Arena } from './recipes';
+import { BEDS, bedGain, type Arena, type Crowd } from './recipes';
 
 /** Offline render for the measurements (scripts/render.mjs). Same code path as the page, into a buffer. */
 const RATE = 48000;
@@ -9,7 +9,7 @@ let samples: ReturnType<typeof loadSamples> | null = null;
 let seed = 1;
 Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };   // repeatable numbers
 
-export interface Job { id: string; style: 'today' | 'new'; arena: Arena; parts: ('fx' | 'crowd' | 'bed')[]; seed?: number }
+export interface Job { id: string; style: 'today' | 'new'; arena: Arena; crowd?: Crowd; parts: ('fx' | 'crowd' | 'bed')[]; seed?: number }
 async function render(job: Job): Promise<string> {
   seed = job.seed ?? 1;
   const events = (scenes as Record<string, SceneEvent[]>)[job.id] ?? [MOMENTS.find(x => x.id === job.id)?.event ?? { at: 0, kind: 'none' }];
@@ -20,9 +20,11 @@ async function render(job: Job): Promise<string> {
   const start = 0.1, play = events.filter(e => e.kind !== 'none');
   if (job.style === 'today') scheduleToday(ctx, buses.fx, play, start);
   else {
-    const kit = new Kit(ctx, await (samples ??= loadSamples(ctx)), buses, Math.random);
+    const loaded = await (samples ??= loadSamples(ctx));
+    if (job.arena !== 'off') await loadBed(ctx, loaded, BEDS[job.arena].sample);
+    const kit = new Kit(ctx, loaded, buses, Math.random);
     if (job.arena !== 'off') { const bed = BEDS[job.arena]; playBed(kit, bed.sample, 0, bedGain(bed.moment)); }
-    scheduleNew(kit, job.arena, play, start);
+    scheduleNew(kit, job.arena, play, start, job.crowd);
   }
   const data = (await ctx.startRendering()).getChannelData(0);
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
