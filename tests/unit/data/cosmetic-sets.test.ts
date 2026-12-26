@@ -57,6 +57,8 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   sandcastle: ['color:Sand', 'ball:beach'],
   frog: ['color:Frosch'],
   giraffe: ['color:Giraffe'],
+  unicorn: ['color:Einhorn'],
+  astronaut: ['ball:moon'],
 };
 
 it('gives the approved sets their matching colour and ball, after the wearable parts, and no other set either (#1944)', () => {
@@ -129,11 +131,19 @@ const COLLECTION: Record<string, string[]> = {
   harbourkeeper: ['lighthouse', 'raincoat'],
 };
 
-it('preserves the established sets and appends the five wardrobe additions', () => {
+// #2924, first group. The bodybuilder's lifting belt is part of the shirt: both need the body slot.
+const COSTUMES: Record<string, string[]> = {
+  unicorn: ['unicornhorn', 'unicornmane', 'unicornbody'],
+  bodybuilder: ['sweatband', 'muscleshirt'],
+  astronaut: ['glasshelmet', 'spacesuit'],
+  jetpilot: ['jethelmet', 'oxygenmask', 'flightsuit'],
+};
+
+it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS), ...Object.keys(COLLECTION)]);
-  for (const [id, items] of Object.entries({ ...CONFIRMED, ...COLLECTION })) expect(wearables(id), id).toEqual(items);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS), ...Object.keys(COLLECTION), ...Object.keys(COSTUMES)]);
+  for (const [id, items] of Object.entries({ ...CONFIRMED, ...COLLECTION, ...COSTUMES })) expect(wearables(id), id).toEqual(items);
 });
 
 it('an item, in any colour, belongs to one set only (ruling 1)', () => {
@@ -214,5 +224,20 @@ it('ships the eight permanent animal sets of an existing head and a new body', (
     expect(itemById(body)?.slot, body).toBe('body');
     expect([itemById(head)?.season, itemById(body)?.season], id).toEqual([undefined, undefined]);
     expect(priceOf(body), body).toBe(priceOf('sharkbody'));
+  }
+});
+
+// #2924: every part is permanent and sells alone too; nine new items (one a colour), the space suit and the moon ball are reused.
+it('ships the unicorn, bodybuilder, astronaut and fighter pilot sets as permanent items, one per slot', () => {
+  expect(['unicorn', 'bodybuilder', 'astronaut', 'jetpilot'].map(id => cosmeticSetById(id)?.category)).toEqual(['animals', 'sport', 'jobs', 'jobs']);
+  const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
+  expect(slots('unicorn')).toEqual(['head-top', 'hair', 'body']);
+  expect(slots('bodybuilder')).toEqual(['head-top', 'body']);
+  expect(slots('astronaut')).toEqual(['head-top', 'body']);
+  expect(slots('jetpilot')).toEqual(['head-top', 'mouth', 'body']);
+  for (const id of Object.keys(COSTUMES).flatMap(set => cosmeticSetById(set)!.items)) {
+    expect(cosmeticById(id)?.season, id).toBeUndefined();
+    expect(cosmeticById(id)?.price, id).toBe(priceOf(id));
+    expect(priceOf(id), id).toBeGreaterThan(0);
   }
 });
