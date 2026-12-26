@@ -139,7 +139,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       if (!r || r.st === 'wait' || r.st === 'ready') return '';
       const score = (v.settings.rules.custom.on ? v.settings.rules.custom.sets : v.settings.rules.setsMode) > 1 && r.st === 'done' ? r.sets.join(':') : r.score.join(':');
       if (r.st === 'live') return `<span class="cup-live">${esc(t('watch.live'))} ${score}</span>`;
-      return m.winner === null ? '' : `<span class="match-score">${r.how === 'gone' ? esc(t('cup.byAbsence')) : r.how === 'drawn' ? esc(t('cup.byLot')) : score}</span>`;
+      // A free pass has a winner, but nobody played it.
+      return m.winner === null || r.how === null ? '' : `<span class="match-score">${r.how === 'gone' ? esc(t('cup.byAbsence')) : r.how === 'drawn' ? esc(t('cup.byLot')) : score}</span>`;
     };
     if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result })}</div>`, [])) return;
     const next = main.querySelector('.bracket')!;

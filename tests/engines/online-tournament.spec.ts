@@ -139,3 +139,28 @@ test('a player who does not come back in time loses the match, and the opponent 
   await expect(cup(goes).locator('#cup-link')).toBeHidden({ timeout: 15_000 });
   await expect(cup(goes).locator('.match-score', { hasText: 'kampflos' }).first()).toBeVisible();
 });
+
+// The match of a tournament reconnects as every online match does: over a new link, with the same seats, and its result counts for both.
+test('a tournament match goes on over a new link when the direct one breaks, and nobody can watch it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const all = await Promise.all([player(browser, 'Anna', 0), player(browser, 'Ben', 3), player(browser, 'Cleo', 1)]);
+  await openRoom(all); await act(all[0]!, 'start').click();
+  for (const p of all) await expect(cup(p)).toHaveAttribute('data-phase', 'running');
+  await expect.poll(async () => (await Promise.all(all.map(p => act(p, 'ready').isVisible()))).filter(Boolean).length).toBe(2);
+  const pair: Player[] = [];
+  for (const p of all) if (await act(p, 'ready').isVisible()) pair.push(p);
+  const [a, b] = pair as [Player, Player];
+  // A local link comes back within a few frames, so the page itself notes each phase it passes.
+  await b.page.evaluate(() => { const seen: string[] = []; Object.assign(window, { __phases: seen }); setInterval(() => { const now = window.__wbDebug!.online.phase; if (seen.at(-1) !== now) seen.push(now); }, 5); });
+  await act(a, 'ready').click(); await act(b, 'ready').click();
+  await expect.poll(() => b.page.evaluate(() => window.__wbDebug!.online.phase), { intervals: [50] }).toBe('playing');
+  await b.page.evaluate(() => { window.__wbDebug!.online.dropLink(); });
+  for (const p of pair) await expect(p.page.locator('#match-viewers')).toBeHidden();
+  for (const p of pair) await expect(p.page.locator('#oe-rematch')).toBeVisible({ timeout: 60_000 });
+  expect((await b.page.evaluate(() => (window as unknown as { __phases: string[] }).__phases)).join(' ')).toMatch(/playing reconnecting (.* )?playing/);
+  for (const p of pair) await p.page.locator('#oe-rematch').click();
+  // Played to its end: a score stands in the bracket, no lot and no absence. The next match starts on the same pages.
+  for (const p of all) await expect(cup(p).locator('.bracket .match-score').first()).toHaveText('15:0');
+  await playOut(all);
+  for (const p of all) expect(p.errors, p.name).toEqual([]);
+});
