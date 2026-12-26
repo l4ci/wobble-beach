@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CUSTOM_DEFAULT, ROUTES, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, ROUTES, parseWatchList, type RankedMode, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryWorld } from '../src/memory-world';
@@ -134,6 +134,32 @@ describe('who may be watched (#2895)', () => {
     expect(hub.open(hub.list(7).matches[0]!.id, { send: raw => { heard.push(JSON.parse(raw) as WatchServerMsg); }, buffered: 0, close: () => {} })).toBe('ok');
     hub.showStatus('a', false); hub.pump();
     expect(heard).toEqual([{ t: 'end', reason: 'unavailable' }]);
+  });
+
+  it('2926 marks a ranked Turbo match in the list; the mode is the queue\'s, whatever the games say', async () => {
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    /** `queue`: the mode the server paired the room for; `said`: what the games say about their rules. */
+    const start = (code: string, kind: 'ranked' | 'quick', queue: RankedMode | undefined, said: boolean) => {
+      const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
+      hub.room(code, { host, guest, running: true, kind, seats: { host: `${code}1`, guest: `${code}2` }, accounts: { host: `${code}a`, guest: `${code}b` }, mode: queue });
+      for (const m of [host, guest]) hub.receive(code, m, { t: 'watch-head', signedIn: false, head: { ...head, looks: [look(code), look('Ben')], rules: { ...head.rules, turbo: said } } });
+    };
+    start('T', 'ranked', 'turbo', false); start('C', 'ranked', 'classic', true); start('Q', 'quick', undefined, true);
+    await pause();
+    const sent = JSON.parse(JSON.stringify(hub.list(7))) as unknown;
+    for (const got of [sent, parseWatchList(sent)]) expect((got as WatchList).matches.map(m => [m.looks[0].name, 'turbo' in m ? m.turbo : null]).sort()).toEqual([['C', null], ['Q', null], ['T', true]]);
+  });
+
+  it('2926 keeps the mark of the queue for a rematch that is watched, whatever its games say', async () => {
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
+    const play = async (seed: number) => { for (const m of [host, guest]) hub.receive('R', m, { t: 'watch-head', signedIn: false, head: { ...head, seed } }); await pause(); return hub.list(7).matches; };
+    hub.room('R', { host, guest, running: true, kind: 'ranked', seats: { host: 's1', guest: 's2' }, accounts: { host: 'a', guest: 'b' }, mode: 'turbo' });
+    const first = (await play(7))[0]!;
+    expect(hub.open(first.id, { send: () => {}, buffered: 0, close: () => {} })).toBe('ok');
+    const again = await play(8);
+    expect(again).toMatchObject([{ kind: 'ranked', turbo: true }]);
+    expect(again[0]!.id).not.toBe(first.id);
   });
 
   it('forgets the account of a seat when another person takes it, not when the same one comes back', async () => {

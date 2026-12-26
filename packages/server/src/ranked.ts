@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { MATCH_TICKET_TTL_MS, RANKED_RULES, type MatchDeclared, type MatchTicket } from '@wobble/shared';
+import { MATCH_TICKET_TTL_MS, rankedRules, type MatchDeclared, type MatchTicket, type RankedMode } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { ticketOf, type MatchStore } from './match-store';
 
@@ -14,6 +14,8 @@ export interface RankedEntry {
   profileId: string | null;
   declared: MatchDeclared;
   version: string;
+  /** The queue this pass opens and the rules of its ticket (#2926), fixed here: the socket's `ranked` message names no mode. */
+  mode: RankedMode;
   expiresAt: number;
 }
 
@@ -40,7 +42,7 @@ export interface Ranked {
   pass(entry: Omit<RankedEntry, 'expiresAt'>): { pass: string; expiresAt: number };
   /** The entry behind `pass`, consumed; null for an unknown, used or expired pass. */
   redeem(pass: string): RankedEntry | null;
-  /** Issues one ranked ticket for `host` with `guest` bound as seat 1, in one store step. Never throws. */
+  /** Issues one ranked ticket for `host` with `guest` bound as seat 1, in one store step; the queue paired two passes of one mode. Never throws. */
   issue(host: RankedEntry, guest: RankedEntry): Promise<RankedIssue>;
   /** Voids a ticket `issue` returned whose pairing broke before either seat saw it (#1363). Never throws. */
   void(ticketId: string): Promise<void>;
@@ -80,7 +82,7 @@ export function createRanked({ now, store, newId, newSeed, serverVersion, maxOpe
         const issued = await store.issueRanked(
           { proof: host.proof, device: host.device, profileId: host.profileId, declared: host.declared },
           { proof: guest.proof, device: guest.device, profileId: guest.profileId, declared: guest.declared },
-          { id: newId(), ranked: true, mode: 'online', rules: RANKED_RULES, seed: newSeed(), initialFrame: 0, version: serverVersion,
+          { id: newId(), ranked: true, mode: 'online', rules: rankedRules(host.mode), seed: newSeed(), initialFrame: 0, version: serverVersion,
             issuedAt: at, expiresAt: at + MATCH_TICKET_TTL_MS, profileId: host.profileId, declared: host.declared },
           at, maxOpen);
         if (issued.kind !== 'ok') return failed(`issue ${issued.kind}`);

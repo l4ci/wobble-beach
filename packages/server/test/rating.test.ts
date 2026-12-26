@@ -1,6 +1,6 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ROUTES, isAccountRating, isMatchTicketStatus, routePath, type VerifiedResult } from '@wobble/shared';
+import { RANKED_RULES, ROUTES, isAccountRating, isMatchTicketStatus, routePath, type VerifiedResult } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { eloStep, type MemoryRatings, type RatingBooker } from '../src/rating';
@@ -71,7 +71,7 @@ describe('1331 GET /account/rating', () => {
     expect(isAccountRating(before.json())).toBe(true);
 
     // A settled ranked ticket the account won, booked the way the memory match store books it.
-    const t = { id: 'rk', ranked: true, accountId: await idOf(phone.headers), opponentAccountId: await idOf(other.headers) } as StoredTicket;
+    const t = { id: 'rk', ranked: true, accountId: await idOf(phone.headers), opponentAccountId: await idOf(other.headers), rules: RANKED_RULES } as StoredTicket;
     (store.ratings as typeof store.ratings & RatingBooker).rate(t, { winner: 0 } as VerifiedResult, 1);
     const [a, b] = await Promise.all([read(phone.headers), read(laptop.headers)]);
     expect(a.json()).toEqual({ rating: 1020, games: 1, provisional: true });
@@ -108,7 +108,7 @@ describe('1424 the seat\'s rating step on a ranked ticket\'s status', () => {
     const result = { ticketId: 'x', mode: 'online', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [0, 0], ticks: 100, playSeconds: 10, checksum: 1 } as VerifiedResult;
     const tickets = new Map<string, StoredTicket>();
     const settled = (id: string, ranked: boolean, status: StoredTicket['status'] = 'settled') => {
-      const t = { id, ranked, status, accountId: a, opponentAccountId: b, result: { ...result, ticketId: id }, evidenceAt: 1, expiresAt: 0 } as unknown as StoredTicket;
+      const t = { id, ranked, status, accountId: a, opponentAccountId: b, rules: RANKED_RULES, result: { ...result, ticketId: id }, evidenceAt: 1, expiresAt: 0 } as unknown as StoredTicket;
       tickets.set(id, t);
       return t;
     };

@@ -104,6 +104,8 @@ services:
       PG_LOCK_TIMEOUT_MS: ${PG_LOCK_TIMEOUT_MS:-}
       # Match tickets and result verification (#1078): default off; production sets 1 (docs/deploy.md). Only "1" enables the routes; empty = off (404).
       MATCH_VERIFY: ${MATCH_VERIFY:-}
+      # Ranked Turbo (#2926): default off. Only "1" opens the Turbo queue and shows its ratings; empty = off. Rollback steps: docs/deploy.md.
+      RANKED_TURBO: ${RANKED_TURBO:-}
       # Server economy (#1346): default off; production sets 1 (docs/deploy.md). Only "1" serves gold and XP from the shadow ledger; empty = { live: false }. Set only by operator decision (cutover #1347).
       ECONOMY_LIVE: ${ECONOMY_LIVE:-}
       # Leaderboard (#1699): days since the last ranked duel for which an account stays listed; empty = 30.

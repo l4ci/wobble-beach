@@ -1,12 +1,13 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
-import { RATING_PROVISIONAL_GAMES, type VerifiedResult } from '@wobble/shared';
+import { RANKED_MODES, RATING_PROVISIONAL_GAMES, rankedModeOf, type RankedMode, type VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import type { StoredTicket, TicketPatch } from './match-store';
 
 /**
  * Elo ratings from verified ranked results (#1331, decision D5 on #88): every account starts at 1000; the step K is 40 while
  * the account has played fewer than 10 rated games (provisional), then 20. Only a ranked ticket that settles with a verified
- * result changes a rating, both seats once, inside the transaction (memory: the write) that settles the ticket.
+ * result changes a rating, both seats once, inside the transaction (memory: the write) that settles the ticket. Classic and Turbo
+ * (#2926) are two separate ratings by the same rules; the rules of the stored ticket say which one a result moves.
  */
 export const RATING_START = 1000;
 export const K_PROVISIONAL = 40;
@@ -22,8 +23,8 @@ export interface Rating { rating: number; games: number }
 export type RatingChange = { kind: 'rated'; before: number; after: number; games: number } | { kind: 'unrated' };
 
 export interface RatingStore {
-  /** The account's rating; null before its first rated game. Read under the session and device check. */
-  read(proof: AccountProof, device: string): Promise<Rating | null>;
+  /** The account's rating of `mode` (absent: Classic); null before its first rated game there. Read under the session and device check. */
+  read(proof: AccountProof, device: string, mode?: RankedMode): Promise<Rating | null>;
   /** The account's own step in ticket `ticketId`; null when that ticket kept none (open, void, unranked, settled before #1424). Read under the session and device check. */
   change(proof: AccountProof, device: string, ticketId: string): Promise<RatingChange | null>;
   /** Called inside the account-deletion purge (the PostgreSQL row also goes with the account row). */
@@ -76,24 +77,25 @@ export const logRatingSkip = (t: StoredTicket, why: string, log: (line: string) 
 export interface RatingBooker { rate(t: StoredTicket, result: VerifiedResult, at: number): void; hold(t: StoredTicket, at: number): void }
 
 /** The memory store's extras: every stored rating (the memory leaderboard, #1333) and a direct write, which tests use to seed ratings the Elo steps reach only slowly. */
-export interface MemoryRatings { all(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>; /** The account has a ranked duel, rated or held (#1699). */ ranked(accountId: string): boolean; seed(accountId: string, rating: Rating, at: number): void }
+export interface MemoryRatings { all(mode?: RankedMode): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>; /** The account has a ranked duel of any mode, rated or held (#1699). */ ranked(accountId: string): boolean; seed(accountId: string, rating: Rating, at: number, mode?: RankedMode): void }
 
 /** In-memory twin of `pgRatingStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
 export function memoryRatingStore(guard: MemoryAccountGuard): RatingStore & RatingBooker & MemoryRatings {
-  const rows = new Map<string, Rating & { updatedAt: number }>();
+  const byMode = <T>(): Record<RankedMode, Map<string, T>> => ({ classic: new Map(), turbo: new Map() });
+  const rows = byMode<Rating & { updatedAt: number }>();
   /** Each seat's step per ticket (#1424), keyed by account id, then ticket id. */
   const changes = new Map<string, Map<string, RatingChange>>();
   /** Each account's last held duel (#1699): it changes no rating row, but it keeps the account active on the board. */
-  const heldAt = new Map<string, number>();
-  const current = (accountId: string): Rating => { const r = rows.get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
+  const heldAt = byMode<number>();
+  const current = (mode: RankedMode, accountId: string): Rating => { const r = rows[mode].get(accountId); return r ? { rating: r.rating, games: r.games } : { rating: RATING_START, games: 0 }; };
   return {
     rate(t, result, at) {
       // No fence of its own: the match store closes a ticket once, so a double settle there rates twice here, as on PostgreSQL.
       if (t.accountId === null || t.opponentAccountId === null) return;
-      const seats = [t.accountId, t.opponentAccountId] as const;
-      const before = [current(seats[0]), current(seats[1])] as const, next = eloStep(before, result.winner);
+      const mode = rankedModeOf(t.rules), seats = [t.accountId, t.opponentAccountId] as const;
+      const before = [current(mode, seats[0]), current(mode, seats[1])] as const, next = eloStep(before, result.winner);
       for (const side of [0, 1] as const) {
-        rows.set(seats[side], { ...next[side], updatedAt: at });
+        rows[mode].set(seats[side], { ...next[side], updatedAt: at });
         const own = changes.get(seats[side]) ?? new Map<string, RatingChange>();
         own.set(t.id, { kind: 'rated', before: before[side].rating, after: next[side].rating, games: next[side].games });
         changes.set(seats[side], own);
@@ -101,16 +103,17 @@ export function memoryRatingStore(guard: MemoryAccountGuard): RatingStore & Rati
     },
     hold(t, at) {
       if (t.accountId === null || t.opponentAccountId === null) return;
+      const held = heldAt[rankedModeOf(t.rules)];
       for (const seat of [t.accountId, t.opponentAccountId]) {
-        heldAt.set(seat, Math.max(at, heldAt.get(seat) ?? at));
+        held.set(seat, Math.max(at, held.get(seat) ?? at));
         const own = changes.get(seat) ?? new Map<string, RatingChange>();
         own.set(t.id, { kind: 'unrated' });
         changes.set(seat, own);
       }
     },
-    async read(proof, device) {
+    async read(proof, device, mode = 'classic') {
       return guard(proof, device, () => {
-        const r = rows.get(proof.accountId);
+        const r = rows[mode].get(proof.accountId);
         return r ? { rating: r.rating, games: r.games } : null;
       });
     },
@@ -120,9 +123,9 @@ export function memoryRatingStore(guard: MemoryAccountGuard): RatingStore & Rati
         return c ? { ...c } : null;
       });
     },
-    async deleteAllForAccount(accountId) { rows.delete(accountId); changes.delete(accountId); heldAt.delete(accountId); },
-    *all() { for (const [id, r] of rows) yield [id, { rating: r.rating, games: r.games }, Math.max(r.updatedAt, heldAt.get(id) ?? r.updatedAt)]; },
-    ranked(accountId) { return rows.has(accountId) || heldAt.has(accountId); },
-    seed(accountId, rating, at) { rows.set(accountId, { ...rating, updatedAt: at }); },
+    async deleteAllForAccount(accountId) { changes.delete(accountId); for (const mode of RANKED_MODES) { rows[mode].delete(accountId); heldAt[mode].delete(accountId); } },
+    *all(mode = 'classic') { for (const [id, r] of rows[mode]) yield [id, { rating: r.rating, games: r.games }, Math.max(r.updatedAt, heldAt[mode].get(id) ?? r.updatedAt)]; },
+    ranked(accountId) { return RANKED_MODES.some(mode => rows[mode].has(accountId) || heldAt[mode].has(accountId)); },
+    seed(accountId, rating, at, mode = 'classic') { rows[mode].set(accountId, { ...rating, updatedAt: at }); },
   };
 }

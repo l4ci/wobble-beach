@@ -1,6 +1,7 @@
 import { BOARD_CONTINENTS, BOARD_NAME_MAX, isBoardCountry } from './board';
 import { bool, int, list, lit, obj, opt, str, tagged, type Check } from './check';
 import { isPublicId } from './profile';
+import { isRankedMode, type RankedMode } from './rating';
 
 /** Rows `GET /leaderboard` lists at most (#1333). */
 export const LEADERBOARD_TOP = 100;
@@ -66,6 +67,12 @@ export interface LeaderboardReply {
    * more active listed accounts than its threshold. The server decides; the client counts nothing. Empty: Global only.
    */
   regional: LeaderboardRegion[];
+  /**
+   * The ranked mode of this board (`?mode=`, #2926) and the caller's own global position in each mode. Both are absent while the server
+   * has Ranked Turbo switched off: the board is then the Classic one.
+   */
+  mode?: RankedMode;
+  modes?: Record<RankedMode, LeaderboardMe>;
 }
 
 // The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
@@ -88,4 +95,5 @@ const isLeaderboardRegion: Check<LeaderboardRegion> = (v): v is LeaderboardRegio
   && (v.scope === 'continent') === (BOARD_CONTINENTS as readonly string[]).includes(v.region);
 export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>({
   top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0), activeDays: int(1), regional: list(isLeaderboardRegion, 2),
+  mode: opt(isRankedMode), modes: opt(obj<Record<RankedMode, LeaderboardMe>>({ classic: isLeaderboardMe, turbo: isLeaderboardMe })),
 });

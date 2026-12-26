@@ -40,7 +40,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
 
   /** Lists `member` in the ranked queue, or pairs it with the waiting host and issues their ticket. */
   function enqueueRanked(ranked: Ranked, member: Member, build: string, entry: RankedEntry, turnUser?: string): void {
-    const r = rooms.ranked(member, build, entry.accountId, turnUser);
+    const r = rooms.ranked(member, build, entry.accountId, turnUser, entry.mode);
     if ('error' in r) { member.send({ t: 'error', code: r.error }); return; }
     if (r.waiting) { waitingRanked.set(member, entry); member.send({ t: 'room', code: r.code, seat: r.seat }); return; }
     member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.ice ? { ice: r.ice } : {}) });

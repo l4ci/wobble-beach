@@ -21,8 +21,8 @@ const NOT_FOUND = { error: 'not-found' } as const;
  * is authenticated with its 401): the reply carries `relation` and `canRequest`, and for a friend the score (#2329). A Friends profile answers its owner and its
  * friends in full, everyone else 403 `FriendsOnlyProfile` (the name only; `relation` only with a session).
  */
-export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'publicProfiles' | 'accounts' | 'friends'>, board: RankSource, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
-  const profiles = publicProfileReader(deps.store.publicProfiles, board);
+export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret' | 'rankedTurbo', 'publicProfiles' | 'accounts' | 'friends'>, board: RankSource, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  const profiles = publicProfileReader(deps.store.publicProfiles, board, undefined, undefined, deps.rankedTurbo === true);
   const budget = app.createRateLimit({ max: PUBLIC_PROFILE_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `profile:${clientKey(req.ip)}` });
   app.get<{ Params: { publicId: string } }>(ROUTES.publicProfile.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');

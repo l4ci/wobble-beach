@@ -6,6 +6,8 @@ import type pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import { migrate, MigrationError } from '../src/db';
 import { LEDGER_SOURCES } from '../src/ledger';
+import { leaderboardReader, type LeaderboardStore } from '../src/leaderboard';
+import { pgLeaderboardStore } from '../src/pg-leaderboard';
 import { throwawaySchemas } from './throwaway-schema';
 
 const REAL = fileURLToPath(new URL('../migrations/', import.meta.url));
@@ -1170,5 +1172,62 @@ describe('migration 048 (profile first-win bonus, #2165)', () => {
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + '048_first_win.sql', 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
+  });
+});
+
+describe('migration 056 (ranked modes, #2926)', () => {
+  /** The board query of v0.36.0, the server a rollback starts again: it must read the same rows before and after. */
+  const V036 = `SELECT r.account_id, r.rating, r.games, e.updated_at AS at, e.name, e.country, e.public_id,
+      GREATEST(r.updated_at, (SELECT max(c.created_at) FROM rating_changes c WHERE c.account_id = r.account_id)) AS last_ranked_at
+    FROM ratings r JOIN board_entries e ON e.account_id = r.account_id WHERE e.name IS NOT NULL AND NOT e.hidden`;
+  const DAY = 86_400_000, NOW = 100 * DAY;
+  const v036 = (pool: pg.Pool): LeaderboardStore => ({
+    listed: async () => (await pool.query(V036)).rows.map(r => ({ id: r.account_id, rating: r.rating, games: r.games, at: Number(r.at), name: r.name, country: r.country, lastRankedAt: Number(r.last_ranked_at), publicId: r.public_id })),
+    own: () => Promise.reject(new Error('not read here')),
+  });
+
+  it('keeps every Classic rating, step, rank and board row; Turbo starts empty; the old server still reads and writes', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '056')));
+    const ids: string[] = [];
+    // 60 players: equal ratings, several countries, hidden, inactive, held-only activity and an entry without a rating.
+    for (let i = 0; i < 60; i++) {
+      const id = (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [`p${i}@example.com`])).id as string;
+      ids.push(id);
+      await pool.query("INSERT INTO board_entries(account_id,profile_id,name,country,chosen,hidden,updated_at) VALUES($1,'p',$2,$3,false,$4,$5)", [id, `P${i}`, ['DE', 'FR', 'JP'][i % 3], i % 10 === 0, 1000 + i]);
+      if (i % 15 === 7) continue;
+      const played = NOW - (i % 7 === 0 ? 45 : i % 20) * DAY;
+      await pool.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,$3,$4)', [id, 900 + 10 * (i % 25), 1 + (i % 14), played]);
+      await pool.query('INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES($1,$2,1000,$3,$4,$5)', [`t${i}`, id, 900 + 10 * (i % 25), 1 + (i % 14), played]);
+      if (i % 14 === 0) await pool.query('INSERT INTO rating_changes(ticket_id,account_id,created_at) VALUES($1,$2,$3)', [`held${i}`, id, NOW - DAY]);
+    }
+    const open = { activeDays: 30, countryThreshold: 0, continentThreshold: 0 };
+    const view = async (store: LeaderboardStore) => {
+      const reader = leaderboardReader(store, 0, open);
+      return { boards: await Promise.all([null, 'DE', 'FR', 'JP'].map(c => reader.readGuest(NOW, c))), ranks: await Promise.all(ids.map(id => reader.rankOf(NOW, id))) };
+    };
+    const rows = async () => ({ ratings: (await pool.query('SELECT * FROM ratings ORDER BY account_id')).rows,
+      steps: (await pool.query('SELECT ticket_id,account_id,rating_before,rating_after,games,created_at FROM rating_changes ORDER BY ticket_id')).rows });
+    const before = { rows: await rows(), view: await view(v036(pool)) };
+    expect(before.rows.ratings).toHaveLength(56);
+    expect(before.view.ranks.filter(r => r !== null).length).toBeGreaterThan(30);
+
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '056'));
+    expect(files).toContain('056_turbo_ratings.sql');
+    expect(await rows()).toEqual(before.rows);
+    expect(await view(pgLeaderboardStore(pool))).toEqual(before.view);
+    expect(await view(v036(pool))).toEqual(before.view);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM turbo_ratings')).toEqual({ n: 0 });
+    expect((await pool.query('SELECT DISTINCT mode FROM rating_changes')).rows).toEqual([{ mode: 'classic' }]);
+
+    // The old server names no mode: its step is Classic. Any other mode than the two is refused.
+    await pool.query('INSERT INTO rating_changes(ticket_id,account_id,created_at) VALUES($1,$2,$3)', ['old-server', ids[0], NOW]);
+    expect(await one(pool, "SELECT mode FROM rating_changes WHERE ticket_id='old-server'")).toEqual({ mode: 'classic' });
+    await expect(pool.query("INSERT INTO rating_changes(ticket_id,account_id,created_at,mode) VALUES('x',$1,1,'blitz')", [ids[0]])).rejects.toThrow(/rating_changes_mode_check/);
+    await pool.query('INSERT INTO turbo_ratings(account_id,rating,games,updated_at) VALUES($1,1500,1,$2)', [ids[1], NOW]);
+    await expect(pool.query('INSERT INTO turbo_ratings(account_id,rating,games,updated_at) VALUES($1,1500,-1,1)', [ids[2]])).rejects.toThrow(/turbo_ratings_games_check/);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [ids[1]]);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM turbo_ratings')).toEqual({ n: 0 });
+    expect(await migrate(pool)).toEqual([]);
   });
 });
