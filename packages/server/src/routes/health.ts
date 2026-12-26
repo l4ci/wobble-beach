@@ -16,6 +16,8 @@ export interface HealthDeps {
    * `economy: 'live'` or `'closed'`, so a failed or deferred opening shows without the log. Absent: the body omits it.
    */
   economyLive?: () => Promise<boolean>;
+  /** Running tournaments between devices (#2892): a restart ends them, so the deploy script reads this count. The body omits 0. */
+  tournaments?: () => number;
 }
 
 /**
@@ -36,6 +38,7 @@ export function healthRoutes(app: FastifyInstance, deps: HealthDeps): void {
       console.error(`health check failed: database ${describeError(e)}`);
       return reply.code(503).send({ status: 'unavailable', database: false, cloud, ...version });
     }
-    return { status: 'ok', database: true, cloud, ...economy, ...version };
+    const tournaments = deps.tournaments?.() ?? 0;
+    return { status: 'ok', database: true, cloud, ...economy, ...(tournaments ? { tournaments } : {}), ...version };
   });
 }

@@ -72,7 +72,7 @@ exit "\${DEPLOY_TEST_FAIL_MIGRATE:-0}"
 
 interface DeployScenario {
   failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[];
-  containerdStore?: boolean; failMigrate?: number; timeoutMs?: number;
+  containerdStore?: boolean; failMigrate?: number; timeoutMs?: number; health?: string;
 }
 function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
@@ -98,7 +98,7 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
   const rollbackTags = join(dir, 'rollback-tags');
   writeFileSync(dockerLog, '');
   writeFileSync(rollbackTags, (scenario.tags ?? []).map(tag => `${tag}\n`).join(''));
-  for (const [name, text] of Object.entries({ docker: DOCKER, curl: '#!/bin/sh\nprintf 200\n', flock: '#!/bin/sh\nexit 0\n' })) {
+  for (const [name, text] of Object.entries({ docker: DOCKER, curl: `#!/bin/sh\ncase "$*" in *http_code*) printf 200 ;; *) printf '%s' '${scenario.health ?? ''}' ;; esac\n`, flock: '#!/bin/sh\nexit 0\n' })) {
     writeFileSync(join(bin, name), text, { mode: 0o755 });
     chmodSync(join(bin, name), 0o755);
   }
@@ -134,6 +134,19 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 // Each test runs the script and up to two dozen fake commands as real processes; under a loaded
 // `pnpm check` that took over 5 s. The limit matches two spawnSync calls of SPAWN_TIMEOUT_MS each.
 const SPAWN_TESTS = { timeout: 2 * SPAWN_TIMEOUT_MS };
+
+describe('running tournaments between devices (#2892)', SPAWN_TESTS, () => {
+  it('names their number before the API restarts, and deploys', () => {
+    const r = setup('', { health: '{"status":"ok","tournaments":2,"version":"0.36.0"}' }).run('--no-pull');
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('WARNING: 2 running tournament(s) end when the API restarts');
+  });
+  it('says nothing without one', () => {
+    const r = setup('', { health: '{"status":"ok","version":"0.36.0"}' }).run('--no-pull');
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).not.toContain('tournament');
+  });
+});
 
 describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   it('prunes old build cache and only Wobble dangling images after both health checks', () => {
