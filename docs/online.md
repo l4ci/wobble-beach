@@ -88,6 +88,25 @@ Measured in December 2026 (Chromium, throttled): the sending player's processor 
 
 Measure again: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators).
 
+## Tournaments between devices (#2892)
+
+Up to 16 players meet in a room and play a bracket, each on their own device. The entry is the Tournament tile in the Online section of the play screen; the address of a room (`#/t/<token>`) is the link friends open. Rooms are private: only people with the link get in. Accounts and guests can play. The tournament on one device (`#/tournament`) is a separate thing and unchanged.
+
+What the server does (`packages/server/src/tournament-rooms.ts`, contract in `packages/shared/src/protocol/tournament-room.ts`):
+
+- `POST /tournament/pass` answers a single-use pass for the account, the guest device or, without either, the address. The WebSocket `GET /tournament` redeems it with its first message, so no secret stands in a URL.
+- Until the start the host sets the places (4, 8 or 16) and the rules, removes players (they may join again) or bans them (for this room only). When the host leaves, the player who joined next becomes the host. The start needs 3 players and freezes everything.
+- The bracket is single elimination with a match for third place. The server draws it and is the only one that writes results. Both players of the next match press Ready within 90 seconds; then the server reserves an ordinary private room for the two. The game runs directly between them, as in every online match. While a match runs, its players get no news of the others.
+- A match has a result when both devices report the same one. A player who reports an own loss is believed at once. A win that only one side reports is checked by replaying its input log. If both report no result, they play once more, then the draw decides.
+- A player whose connection breaks has 60 seconds to come back. After that the opponent advances. The place in the bracket stays.
+- Everything lives in memory: a restart of the server ends the running tournaments. A room without a start closes after 15 minutes.
+
+What the client does:
+
+- `app/online-tournament.ts` holds one connection for the whole tournament and comes back by itself after a broken connection or a page that slept. The place is kept in the session storage of the tab (`wb.cup`), so a reload keeps it. A match that was running at the reload cannot be continued.
+- A match of the bracket uses the policy `BRACKET` (`config/match-policy.ts`): one try to connect, no rematch, and its end leads back to the bracket. Pay is that of every unranked match.
+- The screen stays on (`app/wake-lock.ts`) while the tournament runs, where the browser allows it.
+
 ## TURN relay and shared addresses
 
 Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests, one live credential and two relay allocations. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).
