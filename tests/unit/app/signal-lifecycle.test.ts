@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignalLifecycle } from '../../../src/app/online/signal-lifecycle';
-import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
+import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
-function setup(host = true) {
+function setup(host = true, socket: () => FakeSignaling = fakeSignaling) {
   const st = { host, running: false };
   const sockets: FakeSignaling[] = [];
   const life = createSignalLifecycle({
-    connect: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+    connect: () => { const s = socket(); sockets.push(s); return s; },
     isHost: () => st.host,
     running: () => st.running,
   });
@@ -66,6 +66,33 @@ describe('signal lifecycle', () => {
     st.running = true;
     vi.advanceTimersByTime(1000);
     expect(matches(sockets[1]!)).toHaveLength(1);
+  });
+
+  it('renew changes over when the new socket opens, closes the old one then, and reports a failed one', () => {
+    const { sockets, life } = setup(true, connectingSignaling), on = { replaced: vi.fn(), failed: vi.fn() };
+    const old = life.open();
+    life.renew(old, on);
+    sockets[1]!.end();
+    expect(on.failed).toHaveBeenCalledTimes(1);
+    expect(life.session.current()).toBe(old);
+    life.renew(old, on);
+    expect(sockets[0]!.closeCalled).toBe(false);
+    sockets[2]!.open();
+    expect(on.replaced).toHaveBeenCalledTimes(1);
+    expect(life.session.current()).toBe(sockets[2]);
+    expect(sockets[0]!.closeCalled).toBe(true);
+  });
+
+  it('renew leaves a later session alone: its own new socket is closed instead', () => {
+    const { sockets, life } = setup(true, connectingSignaling), on = { replaced: vi.fn(), failed: vi.fn() };
+    const old = life.open();
+    life.renew(old, on);
+    life.close();
+    const next = life.open();
+    sockets[1]!.open();
+    expect(life.session.current()).toBe(next);
+    expect([sockets[1]!.closeCalled, sockets[2]!.closeCalled]).toEqual([true, false]);
+    expect(on.replaced).not.toHaveBeenCalled();
   });
 
   it('close ends the poll and the session', () => {

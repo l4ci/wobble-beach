@@ -1,3 +1,4 @@
+import type { Signaling } from '../../../src/net/signaling';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createAttempts } from '../../../src/app/online/attempt';
@@ -8,7 +9,7 @@ const PINNED = 'sha-256 PEER';
 
 function link(remoteFingerprint: string): PeerLink & { close: ReturnType<typeof vi.fn> } {
   return {
-    channel: {} as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), remoteFingerprint,
+    channel: {} as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint,
   } as never;
 }
 
@@ -19,26 +20,31 @@ function setup(allowTurn = true) {
   const st = { phase: 'reconnecting', now: 0, deadline: 1_000_000 as number | null };
   const adopt = vi.fn(() => true);
   const linkRestored = vi.fn();
-  const mine = { close: vi.fn() };
+  const linkLost = vi.fn(() => { st.phase = 'reconnecting'; });
+  const heard = new Set<() => void>();
+  const mine = { close: vi.fn(), send: vi.fn(), onMessage: (cb: () => void) => { heard.add(cb); return () => { heard.delete(cb); }; } };
+  const cancelTrial = vi.fn(), renew = vi.fn((_old: Signaling, _on: { replaced(): void; failed(): void }) => cancelTrial);
+  const signalClose = vi.fn(), turnUnavailable = vi.fn();
   const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
   const onPlaylist = vi.fn();
   const r = createReconnect<RelinkState>({
     turn, allowTurn, onPlaylist,
+    linkNeeded: () => st.phase !== 'ended', onTurnUnavailable: turnUnavailable,
     withCertificate: (_g, start) => start([], undefined),
     connectPeer: connectPeer as never,
     signal: {
       session: { state: 'member', current: () => mine, heardReady: false, seat: null } as never,
-      open: vi.fn(() => mine) as never, close: vi.fn(), announce: vi.fn(),
+      open: vi.fn(() => mine) as never, close: signalClose, renew, announce: vi.fn(),
     },
     conn: () => ({ role: 'guest', code: 'ABCD' }),
     match: {
-      checkDeadlines: () => {}, reconnectDeadline: () => st.deadline, holdsResult: () => false, linkRestored,
+      checkDeadlines: () => {}, reconnectDeadline: () => st.deadline, holdsResult: () => false, linkLost, linkRestored,
     },
     phase: () => st.phase,
     reconnectSince: () => null,
     adopt, changed: vi.fn(), now: () => st.now,
   });
-  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkRestored, r, turn, onPlaylist };
+  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkLost, linkRestored, r, turn, onPlaylist, signalClose, renew, cancelTrial, turnUnavailable, mine, hear: () => { for (const cb of [...heard]) cb(); } };
 }
 
 describe('createReconnect', () => {
@@ -206,5 +212,117 @@ describe('createReconnect', () => {
     expect(connectPeer).toHaveBeenCalledTimes(2);
     expect(next.run(s => s.linkState)).toBe('relinking');
     expect(calls).toHaveLength(2);
+  });
+
+  describe('prepare: another link beside the one in use (#2931)', () => {
+    function playing() { const t = setup(); t.st.phase = 'playing'; t.g.run(s => { s.linkState = 'up'; }); return t; }
+
+    it('leaves the match on the old link until the new one is open, then changes over', async () => {
+      const { r, g, calls, linkLost, adopt, linkRestored } = playing();
+      const p = r.prepare(g);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(g.run(s => s.linkState)).toBe('up');
+      expect(linkLost).not.toHaveBeenCalled();
+      calls[0]!.resolve(link(PINNED));
+      await p;
+      expect([linkLost, adopt, linkRestored].map(f => f.mock.calls.length)).toEqual([1, 1, 1]);
+      expect(linkLost.mock.invocationCallOrder[0]).toBeLessThan(adopt.mock.invocationCallOrder[0]!);
+    });
+
+    it('ends the try when the old link recovers, and drops a new link that opened at that moment', async () => {
+      const { r, g, calls, connectPeer, linkLost, adopt } = playing();
+      const p = r.prepare(g);
+      r.recovered(g);
+      expect(connectPeer.mock.calls[0]![0].abort?.aborted).toBe(true);
+      const late = link(PINNED);
+      calls[0]!.resolve(late);
+      await p;
+      expect(late.close).toHaveBeenCalledTimes(1);
+      expect([linkLost, adopt].map(f => f.mock.calls.length)).toEqual([0, 0]);
+      expect(connectPeer).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on with the same try when the old link ends first, and ignores its late recovery', async () => {
+      const { r, g, st, calls, connectPeer, linkLost, adopt } = playing();
+      const p = r.prepare(g);
+      st.phase = 'reconnecting';
+      await r.reconnect(g);
+      r.recovered(g);
+      expect(connectPeer).toHaveBeenCalledTimes(1);
+      calls[0]!.resolve(link(PINNED));
+      await p;
+      expect([linkLost, adopt].map(f => f.mock.calls.length)).toEqual([0, 1]);
+    });
+
+    it('starts a new loop for a loss right after a recovery', async () => {
+      const { r, g, st, calls, connectPeer, adopt } = playing();
+      void r.prepare(g);
+      r.recovered(g);
+      st.phase = 'reconnecting';
+      const p = r.reconnect(g);
+      expect(connectPeer).toHaveBeenCalledTimes(2);
+      calls[0]!.reject(new ConnectError('signaling-closed'));
+      calls[1]!.resolve(link(PINNED));
+      await p;
+      expect(adopt).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops after 15 s without a new link and leaves the match alone', async () => {
+      const { r, g, st, calls, connectPeer, linkLost } = playing();
+      const p = r.prepare(g);
+      expect(connectPeer.mock.calls[0]![0].timeoutMs).toBe(15_000);
+      st.now = 15_000;
+      calls[0]!.reject(new ConnectError('timeout'));
+      await vi.advanceTimersByTimeAsync(500);
+      await p;
+      expect(connectPeer).toHaveBeenCalledTimes(1);
+      expect(linkLost).not.toHaveBeenCalled();
+      expect(g.run(s => s.linkState)).toBe('up');
+    });
+
+    it('tells the player about a refused relay only once the match counts the link as lost', () => {
+      const { r, g, st, connectPeer, turnUnavailable } = playing();
+      void r.prepare(g);
+      const { onTurnUnavailable } = connectPeer.mock.calls[0]![0];
+      onTurnUnavailable?.('address');
+      expect(turnUnavailable).not.toHaveBeenCalled();
+      st.phase = 'reconnecting';
+      onTurnUnavailable?.('address');
+      expect(turnUnavailable).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each([[true, 0], [false, 1]])('asks the server on the open socket and tries a new one beside it after 3 s of silence (heard: %s)', async (heardOne, tries) => {
+    const { r, g, connectPeer, signalClose, renew, mine, hear } = setup();
+    void r.reconnect(g);
+    expect(mine.send.mock.calls).toEqual([[{ t: 'event-info' }]]);
+    if (heardOne) hear();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(renew).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renew).toHaveBeenCalledTimes(tries);
+    expect(signalClose).not.toHaveBeenCalled();
+    const { abort } = connectPeer.mock.calls[0]![0];
+    expect(abort?.aborted).toBe(false);   // the old socket stays in use until the new one opens
+    renew.mock.calls[0]?.[1].replaced();
+    expect(abort?.aborted).toBe(!heardOne);
+  });
+
+  it('starts the next trial 3 s after the last one failed, never beside it, and drops it when the old socket answers', async () => {
+    const { r, g, renew, cancelTrial, hear, mine } = setup();
+    void r.reconnect(g);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(renew).toHaveBeenCalledTimes(1);   // still on its way
+    expect(renew.mock.calls[0]![0]).toBe(mine);
+    renew.mock.calls[0]![1].failed();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(renew).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renew).toHaveBeenCalledTimes(2);
+    expect(cancelTrial).not.toHaveBeenCalled();
+    hear();
+    expect(cancelTrial).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(renew).toHaveBeenCalledTimes(2);
   });
 });

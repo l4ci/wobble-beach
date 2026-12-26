@@ -261,6 +261,17 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'jethelmet', slot: 'head-top', rarity: 'starfish', release: '0.37.0' },
   { kind: 'part', id: 'oxygenmask', slot: 'mouth', rarity: 'shell', release: '0.37.0' },
   { kind: 'part', id: 'flightsuit', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  // #2924, second group: golfer, masked avenger, musketeer and soldier.
+  { kind: 'part', id: 'flatcap', slot: 'head-top', rarity: 'pebble', release: '0.37.0' },
+  { kind: 'part', id: 'argylevest', slot: 'body', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'avengerhat', slot: 'head-top', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'avengermask', slot: 'eye-line', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'avengercape', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'musketeerhat', slot: 'head-top', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'musketeerbeard', slot: 'mouth', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'musketeertabard', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'camouniform', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'dogtags', slot: 'neck', rarity: 'shell', release: '0.37.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },
@@ -292,6 +303,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'ball', id: 'ball:snowball', rarity: 'pebble', season: 'winter', release: '0.17.0' },
   { kind: 'ball', id: 'ball:citrus', rarity: 'pebble', release: '0.32.0' },
   { kind: 'ball', id: 'ball:compass', rarity: 'starfish', release: '0.32.0' },
+  { kind: 'ball', id: 'ball:golf', rarity: 'pebble', release: '0.37.0' },
   // Colours, in COLOR_NAMES order.
   { kind: 'color', id: 'color:Bordeaux', rarity: 'shell', release: '0.12.0' },
   { kind: 'color', id: 'color:Rot', release: '0.2.0' },

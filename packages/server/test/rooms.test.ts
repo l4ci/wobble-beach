@@ -385,6 +385,45 @@ describe('rooms: seats', () => {
     expect(rooms.join(code, member())).toEqual({ error: 'full' });
   });
 
+  it.each(['host', 'guest'] as const)('gives the %s its seat on a new socket while the dead socket still holds it (#2931)', role => {
+    const { rooms } = seats();
+    const old = { host: member(), guest: member() };
+    const created = rooms.create(old.host), code = codeOf(created);
+    const seat = { host: seatOf(created as { seat: string }), guest: seatOf(rooms.join(code, old.guest)) };
+    rooms.setMatch(old.host, true);
+    const peer = old[role === 'host' ? 'guest' : 'host'], back = member();
+    peer.got.length = 0;
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });
+    expect(rooms.join(code, member(), 'wrong')).toEqual({ error: 'full' });
+    expect(rooms.join(code, back, seat[role])).toMatchObject({ role, seat: seat[role], peer: true });
+    expect(peer.got).toEqual([{ t: 'peer-joined' }]);
+    expect(rooms.has(old[role])).toBe(false);
+    rooms.leave(old[role], true);   // the server drops the dead socket later: nobody in the room notices
+    expect(peer.got).toEqual([{ t: 'peer-joined' }]);
+    rooms.relay(peer, { kind: 'ready', listener: 1 });
+    expect(back.got).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 1 } }]);
+    expect(old[role].got.filter(m => m.t === 'signal')).toEqual([]);
+  });
+
+  it('keeps the lost seat of the other player when a lone player comes back beside its own dead socket (#2931)', () => {
+    const { rooms } = seats();
+    const host = member(), guest = member();
+    const created = rooms.create(host), code = codeOf(created);
+    const hostSeat = seatOf(created as { seat: string }), guestSeat = seatOf(rooms.join(code, guest));
+    rooms.setMatch(host, true);
+    rooms.leave(guest, true);
+    expect(rooms.join(code, member(), hostSeat)).toMatchObject({ role: 'host', seat: hostSeat, peer: false });
+    expect(rooms.join(code, member())).toEqual({ error: 'full' });
+    expect(rooms.join(code, member(), guestSeat)).toMatchObject({ role: 'guest', seat: guestSeat, peer: true });
+  });
+
+  it('gives an occupied seat back only in a room with both players', () => {
+    const { rooms } = seats();
+    const host = member(), created = rooms.create(host), code = codeOf(created);
+    expect(rooms.join(code, member(), seatOf(created as { seat: string }))).toMatchObject({ role: 'guest' });
+    expect(rooms.has(host)).toBe(true);
+  });
+
   it('ignores a seat token for a seat that is not reserved: a first join works as before', () => {
     const { rooms } = seats();
     const code = codeOf(rooms.create(member()));

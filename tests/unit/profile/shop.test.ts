@@ -213,12 +213,12 @@ describe('buy', () => {
   });
 });
 
-it('offers all twenty-three permanent paid balls through the shared purchase catalogue', () => {
+it('offers all twenty-four permanent paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(23);
+  expect(balls).toHaveLength(24);
   const paid = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:football', 'ball:basketball', 'ball:tennis',
     'ball:sunset', 'ball:watermelon', 'ball:smiley', 'ball:donut', 'ball:coconut', 'ball:eight', 'ball:pizza', 'ball:moon',
-    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass'];
+    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass', 'ball:golf'];
   expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual(Object.fromEntries(paid.map(id => [id, priceOf(id)])));
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
