@@ -17,6 +17,7 @@ export const plWatch = {
   'watch.waiting': 'Czekam na graczy …',
   'watch.ended': 'Mecz zakończony',
   'watch.endedText': 'Mecz zakończył się przed czasem.',
+  'watch.rematchText': 'Jeśli zagrają jeszcze raz, też to zobaczysz.',
   'watch.unavailable': 'Już nie na żywo',
   'watch.unavailableText': 'Nie możesz już oglądać tego meczu.',
   'watch.lost': 'Utracono połączenie',
