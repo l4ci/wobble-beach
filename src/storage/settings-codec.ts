@@ -22,7 +22,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
+    muted: false, volume: MAX_VOLUME, ambienceVolume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false, screenShake: true },
     mode: 'bot',
     playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
@@ -103,7 +103,8 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.pointSound = POINT_SOUND_STYLES.includes(st.pointSound) ? st.pointSound : 'whistle';
   out.volume = decodeVolume(st.volume);   // old saves have none: full, as before
-  out.uiVolume = decodeVolume(st.uiVolume);   // #2299, #2315: saves before them have none: full
+  out.ambienceVolume = decodeVolume(st.ambienceVolume);   // #2880, #2299, #2315: saves before them have none: full
+  out.uiVolume = decodeVolume(st.uiVolume);
   out.musicVolume = decodeVolume(st.musicVolume, defaults.musicVolume);
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';

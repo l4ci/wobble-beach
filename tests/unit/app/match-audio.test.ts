@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wireAudio } from '../../../src/app/audio-wiring';
-import { createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
+import { createAmbienceWatch, createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
 import { crowd as matchCrowd, type Crowd } from '../../../src/audio/crowd';
 import type { gameSounds } from '../../../src/audio/game-sounds';
 import { createFxState } from '../../../src/fx/state';
@@ -91,6 +91,41 @@ describe('the crowd stays with its match (#2878)', () => {
     player.advance(); watch(); expect(player.playing).toBe(false);
     expect(crowd.stop).not.toHaveBeenCalled(); expect(crowd.reset).not.toHaveBeenCalled();
     S.replayPlayer = null; watch(); expect(crowd.reset).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the background of the arena (#2880)', () => {
+  /** Every wish the watch sends, as track ids; null is silence. */
+  function watched() {
+    const { S } = setup(), wishes: (string | null)[] = [];
+    return { S, wishes, watch: createAmbienceWatch(S, { want: track => { wishes.push(track?.id ?? null); } }) };
+  }
+  it('starts with the match, asks once and not per tick, and ends with the match', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'lake'; S.match.phase = 'menu'; watch(); expect(wishes).toEqual([]);
+    for (const phase of ['countdown', 'play', 'point', 'setend', 'play'] as const) { S.match.phase = phase; for (let i = 0; i < 20; i++) watch(); }
+    expect(wishes).toEqual(['lake']);
+    S.match.phase = 'over'; watch(); watch(); expect(wishes).toEqual(['lake', null]);
+  });
+  it('is silent in a pause and while the online link is lost, and comes back', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'moon'; watch(); S.match.phase = 'paused'; watch(); S.match.phase = 'play'; watch();
+    expect(wishes).toEqual(['moon', null, 'moon']);
+    S.mode = 'online'; S.online.phase = 'playing'; watch(); S.online.phase = 'reconnecting'; watch();
+    expect(wishes).toEqual(['moon', null, 'moon', null]);
+  });
+  it('follows the arena a new match picked, and stays out of the attract match', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'city'; watch(); S.arena = 'cove'; S.matchIdentity++; watch();
+    expect(wishes).toEqual(['city', 'cove']);
+    S.attract = {} as NonNullable<typeof S.attract>; watch(); expect(wishes.at(-1)).toBeNull();
+  });
+  it('a replay plays the arena of its match while it runs', async () => {
+    const { S, wishes, watch } = watched(), player = new ReplayPlayer(), { doc } = replayFixture(600);
+    await player.load({ ...doc, rules: { ...doc.rules, custom: { ...doc.rules.custom, on: true, arena: 5 } } });
+    S.match.phase = 'menu'; S.arena = 'city'; S.replayPlayer = player;
+    player.play(); watch(); player.pause(); watch();
+    expect(wishes).toEqual(['canyon', null]);
   });
 });
 

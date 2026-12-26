@@ -161,5 +161,40 @@
  ],
  "aah-1": [
   "ooh"
+ ],
+ "beds/bed-beach": [
+  "waves"
+ ],
+ "beds/bed-city": [
+  "street"
+ ],
+ "beds/bed-stadium": [
+  "football"
+ ],
+ "beds/bed-jungle": [
+  "npsrush",
+  "rainwalk"
+ ],
+ "beds/bed-snow": [
+  "howling",
+  "npswindtrees"
+ ],
+ "beds/bed-canyon": [
+  "npscabinwind",
+  "npscricket",
+  "npsraven"
+ ],
+ "beds/bed-lake": [
+  "waves",
+  "windchime",
+  "ychorusfrogs1"
+ ],
+ "beds/bed-moon": [
+  "synthetic",
+  "ysinginglake0"
+ ],
+ "beds/bed-cove": [
+  "npsgull",
+  "waves"
  ]
 }

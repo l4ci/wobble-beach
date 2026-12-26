@@ -1,8 +1,12 @@
+import { BEDS } from '../audio/ambience';
 import type { Crowd } from '../audio/crowd';
 import type { gameSounds } from '../audio/game-sounds';
 import type { End } from '../audio/match-sounds';
+import type { MusicPlayer } from '../audio/music';
+import type { Arena } from '../config/arenas';
 import type { EffectSinks } from '../game/effects-bridge';
-import { matchRuns } from '../game/match-liveness';
+import { shownMatchArena } from '../game/match-arena';
+import { matchLiveness, matchRuns } from '../game/match-liveness';
 import { deviceLost, replayLost } from '../game/match-rules';
 import type { AppState, Session } from '../game/state';
 import type { Side } from '../sim/types';
@@ -40,5 +44,19 @@ export function createCrowdWatch(session: Session, crowd: Pick<Crowd, 'stop' | '
     shown = now; tick = player?.tick ?? 0;
     // A replay that ran to its end keeps its last cheer.
     if (player ? !player.playing && player.tick < player.length : !matchRuns(session)) crowd.stop();
+  };
+}
+
+/**
+ * Once per tick, after the match: the background of the arena (#2880) plays while a match or a replay runs. It ends with the match,
+ * not with the result screen. Asks the player only when the answer changes, so a running match costs one comparison.
+ */
+export function createAmbienceWatch(session: Session, ambience: Pick<MusicPlayer, 'want'>): () => void {
+  let wanted: Arena | undefined;
+  return () => {
+    const player = session.replayPlayer, runs = player ? player.playing : matchRuns(session) && matchLiveness(session).live;
+    const arena = runs ? shownMatchArena(session) : undefined;
+    if (arena === wanted) return;
+    wanted = arena; ambience.want(arena ? BEDS[arena] : null);
   };
 }

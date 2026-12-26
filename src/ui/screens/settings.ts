@@ -15,7 +15,8 @@ import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
 import type { PointSoundStyle, TouchJump } from '../../config/types';
-import { audio, setMusicVolume, setMuted, setUiVolume, setVolume } from '../../audio/context';
+import { audio, setAmbienceVolume, setMusicVolume, setMuted, setUiVolume, setVolume } from '../../audio/context';
+import { crowdSample } from '../../audio/crowd';
 import { uiSound } from '../../audio/ui-sounds';
 import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
@@ -92,6 +93,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
         <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
         <div class="row volume-row" id="settings-volume-row"></div>
+        <div class="row" id="settings-ambience-volume-row"></div>
         <div class="row" id="settings-music-volume-row"></div>
         <div class="row" id="settings-ui-volume-row"></div>
         <div class="row"><span class="rl" id="l-point-sound" data-i18n="screens.settings.pointSound"></span><span class="ddhost" id="c-point-sound"></span></div>
@@ -176,7 +178,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     onInput(value) { setVolume(value); a.saveSettings(); },
     onChange() { gameSounds.pointSound(s.pointSound); }, // committing either control previews the new level
   });
-  // Same range and feel as the effects volume (#2315, #2299). Music previews itself (it plays in the menus); the UI volume previews a tap.
+  // Same range and feel as the effects volume (#2880, #2315, #2299). The background volume previews a small cheer, the UI volume a tap; music previews itself (it plays in the menus).
+  const ambienceVolume = mountRangeNumber($('settings-ambience-volume-row'), { sliderId: 'settings-ambience-volume', labelId: 'l-ambience-volume', min: 0, max: MAX_VOLUME,
+    fallback: MAX_VOLUME, onInput(value) { setAmbienceVolume(value); a.saveSettings(); }, onChange() { crowdSample(); } });
   const musicVolume = mountRangeNumber($('settings-music-volume-row'), { sliderId: 'settings-music-volume', labelId: 'l-music-volume', min: 0, max: MAX_VOLUME,
     fallback: MAX_VOLUME, onInput(value) { setMusicVolume(value); a.saveSettings(); } });
   const uiVolume = mountRangeNumber($('settings-ui-volume-row'), { sliderId: 'settings-ui-volume', labelId: 'l-ui-volume', min: 0, max: MAX_VOLUME,
@@ -302,6 +306,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => { setMuted(!v); a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-sound' });   // on = not muted; mutes music and UI sounds too
     volume.render(audio.volume, t('screens.settings.volume'));
+    ambienceVolume.render(audio.ambienceVolume, t('screens.settings.ambienceVolume'));
     musicVolume.render(audio.musicVolume, t('screens.settings.musicVolume'));
     uiVolume.render(audio.uiVolume, t('screens.settings.uiVolume'));
     dropdown<PointSoundStyle>($('c-point-sound'), [

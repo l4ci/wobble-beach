@@ -210,6 +210,7 @@ export const daScreens = {
   'screens.settings.bindings.retry': 'Prøv igen',
   'screens.settings.sound': "Lyd",
   'screens.settings.volume': "Effektlydstyrke",
+  'screens.settings.ambienceVolume': 'Baggrund og publikum',
   'screens.settings.musicVolume': 'Musiklydstyrke',
   'screens.settings.uiVolume': 'Menulydstyrke',
   'screens.settings.pointSound': "Pointlyd",

@@ -24,7 +24,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 interface IdPad { index: number; id: string; mapping: string; axes: number[]; buttons: { pressed: boolean }[] }
 const idPad = (index: number, id: string, pressed: number[] = []): IdPad =>
   ({ index, id, mapping: 'standard', axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })) });
-const audio = (): MuteFlag => ({ muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
+const audio = (): MuteFlag => ({ muted: false, volume: 10, ambienceVolume: 10, uiVolume: 10, musicVolume: 10 });
 
 /** One session of the game: app state, its pad adapter, the port the screens use. */
 function session(stored: string | null) {

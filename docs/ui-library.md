@@ -171,7 +171,7 @@ Run `pnpm ui:library` and choose **Sounds** or **Assets → Sounds and music**. 
 
 The effects, menu and music sliders use the game's volume settings and gain curve. Select a point style and play `seq.set-end` to hear both the point and the ending. Compare `hit.soft.s0` and `hit.fast.s0` or play `seq.hit-variants` for six equal-speed contacts. The matching visuals are in `canvas-ball-impact` and `canvas-smash-shake`.
 
-**Match sounds** use the shipped recordings once the line **Recordings: 20 of 20** shows. Before that they play the synthetic voice; jump, landing, ball in the sand and the crowd are silent. Play `seq.smash-net-land` to hear three sounds in one moment, `seq.point-crowd` for a hit during a cheer and `seq.match-point` for the change from cheer to "ooh".
+**Match sounds** use the shipped recordings once the line **Recordings: 20 of 20** shows. Before that they play the synthetic voice; jump, landing, ball in the sand and the crowd are silent. Play `seq.smash-net-land` to hear three sounds in one moment, `seq.point-crowd` for a hit during a cheer and `seq.match-point` for the change from cheer to "ooh". **Arena backgrounds** play ten seconds each and start four seconds before the loop point; `seq.background` puts one under a serve, hits and a cheer.
 
 **Menu music** uses the production player. **Jump to loop** starts eight seconds before the loop point. **Stop** fades out the track. The preview loads the shipped MP3 as a module on demand so the isolated frame keeps its network restrictions. The standalone page uses the game's track loader.
 

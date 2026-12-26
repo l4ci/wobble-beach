@@ -1,7 +1,7 @@
-import { audio, audioCtx, busOut, gestureSeen, onAudioChange } from './context';
+import { audio, audioCtx, busOut, gestureSeen, onAudioChange, type Bus } from './context';
 
-/** A music track the game can play. Menus use one today; a match track may follow (#2315), so nothing assumes a single one. */
-export interface MusicTrack { readonly id: string; readonly url: string }
+/** A looping track the game can play: the menu music (#2315) or the background of an arena (#2880). `gain` is its own loudness, 1 without one. */
+export interface MusicTrack { readonly id: string; readonly url: string; readonly gain?: number }
 
 /** "Beach" by Marco Conti (Pixabay), source and licence in `music/README.md`. A URL, not an import: the file is fetched only once wanted. */
 export const MENU_TRACK: MusicTrack = { id: 'beach', url: new URL('./music/beach.mp3', import.meta.url).href };
@@ -50,6 +50,10 @@ export interface MusicDeps {
   fetchBytes(url: string): Promise<ArrayBuffer>;
 }
 
+/** Where a player sounds: its bus, the volume setting that must be above zero, and its fades in seconds. */
+export interface MusicOutput { bus: Bus; volume(): number; fadeIn: number; crossfade: number }
+const MENU_OUTPUT: MusicOutput = { bus: 'music', volume: () => audio.musicVolume, fadeIn: MUSIC_FADE_IN_S, crossfade: LOOP_CROSSFADE_S };
+
 /** Fetches a track file; an HTTP error is a failed load like a network error. */
 export async function fetchTrack(url: string): Promise<ArrayBuffer> {
   const res = await fetch(url);
@@ -59,10 +63,10 @@ export async function fetchTrack(url: string): Promise<ArrayBuffer> {
 
 /**
  * One music player over the shared context. `want(track)` says what the game wants to hear (null: silence); the player
- * plays it only when that is allowed: after the first gesture, with the tab visible, unmuted and at a music volume above
+ * plays it only when that is allowed: after the first gesture, with the tab visible, unmuted and at a volume above
  * zero. The first wish fetches and decodes the file; a failed load stays silent and is tried again on the next wish.
  */
-export function createMusicPlayer(deps: MusicDeps) {
+export function createMusicPlayer(deps: MusicDeps, output: MusicOutput = MENU_OUTPUT) {
   let wanted: MusicTrack | null = null;
   let hidden = false;
   let playing: Playing | null = null;
@@ -77,7 +81,7 @@ export function createMusicPlayer(deps: MusicDeps) {
   /** UI-library preview: the next start begins this many seconds before the loop point. */
   let jumpLead: number | null = null;
 
-  const allowed = (): boolean => !hidden && !audio.muted && audio.musicVolume > 0 && gestureSeen();
+  const allowed = (): boolean => !hidden && !audio.muted && output.volume() > 0 && gestureSeen();
 
   function load(track: MusicTrack, ac: AudioContext): void {
     if (loads.has(track.id) || failed.has(track.id)) return;
@@ -87,7 +91,7 @@ export function createMusicPlayer(deps: MusicDeps) {
       .then(buffer => {
         if (wanted?.id !== track.id) { loads.delete(track.id); return null; }   // the wish changed while decoding
         const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
-        const loaded = { buffer, points: prepareLoop(channels, buffer.sampleRate) };
+        const loaded = { buffer, points: prepareLoop(channels, buffer.sampleRate, output.crossfade) };
         ready.set(track.id, loaded);
         sync();
         return loaded;
@@ -101,8 +105,8 @@ export function createMusicPlayer(deps: MusicDeps) {
     const source = ac.createBufferSource();
     source.buffer = buffer; source.loop = true; source.loopStart = points.loopStart; source.loopEnd = points.loopEnd;
     const gain = ac.createGain(), t0 = ac.currentTime;
-    gain.gain.setValueAtTime(0, t0); gain.gain.linearRampToValueAtTime(1, t0 + MUSIC_FADE_IN_S);
-    source.connect(gain).connect(busOut(ac, 'music'));
+    gain.gain.setValueAtTime(0, t0); gain.gain.linearRampToValueAtTime(track.gain ?? 1, t0 + output.fadeIn);
+    source.connect(gain).connect(busOut(ac, output.bus));
     const offset = jumpLead !== null ? Math.max(points.start, points.loopEnd - jumpLead) : resumeAt.get(track.id) ?? points.start;
     jumpLead = null;
     source.start(t0, offset);

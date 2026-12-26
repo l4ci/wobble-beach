@@ -6,10 +6,11 @@ import { MAX_VOLUME } from '../../../src/config/constants';
 const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
-/** The menu sound volume (#2299) and the music volume (#2315) are saved with the other settings, like the effects volume. */
+/** The menu sound volume (#2299), the music volume (#2315) and the volume of background and crowd (#2880) are saved with the other settings, like the effects volume. */
 describe.each([
   { field: 'uiVolume', issue: '#2299' },
   { field: 'musicVolume', issue: '#2315' },
+  { field: 'ambienceVolume', issue: '#2880' },
 ] as const)('$field ($issue)', ({ field }) => {
   it('defaults to full, and a save from before the field loads full', () => {
     expect(D[field]).toBe(MAX_VOLUME);

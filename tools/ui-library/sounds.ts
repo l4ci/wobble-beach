@@ -1,14 +1,14 @@
 import { MAX_VOLUME } from '../../src/config/constants';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
-import { audio, setMusicVolume, setUiVolume, setVolume, unlockAudio, volumeGain } from '../../src/audio/context';
+import { audio, setAmbienceVolume, setMusicVolume, setUiVolume, setVolume, unlockAudio, volumeGain } from '../../src/audio/context';
 import { RECORDINGS, loadRecordings, recording, type RecordingName } from '../../src/audio/recordings';
 import { MENU_TRACK, createMusicPlayer, type MusicDeps } from '../../src/audio/music';
-import { SOUNDS, SEQUENCES, sequenceSteps, type SoundEntry } from './sound-catalog';
+import { SOUNDS, SEQUENCES, backgrounds, sequenceSteps, type SoundEntry } from './sound-catalog';
 import panel from './sound-panel.html?raw';
 import './sounds.css';
 
 const GROUPS: Record<SoundEntry['group'], string> = {
-  ball: 'Ball, wall, net, sand', player: 'Jump and landing', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', crowd: 'Crowd',
+  ball: 'Ball, wall, net, sand', player: 'Jump and landing', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', crowd: 'Crowd', background: 'Arena backgrounds',
   ui: 'Menu sounds', reward: 'Reward sounds', scenery: 'Scenery',
 };
 const byCode = new Map(SOUNDS.map(s => [s.code, s]));
@@ -28,6 +28,7 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?
   function cancelSequence(): void {
     timers.forEach(clearTimeout);
     timers.length = 0;
+    backgrounds.stop();
   }
   function play(entry: SoundEntry): void {
     entry.play();
@@ -68,7 +69,7 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?
   }
   installFilters();
   for (const [id, value, set] of [
-    ['volume', audio.volume, setVolume], ['ui-volume', audio.uiVolume, setUiVolume], ['music-volume', audio.musicVolume, setMusicVolume],
+    ['volume', audio.volume, setVolume], ['ambience-volume', audio.ambienceVolume, setAmbienceVolume], ['ui-volume', audio.uiVolume, setUiVolume], ['music-volume', audio.musicVolume, setMusicVolume],
   ] as const) {
     const slider = $<HTMLInputElement>(id);
     slider.max = String(MAX_VOLUME);
@@ -84,12 +85,14 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?
     unlockAudio(); cancelSequence(); play(byCode.get(`point.${currentStyle()}`)!);
   });
   installMusic(fetchBytes);
+  if (fetchRecording) backgrounds.fetchBytes = fetchRecording;
   // The match sounds play today's synthetic voice (or nothing) until their recordings are there, as in the game.
   void loadRecordings(fetchRecording).then(() => {
     const names = Object.keys(RECORDINGS) as RecordingName[];
     $('recordings-status').textContent = `Recordings: ${names.filter(recording).length} of ${names.length}`;
   });
-  window.addEventListener('pagehide', cancelSequence);
+  window.addEventListener('pagehide', () => { cancelSequence(); backgrounds.stop(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) backgrounds.stop(); });
 }
 
 function installFilters(): void {

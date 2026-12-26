@@ -6,6 +6,19 @@
   "hurray": {"author": "starlite", "title": "Clapping hurray", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg"},
   "applause2": {"author": "Sandermotions", "title": "applause-2", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav"},
   "ooh": {"author": "starlite", "title": "Ohhh Ahhh!", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Ohhh_ahhh.ogg"},
-  "football": {"author": "Work With Sounds / Torsten Nilsson", "title": "Football Austria vs. Sweden", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "page": "https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg", "changes": "Cut, filtered, mixed to one channel."}
+  "football": {"author": "Work With Sounds / Torsten Nilsson", "title": "Football Austria vs. Sweden", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "page": "https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg", "changes": "Cut, filtered, mixed to one channel."},
+  "waves": {"author": "Dsw4", "title": "Waves.ogg", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Waves.ogg"},
+  "street": {"author": "sagetyrtle", "title": "citystreet3", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://commons.wikimedia.org/wiki/File:Sagetyrtle_-_citystreet3_(cc0)_(freesound).mp3"},
+  "rainwalk": {"author": "ezwa", "title": "Walk in the rainforest", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Walk_in_the_rainforest.ogg"},
+  "howling": {"author": "Tvabutzku1234", "title": "Howling wind", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "page": "https://commons.wikimedia.org/wiki/File:Howling_wind.ogg"},
+  "windchime": {"author": "stephan", "title": "Windchime", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Windchime.ogg"},
+  "npsrush": {"author": "National Park Service / J. Job", "title": "Stream, Black Canyon Trail", "license": "Public domain", "page": "https://www.nps.gov/romo/learn/photosmultimedia/sounds-ambient-soundscapes.htm"},
+  "npswindtrees": {"author": "National Park Service / Peter Comley", "title": "Lower Geyser Basin, strong wind in trees", "license": "Public domain", "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm"},
+  "npscabinwind": {"author": "National Park Service and MSU Acoustic Atlas / Jennifer Jerrett", "title": "Wind on Peale Island", "license": "Public domain", "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-soundscapes.htm"},
+  "npscricket": {"author": "National Park Service", "title": "Crickets, Mojave National Preserve", "license": "Public domain", "page": "https://www.nps.gov/subjects/sound/sounds-crickets.htm"},
+  "npsraven": {"author": "National Park Service", "title": "Common raven, Grand Teton", "license": "Public domain", "page": "https://www.nps.gov/subjects/sound/sounds-common-raven.htm"},
+  "npsgull": {"author": "National Park Service", "title": "Western gull, Golden Gate", "license": "Public domain", "page": "https://www.nps.gov/subjects/sound/sounds-western-gull.htm"},
+  "ychorusfrogs1": {"author": "National Park Service / Neal Herbert", "title": "Boreal chorus frogs", "license": "Public domain", "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-chorusfrogs.htm"},
+  "ysinginglake0": {"author": "National Park Service / Jennifer Jerrett", "title": "Singing Lake (ice of Yellowstone Lake)", "license": "Public domain", "page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-singinglake.htm"}
  }
 }

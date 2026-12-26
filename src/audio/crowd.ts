@@ -49,7 +49,7 @@ const BIG_CHANCE = 0.55;
 /** Seconds: a stop is short but has no click; a new reaction takes over from the last one more softly. */
 const STOP_FADE = 0.04, HANDOVER_FADE = 0.25;
 
-/** The crowd of a match (#2878), on its own output. `rand` is audio-local, never the match Rng. */
+/** The crowd of a match (#2878), on the output it shares with the arena background. `rand` is audio-local, never the match Rng. */
 export function createCrowd(rand: () => number = () => Math.random()) {
   let playing: { ctx: BaseAudioContext; out: GainNode; sources: AudioBufferSourceNode[] } | null = null;
   let lastHit: { side: Side; smash: boolean } | null = null, lastBig = false;
@@ -68,7 +68,7 @@ export function createCrowd(rand: () => number = () => Math.random()) {
       const out = stage.ctx.createGain();
       out.connect(stage.out);
       playing = { ctx: stage.ctx, out, sources: scheduleCrowd({ ...stage, out }, moment, big, rand) };
-    }, 'crowd');
+    }, 'ambience');
   }
   /** The big crowd cheers only for a point won by a smash, about every second time and never twice in a row. */
   function big(winner: Side): boolean {
@@ -91,3 +91,6 @@ export function createCrowd(rand: () => number = () => Math.random()) {
 export type Crowd = ReturnType<typeof createCrowd>;
 /** The crowd of the match on screen; the match sinks feed it and the audio wiring stops it. */
 export const crowd = createCrowd();
+const sample = createCrowd();
+/** A small cheer at the volume just set (#2880); a crowd of its own, because the one of the match is stopped outside a match. */
+export const crowdSample = (): void => { sample.react('point'); };

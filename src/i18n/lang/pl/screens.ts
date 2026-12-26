@@ -218,6 +218,7 @@ export const plScreens = {
   'screens.settings.bindings.retry': 'Ponów',
   'screens.settings.sound': "Dźwięk",
   'screens.settings.volume': "Głośność efektów",
+  'screens.settings.ambienceVolume': 'Otoczenie i publiczność',
   'screens.settings.musicVolume': 'Głośność muzyki',
   'screens.settings.uiVolume': 'Głośność menu',
   'screens.settings.pointSound': "Dźwięk punktu",

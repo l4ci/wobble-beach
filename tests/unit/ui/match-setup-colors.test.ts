@@ -22,7 +22,7 @@ describe('match setup: saved colors after bot vs bot', () => {
     const dom = elementDom(), rng = seededRng(7);
     const app = createAppState({ createFxState, rng }), s = app.session;
     const repo = new MemoryRepository(() => 'id');
-    const audio = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
+    const audio = { muted: false, volume: 10, ambienceVolume: 10, uiVolume: 10, musicVolume: 10 };
     const saves: Promise<unknown>[] = [];
     const saveSettings = () => { saves.push(repo.saveSettings(collectSettings(app, audio), [])); };
     const profile: Profile = {
