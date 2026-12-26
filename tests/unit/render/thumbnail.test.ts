@@ -84,3 +84,10 @@ it.each(COSMETIC_SETS.filter(set => setCardBodyPatterned(set.items)).map(set => 
       expect(pathFills(calls, layer.shade)).toBeGreaterThan(0);
     }
   });
+
+it("draws the head shape of a player's own set (#2687)", () => {
+  const draw = (ids: string[]) => { const { ctx, calls } = recordingCanvas(); drawSetThumb(ctx, 64, ids, PALETTES.Blau); return calls; };
+  expect(draw(['bumps', 'cap'])).toEqual(draw(['cap']));
+  expect(draw(['plain', 'cap'])).not.toEqual(draw(['cap']));
+  expect(draw(['spiky', 'cap'])).not.toEqual(draw(['plain', 'cap']));
+});

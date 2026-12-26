@@ -61,3 +61,27 @@ describe('2227 the UI context holds the account-bound ports as one cloud object'
     expect((await build(null)).cloud).not.toHaveProperty('economy');
   });
 });
+
+describe('2687 who can hold own sets', () => {
+  type Account = Parameters<typeof import('../../../src/app/wire/ui-context').outfitState>[0];
+  const account = (o: { ready?: boolean; enabled?: boolean; session?: object | null; scope?: string | null }) =>
+    ({ ready: o.ready ?? true, view: { enabled: o.enabled ?? true, session: o.session ?? null }, saves: { view: { scope: o.scope ?? null } } }) as unknown as Account;
+  it.each([
+    ['a signed-in player whose save belongs to the account', { session: {}, scope: 'a' }, 'on'],
+    ['the same player offline', { scope: 'a' }, 'on'],
+    ['a player without an account', {}, 'signed-out'],
+    ['a session whose save is not joined yet', { session: {} }, 'off'],
+    ['the first session read without an answer', { ready: false }, 'off'],
+    ['a game without accounts', { enabled: false }, 'off'],
+  ] as const)('%s', async (_name, state, expected) => {
+    await build(null);
+    const { outfitState } = await import('../../../src/app/wire/ui-context');
+    expect(outfitState(account(state))).toBe(expected);
+  });
+
+  it('refuses to save without an account', async () => {
+    const { outfits } = await build(null);
+    outfits!.save(0);   // the profile service is a double without `saveOutfit`: a call would throw
+    expect(outfits!.state()).not.toBe('on');
+  });
+});

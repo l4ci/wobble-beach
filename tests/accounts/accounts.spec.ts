@@ -1311,6 +1311,48 @@ test('2788 a match log refused at its first send shows the notice once and takes
   expect(sends).toBe(1);
 });
 
+test('2687 an own set saved on one device is worn on a second device; without an account nothing is saved', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  const slot = (page: Page, n: number) => page.locator(`.own-strip > .own:nth-child(${n})`);
+  const openSets = async (page: Page) => { await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click(); };
+  try {
+    const first = await a.newPage();
+    await profile(first, 'Own Sets');
+    await openSets(first);
+    await expect(first.locator('.own-signin [data-own-signin]')).toBeVisible();
+    await expect(first.locator('.own-strip')).toHaveCount(0);
+    await first.locator('#inv-back').click();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'own-sets@example.test'));
+    await first.goto('/');   // leaves the Account window
+    await openSets(first);
+    await expect(first.locator('.own-empty')).toHaveCount(5);
+    await slot(first, 3).locator('button').click();
+    await expect(slot(first, 3)).toHaveClass(/\bon\b/);
+    // Another colour is worn and synced, so the set on the second device differs from what is worn there.
+    await first.locator('#inv-cats [data-chip="wobble"]').click();
+    await first.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]:not([data-part="random"])').first().click();
+    const pushed = first.waitForResponse(r => r.url().endsWith('/account/saves') && r.request().method() === 'PUT' && r.ok());
+    await first.locator('#inv-buy').click();
+    await pushed;
+    const second = await b.newPage();
+    await second.goto('/');
+    await expect(second.locator('#m-onboard')).toBeVisible();
+    const { link } = await loginMail(second, 'own-sets@example.test');
+    await second.goto(link);
+    await Promise.all([second.waitForNavigation({ waitUntil: 'load' }), second.locator('[data-action="confirm"]').click()]);
+    await expect(second.locator('#m-profile1')).toContainText('Own Sets');
+    await second.goto('/');
+    await second.getByRole('button', { name: 'No thanks' }).click();   // the fullscreen question of a new device
+    await openSets(second);
+    await expect(second.locator('.own-empty')).toHaveCount(4);
+    await expect(slot(second, 3)).not.toHaveClass(/own-empty|\bon\b/);
+    await slot(second, 3).locator('button').click();
+    await second.locator('#inv-buy').click();
+    await expect(slot(second, 3)).toHaveClass(/\bon\b/);
+  } finally { await a.close(); await b.close(); }
+});
+
 test('1725 save choice keeps the higher career step and pays nothing', async ({ browser }) => {
   const { b, page, guest } = await keptGuestCareer(browser, 'career-keep@example.test', 2);
   try {

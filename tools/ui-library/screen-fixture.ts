@@ -63,6 +63,8 @@ export interface ScreenOptions {
   /** Leave the reached achievement tiers unclaimed (#1406); by default the fixture profile has claimed every reached tier. */
   openClaims?: boolean;
   inventory?: readonly string[];
+  /** The player's own sets (#2687): the slots of the profile, or a player without an account. Absent: a game without accounts. */
+  ownSets?: { state: 'on' | 'signed-out'; slots?: Profile['outfits'] };
   skinParts?: readonly string[];
   devs?: [Device, Device];
   names?: [string, string];
@@ -174,6 +176,15 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     if (!p) return;
     wearSet(p, id); emit('profile.equipSet', id);
   } };
+  if (options.ownSets) {
+    const { state, slots } = options.ownSets, { saveOutfit, wearOutfit } = await import('../../src/profile/outfits');
+    if (profile && slots?.length) profile.outfits = [...slots];
+    ctx.outfits = {
+      state: () => state, signIn: () => emit('account.open'), preview: event('profile.previewOutfit'),
+      save(slot) { if (session.profile) { saveOutfit(session.profile, slot); emit('profile.saveOutfit', slot); } },
+      wear(slot) { if (session.profile && wearOutfit(session.profile, slot)) emit('profile.wearOutfit', slot); },
+    };
+  }
   const profileActions = ctx.profileActions as Mutable<typeof ctx.profileActions>;
   Object.assign(profileActions, {
     equip: event('profile.equip'), preview: event('profile.preview'), clearPreview: event('profile.clearPreview'), unequip: event('profile.unequip'),

@@ -1,4 +1,5 @@
 import { thresholdFor } from '../../../src/profile/level';
+import type { Outfit } from '../../../src/config/types';
 import { inertCloud } from '../cloud-fixture';
 import { decl, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from './wardrobe.decl';
 import { itemLabel } from '../../../src/ui/item-label';
@@ -49,10 +50,10 @@ const wardrobeNew: LibraryCase = {
   },
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
-async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
+async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; ownSets?: ScreenOptions['ownSets']; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
   const [{ mountInventory }, { wearItem }, model] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
-    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
+    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], ownSets: options.ownSets, gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
   // The default buy and set ports read the seasons from the model's query.
@@ -485,6 +486,47 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
   },
 }));
 
+// ---------------------------------------------------------------- The player's own sets (#2687)
+const PIRATE = { skin: { id: 'bumps', parts: ['pirate', 'eyepatch', 'piratebelt'] }, color: 'Türkis', ball: 'ball:compass' } as const;
+const COWBOY = { skin: { id: 'plain', parts: ['cowboyhat', 'sunglasses'] }, color: 'Orange', ball: 'ball:beach' } as const;
+const FROST = { skin: { id: 'bumps', parts: ['santahat', 'lei'] }, color: 'Raureif', ball: 'ball:snowball' } as const;
+const SURFER = { skin: { id: 'spiky', parts: ['cap:rot'] }, color: 'Pink', ball: 'ball:white' } as const;
+/** What the fixture profile wears: the outfit "Save outfit" takes. */
+const WORN = { skin: { id: 'bumps', parts: ['chefhat'] }, color: 'Orange', ball: 'ball:logo' } as const;
+const OUTFITS: Outfit[] = [PIRATE, COWBOY, FROST, SURFER, WORN].map(o => ({ ...o, skin: { id: o.skin.id, parts: [...o.skin.parts] } }));
+const ownSlot = (n: number, more = '') => `#inv-grid .own-strip > .own:nth-child(${n})${more}`;
+/** Each state starts from the grid, so every state frame can run its steps on its own. */
+function ownSetSteps(...steps: string[]): void {
+  if (document.querySelector('#inv-foot:not([hidden]) #inv-no')) click('#inv-no');
+  for (const step of steps) click(step);
+}
+const SAVE_OUTFIT = '#inv-grid [data-own-save]', slotButton = (n: number) => ownSlot(n, ' .inv-main');
+const ownSetCases: LibraryCase[] = ([
+  { id: 'wardrobe-own-sets-empty', title: 'all slots empty', slots: [], expectations: [
+    { state: 'own-empty', selector: ownSlot(5, '.own-empty'), absent: '#inv-grid .own:not(.own-empty)' },
+    { state: 'own-saved', selector: ownSlot(1, '.on:not(.own-empty) .inv-check'), act: () => { if (document.querySelector(ownSlot(1, '.own-empty'))) click(slotButton(1)); } },
+  ] },
+  { id: 'wardrobe-own-sets', title: 'some slots used', slots: OUTFITS.slice(0, 3), expectations: [
+    { state: 'own-used', selector: ownSlot(3, ':not(.own-empty) canvas[data-set-thumb*="santahat"]'), also: ownSlot(4, '.own-empty') },
+    { state: 'own-choose', selector: '#inv-foot:not([hidden]) .item-foot-line', text: () => t('screens.inv.chooseSlot'), also: ownSlot(4, '.own-empty.picked'), absent: '#inv-buy', act: () => ownSetSteps(SAVE_OUTFIT) },
+    { state: 'own-replace', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.replace'), also: ownSlot(2, '.picked'), act: () => ownSetSteps(SAVE_OUTFIT, slotButton(2)) },
+    { state: 'own-preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: ownSlot(2, '.picked:not(.on)'), act: () => ownSetSteps(slotButton(2)) },
+  ] },
+  { id: 'wardrobe-own-sets-full', title: 'all slots used, one worn', slots: OUTFITS, expectations: [
+    { state: 'own-full', selector: ownSlot(5, ':not(.own-empty)'), absent: '#inv-grid .own-empty' },
+    { state: 'own-worn', selector: ownSlot(5, '.on .inv-check') },
+  ] },
+  { id: 'wardrobe-own-sets-signed-out', title: 'without an account', slots: [], expectations: [
+    { state: 'own-signed-out', selector: '#inv-grid .own-signin [data-own-signin]', text: () => t('screens.friends.signinAction'), absent: '#inv-grid .own-strip' },
+  ] },
+] satisfies { id: string; title: string; slots: Outfit[]; expectations: StateExpectation[] }[]).map(({ id, title, slots, expectations }) => ({
+  ...invMeta, ...decl(id), title: `Wardrobe · Sets · your sets · ${title}`, expectations,
+  description: `The five own sets above the built-in ones. A tap on a used slot only shows it; Equip wears it. "Save outfit" and a tap on an empty slot save the worn outfit; a used slot asks first. ${NOTE}`,
+  obligations: ['The figure and ball on trial are outside this frame; tests/unit/app/own-outfits.test.ts checks them.'],
+  mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'sets', gold: 500, skinParts: WORN.skin.parts,
+    owned: OUTFITS.flatMap(o => [o.skin.id, ...o.skin.parts, `color:${o.color}`, o.ball]), ownSets: { state: id.endsWith('signed-out') ? 'signed-out' : 'on', slots } }),
+}));
+
 // ---------------------------------------------------------------- Wardrobe Sets tab (#1282)
 const invSet = (id: string, more = '') => `#inv-grid .inv-set[data-set="${id}"]${more}`;
 const SETS_OWNED = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'];
@@ -723,7 +765,7 @@ const titleRowCases: LibraryCase[] = [
   titleRowCase('wardrobe-title-row-many', 99999, 'many gold digits', ['title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open']),
 ];
 
-export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, ...titleRowCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, ...titleRowCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, ...ownSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = wardrobeCases;
