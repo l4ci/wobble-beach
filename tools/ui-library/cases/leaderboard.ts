@@ -7,7 +7,7 @@ import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } f
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import type { LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { onlineView } from '../net-fixture';
-import { screenModel } from '../screen-fixture';
+import { DEMO_PUBLIC_ID, screenModel } from '../screen-fixture';
 import { click } from '../acts';
 import { cloudOf } from '../cloud-fixture';
 import { t, type TextKey } from '../../../src/i18n';
@@ -241,8 +241,8 @@ const playerCase: LibraryCase = {
   ],
   mount: mountPlayerCase,
 };
-// ---------------------------------------------------------------- Own profile card (#2325 T4)
-/** The mounted own card and the fixture state its ports read: signed in or guest, the stats of the profile, Purist. */
+// ---------------------------------------------------------------- My profile (#2325 T4, #2888)
+/** The mounted own profile and the fixture state its ports read: signed in or guest, Purist. */
 let own: { guest: boolean; purist: boolean; render(): void; model: Awaited<ReturnType<typeof screenModel>> } | null = null;
 const ownState = (change: (o: NonNullable<typeof own>) => void | Promise<void>) => async (): Promise<void> => {
   if (!own) throw new Error('No own-profile case is mounted');
@@ -252,7 +252,7 @@ const OWN_ME: LeaderboardMe = { state: 'listed', row: row(3, 'Robin', 'DE', 1540
 async function mountOwnCase(fixture: FixtureContext): Promise<void> {
   const [{ mountOwnProfile }, model] = await Promise.all([
     import('../../../src/ui/screens/own-profile'),
-    screenModel(fixture, { profile: true, account: 'signed-in', board: {}, leaderboard: { status: 'ready', reply: reply(OWN_ME) }, referral: { status: 'loading', reply: null } }),
+    screenModel(fixture, { profile: true, account: 'signed-in', board: {}, leaderboard: { status: 'ready', reply: reply(OWN_ME) } }),
   ]);
   const state = { guest: false, purist: false, render: () => {}, model };
   const ctx = model.ctx;
@@ -260,7 +260,7 @@ async function mountOwnCase(fixture: FixtureContext): Promise<void> {
     ...ctx,
     cloud: { ...cloudOf(ctx), account: { get view() { return state.guest ? { ...ctx.cloud!.account.view, session: null } : ctx.cloud!.account.view; } } },
     query: { get features() { return { ...ctx.query.features, progression: !state.purist }; } },
-    actions: { showProfile: (from, tab) => fixture.emit(tab === 'invite' ? { name: 'own.invite', value: `${from}:${tab}` } : { name: 'own.edit', value: from }), showStats: (from, tab) => fixture.emit({ name: 'own.stats', value: `${from}:${tab}` }) },
+    actions: { showProfile: from => fixture.emit({ name: 'own.edit', value: from }), showStats: (from, tab) => fixture.emit({ name: 'own.stats', value: `${from}:${tab}` }), openPlayer: id => fixture.emit({ name: 'own.public', value: id }) },
     home: { to: () => fixture.emit({ name: 'own.back' }) },
   });
   ctx.router.register(handle.def, handle.el);
@@ -269,41 +269,60 @@ async function mountOwnCase(fixture: FixtureContext): Promise<void> {
   handle.open();
 }
 const ownCase: LibraryCase = {
-  ...decl('own-profile'), title: 'Own profile · every state', group: 'Screens', owners: ['m-me'],
-  description: 'The player\'s own profile (#2325 T4), opened by the home profile pill: the card of the public page from local data (the wobble in the equipped look, name with flag, level and rank pills, the rating, six tiles), then Edit profile, All my statistics and, for a signed-in account, Share link. The tiles count this device\'s games while the public page shows the numbers the server counted, so a signed-in owner reads a line that says so. Private: the share action is disabled, a line says visitors cannot open the link and leads to the visibility choice. Friends (#2326): the share action stays and the line says only friends can open the link. A guest has no public address and no share action. No matches yet: zeros and a dash for the win rate. Invite friends follows Share link and opens the invite tab for a signed-in player outside Purist. Purist: no level pill or invite action.',
-  sources: [
-    { file: 'src/ui/screens/own-profile.ts', symbol: 'mountOwnProfile / ownShare', selector: '#m-me' },
-    { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard / ownCardModel', selector: '.pcard' },
-  ],
-  obligations: ['The model from local data, the share states and the pill are covered by tests/unit/ui/own-profile.test.ts; the #/me route and the statistics opened from the card by tests/unit/app/screen-routes.test.ts.'],
-  capabilities: 'Real own-profile screen factory, profile card, statistics tiles, the game\'s wobble and ball renderer, flags and close X; account, board and leaderboard ports are the fixture ones, the actions are emitted as events.',
+  ...decl('own-profile'), title: 'My profile · every state', group: 'Screens', owners: ['m-me'],
+  description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then Edit, Statistics and Public profile as one strip. Public profile is only there for the profile a signed-in account shows. An inactive player reads why there is no rank. Purist: name and flag only.',
+  sources: [{ file: 'src/ui/screens/own-profile.ts', symbol: 'mountOwnProfile / ownHeroHtml', selector: '#m-me' }, { file: 'src/ui/components/profile-rank.ts', symbol: 'profileRank / rankLabel', selector: '.me-rank' }],
+  obligations: ['Which profile has a public page is covered by tests/unit/ui/own-profile.test.ts; the #/me route and the statistics opened from the card by tests/unit/app/screen-routes.test.ts.'],
+  capabilities: 'Real screen factory, the game\'s wobble renderer, flags and close X; account, board and leaderboard ports are the fixture ones, the actions are emitted as events.',
   expectations: [
-    { state: 'public', selector: '#m-me .pcard[data-state="own"] .pcard-name', text: () => own!.model.ctx.session.profile!.name, also: '#m-me .pcard-wobble.drawn canvas.pcard-look[data-ready]' },
-    { state: 'public', selector: '#m-me .pcard-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .pcard-level' },
-    { state: 'public', selector: '#m-me .pcard-rating .pcard-rating-value', text: '1540' },
-    { state: 'public', selector: '#m-me .pcard-stats [data-stat="games"] b', text: () => String(own!.model.ctx.session.stats[own!.model.ctx.session.profile!.id].games) },
-    { state: 'public', selector: '#me-note:not([hidden])', text: key('screens.ownProfile.localNote') },
-    { state: 'public', selector: '#me-share:not([hidden]):not(:disabled)', role: 'button', text: key('screens.ownProfile.share'), absent: '#me-private:not([hidden])' },
-    { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit'), also: '#me-stats' },
-    { state: 'public', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
+    { state: 'public', selector: '#m-me .me-name', text: () => own!.model.ctx.session.profile!.name, also: '#m-me .me-hero canvas[data-ready]' },
+    { state: 'public', selector: '#m-me .me-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .me-xp', absent: '#m-me .pcard-stats' },
+    { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit') },
+    { state: 'public', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
+    { state: 'public', selector: '#me-public:not([hidden])', role: 'button', text: key('screens.ownProfile.public') },
     { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.ownProfile.title'), also: '#me-back.pclose' },
-    { state: 'private', selector: '#me-share:not([hidden]):disabled[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('private'); }) },
-    { state: 'private', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.privateNote') },
-    { state: 'private', selector: '#me-private #me-visibility', role: 'button', text: key('screens.ownProfile.visibility') },
-    { state: 'private', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
-    // Friends (#2326): the link stays shareable (friends can open it); the line says who can.
-    { state: 'friends', selector: '#me-share:not([hidden]):not(:disabled)[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('friends'); }) },
-    { state: 'friends', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.friendsNote') },
-    { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden]), #m-me .pcard-rating', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('public'); o.guest = true; }) },
-    { state: 'guest', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
-    { state: 'guest', selector: '#me-edit', absent: '#me-invite:not([hidden])' },
-    { state: 'no-matches', selector: '#m-me .pcard-stats [data-stat="games"] b', text: '0', act: ownState(o => { o.guest = false; const id = o.model.ctx.session.profile!.id; o.model.ctx.session.stats[id] = { ...o.model.ctx.session.stats[id], games: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 }; }) },
-    { state: 'no-matches', selector: '#m-me .pcard-stats [data-stat="winRate"] b', text: '\u2013' },
-    { state: 'no-matches', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
-    { state: 'purist', selector: '#m-me .pcard[data-state="own"] .pcard-rank', absent: '#m-me .pcard-level', act: ownState(o => { o.purist = true; }) },
-    { state: 'purist', selector: '#me-edit', absent: '#me-invite:not([hidden])' },
+    { state: 'inactive', selector: '#m-me .me-rank[title]', text: key('screens.profile.rankInactive'), act: ownState(o => { (o.model.ctx.cloud!.leaderboard.view() as Mutable<LeaderboardView>).reply = reply({ state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false }); }) },
+    { state: 'guest', selector: '#m-me .me-name', absent: '#me-public:not([hidden]), #m-me .me-rank', act: ownState(o => { o.guest = true; }) },
+    { state: 'guest', selector: '#me-edit', also: '#me-stats' },
+    { state: 'long-name', selector: '#m-me .me-name', text: 'WWWWWWWWWWWWWW', act: ownState(o => { o.guest = false; o.model.ctx.session.profile!.name = 'WWWWWWWWWWWWWW'; }) },
+    { state: 'purist', selector: '#m-me .me-name', absent: '#m-me :is(.me-tag, .me-xp)', act: ownState(o => { o.purist = true; }) },
   ],
   mount: mountOwnCase,
+};
+/** The own public page (#2888): the player screen on the public id of the profile the account shows. */
+let ownPage: { board(visibility: 'public' | 'friends' | 'private'): Promise<void> } | null = null;
+const ownPageState = (visibility: 'public' | 'friends' | 'private') => async (): Promise<void> => {
+  if (!ownPage) throw new Error('No player-own case is mounted');
+  await ownPage.board(visibility);
+};
+async function mountOwnPageCase(fixture: FixtureContext): Promise<void> {
+  const [{ mountPlayer }, model] = await Promise.all([import('../../../src/ui/screens/player'), screenModel(fixture, { profile: true, account: 'signed-in', board: {} })]);
+  let answer: PublicProfileRead = { state: 'public', profile: { ...PLAYER_PROFILE, relation: 'self' } };
+  const cloud = cloudOf(model.ctx);
+  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, cloud: { ...cloud, publicProfiles: { read: async () => answer } } });
+  model.ctx.router.register(handle.def, handle.el);
+  ownPage = { async board(visibility) {
+    await cloud.board.setVisibility(visibility);
+    // The server answers nobody about a private profile, not even its owner.
+    answer = visibility === 'private' ? { state: 'not-found' } : { state: 'public', profile: { ...PLAYER_PROFILE, relation: 'self' } };
+    handle.open(DEMO_PUBLIC_ID); await new Promise(done => setTimeout(done));
+  } };
+  await ownPage.board('public');
+}
+const ownPageCase: LibraryCase = {
+  ...decl('player-own'), title: 'Public profile · my own', group: 'Screens', owners: ['m-player'],
+  description: 'The own public page (#2888), opened from "My profile": the card everyone sees, with Share link under it. A Friends profile says that only friends can open the link; a private one says that nobody can, without a link to share. Both lead to the visibility choice in the Account window.',
+  sources: [{ file: 'src/ui/screens/player.ts', symbol: 'mountPlayer / ownVisibility', selector: '#pl-own' }],
+  obligations: ['Which page counts as the own one, and sharing, are covered by tests/unit/ui/player.test.ts.'],
+  capabilities: 'Real player screen; reads, board and account ports are the fixture ones.',
+  expectations: [
+    { state: 'own-public', selector: '#pl-own:not([hidden]) #pl-share:not([hidden])', role: 'button', text: key('screens.ownProfile.share'), absent: '#pl-own-note:not([hidden])', act: ownPageState('public') },
+    { state: 'own-friends', selector: '#pl-own-text', text: key('screens.ownProfile.friendsNote'), also: '#pl-share:not([hidden])', act: ownPageState('friends') },
+    { state: 'own-friends', selector: '#pl-change', role: 'button', text: key('screens.ownProfile.visibility') },
+    { state: 'own-private', selector: '#pl-own-text', text: key('screens.ownProfile.privateNote'), also: '#pl-change', absent: '#pl-share:not([hidden])', act: ownPageState('private') },
+    { state: 'own-private', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+  ],
+  mount: mountOwnPageCase,
 };
 // ---------------------------------------------------------------- Player profile and friends (#2326)
 /** The mounted friends-player case: what the read port answers next, its last read, and the friends port's next answer. */
@@ -353,4 +372,4 @@ const playerFriendsCase: LibraryCase = {
   ],
   mount: mountPlayerFriendsCase,
 };
-export const catalogCases = [...leaderboardCases, playerCase, ownCase, playerFriendsCase];
+export const catalogCases = [...leaderboardCases, playerCase, ownCase, ownPageCase, playerFriendsCase];

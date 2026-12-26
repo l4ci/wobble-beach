@@ -1,4 +1,4 @@
-import type { AccountUi } from '../../src/ui/contracts/account';
+import type { AccountSaveView, AccountUi } from '../../src/ui/contracts/account';
 import { cloudOf } from './cloud-fixture';
 import type { BoardView } from '../../src/ui/contracts/board';
 import type { LeaderboardScope, LeaderboardView } from '../../src/ui/contracts/leaderboard';
@@ -32,6 +32,10 @@ export interface ScreenOptions {
   /** Paused match menu instead of the start menu. */
   paused?: boolean;
   account?: 'signed-out' | 'signed-in' | 'loading';
+  /** The cloud save of a signed-in account (#2888): in sync unless a case says otherwise. */
+  saveStatus?: AccountSaveView['status'];
+  /** More profiles on this device, for the menu under the profile button. */
+  otherProfiles?: readonly Pick<Profile, 'id' | 'name' | 'country' | 'color'>[];
   previousVisit?: string;
   nudgeDue?: boolean;
   admin?: boolean;
@@ -125,6 +129,9 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
+  for (const [i, other] of (profile ? options.otherProfiles ?? [] : []).entries()) {
+    session.profiles.push({ ...demoProfile(), ...other }); session.stats[other.id] = demoStats(0, 300 + i * 900);
+  }
   if (profile && options.economy) { const live = options.economy; cloudOf(ctx).economy = economyPorts(session, { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }); }
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
@@ -137,7 +144,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const actions = ctx.actions as Mutable<typeof ctx.actions>;
   const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
   Object.assign(actions, {
-    showQuests: event('quests.show'), showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'),
+    showQuests: event('quests.show'), showProfile: event('profile.show'), showOwnProfile: () => emit('own.show'), openNewProfile: () => emit('profile.new'), openPlayer: event('player.open'), openCredits: event('credits.open'), openReplays: event('replays.open'),
     openInventory: event('inventory.open'), openWardrobe: event('wardrobe.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
     resumeGame: () => emit('match.resume'), toMainMenu: event('match.toMainMenu'), giveUp: (giver?: 0 | 1) => emit('match.giveUp', giver), showTournament: event('tournament.show'), secret: event('secret'),
@@ -170,9 +177,11 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const profileActions = ctx.profileActions as Mutable<typeof ctx.profileActions>;
   Object.assign(profileActions, {
     equip: event('profile.equip'), preview: event('profile.preview'), clearPreview: event('profile.clearPreview'), unequip: event('profile.unequip'),
-    refreshButton: () => {}, create: () => { emit('profile.create'); return profile ?? demoProfile(); },
+    refreshButton: () => {}, draft: () => ({ name: 'Sandy', country: 'DE', color: 'Türkis' }),
+    create: (draft: { name: string }) => { emit('profile.create', draft); return { ...demoProfile(), name: draft.name }; },
     createFromDraft: (draft: unknown) => { emit('profile.createFromDraft', draft); return demoProfile(); },
-    deleteActive: () => { emit('profile.deleteActive'); return demoProfile(); }, switchTo: event('profile.switchTo'),
+    deleteActive: () => { emit('profile.deleteActive'); return demoProfile(); }, 
+    switchTo: (id: string) => { session.profile = session.profiles.find(p => p.id === id) ?? session.profile; emit('profile.switchTo', id); },
     setName: (name: string) => { if (session.profile) session.profile.name = name; emit('profile.setName', name); },
     setCountry: (code: string) => { if (session.profile) session.profile.country = code; emit('profile.setCountry', code); },
     // The real profile-layer claim on the fixture stats; the game passes app/profile-service.ts `claimAchievement`.
@@ -202,7 +211,8 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       ready,
       view: { enabled: true, session: signedIn ? { accountId: 'a-1', isAdmin: false, csrfToken: 'fixture', previousVisit: options.previousVisit } : null, pendingConfirmation: false, busy: !ready, status: signedIn || !ready ? 'idle' : 'signed-out' },
       actions: { refresh: async () => {}, requestLink: async email => emit('account.requestLink', email), confirm: async () => {}, submitCode: async code => emit('account.submitCode', code), logout: async () => emit('account.logout') },
-      open: () => emit('account.open'),
+      saves: signedIn ? { view: { scope: 'a-1', epoch: 1, busy: false, status: options.saveStatus ?? 'ready', conflict: null }, actions: { refresh: async () => emit('saves.refresh'), resolve: async () => emit('saves.resolve'), newDevice: async () => emit('saves.newDevice') } } : undefined,
+      open: section => emit('account.open', section),
     };
     cloudOf(ctx).account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };

@@ -125,7 +125,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     saves: saves ? { get view() { return saves; }, actions: {
       refresh: note('saves.refresh'), resolve: note('saves.resolve'), newDevice: note('saves.newDevice'), reactivate: note('saves.reactivate'),
     } } : undefined,
-    open: () => emit('account.open'),
+    open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
   const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };

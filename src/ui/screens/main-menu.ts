@@ -15,7 +15,7 @@ import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
 import type { FriendsUi } from '../contracts/friends';
-import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
@@ -27,6 +27,8 @@ import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
 import { t } from '../../i18n';
+import { accountLine } from '../components/account-line';
+import { mountProfileMenu } from '../components/profile-menu';
 import { applyI18n } from '../i18n-dom';
 import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
@@ -130,7 +132,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
@@ -144,6 +146,7 @@ export interface MainMenuPorts {
   /** The match in progress (#2407): the notice, and the quick entries it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
   deviceEnv: UiContext['deviceEnv'];
+  profileActions: Pick<ProfileActions, 'switchTo'>;
 }
 
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
@@ -304,7 +307,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-board1').addEventListener('click', () => { el.dataset.returnFocus = 'm-board1'; ctx.actions.openLeaderboard('menu'); });
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-friends1').addEventListener('click', () => ctx.actions.openFriends());
-  $('m-profile1').addEventListener('click', () => ctx.actions.showOwnProfile());
+  const profiles = mountProfileMenu(el, pill, ctx, render);
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   /** The unread badge on the news icon. */
   function renderNews(): void {
@@ -395,10 +398,14 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
     const f = ctx.query.features;   // purist mode: bar without wardrobe, replays and achievements
     const enabled = !!ctx.cloud?.account.view.enabled, signedIn = !!ctx.cloud?.account.view.session;
-    pill.classList.toggle('account-signed-in', enabled && signedIn);
+    // The check means in sync, the yellow mark that the account needs the player; everything else has no mark (#2888).
+    const line = accountLine(ctx.cloud?.account, navigator.onLine !== false);
+    pill.classList.toggle('account-synced', line?.tone === 'ok');
+    pill.classList.toggle('account-warn', line?.tone === 'warn');
+    profiles.render();
     pill.classList.toggle('account-signed-out', enabled && !signedIn && f.accountNudges);
     // The painter (updateProfileButton) owns data-label; the state suffix is appended here and kept for its repaints.
-    const suffix = enabled ? ` · ${t(signedIn ? 'account.pill.signedIn' : 'account.pill.signedOut')}` : '';
+    const suffix = line ? ` · ${t(line.text)}` : '';
     pill.dataset.accountState = suffix;
     if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
     const mayNudge = enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';

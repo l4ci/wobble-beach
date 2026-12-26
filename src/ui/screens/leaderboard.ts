@@ -123,7 +123,7 @@ export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
   session: Pick<SessionView, 'profile' | 'profiles'>;
   query: Pick<SessionQuery, 'features' | 'phase' | 'online'>;
-  actions: Pick<UiActions, 'showProfile'> & { readonly online: Pick<UiActions['online'], 'ranked'> };
+  actions: { readonly online: Pick<UiActions['online'], 'ranked'> };
   screens: Pick<ScreenRegistry, 'onlineStatus'> & { modeSelect: ScreenHandle & { returnFocus?(id: string): void } };
   cloud?: {
     leaderboard: LeaderboardUi;
@@ -148,7 +148,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     'lb-signin': () => { ctx.cloud?.account.open(); },
     // As the Ranked tile of the Play menu: a cancelled search lands there, with the focus on that tile.
     'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
-    'lb-change': () => { ctx.actions.showProfile('leaderboard'); },
+    'lb-change': () => { ctx.cloud?.account.open('visibility'); },
   };
   /** The rule of the Ranked tile (`onlineCardModel`): a start resets the online session, so none over a running search, a found match or without the server. */
   function playOffer(): PlayOffer {

@@ -11,29 +11,45 @@ import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 import { mountSignOutOthers, signOutOthersHtml } from '../components/sign-out-others';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
+import { closeButton } from '../components/close-button';
+import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
+import { mountProfileVisibility, profileVisibilityHtml, type ProfileVisibilityPorts } from '../components/profile-visibility';
+import type { SessionQuery, SessionView } from '../context';
+import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
+import { screenDef } from './defs';
 
 export { collectionSummary } from '../components/collection-summary';
 
-/** Content of the profile's Account tab; the profile owns the pane and its Close button. */
-const HTML = `
-    <div class="prow"><p id="account-identity"></p><button id="account-logout" class="btn" data-i18n="account.logout" hidden></button></div>
-    <div id="account-tag" class="account-tag" role="group" aria-labelledby="account-tag-label" hidden><span id="account-tag-label" data-i18n="account.tag.label"></span><span id="account-tag-value"></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
-    <div id="account-status" class="kstatus" role="status" aria-live="polite"></div>
-    <form id="account-form" class="prow" novalidate>
-      <label for="account-email" class="rl" data-i18n="account.email"></label>
+const HTML = `<div id="m-account" class="cv" hidden>
+    <div id="account-hero" hidden></div>
+    <div class="ac-panel" id="account-state">
+      <div id="account-status" class="kstatus" role="status" aria-live="polite"></div>
+      <div class="ac-row" id="account-who"><p id="account-identity"></p><button id="account-logout" class="btn" type="button" data-i18n="account.logout" hidden></button></div>
+      <div id="account-tag" class="ac-row account-tag" role="group" aria-labelledby="account-tag-label" hidden><span class="ac-two"><small id="account-tag-label" data-i18n="account.tag.label"></small><span id="account-tag-value"></span></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
+    </div>
+    <form id="account-form" class="ac-form" novalidate>
+      <label for="account-email" data-i18n="account.email"></label>
       <input id="account-email" type="email" autocomplete="email" maxlength="254" required>
-      <button id="account-send" class="btn" type="submit"></button>
+      <button id="account-send" class="btn primary" type="submit"></button>
     </form>
     ${loginCodeHtml('account-code')}
-    <p id="account-note" class="mute"></p>
-    ${legalLinksHost('account-legal')}
-    ${signOutOthersHtml('account-others')}
-    <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>`;
+    ${profileVisibilityHtml}
+    <div class="ac-foot">
+      ${signOutOthersHtml('account-others')}
+      <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
+      ${legalLinksHost('account-legal')}
+    </div>
+    ${closeButton('ac-back', 'screens.common.close')}
+  </div>`;
 
-export interface AccountTabHandle {
-  render(): void;
-  /** The tab became visible: render and read the session. */
-  activate(): void;
+export const ACCOUNT_DEF: ScreenDef = screenDef('m-account');
+
+export interface AccountHandle extends ScreenHandle {
+  /** Shows the window and reads the session; `visibility` (Change on the leaderboard) brings that choice into view. */
+  show(section?: 'visibility'): void;
+  /** Close the window to the home screen; the app's close rules call it last. */
+  close(): void;
 }
 
 type Tone = 'neutral' | 'ok' | 'info' | 'warn' | 'error';
@@ -52,9 +68,9 @@ export interface KontoModel {
   readonly form: 'hidden' | 'send' | 'resend';
   /** The field for the code from the sign-in mail: only while a mail is on its way and a code can still be tried. */
   readonly showCode: boolean;
-  readonly status: KontoStatus;
+  /** Null for a guest who did nothing yet: the picture above the form says it all. */
+  readonly status: KontoStatus | null;
   readonly showLogout: boolean;
-  readonly showLocalNote: boolean;
 }
 
 const st = (tone: Tone, id: AccountStatusId, extra: Pick<KontoStatus, 'action'> = {}): KontoStatus =>
@@ -85,18 +101,19 @@ function saveStatus(saves: AccountSaveView | undefined): KontoStatus {
     case 'error': return st('error', 'saveError', { action: 'refresh' });
     case 'rate-limited': return st('warn', 'saveRateLimited', { action: 'refresh' });
     case 'local-error': return st('error', 'local-error', { action: 'refresh' });
-    default: // ready, pending, and the moment before the save view exists
+    case 'pending': return { tone: 'neutral', text: 'account.line.saving' };
+    default: // ready, and the moment before the save view exists
       return st('ok', 'synced');
   }
 }
 
-/** The one ordered rule behind the Konto tab: identity, e-mail form, one status line with at most one action. */
+/** The one ordered rule behind the Account window: identity, e-mail form, one status line with at most one action. */
 export function kontoModel(view: AccountView, saves: AccountSaveView | undefined, name = ''): KontoModel {
   const session = view.session;
   const identity = !session ? t('account.identity.guest')
     : (session.email ? t('account.identity.signedIn', { email: session.email }) : t('account.identity.signedInNoEmail')) + (session.isAdmin ? t('account.identity.adminSuffix') : '');
   const tag = session?.tag === undefined ? {} : { tag: `${boardName(name) ?? ''}#${session.tag}` };
-  const base = { ...tag, identity, showLogout: !!session, showCode: false, showLocalNote: false };
+  const base = { ...tag, identity, showLogout: !!session, showCode: false };
   // A received link wins over everything, also in a browser that is already signed in.
   if (view.pendingConfirmation) {
     const pending = st('info', 'pending', { action: 'confirm' });
@@ -104,7 +121,7 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
     return { ...base, form: 'resend', status: view.pendingAccount ? { ...pending, hint: 'account.status.pending.for', hintArgs: { account: view.pendingAccount } } : pending };
   }
   if (!session) {
-    if (view.status === 'idle') return { ...base, form: 'send', status: { tone: 'neutral', text: 'account.status.guest' }, showLocalNote: true };
+    if (view.status === 'idle') return { ...base, form: 'send', status: null };
     // A wrong code keeps the field: the mail is still valid. A locked or expired code asks for a new mail instead.
     const codeOpen = view.status === 'sent' || view.status === 'wrong-code';
     return { ...base, form: codeOpen ? 'resend' : 'send', showCode: codeOpen && view.enabled, status: ACCOUNT_STATUS[view.status] };
@@ -112,10 +129,7 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
   const status = view.status === 'save-choice-pending' && saves?.status === 'conflict'
     ? ACCOUNT_STATUS['save-choice-pending'] : saveStatus(saves);
-  return {
-    ...base, form: 'hidden', status,
-    showLocalNote: status.tone === 'ok',
-  };
+  return { ...base, form: 'hidden', status };
 }
 
 const lastHtml = new WeakMap<object, string>();
@@ -154,13 +168,26 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface AccountPorts {
-  cloud?: { account: AccountUi } | null;
+export interface AccountPorts extends ProfileVisibilityPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
+  session: Pick<SessionView, 'profile' | 'profiles'>;
+  query: Pick<SessionQuery, 'features'>;
+  cloud?: (NonNullable<ProfileVisibilityPorts['cloud']> & { account: AccountUi }) | null;
 }
 
-/** Renders the account into a pane owned by the profile: sign-in, one status line, the conflict popup trigger and account deletion. */
-export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () => string = () => ''): AccountTabHandle {
-  pane.insertAdjacentHTML('beforeend', HTML);
+/**
+ * The Account window (#2888): sign-in, one status line, the conflict popup trigger, who sees the player, and leaving. `close` runs for the
+ * X and for Escape; it owns the back rules and ends in `handle.close()`.
+ */
+export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () => void): AccountHandle {
+  const el = insertCard(root, ACCOUNT_DEF.id, HTML);
+  const s = ctx.session, visibility = mountProfileVisibility(ctx), hero = beachPart($('account-hero'));
+  /** The name in the player tag: the profile the account shows, else the active one. */
+  const name = (): string => {
+    const id = ctx.cloud?.board.view().boardProfileId;
+    return (s.profiles.find(profile => profile.id === id) ?? s.profile)?.name ?? '';
+  };
   let lastText = '';
   let deleteOpened = false;
   let emailInvalid = false;
@@ -170,21 +197,25 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   function render(): void {
     const account = ctx.cloud?.account;
     if (!account) return;
-    applyI18n(pane);
+    applyI18n(el);
+    if (!el.hidden) setCardTitle(t('account.title'));
     renderLegalLinks($('account-legal'));
     const saves = account.saves;
     const model = kontoModel(account.view, saves?.view, name());
 
     $('account-tag').hidden = model.tag === undefined;
     $('account-tag-value').textContent = model.tag ?? '';
-    $('account-identity').textContent = model.identity;
+    renderIdentity(account.view.session?.email ?? null, model.identity);
+    renderHero(!account.view.session && model.form === 'send');
+    $('account-who').hidden = !account.view.session;
     $('account-logout').hidden = !model.showLogout;
     const disabled = account.view.busy || !!saves?.view.busy;
     // The line is one live region: it speaks when its text changes, not when only a button state changes.
     const live = $('account-status');
     const status = emailInvalid && model.form !== 'hidden' ? st('error', 'email') : model.status;
-    const html = statusHtml(status, disabled);
-    const text = t(status.text);
+    live.hidden = !status; $('account-state').hidden = !status && !account.view.session;
+    const html = status ? statusHtml(status, disabled) : '';
+    const text = status ? t(status.text) : '';
     $('account-email').setAttribute('aria-invalid', String(emailInvalid || account.view.status === 'email'));
     if (lastHtml.get(live) !== html) { live.setAttribute('aria-live', text === lastText ? 'off' : 'polite'); setHtml(live, html); lastText = text; }
     code.show(model.showCode); code.setBusy(account.view.busy);
@@ -196,8 +227,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     $('account-form').hidden = model.form === 'hidden';
     $('account-form').style.display = model.form === 'hidden' ? 'none' : '';
     $('account-send').textContent = t(model.form === 'resend' ? 'account.resend' : 'account.send');
-    $('account-note').hidden = !model.showLocalNote;
-    $('account-note').textContent = model.showLocalNote ? t(account.view.session ? 'account.note.local' : 'account.note.guest') : '';
+    visibility.render();
     others.render();
     const del = accountDeleteModel(account.view, deleteOpened);
     $('account-deletion').hidden = !saves || !del.visible;
@@ -215,6 +245,18 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     for (const id of ['account-email', 'account-send', 'account-logout']) {
       $<HTMLButtonElement | HTMLInputElement>(id).disabled = account.view.busy || !account.view.enabled;
     }
+  }
+  /** The address on its own line under the words, one text for both. */
+  function renderIdentity(email: string | null, identity: string): void {
+    const at = email === null ? -1 : identity.indexOf(email);
+    setHtml($('account-identity'), at < 0 ? esc(identity) : `<small>${esc(identity.slice(0, at))}</small><b>${esc(email!)}</b>${esc(identity.slice(at + email!.length))}`);
+  }
+  /** A guest sees the own wobble and what an account is good for. */
+  function renderHero(on: boolean): void {
+    $('account-hero').hidden = !on;
+    if (!on) return;
+    hero(beachPicture({ frame: 'wide', sky: 'online', figures: s.profile ? 1 : 0, className: 'ac-hero', content: `<div class="ac-pitch"><h3>${esc(t('account.guest.title'))}</h3><p>${esc(t('account.guest.text'))}</p></div>` }),
+      s.profile ? [profileFigure(s.profile, 'cheer', ctx.query.features.skins)] : []);
   }
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -256,7 +298,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     // A failed stage stays open while its status lasts, so Ausblenden also clears the status.
     onCancel: () => { ctx.cloud?.account.actions.dismissDeletion?.(); } });
   // The status line is rebuilt on render, so its buttons are handled by delegation.
-  pane.addEventListener('click', event => {
+  el.addEventListener('click', event => {
     const el = closestTarget(event, '[data-action]');
     const account = ctx.cloud?.account;
     if (!el || !account) return;
@@ -279,11 +321,18 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     await account.actions.confirm();
     await pickSoleProfileSave(account.saves);
   }
-  function activate(): void {
+  function show(section?: 'visibility'): void {
+    ctx.router.show(ACCOUNT_DEF.id);
     render();
     // Reading a session never consumes an email link. Only the confirm button sends its token.
     void ctx.cloud?.account.actions.refresh();
+    if (section === 'visibility' && !$('account-shown').hidden) {
+      $('l-account-vis').scrollIntoView({ block: 'center' });
+      $('account-vis').querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
   }
-  applyI18n(pane);
-  return { render, activate };
+  const closeAccount = (): void => { ctx.home.to('m-step1'); };
+  $('ac-back').addEventListener('click', () => (close ?? closeAccount)());
+  applyI18n(el);
+  return { el, def: ACCOUNT_DEF, render, show, close: closeAccount };
 }

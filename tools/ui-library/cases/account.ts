@@ -9,33 +9,32 @@ import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
-const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
+const NOTE = 'View fixture: the real Account window for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
+const kontoSources = [src('account.ts', 'mountAccount / kontoModel / accountDeleteModel', '#m-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
 const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.', 'The frame denies clipboard writes: the copy button shows the failure toast; exact text and successful copying are pinned in tests/unit/ui/account.test.ts.'];
 
-/** The Konto tab lives inside the production profile card, so markup and CSS are the shipped ones. */
 async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
-  const [{ mountProfile }, svc] = await Promise.all([import('../../../src/ui/screens/profile'), serviceModel(fixture, { profile: true, ...options })]);
-  const profile = mountProfile(cardRoot(), svc.ctx);
-  svc.ctx.router.register(profile.def, profile.el);
-  profile.show('step1', 'account');
-  setCurrent({ ...svc, render: () => profile.render() });
+  const [{ mountAccount }, svc] = await Promise.all([import('../../../src/ui/screens/account'), serviceModel(fixture, { profile: true, ...options })]);
+  const account = mountAccount(cardRoot(), svc.ctx);
+  svc.ctx.router.register(account.def, account.el);
+  account.show();
+  setCurrent({ ...svc, render: () => account.render() });
 }
 const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
 const others = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null) => setView({ busy: false, signOutOthers: { stage, problem } });
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
 const account = (id: string, title: string, description: string, options: ServiceOptions, expectations: StateExpectation[]): LibraryCase => ({
-  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], expectations, obligations: kontoObligations,
-  capabilities: 'Real profile + Konto tab factories; email validity uses the shared account rule; no network.', mount: fixture => mountKonto(fixture, options),
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-account'], expectations, obligations: kontoObligations,
+  capabilities: 'Real Account window; email validity uses the shared account rule; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
 const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
 const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
 const SAVE_STATUSES = ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
-/** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
+/** The status line the account model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
 const SAVE_TEXT: Record<(typeof SAVE_STATUSES)[number], TextKey> = {
   disabled: 'account.status.disabled', 'signed-out': 'account.status.synced', conflict: 'account.status.conflict', ready: 'account.status.synced',
-  pending: 'account.status.synced', paused: 'account.status.paused', 'device-bound': 'account.status.device-bound', 'rate-limited': 'account.status.saveRateLimited',
+  pending: 'account.line.saving', paused: 'account.status.paused', 'device-bound': 'account.status.device-bound', 'rate-limited': 'account.status.saveRateLimited',
   error: 'account.status.saveError', 'local-error': 'account.status.local-error',
 };
 const EMAIL = 'ada@example.test';
@@ -91,14 +90,13 @@ const saveConflictEconomyLiveCase: LibraryCase = {
 };
 
 const accountCases: LibraryCase[] = [
-  account('account-status', 'Konto · every AccountView status', 'Each status line of the signed-out Konto tab, selected by changing the controlled view; idle is the guest line.', { account: 'signed-out' },
-     VIEW_STATUSES.map((status): StateExpectation => ({
-      state: status, selector: '#account-status', text: key(status === 'idle' ? 'account.status.guest' : `account.status.${status}` as TextKey),
-      act: setView({ status, busy: false }),
-    }))),
-  account('account-session', 'Konto · identity and invalid-link retry', 'Guest, player with and without a number, chosen board profile, admin, service disabled and the invalid-link retry form.', { account: 'signed-out', board: {} },
+  account('account-status', 'Account · every AccountView status', 'Each status line of the signed-out Account window, selected by changing the controlled view; idle is the picture that says what an account is for.', { account: 'signed-out' },
+     VIEW_STATUSES.map((status): StateExpectation => status === 'idle'
+      ? { state: status, selector: '#account-hero:not([hidden]) h3', text: key('account.guest.title'), absent: '#account-state:not([hidden])', act: setView({ status, busy: false }) }
+      : { state: status, selector: '#account-status', text: key(`account.status.${status}` as TextKey), act: setView({ status, busy: false }) })),
+  account('account-session', 'Account · identity and invalid-link retry', 'Guest, player with and without a number, chosen board profile, admin, service disabled and the invalid-link retry form.', { account: 'signed-out', board: {} },
      [
-      { state: 'anonymous', selector: '#account-identity', text: key('account.identity.guest'), absent: '#account-tag:not([hidden])', act: setView({ session: null, status: 'signed-out', enabled: true }) },
+      { state: 'anonymous', selector: '#account-hero:not([hidden]) .ac-pitch p', text: key('account.guest.text'), absent: '#account-tag:not([hidden]), #account-who:not([hidden])', act: setView({ session: null, status: 'signed-out', enabled: true }) },
       { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), absent: '#account-tag:not([hidden])', act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
       { state: 'tagged', selector: '#account-tag-value', text: 'Ada#4821', act: setView({ session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }) },
       { state: 'tagged', selector: '#account-tag-copy', role: 'button', text: key('account.tag.copy') },
@@ -107,24 +105,24 @@ const accountCases: LibraryCase[] = [
       { state: 'disabled', selector: '#account-email:disabled', act: setView({ session: null, enabled: false, status: 'unavailable' }) },
       { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },
     ]),
-  account('account-form', 'Konto · e-mail form modes', 'KontoModel.form: send for a guest, resend after a request, hidden once signed in.', { account: 'signed-out' },
+  account('account-form', 'Account · e-mail form modes', 'KontoModel.form: send for a guest, resend after a request, hidden once signed in.', { account: 'signed-out' },
      [
       { state: 'send', selector: '#account-form:not([hidden]) #account-send', text: key('account.send') },
       { state: 'resend', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ status: 'sent' }) },
       { state: 'hidden', selector: '#account-form[hidden]', act: setView({ session: PLAYER, status: 'idle' }) },
     ]),
-  account('account-confirmation', 'Konto · pending confirmation', 'A link was opened: the status line offers the explicit confirm action; reading the session never consumes the link.',
+  account('account-confirmation', 'Account · pending confirmation', 'A link was opened: the status line offers the explicit confirm action; reading the session never consumes the link.',
     { account: 'signed-out', accountView: { pendingConfirmation: true } }, [
       { state: 'pending-confirmation', selector: '#account-status [data-action="confirm"]', text: key('account.action.confirm') },
       { state: 'pending-confirmation', selector: '#account-status', text: key('account.status.pending') },
     ]),
-  account('account-sign-out-refused', 'Konto · finish the save choice before signing out', 'A refused logout keeps the conflict action and explains how to finish signing out.',
+  account('account-sign-out-refused', 'Account · finish the save choice before signing out', 'A refused logout keeps the conflict action and explains how to finish signing out.',
     { account: 'signed-in', accountView: { status: 'save-choice-pending' }, saves: { status: 'conflict', conflict: conflictPair } }, [
       { state: 'save-choice-pending', selector: '#account-status', text: key('account.status.save-choice-pending') },
       { state: 'save-choice-pending', selector: '#account-status small', text: key('account.status.save-choice-pending.hint') },
       { state: 'save-choice-pending', selector: '#account-status [data-action="resolve"]:not(:disabled)', text: key('account.action.resolve'), absent: '#account-status [data-action="refresh"]' },
     ]),
-  account('account-code', 'Konto · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
+  account('account-code', 'Account · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
      [
       { state: 'code-field', selector: '#account-code-form:not([hidden]) #account-code', also: '#account-code-send', act: setView({ status: 'sent', busy: false }) },
       { state: 'code-wrong', selector: '#account-code-form:not([hidden]) #account-code:not(:disabled)', act: setView({ status: 'wrong-code', busy: false }) },
@@ -133,9 +131,9 @@ const accountCases: LibraryCase[] = [
       { state: 'code-locked', selector: '#account-form:not([hidden]) #account-send', text: key('account.send') },
       { state: 'code-busy', selector: '#account-code:disabled', also: '#account-code-send:disabled', act: setView({ status: 'sent', busy: true }) },
     ]),
-  account('account-busy', 'Konto · busy', 'A request is in flight: the form, logout and status actions are disabled.',
+  account('account-busy', 'Account · busy', 'A request is in flight: the form, logout and status actions are disabled.',
     { account: 'signed-out', accountView: { busy: true } }, [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),
-  account('account-sign-out-others', 'Konto · sign out other devices', 'The link under the account, the code request, then the code with the warning beside the final button, each problem, the unknown result after a lost answer, and the end (#2649). Sign out at the top stays the ordinary logout of this device.',
+  account('account-sign-out-others', 'Account · sign out other devices', 'The link under the account, the code request, then the code with the warning beside the final button, each problem, the unknown result after a lost answer, and the end (#2649). Sign out at the top stays the ordinary logout of this device.',
     { account: 'signed-in' }, [
       { state: 'closed', selector: '#account-others:not([hidden]):not(:disabled)', text: key('account.others.link'), absent: '#account-others-box:not([hidden])', act: others('idle') },
       { state: 'request', selector: '#account-others-go:not(:disabled)', text: key('account.others.request'), focused: true, act: () => click('#account-others') },
@@ -159,7 +157,7 @@ const accountCases: LibraryCase[] = [
       { state: 'done', selector: '#account-others-cancel', text: key('account.delete.hide') },
       { state: 'hidden-signed-out', selector: '#account-others-row[hidden]', act: setView({ busy: false, session: null, status: 'signed-out', signOutOthers: { stage: 'idle', problem: null } }) },
     ]),
-  account('account-deletion', 'Konto · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
+  account('account-deletion', 'Account · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
     { account: 'signed-in' }, [
       { state: 'request', selector: '#account-del:not([hidden]):not(:disabled)', absent: '#account-del-box:not([hidden])' },
       { state: 'sent', selector: '#account-del-text', text: key('account.delete.sentText'), act: setView({ deletionStatus: 'sent' }) },
@@ -173,11 +171,11 @@ const accountCases: LibraryCase[] = [
       { state: 'busy', selector: '#account-del-go:disabled', act: setView({ busy: true, deletionStatus: 'idle', pendingDeletion: true }) },
       { state: 'hidden-signed-out', selector: '#account-deletion[hidden]', act: setView({ busy: false, pendingDeletion: false, session: null, deletionStatus: 'idle', status: 'signed-out' }) },
     ]),
-  account('account-deletion-status', 'Konto · deletion status', 'Every deletionStatus text inside the deletion box.', { account: 'signed-in' },
+  account('account-deletion-status', 'Account · deletion status', 'Every deletionStatus text inside the deletion box.', { account: 'signed-in' },
      DELETE_STATUSES.map((status): StateExpectation => ({
       state: status, selector: '#account-del-text', text: key(DELETE_TEXT[status]), act: setView({ deletionStatus: status }),
     }))),
-  account('account-save-status', 'Konto · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, a conflict offers the choose action.', { account: 'signed-in' },
+  account('account-save-status', 'Account · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, a conflict offers the choose action.', { account: 'signed-in' },
      SAVE_STATUSES.flatMap((status): StateExpectation[] => [
       { state: status, selector: '#account-status', text: key(SAVE_TEXT[status]), act: setSaves({ status }) },
       ...(status === 'device-bound' ? [{ state: status, selector: '#account-status [data-action="connect"]', text: key('account.action.connect') }] : []),

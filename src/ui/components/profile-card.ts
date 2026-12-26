@@ -1,22 +1,16 @@
-import type { HeadToHead, LeaderboardMe, PublicProfile } from '@wobble/shared/protocol';
-import type { Profile, ProfileStats } from '../../config/types';
+import type { HeadToHead, PublicProfile } from '@wobble/shared/protocol';
 import { formatRating } from '../../config/display-format';
 import { fmtTime } from '../../data/achievements';
-import { levelFor } from '../../profile/level';
-import { profileLook } from '../../profile/model';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { flagOf } from './slot';
 import { statTile } from './stat-tile';
 
 /**
- * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (T3: the screen does not
- * reach it yet); `not-found`, `loading` and `offline` carry only their status line, `offline` with Retry. `own` (T4) is the
- * player's own card from local data in the same layout; `level: false` (Purist) leaves out the level pill.
+ * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (the note under the own card says so); `not-found`, `loading` and `offline` carry only their status line, `offline` with Retry.
  */
 export type ProfileCardModel =
   | { state: 'public'; profile: PublicProfile }
-  | { state: 'own'; profile: PublicProfile; level: boolean }
   | { state: 'private'; name: string }
   | { state: 'not-found' }
   | { state: 'loading' }
@@ -42,13 +36,13 @@ function tiles(s: PublicProfile['stats']): string {
   ].join('')}</div>`;
 }
 
-/** Name, level and rank pills and the rating of a shown profile, the visitor's and the owner's alike. */
-function head(p: PublicProfile, level: boolean): string {
+/** Name, level and rank pills and the rating of a shown profile. */
+function head(p: PublicProfile): string {
   const rank = p.rank === null ? t('screens.publicProfile.unranked') : t('screens.profile.rank', { rank: p.rank });
   const rating = p.rating === null ? ''
     : `<p class="pcard-rating"><span class="pcard-rating-label">${esc(t('online.rating.label'))}</span> <b class="pcard-rating-value">${formatRating(p.rating)}</b>${p.provisional ? provMark() : ''}</p>`;
   return name(p.name, p.country)
-    + `<div class="rule-pills pcard-pills">${level ? `<span class="pill pcard-level">${esc(t('screens.profile.level', { level: p.level }))}</span>` : ''}`
+    + `<div class="rule-pills pcard-pills"><span class="pill pcard-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`
     + `<span class="pill pcard-rank">${esc(rank)}</span></div>${rating}`;
 }
 
@@ -69,8 +63,7 @@ function headToHead(p: PublicProfile): string {
 
 function body(model: ProfileCardModel): string {
   switch (model.state) {
-    case 'public': return head(model.profile, true) + headToHead(model.profile);
-    case 'own': return head(model.profile, model.level);
+    case 'public': return head(model.profile) + headToHead(model.profile);
     case 'private': return name(model.name) + status(t('screens.publicProfile.private'));
     case 'not-found': return status(t('screens.publicProfile.notFound'));
     case 'loading': return status(t('screens.publicProfile.loading'));
@@ -85,23 +78,9 @@ function body(model: ProfileCardModel): string {
  * without one (a client from before T2 published the entry) the slot stays the neutral placeholder.
  */
 export function profileCard(model: ProfileCardModel): string {
-  const shown = model.state === 'public' || model.state === 'own' ? model.profile : null;
+  const shown = model.state === 'public' ? model.profile : null;
   const look = !!shown?.look;
   return `<section class="pcard" data-state="${model.state}"${model.state === 'loading' ? ' aria-busy="true"' : ''}>`
     + `<div class="pcard-wobble${look ? ' drawn' : ''}" aria-hidden="true">${look ? '<canvas class="pcard-look"></canvas>' : ''}</div>`
     + `<div class="pcard-meta">${body(model)}</div>${shown ? tiles(shown.stats) : ''}</section>`;
-}
-
-/**
- * The player's own card (#2325 T4) from local data: name, country and look of `profile`, the level of `xp`, the six tiles from
- * its `ProfileStats`. Rank and rating are the server's: they come from `me`, the board standing of the board profile (null for
- * any other profile and for a guest), as the profile header reads it; an inactive or hidden standing has a rating but no rank.
- */
-export function ownCardModel(profile: Profile, stats: ProfileStats, xp: number, me: LeaderboardMe | null, level: boolean): ProfileCardModel {
-  const standing = me?.state === 'listed' ? { rank: me.row.rank, rating: me.row.rating, provisional: me.row.provisional }
-    : me && 'rating' in me ? { rank: null, rating: me.rating, provisional: me.provisional } : { rank: null, rating: null, provisional: false };
-  return { state: 'own', level, profile: {
-    name: profile.name, country: profile.country, level: levelFor(xp), ...standing, look: profileLook(profile),
-    stats: { matches: stats.games, wins: stats.wins, bestStreak: stats.bestStreak, onlineWins: stats.onlineWins ?? 0, smashes: stats.smashes, seconds: stats.seconds },
-  } };
 }

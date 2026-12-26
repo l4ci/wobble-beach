@@ -32,9 +32,6 @@
   @keyframes logo-spin{to{transform:rotate(360deg)}}
   .pfpill{display:inline-flex;align-items:center;gap:var(--ctl-gap);box-sizing:border-box;height:var(--ctl-h);padding:0 14px 0 5px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:var(--ctl-font);color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0;transition:transform .1s,box-shadow .1s;max-width:min(360px,calc(80 * var(--vw)));white-space:nowrap;position:relative}
   .pfpill>span:not(.lvring){min-width:0;overflow:hidden;text-overflow:ellipsis}
-  /* Signed in: the check mark takes the place of the player-colour dot in front of the name; guests keep the dot. */
-  .pfpill.account-signed-in i{display:none}
-  .pfpill.account-signed-in::after{content:"✓";order:-1;display:grid;place-items:center;width:18px;height:18px;flex:none;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#35c780;font:700 11px/1 Fredoka,"Fredoka Fallback";pointer-events:none}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
   .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
   .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}

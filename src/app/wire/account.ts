@@ -77,7 +77,7 @@ export interface AccountGroup {
   referralOffer: ReferralOffer;
   /** The signed-in account's invite code and invited players; marking a payout seen re-reads the economy. */
   referrals: Referrals;
-  /** The invite tab's view and the reward toast at a signed-in visit (#1703). */
+  /** The invites on the Friends screen and the reward toast at a signed-in visit (#1703). */
   referralUi: ReferralUiService;
 }
 
@@ -89,11 +89,13 @@ interface AccountInputs {
   menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
   profileScreens: {
     career: { el: Pick<HTMLElement, 'hidden'>; render(): void };
-    profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void; renderInvite(): void; reopen(tab: 'invite'): void };
+    profileScreen: { renderBoard(): void };
+    accountScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
-    friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void; open(tab?: 'friends'): void };
+    playerScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
     inventory: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -143,12 +145,14 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   };
   /** The own card (#2325 T4) shows the board's share state, rank and rating: repaint it while it is on show. */
   const renderOwnCard = (): void => { if (!h.profileScreens.ownProfileScreen.el.hidden) h.profileScreens.ownProfileScreen.render(); };
+  const renderAccountScreen = (): void => { if (!h.profileScreens.accountScreen.el.hidden) h.profileScreens.accountScreen.render(); };
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
     // A first publish gives the account a presence (#2327).
     changed: () => {
-      h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); presence.update();
+      h.profileScreens.profileScreen.renderBoard(); renderAccountScreen(); renderOwnCard(); presence.update();
+      if (!h.profileScreens.playerScreen.el.hidden) h.profileScreens.playerScreen.render();   // the own public profile names its visibility
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();   // its bar names a profile that is not public (#2882)
     },
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
@@ -160,7 +164,6 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     country: () => S.profile?.country ?? 'XX',
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
-      h.profileScreens.profileScreen.renderHead();
       if (!h.menuScreens.modeSelect.el.hidden) h.menuScreens.modeSelect.render();   // the Ranked button shows the same place
       renderOwnCard();
     },
@@ -174,7 +177,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const friends = createFriends({
     api, signedIn: () => !!identity.view.session, now: () => Date.now(),
     changed: () => {
-      h.menuScreens.mainMenu.render(); h.profileScreens.profileScreen.renderBoard();
+      h.menuScreens.mainMenu.render(); renderAccountScreen();
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
     },
   });
@@ -217,6 +220,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       // Settlements and claims change server eligibility too. Ordinary menu redraws only reuse these tiers (#2440).
       if (S.profile) achievementRewards?.load(S.profile.id, 'reset');
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
+      renderOwnCard();
       for (const screen of [h.profileScreens.inventory, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
       // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.
       if (S.profile) h.core.quests.questsServerChanged(S.profile.id);
@@ -259,17 +263,16 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     api,
     paid: () => { if (S.profile) void economy?.refresh(S.profile.id); },
   });
-  // Every signed-in visit reads the invitations; a paid one not seen yet is announced once (not in Purist), and its toast opens the tab.
+  // Every signed-in visit reads the invitations; a paid one not seen yet is announced once (not in Purist), and its toast opens the Friends screen.
   const shown = () => visibleFeatures(S).progression;
   const referralUi = createReferralUi({
     referrals, shown, now: () => Date.now(),
-    // The profile's invite tab and the empty Friends tab (#2524) show the same invitations.
-    changed: () => { h.profileScreens.profileScreen.renderInvite(); if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render(); },
-    reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
+    changed: () => { if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render(); },
+    reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.friendsScreen.open('friends'); }, shown)),
   });
   // Every reaction to a real identity change, in the one order bindIdentityConsumers documents.
   bindIdentityConsumers(identity, {
-    profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
+    profile: renderAccountScreen, admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
     replays: who => { replayService.connect(who); if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.render(); },
     cloud: who => accountCloud?.connect(who),
     // A sign-in without a reload (same scope) publishes here; sync() stays off until the collection is the account's.

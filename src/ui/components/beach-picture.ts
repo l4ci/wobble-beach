@@ -1,6 +1,8 @@
 import type { BeachFrame, BeachMotif } from '../../render/beach-picture';
 import type { BeachSky } from '../../render/beach';
 import type { ResultFigure } from '../../render/skins/item-image';
+import type { Profile } from '../../config/types';
+import { COLORS } from '../../data/colors';
 import { drawFigures } from './figure-canvases';
 
 export interface BeachPicture {
@@ -45,4 +47,24 @@ export function paintBeachPictures(root: ParentNode, looks: readonly ResultFigur
   }, () => {});   // the plain sky colour of the frame stays
   const figures = [...root.querySelectorAll<HTMLCanvasElement>('.beach-figure > canvas')];
   return figures.length ? drawFigures(figures, looks) : null;
+}
+
+/** A profile's wobble for `paintBeachPictures`; `colorEffects` is the skins feature (off in Purist mode). */
+export const profileFigure = (p: Pick<Profile, 'skin' | 'color'>, face: ResultFigure['face'], colorEffects: boolean): ResultFigure =>
+  ({ skin: p.skin, fill: COLORS[p.color][0], face, side: 0, colorEffects });
+
+/**
+ * Writes markup with beach pictures into `host` and paints it. Identical markup and looks keep the nodes and the drawn pictures: a
+ * background read renders the screen again, and WebKit drops a click whose pressed node was replaced. True when it wrote.
+ */
+export function beachPart(host: HTMLElement): (html: string, looks: readonly ResultFigure[]) => boolean {
+  let shown: string | null = null, figures: ResizeObserver | null = null;
+  return (html, looks) => {
+    const next = JSON.stringify([html, looks]);
+    if (shown === next) return false;
+    shown = next; figures?.disconnect();
+    host.innerHTML = html;
+    figures = paintBeachPictures(host, looks);
+    return true;
+  };
 }

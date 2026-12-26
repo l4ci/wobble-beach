@@ -5,9 +5,10 @@ import { dismissStack } from '../dismiss-stack';
  * open every other child of `host` is inert, so focus stays inside and the background takes no tap. The close button, a
  * tap on the backdrop, Escape and Back close it and give the focus back to the opener; leaving the screen closes it too.
  * `pop` is the backdrop element and the dialog (`role="dialog"`, `aria-modal`, class `modal-pop`), a child of `host`.
+ * A menu (#2888) has no close button; `first` names the row that gets the focus.
  */
-export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement; closeButton: HTMLElement }) {
-  const { pop, host, opener, closeButton } = parts;
+export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
+  const { pop, host, opener } = parts;
   const setBackgroundInert = (inert: boolean): void => {
     for (const child of [...host.children] as HTMLElement[]) if (child !== pop) child.inert = inert;
   };
@@ -19,7 +20,7 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
     shown = true;
     setBackgroundInert(true);
     pop.hidden = false; opener.setAttribute('aria-expanded', 'true');
-    closeButton.focus();
+    ('first' in parts ? parts.first() : parts.closeButton)?.focus();
     // Back (Escape through the menu, gamepad B, the X) closes the popup before it leaves the screen (ui/dismiss-stack.ts).
     // A popup the player cannot see (its screen hidden by a class, not the `hidden` the observer watches) closes without
     // taking the Back or the focus.
@@ -33,7 +34,7 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
     leaveStack?.(); leaveStack = null;
     opener.setAttribute('aria-expanded', 'false'); if (restoreFocus) opener.focus();
   }
-  closeButton.addEventListener('click', () => close());
+  if ('closeButton' in parts) parts.closeButton.addEventListener('click', () => close());
   pop.addEventListener('click', e => { if (e.target === pop) close(); });
   // The popup owns Escape and the Tab ring. Every other key goes on to the menu keyboard, which scopes its arrows to an
   // open modal dialog (ui/keyboard-nav.ts).

@@ -12,7 +12,7 @@ import { chips, type ChipOption } from '../components/chips';
 import { screenToast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
-import { renderCountrySelect, showFlagPreview } from './profile';
+import { renderCountrySelect, showFlagPreview } from '../components/country-select';
 import { applyI18n } from '../i18n-dom';
 import { PLAYER_NAME_MAX, normalizedEmail } from '@wobble/shared/protocol';
 import { LANGS, getLang, isLang, langLabel, t } from '../../i18n';

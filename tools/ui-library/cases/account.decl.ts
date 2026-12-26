@@ -37,6 +37,7 @@ const XM = 'src/ui/contracts/admin.ts';
 export const obligations: readonly Obligation[] = [
   ...([['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'], ['login-code', 'account-code', 'code-field'], ['sign-out-others', 'account-sign-out-others', 'code']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  at(A, 'screen:m-account', 'account window', ['anonymous', 'player', 'tagged'], ['account-session']),
   at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
   at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
   at(A, 'control:button#account-tag-copy', 'copy own player tag', ['tagged'], ['account-session']),

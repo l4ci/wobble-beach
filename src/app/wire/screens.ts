@@ -20,6 +20,7 @@ import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
 import { mountGameOver } from '../../ui/screens/game-over';
 import { mountPause } from '../../ui/screens/pause';
 import { mountOnboarding } from '../../ui/screens/onboarding';
+import { mountAccount } from '../../ui/screens/account';
 import { mountProfile } from '../../ui/screens/profile';
 import type { mountQuests } from '../../ui/screens/quests';
 import type { mountStats } from '../../ui/screens/stats';
@@ -32,6 +33,7 @@ import type { mountAdmin } from '../../ui/screens/admin';
 import type { mountLeaderboard } from '../../ui/screens/leaderboard';
 import type { mountPlayer } from '../../ui/screens/player';
 import type { mountFriends } from '../../ui/screens/friends';
+import type { mountNewProfile } from '../../ui/screens/new-profile';
 import type { mountOwnProfile } from '../../ui/screens/own-profile';
 import type { mountReplays } from '../../ui/screens/replays';
 import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
@@ -56,7 +58,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -113,6 +115,8 @@ interface MenuScreensInputs {
 export interface ProfileScreens {
   onboarding: ReturnType<typeof mountOnboarding>;
   profileScreen: ReturnType<typeof mountProfile>;
+  accountScreen: ReturnType<typeof mountAccount>;
+  newProfileScreen: ReturnType<typeof mountNewProfile>;
   saveConflict: SaveConflictHandle;
   statsScreen: ReturnType<typeof mountStats>;
   questScreen: ReturnType<typeof mountQuests>;
@@ -194,11 +198,14 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { uiCtx } = h.context;
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
+  // Mounted at boot: a sign-in link of a mail opens it before anything else (#2888).
+  const accountScreen = mountAccount(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
   const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, mounted: screen => { applyI18n(screen.el, true); } });
   // The own profile card (#2325 T4): fetched on first open like the player profile, it draws the wobble the same way.
   const ownProfileScreen = lazy.screen(OWN_PROFILE_DEF, () => import('../../ui/screens/own-profile').then(m => () => m.mountOwnProfile(cardwrap, uiCtx)), {}).handle;
+  const newProfileScreen = lazy.screen(NEW_PROFILE_DEF, () => import('../../ui/screens/new-profile').then(m => () => m.mountNewProfile(cardwrap, uiCtx)), {}).handle;
   const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => () => m.mountStats(cardwrap, uiCtx, from => {
     // From the own card, navigation steps back onto the card's entry (closeParent); this runs only without one: a direct entry goes home.
     uiCtx.home.back(from === 'card' ? 'menu' : from);
@@ -235,20 +242,21 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
-  // Back without a history entry to step onto: the profile as it was when opened from its header (not a home screen), else the origin's home screen.
-  const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
+  // Back without a history entry to step onto: the origin's home screen.
+  const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => uiCtx.home.back(from))), { from: () => 'direct' }).handle;
   // Public player profile (#2325): opened from a leaderboard name or a `#/p/<id>` link; without an entry to step back onto, home.
   const playerScreen = lazy.screen(PLAYER_DEF, () => import('../../ui/screens/player').then(m => () => m.mountPlayer(cardwrap, uiCtx)), { current: () => null }).handle;
   // The friends list (#2326): signed-in players only; the X returns home.
   const friendsScreen = lazy.screen(FRIENDS_DEF, () => import('../../ui/screens/friends').then(m => () => m.mountFriends(cardwrap, uiCtx)), {}).handle;
   onAccountCloudChange(() => {
-    profileScreen.renderAccount();
+    if (!accountScreen.el.hidden) accountScreen.render();
+    uiCtx.screens.mainMenu.render();   // the mark on the profile button follows the save (#2888)
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openReplay, lazy };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

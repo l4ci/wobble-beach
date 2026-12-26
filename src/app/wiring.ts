@@ -149,7 +149,7 @@ export function wire(core: AppCore): Wired {
       // Explicit collection choices keep their established return home; a deferred link wins.
       const pending = h.dest.view.pendingDestination;
       const url = new URL(pending?.url ?? location.href);
-      if (!pending && h.router.visible() === 'm-profile' && h.profileScreen.tab() === 'account') url.hash = '';
+      if (!pending && h.router.visible() === 'm-account') url.hash = '';
       history.replaceState(history.state, '', url);
     },
     fpsVisible: () => fpsOverlayVisible(h.menu.menuOpen(), h.router.visible()),
