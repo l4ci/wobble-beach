@@ -55,18 +55,35 @@ After the first confirmed point, storage provisionally resets the streak so clos
 Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. Local results are not server-certified. Ranked results are: the server verifies them and rates them for the leaderboard ([Accounts](accounts.md#leaderboard-1333)).
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
-## Live watching (experiment, #2895)
+## Live watching (#2895)
 
-The server does not see the inputs of a match. It can show a running match only if the players send them. Only transport exists so far: no list, no spectator screen.
+A player can watch a running quick, ranked or event match of others, 5 seconds late. The entry is the strip in the Online section of the play screen; it leads to the list (`#/watch`) and from there to the match (`#/watch/match`). Private matches (room codes, challenges) are not listed. The server does not see the inputs of a match, so the players send them.
 
-- When a match starts, the server sends both seats `watch` with `on: false`: it can show matches. A client that never gets this message sends nothing. When the first spectator opens the match, the server sends `on: true` with the tick to start from; when the last one leaves, `on: false`.
-- The host then sends `watch-inputs` once a second: the confirmed inputs of both sides, run-length encoded like a replay. The guest sends `watch-check` every 2 seconds: a SHA-256 digest of the same ticks and a state checksum. Both go over the signalling socket. A side that is behind sends at most one part every 300 ms.
-- The server releases a tick only when both agree, and 5 seconds after it was played. If they disagree, spectators get `end` with `unavailable`; the match itself goes on.
-- `GET /watch` is a WebSocket of its own: 100 spectators per match, 500 in total, 20 per address. Only quick, ranked and event matches can be opened. A spectator gets seed, sim version, rules, daytime, seasons, and for each player name, colour, ball and skin. Never the room code, the invite token or the ticket id.
-- The log lives in memory only and goes shortly after the match. No database.
-- In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectator and `wbwatch=off` stops it from sending. Every other build ignores the switch.
+What the players send, over the signalling socket:
 
-Measure: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators). Phone test: [online-watch-phone-test.md](online-watch-phone-test.md).
+- When a match starts, the server sends both seats `watch` with `on: false`. A client that never gets this message sends nothing. Each side then sends `watch-head` (seed, sim version, rules, looks) once, and the host `watch-score` once per point, so the list has names and a score before anybody watches.
+- When the first spectator opens the match, the server sends `on: true` with the tick to start from; when the last one leaves, `on: false`. While it is on, the host sends `watch-inputs` once a second: the confirmed inputs of both sides, run-length encoded like a replay. The guest sends `watch-check` every 2 seconds: a SHA-256 digest of the same ticks and a state checksum. A side that is behind catches up in parts, never more than 600 ticks in one.
+- Nothing comes back from a spectator: the server sends the players no message that depends on one, except on and off.
+
+What the server does (`packages/server/src/watch.ts`):
+
+- It releases a tick only when both sides agree, and 5 seconds after it was played. If they disagree, spectators get `end` with `unavailable`; the match itself goes on. The score in the list is the host's alone and only as old as the picture.
+- One function decides who can watch what, for the list and for the socket. People without an account can watch. A match is left out when one of its players is signed in and hides the online status, or when the server cannot tell; a change of the switch during the match counts at once, also for people who watch already.
+- `GET /watch/matches` answers with the matches of the caller's sim version. `GET /watch` is a WebSocket of its own: 100 spectators per match, 500 in total, 20 per address. A spectator gets seed, sim version, rules, daytime, seasons, and for each player name, country, colour, ball and skin. Never the room code, the invite token or the ticket id.
+- The log lives in memory only and goes shortly after the match. No database, and no name in the server log.
+- `LIVE_WATCH=off` turns all of it off ([deploy.md](deploy.md#live-watching-2895)).
+
+What the spectator's device does:
+
+- `game/live-player.ts` simulates the match from its first input, like a replay, and then follows the inputs that arrive. It keeps about 1.5 seconds in reserve, runs up to 10 % faster to catch up, and jumps when it is far behind.
+- Watching starts no reward, statistic, quest, replay or "in a match" status. The court sounds and the background of the arena play as in a match.
+- `app/live-watch.ts` reads the list every 10 seconds while it shows, and every 30 seconds for the number on the strip. The start of an own match ends watching.
+
+In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectator and `wbwatch=off` stops it from sending. Every other build ignores the switch.
+
+Measured in December 2026 (Chromium, throttled): the sending player's processor time changes by -0.0 ± 1.9 percentage points at 4x (32.8 % with and without) and +0.7 ± 2.0 at 6x (44.5 % to 45.1 %), so the difference is within the noise of about 3 points. One message a second, 135 to 400 bytes. A spectator who joins after 10 minutes needs 36 to 76 ms at 6x to compute them. 500 spectators through Caddy with TLS: server 1.3 to 1.6 % of one core and 67 to 106 MB, Caddy 1.7 to 1.9 % and 134 MB, 0.2 MB/s in total; the entry of 495 at once takes 36 MB/s for 2.4 seconds.
+
+Measure again: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators).
 
 ## TURN relay and shared addresses
 

@@ -302,6 +302,12 @@ Trade-off: players behind one shared address share the 16 MiB (32 maximum-size s
 
 Boundary: the host declares match state, and a signal relay does not prove a working WebRTC link, so a client claiming a running match, or any pair that relayed a signal, can retain sockets. The admission cap bounds their count: at most 50 sockets (25 pairs) per IPv4 address or IPv6 /56 with default limits, including pending upgrades; under pressure new upgrades use the two-socket cap and existing sockets stay. This bounds quiet pairs by count rather than lifetime, so live WebRTC links survive long quiet periods; expiry targets silent pairs without cutting linked peers. Multiple /56 prefixes still have independent allowances. Global concurrent-upgrade overshoot and quick-match queue hardening are separate concerns.
 
+### Live watching (#2895)
+
+- `LIVE_WATCH` (default on; `0`, `off` or `false` turns it off, any other word stops the API at the start): lets people watch running public matches. Off means that the server asks no player for a match, `GET /watch/matches` and `/watch` do not exist, and the clients hide the entry. No new game version is needed.
+- To turn it off, for example because phones get hot: set `LIVE_WATCH=off` in `deploy/.env` and recreate `api` (`docker compose up -d --no-deps --force-recreate api`). The recreate drops the signalling, presence and watch sockets; matches that run keep their WebRTC link.
+- `/api/watch` is a WebSocket like `/api/signal` and needs no proxy change. Limits are fixed: 100 spectators per match, 500 in total, 20 per client address. They count toward the API's open files beside the signalling and presence sockets. Measured load: [online.md](online.md#live-watching-2895).
+
 ### Presence sockets (#2327)
 
 - `/api/presence` is a WebSocket like `/api/signal`. The edge snippet and the web Caddyfile forward every `/api/*` path to the API with the prefix dropped, WebSocket upgrades included, so the presence socket needs no proxy change.
