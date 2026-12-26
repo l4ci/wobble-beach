@@ -11,6 +11,8 @@ const TAIL_MIN_MS = 1_000, TAIL_MAX_MS = 15_000, TAIL_TOTAL_MS = 180_000;
 const GONE_MS = 60_000;
 /** How long the spectators of a match wait for its rematch. */
 const REMATCH_MS = 180_000;
+/** How long before the first word on a match the claim for one of its seats can arrive. */
+const CLAIM_AHEAD_MS = 5_000;
 /** The players go on sending for this long after the last spectator, so that nobody can switch them on and off all the time. */
 const LINGER_MS = 30_000;
 /** Input log one match and all matches together may hold in memory. Finger play for two hours is about 2 MB. */
@@ -58,7 +60,7 @@ interface Seat {
   member: Member | null; token: string; key: string;
   head?: WatchHead; /** Of the match it last spoke of; stays when the match is dropped. */ seed?: number; signedIn: boolean | null;
   /** Since when nobody sits here. */ gone: number | null; /** The connection was lost: the player did not leave. */ lost: boolean;
-  account: string | null; /** Null until it is read. */ shows: boolean | null;
+  account: string | null; /** When it was claimed. */ claimed: number; /** Null until it is read. */ shows: boolean | null;
 }
 interface Part { until: number; sum?: number; at: number; raw: string }
 interface Stream {
@@ -106,7 +108,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   /** Rooms with both players in them, and who waits there for a rematch. */
   const paired = new Set<string>(), waiting = new Map<Viewer, { code: string; until: number }>();
   let held = 0;
-  /** The last match of a room too when it is over: a rematch takes its seats over with their accounts. */
+  /** The last match of a room too when it is over: the account for a rematch can be claimed before the players speak of it. */
   const played = (): Set<Stream> => new Set([...streams, ...byRoom.values()]);
 
   function weigh(s: Stream, bytes: number): void { s.bytes += bytes; held += bytes; }
@@ -145,7 +147,14 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     // The room may stay for hours: who played does not.
     for (const role of ROLES) delete s.seats[role].head;
   }
-  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, shows: null }; }
+  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, claimed: 0, shows: null }; }
+  /** The same seat for the next match. Who plays there is claimed again for each match, over another connection, so perhaps already. */
+  function again(old: Seat): Seat {
+    const next: Seat = { ...old, head: undefined, seed: undefined, account: null, shows: null };
+    if (old.account === null || now() - old.claimed > CLAIM_AHEAD_MS) return next;
+    if (old.shows === null) take(next, old.account); else Object.assign(next, { account: old.account, shows: old.shows });
+    return next;
+  }
   function create(code: string, kind: WatchKind, seats: Stream['seats']): Stream {
     const s: Stream = { id: randomUUID(), code, kind, seats, sender: 'host', scores: [], parts: [], logged: 0, said: { host: 0, guest: 0 }, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
     streams.add(s);
@@ -172,7 +181,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     const { seed } = s.seats[role];
     if (seed !== undefined && seed !== head.seed) {
       if (s.stopped) return;
-      const { host, guest } = s.seats, asked = s.on, next = create(code, s.kind, { host: { ...host, head: undefined, seed: undefined }, guest: { ...guest, head: undefined, seed: undefined } });
+      const { host, guest } = s.seats, asked = s.on, next = create(code, s.kind, { host: again(host), guest: again(guest) });
       byRoom.set(code, next);
       // An ended match shows its last ticks to who watches; its players speak of the next one now.
       if (s.closing === null) drop(s, 'over'); else if (asked) for (const side of ROLES) ask(next, side);
@@ -316,7 +325,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       return false;
     },
     claim(key, account) {
-      for (const s of played()) for (const role of ROLES) if (s.seats[role].key === key) take(s.seats[role], account);
+      for (const s of played()) for (const role of ROLES) if (s.seats[role].key === key) { s.seats[role].claimed = now(); take(s.seats[role], account); }
     },
     showStatus(account, show) {
       for (const s of played()) for (const role of ROLES) if (s.seats[role].account === account) s.seats[role].shows = show;

@@ -102,6 +102,12 @@ describe('a player whose connection is away (#2895)', () => {
     expect(s.ticks(), 'the host sends the inputs').toBe(240);
   });
 
+  it('does not confirm its own inputs', () => {
+    const { t, s } = watched();
+    t.inputs(240, 120, 'host'); t.check(360, 120, 'host'); t.inputs(360, 120, 'host'); t.skip(5_000);
+    expect(s.ticks()).toBe(240);
+  });
+
   it('confirms nothing with a digest from before the takeover', () => {
     const { t, s } = watched();
     t.check(240, 120, 'guest');   // the host had not sent these yet
@@ -252,19 +258,43 @@ describe('a rematch (#2895)', () => {
     expect(s.got.slice(heard)).toEqual([{ t: 'end', reason: 'over' }]);
   });
 
-  it.each([
-    ['hides the online status', (t: ReturnType<typeof table>) => { t.hub.showStatus('account', false); }],
-    ['takes an account that hides it', async (t: ReturnType<typeof table>) => { t.hub.claim(t.asked.host.at(-1)!.key, 'hidden'); await Promise.resolve(); }],
-  ])('is not shown when a player %s between the two matches', async (_, happens) => {
-    const t = table({ showsStatus: async account => account !== 'hidden' }), s = viewer();
-    t.hub.claim(t.asked.host.at(-1)!.key, 'account'); await Promise.resolve();
+  /** A match of a signed-in host that somebody watched to its end. */
+  async function known(showsStatus = async (account: string): Promise<boolean> => account !== 'hidden') {
+    const t = table({ showsStatus }), s = viewer(), claim = async (account: string): Promise<void> => { t.hub.claim(t.asked.host.at(-1)!.key, account); await Promise.resolve(); };
+    await claim('account');
     t.hub.open(t.id(), s.v); t.both(0, 120); t.skip(5_000);
     for (const m of [t.host, t.guest]) t.say(m, { t: 'watch-end', ticks: 120 });
-    t.pass(250); expect(s.got.at(-1)).toMatchObject({ t: 'end', rematch: true });
-    await happens(t); t.heads({ seed: 8 }); t.pass(250);
-    expect(t.running()).toBe(0);
-    expect(s.got.filter(m => m.t === 'match')).toHaveLength(1);
-    expect(t.asked.host.at(-1)).toMatchObject({ on: false });
+    t.pass(6_000); expect(s.got.at(-1)).toMatchObject({ t: 'end', rematch: true });
+    return { t, s, claim, again: () => { t.heads({ seed: 8 }, true); t.pass(250); }, asked: () => t.asked.host.at(-1)!.on };
+  }
+
+  it('is not shown before the server knows the account that plays it', async () => {
+    const { t, claim, again, asked } = await known();
+    again(); expect([t.running(), asked()]).toEqual([0, false]);
+    await claim('other'); t.pass(250);
+    expect([t.running(), asked()]).toEqual([1, true]);
+  });
+
+  it('is not shown when the account that plays it now hides the online status', async () => {
+    const { t, claim, again, asked } = await known();
+    again(); await claim('hidden'); t.pass(250);
+    expect([t.running(), asked()]).toEqual([0, false]);
+  });
+
+  it('is shown when the account is there just before the match, also while its status is still read', async () => {
+    const { t, claim, again, asked } = await known();
+    await claim('account'); again();
+    expect([t.running(), asked()]).toEqual([1, true]);
+    const slow = await known(account => (account === 'slow' ? new Promise(done => { setTimeout(() => { done(true); }, 5); }) : Promise.resolve(true)));
+    await slow.claim('slow'); slow.again(); expect(slow.t.running()).toBe(0);
+    await new Promise(done => { setTimeout(done, 20); });
+    expect(slow.t.running()).toBe(1);
+  });
+
+  it('is not shown when the player hides the online status just before it', async () => {
+    const { t, claim, again, asked } = await known();
+    await claim('account'); t.hub.showStatus('account', false); again();
+    expect([t.running(), asked()]).toEqual([0, false]);
   });
 
   it('takes no more spectators than a match may have', () => {

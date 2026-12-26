@@ -27,7 +27,7 @@ export function table(options: { showsStatus?: (account: string) => Promise<bool
   const room = (over: Partial<RoomView> = {}): void => { hub.room('CODE', { host, guest, running: true, kind: options.kind ?? 'quick', seats: { host: 's1', guest: 's2' }, ...over }); };
   room();
   const say = (from: Member, msg: WatchPlayerMsg): void => { hub.receive('CODE', from, msg); };
-  const heads = (over: Partial<WatchHead> = {}): void => { for (const m of [host, guest]) say(m, { t: 'watch-head', signedIn: false, head: { ...head, ...over } }); };
+  const heads = (over: Partial<WatchHead> = {}, signedIn = false): void => { for (const m of [host, guest]) say(m, { t: 'watch-head', signedIn: signedIn && m === host, head: { ...head, ...over } }); };
   heads();
   const inputs = (from: number, n: number, side: Side = 'host'): void => { say(side === 'host' ? host : guest, { t: 'watch-inputs', from, n, body: encodeInputBody(frames(n)) }); };
   const check = (from: number, n: number, side: Side = 'guest', sha = digest(n)): void => { say(side === 'host' ? host : guest, { t: 'watch-check', from, n, digest: sha }); };
