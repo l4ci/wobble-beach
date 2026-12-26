@@ -17,12 +17,14 @@ export const digest = (n: number): string => {
 };
 
 type Side = 'host' | 'guest';
-/** A running match on the hub: `asked` holds what each side heard. */
+/** A running match on the hub: `asked` and `told` hold what each side heard. */
 export function table(options: { showsStatus?: (account: string) => Promise<boolean>; perMatch?: number; kind?: RoomView['kind'] } = {}) {
   let now = 0;
   const hub = createWatchHub({ now: () => now, perMatch: options.perMatch ?? 9, total: 9, showsStatus: options.showsStatus ?? (async () => true) });
   const asked: Record<Side, WatchAsk[]> = { host: [], guest: [] };
-  const member = (role: Side): Member => ({ send: m => { if (m.t === 'watch') asked[role].push(m); } });
+  /** The numbers of spectators each side was told, one per message. */
+  const told: Record<Side, number[]> = { host: [], guest: [] };
+  const member = (role: Side): Member => ({ send: m => { if (m.t === 'watch') asked[role].push(m); else if (m.t === 'viewers') told[role].push(m.n); } });
   const host = member('host'), guest = member('guest');
   const room = (over: Partial<RoomView> = {}): void => { hub.room('CODE', { host, guest, running: true, kind: options.kind ?? 'quick', seats: { host: 's1', guest: 's2' }, ...over }); };
   room();
@@ -32,7 +34,7 @@ export function table(options: { showsStatus?: (account: string) => Promise<bool
   const inputs = (from: number, n: number, side: Side = 'host'): void => { say(side === 'host' ? host : guest, { t: 'watch-inputs', from, n, body: encodeInputBody(frames(n)) }); };
   const check = (from: number, n: number, side: Side = 'guest', sha = digest(n)): void => { say(side === 'host' ? host : guest, { t: 'watch-check', from, n, digest: sha }); };
   return {
-    hub, host, guest, asked, room, say, heads, inputs, check,
+    hub, host, guest, asked, told, room, say, heads, inputs, check,
     /** The same ticks from both sides. */
     both(from: number, n: number): void { inputs(from, n); check(from, n); },
     /** `ms` of time at once, then with the server's own rhythm. */

@@ -29,6 +29,16 @@ describe('signal session seat observation', () => {
     session.open(() => socket().sig);
     expect(session.watch).toBeNull();
   });
+  it('keeps the number of spectators until nobody watches, the match is another one or the socket is gone (#2895)', () => {
+    const s = socket(), session = createSignalSession(), on = { t: 'watch', key: 'k', on: true, as: 'inputs', from: 0 } as const;
+    session.open(() => s.sig);
+    expect(session.viewers).toBe(0);
+    s.emit(on); s.emit({ t: 'viewers', n: 12 }); expect(session.viewers).toBe(12);
+    s.emit(on); expect(session.viewers, 'only asked for something else').toBe(12);
+    s.emit({ t: 'watch', key: 'k', on: false }); expect(session.viewers).toBe(0);
+    s.emit({ t: 'viewers', n: 3 }); session.forgetViewers(); expect(session.viewers).toBe(0);
+    s.emit({ t: 'viewers', n: 3 }); session.open(() => socket().sig); expect(session.viewers).toBe(0);
+  });
   it('treats a join that finds the opponent present as paired', () => {
     const s = socket(), session = createSignalSession();
     session.open(() => s.sig);

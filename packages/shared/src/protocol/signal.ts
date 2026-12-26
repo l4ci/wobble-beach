@@ -4,7 +4,7 @@ import { isIceReply, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
 import { exact, int, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
 import { playerName } from './player-name';
-import { parseWatchPlayerMsg, type WatchAsk, type WatchPlayerMsg } from './watch';
+import { parseWatchPlayerMsg, type WatchAsk, type WatchCount, type WatchPlayerMsg } from './watch';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
@@ -76,6 +76,7 @@ export type ServerMsg =
   | { t: 'ticket'; ticket: MatchTicket }
   | { t: 'signal'; data: SignalPayload }
   | WatchAsk
+  | WatchCount
   | { t: 'error'; code: SignalErrorCode };
 
 const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
@@ -98,6 +99,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   ticket: variant({ ticket: isMatchTicket }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && lit('inputs', 'check')(v.as) && int(0)(v.from))),
+  viewers: variant({ n: int(0) }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 

@@ -21,8 +21,8 @@ const LOG_MAX_BYTES = 2 * 1024 * 1024, LOGS_MAX_BYTES = 64 * 1024 * 1024;
 const SCORES_MAX = 64;
 /** Unsent output one spectator may hold before the next part waits, and how long it may stay that way. */
 const BUFFER_MAX_BYTES = 64 * 1024, STUCK_MAX_MS = 10_000;
-/** The spectators hear a new number of viewers at most this often. */
-const COUNT_MS = 1_000;
+/** The number of spectators changes at most this often for the players, the spectators and the list. The first one counts at once. */
+const COUNT_MS = 5_000;
 
 /** One spectator's socket. */
 export interface Viewer { send(raw: string): void; readonly buffered: number; close(): void }
@@ -77,7 +77,7 @@ interface Stream {
   live: number | null;
   /** Next part and since when its output stands still, per viewer. */
   viewers: Map<Viewer, { next: number; stuck: number | null; head: boolean }>;
-  counted: { n: number; at: number };
+  /** The number of viewers everybody is told, and since when. */ counted: { n: number; at: number };
   bytes: number;
   /** When the match ended, and when something of it last came in. */ closing: number | null; heard: number;
   /** How many ticks it had, once a player says so: the smaller number, which both sides have. */ total: number | null;
@@ -128,8 +128,17 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   function turn(s: Stream, on: boolean): void {
     if (s.on === on) return;
     s.on = on;
+    if (!on) s.counted = { n: 0, at: now() };   // the players take it from the `watch` below
     if (on) { s.live = null; takeOver(s); }
     for (const role of ROLES) ask(s, role);
+  }
+  /** One number for the players, the spectators and the list. After the match its players may sit in another room, so they hear nothing more. */
+  function count(s: Stream): void {
+    const n = s.viewers.size, at = now();
+    if (n === s.counted.n || (s.counted.n > 0 && at - s.counted.at < COUNT_MS)) return;
+    s.counted = { n, at };
+    if (s.closing === null) for (const role of ROLES) s.seats[role].member?.send({ t: 'viewers', n });
+    for (const [viewer, v] of s.viewers) if (v.head) say(viewer, { t: 'viewers', n });
   }
   function dismiss(s: Stream, reason: 'over' | 'unavailable'): void {
     const stay = reason === 'over' && s.kind !== 'ranked' && paired.has(s.code);
@@ -248,15 +257,12 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     // A part arrives with its last tick, so the whole delay runs from there.
     const to = known[released - 1]?.until ?? 0, end = known.at(-1)?.until ?? 0, whole = s.total !== null && trusted(s) >= s.total;
     const ready = to >= (s.closing !== null && whole ? end : s.live ?? (s.closing !== null && s.total === null ? s.logged : Infinity));
-    if (s.viewers.size !== s.counted.n && at - s.counted.at >= COUNT_MS) {
-      s.counted = { n: s.viewers.size, at };
-      for (const [viewer, v] of s.viewers) if (v.head) say(viewer, { t: 'viewers', n: s.viewers.size });
-    }
+    count(s);
     for (const [viewer, v] of s.viewers) {
       if (!head) break;
       if (!v.head) {
         if (!ready) continue;
-        v.head = true; say(viewer, { t: 'match', id: s.id, kind: s.kind, head, to, viewers: s.viewers.size });
+        v.head = true; say(viewer, { t: 'match', id: s.id, kind: s.kind, head, to, viewers: s.counted.n });
       }
       while (v.next < released && viewer.buffered <= BUFFER_MAX_BYTES) { viewer.send(s.parts[v.next++]!.raw); v.stuck = null; }
       if (v.next < released && at - (v.stuck ??= at) > STUCK_MAX_MS) { s.viewers.delete(viewer); viewer.close(); }
@@ -269,6 +275,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   function admit(s: Stream, viewer: Viewer): void {
     s.viewers.set(viewer, { next: 0, stuck: null, head: false });
     turn(s, true);
+    count(s);
   }
   /** Who waits for a rematch gets it once it may be watched, or hears that none comes. */
   function follow(at: number): void {
@@ -306,6 +313,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       if (!streams.has(s)) return;
       const taken = takeOver(s);
       for (const role of ROLES) if (fresh.includes(role) || (taken && s.on && role === s.sender)) ask(s, role);
+      if (s.counted.n) for (const role of fresh) room[role]?.send({ t: 'viewers', n: s.counted.n });
     },
     receive(code, member, msg) {
       const s = byRoom.get(code ?? ''), role = ROLES.find(name => s?.seats[name].member === member);
@@ -355,7 +363,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       follow(at);
     },
     list(sim) {
-      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, score: scoreOf(s), viewers: s.viewers.size, full: full(s), looks: agreed(s)!.looks }));
+      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, score: scoreOf(s), viewers: s.counted.n, full: full(s), looks: agreed(s)!.looks }));
       // Free ones first, then what most people watch, then the newest: `streams` is in the order of their start.
       const matches = all.reverse().sort((a, b) => Number(a.full) - Number(b.full) || b.viewers - a.viewers).slice(0, WATCH_LIST_MAX);
       return { running: all.length, matches };

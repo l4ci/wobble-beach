@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { uiScale } from '../../../src/config/ui-scale';
+import { hudSize } from '../../../src/render/hud-layout';
+import { scoreBlockBox, scoreBlockRows } from '../../../src/render/hud';
+import { fitView, setFit } from '../../../src/render/view';
+import { viewersTop, type Box } from '../../../src/ui/components/match-viewers';
+
+const hit = (a: Box, b: Box): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+/** The widest eye ("100") at a window size, and where it goes; the button is 32 px and grows with the menu's factor. */
+function place(width: number, height: number, sets: number) {
+  setFit(width, height, 1);
+  const k = uiScale(width, height), size = hudSize({ width, height, maxTouchPoints: 1 });
+  const controls = { x: width - 12 - 32 * k, y: 12, right: width - 12, bottom: 12 + 32 * k + 4 };
+  const rows = scoreBlockRows(fitView, size, sets, controls), eye = { width: 84 * k, height: 36 * k };
+  const top = viewersTop(controls, eye.width, rows);
+  const right = top === null ? controls.x - 8 : controls.right, y = top ?? controls.y;
+  return { top, rows, eye: { left: right - eye.width, right, top: y, bottom: y + eye.height }, block: scoreBlockBox(fitView, size, sets, controls) };
+}
+
+describe('the place of the eye in a match (#2895)', () => {
+  it.each([[390, 844], [844, 390], [667, 375], [568, 320], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]])('is beside the menu button at %ix%i', (w, h) => {
+    for (const sets of [1, 3]) expect(place(w, h, sets).top).toBeNull();
+  });
+  it.each([[320, 568], [360, 640], [375, 667]])('is under the score at %ix%i, where the score reaches up to the button', (w, h) => {
+    const p = place(w, h, 1);
+    expect(p.top).toBeGreaterThanOrEqual(p.block.bottom);
+  });
+  it('covers no row of the score at any size', () => {
+    const covered: string[] = [];
+    for (const sets of [1, 3, 5]) for (let w = 280; w <= 2560; w += 20) for (let h = 280; h <= 1600; h += 20) {
+      const { eye, rows } = place(w, h, sets);
+      if (rows.some(row => hit(eye, row)) || eye.left < 0) covered.push(`${w}x${h}/${sets}`);
+    }
+    expect(covered).toEqual([]);
+  });
+});
