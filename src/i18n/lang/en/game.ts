@@ -85,6 +85,7 @@ export const enGame = {
   'ball.citrus': 'Citrus serve',
   'ball.compass': 'Compass rose',
   'ball.golf': 'Golf Ball',
+  'ball.robot': 'Robot Core',
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

@@ -90,6 +90,11 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'maskedavenger', category: 'heroes', items: ['avengerhat', 'avengermask', 'avengercape'] },
   { id: 'musketeer', category: 'heroes', items: ['musketeerhat', 'musketeerbeard', 'musketeertabard'] },
   { id: 'soldier', category: 'jobs', items: ['soldierhelmet', 'camouniform', 'dogtags', 'color:Tarnfarbe'] },
+  // #2924, third group; permanent. The wizard hat is the existing item.
+  { id: 'robot', category: 'heroes', items: ['robothead', 'roboteyes', 'robotbody', 'ball:robot'] },
+  { id: 'dinosaur', category: 'animals', items: ['dinohood', 'dinobody'] },
+  { id: 'wizard', category: 'heroes', items: ['wizard', 'wizardbeard', 'wizardrobe'] },
+  { id: 'flamingo', category: 'animals', items: ['flamingohood', 'flamingobody'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

@@ -240,6 +240,15 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | musketeertabard | body | 240 | Starfish | ![musketeertabard](../item-images/musketeertabard.png) | – | – |
 | camouniform | body | 240 | Starfish | ![camouniform](../item-images/camouniform.png) | – | – |
 | dogtags | neck | 110 | Shell | ![dogtags](../item-images/dogtags.png) | – | – |
+| robothead | head-top | 130 | Shell | ![robothead](../item-images/robothead.png) | – | – |
+| roboteyes | eyes | 90 | Shell | ![roboteyes](../item-images/roboteyes.png) | – | – |
+| robotbody | body | 240 | Starfish | ![robotbody](../item-images/robotbody.png) | – | – |
+| dinohood | head-top | 130 | Shell | ![dinohood](../item-images/dinohood.png) | – | – |
+| dinobody | body | 240 | Starfish | ![dinobody](../item-images/dinobody.png) | – | – |
+| wizardbeard | mouth | 90 | Shell | ![wizardbeard](../item-images/wizardbeard.png) | – | – |
+| wizardrobe | body | 240 | Starfish | ![wizardrobe](../item-images/wizardrobe.png) | – | – |
+| flamingohood | head-top | 130 | Shell | ![flamingohood](../item-images/flamingohood.png) | – | – |
+| flamingobody | body | 240 | Starfish | ![flamingobody](../item-images/flamingobody.png) | – | – |
 
 ## Level rewards
 
@@ -359,3 +368,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:citrus | 40 | Pebble | – | ![ball:citrus](../item-images/ball%253Acitrus.png) |
 | ball:compass | 220 | Starfish | – | ![ball:compass](../item-images/ball%253Acompass.png) |
 | ball:golf | 40 | Pebble | – | ![ball:golf](../item-images/ball%253Agolf.png) |
+| ball:robot | 220 | Starfish | – | ![ball:robot](../item-images/ball%253Arobot.png) |
