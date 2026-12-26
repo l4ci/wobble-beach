@@ -17,6 +17,7 @@ export const enWatch = {
   'watch.waiting': 'Waiting for the players …',
   'watch.ended': 'Match ended',
   'watch.endedText': 'The match ended early.',
+  'watch.rematchText': 'If they play again, you will see that too.',
   'watch.unavailable': 'No longer live',
   'watch.unavailableText': 'You can no longer watch this match.',
   'watch.lost': 'Connection lost',

@@ -15,8 +15,10 @@ import { closeOpenedPages, openApp } from './online-player';
  *   WB_WATCH=1 PW_WORKERS=2 pnpm exec playwright test -c tests/engines/playwright.config.ts online-watch --project chromium
  *
  * One spectator comes and goes in the same match, so both states share the match, the drawing and the load of the machine.
+ * `WB_WATCH_SIDE=guest`: the host loses its connection to the server first, so the guest sends the inputs and is the one measured.
  * `WB_WATCH_PAIRS` (default 12): pairs of windows with and without a spectator; fewer when the match ends first.
  */
+const TAKEN_OVER = process.env.WB_WATCH_SIDE === 'guest';
 const PAIRS = Number(process.env.WB_WATCH_PAIRS ?? 12), SETTLE_MS = 1500, WINDOW_MS = 3500;
 const mean = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 const sd = (v: readonly number[]) => Math.sqrt(v.reduce((a, b) => a + (b - mean(v)) ** 2, 0) / (v.length - 1));
@@ -26,6 +28,9 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const count = async (page: Page) => { await page.addInitScript(() => {
   const sent = { signal: 0, signalBytes: 0, peer: 0, peerBytes: 0 };
   Reflect.set(window, '__sent', sent);
+  const signals: WebSocket[] = [];
+  Reflect.set(window, '__signals', signals);
+  window.WebSocket = class extends WebSocket { constructor(url: string | URL, protocols?: string | string[]) { super(url, protocols); if (String(url).endsWith('/signal')) signals.push(this); } };
   const ws = WebSocket.prototype.send, dc = RTCDataChannel.prototype.send;
   WebSocket.prototype.send = function (data) { sent.signal++; sent.signalBytes += (data as string).length; ws.call(this, data); };
   RTCDataChannel.prototype.send = function (data: never) { sent.peer++; sent.peerBytes += (data as string).length; dc.call(this, data); };
@@ -65,15 +70,16 @@ async function duel(browser: Browser, rate: number) {
     for (const s of [host, guest]) await expect.poll(() => s.page.evaluate(() => window.__wbDebug!.online.phase), { timeout: 30_000 }).toBe('playing');
     for (const { page } of [host, guest]) await page.setViewportSize({ width: 320, height: 180 });
     await play(host.page, 0); await play(guest.page, 5);
-    const cdp = await host.page.context().newCDPSession(host.page);
+    if (TAKEN_OVER) await host.page.evaluate(() => { for (const s of Reflect.get(window, '__signals') as WebSocket[]) s.close(); });
+    const sender = TAKEN_OVER ? guest.page : host.page, cdp = await sender.context().newCDPSession(sender);
     await cdp.send('Performance.enable');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
     const read = async () => {
       const metrics = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value])) as Record<string, number>;
-      return { ...metrics, ...await host.page.evaluate(() => ({ ...(Reflect.get(window, '__sent') as object), ticks: window.__wbDebug!.online.ticks() })) } as Record<string, number>;
+      return { ...metrics, ...await sender.evaluate(() => ({ ...(Reflect.get(window, '__sent') as object), ticks: window.__wbDebug!.online.ticks() })) } as Record<string, number>;
     };
     await wait(3000);
-    const side = await host.page.evaluate(() => window.__wbDebug!.session().online.side);
+    const side = await sender.evaluate(() => window.__wbDebug!.session().online.side);
     const windows: { on: boolean; cpu: number; script: number; perTick: number; signal: number; signalBytes: number; peer: number; peerBytes: number; ticks: number }[] = [];
     let viewer: WebSocket | null = null, parts = 0;
     for (let i = 0; i < PAIRS * 2; i++) {
@@ -88,7 +94,7 @@ async function duel(browser: Browser, rate: number) {
       await wait(SETTLE_MS);
       const a = await read();
       await wait(WINDOW_MS);
-      if (await host.page.evaluate(() => window.__wbDebug!.online.phase) !== 'playing') break;   // the match is over: the complete pairs count
+      if (await sender.evaluate(() => window.__wbDebug!.online.phase) !== 'playing') break;   // the match is over: the complete pairs count
       const b = await read(), d = (k: string) => b[k]! - a[k]!, s = d('Timestamp');
       windows.push({ on, cpu: 100 * d('TaskDuration') / s, script: 100 * d('ScriptDuration') / s, perTick: 1000 * d('TaskDuration') / d('ticks'), signal: d('signal') / s, signalBytes: d('signalBytes') / s, peer: d('peer') / s, peerBytes: d('peerBytes') / s, ticks: d('ticks') / s });
     }
@@ -114,7 +120,7 @@ for (const rate of [4, 6]) {
       return { off: f(mean(off)), offSpread: f(sd(off)), on: f(mean(on)), onSpread: f(sd(on)), diff: f(mean(diffs)), plusMinus95: f(2.2 * sd(diffs) / Math.sqrt(pairs)), sameStateDiff: f(mean(same)), sameStateSpread: f(sd(same)) };
     };
     console.info(`[#2895] rate ${rate}, side ${side}, ${pairs} pairs, ${parts} parts seen\n` + (['cpu', 'script', 'perTick', 'signal', 'signalBytes', 'peer', 'peerBytes', 'ticks'] as const).map(k => `  ${k}: ${JSON.stringify(row(k))}`).join('\n'));
-    expect(side).toBe(0);
+    expect(side).toBe(TAKEN_OVER ? 1 : 0);
     expect(pairs).toBeGreaterThanOrEqual(Math.min(PAIRS, 6));
     expect(parts).toBeGreaterThan(0);
     expect(row('signal').off).toBeLessThan(0.5);   // without a spectator only the score, once per point

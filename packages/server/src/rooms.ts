@@ -30,9 +30,10 @@ export interface RoomsOptions {
 
 /**
  * `kind`: how the pair met; null: by a code or a challenge, so it is not public. `seats` names who sits there: it stays the same when
- * a player comes back on a new socket. `accounts`: known for ranked rooms only.
+ * a player comes back on a new socket. `accounts`: known for ranked rooms only. `held`: the free seat waits for its player, whose socket
+ * was lost; a player who left has no such seat.
  */
-export interface RoomView { host: Member | null; guest: Member | null; running: boolean; kind: WatchKind | null; seats: Readonly<Record<SignalRole, string>>; accounts?: Partial<Record<SignalRole, string>> }
+export interface RoomView { host: Member | null; guest: Member | null; running: boolean; kind: WatchKind | null; seats: Readonly<Record<SignalRole, string>>; accounts?: Partial<Record<SignalRole, string>>; held?: SignalRole }
 
 /** What a link preview shows of a room: its host's name and UI language. */
 export interface RoomCard { name: string; lang: SignalLang }
@@ -120,7 +121,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     }
   }
   const roomOf = new Map<Member, string>();
-  const changed = (code: string, { host, guest, match, kind, seats, accounts }: Room): void => onRoom?.(code, { host, guest, running: match === true, kind: kind ?? null, seats, accounts });
+  const changed = (code: string, { host, guest, match, kind, seats, accounts, reserved }: Room): void => onRoom?.(code, { host, guest, running: match === true, kind: kind ?? null, seats, accounts, held: reserved?.role });
   /** Build/playlist key -> code of its one room waiting for a partner. */
   const queue = new Map<string, string>();
   /** Owner -> number of listings it holds. */

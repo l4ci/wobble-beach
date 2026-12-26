@@ -90,7 +90,7 @@ describe('the list of running matches (#2895)', () => {
 
 describe('watching one match (#2895)', () => {
   const live = () => {
-    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', kind: 'ranked', head: head(), to: 600, viewers: 7 });
+    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', id: 'a', kind: 'ranked', head: head(), to: 600, viewers: 7 });
     f.last().say(inputs(0, 600)); f.play(1);
     return f;
   };
@@ -98,7 +98,7 @@ describe('watching one match (#2895)', () => {
     const f = setup(); f.watch.open('a');
     expect(f.d.showMatch).toHaveBeenCalledOnce(); expect(f.last().id).toBe('a');
     expect(f.watch.match).toMatchObject({ phase: 'connecting', looks: null });
-    f.last().say({ t: 'match', kind: 'ranked', head: head(), to: 600, viewers: 7 });
+    f.last().say({ t: 'match', id: 'a', kind: 'ranked', head: head(), to: 600, viewers: 7 });
     expect(f.watch.match?.phase, 'still on the way to the present').toBe('connecting');
     f.last().say(inputs(0, 600)); f.play(1);
     expect(f.watch.match).toMatchObject({ phase: 'live', viewers: 7, kind: 'ranked' });
@@ -118,6 +118,26 @@ describe('watching one match (#2895)', () => {
     expect(f.watch.match).toMatchObject({ phase: 'over', winner: null });
     expect(f.last().closed).toBe(true);
   });
+  /** The first match is over here, and its players are still together. */
+  const waits = () => { const f = live(); f.last().say({ t: 'end', reason: 'over', rematch: true }); f.play(200); return f; };
+  it('goes on with the rematch on the same connection', () => {
+    const f = waits(), first = f.session.replayPlayer;
+    expect(f.watch.match).toMatchObject({ phase: 'over', rematch: true }); expect(f.last().closed).toBe(false);
+    f.last().say({ t: 'match', id: 'b', kind: 'quick', head: head({ seed: 43 }), to: 60, viewers: 3 });
+    f.last().say(inputs(0, 120)); f.play(1);
+    expect(f.session.replayPlayer).not.toBe(first);
+    expect(f.watch.match).toMatchObject({ phase: 'live', rematch: false, viewers: 3, winner: null });
+    f.last().drop(); f.play(200); f.watch.again();
+    expect(f.last().id, 'Retry connects to the match that was on').toBe('b');
+  });
+  it.each([['the server says that none comes', (s: { say(m: WatchServerMsg): void }) => { s.say({ t: 'end', reason: 'over' }); }], ['the connection is lost', (s: { drop(): void }) => { s.drop(); }]])('stays with the end, without a rematch, when %s', (_, happens) => {
+    const f = waits(); f.d.changed.mockClear(); happens(f.last());
+    expect(f.watch.match).toMatchObject({ phase: 'over', rematch: false }); expect(f.d.changed).toHaveBeenCalled(); expect(f.last().closed).toBe(true);
+  });
+  it('leaves no connection behind when the player goes while waiting for a rematch', () => {
+    const f = waits(); f.watch.close();
+    expect([f.watch.match, f.session.replayPlayer, f.last().closed]).toEqual([null, null, true]);
+  });
   it('stops at once when the match may not be watched any more', () => {
     const f = live(), { tick } = f.session.replayPlayer!; f.last().say({ t: 'end', reason: 'unavailable' }); f.play(5);
     expect([f.watch.match!.phase, f.session.replayPlayer!.tick]).toEqual(['unavailable', tick]);
@@ -130,7 +150,7 @@ describe('watching one match (#2895)', () => {
     expect(g.watch.match!.phase).toBe('lost');
   });
   it.each([['another simulation', { sim: SIM_VERSION + 1 }], ['rules nobody can play', { rules: { mode: 'bot' } as unknown as WatchRules }]])('does not start with %s', (_, over) => {
-    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', kind: 'quick', head: head(over), to: 60, viewers: 1 });
+    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', id: 'a', kind: 'quick', head: head(over), to: 60, viewers: 1 });
     expect(f.watch.match!.phase).toBe('unavailable'); expect(f.session.replayPlayer).toBeNull(); expect(f.last().closed).toBe(true);
   });
   it('gives up when a part is missing', () => {

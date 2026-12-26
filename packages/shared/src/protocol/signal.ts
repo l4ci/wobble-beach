@@ -97,7 +97,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   'peer-left': variant({}),
   ticket: variant({ ticket: isMatchTicket }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
-  watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && int(0)(v.from))),
+  watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && lit('inputs', 'check')(v.as) && int(0)(v.from))),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 

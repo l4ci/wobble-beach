@@ -70,7 +70,7 @@ async function mountList(fixture: FixtureContext, list: LiveMatchesView, options
   svc.ctx.router.register(handle.def, handle.el); handle.open(); noMatchBehind();
 }
 let searching = (): void => {};
-const LIVE: LiveMatchView = { phase: 'live', looks: matches()[0]!.looks, kind: 'quick', viewers: 23, score: [12, 9], winner: null };
+const LIVE: LiveMatchView = { phase: 'live', looks: matches()[0]!.looks, kind: 'quick', viewers: 23, score: [12, 9], winner: null, rematch: false };
 async function mountView(fixture: FixtureContext, watched: LiveMatchView): Promise<void> {
   const [{ mountWatchView }, svc] = await Promise.all([import('../../../src/ui/screens/watch-view'), serviceModel(fixture)]);
   let render = (): void => {};
@@ -142,13 +142,16 @@ const viewCases: LibraryCase[] = [
     { state: 'connecting', selector: '#wv-status:not([hidden])', text: key('watch.connecting'), absent: '.live-pill:not([hidden])', act: () => act().match({ phase: 'connecting', looks: null }) },
     { state: 'waiting', selector: '#wv-status:not([hidden])', text: key('watch.waiting'), act: () => act().match({ phase: 'waiting', looks: LIVE.looks }) },
   ]),
-  viewCase('watch-view-end', 'end of the match', 'The winner in the ribbon, both wobbles with the final score, then the main menu or other matches (emits watch.list). A match that a player left before its last point has no winner.', { ...LIVE, phase: 'over', score: [15, 11], winner: 0 }, [
+  viewCase('watch-view-end', 'end of the match', 'The winner in the ribbon, both wobbles with the final score, then the main menu or other matches (emits watch.list). A match that a player left before its last point has no winner. While both players are still together, a line says that their rematch shows here too; it goes when one of them leaves.', { ...LIVE, phase: 'over', score: [15, 11], winner: 0 }, [
     { state: 'winner', selector: `${ENDED} #wv-end-title`, text: key('screens.go.winner', { name: 'Marlin' }), absent: '.live-pill:not([hidden]), #wv-retry:not([hidden])' },
     { state: 'winner', selector: '.live-end-pic.won-0 .rp-score', text: '15:11' },
     { state: 'winner', selector: '#wv-list.primary', text: key('watch.others') },
     { state: 'winner', selector: '#wv-menu', text: key('menu.tour.toMenu') },
-    { state: 'ended-early', selector: `${ENDED} #wv-end-text:not([hidden])`, text: key('watch.endedText'), act: () => act().match({ winner: null, score: [7, 5] }) },
+    { state: 'winner', selector: `${ENDED} #wv-end-text[hidden]` },
+    { state: 'rematch', selector: `${ENDED} #wv-end-text:not([hidden])`, text: key('watch.rematchText'), act: () => act().match({ rematch: true }) },
+    { state: 'ended-early', selector: `${ENDED} #wv-end-text:not([hidden])`, text: key('watch.endedText'), act: () => act().match({ winner: null, score: [7, 5], rematch: false }) },
     { state: 'ended-early', selector: '#wv-end-title', text: key('watch.ended') },
+    { state: 'ended-rematch', selector: `${ENDED} #wv-end-text:not([hidden])`, text: () => `${t('watch.endedText')} ${t('watch.rematchText')}`, act: () => act().match({ winner: null, score: [7, 5], rematch: true }) },
   ]),
   viewCase('watch-view-unavailable', 'not available', 'The match can no longer be watched, for example because a player hid their online status. Nobody is named.', { ...LIVE, phase: 'unavailable' }, [
     { state: 'unavailable', selector: `${ENDED} #wv-end-title`, text: key('watch.unavailable'), absent: '.live-end-pic, #wv-retry:not([hidden])' },

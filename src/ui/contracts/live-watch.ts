@@ -28,6 +28,8 @@ export interface LiveMatchView {
   readonly score: readonly [number, number];
   /** Null while it runs and for a match that ended before its last point. */
   readonly winner: Side | null;
+  /** The match is over and its players are still together: their next one follows here by itself. */
+  readonly rematch: boolean;
 }
 
 export interface LiveWatchUi {

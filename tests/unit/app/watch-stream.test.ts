@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ClientMsg, ServerMsg, WatchAsk, WatchServerMsg } from '@wobble/shared/protocol';
+import type { ClientMsg, ServerMsg, WatchAsk, WatchRole, WatchServerMsg } from '@wobble/shared/protocol';
 import { inputFrames } from '@wobble/shared/match';
 import { createWatchHub, type Viewer } from '../../../packages/server/src/watch';
 import { createWatchBudget, createWatchStream } from '../../../src/app/online/watch-stream';
@@ -34,7 +34,8 @@ function duel(force: (boolean | null)[] = [null, null], signedIn = false) {
   let now = 0;
   const hub = createWatchHub({ now: () => now, perMatch: 10, total: 100, showsStatus: async () => true }), link = fakeLink({ seed: 5 });
   const sent: ClientMsg[][] = [[], []], heard: (WatchAsk | null)[] = [null, null];
-  const members = [0, 1].map(side => ({ send(m: ServerMsg) { if (m.t === 'watch') heard[side] = m; } }));
+  const member = (side: number) => ({ send(m: ServerMsg) { if (m.t === 'watch') heard[side] = m; } }), members = [0, 1].map(member);
+  let away: number | null = null;
   const room = { host: members[0]!, guest: members[1]!, kind: 'quick' as const, seats: { host: 'h', guest: 'g' } }, claimed: string[] = [];
   hub.room('ABCD', { ...room, running: true });
   const peers = ([0, 1] as const).map(side => {
@@ -44,12 +45,15 @@ function duel(force: (boolean | null)[] = [null, null], signedIn = false) {
     const deps = { rng: seededRng(99), controls: () => [script(side)(t++), IDLE], updateDecor() {}, sinks } as unknown as TickDeps;
     const watch = createWatchStream({ side, now: () => now, budget: createWatchBudget(() => now), later: (run, ms) => { timers.push({ at: now + ms, run }); }, asked: () => heard[side]!, force: force[side]!, account: () => (signedIn ? `account-${side}` : null), claim: key => { claimed.push(key); hub.claim(key, `account-${side}`); },
       head: () => ({ seed: o.seed, sim: 7, rules: matchReplayRules(app.session) as never, daytime: o.daytime, seasons: o.seasons, looks: o.cosmetics.map(({ name, country, color, ball, skin }) => ({ name, country, color, ball, skin })) as never }),
-      send: m => { sent[side]!.push(m); hub.receive('ABCD', members[side]!, m as never); } });
+      send: m => { if (side === away) return; sent[side]!.push(m); hub.receive('ABCD', members[side]!, m as never); } });
     onlineMatch(app).start({ side, channel: link.ends[side], build: 'b', watch, result: { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna'), cos('Gus')] } });
     return { app, deps, o };
   });
   return {
     hub, sent, peers, room, heard, claimed, id: () => hub.list(7).matches[0]!.id, add: (ms: number) => { now += ms; },
+    /** The socket of one side is lost, and comes back as a new one with the same seat. */
+    lose(side: 0 | 1) { heard[side] = null; away = side; hub.room('ABCD', { ...room, running: true, [side ? 'guest' : 'host']: null, held: side ? 'guest' : 'host' }); },
+    back(side: 0 | 1) { away = null; members[side] = member(side); hub.room('ABCD', { ...room, running: true, [side ? 'guest' : 'host']: members[side] }); },
     /** `ticks` game ticks at 60 a second. */
     async play(ticks: number, stop = () => false): Promise<void> {
       for (let i = 0; i < ticks && !stop(); i++) {
@@ -99,7 +103,7 @@ describe('the stream of a watched match (#2895)', () => {
     d.hub.room('ABCD', { ...d.room, running: false });
     d.add(5000);
     // The digest of the last ticks comes from another thread.
-    await vi.waitFor(() => { d.hub.pump(); expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'over' }); });
+    await vi.waitFor(() => { d.hub.pump(); expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'over', rematch: true }); });
     const head = s.got.find(m => m.t === 'match')!.head, m = d.peers[0]!.app.session.match;
     expect(JSON.stringify(head)).not.toMatch(/secret-id|level":3/);
     const seen = replayCursor({ seed: head.seed, rules: head.rules as never }, s.frames()[Symbol.iterator]());
@@ -143,6 +147,42 @@ describe('the stream of a watched match (#2895)', () => {
   });
 });
 
+describe('a player whose connection to the server is away (#2895)', () => {
+  /** A watched duel of 10 seconds in which `away` loses only its socket: the match itself goes on over the direct link. */
+  async function without(away: 0 | 1) {
+    const d = duel(), s = spectator(), names = ['host', 'guest'] as const;
+    d.hub.open((await d.play(30), d.id()), s.viewer); await d.play(600);
+    d.lose(away);
+    return { d, s, names };
+  }
+  /** What the spectator has is the match that the players have. */
+  const same = (d: ReturnType<typeof duel>, s: ReturnType<typeof spectator>): void => {
+    const got = s.frames(), o = d.peers[0]!.o;
+    expect(got).toEqual(o.lockstep!.framesBetween(0, got.length));
+  };
+  it.each([0, 1] as const)('does not stop the watching when it is side %i', async away => {
+    const { d, s } = await without(away), before = s.frames().length;
+    await d.play(600);
+    expect(d.peers.map(p => p.o.phase)).toEqual(['playing', 'playing']);
+    expect(s.frames().length - before).toBeGreaterThan(500);
+    same(d, s);
+  });
+  it('confirms what the other one sent when it is back', async () => {
+    const { d, s } = await without(0);
+    await d.play(300); d.back(0); await d.play(900);
+    expect(kinds(d.sent[0]!).slice(-3)).toContain('watch-check');
+    expect(d.heard.map(m => m?.on && m.as)).toEqual(['check', 'inputs']);
+    expect(s.got.some(m => m.t === 'end')).toBe(false);
+    same(d, s);
+  });
+  it('costs the player who takes over one message a second, as the other one before', async () => {
+    const { d } = await without(0);
+    await d.play(120); const before = d.sent[1]!.length;
+    await d.play(600);
+    expect(kinds(d.sent[1]!.slice(before))).toEqual(Array<string>(10).fill('watch-inputs'));
+  });
+});
+
 describe('the test switch of the stream (#2895)', () => {
   it('sends without a spectator when forced on, and never when forced off', async () => {
     const d = duel([true, false]);
@@ -181,7 +221,7 @@ function sender(side: 0 | 1, frame: (tick: number) => FramePair = () => [IDLE, I
     worst: () => sent.reduce((m, s) => { const minute = sent.filter(x => x.at >= s.at && x.at < s.at + 60_000); return { messages: Math.max(m.messages, minute.length), bytes: Math.max(m.bytes, minute.reduce((n, x) => n + size(x.msg), 0)) }; }, { messages: 0, bytes: 0 }),
   };
 }
-const on = (from: number): WatchAsk => ({ t: 'watch', key: 'k', on: true, from });
+const on = (from: number, as: WatchRole = 'inputs'): WatchAsk => ({ t: 'watch', key: 'k', on: true, as, from });
 /** Every field of both sides changes at every tick: the largest log there is. */
 const restless = (t: number): FramePair => [0, 1].map(i => ({ ...IDLE, left: (t + i) % 2 === 0, jump: t % 3 === 0, axis: t % 2 ? -1 : 0.9990234375, dragX: t % 2 ? -9999 : 9999 - (t % 50) })) as unknown as FramePair;
 
@@ -217,7 +257,7 @@ describe('the end of a watched match (#2895)', () => {
   });
   it.each([[0, 'watch-inputs'], [1, 'watch-check']] as const)('side %i sends all that is left after it, not only one part', async (side, kind) => {
     const d = sender(side);
-    d.log.ticks = 6_000; d.ask(on(0)); await d.pass(150);
+    d.log.ticks = 6_000; d.ask(on(0, side ? 'check' : 'inputs')); await d.pass(150);
     d.log.ended = true; d.step(); await d.pass(5_000, false);
     await vi.waitFor(() => { const last = d.of(kind).at(-1)!.msg as { from: number; n: number }; expect(last.from + last.n).toBe(d.log.ticks); });
     expect(d.of('watch-end')).toHaveLength(1);
