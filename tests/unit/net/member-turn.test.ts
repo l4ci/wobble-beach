@@ -32,7 +32,7 @@ describe('TURN from live membership', () => {
     expect(sig.sent.slice(0, requestIndex).filter(m => m.t === 'signal')).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 0 } }]);
     sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'pending' } } });
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
-    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(onTurnUnavailable.mock.calls).toEqual([['global']]);
     expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'global' });
     expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
@@ -139,7 +139,7 @@ describe('TURN fallback and late work', () => {
     const { sig } = start({ ...guest, turn, onTurnUnavailable, rejoin: { reuse: true } });
     const request = sig.sent.find(m => m.t === 'turn');
     sig.emit({ t: 'turn', request: request?.request, turnUnavailable: 'address' });
-    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(onTurnUnavailable.mock.calls).toEqual([['address']]);
     expect(turn.ice).toBeUndefined();
     expect(FakePeerConnection.all[0]?.config).toEqual({ iceServers: base });
   });
@@ -150,7 +150,7 @@ describe('TURN fallback and late work', () => {
     const pc = FakePeerConnection.all[0]!;
     expect(pc.config).toMatchObject({ iceServers: expect.arrayContaining([base[0]]) });
     pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));
-    expect(onTurnUnavailable).toHaveBeenCalledTimes(1);
+    expect(onTurnUnavailable.mock.calls).toEqual([['address']]);   // the two allocations of this address, not a full relay
     expect(turn.ice).toBeUndefined();
     expect(pc.closed).toBe(false);
     pc.dispatchEvent(Object.assign(new Event('icecandidateerror'), { errorCode: 486 }));

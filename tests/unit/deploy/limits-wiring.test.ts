@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, DEFAULT_POOL_CONFIG, SIGNAL_PING_MS, TURN_TTL_SECONDS } from '../../../packages/server/src/config';
+import { DEFAULT_LIMITS, DEFAULT_POOL_CONFIG, SIGNAL_PING_MS, TURN_REQUESTS_PER_ADDRESS, TURN_TTL_SECONDS } from '../../../packages/server/src/config';
 
 /** Guards for #711 (open files vs. socket cap, ping interval in text) and #708 (relay quota, credential lifetime). */
 
@@ -69,6 +69,14 @@ describe('relay limits (#708)', () => {
     const max = /--max-port=(\d+)/.exec(compose)![1];
     expect(read('docs/deploy.md')).toContain(`**${min}–${max}/UDP**`);
     expect(compose).toContain(`${min}-${max}`);
+  });
+
+  it('states the request limit per address the server uses', () => {
+    const docs = read('docs/deploy.md');
+    expect(docs).toContain(`**${TURN_REQUESTS_PER_ADDRESS} credential requests per address per rolling hour**`);
+    expect(docs).toContain(`| \`TURN_REQUESTS_PER_ADDRESS\` | ${TURN_REQUESTS_PER_ADDRESS} credential requests per address per hour`);
+    expect(read('deploy/.env.example')).toContain(`${TURN_REQUESTS_PER_ADDRESS} credential requests/address/hour`);
+    expect(read('docs/online.md')).toContain(`at most ${TURN_REQUESTS_PER_ADDRESS} credential requests/hour`);
   });
 
   it('states the credential lifetime the server uses', () => {

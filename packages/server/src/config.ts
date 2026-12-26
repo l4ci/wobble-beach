@@ -98,19 +98,24 @@ export const SIGNAL_PING_MS = 10_000;
 export { SIGNAL_IDLE_MS } from '@wobble/shared';
 
 /**
- * Lifetime of a TURN REST credential. Paired seats reuse a credential while at least half its lifetime remains.
+ * Lifetime of a TURN REST credential. An address reuses its credential while at least half its lifetime remains.
  * coturn checks the expiry when it looks up the key (a new allocation); a Refresh on the
  * same session reuses the stored key, so a running relayed match is not cut after expiry. Credential expiry does not reclaim an existing allocation.
  */
 export const TURN_TTL_SECONDS = 300;
-/** Max new usernames per address per rolling hour (#1014 ceiling); expiry and departure never refund it. Rematches and reconnects renew within it. */
-export const TURN_USERS_PER_ADDRESS = 4;
+/**
+ * Max credential requests served per address per rolling hour (#2889); expiry and departure never refund one. Two players behind one address
+ * who play 15 matches an hour have 8 requests each per match: the pairing, plus every reconnect or reload of either side.
+ * New usernames need no limit of their own: an address reuses its live one for half its lifetime (at most 25 per hour), and all of them
+ * share one coturn quota identity, so requests never add relay allocations.
+ */
+export const TURN_REQUESTS_PER_ADDRESS = 240;
 /** Max distinct addresses (coturn quota identities) holding an unexpired username. coturn allows 2 allocations per identity,
  * so 100 addresses fill its 200 allocations; fewer cannot, however often they renew. */
 export const TURN_ADDRESSES_TOTAL = 100;
 /** coturn --total-quota. The relay is full at this many live allocations, whatever the credential ledger says. */
 export const TURN_RELAY_ALLOCATIONS_MAX = 200;
-/** Issuance budget remains hourly even after short-lived credentials expire. */
+/** The request budget remains hourly even after short-lived credentials expire. */
 export const TURN_ADDRESS_WINDOW_MS = 60 * 60_000;
 /** Pairing alone must persist this long; a server-relayed signal establishes an early handshake. */
 export const TURN_PAIR_MIN_MS = 10_000;

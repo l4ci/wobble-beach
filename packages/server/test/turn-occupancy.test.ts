@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createTurnCredentials } from '../src/turn-credentials';
 import { parseRelayAllocations, createRelayOccupancy } from '../src/turn-occupancy';
-import { TURN_RELAY_ALLOCATIONS_MAX, TURN_USERS_PER_ADDRESS } from '../src/config';
+import { TURN_RELAY_ALLOCATIONS_MAX, TURN_REQUESTS_PER_ADDRESS } from '../src/config';
 const config = { urls: ['turn:relay.example:3478'], secret: 'a'.repeat(32) };
 
 describe('real relay occupancy', () => {
@@ -23,8 +23,8 @@ describe('real relay occupancy', () => {
     const pool = createTurnCredentials(config, () => 1_800_000_000_000, undefined, () => undefined);
     expect(pool.issue('a')).toHaveLength(1);
   });
-  it('does not loosen the per-address cap', () => {
-    expect(TURN_USERS_PER_ADDRESS).toBe(4);
+  it('keeps the documented request limit per address', () => {
+    expect(TURN_REQUESTS_PER_ADDRESS).toBe(240);
   });
   it('parses coturn prometheus allocations, summing labelled series', () => {
     const text = '# TYPE turn_total_allocations gauge\nturn_total_allocations{type="UDP"} 120\nturn_total_allocations{type="TCP"} 3\nturn_traffic_rcvp 9\n';

@@ -18,6 +18,28 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
 });
 const GERMAN = /[äöüß]|\b(Raum|Gegner|Verbindung|Warte|Satz|Eigener|Spielstände)\b/;
 
+describe('relay refusal messages (#2889)', () => {
+  it.each(LANGS)('%s: names the real reason, briefly and without STUN', async lang => {
+    await loadLang(lang); setLang(lang);
+    const full = statusModel(view({ phase: 'connecting', turnUnavailable: 'global' }), true).detail;
+    const limited = statusModel(view({ phase: 'connecting', turnUnavailable: 'address' }), true).detail;
+    expect(full).toContain(t('online.turn.unavailable'));
+    expect(limited).toContain(t('online.turn.limited'));
+    expect(limited).not.toBe(full);
+    for (const text of [t('online.turn.unavailable'), t('online.turn.limited')]) {
+      expect(text).not.toMatch(/STUN|online\.turn/);
+      expect(text.length).toBeLessThanOrEqual(70);
+    }
+  });
+  it('says "Relay full" only when the relay is full', () => {
+    setLang('en');
+    expect(t('online.turn.unavailable')).toMatch(/^Relay full\./);
+    // Also shown for coturn's 486 (both allocations of the address in use), so it must not claim too many requests.
+    expect(t('online.turn.limited')).toBe('No relay free for your network. Trying a direct connection.');
+    expect(statusModel(view({ phase: 'connecting' }), true).detail).not.toMatch(/relay/i);
+  });
+});
+
 describe('server unreachable (#1426 T3)', () => {
   it.each(LANGS)('%s: the search failure and the card texts are translated', async lang => {
     await loadLang(lang); setLang(lang);

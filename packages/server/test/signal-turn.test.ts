@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { testApp } from './test-app';
-import { DEFAULT_LIMITS, TURN_USERS_PER_ADDRESS } from '../src/config';
+import { DEFAULT_LIMITS, TURN_REQUESTS_PER_ADDRESS } from '../src/config';
 
 const turn = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(32) };
 type Reply = { t: string; code?: string; seat?: string; role?: string; ice?: IceServerEntry[] };
@@ -84,12 +84,12 @@ describe('TURN over signaling', () => {
     const { connect } = await setup(); const a = await connect();
     a.send({ t: 'turn', request: 17 }); expect(await a.next()).toEqual({ t: 'turn', request: 17 });
   });
-  it('keeps the one-per-hour budget after short credentials expire', async () => {
+  it('keeps the hourly request budget after short credentials expire', async () => {
     const { connect, advance } = await setup();
     const a = await connect(), b = await connect(); await pair(a, b);
-    for (let i = 0; i < TURN_USERS_PER_ADDRESS; i++) {
+    for (let i = 0; i < TURN_REQUESTS_PER_ADDRESS; i++) {
       a.send({ t: 'turn' }); expect(username(await a.next())).toEqual(expect.any(String));
-      advance(300_001);
+      advance(14_000);
     }
     a.send({ t: 'turn' }); expect(await a.next()).toEqual({ t: 'turn', turnUnavailable: 'address' });
     advance(3_600_000);
