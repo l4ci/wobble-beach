@@ -62,16 +62,31 @@ export function gateLevelItems(docs: SyncDoc[], knownXp: ReadonlyMap<string, num
   });
 }
 
+type Doc = Pick<SyncDoc, 'key' | 'body'>;
+/** The outfit slots (#2687) of the profile document `key`; an unused slot is null or beyond the end. */
+function slotsIn(docs: readonly Doc[], key: string): readonly unknown[] {
+  if (parseDocKey(key)?.kind !== 'profile') return [];
+  const body = docs.find(d => d.key === key)?.body, outfits = isRecord(body) ? body.outfits : null;
+  return Array.isArray(outfits) ? outfits : [];
+}
 /**
- * `next` with the outfit slots (#2687) of `held` in every profile document that has none. A version from before the slots drops
- * them on read and writes the whole profile back, and no player action empties a slot: a missing field always means "not known", never "cleared".
+ * `next` with every outfit slot that only `held` has. No player action empties a slot, so an empty one always means "not known",
+ * never "cleared": a version from before the slots drops them on read, and a set saved after the update can stand alone in the list.
  */
-export function carryOutfits<T extends Pick<SyncDoc, 'key' | 'body'>>(next: readonly T[], held: readonly Pick<SyncDoc, 'key' | 'body'>[]): T[] {
-  const slots = new Map(held.flatMap(d => {
-    const outfits = parseDocKey(d.key)?.kind === 'profile' && isRecord(d.body) ? d.body.outfits : undefined;
-    return outfits ? [[d.key, outfits] as const] : [];
-  }));
-  return next.map(d => isRecord(d.body) && !d.body.outfits && slots.has(d.key) ? { ...d, body: { ...d.body, outfits: slots.get(d.key) } } : d);
+export function carryOutfits<T extends Doc>(next: readonly T[], held: readonly Doc[]): T[] {
+  return next.map(d => {
+    if (!isRecord(d.body)) return d;
+    const own = slotsIn([d], d.key), theirs = slotsIn(held, d.key);
+    if (!theirs.some((slot, i) => slot && !own[i])) return d;
+    return { ...d, body: { ...d.body, outfits: Array.from({ length: Math.max(own.length, theirs.length) }, (_, i) => own[i] ?? theirs[i] ?? null) } };
+  });
+}
+/** Whether `local` filled an outfit slot that `remote` uses for another outfit and that `base` did not know: only the player can pick. */
+export function outfitsClash(base: readonly Doc[], local: readonly Doc[], remote: readonly Doc[]): boolean {
+  return local.some(({ key }) => {
+    const known = slotsIn(base, key), theirs = slotsIn(remote, key);
+    return slotsIn(local, key).some((slot, i) => slot && theirs[i] && !known[i] && JSON.stringify(slot) !== JSON.stringify(theirs[i]));
+  });
 }
 
 /** Apply winning documents to a copy of a local snapshot. The caller resolves LWW first. */

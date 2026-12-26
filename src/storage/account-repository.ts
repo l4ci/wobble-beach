@@ -5,7 +5,7 @@ import { normalizeCollection } from './account-protocol';
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, forgetDeletedProfile, reduceInputPreferences, type InputCapabilities, type InputPreferences, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
-import { carryOutfits, fromDocs, toDocs, projectProfile } from './sync-docs';
+import { carryOutfits, fromDocs, outfitsClash, toDocs, projectProfile } from './sync-docs';
 import { rebase } from './sync-core';
 import { KEYS } from './keys';
 import { parseDocKey, parseLocalKey } from './doc-keys';
@@ -463,8 +463,15 @@ function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: Acc
       const adopted = adoptProtected(e.collection, live.sent, collection);
       if (!collectionsEqual(adopted, e.collection)) { e.collection = adopted; e.generation++; }
     }
-    e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); return true;
+    // A set saved during the push into a slot this device did not know (#2687): the base stays without it, so the next pass asks.
+    e.base = outfitsClash(e.base, e.collection, collection) ? withOutfitsOf(collection, e.base) : collection;
+    e.revision = revision; e.dirty = !collectionsEqual(e.collection, e.base); return true;
   });
+}
+/** `docs` with the outfit slots of `from`, a profile without any there included. */
+function withOutfitsOf(docs: AccountCollection, from: AccountCollection): AccountCollection {
+  const slots = new Map(from.map(d => [d.key, (d.body as { outfits?: unknown } | null)?.outfits]));
+  return normalizeCollection(docs.map(d => parseDocKey(d.key)?.kind === 'profile' && d.body ? { ...d, body: { ...d.body, outfits: slots.get(d.key) } } : d)) ?? docs;
 }
 /**
  * Outfit slots (#2687) the server kept for a push that did not know them: a save last loaded by a version before the slots

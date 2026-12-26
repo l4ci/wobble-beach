@@ -3,6 +3,7 @@ import { AccountRepository, resolveSaves } from '../storage/account-repository';
 import type { AccountPosition, LocalCapture } from '../storage/account-root';
 import { collectionsEqual } from '../storage/account-data';
 import { normalizeCollection } from '../storage/account-protocol';
+import { outfitsClash } from '../storage/sync-docs';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveConflict, AccountSaveActions } from '../ui/contracts/account';
@@ -305,7 +306,9 @@ export function createAccountCloud(d: Deps): AccountCloud {
       // Selecting an unchanged account on another device advances only its revision.
       // The stored base still permits our pending collection to use that newer CAS revision.
       const diverged = state.dirty && remote.account.revision !== state.revision && !collectionsEqual(state.base, remote.account.collection);
-      const decision = diverged ? resolveSaves(state.collection, remote.account.collection, true) : null;
+      // A version from before the outfit slots (#2687) drops them and keeps the revision, so a slot filled since then can hide one of the account.
+      const unseen = state.dirty && outfitsClash(state.base, state.collection, remote.account.collection);
+      const decision = unseen ? 'conflict' : diverged ? resolveSaves(state.collection, remote.account.collection, true) : null;
       if (decision === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'account', collection: remote.account.collection } }); return; }
       closeConflict();
       if (decision === 'equal') {

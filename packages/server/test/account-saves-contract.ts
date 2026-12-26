@@ -80,9 +80,9 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    const kept=(await store.accounts.read(proof,device)).account!;
    expect(kept).toEqual({collection:save('Bea',slots),revision:2});
    expect(kept.collection[0]!.body).toMatchObject({name:'Bea',outfits:slots});
-   // A version that knows the slots sends them; what it sends counts.
-   const next=[outfit('Orange')];
-   expect(await store.accounts.write(proof,device,save('Bea',next),2,limits)).toEqual({collection:save('Bea',next),revision:3});
+   // A sent slot counts. One that is empty there is "not known": the device may have filled its slots before its first sync.
+   const next=[outfit('Orange'),outfit('Blau')];
+   expect(await store.accounts.write(proof,device,save('Bea',next),2,limits)).toEqual({collection:save('Bea',[...next,outfit('Orange')]),revision:3});
    // The quota sees the slots it keeps.
    await expect(store.accounts.write(proof,device,save('Cleo'),3,{...limits,maxBytes:JSON.stringify(save('Cleo')).length})).rejects.toThrow('quota');
    // A deleted profile takes its slots along.
