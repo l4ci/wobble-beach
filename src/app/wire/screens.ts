@@ -60,7 +60,7 @@ import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
 import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
-import type { UiContextGroup } from './ui-context';
+import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
 import type { RoutingGroup } from './routing';
 import type { SaveConflictHandle } from '../../ui/components/save-conflict';
@@ -251,8 +251,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const playerScreen = lazy.screen(PLAYER_DEF, () => import('../../ui/screens/player').then(m => () => m.mountPlayer(cardwrap, uiCtx)), { current: () => null }).handle;
   // The friends list (#2326): signed-in players only; the X returns home.
   const friendsScreen = lazy.screen(FRIENDS_DEF, () => import('../../ui/screens/friends').then(m => () => m.mountFriends(cardwrap, uiCtx)), {}).handle;
+  const followOwnSets = followOutfitState(() => uiCtx.outfits?.state() ?? 'off', inventory);
   onAccountCloudChange(() => {
     if (!accountScreen.el.hidden) accountScreen.render();
+    followOwnSets();
     uiCtx.screens.mainMenu.render();   // the mark on the profile button follows the save (#2888)
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();

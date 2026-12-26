@@ -9,6 +9,7 @@ import { testApp } from '../../packages/server/test/test-app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { installMenuPad } from '../support/menu-pad';
 import { openPlay, pickSetupInput } from '../visual/menu-entry';
 import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
@@ -1354,6 +1355,77 @@ test('2687 an own set saved on one device is worn on a second device; without an
     await second.locator('#inv-buy').click();
     await expect(slot(second, 3)).toHaveClass(/\bon\b/);
   } finally { await a.close(); await b.close(); }
+});
+
+test('2687 keyboard and gamepad save, cancel and replace an own set without leaving the wardrobe', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage(), pad = await installMenuPad(page);
+    await profile(page, 'Set Keys');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'set-keys@example.test'));
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    const save = page.locator('[data-own-save]'), first = page.locator('[data-own="0"]'), empty = page.locator('.own-empty');
+    for (const [press, left] of [[() => page.keyboard.press('Enter'), 4], [() => pad.tap(0), 4]] as const) {
+      await save.focus(); await press();
+      await expect(first).toBeFocused();
+      await page.locator('#inv-no').focus(); await press();
+      await expect(save).toBeFocused();
+      await press(); await press();   // the first slot: empty in the first round, used in the second
+      if (await page.locator('#inv-buy').isVisible()) { await page.locator('#inv-buy').focus(); await press(); }
+      await expect(first).toBeFocused();
+      await expect(empty).toHaveCount(left);
+      await expect(page.locator('#inv-foot')).toBeHidden();
+      // A used slot asks; Replace puts the focus back on it.
+      await save.focus(); await press(); await press();
+      await expect(page.locator('#inv-foot')).toContainText('Replace');
+      await page.locator('#inv-buy').focus(); await press();
+      await expect(first).toBeFocused();
+      await expect(page.locator('#inv-grid')).toBeVisible();
+    }
+  } finally { await ctx.close(); }
+});
+
+test('2687 an open Sets tab shows the invitation when the first session answer arrives, and keeps the set on trial', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Late Answer');
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    await page.route('**/api/account', async route => { await held; await route.continue(); });
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    await expect(page.locator('#inv-setsec-own')).toHaveCount(0);
+    const set = page.locator('#inv-grid [data-buy-set]').first();
+    await set.click();
+    await expect(page.locator('#inv-foot')).toBeVisible();
+    release();
+    await expect(page.locator('[data-own-signin]')).toBeVisible();
+    await expect(set).toBeFocused();
+    await expect(page.locator('#inv-foot')).toBeVisible();
+  } finally { await ctx.close(); }
+});
+
+test('2687 an account deleted elsewhere turns the slots of an open Sets tab into the invitation', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Set Deleted');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'set-deleted@example.test'));
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    await expect(page.locator('.own-empty')).toHaveCount(5);
+    await page.route('**/api/v4/account/saves**', route => route.fulfill({ status: 410, json: {} }));
+    await page.locator('[data-own="0"]').click();   // the save goes out and meets the deletion
+    await expect(page.locator('[data-own-signin]')).toBeFocused();
+    await expect(page.locator('[data-own]')).toHaveCount(0);
+  } finally { await ctx.close(); }
 });
 
 test('1725 save choice keeps the higher career step and pays nothing', async ({ browser }) => {

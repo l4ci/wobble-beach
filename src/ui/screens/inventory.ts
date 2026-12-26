@@ -311,7 +311,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
-      if (barButton === 'inv-buy' && selectedSet || restoreOrigin && ownAct) $opt(barButton)?.focus({ preventScroll: true });
+      // Signing in or out swaps the invitation and the slots: the focus stays in the section.
+      if (focusedTile?.part?.startsWith('own:') && !$('inv-grid').contains(document.activeElement)) $('inv-grid').querySelector<HTMLElement>('[data-own-save], [data-own-signin]')?.focus({ preventScroll: true });
+      if (restoreOrigin && (selectedSet || ownAct)) $opt(barButton)?.focus({ preventScroll: true });
       if (changedTab) { revealChips(); activeChip()?.focus({ preventScroll: true }); }
       sizeGrid(); syncCountdown();
       if (ownAct) paintItemThumbs($('inv-foot'), ctx.query.blobColor(0));
@@ -438,7 +440,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       else if (saving) ownAct = { kind: 'replace', slot };
       else if (before?.slot !== slot) { ownAct = { kind: 'preview', slot }; dressTrial(); }
     }
-    render(); focusTile(previewOrigin);
+    // "Save outfit" hides itself for the choice, so keyboard and pad go on at the first slot; Cancel leads back to the button.
+    render(); focusTile(ownAct?.kind === 'choose' ? { part: 'own:0' } : previewOrigin);
   }
   function show(options?: WardrobeOpenOptions): void {
     visit++;

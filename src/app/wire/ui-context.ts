@@ -183,12 +183,24 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
 }
 
 /**
- * Whether the profile can hold own sets (#2687): the local save belongs to an account, which stays true offline. A session whose
- * save is not joined yet, or a first session read without an answer, shows neither the slots nor the invitation.
+ * Whether the profile can hold own sets (#2687): the local save belongs to an account, which stays true offline. A deleted account
+ * leaves its save on the device without a sync, so its player counts as one without an account. A session whose save is not joined
+ * yet, or a first session read without an answer, shows neither the slots nor the invitation.
  */
 export function outfitState(account: Pick<CloudPorts['account'], 'ready' | 'view' | 'saves'>): ReturnType<OutfitUi['state']> {
-  if (account.saves?.view.scope) return 'on';
-  return account.view.enabled && account.ready && !account.view.session ? 'signed-out' : 'off';
+  const deleted = account.saves?.view.status === 'disabled';
+  if (account.saves?.view.scope && !deleted) return 'on';
+  return account.view.enabled && account.ready && (deleted || !account.view.session) ? 'signed-out' : 'off';
+}
+
+/** Paints an open wardrobe again when the answer of `outfitState` changed, and only then: most account events are quiet sync passes. */
+export function followOutfitState(state: () => ReturnType<OutfitUi['state']>, wardrobe: { el: Pick<HTMLElement, 'hidden'>; render(): void }): () => void {
+  let shown = state();
+  return () => {
+    const now = state(); if (now === shown) return;
+    shown = now;
+    if (!wardrobe.el.hidden) wardrobe.render();
+  };
 }
 
 function accountContext(h: UiContextInputs): CloudPorts['account'] {

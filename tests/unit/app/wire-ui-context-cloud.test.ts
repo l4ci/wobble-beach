@@ -64,12 +64,14 @@ describe('2227 the UI context holds the account-bound ports as one cloud object'
 
 describe('2687 who can hold own sets', () => {
   type Account = Parameters<typeof import('../../../src/app/wire/ui-context').outfitState>[0];
-  const account = (o: { ready?: boolean; enabled?: boolean; session?: object | null; scope?: string | null }) =>
-    ({ ready: o.ready ?? true, view: { enabled: o.enabled ?? true, session: o.session ?? null }, saves: { view: { scope: o.scope ?? null } } }) as unknown as Account;
+  const account = (o: { ready?: boolean; enabled?: boolean; session?: object | null; scope?: string | null; status?: string }) =>
+    ({ ready: o.ready ?? true, view: { enabled: o.enabled ?? true, session: o.session ?? null }, saves: { view: { scope: o.scope ?? null, status: o.status ?? 'ready' } } }) as unknown as Account;
   it.each([
     ['a signed-in player whose save belongs to the account', { session: {}, scope: 'a' }, 'on'],
     ['the same player offline', { scope: 'a' }, 'on'],
     ['a player without an account', {}, 'signed-out'],
+    ['a deleted account whose save stays on the device', { scope: 'a', status: 'disabled' }, 'signed-out'],
+    ['a new sign-in before that save is joined again', { session: {}, scope: 'a', status: 'disabled' }, 'signed-out'],
     ['a session whose save is not joined yet', { session: {} }, 'off'],
     ['the first session read without an answer', { ready: false }, 'off'],
     ['a game without accounts', { enabled: false }, 'off'],
@@ -77,6 +79,15 @@ describe('2687 who can hold own sets', () => {
     await build(null);
     const { outfitState } = await import('../../../src/app/wire/ui-context');
     expect(outfitState(account(state))).toBe(expected);
+  });
+
+  it('paints an open wardrobe once for each change of the answer', async () => {
+    const { followOutfitState } = await import('../../../src/app/wire/ui-context');
+    let state: 'on' | 'signed-out' | 'off' = 'off';
+    const wardrobe = { el: { hidden: false }, render: vi.fn() }, follow = followOutfitState(() => state, wardrobe);
+    follow(); expect(wardrobe.render).not.toHaveBeenCalled();
+    state = 'signed-out'; follow(); follow(); expect(wardrobe.render).toHaveBeenCalledTimes(1);
+    wardrobe.el.hidden = true; state = 'on'; follow(); expect(wardrobe.render).toHaveBeenCalledTimes(1);
   });
 
   it('refuses to save without an account', async () => {
