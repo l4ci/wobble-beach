@@ -177,13 +177,13 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   async function end(e: MatchEnd): Promise<SettleOutcome> {
     const seats = admit(e);
     if (typeof seats === 'string') return seats;
-    const local = e.kind === 'played' || e.kind === 'giveup';
-    const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(seats, local && !!e.unpaid);
+    const local = e.kind === 'played' || e.kind === 'giveup', unpaid = S.mode === 'online' ? !onlineView(S).conn.policy.pays : local && !!e.unpaid;
+    const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(S.mode === 'online' && unpaid ? [] : seats, unpaid);
     const early = e.kind === 'afk' || e.kind === 'departure';
     if (!early) booked.publish();
-    if (e.kind === 'played' && !e.unpaid) deps.afterPlayed(e.winner, e.stats);
-    if (e.kind === 'giveup' && !e.unpaid) deps.afterGivenUp(e.giver, e.stats);
-    if (e.kind === 'departure') deps.afterDeparture(e.outcome, match.stats);
+    if (e.kind === 'played' && !unpaid) deps.afterPlayed(e.winner, e.stats);
+    if (e.kind === 'giveup' && !unpaid) deps.afterGivenUp(e.giver, e.stats);
+    if (e.kind === 'departure' && !unpaid) deps.afterDeparture(e.outcome, match.stats);
     const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
     if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
     pending.push({ ids: seats.map(s => s.p.id), identity, publish, since });

@@ -12,7 +12,7 @@ const done = (winner: number, score: [number, number], how = 'played') => ({ ...
 function view(matches: Partial<CupMatch>[], me: number, playing = false): CupView {
   const players: CupPlayer[] = ['A', 'B', 'C', 'D'].map((name, i) => ({ id: i + 1, look: look(name), guest: false, on: true, host: i === 0, me: i === me }));
   const all = Array.from({ length: 4 }, (_, i) => ({ ...WAIT, ...matches[i] }) as CupMatch);
-  return { phase: 'running', linked: true, reason: null, token: 't', settings: { places: 4, rules: rules() }, owner: players[0]!, players, tour: treeOf(players, [0, 1, 2, 3], all as never), matches: all, playing };
+  return { phase: 'running', linked: true, reason: null, token: 't', settings: { places: 4, rules: rules() }, owner: players[0]!, players, tour: treeOf(players, [0, 1, 2, 3], all as never), matches: all, playing, told: false };
 }
 const semis = view([], 0).tour!.order.slice(0, 2).map(m => [m.a, m.b] as [number, number]);
 

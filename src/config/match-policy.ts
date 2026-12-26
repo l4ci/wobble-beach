@@ -27,17 +27,21 @@ export interface MatchPolicy {
   readonly rated: boolean;
   /** A match of a tournament between devices (#2892): one try to connect, and its end leads back to the bracket. */
   readonly bracket: boolean;
+  /** False: the match counts for the bracket only, and settles no reward and no statistics. */
+  readonly pays: boolean;
 }
 
 /** Rooms and quick match. */
 export const UNRATED: MatchPolicy = Object.freeze({
-  ticket: 'issued', retry: true, failure: 'kept', alternatives: true, rematch: true, scorelessDepartureCounts: false, rated: false, bracket: false,
+  ticket: 'issued', retry: true, failure: 'kept', alternatives: true, rematch: true, scorelessDepartureCounts: false, rated: false, bracket: false, pays: true,
 });
 
 /** Ranked (#1330): the server's ticket, one pairing, no rematch, a counted 0:0 departure, a rating. */
 export const RANKED: MatchPolicy = Object.freeze({
-  ticket: 'paired', retry: false, failure: 'ranked', alternatives: false, rematch: false, scorelessDepartureCounts: true, rated: true, bracket: false,
+  ticket: 'paired', retry: false, failure: 'ranked', alternatives: false, rematch: false, scorelessDepartureCounts: true, rated: true, bracket: false, pays: true,
 });
 
 /** A tournament between devices (#2892): an ordinary match for both players, but the bracket decides who plays next. */
 export const BRACKET: MatchPolicy = Object.freeze({ ...UNRATED, retry: false, alternatives: false, rematch: false, bracket: true });
+/** The same with a guest in the pair: such matches pay nothing for now. */
+export const BRACKET_UNPAID: MatchPolicy = Object.freeze({ ...BRACKET, pays: false });

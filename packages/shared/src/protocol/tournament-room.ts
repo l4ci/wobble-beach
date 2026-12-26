@@ -49,6 +49,8 @@ export type TourClientMsg =
   /** From the first player of a pair, once per point. `run` names the match room, so a late word never counts for a repeat. */
   | { t: 'score'; run: number; score: [number, number]; sets: [number, number] }
   | ({ t: 'result' } & TourReport)
+  /** The seed of the match this page plays: once at its start, and as the answer to `ask`. Null: this page does not have the match. */
+  | { t: 'here'; run: number; seed: number | null }
   /** The input log the server asked for, in `of` pieces. */
   | { t: 'log'; run: number; seed: number; length: number; sum: number; part: number; of: number; body: string };
 
@@ -73,6 +75,8 @@ export type TourServerMsg =
   /** Both are ready: the seat in the match room. */
   | { t: 'pair'; match: number; run: number; code: string; seat: string; role: 'host' | 'guest' }
   | { t: 'log'; run: number }
+  /** Does this page still play the match? */
+  | { t: 'ask'; run: number }
   | { t: 'end'; reason: TourEnd };
 
 /** `POST /tournament/pass`: a single-use pass for the socket, bound to the account or the guest device that asked. */
@@ -102,6 +106,7 @@ const CLIENT: Check<TourClientMsg> = tagged<TourClientMsg, 't'>('t', {
   ready: exact<Client<'ready'>>({ t: lit('ready'), match: int(0, 31) }),
   score: exact<Client<'score'>>({ t: lit('score'), run, score: points, sets: points }),
   result: exact<Client<'result'>>({ t: lit('result'), run, end: lit('over', 'left', 'none'), winner: side, score: points, sets: points, sum: u32 }),
+  here: exact<Client<'here'>>({ t: lit('here'), run, seed: nullable(u32) }),
   log: exact<Client<'log'>>({ t: lit('log'), run, seed: u32, length: int(1, 648_000), sum: u32, part: int(0, TOUR_LOG_PARTS - 1), of: int(1, TOUR_LOG_PARTS), body: str(1, TOUR_LOG_PART) }),
 });
 
@@ -142,7 +147,7 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
     }
     case 'score': return int(0, 31)(v.match) && points(v.score) && points(v.sets) ? { t: 'score', match: v.match, score: v.score, sets: v.sets } : null;
     case 'pair': return int(0, 31)(v.match) && run(v.run) && str(1, 16)(v.code) && str(16, 64)(v.seat) && lit('host', 'guest')(v.role) ? { t: 'pair', match: v.match, run: v.run, code: v.code, seat: v.seat, role: v.role } : null;
-    case 'log': return run(v.run) ? { t: 'log', run: v.run } : null;
+    case 'log': case 'ask': return run(v.run) ? { t: v.t, run: v.run } : null;
     case 'end': return { t: 'end', reason: ENDS.find(r => r === v.reason) ?? 'closed' };
     default: return null;
   }

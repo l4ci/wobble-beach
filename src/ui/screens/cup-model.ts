@@ -25,7 +25,7 @@ export const canStart = (v: CupView): boolean => v.players.length >= TOUR_MIN_PL
 
 /** What the running tournament asks of this player now. `index`: the match in `tour.order`; `side`: this player's place in it. */
 export type CupTurn =
-  | { kind: 'ready' | 'live' | 'stranded'; index: number; side: 0 | 1; opponent: number; round: string }
+  | { kind: 'ready' | 'live' | 'told' | 'stranded'; index: number; side: 0 | 1; opponent: number; round: string }
   /** `after`: number and index of the match the opponent comes from. */
   | { kind: 'wait'; index: number; round: string; after: { n: number; index: number } | null }
   | { kind: 'out' };
@@ -43,7 +43,7 @@ export function cupTurn(v: CupView, thirdName: string): CupTurn {
   const round = roundOf(tour, m) ?? thirdName, side: 0 | 1 = m.a === me ? 0 : 1, opponent = side === 0 ? m.b : m.a;
   if (typeof opponent === 'number') {
     const live = v.matches[index]!.st === 'live';
-    return { kind: !live ? 'ready' : v.playing ? 'live' : 'stranded', index, side, opponent, round };
+    return { kind: !live ? 'ready' : v.playing ? 'live' : v.told ? 'told' : 'stranded', index, side, opponent, round };
   }
   const from = filledBy(m, side === 0 ? 'b' : 'a')?.m, n = from && matchNumbers(tour).get(from);
   return { kind: 'wait', index, round, after: from && n ? { n, index: tour.order.indexOf(from) } : null };

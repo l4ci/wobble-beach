@@ -17,7 +17,7 @@ const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ 
 const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
 const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
-const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false };
+const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
@@ -103,6 +103,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'again', selector: '.cup-turn > p', text: key('cup.again'), act: () => show(running([ready(false, false, true)])) },
     { state: 'opponent-gone', selector: '.cup-turn.gone .cup-face.lost small.lost', text: key('cup.lost'), act: () => { const v = running([ready(true)]), other = v.tour!.order[0]!.b; show({ ...v, players: v.players.map((p, i) => (i === other ? { ...p, on: false } : p)) }); } },
     { state: 'starting', selector: '.cup-turn h3', text: key('cup.starting'), act: () => show(running([live([0, 0])], 0, { playing: true })) },
+    { state: 'told', selector: '.cup-turn h3', text: key('cup.told'), act: () => show(running([live([15, 9])], 0, { told: true })) },
     { state: 'stranded', selector: '.cup-turn h3', text: key('cup.cannot'), act: () => show(running([live([3, 5])])) },
     { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger', text: key('cup.giveUpGo'), act: () => { show(running([ready()])); click('[data-act="ask"]'); } },
   ]),

@@ -103,7 +103,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     for (const b of main.querySelectorAll<HTMLElement>('[data-player]')) b.setAttribute('aria-pressed', String(Number(b.dataset.player) === chosen?.id));
     const bar = main.querySelector<HTMLElement>('.cup-pick')!;
     bar.hidden = !chosen; bar.querySelector('b')!.textContent = chosen?.look.name ?? '';
-    main.querySelector('.cup-note')!.textContent = !host ? t('cup.waitHost', { name: v.players.find(p => p.host)?.look.name ?? '' }) : canStart(v) ? '' : t('cup.needMore');
+    const say = !host ? t('cup.waitHost', { name: v.players.find(p => p.host)?.look.name ?? '' }) : canStart(v) ? '' : t('cup.needMore');
+    main.querySelector('.cup-note')!.textContent = [say, v.players.some(p => p.guest) ? t('cup.guestPay') : ''].filter(Boolean).join(' ');
     refocus(main, held);
     writeFoot(`<span class="left">${button('leave', 'cup.leave')}</span>${button('share', 'cup.share')}${host ? button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : ''}`);
   }
@@ -111,6 +112,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   function turnBox(v: CupView, turn: CupTurn): { html: string; looks: ResultFigure[]; gone?: boolean } {
     const text = (title: string, line: string): string => `<h3>${esc(title)}</h3><p>${line}</p>`;
     if (turn.kind === 'out') return { html: text(t('cup.out'), esc(t('cup.outText'))), looks: [] };
+    if (turn.kind === 'told') return { html: text(t('cup.told'), esc(t('cup.toldText'))), looks: [] };
     if (turn.kind === 'stranded') return { html: text(t('cup.cannot'), esc(t('cup.cannotText'))), looks: [] };
     if (turn.kind === 'wait') {
       const from = turn.after && v.matches[turn.after.index];
@@ -157,7 +159,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     }
     const waits = turn.kind === 'ready' && !v.matches[turn.index]!.ready[turn.side];
     writeFoot(asking ? `<p>${esc(t('cup.giveUpAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.giveUpGo', 'danger')}`
-      : `<span class="left">${turn.kind === 'out' ? button('menu', 'cup.menu') : button('ask', 'cup.giveUp')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
+      : `<span class="left">${turn.kind === 'out' ? `${button('menu', 'cup.menu')}${button('new', 'cup.new')}` : button('ask', 'cup.giveUp')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
   }
   function drawEnd(v: CupView): void {
     const tour = v.tour!, { first, second, third } = podium(tour), sets = v.settings.rules.custom.on ? v.settings.rules.custom.sets : v.settings.rules.setsMode;

@@ -15,7 +15,7 @@ import { createTournamentRooms, type TourConn, type TournamentRooms, type TourWh
 /** Sockets in total and per address (16 players can share one), new ones and passes per address and minute, what one socket may say per minute, how long it may stay without its first message, and what may wait unsent. */
 export interface TourSocketLimits { total: number; perIp: number; connectsPerMinute: number; passesPerMinute: number; messagesPerMinute: number; bytesPerMinute: number; openMs: number; bufferedBytes: number }
 const DEFAULTS: TourSocketLimits = { total: 1000, perIp: 40, connectsPerMinute: 60, passesPerMinute: 60, messagesPerMinute: 240, bytesPerMinute: 2 * 1024 * 1024, openMs: 10_000, bufferedBytes: 256 * 1024 };
-const PASS_MS = 60_000, PASSES_MAX = 5_000, SWEEP_MS = 1_000;
+const PASS_MS = 60_000, PASSES_MAX = 5_000, /** Unused passes one address may hold: more than its sockets. */ PASSES_PER_KEY = 60, SWEEP_MS = 1_000;
 
 /**
  * Tournaments between devices (#2892): `POST /tournament/pass` names the account or guest device over HTTP and answers a single-use pass;
@@ -41,14 +41,16 @@ export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth'>,
 
   app.post(ROUTES.tournamentPass.path, {
     bodyLimit: 1024,
-    config: { rateLimit: { max: l.passesPerMinute, timeWindow: '1 minute', keyGenerator: req => `tour-pass:${clientKey(req.ip)}` } },
+    config: { rateLimit: { max: l.passesPerMinute, timeWindow: '1 minute', keyGenerator: req => `tour-pass:${signalSocketKey(req.ip)}` } },
   }, async (req, reply) => {
     const account = deps.auth && cookieSecret(req) ? (await app.accountGuard.requireSession(req)).accountId : null;
     // A guest whose device the server no longer knows, or cannot look up now, still plays: the address stands for it.
     const device = await deviceOf(req).catch(() => null);
     if (passes.size >= PASSES_MAX) return reply.code(503).header('Retry-After', '60').send({ error: 'busy' });
+    const address = signalSocketKey(req.ip);
+    if ([...passes.values()].filter(p => p.address === address).length >= PASSES_PER_KEY) return reply.code(429).header('Retry-After', '60').send({ error: 'busy' });
     const pass = randomBytes(16).toString('base64url');
-    passes.set(pass, { account, device, address: signalSocketKey(req.ip), until: clock.now() + PASS_MS });
+    passes.set(pass, { account, device, address, until: clock.now() + PASS_MS });
     return reply.code(201).header('Cache-Control', 'no-store').send({ pass } satisfies TourPass);
   });
 

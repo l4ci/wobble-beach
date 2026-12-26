@@ -155,3 +155,13 @@ describe('a match played again from its log', () => {
     expect(await winnerOfLog(verifier, { ...log(), ...over })).toBeNull();
   });
 });
+
+describe('passes of one network (#2892)', () => {
+  it('counts all addresses of a subscriber together, so the table stays free for others', async () => {
+    const app = await start();
+    const ask = async (remoteAddress: string): Promise<number> => (await app.inject({ method: 'POST', url: ROUTES.tournamentPass.path, remoteAddress })).statusCode;
+    for (let i = 0; i < 60; i++) expect(await ask(`2001:db8:0:${(i % 4).toString(16)}::1`)).toBe(201);
+    expect(await ask('2001:db8:0:9::1')).toBe(429);
+    expect(await ask('2001:db8:1:0::1')).toBe(201);
+  });
+});

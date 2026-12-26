@@ -34,6 +34,8 @@ export interface CupView {
   readonly matches: readonly CupMatch[];
   /** This page plays the running match of this player. */
   readonly playing: boolean;
+  /** This player's match is over and its result waits for the server. */
+  readonly told: boolean;
 }
 
 /** A tournament between devices (#2892). One at a time; it lives on while the player looks at other screens. */

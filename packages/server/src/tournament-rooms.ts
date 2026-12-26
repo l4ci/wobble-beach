@@ -55,6 +55,10 @@ interface Duel {
   st: 'ready' | 'live'; ready: [boolean, boolean]; until: number; again: boolean;
   run: number; score: [number, number]; sets: [number, number]; heard: number;
   reports: [Told | null, Told | null];
+  /** The seed each device named for this match; a log counts only for the seed both named. */ seeds: [number | null, number | null];
+  /** The page of this side does not have the match any more. */ lost: [boolean, boolean];
+  /** When a side last said that it still plays. */ plays: [number, number];
+  /** The last question after the reconnect time was sent. */ asked: boolean;
   log: { side: 0 | 1; asked: number; parts: string[]; checking: boolean } | null;
 }
 interface Told extends TourReport { at: number }
@@ -67,7 +71,8 @@ interface Room {
 
 /** The keys that name a player across pages. */
 const keysOf = (w: TourWho): string[] => [...(w.account ? [`a:${w.account}`] : []), ...(w.device ? [`d:${w.device}`] : [])];
-const samePlayer = (a: TourWho, b: TourWho): boolean => a.account !== null || b.account !== null ? a.account === b.account : a.device !== null && a.device === b.device;
+/** One account or one device is one player, whether or not the device is signed in at the moment. */
+const samePlayer = (a: TourWho, b: TourWho): boolean => { const keys = keysOf(b); return keysOf(a).some(k => keys.includes(k)); };
 const secret = (): string => randomBytes(16).toString('base64url');
 
 /** `name`, with a number when somebody in the room already has it. */
@@ -128,7 +133,8 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     conn.send({ t: 'joined', you: p.id, seat: p.seat, token: room.token, code: room.code });
     show(room);
     // A page that comes back during its own match learns the bracket too: without a match of its own it knows nothing else.
-    if (room.tour && duelOf(room, p)) { conn.send(roomMsg(room)); conn.send(bracketMsg(room)); }
+    const d = room.tour && duelOf(room, p);
+    if (d) { conn.send(roomMsg(room)); conn.send(bracketMsg(room)); conn.send({ t: 'ask', run: d.run }); }
   }
   function enter(room: Room, who: TourWho, look: WatchLook, conn: TourConn): Player {
     const p: Player = { id: room.nextId++, who, seat: secret(), look: { ...look, name: freeName(look.name, room.players.map(q => q.look.name)) }, conn: null, goneAt: null, out: false };
@@ -137,14 +143,20 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     seat(room, p, conn);
     return p;
   }
-  /** One room per player: a place in another room that did not start is given up; a running tournament is not left by accident. */
+  /** One room per player: a place in another room that did not start is given up; a running tournament is left only by a player who has no match in it any more. */
   function free(who: TourWho, except?: Room): boolean {
     for (const room of [...rooms.values()]) {
       if (room === except || room.doneAt !== null) continue;
       const p = room.players.find(q => samePlayer(q.who, who));
       if (!p || p.out) continue;
-      if (room.tour) return false;
       const conn = p.conn;
+      if (room.tour) {
+        const i = room.players.indexOf(p);
+        if (room.tour.order.some(m => !m.done && (m.a === i || m.b === i))) return false;
+        p.out = true; p.conn = null; p.goneAt ??= now();
+        end(conn, 'left'); show(room);
+        continue;
+      }
       remove(room, p);
       end(conn, 'left');
     }
@@ -153,9 +165,15 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
 
   const sideOf = (room: Room, m: TourTreeMatch, p: Player): 0 | 1 | null => { const i = room.players.indexOf(p); return m.a === i ? 0 : m.b === i ? 1 : null; };
   const pairOf = (room: Room, m: TourTreeMatch): [Player, Player] => [room.players[m.a!]!, room.players[m.b!]!];
-  /** When a match that waits for Ready is lost: the common time, sooner for a player whose connection broke. */
+  /** When a match that waits for Ready is decided: the common time, sooner when a player stays away. Of two absent players the later one still has the full time to come back. */
   function deadline(room: Room, m: TourTreeMatch, d: Duel): number {
-    return Math.min(d.until, ...pairOf(room, m).flatMap((p, i) => (p.goneAt !== null && !d.ready[i] ? [p.goneAt + TOUR_RETURN_MS] : [])));
+    const back = pairOf(room, m).flatMap(p => (p.goneAt === null ? [] : [p.goneAt + TOUR_RETURN_MS]));
+    return back.length ? Math.min(d.until, Math.max(...back)) : d.until;
+  }
+  /** Who advances at that moment: the only player who is ready, else the only one who is there. */
+  function present(room: Room, m: TourTreeMatch, d: Duel): 0 | 1 | null {
+    const [a, b] = pairOf(room, m).map(p => p.goneAt === null) as [boolean, boolean];
+    return d.ready[0] !== d.ready[1] ? (d.ready[0] ? 0 : 1) : a !== b ? (a ? 0 : 1) : null;
   }
 
   function settle(room: Room, m: TourTreeMatch, side: 0 | 1 | null, how: TourHow, of?: Pick<TourReport, 'score' | 'sets'>): void {
@@ -181,7 +199,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     if (tour.order.every(m => m.done)) room.doneAt ??= now();
     show(room);
   }
-  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], heard: now(), reports: [null, null], log: null });
+  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], heard: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
   /** No result both devices stand for: one repeat, then the lot decides. */
   function repeat(room: Room, m: TourTreeMatch, d: Duel): void {
     if (d.again) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
@@ -211,7 +229,10 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     }
     const side: 0 | 1 = a ? 0 : 1, told = a ?? b, other: 0 | 1 = side === 0 ? 1 : 0;
     if (!told) {
+      if (d.lost[0] && d.lost[1]) { repeat(room, m, d); return; }
       if (gone(0) && gone(1)) settle(room, m, null, 'gone');
+      else if (d.lost[0] && gone(1)) settle(room, m, 0, 'gone');
+      else if (d.lost[1] && gone(0)) settle(room, m, 1, 'gone');
       else if (t - d.heard >= STALLED_MS) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
       else return;
       advance(room); return;
@@ -220,11 +241,18 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     if (told.winner === other) { settle(room, m, other, told.end === 'over' ? 'played' : 'gone', told); advance(room); return; }
     if (told.winner === null) {
       if (gone(other)) { settle(room, m, side, 'gone', told); advance(room); }
-      else if (players[other].conn && t - told.at >= SILENT_MS) repeat(room, m, d);
+      else if (d.lost[other] || (players[other].conn && t - told.at >= SILENT_MS)) repeat(room, m, d);
+      return;
+    }
+    if (told.end === 'left') {
+      // The other player may still come back into the match, so this waits for the reconnect time and for that device's own word.
+      const back = told.at + TOUR_RETURN_MS, there = players[other].conn;
+      if (d.lost[other] || gone(other) || (t >= back && !there) || t >= back + SILENT_MS) { settle(room, m, side, 'gone', told); advance(room); }
+      else if (d.plays[other] >= back) repeat(room, m, d);
+      else if (t >= back && !d.asked) { d.asked = true; there?.send({ t: 'ask', run: d.run }); }
       return;
     }
     if (t - told.at < SILENT_MS) return;
-    if (told.end === 'left') { settle(room, m, side, 'gone', told); advance(room); return; }
     // A win only one device reports needs its log.
     if (!d.log) { d.log = { side, asked: t, parts: [], checking: false }; players[side].conn?.send({ t: 'log', run: d.run }); }
     else if (!d.log.checking && t - d.log.asked >= SILENT_MS) repeat(room, m, d);
@@ -234,6 +262,8 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     if (!log || !told || log.side !== side || log.checking || msg.of > TOUR_LOG_PARTS || msg.part !== log.parts.length || msg.part >= msg.of) return;
     log.parts.push(msg.body);
     if (log.parts.length < msg.of) return;
+    // The log of another match, or another end than the one reported, says nothing about this one.
+    if (d.seeds.some(seed => seed !== msg.seed) || msg.sum !== told.sum) { repeat(room, m, d); return; }
     log.checking = true;
     const still = (): boolean => room.duels.get(m) === d && d.log === log;
     void verify({ rules: room.settings.rules, seed: msg.seed, length: msg.length, sum: msg.sum, body: log.parts.join('') }).catch(() => null).then(winner => {
@@ -307,14 +337,19 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
         if (d.ready[0] && d.ready[1]) pair(room, m, d); else show(room);
         return;
       }
-      if (msg.t !== 'score' && msg.t !== 'result' && msg.t !== 'log') return;
+      if (msg.t !== 'score' && msg.t !== 'result' && msg.t !== 'log' && msg.t !== 'here') return;
       const found = [...room.duels].find(([, d]) => d.st === 'live' && d.run === msg.run);
       const side = found ? sideOf(room, found[0], player) : null;
       if (!found || side === null) return;
       const [m, d] = found;
       if (msg.t === 'log') { takeLog(room, m, d, side, msg); return; }
+      if (msg.t === 'here') {
+        d.lost[side] = msg.seed === null;
+        if (msg.seed !== null) { d.seeds[side] ??= msg.seed; d.plays[side] = now(); }
+        judge(room, m, d); return;
+      }
       d.heard = now();
-      if (msg.t === 'result') { if (!d.reports[side]) { d.reports[side] = { run: msg.run, end: msg.end, winner: msg.winner, score: msg.score, sets: msg.sets, sum: msg.sum, at: now() }; judge(room, m, d); } return; }
+      if (msg.t === 'result') { if (!d.reports[side]) { d.reports[side] = { run: msg.run, end: msg.end, winner: msg.winner, score: msg.score, sets: msg.sets, sum: msg.sum, at: now() }; if (msg.end === 'left' && msg.winner === side) pairOf(room, m)[side === 0 ? 1 : 0].conn?.send({ t: 'ask', run: d.run }); judge(room, m, d); } return; }
       if (side !== 0) return;
       d.score = msg.score; d.sets = msg.sets;
       tell(room, { t: 'score', match: tour.order.indexOf(m), score: msg.score, sets: msg.sets });
@@ -345,7 +380,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
           if (room.duels.get(m) !== d) continue;   // an earlier step of this sweep settled it
           if (d.st === 'live') { judge(room, m, d); continue; }
           if (t < deadline(room, m, d)) continue;
-          settle(room, m, d.ready[0] === d.ready[1] ? null : d.ready[0] ? 0 : 1, 'gone');
+          settle(room, m, present(room, m, d), 'gone');
           advance(room);
         }
       }

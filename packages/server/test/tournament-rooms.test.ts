@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg } from '@wobble/shared';
+import { buildTree, newTournament } from '@wobble/shared/match';
 import { createTournamentRooms, LOBBY_IDLE_MS, LOBBY_RETURN_MS, SILENT_MS, type TourConn, type TourLog, type TourWho } from '../src/tournament-rooms';
 
 // The room of an online tournament (#2892): lobby, host, removal and ban, the draw, results of two devices, and who is gone.
@@ -195,6 +196,7 @@ describe('what two devices say about a match', () => {
   it('waits for the other device when one says it won, then asks for its log and takes what the log shows', async () => {
     const logs: TourLog[] = [];
     const { w, m } = pair({ verify: async log => { logs.push(log); return 0; } });
+    for (const p of [m.host, m.guest]) w.say(p, { t: 'here', run: m.run, seed: 5 });
     w.report(m.host, m.run);
     expect(m.host.last('log')).toBeUndefined();
     w.pass(SILENT_MS + 1000);
@@ -304,5 +306,107 @@ describe('a player who is not there', () => {
     w.play(pages, 0);
     w.pass(11 * 60_000);
     expect(w.matches(pages[0]!)[0]).toMatchObject({ st: 'done', how: 'drawn' });
+  });
+});
+
+describe('what the review of #2892 found', () => {
+  const pair = (options?: Parameters<typeof world>[0]) => { const w = world(options), l = w.started(['A', 'B', 'C', 'D']); return { w, ...l, m: w.play(l.pages, 0) }; };
+  const rest = (pages: Page[], m: { host: Page; guest: Page }): Page => pages.find(p => p !== m.host && p !== m.guest)!;
+  const seed = (w: ReturnType<typeof world>, p: Page, run: number, n: number | null): void => { w.say(p, { t: 'here', run, seed: n }); };
+
+  it('lets the present player advance when the other stays away, also without Ready', () => {
+    const w = world(), { pages } = w.started(['A', 'B', 'C', 'D']);
+    w.rooms.lost(pages[1]!);
+    w.pass(TOUR_RETURN_MS + 1000);
+    const gone = w.matches(pages[0]!).slice(0, 2).filter(r => r.st === 'done');
+    expect(gone).toHaveLength(1);
+    expect(gone[0]).toMatchObject({ how: 'gone', winner: expect.any(Number) as number });
+    expect(gone[0]!.winner).not.toBe(1);
+  });
+  it('gives a final a winner when one finalist was gone before the pair was formed', () => {
+    const w = world(), { pages } = w.started(['A', 'B', 'C', 'D']), one = w.play(pages, 0), two = w.play(pages, 1);
+    w.report(one.host, one.run); w.report(one.guest, one.run);
+    w.rooms.lost(one.host);
+    w.pass(TOUR_RETURN_MS + 5000);
+    w.report(two.host, two.run); w.report(two.guest, two.run);
+    w.pass(2000);
+    expect(w.matches(two.host)[3]).toMatchObject({ st: 'done', how: 'gone', winner: w.matches(two.host)[1]!.winner });
+  });
+  it('waits for the second of two absent players as long as that one may come back', () => {
+    const w = world(), { token, pages } = w.started(['A', 'B', 'C', 'D']);
+    const watcher = pages[0]!, tour = newTournament();
+    tour.players = pages.map((_, i) => ({ name: String(i) }) as (typeof tour.players)[number]);
+    buildTree(tour, watcher.last('bracket')!.seeds);
+    const at = tour.order.findIndex(m => typeof m.a === 'number' && typeof m.b === 'number' && m.a !== 0 && m.b !== 0), other = [tour.order[at]!.a!, tour.order[at]!.b!];
+    const [x, y] = [pages[other[0]!]!, pages[other[1]!]!], seat = y.last('joined')!.seat;
+    w.rooms.lost(x); w.pass(30_000); w.rooms.lost(y); w.pass(TOUR_RETURN_MS - 30_000 + 2000);
+    expect(w.matches(watcher)[at]!.st).toBe('ready');
+    w.join('Y', token, guest('Y'), seat); w.pass(2000);
+    expect(w.matches(watcher)[at]).toMatchObject({ st: 'done', how: 'gone', winner: other[1] });
+  });
+
+  it('asks the other device about a report that it left, and waits for the reconnect time', () => {
+    const { w, pages, m } = pair();
+    seed(w, m.host, m.run, 5); seed(w, m.guest, m.run, 5);
+    w.report(m.host, m.run, { end: 'left', winner: 0 });
+    expect(m.guest.last('ask')).toEqual({ t: 'ask', run: m.run });
+    seed(w, m.guest, m.run, 5);
+    w.pass(SILENT_MS + 5000);
+    expect(w.matches(rest(pages, m))[0]!.st).toBe('live');
+    w.pass(TOUR_RETURN_MS - SILENT_MS - 3000);
+    seed(w, m.guest, m.run, 5);
+    expect(w.matches(rest(pages, m))[0]).toMatchObject({ st: 'ready', again: true });
+  });
+  it('takes the report that the other left once that one says nothing any more, or has no match on its page', () => {
+    const silent = pair();
+    silent.w.report(silent.m.host, silent.m.run, { end: 'left', winner: 0 });
+    silent.w.pass(TOUR_RETURN_MS + SILENT_MS + 2000);
+    expect(silent.w.matches(silent.m.host)[0]).toMatchObject({ st: 'done', how: 'gone' });
+    const reloaded = pair();
+    reloaded.w.report(reloaded.m.host, reloaded.m.run, { end: 'left', winner: 0 });
+    seed(reloaded.w, reloaded.m.guest, reloaded.m.run, null);
+    expect(reloaded.w.matches(reloaded.m.host)[0]).toMatchObject({ st: 'done', how: 'gone' });
+  });
+
+  it.each<[string, number | null, number]>([['another seed', 6, 7], ['another end', 5, 8], ['a match the other device never saw', null, 7]])('does not count a log of %s', async (_, theirs, sum) => {
+    const { w, pages, m } = pair({ verify: async () => 0 });
+    seed(w, m.host, m.run, 5); if (theirs !== null) seed(w, m.guest, m.run, theirs);
+    w.report(m.host, m.run); w.pass(SILENT_MS + 1000);
+    w.say(m.host, { t: 'log', run: m.run, seed: 5, length: 100, sum, part: 0, of: 1, body: 'ab' });
+    await Promise.resolve(); await Promise.resolve();
+    expect(w.matches(rest(pages, m))[0]).toMatchObject({ st: 'ready', again: true });
+  });
+
+  it('plays again at once when both pages lost the match, and asks a page that comes back', () => {
+    const { w, token, pages, m } = pair();
+    const back = [m.host, m.guest].map(p => { w.rooms.lost(p); return w.join('X', token, guest('X'), p.last('joined')!.seat); });
+    for (const p of back) { expect(p.last('ask')).toEqual({ t: 'ask', run: m.run }); seed(w, p, m.run, null); }
+    expect(w.matches(rest(pages, m))[0]).toMatchObject({ st: 'ready', again: true });
+  });
+  it('gives the match to the player who is there when the other is gone and nobody plays any more', () => {
+    const { w, token, m } = pair();
+    w.rooms.lost(m.host); w.rooms.lost(m.guest);
+    const back = w.join('X', token, guest('X'), m.host.last('joined')!.seat);
+    seed(w, back, m.run, null);
+    w.pass(TOUR_RETURN_MS + 2000);
+    expect(w.matches(back)[0]).toMatchObject({ st: 'done', how: 'gone', winner: expect.any(Number) as number });
+  });
+
+  it('gives one device one place, signed in or not', () => {
+    const w = world(), { token, host } = w.lobby(['A']);
+    const first = w.join('B', token, { account: 'acc', device: 'phone', address: 'x' });
+    w.join('B', token, { account: null, device: 'phone', address: 'y' });
+    expect(first.end).toBe('moved');
+    expect(host.names).toEqual(['A', 'B']);
+  });
+  it('lets a player who is out of the tournament go to another room, and nobody else', () => {
+    const { w, pages, m } = pair(), two = w.play(pages, 1);
+    w.report(m.host, m.run); w.report(m.guest, m.run); w.report(two.host, two.run); w.report(two.guest, two.run);
+    const next = w.create('N').last('joined')!.token, name = (p: Page): string => 'ABCD'[pages.indexOf(p)]!;
+    const third = w.play(pages, 2);
+    w.report(third.host, third.run); w.report(third.guest, third.run);
+    expect(w.join(name(m.guest), next).end).toBeUndefined();
+    expect(m.guest.end).toBe('left');
+    expect(w.join(name(m.host), next).end).toBe('limit');
   });
 });

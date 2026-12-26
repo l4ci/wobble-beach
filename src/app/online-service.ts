@@ -8,7 +8,7 @@ import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
-import { BRACKET, RANKED, UNRATED } from '../config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
@@ -142,7 +142,7 @@ const LEAVE_GRACE_MS = 300;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
-  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: boolean }): void;
+  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: 'paid' | 'unpaid' }): void;
   /** How this player looks to others: the look a tournament between devices shows (#2892). */
   look(): WatchLook;
   currentEvent(): Promise<WeeklyEventDescriptor>;
@@ -628,7 +628,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;
-      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = reserved.bracket ? BRACKET : UNRATED;
+      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = !reserved.bracket ? UNRATED : reserved.bracket === 'paid' ? BRACKET : BRACKET_UNPAID;
       // A reservation is single-use: neither automatic retries nor the status action may replay it.
       lastStart = null;
       reset();

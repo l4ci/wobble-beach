@@ -18,7 +18,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { OnlineEndReason, OnlineView } from '../../../src/config/online-view';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { countedOnlineResult } from '../../../src/config/online-result';
-import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../../../src/config/match-policy';
 import { settleVerified } from '../../../src/profile/canonical-match';
 import type { Phase } from '../../../src/sim/types';
 import type { ServerEconomy } from '../../../src/app/economy-port';
@@ -768,5 +768,16 @@ describe('#2443 an unpaid bot match gives no quest credit and counts no stats', 
     expect(await settlement.end({ kind: 'played', winner: 0, stats })).toBe('settled');
     expect(afterPlayed).toHaveBeenCalledTimes(1);
     expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 1 });
+  });
+});
+
+describe('a tournament match with a guest (#2892)', () => {
+  it.each([[BRACKET, true], [BRACKET_UNPAID, false]] as const)('pays only when both players have an account', async (policy, pays) => {
+    const f = fixture();
+    f.S.online.conn.policy = policy; f.S.match.score = [15, 3]; f.S.match.phase = 'over';
+    expect(await f.settlement.end({ kind: 'played', winner: 0, stats: f.S.match.stats })).toBe('settled');
+    expect(f.S.lastAwards[0] !== null).toBe(pays);
+    expect((f.S.stats[f.mine.id]!.gold ?? 0) > 0).toBe(pays);
+    expect(f.afterPlayed.mock.calls.length > 0).toBe(pays);
   });
 });

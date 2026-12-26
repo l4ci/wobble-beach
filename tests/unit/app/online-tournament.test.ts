@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decodeChallengeRules, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourServerMsg } from '@wobble/shared/protocol';
+import { TOUR_RETURN_MS, decodeChallengeRules, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourServerMsg } from '@wobble/shared/protocol';
 import { createOnlineTournament, CUP_BACK_MS, type CupPlay } from '../../../src/app/online-tournament';
+import { SILENT_MS } from '../../../packages/server/src/tournament-rooms';
+import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 
 const RULES = { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 as const }, CODE = encodeChallengeRules(RULES)!;
@@ -130,7 +132,7 @@ describe('a match of this player', () => {
   };
   it('plays with the rules of the room', async () => {
     const w = await started();
-    expect(w.match.play).toHaveBeenCalledWith({ code: 'ABCD2345', seat: 'x', role: 'host', rules: RULES });
+    expect(w.match.play).toHaveBeenCalledWith({ code: 'ABCD2345', seat: 'x', role: 'host', rules: RULES, pays: false });
     expect(w.cup.view().playing).toBe(true);
   });
   it.each([['host', 2], ['guest', 0]] as const)('the %s sends %i messages for two points', async (role, n) => {
@@ -161,5 +163,72 @@ describe('a match of this player', () => {
     w.last().say({ t: 'pair', match: 0, run: 5, code: 'ABCD2345', seat: 'x', role: 'host' });
     expect(w.match.play).not.toHaveBeenCalled();
     expect(w.last().sent.at(-1)).toMatchObject({ t: 'result', end: 'none' });
+  });
+});
+
+describe('what the review of #2892 found', () => {
+  const live = { st: 'live' as const }, pair: TourServerMsg = { t: 'pair', match: 0, run: 3, code: 'ABCD', seat: 'seat-seat-seat-seat', role: 'host' };
+  const playing = async () => { const w = world(); w.cup.create(settings); await w.enter(); w.last().say(w.bracket()); w.last().say(pair); w.last().say(w.bracket(live)); return w; };
+  const won = (w: Awaited<ReturnType<typeof playing>>): void => { Object.assign(w.play, { phase: 'ended', score: [15, 3], result: { end: 'over', winner: 0, sum: 3 } }); w.cup.update(); };
+  const sent = (w: Awaited<ReturnType<typeof playing>>, t: TourClientMsg['t']): TourClientMsg[] => w.last().sent.filter(m => m.t === t);
+
+  it('still has the log when the server asks after its own waiting time, and until the match is settled', async () => {
+    const w = await playing(); won(w);
+    expect(SILENT_MS).toBeGreaterThan(CUP_BACK_MS);
+    await w.pass(CUP_BACK_MS); await w.pass(SILENT_MS + 1000 - CUP_BACK_MS);
+    expect(w.match.quit).toHaveBeenCalled();
+    w.last().say({ t: 'log', run: 3 });
+    expect(sent(w, 'log').length).toBeGreaterThan(1);
+    w.last().say(w.bracket({ st: 'done', winner: 0, how: 'played' }));
+    const before = sent(w, 'log').length;
+    w.last().say({ t: 'log', run: 3 });
+    expect(sent(w, 'log')).toHaveLength(before);
+  });
+  it('gives the reconnect of a match no more time than the server waits for it', () => { expect(TOUR_RETURN_MS).toBeGreaterThanOrEqual(RECONNECT_MS); });
+  it('knows that its result waits, which is not a lost page', async () => {
+    const w = await playing(); won(w); await w.pass(CUP_BACK_MS);
+    expect(w.cup.view()).toMatchObject({ playing: false, told: true });
+    w.last().say(w.bracket({ st: 'done', winner: 0, how: 'played' }));
+    expect(w.cup.view().told).toBe(false);
+  });
+  it('lets a running match end when the server does not know the tournament any more, then shows why', async () => {
+    const w = await playing();
+    w.last().lose(); await w.pass(500); w.last().open(); w.last().say({ t: 'end', reason: 'not-found' });
+    expect(w.match.quit).not.toHaveBeenCalled();
+    expect(w.cup.view()).toMatchObject({ phase: 'ended', reason: 'not-found', playing: true });
+    won(w); w.show.mockClear(); await w.pass(CUP_BACK_MS);
+    expect(w.match.quit).toHaveBeenCalledOnce(); expect(w.show).toHaveBeenCalled();
+    expect(w.cup.view()).toMatchObject({ phase: 'ended', reason: 'not-found', playing: false });
+  });
+  it('names the seed of its match once, and answers the question whether it still plays', async () => {
+    const w = await playing();
+    w.cup.update(); expect(sent(w, 'here')).toEqual([]);
+    w.play.seed = 9; w.cup.update(); w.cup.update();
+    expect(sent(w, 'here')).toEqual([{ t: 'here', run: 3, seed: 9 }]);
+    w.last().say({ t: 'ask', run: 3 }); w.last().say({ t: 'ask', run: 2 });
+    expect(sent(w, 'here').slice(1)).toEqual([{ t: 'here', run: 3, seed: 9 }, { t: 'here', run: 2, seed: null }]);
+  });
+  it('never closes a new match with the timer of an old end board', async () => {
+    const w = await playing(); won(w);
+    w.play.phase = 'idle'; w.cup.update();   // Back on the end board
+    w.play.phase = 'busy'; await w.pass(CUP_BACK_MS + 1000);
+    expect(w.match.quit).not.toHaveBeenCalled();
+  });
+  it('pays only a match of two players with an account', async () => {
+    const w = await playing();
+    expect(w.match.play).toHaveBeenLastCalledWith(expect.objectContaining({ pays: false }));
+  });
+  it('shows a player who lost the connection the time to come back', async () => {
+    const w = world(); w.cup.create(settings); await w.enter(); w.last().say(w.bracket());
+    w.last().lose();
+    expect(w.cup.view().matches[0]!.until).toBe(TOUR_RETURN_MS);
+  });
+  it('goes to another room once it is out of the tournament', async () => {
+    const w = await playing();
+    w.cup.join('other-room-other-room'); expect(w.cup.view().phase).toBe('running');
+    const lost = { st: 'done' as const, winner: 1, how: 'played' as const };
+    won(w); await w.pass(CUP_BACK_MS);
+    w.last().say(w.bracket(lost, lost, lost)); w.cup.join('other-room-other-room');
+    expect(w.cup.view()).toMatchObject({ phase: 'connecting', token: 'other-room-other-room' });
   });
 });

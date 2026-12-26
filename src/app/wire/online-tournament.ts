@@ -1,7 +1,7 @@
 import { ROUTES, decodeChallengeRules, encodeChallengeRules } from '@wobble/shared/protocol';
 import { countedOnlineResult } from '../../config/online-result';
 import { inMatch } from '../../game/in-match';
-import { onlineMatchLog } from '../../game/online-log';
+import { onlineMatchLog, onlineSeed } from '../../game/online-log';
 import { onlineView } from '../../game/online-match';
 import type { AppState } from '../../game/state';
 import { t } from '../../i18n';
@@ -43,7 +43,7 @@ export function cupPlay(app: AppState): CupPlay {
     const sum = reason === 'over' ? (onlineMatchLog(app)?.end.checksum ?? 0) >>> 0 : 0;
     return { ...now, phase: 'ended', result: stays === null ? { end: 'none', winner: null, sum: 0 } : { end: reason === 'over' ? 'over' : 'left', winner: stays, sum } };
   }
-  if (o.phase !== 'idle' || ['waiting', 'connecting', 'found'].includes(o.conn.phase)) return { ...now, phase: 'busy' };
+  if (o.phase !== 'idle' || ['waiting', 'connecting', 'found'].includes(o.conn.phase)) return { ...now, phase: 'busy', seed: onlineSeed(app) };
   return { ...now, phase: o.conn.phase === 'failed' ? 'failed' : 'idle' };
 }
 export function cupLog(app: AppState): CupLog | null {
@@ -93,7 +93,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
     seats, encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules,
     match: {
       taken: () => inMatch(app),
-      play: ({ rules, ...room }) => { h.online().onlineActions.challenge({ ...room, bracket: true, rules: { ...rules, mode: 'online' } }); },
+      play: ({ rules, pays, ...room }) => { h.online().onlineActions.challenge({ ...room, bracket: pays ? 'paid' : 'unpaid', rules: { ...rules, mode: 'online' } }); },
       state: () => cupPlay(app), log: () => cupLog(app),
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },
