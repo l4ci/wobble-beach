@@ -85,7 +85,7 @@ describe('a row of online matches (#2889)', () => {
     let served = 1;
     for (let n = 1; n < 1000; n++) { advance(1000); if (request(a)) served++; }
     expect(served).toBe(240);
-    expect(refused).toHaveBeenLastCalledWith('address', 760);
+    expect(refused).toHaveBeenLastCalledWith('address', 760, 'requests');
     advance(3_600_000);
     expect(request(pair().a)).toHaveLength(1);
   });
@@ -229,7 +229,7 @@ describe('room-bound TURN issuance', () => {
     }
     expect(usernames.size).toBe(1);
     expect(refused).toHaveBeenCalledTimes(10);
-    expect(refused).toHaveBeenLastCalledWith('address', 10);
+    expect(refused).toHaveBeenLastCalledWith('address', 10, 'requests');
     advance(3_600_000);
     expect(user(request(pair(member('same'), member('other')).a))).toEqual(expect.any(String));
   });

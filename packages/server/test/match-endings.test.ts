@@ -377,13 +377,15 @@ describe('relay 9: the limits never refuse an honest cadence', () => {
   it('a checkpoint every 2 s and a status read every 15 s for 61 minutes are never refused', async () => {
     const r = await setup();
     await r.join();
-    const codes = new Map<number, number>();
-    for (let t = 1; t <= 61 * 60; t++) {
-      r.advance(SECOND);
-      if (t % 2 === 0) { const c = (await r.junkCheckpoint(r.a, (t / 2) * 120)).statusCode; codes.set(c, (codes.get(c) ?? 0) + 1); }
-      if (t % 15 === 0) { const c = (await r.status(r.a)).statusCode; codes.set(c, (codes.get(c) ?? 0) + 1); }
+    const codes: Record<number, number> = {};
+    // The clock moves 30 s at a time and the 17 requests due by then are in flight together: the same count in every minute and hour.
+    // One at a time, each request costs its own event loop turns, and a busy machine takes the core away at each turn (#2908).
+    for (let half = 1; half <= 61 * 2; half++) {
+      r.advance(30 * SECOND);
+      const checkpoints = Array.from({ length: 15 }, (_, k) => r.junkCheckpoint(r.a, ((half - 1) * 15 + k + 1) * 120));
+      for (const { statusCode } of await Promise.all([...checkpoints, r.status(r.a), r.status(r.a)])) codes[statusCode] = (codes[statusCode] ?? 0) + 1;
     }
-    expect(Object.fromEntries(codes)).toEqual({ 204: 1830, 200: 244 });
+    expect(codes).toEqual({ 204: 1830, 200: 244 });
   });
 
   it('two online matches at once on one account keep half of the checkpoint limit free (design 9.9, rule 24)', async () => {

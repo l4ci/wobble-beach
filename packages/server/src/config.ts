@@ -113,6 +113,9 @@ export const TURN_REQUESTS_PER_ADDRESS = 240;
 /** Max distinct addresses (coturn quota identities) holding an unexpired username. coturn allows 2 allocations per identity,
  * so 100 addresses fill its 200 allocations; fewer cannot, however often they renew. */
 export const TURN_ADDRESSES_TOTAL = 100;
+/** Max distinct addresses of one IPv6 /56 among them; a budget address is a /64. Mobile carriers can put unrelated customers into one /56,
+ * so 20 leaves them room. An IPv4 address is a network of its own. */
+export const TURN_ADDRESSES_PER_NETWORK = 20;
 /** coturn --total-quota. The relay is full at this many live allocations, whatever the credential ledger says. */
 export const TURN_RELAY_ALLOCATIONS_MAX = 200;
 /** The request budget remains hourly even after short-lived credentials expire. */

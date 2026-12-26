@@ -1,7 +1,7 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
-import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
+import { createTurnCredentials, type TurnLimit, type TurnRefusal } from './turn-credentials';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
 
 /** One end of a connection, as the rooms see it. */
@@ -10,8 +10,8 @@ export interface Member { send(msg: ServerMsg): void; readonly address?: string 
 export interface RoomsOptions {
   now(): number;
   turn?: TurnConfig;
-  /** Receives only a refusal reason and a cumulative counter, never an address or credential. */
-  onTurnRefused?(reason: TurnRefusal, count: number): void;
+  /** Receives only a refusal reason, a cumulative counter and the limit behind an `address` refusal, never an address or credential. */
+  onTurnRefused?(reason: TurnRefusal, count: number, limit?: TurnLimit): void;
   /** Idle lifetime for lone rooms and silent pairs. Running matches and pairs that relayed a signal are exempt. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */

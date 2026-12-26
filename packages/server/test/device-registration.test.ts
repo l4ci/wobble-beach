@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { testApp } from './test-app';
 import { loadLimits } from '../src/config';
+import { AuthBudgets } from '../src/http/auth-budgets';
 import { memoryStore } from '../src/memory-store';
 
 const DAY = 86_400_000;
@@ -32,16 +33,20 @@ describe('device registration capacity protection', () => {
   it('keeps new networks registering when the network registry is full, with address and device caps intact', async () => {
     let n = 0;
     const app = await testApp({ hashSecret: s => s, newSecret: () => `secret-${++n}`,
-      limits: loadLimits({ MAX_DEVICES: '11010' }) });
+      limits: loadLimits({ MAX_DEVICES: '1011' }) });
     const register = (remoteAddress: string) => app.inject({ method: 'POST', url: '/devices', remoteAddress });
     try {
-      // Fill the registry with one registration in each of 10,000 distinct /24s.
-      for (let i = 0; i < 10_000; i++) {
-        expect((await register(`10.${Math.floor(i / 256)}.${i % 256}.1`)).statusCode).toBe(201);
-      }
+      const take = vi.spyOn(AuthBudgets.prototype, 'take');
+      expect((await register('10.0.0.1')).statusCode).toBe(201);
+      const networks = take.mock.contexts[0] as AuthBudgets;
+      take.mockRestore();
+      // Fill the route's own registry directly: 9,999 more requests are only filler, and made this test time out on a busy machine (#2908).
+      for (let i = 1; i < 10_000; i++) networks.take([[`filler-${i}`, 1, DAY]], Date.now());
+      expect(networks.size).toBe(10_000);
       // A new prefix still gets its existing ten-per-address allowance.
       for (let i = 0; i < 10; i++) expect((await register('192.0.2.1')).statusCode).toBe(201);
       expect((await register('192.0.2.1')).statusCode).toBe(429);
+      expect(networks.size).toBe(10_000);
       // Tracked prefixes retain their aggregate limit even with no room for new keys.
       for (let i = 1; i < 1000; i++) {
         expect((await register(`10.0.0.${Math.floor(i / 10) + 1}`)).statusCode).toBe(201);
