@@ -12,6 +12,7 @@ import { countryName } from '../../data/countries';
 import type { ResultFigure } from '../../render/skins/item-image';
 import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
 import { emptyState } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
@@ -34,7 +35,10 @@ export { LEADERBOARD_DEF } from './defs';
 /** The server's default window, until a reply names its own. */
 const ACTIVE_DAYS = 30;
 const medal = (rank: number): string | undefined => rank <= 3 ? `place-${rank}` : undefined;
-const button = (id: string, key: TextKey, cls = ' primary'): string => `<button class="btn${cls}" id="${id}" type="button">${esc(t(key))}</button>`;
+/** Play Ranked in the bar: not at all over a match, disabled while the Play menu disables its Ranked tile. */
+type PlayOffer = 'none' | 'disabled' | 'on';
+
+const button = (id: string, key: TextKey, cls = ' primary', disabled = false): string => `<button class="btn${cls}" id="${id}" type="button"${disabled ? ' disabled' : ''}>${esc(t(key))}</button>`;
 
 /**
  * One list row on the shared player row (#2326): rank, flag, name (a provisional rating says so under it, #2882) and rating; the own
@@ -61,9 +65,9 @@ function podium(rows: readonly LeaderboardRow[]): string {
 }
 
 /** The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here. */
-export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: boolean, hidden = false): string {
+export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: PlayOffer, hidden = false): string {
   const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
-  const ranked = play ? button('lb-play', 'screens.leaderboard.play') : '';
+  const ranked = play === 'none' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
   const text = (): string => {
     // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
     if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
@@ -111,18 +115,21 @@ export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope =
   return `${error}<div class="lb-split">${podium(top.slice(0, 3))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
 }
 
+/** What scrolls: the list on a wide window, podium and list together on an upright phone. */
+const SCROLLERS = ['.lb-split', '.lb-board'] as const;
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
   session: Pick<SessionView, 'profile' | 'profiles'>;
-  query: Pick<SessionQuery, 'features' | 'phase'>;
+  query: Pick<SessionQuery, 'features' | 'phase' | 'online'>;
   actions: Pick<UiActions, 'showProfile'> & { readonly online: Pick<UiActions['online'], 'ranked'> };
-  screens: Pick<ScreenRegistry, 'onlineStatus'>;
+  screens: Pick<ScreenRegistry, 'onlineStatus'> & { modeSelect: ScreenHandle & { returnFocus?(id: string): void } };
   cloud?: {
     leaderboard: LeaderboardUi;
     board: Pick<BoardUi, 'view'>;
     /** The guest's Sign in button opens the sign-in (#2322). */
-    account: Pick<AccountUi, 'open'>;
+    account: Pick<AccountUi, 'open' | 'ready' | 'view'>;
   } | null;
 }
 export type LeaderboardHandle = ScreenHandle & {
@@ -139,26 +146,40 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   const clicks: Readonly<Record<string, () => void>> = {
     'lb-retry': () => { void ctx.cloud?.leaderboard.refresh(); },
     'lb-signin': () => { ctx.cloud?.account.open(); },
-    // As the Ranked tile of the Play menu: a cancelled search lands there.
-    'lb-play': () => { ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
+    // As the Ranked tile of the Play menu: a cancelled search lands there, with the focus on that tile.
+    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
     'lb-change': () => { ctx.actions.showProfile('leaderboard'); },
   };
+  /** The rule of the Ranked tile (`onlineCardModel`): a start resets the online session, so none over a running search, a found match or without the server. */
+  function playOffer(): PlayOffer {
+    const { ranked, signIn } = onlineCardModel(ctx.query.online, ctx.cloud?.account ?? null);
+    return ctx.query.phase !== 'menu' || !ranked.shown ? 'none' : ranked.disabled || signIn ? 'disabled' : 'on';
+  }
   /** You as the other players know you: the profile that stands on the board, else the active one, else a plain wobble. */
   function look(face: 'cheer' | 'neutral'): ResultFigure {
     const { profile, profiles } = ctx.session, own = profiles.find(p => p.id === ctx.cloud?.board.view().boardProfileId) ?? profile;
     return { skin: own?.skin ?? defaultSkinRef(), fill: COLORS[own?.color ?? 'Blau'][0], face, side: 0, colorEffects: ctx.query.features.skins };
   }
-  /** Writes one part of the screen. Identical markup and look keep the nodes: WebKit drops a click whose pressed node was replaced. */
-  function part(id: string): (html: string, figure: ResultFigure) => void {
-    let shown: string | null = null, figures: ResizeObserver | null = null;
-    return (html, figure) => {
-      const next = JSON.stringify([html, figure]);
+  /**
+   * Writes one part of the screen. Identical markup and look keep the nodes: WebKit drops a click whose pressed node was replaced.
+   * A background reload keeps the scroll positions and the focus; another tab starts at the top.
+   */
+  function part(id: string): (html: string, figure: ResultFigure, scope: LeaderboardScope) => void {
+    let shown: string | null = null, tab: LeaderboardScope | null = null, figures: ResizeObserver | null = null;
+    return (html, figure, scope) => {
+      const next = JSON.stringify([html, figure, scope]);
       if (shown === next) return;
       shown = next; figures?.disconnect();
-      const host = $(id);
+      const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
+      const link = focused?.getAttribute('href');
+      const again = link ? `a[href="${link}"]` : focused?.id ? `#${focused.id}:not(:disabled)` : SCROLLERS.find(s => host.querySelector(s) === focused);   // a browser may focus a scroller itself
+      const tops = SCROLLERS.map(s => scope === tab ? host.querySelector(s)?.scrollTop ?? 0 : 0);
+      tab = scope;
       host.innerHTML = html;
+      SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
       figures = paintBeachPictures(host, [figure]);
       for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
+      if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
     };
   }
   const body = part('lb-body'), foot = part('lb-foot');
@@ -168,10 +189,10 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     const view = ctx.cloud?.leaderboard.view() ?? { status: 'off', reply: null };
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
     renderTop(view, scope);
-    body(leaderboardBody(view, scope), look('cheer'));
+    body(leaderboardBody(view, scope), look('cheer'), scope);
     $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-foot').hidden = !view.reply;
-    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), ctx.query.phase === 'menu', ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'));
+    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'), scope);
   }
   /** The scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
   function renderTop(view: LeaderboardView, scope: LeaderboardScope): void {

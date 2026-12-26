@@ -11,7 +11,7 @@ const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy'), row(4, 'D
 const others = top.map(r => ({ ...r, you: false }));
 const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30, regional: [] } });
 const board = (rows: LeaderboardRow[]): string => leaderboardBody(ready({ state: 'unrated' }, rows));
-const bar = (me: LeaderboardMe, play = true): string => leaderboardBar({ me, activeDays: 30 }, play);
+const bar = (me: LeaderboardMe, play: Parameters<typeof leaderboardBar>[1] = 'on'): string => leaderboardBar({ me, activeDays: 30 }, play);
 
 /** The podium places in document order: class of the place, the number on the step, and what the plate says. */
 const steps = (html: string) => [...html.matchAll(/<li class="(lb-at-[^"]*)"[^>]*>(.*?)<\/li>/gs)].map(m => ({
@@ -105,9 +105,9 @@ describe('the bar shows the own state (#2882 AC-3)', () => {
     expect(leaderboardBody(ready({ state: 'listed', row: me }, others))).not.toMatch(/Zed|lb-gap/);
   });
   it('over a match no search starts from here: the sentence stays, the button goes', () => {
-    expect(bar({ state: 'unrated' }, false)).toContain(t('screens.leaderboard.meUnrated'));
-    expect(bar({ state: 'unrated' }, false)).not.toContain('<button');
-    expect(bar(hidden, false)).toContain('id="lb-change"');
+    expect(bar({ state: 'unrated' }, 'none')).toContain(t('screens.leaderboard.meUnrated'));
+    expect(bar({ state: 'unrated' }, 'none')).not.toContain('<button');
+    expect(bar(hidden, 'none')).toContain('id="lb-change"');
   });
   it('always has your wobble', () => {
     for (const [me] of Object.values(cases)) expect(bar(me).match(/beach-figure/g)).toHaveLength(1);
@@ -204,7 +204,7 @@ describe('leaderboard name links to the public profile (#2325)', () => {
 // The server says "unrated" before it looks at the visibility: a first ranked match alone would not list this player.
 describe('the bar of a private profile without a rank (#2882 AC-3)', () => {
   it.each([{ state: 'unrated' }, { state: 'no-entry', rating: 1180, games: 9, provisional: true }] as LeaderboardMe[])('$state leads to the visibility', me => {
-    const html = leaderboardBar({ me, activeDays: 30 }, true, true);
+    const html = leaderboardBar({ me, activeDays: 30 }, 'on', true);
     expect(html).toContain(t('screens.leaderboard.meHidden'));
     expect(html).toContain('id="lb-change"');
     expect(html).not.toContain('id="lb-play"');

@@ -24,7 +24,7 @@ describe('rating display across screens', () => {
       .toBe(t('online.rating.provisional', { rating: '1500' }));
     expect(leaderboardRow({ rank: 1, name: 'Ada', country: 'DE', rating: 1499.6, games: 30, provisional: false, you: false }))
       .toContain('<span class="lb-rating">1500</span>');
-    expect(leaderboardBar({ me: { state: 'listed', row: { rank: 1, name: 'Ada', country: 'DE', rating: 1499.6, games: 30, provisional: false, you: true } }, activeDays: 30 }, true))
+    expect(leaderboardBar({ me: { state: 'listed', row: { rank: 1, name: 'Ada', country: 'DE', rating: 1499.6, games: 30, provisional: false, you: true } }, activeDays: 30 }, 'on'))
       .toContain('<b>1500</b>');
     expect(ratingRowModel(true, { kind: 'rated', before: 1512.4, after: 1499.6, provisional: false }))
       .toMatchObject({ before: '1512', after: '1500', delta: { text: '−12', tone: 'loss' } });
