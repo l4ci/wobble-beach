@@ -5,8 +5,8 @@ import { createSignalAdmission } from '../signal-admission';
 import { guarded } from '../socket-guard';
 import { createWatchHub, type Viewer, type WatchHub, type WatchHubOptions } from '../watch';
 
-/** Spectator sockets: per match, in total, per address at once, and new ones per address and minute. `openMs`: how long one may stay without naming its match. Apart from the players' `/signal` sockets. */
-export interface WatchLimits { perMatch: number; total: number; perIp: number; connectsPerMinute: number; openMs: number }
+/** Spectator sockets: per match, in total, per address at once, and new ones per address and minute. `openMs`: how long one may stay without naming its match. `lingerMs`: how long the players go on sending after the last one left. Apart from the players' `/signal` sockets. */
+export interface WatchLimits { perMatch: number; total: number; perIp: number; connectsPerMinute: number; openMs: number; lingerMs?: number }
 const DEFAULT_WATCH_LIMITS: WatchLimits = { perMatch: 100, total: 500, perIp: 20, connectsPerMinute: 30, openMs: 10_000 };
 const PUMP_MS = 250, MAX_MESSAGE_BYTES = 256;
 /** Reads of the list per address and minute: an open list reads every 10 s, and many phones can share one address. */
@@ -14,8 +14,8 @@ const LISTS_PER_MINUTE = 240;
 
 /** `GET /watch/matches`: the running matches, for everybody. `GET /watch` (WebSocket): `open` names a running match, then the server sends what it is built from and its inputs, 5 s late. A spectator has nothing else to say. */
 export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs: number }, showsStatus: WatchHubOptions['showsStatus'], limits: Partial<WatchLimits> = {}): WatchHub {
-  const { perMatch, total, perIp, connectsPerMinute, openMs } = { ...DEFAULT_WATCH_LIMITS, ...limits };
-  const hub = createWatchHub({ now: clock.now, perMatch, total, showsStatus });
+  const { perMatch, total, perIp, connectsPerMinute, openMs, lingerMs } = { ...DEFAULT_WATCH_LIMITS, ...limits };
+  const hub = createWatchHub({ now: clock.now, perMatch, total, showsStatus, lingerMs });
   const admission = createSignalAdmission({ signalSocketsTotal: total, signalSocketsPerIp: perIp }, null);
   const live = new Map<{ terminate(): void; ping(): void }, boolean>();
   const pump = setInterval(() => hub.pump(), PUMP_MS);

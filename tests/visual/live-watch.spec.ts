@@ -91,3 +91,19 @@ test('the play screen has the strip from the start once the main menu asked @des
   await openPlay(page);
   await expect(page.locator('#live-strip small')).toHaveText('3 Matches laufen');
 });
+
+test('a match alone stands in the middle, and its score has room at the colon @desktop @mobile', async ({ page }) => {
+  await boot(page, { list: async () => [match('m1')] });
+  await openPlay(page); await page.click('#live-strip'); await shown(page, '#m-watch');
+  await finishAnimations(page);
+  const at = await page.locator('[data-live="m1"]').evaluate(card => {
+    const middle = (e: Element): number => { const r = e.getBoundingClientRect(); return r.x + r.width / 2; };
+    const score = card.querySelector('.rp-score')!, digit = document.createRange(), colon = score.querySelector('i');
+    digit.selectNodeContents(score.firstChild!);
+    return { off: Math.abs(middle(card) - middle(card.parentElement!)), text: score.textContent, gap: colon ? colon.getBoundingClientRect().x - digit.getBoundingClientRect().right : 0 };
+  });
+  expect(at.text).toBe('0:0');
+  expect(at.off).toBeLessThan(2);
+  // The outline of the digits is 3 px wide on each side.
+  expect(at.gap).toBeGreaterThan(6);
+});

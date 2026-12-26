@@ -27,7 +27,7 @@ export type OpenResult = 'ok' | 'not-found' | 'full';
 export interface WatchHubOptions {
   now(): number;
   /** Most spectators of one match, and of all matches together. */
-  perMatch: number; total: number;
+  perMatch: number; total: number; lingerMs?: number;
   /** Whether the account shows its online status; asked once when it takes a seat. A failed read counts as no. */
   showsStatus(account: string): Promise<boolean>;
 }
@@ -89,7 +89,7 @@ const mayWatch = ({ seats }: Stream): boolean =>
 const say = (viewer: Viewer, msg: WatchServerMsg): void => viewer.send(JSON.stringify(msg));
 
 /** Matches as spectators see them: a growing input log per watched match, released only when both players sent the same and after the delay. In memory; a restart ends watching, not the match. */
-export function createWatchHub({ now, perMatch, total, showsStatus }: WatchHubOptions): WatchHub {
+export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = LINGER_MS }: WatchHubOptions): WatchHub {
   const byRoom = new Map<string, Stream>(), streams = new Set<Stream>();
   let held = 0;
 
@@ -183,7 +183,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus }: WatchHubOp
     if (s.viewers.size && !mayWatch(s)) dismiss(s, 'unavailable');
     if (s.viewers.size) s.idle = null;
     else if (s.closing !== null) { drop(s, 'over'); return; }
-    else if (s.on && at - (s.idle ??= at) >= LINGER_MS) { s.idle = null; turn(s, false); }
+    else if (s.on && at - (s.idle ??= at) >= lingerMs) { s.idle = null; turn(s, false); }
     const head = agreed(s), known = s.parts.filter(p => p.until <= s.verified);
     const held = known.findIndex(p => at < p.at + WATCH_DELAY_MS), released = held < 0 ? known.length : held;
     // A part arrives with its last tick, so the whole delay runs from there.

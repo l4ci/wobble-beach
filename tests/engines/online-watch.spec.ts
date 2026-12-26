@@ -49,7 +49,7 @@ async function quick(page: Page): Promise<void> {
 
 async function duel(browser: Browser, rate: number) {
   const ports = playwrightPorts('engines', process.env, test.info().config.workers), port = ports.workerPort(test.info().parallelIndex);
-  const app = await testApp({ newSecret: () => randomBytes(32).toString('hex'), limits: DEFAULT_LIMITS, watch: { connectsPerMinute: 1000 } });
+  const app = await testApp({ newSecret: () => randomBytes(32).toString('hex'), limits: DEFAULT_LIMITS, watch: { connectsPerMinute: 1000, lingerMs: 0 } });
   await app.listen({ host: '127.0.0.1', port });
   try {
     // Small, without decoration: software drawing alone would fill the slowed main thread, and a full thread shows no difference.
