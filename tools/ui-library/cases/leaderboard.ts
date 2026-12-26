@@ -6,6 +6,7 @@ import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } from '@wobble/shared/protocol';
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import type { LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
+import { onlineView } from '../net-fixture';
 import { screenModel } from '../screen-fixture';
 import { click } from '../acts';
 import { cloudOf } from '../cloud-fixture';
@@ -40,10 +41,10 @@ const mine = (rank: number): LeaderboardMe => ({ state: 'listed', row: row(rank,
 const withMe = (me: LeaderboardMe): LeaderboardRow[] => TOP.map(r => me.state === 'listed' && r.rank === me.row.rank ? { ...r, you: true } : r);
 
 /** The mounted case: its view object (returned by the fixture port) and the screen's render. */
-let live: { view: Mutable<LeaderboardView>; render(): void } | null = null;
+let live: { view: Mutable<LeaderboardView>; online: ReturnType<typeof onlineView>; render(): void } | null = null;
 const set = (status: LeaderboardView['status'], next: LeaderboardReply | null) => async (): Promise<void> => {
   if (!live) throw new Error('No leaderboard case is mounted');
-  Object.assign(live.view, { status, reply: next }); live.render();
+  Object.assign(live.view, { status, reply: next }); live.online.conn = onlineView().conn; live.render();
   await painted();
 };
 /** The picture and the wobbles draw after the markup stands. */
@@ -55,14 +56,16 @@ async function mount(fixture: FixtureContext, visibility: 'public' | 'private', 
     import('../../../src/ui/screens/leaderboard'),
     screenModel(fixture, { profile: true, account: 'signed-in', board: { status: 'ready', visibility }, leaderboard: view }),
   ]);
+  const online = onlineView();
   const handle = mountLeaderboard(cardRoot(), {
     ...model.ctx,
+    query: { features: model.ctx.query.features, phase: 'menu', online },
     actions: { showProfile: from => fixture.emit({ name: 'leaderboard.change', value: from }), online: { ranked: () => fixture.emit({ name: 'leaderboard.ranked' }) } },
     screens: { onlineStatus: { open: from => fixture.emit({ name: 'leaderboard.search', value: from }) } } as LeaderboardPorts['screens'],
   }, () => fixture.emit({ name: 'leaderboard.back' }));
   model.ctx.router.register(handle.def, handle.el);
   handle.show();
-  live = { view, render: () => handle.render() };
+  live = { view, online, render: () => handle.render() };
   await painted();
 }
 
@@ -113,6 +116,11 @@ const expectations: StateExpectation[] = [
   { state: 'outside', selector: '#lb-foot .lb-value > b', text: '1180' },
   ...say('no-entry', 'screens.leaderboard.meNoEntry', null, ready({ state: 'no-entry', rating: 1180, games: 9, provisional: true })),
   ...say('unrated', 'screens.leaderboard.meUnrated', ['lb-play', 'screens.leaderboard.play'], ready({ state: 'unrated' })),
+  // A search runs in the background: the button is disabled as the Ranked tile of the Play menu is.
+  { state: 'searching', selector: '#lb-foot > button#lb-play:disabled', text: key('screens.leaderboard.play'), act: async () => {
+    await ready({ state: 'unrated' })();
+    live!.online.conn = onlineView({ conn: { phase: 'waiting' } }).conn; live!.render(); await painted();
+  } },
   ...say('inactive', 'screens.leaderboard.meIdle', ['lb-play', 'screens.leaderboard.play'], ready({ state: 'inactive', rating: 1180, games: 9, provisional: true, hidden: false }), { days: 30 }),
   { state: 'few', selector: `${at(2)} .lb-plate-name`, text: 'Ada', absent: `${at(3)}, .lb-row`, act: set('ready', reply({ state: 'unrated' }, TOP.slice(0, 2))) },
   // Ties: the same height and colour for the same rank; tied players without a step lead the list with rank and medal.
@@ -153,7 +161,7 @@ const expectations: StateExpectation[] = [
 const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
-    description: `The board (#2882): the first three players on the podium with name, flag and rating, your own wobble when you are one of them, the list from place 4, the window of the board beside the tabs, and one bar at the bottom with your state. States: the sign-in hint (only without an account server), loading, an error with Retry, an empty board, the own place in the list, on the podium, outside the list (rank 140) and on place 40 of a longer list, provisional ratings in words, no entry, unrated, inactive (no ranked duel in 30 days), two players, ties on the podium (1, 2, 2, 4: equal steps) and past it (five on rank 1: the last two lead the list with the medal), long names, the same board while it reloads and after a failed reload. With regional boards (#1699) the tabs Global, continent and country; the country board selected; Global again when the selected board is gone from the next reply; and region names too long for one line on a phone. A player without an account (#2322) sees the public board and, in the bar, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
+    description: `The board (#2882): the first three players on the podium with name, flag and rating, your own wobble when you are one of them, the list from place 4, the window of the board beside the tabs, and one bar at the bottom with your state. States: the sign-in hint (only without an account server), loading, an error with Retry, an empty board, the own place in the list, on the podium, outside the list (rank 140) and on place 40 of a longer list, provisional ratings in words, no entry, unrated, the same while a search runs (the button is disabled), inactive (no ranked duel in 30 days), two players, ties on the podium (1, 2, 2, 4: equal steps) and past it (five on rank 1: the last two lead the list with the medal), long names, the same board while it reloads and after a failed reload. With regional boards (#1699) the tabs Global, continent and country; the country board selected; Global again when the selected board is gone from the next reply; and region names too long for one line on a phone. A player without an account (#2322) sees the public board and, in the bar, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory, beach picture, flags, wobble renderer and close X; the profile and board entry live in the fixture.',
      expectations,
     mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
