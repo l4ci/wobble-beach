@@ -5,6 +5,6 @@ export const COLOR_ORDER = [
   'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta',
   'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
   'Sonnenuntergang', 'Tarnfarbe', 'Zebra', 'Leopard', 'Pastellregenbogen', 'Giraffe', 'Kuh', 'Tiger', 'Dalmatiner',
-  'Frosch', 'Konfetti', 'Herzen', 'Kleeblatt', 'Ostereier', 'Skelett', 'Zombie', 'Lebkuchen', 'Raureif', 'Brandung', 'Koi',
+  'Frosch', 'Konfetti', 'Herzen', 'Kleeblatt', 'Ostereier', 'Skelett', 'Zombie', 'Lebkuchen', 'Raureif', 'Brandung', 'Koi', 'Einhorn',
 ] as const;
 export type ColorName = typeof COLOR_ORDER[number];

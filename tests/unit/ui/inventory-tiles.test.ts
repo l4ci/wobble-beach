@@ -224,6 +224,7 @@ describe('tilesFor', () => {
       'showercap',
       'plungerhat',
       'jellyhood', 'lighthouse', 'headphones', 'rallyband',
+      'unicornhorn', 'sweatband', 'glasshelmet', 'jethelmet',
     ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 5)).toEqual(['bumps', 'plain', 'spiky', 'wavehead', 'scallophead']);
   });

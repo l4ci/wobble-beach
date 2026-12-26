@@ -33,9 +33,12 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   // #2807: both helmets enclose the face, down to the neck below the mouth.
   divinghelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
   knighthelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
+  // #2924: the same envelope for two more helmets that enclose the head.
+  glasshelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
+  jethelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */

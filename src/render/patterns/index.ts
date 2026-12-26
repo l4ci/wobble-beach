@@ -20,6 +20,7 @@ import { gingerbread } from './gingerbread';
 import { frost } from './frost';
 import { shorebreak } from './shorebreak';
 import { koi } from './koi';
+import { unicorn } from './unicorn';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
@@ -43,6 +44,7 @@ export const PATTERNS: Record<PatternId, PatternSpec> = {
   frostedice: frost,
   shorebreak,
   koi,
+  unicorn,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */

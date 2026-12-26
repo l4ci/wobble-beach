@@ -251,6 +251,16 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'kitefestival', slot: 'body', rarity: 'pearl', release: '0.32.0' },
   { kind: 'part', id: 'rallyband', slot: 'head-top', rarity: 'pebble', release: '0.32.0' },
   { kind: 'part', id: 'signalwhistle', slot: 'neck', rarity: 'shell', release: '0.32.0' },
+  // #2924, first group: unicorn, bodybuilder, astronaut and fighter pilot.
+  { kind: 'part', id: 'unicornhorn', slot: 'head-top', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'unicornmane', slot: 'hair', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'unicornbody', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'sweatband', slot: 'head-top', rarity: 'pebble', release: '0.37.0' },
+  { kind: 'part', id: 'muscleshirt', slot: 'body', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'glasshelmet', slot: 'head-top', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'jethelmet', slot: 'head-top', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'oxygenmask', slot: 'mouth', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'flightsuit', slot: 'body', rarity: 'starfish', release: '0.37.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },
@@ -333,6 +343,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'color', id: 'color:Raureif', rarity: 'starfish', season: 'winter', release: '0.17.0' },
   { kind: 'color', id: 'color:Brandung', rarity: 'shell', release: '0.32.0' },
   { kind: 'color', id: 'color:Koi', rarity: 'starfish', release: '0.32.0' },
+  { kind: 'color', id: 'color:Einhorn', rarity: 'starfish', release: '0.37.0' },
 ];
 
 /** Item ids of a record: a part's base id first, then its variants. */
