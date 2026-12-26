@@ -44,7 +44,7 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: `replay-${docs.length}`, createdAt: docs.length, build: 'test' }), save: doc => { docs.push(doc); service.onMatchEnd(doc); } },
   };
-  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, lost: () => false,
     blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
     hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,

@@ -29,6 +29,8 @@ export interface EffectSinks {
   faces: [FaceState, FaceState];
   mode(): GameMode;
   rand(): number;
+  /** The one person this match is shown to lost to `winner` (#2887). False for two people on one device, bots only and a viewer without a side. */
+  lost(winner: Side): boolean;
   blobColor(i: number): string;
   nameOf(i: number): string;
   /** The post-tick match leaves a side one point from winning the match (#2527, `matchPointSides`). Absent: never. */
@@ -94,9 +96,9 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
         showScoreFx(hud, idx);
-        let list: readonly string[];
-        if (s.mode() !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
-        else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
+        // Only the gift against a bot has its own texts: they name the bot.
+        const gift = s.mode() === 'bot' ? QUIPS.playerGift : QUIPS.gift2p;
+        const list = s.lost(idx) ? (greedy ? QUIPS.botGreedy : QUIPS.bot) : (greedy ? gift : QUIPS.player);
         const callout = quip(list, s.rand), reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf);
         if (!e.ends && s.matchPoint?.()) {
           // #2685: both texts share the point pause, one after the other, and the court is free when the serve starts.

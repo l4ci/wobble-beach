@@ -25,7 +25,7 @@ function rig(mode: 'bot' | '2p' | 'tournament' = 'bot') {
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop, ticket: TICKET,
     ticketEnded: (e: MatchTicketEnd) => { ended.push(e); },
   } as unknown as SessionDeps;
-  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+  const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, lost: () => false,
     blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
     hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,

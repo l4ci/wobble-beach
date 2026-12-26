@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { handleSimEvents, type EffectSinks } from '../../../src/game/effects-bridge';
 import { clearZoom, createHud, showZoom, syncPendingZoom, tickHud } from '../../../src/game/hud-state';
-import { t } from '../../../src/i18n';
+import { loadLang, setLang, t } from '../../../src/i18n';
+import { LANGS } from '@wobble/shared/languages';
 import { POINT_PAUSE_TICKS } from '../../../src/sim/rules';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
 import { tickFaces, type FaceState } from '../../../src/game/faces';
 
-function setup(mode: GameMode = 'bot', rand = () => 0) {
+/** `own`: the side of the one person on this device, null for two players or none. */
+function setup(mode: GameMode = 'bot', rand = () => 0, own: 0 | 1 | null = mode === 'bot' ? 0 : null) {
   const calls: unknown[][] = [];
   const rec = (name: string) => (...a: unknown[]) => { calls.push([name, ...a]); };
   const hud = createHud();
   const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
-    hud, faces, mode: () => mode, rand,
+    hud, faces, mode: () => mode, rand, lost: winner => own !== null && own !== winner,
     hitSound: rec('hitSound'), wallSound: rec('wallSound'), netSound: rec('netSound'), pointSound: rec('pointSound'), matchEndSound: rec('matchEndSound'),
     countdownSound: rec('countdownSound'), serveSound: rec('serveSound'), jumpSound: rec('jumpSound'), landSound: rec('landSound'), sandSound: rec('sandSound'), buzz: rec('buzz'),
     spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'), landNear: rec('landNear'),
@@ -94,6 +96,44 @@ describe('handleSimEvents', () => {
     expect(pick('bot', 0, true)).toBe(QUIPS.playerGift[0]);
     expect(pick('bot', 0, false)).toBe(QUIPS.player[0]);
     expect(pick('bot', 1, false)).toBe(QUIPS.bot[0]);
+  });
+  describe('callout of an online point (#2887)', () => {
+    const point = { kind: 'point', winner: 0, reason: 'touches', greedy: true, x: 0, y: 0 } as const;
+    /** Every text the callout can take, in list order. */
+    const callouts = (own: 0 | 1, winner: 0 | 1, greedy: boolean): (string | undefined)[] => Array.from({ length: 40 }, (_, i) => {
+      const { hud, sinks } = setup('online', () => i / 40, own);
+      handleSimEvents([{ ...point, winner, greedy }], sinks);
+      return hud.zoomFx?.text;
+    }).filter((text, i, all) => text !== all[i - 1]);
+    for (const own of [0, 1] as const) {
+      const other = own === 0 ? 1 : 0;
+      it(`side ${own} reads a cheer for a won point and a losing text for a lost one`, () => {
+        expect(callouts(own, own, false)).toEqual(QUIPS.player);
+        expect(callouts(own, other, false)).toEqual(QUIPS.bot);
+      });
+      it(`side ${own} reads thanks for a gift and the touch limit for its own fault`, () => {
+        expect(callouts(own, own, true)).toEqual(QUIPS.gift2p);
+        expect(callouts(own, other, true)).toEqual(QUIPS.botGreedy);
+      });
+    }
+    it('both sides see the winner\'s colour and the same reason', () => {
+      for (const winner of [0, 1] as const) {
+        const [host, guest] = ([0, 1] as const).map(own => {
+          const { hud, sinks } = setup('online', () => 0, own);
+          handleSimEvents([{ ...point, winner }], sinks);
+          return hud;
+        });
+        expect([host.zoomFx?.color, guest.zoomFx?.color]).toEqual(Array(2).fill(winner === 0 ? '#aaa' : '#bbb'));
+        expect(host.reason).toContain(winner === 0 ? 'Zwei' : 'Eins'); expect(guest.reason).toBe(host.reason);
+      }
+    });
+    it('no text of a match between people names a bot, in any language', async () => {
+      for (const lang of LANGS) {
+        await loadLang(lang); setLang(lang);
+        for (const list of [QUIPS.player, QUIPS.gift2p, QUIPS.bot, QUIPS.botGreedy]) expect(list.join(' '), lang).not.toMatch(/\bBO[TC]/i);
+      }
+      setLang('de');
+    });
   });
   it('setEnd writes a held zoom and clears the reason', () => {
     const { hud, sinks } = setup();

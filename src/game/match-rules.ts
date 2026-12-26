@@ -1,9 +1,11 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
 import { configFromRules, type ReplayRules } from '../sim/replay';
-import type { MatchConfig } from '../sim/types';
+import type { MatchConfig, Side } from '../sim/types';
 import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
+import type { ReplayDoc } from '../storage/replay-codec';
+import { replayOwnSide } from '../storage/replay-own-side';
 import type { AppState, OnlinePhase, Session } from './state';
 import { botEvent, effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
@@ -43,6 +45,11 @@ export function bothNamed(app: AppState): boolean { return twoHumans(app) || app
 export function deviceLost(app: AppState, winner: number): boolean {
   const s = app.session;
   return (s.mode === 'bot' && winner === 1) || (s.mode === 'online' && winner !== s.online.side);
+}
+/** `deviceLost` for a replay: two people at one device always cheer the winner, also when a tournament replay knows the player's side. */
+export function replayLost(doc: ReplayDoc, winner: Side): boolean {
+  const { mode } = doc.rules, own = replayOwnSide(doc);
+  return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
 }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {

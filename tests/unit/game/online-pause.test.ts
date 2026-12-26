@@ -43,7 +43,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0, trans
     const app = createAppState({ createFxState, rng: seededRng(side + 1) });
     const recorded: number[] = [], forfeits: number[] = [];
     const sinks = {
-      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: () => false,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
       onMatchEnd: (e: OnlineEvent) => { if (e.kind === 'forfeit') forfeits.push(e.winner); },
       onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {

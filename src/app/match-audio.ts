@@ -3,10 +3,9 @@ import type { gameSounds } from '../audio/game-sounds';
 import type { End } from '../audio/match-sounds';
 import type { EffectSinks } from '../game/effects-bridge';
 import { matchRuns } from '../game/match-liveness';
-import { deviceLost } from '../game/match-rules';
+import { deviceLost, replayLost } from '../game/match-rules';
 import type { AppState, Session } from '../game/state';
 import type { Side } from '../sim/types';
-import { replayOwnSide } from '../storage/replay-own-side';
 
 /**
  * The match sounds that need the session (#2878): the chosen point sound, whether this device lost, and the crowd. The attract
@@ -16,10 +15,7 @@ export function createMatchAudio(app: AppState, sounds: typeof gameSounds, crowd
   const S = app.session, people = (): boolean => !S.attract;
   function lost(winner: Side): boolean {
     const doc = S.replayPlayer?.doc;
-    if (!doc) return deviceLost(app, winner);
-    // As in the live match (`deviceLost`): two people at one device always cheer the winner, also when a tournament replay knows the player's side.
-    const { mode } = doc.rules, own = replayOwnSide(doc);
-    return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
+    return doc ? replayLost(doc, winner) : deviceLost(app, winner);
   }
   return {
     hitSound(idx, smash, speed) { crowd.hit(idx, smash); sounds.hitSound(idx, smash, speed); },

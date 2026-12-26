@@ -111,11 +111,14 @@ export class ReplayService {
     return `${ORIGIN}/#replay=${encodeURIComponent(shareId)}`;
   }
 
+  /** Without the own side: it is the side of the player who shared the replay, not of the viewer (#2887). */
   async openShared(shareId: string): Promise<ReplayDoc | 'gone'> {
     if (!shareId || !this.cloud) return 'gone';
     try {
       const doc = await this.cloud.loadShared(shareId);
-      return validateReplayDoc(doc) && this.verify(doc) === 'ok' ? doc : 'gone';
+      if (!validateReplayDoc(doc) || this.verify(doc) !== 'ok') return 'gone';
+      const { ownSide: _sharer, ...shared } = doc;
+      return shared;
     } catch (error) {
       if (error instanceof ReplayRequestError && error.status === 404) return 'gone';
       throw error;

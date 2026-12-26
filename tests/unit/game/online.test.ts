@@ -2,9 +2,10 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { QUIPS } from '../../../src/data/quips';
 import { OVER_GRACE_MS, RECONNECT_MS } from '../../../src/config/net';
 import { onlineMatch, onlineColors, onlineProfileAt, quitDeparture, type OnlineVerify } from '../../../src/game/online-match';
-import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
+import { bothNamed, deviceLost, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
@@ -27,7 +28,7 @@ function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) 
   const recorded: number[] = [];
   const hold = { frame: IDLE, tick: 0 };
   const sinks = {
-    hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+    hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: (w: Side) => deviceLost(app, w),
     blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
     onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
       burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
@@ -161,6 +162,29 @@ describe('cosmetics per side (AC-3)', () => {
   it('an unknown guest colour counts as taken', () => {
     expect(onlineColors([cos('a', 'Blau'), cos('b', 'Nope')])).toEqual(['Blau', 'Orange']);
     expect(onlineColors([cos('a', 'Orange'), cos('b', 'Blau')])).toEqual(['Orange', 'Blau']);
+  });
+});
+
+describe('point callout per side (#2887)', () => {
+  it('after each point the winner reads a cheer and the loser a losing text, on host and guest', () => {
+    const link = fakeLink({ seed: 1 });
+    const peers: [Peer, Peer] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    const mid = (list: readonly string[]): string => list[Math.floor(0.5 * list.length)]!;
+    const seen: string[][] = [[], []], expected: string[][] = [[], []];
+    peers.forEach((p, side) => {
+      let winner: Side | null = null;
+      p.deps.sinks.pointSound = w => { winner = w; };
+      const controls = p.deps.controls;
+      // Read in the tick after the point, when its callout is on show.
+      p.deps.controls = () => {
+        const zoom = p.app.session.hud.zoomFx;
+        if (winner !== null && zoom) { seen[side]!.push(zoom.text); expected[side]!.push(mid(winner === side ? QUIPS.player : QUIPS.bot)); winner = null; }
+        return controls();
+      };
+    });
+    play(link, peers, () => expected.every(list => new Set(list).size === 2));
+    expect(expected.map(list => new Set(list).size), 'each side won and lost a point').toEqual([2, 2]);
+    expect(seen).toEqual(expected);
   });
 });
 
