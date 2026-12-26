@@ -35,6 +35,13 @@ export interface PeerLink {
   close(): void;
   /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
   onClose(cb: () => void): () => void;
+  /**
+   * `true` once ICE has said `disconnected` for `ICE_WEAK_MS`, `false` when it recovers after that. The path may still come
+   * back, so the link stays open and in use: the caller only prepares another one beside it. Returns the unsubscribe.
+   */
+  onWeak(cb: (weak: boolean) => void): () => void;
+  /** How long ago the last message of the other side arrived; from the opening while there was none. */
+  silentMs(): number;
   pairType(): Promise<PairType>;
   /**
    * The DTLS fingerprint(s) of the other side, from its description; DTLS made sure it holds the key. With one
@@ -70,6 +77,8 @@ export interface ConnectCommon {
   onNegotiating?(): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
   keepSignaling?: boolean;
+  /** Ends the attempt without a failure report: a link prepared beside a path that came back is not needed any more. */
+  abort?: AbortSignal;
   /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
   certificate?: RTCCertificate;
 }
@@ -139,6 +148,8 @@ const MAX_PEER_MESSAGE_CHARS = 16_384;
 
 /** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
 export const ICE_DISCONNECTED_GRACE_MS = 4000;
+/** How long ICE `disconnected` lasts before another link is prepared while the old one may still come back (#2931). */
+export const ICE_WEAK_MS = 1000;
 
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
@@ -198,27 +209,42 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
   const listeners = new Set<(msg: NetMsg) => void>();
   const backlog: NetMsg[] = [];
   const closeCbs = new Set<() => void>();
-  let closed = false;
+  const weakCbs = new Set<(weak: boolean) => void>();
+  let closed = false, weak = false, heardAt = Date.now();
 
+  const setWeak = (next: boolean) => {
+    if (closed || weak === next) return;
+    weak = next;
+    for (const cb of [...weakCbs]) cb(next);
+  };
   const ended = () => {
     if (closed) return;
     closed = true;
+    clearTimeout(weakTimer); clearTimeout(lostTimer);
     for (const cb of [...closeCbs]) cb();
   };
   dc.addEventListener('message', e => {
+    heardAt = Date.now();
     const msg = decodeNetMsg(e.data);
     if (!msg) return;
     if (listeners.size === 0) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
+  let weakTimer: ReturnType<typeof setTimeout> | undefined;
   /** ICE `disconnected` is often a real drop; the browser may take ~30 s to say `failed`. A short blip recovers inside the grace. */
   let lostTimer: ReturnType<typeof setTimeout> | undefined;
   pc.addEventListener('iceconnectionstatechange', () => {
     const state = pc.iceConnectionState;
-    if (state === 'failed' || state === 'closed') { clearTimeout(lostTimer); ended(); }
-    else if (state === 'disconnected') lostTimer ??= setTimeout(ended, ICE_DISCONNECTED_GRACE_MS);
-    else { clearTimeout(lostTimer); lostTimer = undefined; }
+    if (state === 'failed' || state === 'closed') ended();
+    else if (state === 'disconnected') {
+      weakTimer ??= setTimeout(() => setWeak(true), ICE_WEAK_MS);
+      lostTimer ??= setTimeout(ended, ICE_DISCONNECTED_GRACE_MS);
+    } else {
+      clearTimeout(weakTimer); clearTimeout(lostTimer);
+      weakTimer = lostTimer = undefined;
+      setWeak(false);
+    }
   });
 
   return {
@@ -232,6 +258,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     },
     close() { dc.close(); pc.close(); ended(); },
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
+    onWeak(cb) { weakCbs.add(cb); return () => { weakCbs.delete(cb); }; },
+    silentMs: () => Date.now() - heardAt,
     pairType: () => pairTypeOf(pc),
     remoteFingerprint: fingerprintOf(pc.remoteDescription?.sdp),
   };
@@ -244,7 +272,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
-  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating } = options;
+  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating, abort } = options;
   /** Quick match and Ranked: the server pairs us and picks the seat. */
   const search = options.role === 'quick' ? options.quick : options.role === 'ranked' ? options.ranked : undefined;
   return new Promise<PeerLink>((resolve, reject) => {
@@ -292,6 +320,12 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       if (!keepSignaling) signaling.close();
       logConnectFailure({ ...diag, reason, role: wanted, elapsedMs: Date.now() - startedAt });
       reject(new ConnectError(reason, diag));
+    };
+    const cancel = () => {
+      if (settled) return;
+      finish(); drop();
+      if (!keepSignaling) signaling.close();
+      reject(new ConnectError('signaling-closed'));
     };
     const failEvent = (reason: 'event-expired' | 'event-unavailable') => {
       if (settled) return;
@@ -451,7 +485,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
             if (role === 'host') { if (msg.peer !== false) { markNegotiating(); guard(offer()); } } else { markNegotiating(); listen(); }
             break;
           }
-          if (role === 'host') break;   // a rejoining host: the guest says `ready`
+          if (role === 'host') { askPeer(); break; }   // a rejoining host: the guest says `ready`
           // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
           if (rejoin) { sayReady(); break; }
           if (msg.role !== 'guest') { fail('not-found'); break; }   // the host left: nobody to offer
@@ -501,9 +535,12 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     }
     offs.push(signaling.onMessage(onMessage));
 
+    /** A rejoining host cannot offer before the guest listens. The guest may not have noticed the loss yet: an inert `ready` tells it that the host looks for it. */
+    function askPeer(): void { send({ kind: 'ready', listener: 0 }); }
     function resumeMember(): void {
       if (role === 'guest') sayReady();
       else if (rejoin?.peerReady !== undefined) guard(offer(rejoin.peerReady));
+      else askPeer();
     }
     function finishRefresh(ice?: readonly IceServer[]): void {
       if (settled || !refreshing) return;
@@ -523,6 +560,9 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       signaling.send({ t: 'turn', ...reuseHint, request: refreshRequest });
     }
     if (!isCurrent()) { fail('signaling-closed'); return; }
+    if (abort?.aborted) { cancel(); return; }
+    abort?.addEventListener('abort', cancel);
+    offs.push(() => abort?.removeEventListener('abort', cancel));
     if (options.role === 'ranked') {
       const { pass, onTicket } = options.ranked;
       // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.

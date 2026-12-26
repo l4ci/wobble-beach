@@ -212,6 +212,14 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
+      // A player on a new socket whose old one died without a close: the server would hold the dead one for up to two pings (20 s) and answer `full`.
+      const held = seat === undefined ? undefined : (['host', 'guest'] as const).find(role => room[role] && sameToken(seat, room.seats[role]));
+      if (held) {
+        roomOf.delete(room[held]!);
+        room[held] = null; room.handshake = false;
+        const { waiting, ice } = enter(code, room, held, member, turnUser);
+        return { role: held, seat: room.seats[held], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
+      }
       if (room.challenge) {
         let role: SignalRole | undefined;
         for (const candidate of ['host', 'guest'] as const) {

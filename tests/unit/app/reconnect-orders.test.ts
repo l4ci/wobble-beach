@@ -519,12 +519,16 @@ describe('how long the match stands still (issue 2931)', () => {
   });
 
   it.each(['host', 'guest'] as const)('changes within 2 s when the %s left its network: its socket dies at once, the server still holds the old one', async side => {
-    const rig = await match();
+    const rig = await match(), { net } = rig;
+    // The ticks of a running match: the last ones still arrive after the socket died.
+    const talk = setInterval(() => { net.pair!.host.send('{}'); net.pair!.guest.send('{}'); }, 16);
+    await rig.advance(500);
     rig.net.losePath();
     const release = rig.net.killSocket(side, { zombie: true });
     setTimeout(release, 20_000);   // the server gives the dead socket up after two pings
     expect(await standstill(rig)).toBeLessThan(2000);
     await rig.advance(21_000);
+    clearInterval(talk);
     expect(rig.phases()).toEqual(['playing', 'playing']);
   });
 

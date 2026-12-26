@@ -76,13 +76,13 @@ async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<s
     await Promise.all(pages.map(page => page.evaluate(() => { (Reflect.get(window, '__still') as { longest: number }).longest = 0; })));
     if (gapMs) { forwarder.loss = 1; await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0; }
     else { forwarder.cut(); if (left) proxies[left === 'host' ? 0 : 1]!.die(); }
-    for (const [i, page] of pages.entries()) await expect.poll(async () => (await read(page)).ticks, { timeout: 60_000 }).toBeGreaterThan(before[i]!.ticks + 240);
+    for (const [i, page] of pages.entries()) await expect.poll(async () => (await read(page)).ticks, { timeout: 60_000 }).toBeGreaterThan(Math.max(before[i]!.ticks + 240, 640));
     const after = await Promise.all(pages.map(read));
-    const tick = Math.floor(Math.min(...after.map(a => a.ticks)) / 600) * 600 - 1;
-    const sums = tick > 0 ? await Promise.all(pages.map(page => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick))) : [];
-    expect(new Set(sums).size).toBeLessThanOrEqual(1);
+    const sums = await Promise.all(pages.map(page => page.evaluate(() => window.__wbDebug!.online.checksum())));
+    expect(sums[0]).not.toBeNull();
+    expect(sums[1]).toBe(sums[0]);
     expect(await Promise.all(pages.map(phase))).toEqual(['playing', 'playing']);
-    return `[#2931] ${name}: stands still ${after.map(a => Math.round(a.longest)).join(' / ')} ms (host / guest), new connections ${after.map((a, i) => a.peers - before[i]!.peers).join(' / ')}, checksums after tick ${tick}: ${sums.join(' / ') || 'not reached'}`;
+    return `[#2931] ${name}: stands still ${after.map(a => Math.round(a.longest)).join(' / ')} ms (host / guest), new connections ${after.map((a, i) => a.peers - before[i]!.peers).join(' / ')}, checksums ${sums.join(' / ')}`;
   } finally {
     forwarder?.close();
     proxies.forEach(p => p.close());

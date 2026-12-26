@@ -11,6 +11,10 @@ export interface SignalLifecyclePorts {
   isHost(): boolean;
   /** A match runs right now. */
   running(): boolean;
+  /** The other side said `ready`: during a match it looks for a new link, whether or not this side has noticed a loss. */
+  peerAsks?(): void;
+  /** The socket in use ended by itself, not through `close()`. */
+  socketLost?(): void;
 }
 
 export interface SignalLifecycle {
@@ -36,6 +40,7 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
     announced = running;
     sig.send({ t: 'match', running });
   }
+  let closing = false;
   /** A match ends in several places (result, forfeit, AFK, lost link): while a signaling socket is open, look at the phase once a second instead of hooking each one. */
   let flagTimer: ReturnType<typeof setInterval> | undefined;
   return {
@@ -43,11 +48,14 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
     open() {
       const s = signal.open(ports.connect);
       announced = undefined;
+      s.onMessage(m => { if (signal.current() === s && m.t === 'signal' && m.data.kind === 'ready') ports.peerAsks?.(); });
+      s.onClose(() => { if (signal.current() === s && !closing) ports.socketLost?.(); });
       flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
       return s;
     },
     close() {
-      signal.close();
+      closing = true;
+      try { signal.close(); } finally { closing = false; }
       if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
     },
     announce,
