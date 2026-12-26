@@ -60,6 +60,8 @@ export interface Runner {
   recordFrame(at: number): void;
   /** Speed of this side's tick clock: 1, or a little less while this side leads the other. The caller's accumulator stretches its tick by it. */
   pace(): number;
+  /** The channel runs over another link from now on: what was measured on the old one no longer counts. */
+  relinked(): void;
   /** Ticks that ran `stepMatch`: the first `stepped` ticks are the ones a replay must play; frozen ticks (after the match was decided) are no part of it. */
   readonly stepped: number;
   /** `Lockstep.verifiedThrough`. */
@@ -69,8 +71,8 @@ export interface Runner {
 
 export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0, tickMs = 1000 / 60, startDelayMs = 0, aligned = () => false }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
-  const diagnostics = createDiagnostics(channel, now, matchId);
   const clock = createClockAlign({ delay: lockstep.delay, tickMs, now }), startsAt = now() + startDelayMs;
+  const diagnostics = createDiagnostics(channel, now, matchId, clock.answered);
   let next = 0;
   let confirmed = 0, maxProvisionalTicks = 0;
   let disposed = false;
@@ -155,7 +157,8 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen()); else prediction.reconcile();
     },
     recordFrame: diagnostics.frame,
-    pace: () => (disposed || isFrozen() || !aligned() ? 1 : clock.pace(diagnostics.roundTrips)),
+    pace: () => (disposed || isFrozen() || !aligned() ? 1 : clock.pace()),
+    relinked: clock.reset,
     netStats: () => ({ ...diagnostics.snapshot(), ticks: next, confirmedTicks: confirmed, verifiedThrough: lockstep.verifiedThrough, remoteNext: lockstep.remoteNext,
       delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed, provisionalTicks: prediction.bufferedTicks, maxProvisionalTicks }),
     get ticks() { return next; },

@@ -259,7 +259,7 @@ function linkRestored(app: AppState, channel: Channel): void {
   if (o.phase !== 'reconnecting' && !holdsResult(o)) return;
   checkDeadlines(app);
   if (o.reconnectSince === null) return;
-  o.channel.swap(channel); setLink(o, true);
+  o.channel.swap(channel); o.runner.relinked(); setLink(o, true);
   o.control?.reconnect();
   if (o.endReason === 'over') o.channel.send({ t: 'settled', match: o.seed });
   sendSync(o);

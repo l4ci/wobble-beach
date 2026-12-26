@@ -15,9 +15,9 @@ With `?wbdebug=1`, `__wbDebug.online.netStats()` reports RTT, jitter, confirmed/
 The guest begins a match when the host's `start` message arrives. A host that begins at once leads for the whole match, and only the host has to guess the other player's moves and correct its picture. `src/net/clock-align.ts` keeps both sides at the same tick:
 
 - The host builds the match when it sends `start`, but its first tick waits half the round trip of the handshake.
-- In the match each side compares its own tick with the tick numbers of the inputs that arrive, less half the measured round trip. It takes the smallest values of the last half second, so one late message is no lead.
+- In the match each side compares its own tick with the tick numbers of the inputs that arrive, less half the latest measured round trip. Of the inputs it takes the smallest value of the last half second, so one late message is no lead. A pause or a new link clears both, and a ping sent before it no longer counts.
 - The side that leads by more than 0.75 ticks runs its tick clock 2 % slower until the lead is 0.25 ticks or less. The other side never runs faster. No tick is skipped or run twice; the picture blends between ticks as always.
-- It works only while the input delay covers the way of an input (half the round trip) with 4 ms to spare: up to 125 ms round trip at normal speed and 4 ticks of delay, 98 ms at Turbo. On a longer way both sides have to guess, and sharing the lead would only give the guest the host's jumps.
+- It works only while the input delay covers the way of an input (half the round trip) with 4 ms to spare: up to 125 ms round trip at normal speed and 4 ticks of delay, 98 ms at Turbo. On a longer way both sides have to guess, and sharing the lead would only give the guest the host's jumps. A link that is too long at the start of a match runs as it did before. If the way gets longer during a match, both sides stay at the same tick, so the guest takes over a part of the host's corrections and jumps.
 - No message between the players is new, and the simulation is unchanged. `CLOCK_ALIGN=off` turns it off ([deploy.md](deploy.md#players-in-step-2925)).
 
 Measurement: `WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/clock-align.test.ts --disable-console-intercept`. The real game: `tests/engines/online-in-step.spec.ts`.

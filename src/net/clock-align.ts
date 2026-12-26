@@ -9,8 +9,8 @@
 export const SLOWDOWN = 0.02;
 /** Lead in ticks at which a side begins to run slower, and at which it stops. Screens that refresh half a tick apart must not make both sides take turns. */
 const LEAD_START = 0.75, LEAD_STOP = 0.25;
-/** Inputs (half a second of them) and round trips the estimate reads: the smallest of each, so one late message is no lead. */
-const HEARD = 30, ROUND_TRIPS = 5;
+/** Inputs the estimate reads (half a second of them): the smallest, so one late message is no lead. */
+const HEARD = 30;
 
 /** Time the input delay must cover beyond the way of an input. Without it a Turbo match at 100 ms gets more corrections in step than apart. */
 const SPARE_MS = 4;
@@ -32,27 +32,36 @@ export interface ClockAlign {
   ticked(): void;
   /** The input the other side sampled at `remoteTick` arrived for the first time, while this side has run `ticks` ticks. */
   heard(remoteTick: number, ticks: number): void;
-  /** A pause or a lost link: what was heard before says nothing about the clocks after it. */
+  /** The other side answered the ping sent at `sentAt`. */
+  answered(sentAt: number): void;
+  /** A pause or another link: what was heard and measured before says nothing about the clocks and the way after it. */
   reset(): void;
   /** Speed for the tick clock: 1, or `1 - SLOWDOWN` while this side leads. */
-  pace(roundTrips: readonly number[]): number;
+  pace(): number;
 }
 
 export function createClockAlign({ now, ...timing }: TickTiming & { now: () => number }): ClockAlign {
   const { tickMs } = timing;
   /** How far this side was past each input's tick when it arrived, in ticks; still holds the way of the input. */
   let past: number[] = [];
-  let tickedAt = 0, slow = false;
+  /**
+   * Only the latest, though one slow answer can hide a lead for a second: an old, shorter one would show both sides a lead when the
+   * way gets longer, and both would run slower for nothing.
+   */
+  let rttMs: number | null = null;
+  let tickedAt = 0, resetAt = -Infinity, slow = false;
   return {
     ticked() { tickedAt = now(); },
     heard(remoteTick, ticks) {
       past.push(ticks + Math.min(1, (now() - tickedAt) / tickMs) - (remoteTick + 1));
       if (past.length > HEARD) past.shift();
     },
-    reset() { past = []; slow = false; },
-    pace(roundTrips) {
-      const rttMs = Math.min(...roundTrips.slice(-ROUND_TRIPS));   // Infinity while none is measured
-      if (past.length < HEARD || !covered(rttMs, timing)) { slow = false; return 1; }
+    answered(sentAt) {
+      if (sentAt >= resetAt) rttMs = now() - sentAt;   // an earlier one went over the old link, or lay in the pause
+    },
+    reset() { past = []; rttMs = null; resetAt = now(); slow = false; },
+    pace() {
+      if (rttMs === null || past.length < HEARD || !covered(rttMs, timing)) { slow = false; return 1; }
       const lead = Math.min(...past) - rttMs / 2 / tickMs;
       slow = lead > (slow ? LEAD_STOP : LEAD_START);
       return slow ? 1 - SLOWDOWN : 1;

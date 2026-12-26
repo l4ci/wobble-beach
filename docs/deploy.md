@@ -306,6 +306,7 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 
 - `CLOCK_ALIGN` (default on; `0`, `off` or `false` turns it off, any other word stops the API at the start): in an online match the host waits half a round trip before its first tick, and the side that is ahead runs 2 % slower until both agree. Off means that every client is told so when it opens its signalling socket (`align`), and matches run as they did before. No new game version is needed. How it works: [online.md](online.md#both-players-in-step-2925).
 - To turn it off: set `CLOCK_ALIGN=off` in `deploy/.env` and recreate `api` (`docker compose up -d --no-deps --force-recreate api`). A match that runs keeps what it began with until its player opens a new signalling socket.
+- A client that hears nothing aligns. After a rollback to a server from before this switch the alignment is therefore on again, even with `CLOCK_ALIGN=off` in `deploy/.env`; only a rollback of the client removes it as well.
 
 ### Live watching (#2895)
 

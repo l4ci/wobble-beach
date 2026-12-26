@@ -62,13 +62,15 @@ export interface ExperiencePeerOptions {
   onDesync?: (tick: number) => void;
   /** The clock alignment of #2925; absent: off, as before. */
   align?: { startDelayMs: number; on: () => boolean };
+  /** The match is paused while this is true. */
+  held?: () => boolean;
 }
 
 export type ExperiencePeer = ReturnType<typeof createExperiencePeer>;
 export interface ExperienceRun { result: ReturnType<ExperiencePeer['result']>; through: number; confirmed: number; state: string; sums: [number, number][] }
 
 /** The host calls `tick()` for every due simulation tick and `draw(at)` once per frame, as `startLoop` does. */
-export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side), onDesync = () => {}, align }: ExperiencePeerOptions) {
+export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side), onDesync = () => {}, align, held }: ExperiencePeerOptions) {
   const cfg = configFromRules({ ...rules, mode: 'online', setsMode: 5, turbo }), rng = seededRng(seed);
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
   restartMatch(match, cfg, rng);
@@ -83,7 +85,7 @@ export function createExperiencePeer({ side, delay, turbo, rules, seed, channel,
   const waiting: { tick: number; from: number }[] = [];
 
   const runner = createRunner({
-    match, cfg, rng, lockstep, channel, now, tickMs: 1000 / 60 / speedOf(turbo),
+    match, cfg, rng, lockstep, channel, now, held, tickMs: 1000 / 60 / speedOf(turbo),
     ...(align ? { startDelayMs: align.startDelayMs, aligned: align.on } : {}),
     sampleLocal(t) {
       const frame = input(t);

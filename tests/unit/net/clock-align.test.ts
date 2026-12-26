@@ -73,6 +73,35 @@ describe('both sides in step (#2925), model that starts them apart', () => {
     expect(modelExperience(link(100), false, { ...late, alignOffAtMs: 1000 }).ticksApart).toBeGreaterThan(5);
   });
 
+  /** In step at `rttMs`, then what `options` do to the link. */
+  const inStep = (rttMs: number, options: ModelOptions) => modelExperience(link(rttMs), false, { apart: true, finger: true, jitterMs: JITTER_MS, align: true, delay: 4, seconds: 9, ...options });
+  const rises = (atMs: number) => atMs < 3000 ? 20 : 55;
+
+  it('a new link with a longer way slows neither side: both are still at the same tick', () => {
+    const run = inStep(40, { wayAt: rises, relinkAtMs: 3000 });
+    expect(run.cadence.map(c => c.slowMs)).toEqual([0, 0]);
+    expect(Math.abs(run.ticksApart)).toBeLessThanOrEqual(1);
+  });
+  it.each([3000, 3250, 3500, 3750])('a way that gets longer at %i ms on the same link slows neither side for more than the second to the next ping', at => {
+    const run = inStep(40, { wayAt: atMs => rises(atMs - at + 3000) });
+    for (const c of run.cadence) expect(c.slowMs).toBeLessThan(1000);
+    expect(Math.abs(run.ticksApart)).toBeLessThanOrEqual(1);
+  });
+  it('clocks half a percent apart stay in step', () => {
+    const run = inStep(100, { guestFaster: 0.005, seconds: 20 });
+    expect(Math.abs(run.ticksApart)).toBeLessThanOrEqual(1);
+    expect(inStep(100, { guestFaster: 0.005, seconds: 20, align: false }).ticksApart).toBeLessThanOrEqual(-3);
+  });
+  it('a round trip that swings between 100 and 140 ms leaves both in step', () => {
+    const run = inStep(100, { wayAt: atMs => 60 - 10 * Math.cos(atMs / 1000 * Math.PI / 2), seconds: 20 });
+    expect(Math.abs(run.ticksApart)).toBeLessThanOrEqual(1);
+  });
+  it.each([['a pause', undefined], ['a new link after an outage', 4000]])('after %s that the guest leaves later, both are in step again', (_what, relinkAtMs) => {
+    const paused = { pausedMs: [2000, 4000] as const, relinkAtMs, seconds: 12 };
+    expect(inStep(100, { ...paused, align: false }).ticksApart).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(inStep(100, paused).ticksApart)).toBeLessThanOrEqual(1);
+  });
+
   // The figures of the PR table: WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/clock-align.test.ts --disable-console-intercept
   it.runIf(process.env.WB_EXPERIENCE)('measures the table', () => {
     for (const turbo of [false, true]) for (const rtt of [50, 80, 100, 120, 200]) for (const align of [false, true]) {
@@ -85,37 +114,50 @@ describe('both sides in step (#2925), model that starts them apart', () => {
 describe('clock alignment', () => {
   const TICK = 1000 / 60, timing = { delay: 4, tickMs: TICK };
   /** `lead`: ticks this side is ahead of the other, over a way of 50 ms. */
-  function setup(lead: number, inputs = 30) {
-    let now = 0;
+  function setup(lead: number, inputs = 30, rtt: number | null = 100) {
+    let now = 1000;
     const clock = createClockAlign({ ...timing, now: () => now });
     const hear = (lead: number, n: number) => { for (let i = 0; i < n; i++) { now += TICK; clock.ticked(); clock.heard(100 + i, 101 + i + lead + 50 / TICK); } };
+    const answer = (rtt: number) => { clock.answered(now - rtt); };
     hear(lead, inputs);
-    return { clock, hear };
+    if (rtt !== null) answer(rtt);
+    return { clock, hear, answer };
   }
 
   it('the leading side runs slower, the other one never faster', () => {
-    expect(setup(2).clock.pace([100])).toBe(1 - SLOWDOWN);
-    expect(setup(-2).clock.pace([100])).toBe(1);
+    expect(setup(2).clock.pace()).toBe(1 - SLOWDOWN);
+    expect(setup(-2).clock.pace()).toBe(1);
   });
   it('goes on until both agree, and does not start again for the half tick between two screens', () => {
     const { clock, hear } = setup(2);
-    expect(clock.pace([100])).toBeLessThan(1);
-    hear(0.5, 30); expect(clock.pace([100])).toBeLessThan(1);
-    hear(0.2, 30); expect(clock.pace([100])).toBe(1);
-    hear(0.5, 30); expect(clock.pace([100])).toBe(1);
+    expect(clock.pace()).toBeLessThan(1);
+    hear(0.5, 30); expect(clock.pace()).toBeLessThan(1);
+    hear(0.2, 30); expect(clock.pace()).toBe(1);
+    hear(0.5, 30); expect(clock.pace()).toBe(1);
   });
   it('one late message or one slow round trip is no lead', () => {
-    const { clock, hear } = setup(0);
-    hear(15, 5); expect(clock.pace([100, 100, 350])).toBe(1);
+    const { clock, hear, answer } = setup(0);
+    hear(15, 5); expect(clock.pace()).toBe(1);
+    answer(350); expect(clock.pace()).toBe(1);
   });
-  it('waits for half a second of inputs and a round trip, again after a pause', () => {
-    expect(setup(2, 29).clock.pace([100])).toBe(1);
-    const { clock } = setup(2);
-    expect(clock.pace([])).toBe(1);
-    clock.reset(); expect(clock.pace([100])).toBe(1);
+  it('reads the latest round trip: an old, shorter one would make a lead out of a longer way', () => {
+    const { clock, answer } = setup(0, 30, 60);
+    expect(clock.pace()).toBeLessThan(1);
+    answer(120); expect(clock.pace()).toBe(1);
+  });
+  it('after a pause or a new link it needs new inputs and a ping sent since then', () => {
+    const { clock, hear, answer } = setup(2);
+    clock.reset(); hear(2, 30);
+    expect(clock.pace()).toBe(1);
+    answer(900); expect(clock.pace()).toBe(1);   // sent before the reset
+    answer(100); expect(clock.pace()).toBeLessThan(1);
+  });
+  it('waits for half a second of inputs and a round trip', () => {
+    expect(setup(2, 29).clock.pace()).toBe(1);
+    expect(setup(2, 30, null).clock.pace()).toBe(1);
   });
   it('leaves a link alone whose way the input delay does not cover', () => {
-    expect(setup(5).clock.pace([140])).toBe(1);
+    expect(setup(5, 30, 140).clock.pace()).toBe(1);
     expect(startDelayMs(100, timing)).toBe(50);
     expect(startDelayMs(140, timing)).toBe(0);
     expect(startDelayMs(120, { delay: 4, tickMs: TICK / 1.25 })).toBe(0);   // Turbo: the same delay covers less time

@@ -6,6 +6,7 @@ import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { leaveFirstMatch } from '../support/first-match';
 import { playwrightPorts } from '../support/playwright-ports';
 import { lossyForwarder } from './lossy-udp';
+import { pickSetupInput } from '../visual/menu-entry';
 import { closeOpenedPages, openApp } from './online-player';
 
 /**
@@ -35,7 +36,7 @@ const play = (page: Page, offset: number) => page.evaluate(offset => {
 }, offset);
 
 /** Both players in a running match on a server with the switch on or off. */
-async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, guest: Page) => Promise<void>): Promise<void> {
+async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, guest: Page) => Promise<void>, rules: (host: Page) => Promise<void> = async () => {}): Promise<void> {
   const port = playwrightPorts('engines', process.env, test.info().config.workers).workerPort(test.info().parallelIndex);
   const app = await testApp({ newSecret: () => randomBytes(32).toString('hex'), limits: DEFAULT_LIMITS, clockAlign });
   app.server.prependListener('request', (_request, response) => { response.setHeader('access-control-allow-origin', '*'); });   // as in signaling.ts: the app comes from the static server's port
@@ -55,7 +56,7 @@ async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, 
       await page.click('#m-playbig');
       if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
     }
-    await a!.page.click('#oc-friend'); await a!.page.click('#ol-create');
+    await a!.page.click('#oc-friend'); await rules(a!.page); await a!.page.click('#ol-create');
     await expect(a!.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
     await b!.page.click('#oc-friend'); await b!.page.fill('#ol-code', (await a!.page.locator('#os-code').textContent())!); await b!.page.click('#ol-join');
     for (const s of [a!, b!]) await expect(s.page.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
@@ -71,6 +72,22 @@ async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, 
   }
 }
 interface Stats { corrections: number; rttMs: number | null; waitMs: number; ticks: number; confirmedTicks: number }
+
+/** Both sides are at the same tick again: hardly a correction for two seconds, where a host that leads has about 16. */
+const inStep = (host: Page, guest: Page) => expect.poll(async () => {
+  const read = () => Promise.all([host, guest].map(p => online<Stats>(p, 'netStats')));
+  const from = await read();
+  await wait(2000);   // real wait: the window that is counted
+  return (await read()).reduce((n, s, i) => n + s.corrections - from[i]!.corrections, 0);
+}, { timeout: 25_000 }).toBeLessThanOrEqual(4);
+async function sameChecksum(host: Page, guest: Page, after: number): Promise<void> {
+  const [h, g] = await Promise.all([host, guest].map(p => online<Stats>(p, 'netStats')));
+  const tick = Math.floor(Math.min(h!.confirmedTicks, g!.confirmedTicks) / 30) * 30 - 1;
+  expect(tick).toBeGreaterThan(after);
+  const sums = await Promise.all([host, guest].map(p => p.evaluate(t => window.__wbDebug!.online.checksum(t), tick)));
+  expect(sums[0]).not.toBeNull();
+  expect(sums[0]).toBe(sums[1]);
+}
 
 test('the host stops correcting its picture alone once both sides are in step', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -90,13 +107,13 @@ test('the host stops correcting its picture alone once both sides are in step', 
   expect(on.host + on.guest).toBeLessThanOrEqual((off.host + off.guest) * 0.6);
 });
 
-test('in step, the checksums stay equal after a pause, a hidden tab and a new connection', async ({ browser }) => {
+test('after a pause, a hidden tab and a new connection both are in step again, with equal checksums', async ({ browser }) => {
   test.setTimeout(120_000);
   await duel(browser, true, async (host, guest) => {
     const further = async () => { const from = await Promise.all([host, guest].map(p => online<number>(p, 'ticks'))); for (const [i, p] of [host, guest].entries()) await expect.poll(() => online<number>(p, 'ticks'), { timeout: 20_000 }).toBeGreaterThan(from[i]! + 90); };
     await further();
     await guest.keyboard.press('Escape'); await inPhase(host, 'paused-remote');
-    await guest.keyboard.press('Escape'); await inPhase(host, 'playing'); await further();
+    await guest.keyboard.press('Escape'); await inPhase(host, 'playing'); await further(); await inStep(host, guest);
 
     await host.evaluate(() => Reflect.set(window, '__hidden', true));
     await wait(1000);   // real wait: the guest plays on until it has nothing left to guess
@@ -104,13 +121,24 @@ test('in step, the checksums stay equal after a pause, a hidden tab and a new co
 
     await guest.evaluate(() => window.__wbDebug!.online.dropLink()); await inPhase(host, 'reconnecting');
     for (const p of [host, guest]) await inPhase(p, 'playing');
-    await further();
+    await further(); await inStep(host, guest);
 
-    const [h, g] = await Promise.all([host, guest].map(p => online<Stats>(p, 'netStats')));
-    const tick = Math.floor(Math.min(h!.confirmedTicks, g!.confirmedTicks) / 30) * 30 - 1;
-    expect(tick).toBeGreaterThan(300);
-    const sums = await Promise.all([host, guest].map(p => p.evaluate(t => window.__wbDebug!.online.checksum(t), tick)));
-    expect(sums[0]).not.toBeNull();
-    expect(sums[0]).toBe(sums[1]);
+    await sameChecksum(host, guest, 300);
+  });
+});
+
+test('a rematch starts in step as well', async ({ browser }) => {
+  test.setTimeout(120_000);
+  await duel(browser, true, async (host, guest) => {
+    await Promise.all([host, guest].map(p => p.evaluate(() => window.__wbDebug!.setScore([4, 4]))));   // any point decides
+    for (const p of [host, guest]) await expect(p.locator('#oe-rematch')).toHaveText('Rematch', { timeout: 60_000 });
+    await host.click('#oe-rematch'); await guest.click('#oe-rematch');
+    for (const p of [host, guest]) await inPhase(p, 'playing');
+    await inStep(host, guest);
+    await sameChecksum(host, guest, 60);
+  }, async host => {
+    await host.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+    await pickSetupInput(host.locator('#olcu-points'), /^bis 5$/);
+    await host.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
   });
 });
