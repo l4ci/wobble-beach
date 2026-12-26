@@ -6,7 +6,8 @@ import { COLOR_ITEMS, ITEMS } from '../../src/data/items';
 import { t, textKey } from '../../src/i18n';
 import { ballThumb, BALL_STYLES } from '../../src/render/ball-styles';
 import { chips } from '../../src/ui/components/chips';
-import { drawReplayWobble, renderItemImage } from '../../src/render/skins/item-image';
+import { drawResultWobble, ITEM_IMAGE_SIZE, renderItemImage } from '../../src/render/skins/item-image';
+import { loadSkinParts } from '../../src/render/skins/registry';
 import { drawSetThumb } from '../../src/render/skins/thumbnail';
 import { itemLabel } from '../../src/ui/item-label';
 import { CAREER_LOOK_COLOR } from '../../src/ui/screens/career-model';
@@ -106,7 +107,8 @@ export function setGallery(root: HTMLElement): void {
 export async function careerGallery(root: HTMLElement): Promise<void> {
   const skins = CAREER.flatMap(league => league.opponents.map(async opponent => {
     const image = document.createElement('canvas');
-    await drawReplayWobble(image, opponent.skin, CAREER_LOOK_COLOR);
+    await loadSkinParts([opponent.skin]);
+    drawResultWobble(image, { skin: opponent.skin, fill: CAREER_LOOK_COLOR, face: 'neutral', side: 0, colorEffects: true }, ITEM_IMAGE_SIZE);
     const { parts } = opponent.skin;
     image.title = parts.join(', ');
     return {
