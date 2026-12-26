@@ -18,16 +18,16 @@ function docs(count = 3): ReplayDoc[] {
   const marks = [{ tick: 60, side: 0 as const, score: [1, 0] as [number, number] }, { tick: 150, side: 1 as const, score: [1, 1] as [number, number] }];
   return ['r-ok', 'r-checksum', 'r-invalid'].slice(0, count).map((id, i) => ({ ...doc, id, createdAt: doc.createdAt - i * 3_600_000, marks, names: [['Sunny', 'Ocean'], ['Ada', 'Bo'], ['Cy', 'Di']][i] as [string, string] }));
 }
-/** The longest list a signed-in account keeps (ACCOUNT_REPLAY_MAX): twenty playable rows ten minutes apart, far taller than the panel. */
+/** The longest list a signed-in account keeps (ACCOUNT_REPLAY_MAX): twenty playable cards ten minutes apart, far taller than the panel. */
 function longDocs(count = 20): ReplayDoc[] {
   const [base] = docs(1);
   return Array.from({ length: count }, (_, i) => ({ ...base!, id: `r-long-${i}`, createdAt: base!.createdAt - i * 600_000 }));
 }
-/** The most this device keeps (MAX_ENTRIES in storage/replay-store.ts): five rows, the store is full. */
+/** The most this device keeps (MAX_ENTRIES in storage/replay-store.ts): five cards, the store is full. */
 function fullDocs(): ReplayDoc[] { return longDocs(5).map(doc => ({ ...doc, id: doc.id.replace('long', 'full') })); }
 /**
- * One row of every kind (#2612), ten minutes apart so they share a day: a bot win and loss (stripe and word), an online match that
- * stores the player's side (a loss), an online match without it with flags and a neutral stripe, a tournament match, two very long names, and an old replay that cannot play and carries none of the
+ * One card of every kind (#2612, #2883), ten minutes apart: a bot win and loss, an online match that stores the player's side (a loss),
+ * an online match without it with flags and no label, a tournament match, two very long names, and an old replay that cannot play and carries none of the
  * optional data (no countries, no public ids).
  */
 function rowDocs(): ReplayDoc[] {
@@ -63,9 +63,9 @@ const listCase = (id: string, title: string, description: string, options: Servi
 });
 const flag = (patch: { refused?: boolean; offline?: boolean }) => (): void => { Object.assign(cur().flags, patch); cur().render(); };
 
-// Share (#2644): the row's Share opens the panel; only the panel's yes reaches the share port. Each act works from a closed or an open panel.
+// Share (#2644): the card's Share opens the panel; only the panel's yes reaches the share port. Each act works from a closed or an open panel.
 const shown = (selector: string): boolean => !(document.querySelector(selector) as HTMLElement).hidden;
-const askShare = (): void => { if (!shown('#rp-share')) click('[data-replay-share]'); };
+const askShare = (): void => { if (!shown('#rp-share')) { click('#rp-more-0'); click('[data-replay-share]'); } };
 const publish = async (): Promise<void> => { askShare(); if (shown('#rp-share-go')) click('#rp-share-go'); await wait(150); };
 const shareLink = (): string => `${location.origin}/replay/r-ok`;
 const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', expectations: StateExpectation[], extra: string): LibraryCase => listCase(id, `Replays · share ${expectations.at(-1)!.state}`, `Share outcome: ${extra}`,
@@ -74,47 +74,49 @@ const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', expectati
 const shareToast = (state: string, text: TextKey): StateExpectation[] => [{ state, selector: '#toast.show', text: key(text), absent: '#rp-share:not([hidden])', act: publish }];
 
 const replayCases: LibraryCase[] = [
-  listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list p' }]),
+  listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list .st-none', text: key('screens.replays.emptyTitle') }, { state: 'empty', selector: '#replays-list .st-empty .beach-figure > canvas[data-ready]' }]),
   listCase('replays-one', 'Replays · one replay', 'A single playable recording.', { docs: docs(1), verdicts: VERDICTS },
-    [{ state: 'one', selector: '#replays-list article:only-of-type [data-replay-open]:not(:disabled)' }]),
+    [{ state: 'one', selector: '#replays-list article:only-of-type [data-replay-open]' }, { state: 'one', selector: '#replays-list .rp-pic .beach-figure:nth-child(3) > canvas[data-ready]' }]),
   listCase('replays-long', 'Replays · long list', 'Twenty recordings, the most a signed-in account keeps: more than the panel holds, so the panel body scrolls to the last one. The note under the list says the account keeps twenty and is full.', { docs: longDocs(), verdicts: VERDICTS, replayFlags: { account: true } },
-    [{ state: 'long', selector: '#replays-list .rp-group:last-child article:last-child' }, { state: 'long', selector: '#replays-keeps.full', text: key('screens.replays.keepsAccount', { n: 20 }) }]),
+    [{ state: 'long', selector: '#replays-list article:nth-child(20)' }, { state: 'long', selector: '#replays-keeps.full', text: key('screens.replays.keepsAccount', { n: 20 }) }]),
   listCase('replays-full', 'Replays · full device store', 'Five recordings, the most this device keeps: the note under the list says so and is set apart, because the oldest goes when the next match ends.', { docs: fullDocs(), verdicts: VERDICTS },
     [{ state: 'full-store', selector: '#replays-keeps.full', text: key('screens.replays.keepsLocal', { n: 5 }) }]),
-  listCase('replays-rows', 'Replays · every kind of row', 'A list of rows: a bot win and loss, an online replay that knows the own side and shows a loss (#2641), a neutral online row of an older replay with flags and a trophy on the winner, a tournament match that knows the own side (a win) and one that does not (#2641), very long names and an old replay under its own heading.', { docs: rowDocs(), verdicts: VERDICTS },
+  listCase('replays-rows', 'Replays · every kind of card', 'Cards with the sky of their kind of match: a bot win and loss, an online replay that knows the own side and shows a loss (#2641), an online card of an older replay with flags and no label, a tournament match that knows the own side (a win) and one that does not (#2641), very long names and an old replay in grey at the end.', { docs: rowDocs(), verdicts: VERDICTS },
     [
-      { state: 'many', selector: '#replays-list .rp-group:nth-child(2) .rp-day', text: key('screens.replays.groupOld') },
-      { state: 'win', selector: '[data-replay-open="r-win"] .rp-res', text: key('screens.replays.win'), absent: '[data-replay-open="r-win"] .rp-won' },
-      { state: 'loss', selector: '.rp-row.rp-l [data-replay-open="r-loss"] .rp-res', text: key('screens.replays.loss') },
-      { state: 'online-own-side', selector: '.rp-row.rp-l [data-replay-open="r-online-own"] .rp-res', text: key('screens.replays.loss') },
-      { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .rp-title .rp-name:last-child .rp-won', absent: '[data-replay-open="r-neutral"] .rp-res, [data-replay-open="r-neutral"] .rp-name:first-child .rp-won' },
-      { state: 'neutral-winner', selector: '[data-replay-open="r-neutral"] .flag-icon' },
-      { state: 'tournament-own-side', selector: '.rp-row.rp-w [data-replay-open="r-tour-own"] .rp-res', text: key('screens.replays.win'), absent: '[data-replay-open="r-tour"] .rp-res' },
-      { state: 'tournament', selector: '[data-replay-open="r-tour"] .rp-mode', text: () => `${t('menu.main.quickTour')} · ${t('screens.replays.round', { round: 'Semifinal', n: 1 })}` },
-      { state: 'long-names', selector: '[data-replay-open="r-long-names"] .rp-title' },
-      { state: 'old-no-optional', selector: 'article[data-unplayable] [data-replay-open="r-old"]:disabled', absent: 'article[data-unplayable] .flag-icon' },
-      { state: 'old-no-optional', selector: 'article[data-unplayable] .rp-old', text: key('screens.replays.unplayable') },
+      { state: 'many', selector: '#replays-list article:nth-child(8):last-child[data-unplayable]' },
+      { state: 'win', selector: '.rp-card:has([data-replay-open="r-win"]) .won-0 .rp-tag.win', text: key('screens.replays.win') },
+      { state: 'loss', selector: '.rp-card:has([data-replay-open="r-loss"]) .won-1 .rp-tag.loss', text: key('screens.replays.loss') },
+      { state: 'online-own-side', selector: '.rp-card:has([data-replay-open="r-online-own"]) .won-0 .rp-tag.loss', text: key('screens.replays.loss') },
+      { state: 'neutral-winner', selector: '.rp-card:has([data-replay-open="r-neutral"]) .won-1', absent: '.rp-card:has([data-replay-open="r-neutral"]) .rp-tag' },
+      { state: 'neutral-winner', selector: '.rp-card:has([data-replay-open="r-neutral"]) .flag-icon' },
+      { state: 'tournament-own-side', selector: '.rp-card:has([data-replay-open="r-tour-own"]) .rp-tag.win', text: key('screens.replays.win'), absent: '.rp-card:has([data-replay-open="r-tour"]) .rp-tag' },
+      { state: 'tournament', selector: '.rp-card:has([data-replay-open="r-tour"]) .beach-back[data-sky="local"]' },
+      { state: 'long-names', selector: '.rp-card:has([data-replay-open="r-long-names"]) .rp-title' },
+      { state: 'old-no-optional', selector: 'article[data-unplayable] .replay-delete', absent: 'article[data-unplayable] :is(.flag-icon, [data-replay-open], [data-replay-share])' },
+      { state: 'old-no-optional', selector: 'article[data-unplayable] .rp-sub', text: key('screens.replays.unplayable') },
       { state: 'focused', selector: '[data-replay-open="r-win"]', focused: true, act: () => { (document.querySelector('[data-replay-open="r-win"]') as HTMLElement).focus(); } },
     ]),
   listCase('replays-list', 'Replays · list, notices and delete confirmation', 'Playable entries with open, share and a delete that arms a countdown.', { docs: docs(2), verdicts: VERDICTS },
      [
-      { state: 'playable', selector: '[data-replay-open]:not(:disabled)' },
+      { state: 'playable', selector: '.rp-foot:not([hidden]) [data-replay-open]' },
       { state: 'offline-notice', selector: '#replays-offline:not([hidden])', act: flag({ offline: true }) },
       { state: 'refused-notice', selector: '#replays-notice:not([hidden])', act: flag({ refused: true }) },
+      { state: 'actions', selector: '#rp-acts-0:not([hidden]) [data-replay-share]', text: key('screens.replays.share'), absent: '#rp-foot-0:not([hidden])', act: () => click('#rp-more-0') },
+      { state: 'actions', selector: '#rp-del-0:not([hidden])', text: key('screens.replays.delete') },
       { state: 'delete-armed', selector: '#rp-del-0-go:disabled:not([hidden])', act: () => click('#rp-del-0') },
-      { state: 'delete-ready', selector: '#rp-del-0-go:not(:disabled):not([hidden])', act: async () => { click('#rp-del-0-cancel'); await fastConfirm('#rp-del-0'); } },
-      { state: 'delete-cancelled', selector: '#rp-del-0:not([hidden])', absent: '#rp-del-0-go:not([hidden])', act: () => click('#rp-del-0-cancel') },
+      { state: 'delete-ready', selector: '#rp-del-0-go:not(:disabled):not([hidden])', act: async () => { click('#rp-del-0-cancel'); click('#rp-more-0'); await fastConfirm('#rp-del-0'); } },
+      { state: 'delete-cancelled', selector: '#rp-foot-0:not([hidden])', absent: '#rp-acts-0:not([hidden])', act: () => click('#rp-del-0-cancel') },
     ], ['The five second delete countdown is fast-forwarded 50x only while a state is verified; t4.spec.ts exercises the real timer.']),
-  listCase('replays-verdict', 'Replays · verdicts', 'Re-simulation verdicts ok, checksum (sim changed) and invalid: unplayable entries get a notice and disabled open/share.', { docs: docs(3), verdicts: VERDICTS },
+  listCase('replays-verdict', 'Replays · verdicts', 'Re-simulation verdicts ok, checksum (sim changed) and invalid: unplayable cards are grey, say so and offer only Delete.', { docs: docs(3), verdicts: VERDICTS },
      [
-      { state: 'ok', selector: '#replays-list article:not([data-unplayable]) [data-replay-open="r-ok"]:not(:disabled)' },
-      { state: 'checksum', selector: '#replays-list article[data-unplayable] [data-replay-open="r-checksum"]:disabled' },
-      { state: 'invalid', selector: '#replays-list article[data-unplayable] [data-replay-share="r-invalid"]:disabled' },
+      { state: 'ok', selector: '#replays-list article:not([data-unplayable]) [data-replay-open="r-ok"]' },
+      { state: 'checksum', selector: '#replays-list article:nth-child(2)[data-unplayable] #rp-del-1' },
+      { state: 'invalid', selector: '#replays-list article:nth-child(3)[data-unplayable] #rp-del-2' },
     ]),
   shareCase('replays-share-denied', 'ok', [
     { state: 'ask', selector: '#rp-share:not([hidden]) #rp-share-text', text: key('screens.replays.shareExplain'), absent: '#rp-share-made:not([hidden]), #replays-list:not([hidden])', act: askShare },
     { state: 'ask', selector: '#rp-share-go:not([hidden]):not(:disabled)', text: key('screens.replays.shareGo') },
-    { state: 'cancelled', selector: '#replays-list:not([hidden]) [data-replay-share]', absent: '#rp-share:not([hidden])', act: () => { askShare(); click('#rp-share-cancel'); } },
+    { state: 'cancelled', selector: '#replays-list:not([hidden]) #rp-foot-0:not([hidden])', absent: '#rp-share:not([hidden])', act: () => { askShare(); click('#rp-share-cancel'); } },
     { state: 'clipboard-denied', selector: '#rp-share-status:not([hidden])', text: key('screens.replays.copyFailed'), absent: '#rp-share-go:not([hidden])', act: publish },
     { state: 'clipboard-denied', selector: '#rp-share-link', text: shareLink },
     { state: 'copy-again', selector: '#rp-share-copy:not([hidden])', text: key('screens.replays.copy'), act: async () => { await publish(); click('#rp-share-copy'); await wait(50); } },
