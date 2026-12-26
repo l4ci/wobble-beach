@@ -8,10 +8,10 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await openCase(page, 'wardrobe-new', { frame: true, query: 'verify=off' });
     await expect(page.locator('#inv-cats > .chip').first()).toHaveAttribute('data-chip', 'featured');
     await expect(page.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
-    const pendant = page.locator('#inv-grid .inv-tile:has([data-part="sharktooth"])');
-    await expect(pendant).not.toHaveClass(/locked/);
-    await expect(pendant).not.toHaveClass(/\bon\b/);
-    const band = page.locator('#inv-grid .inv-tile:has([data-part="rallyband"])');
+    const mask = page.locator('#inv-grid .inv-tile:has([data-part="oxygenmask"])');
+    await expect(mask).not.toHaveClass(/locked/);
+    await expect(mask).not.toHaveClass(/\bon\b/);
+    const band = page.locator('#inv-grid .inv-tile:has([data-part="sweatband"])');
     await expect(band).toHaveClass(/locked/);
     const gold = Number(await page.locator('#inv-gold').textContent());
     await band.locator('button').click();
@@ -23,10 +23,10 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     await expect(band).not.toHaveClass(/locked/);
     await expect(band).toHaveClass(/\bon\b/);
     await expect(page.locator('#inv-gold')).toHaveText(String(gold - price));
-    await pendant.locator('button').click();
+    await mask.locator('button').click();
     await expect(page.locator('#inv-buy')).toHaveText('Anlegen');
     await page.locator('#inv-buy').click();
-    await expect(pendant).toHaveClass(/\bon\b/);
+    await expect(mask).toHaveClass(/\bon\b/);
     await expect(page.locator('#inv-gold')).toHaveText(String(gold - price));
   });
 }

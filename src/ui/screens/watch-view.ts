@@ -27,9 +27,12 @@ const HTML = `<section id="m-watch-view" class="xhost" hidden data-i18n-aria-lab
 </section>`;
 
 /** What the end panel says; null while the match is on. A match without a winner ended before its last point. */
-export function watchEnd(m: Pick<LiveMatchView, 'phase' | 'looks' | 'winner'>): { title: string; text: string; retry: boolean } | null {
+export function watchEnd(m: Pick<LiveMatchView, 'phase' | 'looks' | 'winner' | 'rematch'>): { title: string; text: string; retry: boolean } | null {
   switch (m.phase) {
-    case 'over': return m.looks && m.winner !== null ? { title: t('screens.go.winner', { name: m.looks[m.winner].name }), text: '', retry: false } : { title: t('watch.ended'), text: t('watch.endedText'), retry: false };
+    case 'over': {
+      const won = m.looks && m.winner !== null ? m.looks[m.winner].name : null, again = m.rematch ? t('watch.rematchText') : '';
+      return won !== null ? { title: t('screens.go.winner', { name: won }), text: again, retry: false } : { title: t('watch.ended'), text: [t('watch.endedText'), again].filter(Boolean).join(' '), retry: false };
+    }
     case 'unavailable': return { title: t('watch.unavailable'), text: t('watch.unavailableText'), retry: false };
     case 'lost': return { title: t('watch.lost'), text: t('watch.lostText'), retry: true };
     default: return null;

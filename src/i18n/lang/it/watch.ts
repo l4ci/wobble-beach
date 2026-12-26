@@ -17,6 +17,7 @@ export const itWatch = {
   'watch.waiting': 'In attesa dei giocatori …',
   'watch.ended': 'Partita finita',
   'watch.endedText': 'La partita è finita in anticipo.',
+  'watch.rematchText': 'Se giocano di nuovo, vedrai anche quella partita.',
   'watch.unavailable': 'Non più dal vivo',
   'watch.unavailableText': 'Non puoi più guardare questa partita.',
   'watch.lost': 'Connessione persa',

@@ -221,6 +221,15 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | kitefestival | body | 440 | Pearl | ![kitefestival](../item-images/kitefestival.png) | – | – |
 | rallyband | head-top | 60 | Pebble | ![rallyband](../item-images/rallyband.png) | – | – |
 | signalwhistle | neck | 110 | Shell | ![signalwhistle](../item-images/signalwhistle.png) | – | – |
+| unicornhorn | head-top | 130 | Shell | ![unicornhorn](../item-images/unicornhorn.png) | – | – |
+| unicornmane | hair | 110 | Shell | ![unicornmane](../item-images/unicornmane.png) | – | – |
+| unicornbody | body | 240 | Starfish | ![unicornbody](../item-images/unicornbody.png) | – | – |
+| sweatband | head-top | 60 | Pebble | ![sweatband](../item-images/sweatband.png) | – | – |
+| muscleshirt | body | 130 | Shell | ![muscleshirt](../item-images/muscleshirt.png) | – | – |
+| glasshelmet | head-top | 240 | Starfish | ![glasshelmet](../item-images/glasshelmet.png) | – | – |
+| jethelmet | head-top | 240 | Starfish | ![jethelmet](../item-images/jethelmet.png) | – | – |
+| oxygenmask | mouth | 90 | Shell | ![oxygenmask](../item-images/oxygenmask.png) | – | – |
+| flightsuit | body | 240 | Starfish | ![flightsuit](../item-images/flightsuit.png) | – | – |
 
 ## Level rewards
 
@@ -299,6 +308,7 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Raureif | frostedice | 230 | winter | ![color:Raureif](../item-images/color%253ARaureif.png) |
 | color:Brandung | shorebreak | 120 | – | ![color:Brandung](../item-images/color%253ABrandung.png) |
 | color:Koi | koi | 230 | – | ![color:Koi](../item-images/color%253AKoi.png) |
+| color:Einhorn | unicorn | 230 | – | ![color:Einhorn](../item-images/color%253AEinhorn.png) |
 
 ## Balls
 

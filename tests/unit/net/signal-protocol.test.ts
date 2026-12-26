@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { weeklyEventAt } from '../../../packages/shared/src/weekly-event';
 import { parseClientMsg, parseServerMsg } from '../../../packages/shared/src/protocol/signal';
+import { parseWatchServerMsg } from '../../../packages/shared/src/protocol/watch';
 
 describe('parseClientMsg create', () => {
   it('keeps a bare create working for old clients', () => {
@@ -65,8 +66,15 @@ describe('live watching messages (#2895)', () => {
     }
   });
   it('reads what the server asks', () => {
-    for (const msg of [{ t: 'watch', key: 'k', on: false }, { t: 'watch', key: 'k', on: true, from: 0 }]) expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
+    for (const msg of [{ t: 'watch', key: 'k', on: false }, { t: 'watch', key: 'k', on: true, as: 'inputs', from: 0 }, { t: 'watch', key: 'k', on: true, as: 'check', from: 60 }]) expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
     expect(parseServerMsg('{"t":"watch","on":true}')).toBeNull();
+    for (const as of [undefined, 'both']) expect(parseServerMsg(JSON.stringify({ t: 'watch', key: 'k', on: true, as, from: 0 }))).toBeNull();
+  });
+  it('reads the end of a match, with a rematch only after one that is over', () => {
+    const end = (over: object) => parseWatchServerMsg(JSON.stringify({ t: 'end', ...over }));
+    expect(end({ reason: 'over', rematch: true })).toEqual({ t: 'end', reason: 'over', rematch: true });
+    expect(end({ reason: 'over', rematch: 'yes' })).toEqual({ t: 'end', reason: 'over' });
+    expect(end({ reason: 'unavailable', rematch: true })).toEqual({ t: 'end', reason: 'unavailable' });
   });
 });
 

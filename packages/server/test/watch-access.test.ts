@@ -150,6 +150,18 @@ describe('who may be watched (#2895)', () => {
     for (const got of [sent, parseWatchList(sent)]) expect((got as WatchList).matches.map(m => [m.looks[0].name, 'turbo' in m ? m.turbo : null]).sort()).toEqual([['C', null], ['Q', null], ['T', true]]);
   });
 
+  it('2926 keeps the mark of the queue for a rematch that is watched, whatever its games say', async () => {
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
+    const play = async (seed: number) => { for (const m of [host, guest]) hub.receive('R', m, { t: 'watch-head', signedIn: false, head: { ...head, seed } }); await pause(); return hub.list(7).matches; };
+    hub.room('R', { host, guest, running: true, kind: 'ranked', seats: { host: 's1', guest: 's2' }, accounts: { host: 'a', guest: 'b' }, mode: 'turbo' });
+    const first = (await play(7))[0]!;
+    expect(hub.open(first.id, { send: () => {}, buffered: 0, close: () => {} })).toBe('ok');
+    const again = await play(8);
+    expect(again).toMatchObject([{ kind: 'ranked', turbo: true }]);
+    expect(again[0]!.id).not.toBe(first.id);
+  });
+
   it('forgets the account of a seat when another person takes it, not when the same one comes back', async () => {
     const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
     const keys: string[] = [], member = (): Member => ({ send: m => { if (m.t === 'watch') keys.push(m.key); } });
