@@ -1,19 +1,23 @@
-import type { LeaderboardFrom } from '../context';
+import type { LeaderboardFrom, UiActions } from '../context';
 import { formatRating } from '../../config/display-format';
+import { defaultSkinRef } from '../../config/skin';
 import type { BoardUi } from '../contracts/board';
 import type { AccountUi } from '../contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import { type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared/protocol';
-import { tabRow, type TabSpec } from '../components/tab-row';
-import type { BoardContinent } from '@wobble/shared/protocol';
+import type { ScreenRegistry } from '../contracts/screen-registry';
+import type { SessionQuery, SessionView } from '../contracts/session';
+import { isPublicId, type BoardContinent, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared/protocol';
+import { COLORS } from '../../data/colors';
 import { countryName } from '../../data/countries';
+import type { ResultFigure } from '../../render/skins/item-image';
 import type { ScreenRouter } from '../router';
+import { beachFigure, beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
 import { emptyState } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
-import { visibilityChoice } from '../components/visibility-choice';
-import { mountHelpTip } from '../components/help-tip';
-import { toast } from '../components/toast';
+import { flagOf } from '../components/slot';
+import { tabRow, type TabSpec } from '../components/tab-row';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -21,90 +25,111 @@ import { t, type TextKey } from '../../i18n';
 import { LEADERBOARD_DEF } from './defs';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
-  <div id="lb-scopes"></div>
+  <div id="lb-top"><div id="lb-scopes"></div><span id="lb-when"></span></div>
   <div id="lb-body"></div>
-  <div class="row tipped" id="lb-rulesrow" hidden><span class="rl" id="l-lb-rules" data-i18n="screens.leaderboard.rules"></span><span id="lb-rules-help"></span></div>
-  <div class="row tipped" id="lb-visrow" hidden><span class="rl" id="l-lb-vis" data-i18n="screens.profile.visibility"></span><span id="lb-vis-help"></span><span class="chips" id="lb-vis" role="group" aria-labelledby="l-lb-vis"></span></div>
+  <div id="lb-foot" hidden></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
 export { LEADERBOARD_DEF } from './defs';
 
-const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
+/** The server's default window, until a reply names its own. */
+const ACTIVE_DAYS = 30;
+const medal = (rank: number): string | undefined => rank <= 3 ? `place-${rank}` : undefined;
+/** Play Ranked in the bar: not at all over a match, disabled while the Play menu disables its Ranked tile. */
+type PlayOffer = 'none' | 'disabled' | 'on';
+
+const button = (id: string, key: TextKey, cls = ' primary', disabled = false): string => `<button class="btn${cls}" id="${id}" type="button"${disabled ? ' disabled' : ''}>${esc(t(key))}</button>`;
 
 /**
- * One list row on the shared player row (#2326): rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted.
- * A row with a valid public id links its name to the public profile (#2325). Ranks 1 to 3 carry `place-<rank>` for the medal
- * (#2818); tied players share the rank and so the medal.
+ * One list row on the shared player row (#2326): rank, flag, name (a provisional rating says so under it, #2882) and rating; the own
+ * row is highlighted. A row with a valid public id links its name to the public profile (#2325). Ranks 1 to 3 carry `place-<rank>`
+ * for the medal (#2818): on the list they are the tied players the podium has no step for.
  */
 export function leaderboardRow(row: LeaderboardRow): string {
-  const prov = row.provisional ? provMark() : '';
   return playerRow({
-    name: row.name, country: row.country, publicId: row.publicId, you: row.you, cls: row.rank <= 3 ? `place-${row.rank}` : undefined,
-    lead: `<span class="lb-rank">${row.rank}</span>`, tail: `<span class="lb-rating">${formatRating(row.rating)}${prov}</span>`,
+    name: row.name, country: row.country, publicId: row.publicId, you: row.you, cls: medal(row.rank), note: row.provisional ? t('screens.leaderboard.provisional') : undefined,
+    lead: `<span class="lb-rank">${row.rank}</span>`, tail: `<span class="lb-rating">${formatRating(row.rating)}</span>`,
   });
 }
 
-/**
- * The own line under the list for an account that is not listed; empty when the own row is part of the list. A guest (#2322)
- * gets the invitation to sign in and play Ranked, with the Sign in button.
- */
-export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
-  const line = (text: string, provisional = false) => `<p class="lb-me">${esc(text)}${provisional ? provMark() : ''}</p>`;
-  switch (me.state) {
-    case 'listed': return '';
-    case 'hidden': return line(t('screens.leaderboard.meHidden', { rating: formatRating(me.rating) }), me.provisional);
-    case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: formatRating(me.rating) }), me.provisional);
-    case 'unrated': return line(t('screens.leaderboard.meUnrated'));
-    case 'inactive': return line(t('screens.leaderboard.meInactive', { days: activeDays }));
-    case 'guest': return line(t('screens.leaderboard.meGuest')) + `<button class="btn" id="lb-signin" type="button">${esc(t('screens.leaderboard.signIn'))}</button>`;
-  }
+/** The first three rows on their steps (#2882). The column follows the order (1 in the middle); height, colour and number follow the rank, so tied players stand equal. */
+function podium(rows: readonly LeaderboardRow[]): string {
+  const place = (r: LeaderboardRow, i: number): string => {
+    const [tag, href] = r.publicId !== undefined && isPublicId(r.publicId) ? ['a', ` href="#/p/${r.publicId}"`] : ['span', ''];
+    return `<li class="lb-at-${i + 1} ${medal(r.rank)}${r.you ? ' you' : ''}"${r.you ? ' aria-current="true"' : ''}>`
+      + `<span class="lb-step">${r.you ? beachFigure() : `<span class="lb-pole">${flagOf(r.country)}</span>`}<b class="lb-block">${r.rank}</b></span>`
+      + `<${tag} class="lb-plate"${href}><span class="lb-plate-name">${esc(r.name)}</span>${r.provisional ? `<small>${esc(t('screens.leaderboard.provisional'))}</small>` : ''}`
+      + `<b class="lb-plate-rating">${formatRating(r.rating)}</b></${tag}></li>`;
+  };
+  return beachPicture({ frame: 'stage', sky: 'online', className: 'lb-stage', content: `<ol class="lb-steps">${rows.map(place).join('')}</ol>` });
 }
 
-/** The rules tip (#1699): who is listed, with the window the server reports, and when the regional boards appear. */
-export function leaderboardHelp(activeDays: number): string {
-  return `${t('screens.leaderboard.activeHint', { days: activeDays })} ${t('screens.leaderboard.regionHint')}`;
+/** The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here. */
+export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: PlayOffer, hidden = false): string {
+  const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
+  const ranked = play === 'none' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
+  const text = (): string => {
+    // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
+    if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
+    switch (me.state) {
+      case 'listed': return `<p class="lb-place"><span>${esc(t('screens.leaderboard.rank'))}</span><b>${me.row.rank}</b></p>`
+        + `<p class="lb-value"><span>${esc(t(me.row.provisional ? 'screens.leaderboard.provisional' : 'online.rating.label'))}</span><b>${formatRating(me.row.rating)}</b></p>`;
+      case 'no-entry': return say(t('screens.leaderboard.meNoEntry'));
+      case 'unrated': return say(t('screens.leaderboard.meUnrated'), ranked);
+      case 'inactive': return say(t('screens.leaderboard.meIdle', { days: activeDays }), ranked);
+      case 'guest': return say(t('screens.leaderboard.meGuest'), button('lb-signin', 'screens.leaderboard.signIn'));
+    }
+  };
+  return `<span class="beach lb-face">${beachFigure()}</span>${text()}`;
 }
 
-/**
- * The scope tabs for a reply (#1699): Global and each regional board the reply carries. Global stands alone before a reply and
- * without a regional board, so the row holds its place while the board loads (#2313).
- */
+/** Who is listed, in words beside the tabs: ranked matches of the window the server reports. */
+export const leaderboardWhen = (reply: LeaderboardReply | null): string => t('screens.leaderboard.when', { days: reply?.activeDays ?? ACTIVE_DAYS });
+
+/** The scope tabs for a reply (#1699): Global and each regional board the reply carries; Global alone is no choice, so there are none (#2882). */
 export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] {
+  if (!reply?.regional.length) return [];
   const tab = (id: LeaderboardScope, label: string): TabSpec => ({ id, label, controls: 'lb-body', elId: `lb-scope-${id}` });
-  return [tab('global', t('screens.leaderboard.scopeGlobal')), ...(reply?.regional ?? []).map(b =>
+  return [tab('global', t('screens.leaderboard.scopeGlobal')), ...reply.regional.map(b =>
     tab(b.scope, b.scope === 'continent' ? t(`screens.leaderboard.continent.${b.region as BoardContinent}`) : countryName(b.region)))];
 }
 
+/** The selected board; Global when the reply does not carry it (#1699 AC-10). */
+const boardOf = (reply: LeaderboardReply, scope: LeaderboardScope): LeaderboardReply => ({ ...reply, ...reply.regional.find(b => b.scope === scope) });
+
 /**
- * The per-state body of the leaderboard screen: status line (no account server, loading, error with Retry, empty), list and own
- * line. Every state draws into the same list area, which keeps its size (#2313). A board that is already on screen stays as it is
- * while it reloads: a loading line above it would move every row (#2818); `aria-busy` on the area tells the state.
+ * The area between the tabs and the bar: a message (no account server, loading, error with Retry, empty board), or the podium with the
+ * list below it. A board that is already on screen stays as it is while it reloads: a loading line above it would move every row
+ * (#2818); `aria-busy` on the area tells the state.
  */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
-  const status = (text: string) => `<p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>`;
-  const empty = (key: TextKey) => emptyState({ icon: 'achievement:trophy', text: t(key), textClass: 'lb-status', live: true });
+  const message = (text: string, action = '') => `<div class="lb-msg"><p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>${action}</div>`;
+  const empty = (key: TextKey, action?: string) => emptyState({ icon: 'achievement:trophy', text: t(key), textClass: 'lb-status', className: 'lb-msg', live: true, action });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
-  if (view.status === 'off') return empty('screens.leaderboard.signin');
-  const head = view.status === 'loading' && !view.reply ? status(t('screens.leaderboard.loading'))
-    : view.status === 'error' ? status(t('screens.leaderboard.error')) + `<button class="btn" id="lb-retry" type="button">${esc(t('screens.leaderboard.retry'))}</button>`
-    : '';
-  if (!view.reply) return head;
-  // The selected board; Global when the reply does not carry it (#1699 AC-10).
-  const reply = { ...view.reply, ...view.reply.regional.find(b => b.scope === scope) };
-  if (reply.top.length === 0) return head + empty('screens.leaderboard.empty') + leaderboardMe(reply.me, reply.activeDays);
-  const outside = reply.me.state === 'listed' && !reply.top.some(r => r.you)
-    ? `<li class="lb-gap" aria-hidden="true">⋯</li>${leaderboardRow({ ...reply.me.row, you: true })}` : '';
-  return head + `<ol class="lb-list" aria-label="${esc(t('screens.title.leaderboard'))}">${reply.top.map(leaderboardRow).join('')}${outside}</ol>` + leaderboardMe(reply.me, reply.activeDays);
+  if (view.status === 'off') return empty('screens.leaderboard.signin', button('lb-signin', 'screens.leaderboard.signIn'));
+  const error = view.status === 'error' ? message(t('screens.leaderboard.error'), button('lb-retry', 'screens.leaderboard.retry', '')) : '';
+  if (!view.reply) return error || message(t('screens.leaderboard.loading'));
+  const { top } = boardOf(view.reply, scope);
+  if (top.length === 0) return error || empty('screens.leaderboard.empty');
+  const rows = top.slice(3).map(leaderboardRow).join('');
+  return `${error}<div class="lb-split">${podium(top.slice(0, 3))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
 }
+
+/** What scrolls: the list on a wide window, podium and list together on an upright phone. */
+const SCROLLERS = ['.lb-split', '.lb-board'] as const;
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
+  session: Pick<SessionView, 'profile' | 'profiles'>;
+  query: Pick<SessionQuery, 'features' | 'phase' | 'online'>;
+  actions: Pick<UiActions, 'showProfile'> & { readonly online: Pick<UiActions['online'], 'ranked'> };
+  screens: Pick<ScreenRegistry, 'onlineStatus'> & { modeSelect: ScreenHandle & { returnFocus?(id: string): void } };
   cloud?: {
     leaderboard: LeaderboardUi;
-    board: BoardUi;
+    board: Pick<BoardUi, 'view'>;
     /** The guest's Sign in button opens the sign-in (#2322). */
-    account: Pick<AccountUi, 'open'>;
+    account: Pick<AccountUi, 'open' | 'ready' | 'view'>;
   } | null;
 }
 export type LeaderboardHandle = ScreenHandle & {
@@ -117,54 +142,68 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
-  mountHelpTip($('lb-vis-help'), { label: 'screens.profile.visibility', text: 'screens.profile.visibilityHint' });
-  // The rules tip sits in its own row, so a player without a board entry (no Hide-me row) reads it too (#1699 AC-9).
-  const rules = mountHelpTip($('lb-rules-help'), { label: 'screens.leaderboard.rules', text: 'screens.leaderboard.activeHint' });
-  // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
-  rules.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
-  const refresh = (): void => { void ctx.cloud?.leaderboard.refresh(); };
-  let shown: string | null = null, shownVisibility: string | null = null;
+  const clicks: Readonly<Record<string, () => void>> = {
+    'lb-retry': () => { void ctx.cloud?.leaderboard.refresh(); },
+    'lb-signin': () => { ctx.cloud?.account.open(); },
+    // As the Ranked tile of the Play menu: a cancelled search lands there, with the focus on that tile.
+    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
+    'lb-change': () => { ctx.actions.showProfile('leaderboard'); },
+  };
+  /** The rule of the Ranked tile (`onlineCardModel`): a start resets the online session, so none over a running search, a found match or without the server. */
+  function playOffer(): PlayOffer {
+    const { ranked, signIn } = onlineCardModel(ctx.query.online, ctx.cloud?.account ?? null);
+    return ctx.query.phase !== 'menu' || !ranked.shown ? 'none' : ranked.disabled || signIn ? 'disabled' : 'on';
+  }
+  /** You as the other players know you: the profile that stands on the board, else the active one, else a plain wobble. */
+  function look(face: 'cheer' | 'neutral'): ResultFigure {
+    const { profile, profiles } = ctx.session, own = profiles.find(p => p.id === ctx.cloud?.board.view().boardProfileId) ?? profile;
+    return { skin: own?.skin ?? defaultSkinRef(), fill: COLORS[own?.color ?? 'Blau'][0], face, side: 0, colorEffects: ctx.query.features.skins };
+  }
+  /**
+   * Writes one part of the screen. Identical markup and look keep the nodes: WebKit drops a click whose pressed node was replaced.
+   * A background reload keeps the scroll positions and the focus; another tab starts at the top.
+   */
+  function part(id: string): (html: string, figure: ResultFigure, scope: LeaderboardScope) => void {
+    let shown: string | null = null, tab: LeaderboardScope | null = null, figures: ResizeObserver | null = null;
+    return (html, figure, scope) => {
+      const next = JSON.stringify([html, figure, scope]);
+      if (shown === next) return;
+      shown = next; figures?.disconnect();
+      const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
+      const link = focused?.getAttribute('href');
+      const again = link ? `a[href="${link}"]` : focused?.id ? `#${focused.id}:not(:disabled)` : SCROLLERS.find(s => host.querySelector(s) === focused);   // a browser may focus a scroller itself
+      const tops = SCROLLERS.map(s => scope === tab ? host.querySelector(s)?.scrollTop ?? 0 : 0);
+      tab = scope;
+      host.innerHTML = html;
+      SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
+      figures = paintBeachPictures(host, [figure]);
+      for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
+      if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
+    };
+  }
+  const body = part('lb-body'), foot = part('lb-foot');
   function render(): void {
     applyI18n(el);
     if (!el.hidden) setCardTitle(t('screens.title.leaderboard'));
     const view = ctx.cloud?.leaderboard.view() ?? { status: 'off', reply: null };
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
-    renderScopes(view, scope);
-    const body = $('lb-body'), html = leaderboardBody(view, scope);
-    // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) {
-      shown = html; body.innerHTML = html;
-      body.querySelector('#lb-retry')?.addEventListener('click', refresh);
-      body.querySelector('#lb-signin')?.addEventListener('click', () => { ctx.cloud?.account.open(); });
-    }
-    body.setAttribute('aria-busy', String(view.status === 'loading'));
-    $('lb-rulesrow').hidden = view.status === 'off' || !view.reply;
-    if (view.reply) rules.textContent = leaderboardHelp(view.reply.activeDays);
-    renderVisibility(view);
+    renderTop(view, scope);
+    body(leaderboardBody(view, scope), look('cheer'), scope);
+    $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
+    $('lb-foot').hidden = !view.reply;
+    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'), scope);
   }
-  /** The scope tabs (#1699), from the first frame on (#2313); none without an account server. The service keeps the selection. */
-  function renderScopes(view: LeaderboardView, scope: LeaderboardScope): void {
-    const row = $('lb-scopes'), tabs = view.status === 'off' ? [] : leaderboardScopeTabs(view.reply);
+  /** The scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
+  function renderTop(view: LeaderboardView, scope: LeaderboardScope): void {
+    const row = $('lb-scopes'), tabs = leaderboardScopeTabs(view.reply);
+    $('lb-top').hidden = view.status === 'off';
+    $('lb-top').classList.toggle('pending', !view.reply);
+    $('lb-when').textContent = leaderboardWhen(view.reply);
     row.hidden = tabs.length === 0;
     if (tabs.length === 0) return;
     row.setAttribute('aria-label', t('screens.leaderboard.scopes'));
     tabRow(row, tabs, scope, id => { ctx.cloud?.leaderboard.select(id as LeaderboardScope); render(); });
-  }
-  /** Public or Private (#2325 T3): only for a signed-in account whose board entry is in place, never on the guest board (#2322). */
-  function renderVisibility(view: LeaderboardView): void {
-    const board = ctx.cloud?.board, entry = board?.view();
-    const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.reply?.me.state !== 'guest';
-    $('lb-visrow').hidden = !on;
-    if (!on) { shownVisibility = null; return; }
-    // Rebuilt chips drop their focus, and a background reload re-renders (#1414 AC-4): rebuild only on a change.
-    const key = `${entry.visibility}|${entry.saving}`;
-    if (shownVisibility === key) return;
-    shownVisibility = key;
-    visibilityChoice($('lb-vis'), entry.visibility, v => {
-      // A failed save leaves the entry as it was, so the key does not change: force the rebuild to show the saved state.
-      void board.setVisibility(v).then(() => { render(); refresh(); }, () => { toast(t('screens.profile.boardError')); shownVisibility = null; render(); });
-    }, entry.saving);
   }
   /**
    * The service reloads the board while the screen is open (#1438). Any way out hides the card, not only Back, so the service reads

@@ -209,8 +209,8 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === screenPath('m-leaderboard')) {
-      // Back from a player profile keeps the leaderboard's own opener, so its Back still returns there.
-      const from = previous === 'm-player' ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-step1' ? 'menu' : 'direct';
+      // Back from a player profile, or from the editor that Change opened (#2882), keeps the leaderboard's own opener, so its Back still returns there.
+      const from = previous === 'm-player' || (previous === 'm-profile' && d.profile.from() === 'leaderboard') ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-step1' ? 'menu' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }

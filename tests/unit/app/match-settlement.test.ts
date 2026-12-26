@@ -134,7 +134,7 @@ describe('AFK settlement through injected dependencies', () => {
   });
 
   it('1997 a live profile keeps the server gold, XP and items; games and wins still count', async () => {
-    const live: ServerEconomy = { mode: () => 'live', view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined, signedIn: () => true };
+    const live: ServerEconomy = { mode: () => 'live', account: () => null, view: () => null, command: async () => ({ kind: 'failed' }), visit: async () => undefined, quests: () => undefined, signedIn: () => true };
     const { S, mine, settlement } = fixture(live);
     Object.assign(S.stats[mine.id], { gold: 100, xp: 40 });
     const inventory = [...mine.inventory];

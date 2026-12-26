@@ -17,29 +17,28 @@ for (const viewport of ['1280x800', '390x844']) {
     const body = frame.locator('#m-replays');
     const overflow = await body.evaluate(el => el.scrollHeight - el.clientHeight);
     expect(overflow, 'the twenty entries are taller than the panel').toBeGreaterThan(40);
-    const lastDelete = frame.locator('#replays-list article').last().locator('.replay-delete');
-    await expect(lastDelete).not.toBeInViewport({ ratio: 1 });
+    const lastMore = frame.locator('#replays-list article').last().locator('[data-replay-more]');
+    await expect(lastMore).not.toBeInViewport({ ratio: 1 });
     await frame.locator('#replays-list article').first().hover();
-    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 400);
+    for (let i = 0; i < Math.ceil(overflow * await menuScale(frame) / 400) + 1; i++) await page.mouse.wheel(0, 400);
     // Above factor 1 the zoomed scrollTop is fractional: measured 405.83 for an overflow of 406 at 1280x800 (0.17 px).
     if (await menuScale(frame) === 1) await expect.poll(() => body.evaluate(el => el.scrollTop)).toBe(overflow);
     else await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeCloseTo(overflow, 0);
-    await expect(lastDelete).toBeInViewport({ ratio: 1 });
+    await expect(lastMore).toBeInViewport({ ratio: 1 });
   });
 }
 
-// #2612: a row is a bordered box of its own; rows do not touch, and each day has a heading before its first row.
-test('replay rows are bordered, apart from each other, and each group starts with its day', async ({ page }) => {
-  const frame = await open(page, '390x844');
-  const rows = await frame.locator('#replays-list article').evaluateAll(rows => rows.map(row => {
-    const box = row.getBoundingClientRect();
-    return { border: parseFloat(getComputedStyle(row).borderTopWidth), top: box.top, bottom: box.bottom };
-  }));
-  rows.forEach((row, i) => {
-    expect(row.border).toBeGreaterThan(0);
-    if (i > 0) expect(row.top - rows[i - 1]!.bottom, `gap above row ${i}`).toBeGreaterThan(0);
+// #2612, #2883: cards do not touch: one column on a phone, two on a wide screen.
+for (const [viewport, columns] of [['390x844', 1], ['844x390', 2], ['1280x800', 2]] as const) {
+  test(`replay cards stand apart in ${columns} column(s) at ${viewport}`, async ({ page }) => {
+    const frame = await open(page, viewport);
+    const cards = await frame.locator('#replays-list article').evaluateAll(cards => cards.map(card => {
+      const box = card.getBoundingClientRect();
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+    }));
+    expect(new Set(cards.map(card => Math.round(card.left))).size).toBe(columns);
+    cards.forEach((a, i) => cards.slice(i + 1).forEach((b, j) => {
+      expect(Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom), `gap between card ${i} and ${i + 1 + j}`).toBeGreaterThan(4);
+    }));
   });
-  const groups = await frame.locator('#replays-list .rp-group').evaluateAll(groups => groups.map(g => g.firstElementChild?.matches('h3.rp-day') && g.children[1]?.matches('article')));
-  expect(groups.length).toBeGreaterThan(0);
-  expect(groups.every(Boolean)).toBe(true);
-});
+}

@@ -164,7 +164,7 @@ function closeParent(button: string, s: DestinationState, f: NavFacts): string |
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {
     const from = f.from.profile;
-    return from === 'step2' ? `/play/${mode}` : from === 'tour' ? screenMeta('m-tour').path : from === 'card' ? OWN_CARD : '';
+    return from === 'step2' ? `/play/${mode}` : from === 'tour' ? screenMeta('m-tour').path : from === 'card' ? OWN_CARD : from === 'leaderboard' ? screenMeta('m-leaderboard').path : '';
   }
   return undefined;
 }

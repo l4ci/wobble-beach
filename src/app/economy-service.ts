@@ -30,6 +30,8 @@ export interface EconomyService {
    * (#2520): rewards only the server books are never paid here (#1725).
    */
   signedIn(): boolean;
+  /** The id of the signed-in account; null without a confirmed session. */
+  account(): string | null;
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
   refresh(profileId: string): Promise<void>;
@@ -282,6 +284,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     live: profileId => view(profileId) !== null,
     guarded: profileId => view(profileId) !== null || waiting(),
     signedIn: () => deps.session() !== null || unconfirmed(),
+    account: () => deps.session()?.accountId ?? null,
     shown(profileId) {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;

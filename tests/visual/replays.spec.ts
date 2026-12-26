@@ -8,7 +8,7 @@ import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { openReplayListFixture } from './replay-viewer-helpers';
 
-test('replay row confirmation hides browsing actions and restores them on cancel and reset @desktop @mobile', async ({ page }, info) => {
+test('replay card confirmation hides browsing actions and restores them on cancel and reset @desktop @mobile', async ({ page }, info) => {
   const errors = collectErrors(page);
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
@@ -20,7 +20,7 @@ test('replay row confirmation hides browsing actions and restores them on cancel
     if (info.project.name.includes('mobile')) await page.locator(selector).tap();
     else await page.locator(selector).click();
   };
-  const play = page.locator('[data-replay-open]'), share = page.locator('[data-replay-share]');
+  const play = page.locator('[data-replay-open]'), more = page.locator('#rp-more-0'), share = page.locator('[data-replay-share]');
   const idle = page.locator('#rp-del-0'), cancel = page.locator('#rp-del-0-cancel'), go = page.locator('#rp-del-0-go');
   const assertLayout = async () => {
     const layout = await page.locator('#replays-list article').evaluate(row => {
@@ -39,26 +39,30 @@ test('replay row confirmation hides browsing actions and restores them on cancel
     }
   };
   const assertIdle = async () => {
-    await expect(play).toBeVisible(); await expect(share).toBeVisible(); await expect(idle).toBeVisible();
+    await expect(play).toBeVisible(); await expect(more).toBeVisible(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
     await expect(cancel).toBeHidden(); await expect(go).toBeHidden(); await expect(go).toBeDisabled();
   };
   await assertIdle();
-  // #2612: the row is the Play button; Share and Delete are small icon buttons that keep their names, so they differ from Play in size.
-  await expect(idle).toHaveClass(/\bbtn\b/);
-  await expect(idle).toHaveAccessibleName('Löschen'); await expect(share).toHaveAccessibleName('Teilen');
-  await expect(play).toHaveClass(/\brp-main\b/);
-  // The idle Delete is a quiet icon button in the danger colour; the final button is the red one.
+  await assertLayout();
+  // #2883: "…" shows Share and Delete in words; Escape and X close them and keep the screen.
+  await expect(more).toHaveAccessibleName('Mehr: gegen Ocean');
+  await activate('#rp-more-0');
+  await expect(play).toBeHidden(); await expect(more).toBeHidden();
+  await expect(idle).toHaveText('Löschen'); await expect(share).toHaveText('Teilen'); await expect(share).toBeFocused();
+  // The first Delete is a white button with red text; the final button is the red one.
   await expect(idle).toHaveCSS('color', 'rgb(168, 38, 21)');
   await assertLayout();
+  await page.keyboard.press('Escape'); await assertIdle(); await expect(more).toBeFocused(); await expect(page.locator('#m-replays')).toBeVisible();
+  await activate('#rp-more-0'); await activate('[data-replay-less]'); await assertIdle();
   // #2644: Share asks in a panel. Escape closes the panel and keeps the screen; the next Escape closes the screen.
-  await activate('[data-replay-share]');
+  await activate('#rp-more-0'); await activate('[data-replay-share]');
   await expect(page.locator('#rp-share-text')).toBeVisible(); await expect(page.locator('#replays-list')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#rp-share')).toBeHidden(); await expect(page.locator('#m-replays')).toBeVisible(); await assertIdle();
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-replays')).toBeHidden();
   await activate('#m-replays1'); await assertIdle();
-  await activate('#rp-del-0');
+  await activate('#rp-more-0'); await activate('#rp-del-0');
   await expect(play).toBeHidden(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
   await expect(cancel).toBeVisible(); await expect(go).toBeVisible();
   await expect(cancel).toHaveClass(/\bbtn\b/); await expect(go).toHaveClass(/\bbtn\b/);
@@ -73,7 +77,7 @@ test('replay row confirmation hides browsing actions and restores them on cancel
   await expect(go).toHaveText('Wirklich löschen'); await expect(go).toBeEnabled();
   await assertLayout();
   await activate('#rp-del-0-cancel'); await assertIdle();
-  await activate('#rp-del-0');
+  await activate('#rp-more-0'); await activate('#rp-del-0');
   await expect(go).toHaveText('Wirklich löschen (5)'); await expect(go).toBeDisabled();
   await activate('#m-replays-back'); await activate('#m-replays1'); await assertIdle();
   // The reset must clear the old interval as well as restoring the visible controls.
@@ -122,24 +126,18 @@ test('persisted replays open through the dock and survive reload with Back and E
     await expect(page.locator('#m-title')).toHaveText('Replays');
     const rows = page.locator('#replays-list article');
     await expect(rows).toHaveCount(2);
-    // A bot match shows the opponent, the points (one set), and win or loss; a two-player match shows both names and the winner's trophy.
+    // A bot match shows the opponent, the points (one set), and win or loss; a two-player match shows both names and no label.
     await expect(rows.nth(0)).toContainText('gegen New Opponent');
-    await expect(rows.nth(0)).toContainText('Gegen Bot');
     await expect(rows.nth(0).locator('.rp-score')).toHaveText('15:8');
-    await expect(rows.nth(0).locator('.rp-res')).toHaveText('Sieg');
-    await expect(rows.nth(0).locator('time')).toHaveAttribute('datetime', new Date(newest.createdAt).toISOString());
-    // The fixture's checksum is 0, so both replays count as old versions: one group, each row with its date.
-    await expect(page.locator('.rp-day')).toHaveText(['Alte Versionen']);
-    await expect(rows.nth(0).locator('time')).toContainText('04.11.2026');
+    await expect(rows.nth(0).locator('.rp-tag')).toHaveText('Sieg');
+    // The fixture's checksum is 0, so both replays count as old versions: the card says so in place of the date.
+    await expect(page.locator('.rp-sub')).toHaveText(['Passt nicht mehr zum Spiel', 'Passt nicht mehr zum Spiel']);
     await expect(rows.nth(1)).toContainText('Old Player');
     await expect(rows.nth(1)).toContainText('Old Winner');
-    await expect(rows.nth(1)).toContainText('2 Spieler');
     await expect(rows.nth(1).locator('.rp-score')).toHaveText('10:15');
-    await expect(rows.nth(1).locator('.rp-res')).toHaveCount(0);
-    await expect(rows.nth(1).locator('.rp-won')).toHaveCount(1);
-    await expect(rows.nth(1).locator('time')).toContainText('01.11.2026');
+    await expect(rows.nth(1).locator('.rp-tag')).toHaveCount(0);
+    await expect(rows.nth(1).locator('.won-1')).toHaveCount(1);
     await expect(page.locator('#replays-keeps')).toHaveText('Dieses Gerät behält die neuesten 5 Replays.');
-    await expect(rows.nth(1).locator('time')).toHaveAttribute('datetime', new Date(oldest.createdAt).toISOString());
     await expect(page.locator('#m-replays-back')).toBeInViewport({ ratio: 1 });
   };
   await page.goto('/dist/index.html?wbdebug=1');
@@ -149,10 +147,8 @@ test('persisted replays open through the dock and survive reload with Back and E
   await assertList();
   // Opening one entry's confirmation leaves its neighbour's actions available.
   await activate('#rp-del-0');
-  await expect(page.locator('[data-replay-open="newest"]')).toBeHidden();
-  await expect(page.locator('[data-replay-share="newest"]')).toBeHidden();
-  await expect(page.locator('[data-replay-open="oldest"]')).toBeVisible();
-  await expect(page.locator('[data-replay-share="oldest"]')).toBeVisible();
+  await expect(page.locator('#rp-del-0-cancel')).toBeVisible(); await expect(page.locator('.rp-info').nth(0)).toBeHidden();
+  await expect(page.locator('#rp-del-1')).toBeVisible(); await expect(page.locator('.rp-info').nth(1)).toBeVisible();
   await activate('#rp-del-0-cancel');
   await activate('#m-replays-back');
   await expect(page.locator('#m-playbig')).toBeVisible();

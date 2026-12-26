@@ -180,9 +180,9 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    ...decl('visibility-choice'), group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-leaderboard'], cellHeight: 120,
+    ...decl('visibility-choice'), group: 'Controls', presentation: 'atom', owners: ['m-profile'], cellHeight: 120,
     title: 'Visibility choice · Public / Friends / Private / locked / English',
-    description: 'Real visibilityChoice() atoms (#2325 T3): Public, Friends (#2326) or Private as three chips from the production chips() factory, in place of the former "Hide me" switch on the profile settings and the leaderboard screen. The selected chip carries `aria-pressed="true"`; locked (a write in flight, or no entry read yet) keeps both chips readable but picks nothing. A click on the other chip emits `visibility.pick`.',
+    description: 'Real visibilityChoice() atoms (#2325 T3): Public, Friends (#2326) or Private as three chips from the production chips() factory, in place of the former "Hide me" switch on the profile settings. The selected chip carries `aria-pressed="true"`; locked (a write in flight, or no entry read yet) keeps both chips readable but picks nothing. A click on the other chip emits `visibility.pick`.',
     sources: [{ file: 'src/ui/components/visibility-choice.ts', symbol: 'visibilityChoice', selector: '.chip' }, ...chipsSource],
     capabilities: 'Native button keyboard and pointer; a role="group" host named by its row label, chips with aria-pressed.',
     expectations: [

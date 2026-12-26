@@ -335,9 +335,11 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (changed) handle.onTabChange?.(pfTab);
   }
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
-    profileFrom = from; pfDirty = false; active = true;
+    // Opened from its header, the leaderboard has this profile open underneath: Change (#2882) returns to it, and Close still leads to its own opener.
+    if (!(from === 'leaderboard' && active)) { profileFrom = from; pfDirty = false; active = true; }
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); setCardTitle(''); renderProfile(); setProfileTab(tab, true);
+    if (from === 'leaderboard') $('pf-board-visrow').scrollIntoView({ block: 'center' });
     void ctx.cloud?.leaderboard.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
@@ -349,6 +351,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'), true); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
     else if (profileFrom === 'card') a.showOwnProfile();   // Edit profile on the own card (#2325 T4)
+    else if (profileFrom === 'leaderboard') a.openLeaderboard('menu');
     else ctx.home.to('m-step1');
   }
 

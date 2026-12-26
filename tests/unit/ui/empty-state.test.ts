@@ -21,7 +21,7 @@ describe('2614 empty state', () => {
     const reply = { friends: [], incoming: [], outgoing: [] };
     for (const tab of ['friends', 'requests'] as const) expect(friendsBody({ status: 'ready', reply, pending: [] } as never, tab)).toContain('class="empty-state"');
     expect(leaderboardBody({ status: 'off', reply: null } as never)).toContain(`<p class="lb-status" role="status" aria-live="polite">${t('screens.leaderboard.signin')}</p>`);
-    expect(leaderboardBody({ status: 'off', reply: null } as never)).toContain('class="empty-state"');
+    expect(leaderboardBody({ status: 'off', reply: null } as never)).toContain('class="empty-state lb-msg"');
     expect(referralBody({ status: 'ready', reply: { rows: [] } } as never)).toContain('<div class="empty-state">');
   });
 });

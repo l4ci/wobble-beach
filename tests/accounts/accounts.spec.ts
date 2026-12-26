@@ -14,7 +14,7 @@ import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
-import { driveLog } from '../fixtures/conformance/conformance';
+import { winningLog } from './winning-log';
 import { replayToFinish } from '../../src/sim/replay';
 import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
@@ -45,6 +45,13 @@ const acrossReload = <T>(read: Promise<T>): Promise<T | string> => read.catch((e
   throw error;
 });
 
+/** How far the next noon UTC of `weekday` (0 is Sunday) lies ahead: always forward, so no client sees a server day before its own. */
+function untilNoonOn(weekday: number): number {
+  const noon = new Date(); noon.setUTCHours(12, 0, 0, 0);
+  while (noon.getUTCDay() !== weekday || noon.getTime() < Date.now()) noon.setUTCDate(noon.getUTCDate() + 1);
+  return noon.getTime() - Date.now();
+}
+
 test.beforeEach(async () => {
   mail.length = 0;
   codes.length = 0;
@@ -60,8 +67,10 @@ test.beforeEach(async () => {
   const deletion = { deletion: { journalPath } };
   // 2886 pays from the server's economy, so its world is live and open before the first sign-in.
   const live = test.info().title.startsWith('2886');
+  // The server's day decides the Weekend Bonus: each case names its day, so both run on every day of the week (#2900).
+  if (live) matchOffset = untilNoonOn(test.info().title.endsWith('on the weekend') ? 6 : 3);
   const { store, auth } = memoryWorld(() => Date.now() + matchOffset, undefined, {}, { economyLive: live });
-  if (live) await store.cutover.open(Date.now());
+  if (live) await store.cutover.open(Date.now() + matchOffset);
   guestStore = store;
   api = await testApp({
     ...deletion,
@@ -1241,7 +1250,7 @@ test('1725 career step syncs to a second device', async ({ browser }) => {
     expect(ticket).not.toHaveProperty('seed');
     const { seed } = await (await marked).json() as MatchStartReply;
     await expect.poll(() => harness(first, h => h.careerReady())).toBe(true);
-    const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+    const log = winningLog(seed, ticket.rules, ticket.initialFrame);
     expect(replayToFinish(log).winner).toBe(0);
     // Account for the accelerated match on both server clocks; keep its real too-fast check and re-simulation enabled.
     matchOffset += Math.ceil(log.frames.length / tickHz(ticket.rules) * 1000) + 1_000;
@@ -1286,7 +1295,7 @@ test('2788 a match log refused at its first send shows the notice once and takes
   await harness(page, h => h.startCareer('sunny'));
   const ticket = await (await issued).json() as MatchTicket, { seed } = await (await marked).json() as MatchStartReply;
   await expect.poll(() => harness(page, h => h.careerReady())).toBe(true);
-  const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+  const log = winningLog(seed, ticket.rules, ticket.initialFrame);
   await page.evaluate(frames =>
     (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.playCareer(frames), log.frames);
   await harness(page, h => { h.showResult(); });
@@ -1362,6 +1371,38 @@ test('2521 reload on Friends waits for the session and opens Friends again', asy
     await page.locator('#fr-back').click();
     await expect(page.locator('#m-friends')).toBeHidden();
     await expect(page.locator('body')).not.toContainText(notice);
+  } finally { await ctx.close(); }
+});
+
+test('2882 the leaderboard bar of a private profile leads to the visibility in the profile editor, and Close leads back', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Bar Private', true);
+    const openBoard = () => page.locator('#m-board1').click();
+    await openBoard();
+    await expect(page.locator('#lb-foot .lb-say')).toHaveText('Sign in and play Ranked to get on the list.');
+    await expect(page.locator('#lb-foot button')).toHaveText('Sign in');
+    await page.locator('#lb-back').click();
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'bar-private@example.test'));
+    await account(page);
+    await page.locator('#pf-tab-settings').click();
+    await page.locator('#pf-board-vis .chip', { hasText: 'Private' }).click();
+    await expect(page.locator('#pf-board-vis .chip', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await closeProfile(page);
+    await openBoard();
+    await expect(page.locator('#lb-foot .lb-say')).toHaveText('Your profile is not public. You are not on the list.');
+    await expect(page.locator('#lb-foot .lb-value')).toHaveCount(0);
+    await expect(page.locator('#m-leaderboard .chip')).toHaveCount(0);
+    await page.locator('#lb-change').click();
+    await expect(page.locator('#pf-board-visrow')).toBeInViewport();
+    await page.locator('#pf-board-vis .chip', { hasText: 'Public' }).click();
+    await page.locator('#pf-back').click();
+    await expect(page.locator('#m-leaderboard')).toBeVisible();
+    await expect(page.locator('#lb-play')).toHaveText('Play Ranked');
+    await page.locator('#lb-back').click();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   } finally { await ctx.close(); }
 });
 
@@ -1663,7 +1704,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
   } finally { await a.close(); await b.close(); }
 });
 
-test('2886 an online match and its rematch pay both signed-in players what the result screen shows', async ({ browser }) => {
+for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an online match and its rematch pay both signed-in players what the result screen shows ${day}`, async ({ browser }) => {
   test.setTimeout(240_000);   // two real matches to five points, about 30 s each
   const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
   let stirring: ReturnType<typeof setInterval> | undefined;
@@ -1706,11 +1747,14 @@ test('2886 an online match and its rematch pay both signed-in players what the r
     stirring = setInterval(() => { for (const p of pages) void p.keyboard.press('d', { delay: 250 }).catch(() => {}); }, 4_000);
 
     const promised = seats.map(() => ({ gold: 0, xp: 0 }));
+    let levelUps = 0;
     for (const match of [1, 2]) {
       for (const page of pages) await expect(page.locator('#online-end')).toBeVisible({ timeout: 90_000 });
       for (const [i, s] of seats.entries()) {
         const card = await shown(s.page);
         expect(card.xp).toBeGreaterThan(0);
+        await expect(s.page.locator('#online-end .award .weekend')).toHaveCount(day === 'on the weekend' ? 1 : 0);
+        levelUps += await s.page.locator('#online-end .award .levelgold').count();
         promised[i]!.gold += card.gold; promised[i]!.xp += card.xp;
         await expect.poll(() => booked(s), { timeout: 20_000 }).toEqual(promised[i]);
         // Quests and achievements count the match for the profile that played it.
@@ -1723,5 +1767,7 @@ test('2886 an online match and its rematch pay both signed-in players what the r
       for (const page of pages) await page.locator('#oe-rematch').click();
       for (const page of pages) await expect(page.locator('#online-end')).toBeHidden({ timeout: 20_000 });
     }
+    // The doubled XP reaches level 2 within the two matches: without a level-up line this case would not test its gold (#2900).
+    if (day === 'on the weekend') expect(levelUps).toBeGreaterThan(0);
   } finally { clearInterval(stirring); await a.close(); await b.close(); }
 });
