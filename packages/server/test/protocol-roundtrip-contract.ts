@@ -170,7 +170,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const service = await s.signIn();
       await s.store.createDevice(hash('device-secret'));
       const board = createLeaderboard({
-        api: createAccountRequests({ origin: '', fetch: s.f, identity: () => service.view.session, deviceToken: () => 'device-secret' }), changed() {}, country: () => 'XX', now: () => 0, online: () => true,
+        api: createAccountRequests({ origin: '', fetch: s.f, identity: () => service.view.session, deviceToken: () => 'device-secret' }), changed() {}, country: () => 'XX', lastMode: () => null, now: () => 0, online: () => true,
         pageHidden: () => false, onVisibilityChange() {}, setInterval: () => { throw new Error('a round trip opens no screen'); }, clearInterval() {},
       });
       board.connect(service.view.session);
