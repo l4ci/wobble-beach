@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.35.0 — 2026-12-26
+
+Hear real recordings and a crowd in every match, switch profiles from a small menu, and get your gold and XP for online matches.
+
+## New
+- Ball, player, whistle and match sounds are real recordings.
+- A small crowd reacts to points, match point and the end of a match. Some points won by a smash get a big cheer.
+- The profile button opens a small menu. Switch your profile with two taps and see whether your progress is saved.
+- Each replay is a card with both wobbles in the outfits of that match, the score and the winner.
+- The leaderboard has a podium on the beach and one bar for your own rank.
+- The statistics show your wins first, on a beach picture.
+
+## Improved
+- After a point in an online match, the winner reads a cheer and the loser reads a losing text. Both used to read a cheer.
+- Account, profile editor and new profile are separate windows.
+- Invites have one place, the Friends screen.
+- Matches need less computing power.
+
+## Fixed
+- Signed-in players get gold, XP, quest and achievement progress for online matches again.
+- The result card shows the gold for every level you reach.
+- Several online matches in a row no longer end with the message "Relay full".
+- The controls in the lobby no longer cover the help buttons.
+- Texts such as "MAX 3!" no longer appear in custom matches with another touch limit.
+- Security, performance and server optimisations.
+
+## Stats
+83 commits, 463 files changed, +8573 −3805 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.34.1...v0.35.0
+
 ## v0.34.1 — 2026-12-25
 
 The ball marker stays still at the top edge again, and the menu opens sooner on slow connections.
