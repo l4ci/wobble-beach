@@ -61,7 +61,7 @@ const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle
 const END_WHEN: Record<End, [string, string]> = {
   set: ['Set end', 'A set ends and the match goes on'], won: ['Match won', 'The match ends and nobody at this device lost'], lost: ['Match lost', 'The bot or the online opponent wins the match'],
 };
-/** The crowd (#2878): silent until its recordings are loaded, the same in every arena, never in the attract match. */
+/** The crowd (#2878): silent until its recordings are loaded, the same in every arena, never in the attract match. Applause dies down slowly (#2916). */
 const people = (moment: CrowdMoment, label: string, when: string, big = false): SoundEntry => ({
   code: `crowd.${moment.toLowerCase()}${big ? '.big' : ''}`, group: 'crowd', label, when, uses: [`crowdSounds.${moment}`], play: () => crowd.react(moment, big),
 });
@@ -159,6 +159,7 @@ export const SEQUENCES: Sequence[] = [
   { id: 'seq.jump-smash-sand', label: 'Jump, smash, landing, ball in the sand', steps: [{ at: 0, code: 'jump.s0' }, { at: 0.35, code: 'hit.smash.s0' }, { at: 0.8, code: 'ballsand' }, { at: 0.95, code: 'land.s0' }] },
   { id: 'seq.point', label: 'Rally to a point', steps: [{ at: 0, code: 'serve' }, { at: 0.5, code: 'hit.normal.s0' }, { at: 1.1, code: 'hit.normal.s1' }, { at: 1.7, code: 'hit.smash.s0' }, { at: 2.3, code: 'point' }] },
   { id: 'seq.point-crowd', label: 'Smash, point and big cheer, then a hit during the cheer', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'ballsand' }, { at: 0.4, code: 'point' }, { at: 0.4, code: 'crowd.point.big' }, { at: 1.4, code: 'hit.normal.s1' }] },
+  { id: 'seq.point-serve', label: 'Point and big cheer that dies down under the next serve and its first touches', steps: [{ at: 0, code: 'point' }, { at: 0, code: 'crowd.point.big' }, { at: 1.67, code: 'serve' }, { at: 2.05, code: 'hit.normal.s0' }, { at: 3, code: 'hit.normal.s1' }, { at: 3.9, code: 'hit.normal.s0' }] },
   { id: 'seq.match-point', label: 'Point, match point, serve and rally', steps: [{ at: 0, code: 'point' }, { at: 0, code: 'crowd.point' }, { at: 0.83, code: 'crowd.matchpoint' }, { at: 2.6, code: 'hit.normal.s0' }, { at: 3.4, code: 'hit.normal.s1' }] },
   { id: 'seq.match-won', label: 'Smash wins the match', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.5, code: 'end' }, { at: 0.5, code: 'crowd.won' }] },
   { id: 'seq.match-lost', label: 'The match is lost', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.5, code: 'end.whistle.lost' }, { at: 0.5, code: 'crowd.lost' }] },

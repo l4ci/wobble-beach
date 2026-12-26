@@ -10,13 +10,17 @@ const LEVEL: Record<CrowdRecording, number> = { 'cheer-small': -22.1, 'cheer-big
 type Reaction = (part: (name: CrowdRecording, delay: number, shot?: Shot) => void, vary: (amount: number) => number) => void;
 type BySize = (big: boolean) => Reaction;
 const cheer = (big: boolean): 'cheer-big' | 'cheer-small' => big ? 'cheer-big' : 'cheer-small';
-/** What the crowd does at each moment, as in the approved preview. The same people come to every arena. */
+/**
+ * What the crowd does at each moment, as in the approved preview. The same people come to every arena.
+ * Applause dies down slowly (#2916). After a point it starts to do so before the next serve is touched, 2.0 to 2.5 s after
+ * the point; after a set the players wait longer. Each cheer ends before its recording does, also at the highest speed.
+ */
 export const CROWD_RECIPES = {
-  point: big => (part, vary) => part(cheer(big), 0.15, { gain: -3, cut: 1.9, rate: vary(0.04) }),
-  set: big => (part, vary) => part(cheer(big), 0.3, { gain: -1.5, cut: 2.6, rate: vary(0.04) }),
+  point: big => (part, vary) => part(cheer(big), 0.15, { gain: -3, cut: 1.5, fade: 2.2, rate: vary(0.04) }),
+  set: big => (part, vary) => part(cheer(big), 0.3, { gain: -1.5, cut: 2.4, fade: 2.2, rate: vary(0.04) }),
   won: big => (part, vary) => {
-    part(cheer(big), 0.25, { rate: vary(0.04) });
-    part('cheer-small', 1.1, { gain: big ? -6 : -2, rate: 0.96 });
+    part(cheer(big), 0.25, { cut: 2.8, fade: 2.4, rate: vary(0.04) });
+    part('cheer-small', 1.1, { gain: big ? -6 : -2, cut: 2.8, fade: 2.4, rate: 0.96 });
     for (let i = 0; i < 6; i++) part('clap', 1.6 + i * 0.28, { gain: -4, rate: vary(0.05) });
   },
   lost: () => part => part('aah', 0.5),

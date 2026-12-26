@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, type FakeSource } from './fake-audio';
 
@@ -108,6 +109,35 @@ describe('crowd', () => {
     const { ac, crowd } = await load();
     crowd.point(0); ac.currentTime = 0.83; crowd.matchPoint();
     expect(ac.sources[0]!.stopAt).toBeCloseTo(0.83 + 0.26);
+  });
+
+  it('a stop or a new reaction during the slow fade does not wait for its end (#2916)', async () => {
+    const { ac, crowd } = await load();
+    crowd.point(0); const first = ac.sources.at(-1)!; ac.currentTime = 2.5; crowd.stop();
+    expect(first.stopAt).toBeCloseTo(2.55);
+    crowd.point(0); const second = ac.sources.at(-1)!; ac.currentTime = 5; crowd.point(0);
+    expect(second.stopAt).toBeCloseTo(5.26);
+  });
+
+  /** Seconds a cheer sounded before #2916, from its start to the end of its fade. The end of a match played the whole file. */
+  const BEFORE = { point: 2.15, set: 2.85 };
+  it.each([['point', false], ['point', true], ['set', false], ['set', true], ['won', false], ['won', true]] as const)('the applause of %s (big: %s) lasts longer and fades out slowly before its recording ends (#2916)', async (moment, big) => {
+    const { ac, crowd } = await load(() => 1);   // 1 draws the highest speed, which uses up a recording soonest
+    crowd.react(moment, big);
+    const levels = ac.gains.slice(-ac.sources.length);   // one per source; the buses and the output of the reaction come first
+    const cheers = ac.sources.map((source, i) => ({ source, level: levels[i]! })).filter(({ source }) => /^cheer/.test((source.buffer as { file: string }).file));
+    expect(cheers).toHaveLength(moment === 'won' ? 2 : 1);
+    for (const { source, level } of cheers) {
+      const fade = level.gain.events.at(-1)!, seconds = fade.at - source.startAt!;
+      expect(fade.kind).toBe('curve');
+      expect(fade.at - fade.from!).toBeGreaterThanOrEqual(1);
+      expect(fade.value).toBeCloseTo(0);
+      expect(fade.curve![0]).toBeCloseTo(level.gain.events[0]!.value);   // no step where the fade starts
+      expect(source.stopAt!).toBeGreaterThanOrEqual(fade.at);
+      if (moment !== 'won') expect(seconds).toBeGreaterThan(BEFORE[moment] + 1);
+      const { file } = source.buffer as { file: string }, bytes = statSync(new URL(`../../../src/audio/sounds/${file}`, import.meta.url)).size;
+      expect(seconds * source.playbackRate.events[0]!.value).toBeLessThan(bytes * 8 / 56000 - 0.08);   // 56 kbit/s; the encoder pads up to 0.08 s
+    }
   });
 
   it('a reset forgets the last smash and the last big cheer', async () => {
