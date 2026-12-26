@@ -13,7 +13,9 @@ import { LEDGER_PATH } from '../../../tools/ui-library/reconcile';
 const directory = 'tools/ui-library/cases';
 const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !name.endsWith('.decl.ts'));
 
-describe('case group declarations', () => {
+// Tests in this group load the whole catalogue in the test body: about 0.4 s alone, over 5 s in a full run on a busy machine (#2922).
+// Same limit as the checker group below.
+describe('case group declarations', { timeout: 30_000 }, () => {
   it('shares canonical state arrays with the executable manifest', async () => {
     const declarations = (await loadCaseCatalog()).caseDecls;
     // Load the manifest from the same module registry as the declarations: after another test's
