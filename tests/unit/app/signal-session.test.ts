@@ -46,4 +46,24 @@ describe('signal session seat observation', () => {
     expect(session.peerGone).toBe(false);
     expect(session.paired).toBe(true);
   });
+  it('keeps both sides in step unless the server says otherwise on this socket (#2925)', () => {
+    const s = socket(), session = createSignalSession();
+    session.open(() => s.sig);
+    expect(session.align).toBe(true);
+    s.emit({ t: 'align', on: false });
+    expect(session.align).toBe(false);
+    session.open(() => socket().sig);
+    expect(session.align).toBe(true);
+  });
+  it('keeps the alignment through a rematch and starts both anew on another socket (#2895, #2925)', () => {
+    const s = socket(), session = createSignalSession(), read = () => [session.align, session.viewers];
+    session.open(() => s.sig);
+    s.emit({ t: 'align', on: false }); s.emit({ t: 'viewers', n: 3 });
+    expect(read()).toEqual([false, 3]);
+    session.forgetViewers(); expect(read()).toEqual([false, 0]);
+    s.emit({ t: 'viewers', n: 2 }); expect(read()).toEqual([false, 2]);
+    const next = socket(); session.open(() => next.sig);
+    expect(read()).toEqual([true, 0]);
+    next.emit({ t: 'viewers', n: 2 }); next.emit({ t: 'align', on: false }); expect(read()).toEqual([false, 2]);
+  });
 });

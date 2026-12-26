@@ -389,7 +389,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     void l.pairType().then(t => g.run(() => { match.conn.apply({ type: 'pairType', value: t }); console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); }), () => {});
   }
   /** Call only while `g` is current. */
-  function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+  function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, startDelayMs = 0): void {
     // Time to link: from the start of the negotiation with the other side to the open link, so no wait for a guest, no quick
     // countdown, accept decision or ranked ticket. Only a first link has report state; a rematch reports nothing.
     const linkedAfterMs = g.run(r => { const a = r.report; return a && !a.finished && a.negotiated !== undefined && a.linked !== undefined ? Math.max(0, a.linked - a.negotiated) : null; });
@@ -409,7 +409,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = seat?.ticket;
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
-    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), ...(seat ? { verify: seat } : {}) });
+    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
@@ -432,7 +432,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       fail(g, new EventConnectError('event-expired')); return false;
     }
     host.start();
-    begin(g, result, 0, link);
+    // The guest begins when `start` arrives. The match is built now, so nothing the guest sends is lost; only the first tick waits.
+    begin(g, result, 0, link, host.startDelayMs());
     return true;
   }
   /** The host's finished handshake and its link, when the match can begin now. */

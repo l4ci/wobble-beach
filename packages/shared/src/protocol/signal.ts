@@ -77,6 +77,8 @@ export type ServerMsg =
   | { t: 'signal'; data: SignalPayload }
   | WatchAsk
   | WatchCount
+  /** First message on a socket, only from a server that switched the clock alignment off (`CLOCK_ALIGN`, #2925); a client that hears nothing aligns. */
+  | { t: 'align'; on: boolean }
   | { t: 'error'; code: SignalErrorCode };
 
 const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
@@ -100,6 +102,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   signal: variant({ data: SIGNAL_PAYLOAD }),
   watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && lit('inputs', 'check')(v.as) && int(0)(v.from))),
   viewers: variant({ n: int(0) }),
+  align: variant({ on: (v): v is boolean => typeof v === 'boolean' }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 

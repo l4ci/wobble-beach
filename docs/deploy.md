@@ -329,6 +329,12 @@ Trade-off: players behind one shared address share the 16 MiB (32 maximum-size s
 
 Boundary: the host declares match state, and a signal relay does not prove a working WebRTC link, so a client claiming a running match, or any pair that relayed a signal, can retain sockets. The admission cap bounds their count: at most 50 sockets (25 pairs) per IPv4 address or IPv6 /56 with default limits, including pending upgrades; under pressure new upgrades use the two-socket cap and existing sockets stay. This bounds quiet pairs by count rather than lifetime, so live WebRTC links survive long quiet periods; expiry targets silent pairs without cutting linked peers. Multiple /56 prefixes still have independent allowances. Global concurrent-upgrade overshoot and quick-match queue hardening are separate concerns.
 
+### Players in step (#2925)
+
+- `CLOCK_ALIGN` (default on; `0`, `off` or `false` turns it off, any other word stops the API at the start): in an online match the host waits half a round trip before its first tick, and the side that is ahead runs 2 % slower until both agree. Off means that every client is told so when it opens its signalling socket (`align`), and matches run as they did before. No new game version is needed. How it works: [online.md](online.md#both-players-in-step-2925).
+- To turn it off: set `CLOCK_ALIGN=off` in `deploy/.env` and recreate `api` (`docker compose up -d --no-deps --force-recreate api`). A match that runs keeps what it began with until its player opens a new signalling socket.
+- A client that hears nothing aligns. After a rollback to a server from before this switch the alignment is therefore on again, even with `CLOCK_ALIGN=off` in `deploy/.env`; only a rollback of the client removes it as well.
+
 ### Live watching (#2895)
 
 - `LIVE_WATCH` (default on; `0`, `off` or `false` turns it off, any other word stops the API at the start): lets people watch running public matches. Off means that the server asks no player for a match, `GET /watch/matches` and `/watch` do not exist, and the clients hide the entry. No new game version is needed.

@@ -1885,7 +1885,8 @@ test('set break remains visible on both real peers through pause and delayed inp
     expect(status.description).toContain('Satz 1: Spieler 1, Anna Set, 10:0.');
     expect(status.description).toContain('2 Sätze offen.');
     expect(status.live).toBe(announcement);
-    expect(status.announcements).toEqual([announcement]);
+    // The fixture rigs 9:0 before the first tick, and the host shows that for the frames it waits for the guest (#2925); a real match starts at 0:0.
+    expect(status.announcements.filter(text => !text.includes('Stand 9:0.'))).toEqual([announcement]);
   };
   await pair(a, b, turboBo3); await a.page.click('#os-start');
   for (const p of [a.page, b.page]) {

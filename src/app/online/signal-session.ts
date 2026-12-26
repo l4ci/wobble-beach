@@ -32,6 +32,8 @@ export interface SignalSession {
   readonly viewers: number;
   /** Another match begins: the number of the one before is over. */
   forgetViewers(): void;
+  /** Whether online matches keep both sides in step (#2925): on, unless the server said otherwise on this socket. */
+  readonly align: boolean;
   /** The latest room observation explicitly removed the other seat. */
   readonly peerGone: boolean;
 }
@@ -44,11 +46,12 @@ export function createSignalSession(): SignalSession {
   let paired = false, peerGone = false, opened = false;
   let playlist: WeeklyEventDescriptor | null = null;
   let watch: WatchAsk | null = null, viewers = 0;
+  let align = true;
   return {
     open(connect) {
       const s = connect();
       sig = s;
-      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null; viewers = 0;
+      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null; viewers = 0; align = true;
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onOpen(() => { if (sig === s) opened = true; });
       s.onMessage(m => {
@@ -57,6 +60,7 @@ export function createSignalSession(): SignalSession {
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
         if (m.t === 'watch') { watch = m; if (!m.on) viewers = 0; }
         if (m.t === 'viewers') viewers = m.n;
+        if (m.t === 'align') align = m.on;
         if (m.t === 'peer-left') peerGone = true;
         if (m.t === 'joined' && m.peer === false) { paired = false; peerGone = true; }
         else if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
@@ -77,6 +81,7 @@ export function createSignalSession(): SignalSession {
     get watch() { return watch; },
     get viewers() { return viewers; },
     forgetViewers() { viewers = 0; },
+    get align() { return align; },
     get peerGone() { return peerGone; },
   };
 }
