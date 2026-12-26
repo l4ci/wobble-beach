@@ -21,20 +21,23 @@ const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, 
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
-const WAIT: CupMatch = { st: 'wait', ready: [false, false], left: 0, until: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false } as CupMatch;
-const done = (winner: number, score: [number, number], how: CupMatch['how'] = 'played'): CupMatch => ({ ...WAIT, st: 'done', winner, score, sets: score[0] > score[1] ? [1, 0] : [0, 1], how } as CupMatch);
-const ready = (mine = false, theirs = false, again = false): CupMatch => ({ ...WAIT, st: 'ready', ready: [mine, theirs], left: LEFT, until: LEFT, again });
-const live = (score: [number, number]): CupMatch => ({ ...WAIT, st: 'live', score });
+/** What the screen reads, with the winner the tree is built from. */
+type Told = CupMatch & { winner: number | null };
+const WAIT: Told = { st: 'wait', ready: [false, false], until: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false };
+const done = (winner: number, score: [number, number], how: CupMatch['how'] = 'played'): Told => ({ ...WAIT, st: 'done', winner, score, sets: score[0] > score[1] ? [1, 0] : [0, 1], how });
+const ready = (mine = false, theirs = false, again = false): Told => ({ ...WAIT, st: 'ready', ready: [mine, theirs], until: LEFT, again });
+const live = (score: [number, number]): Told => ({ ...WAIT, st: 'live', score });
 /** A tournament of eight with these results, in the order of the matches: four quarter-finals, two semi-finals, third place, final. */
-function running(matches: CupMatch[], me = 0, patch: Partial<CupView> = {}): CupView {
+function running(matches: Told[], me = 0, patch: Partial<CupView> = {}): CupView {
   const players = people(8, me), all = [...matches, ...Array.from({ length: 8 - matches.length }, () => WAIT)];
   const tour = treeOf(players, [0, 1, 2, 3, 4, 5, 6, 7], all as never);
   return { ...BASE, phase: 'running', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]!, tour, matches: all, ...patch };
 }
 const winners = (): number[] => { const tour = running([]).tour!; return tour.order.slice(0, 4).map(m => m.a as number); };
-const quarters = (): CupMatch[] => winners().map((w, i) => (i === 1 ? done(w, [0, 0], 'gone') : done(w, [15, 9 + i])));
-const all = (): CupView => {
-  const [a, , c] = winners() as [number, number, number, number], matches = [...quarters(), done(a, [15, 12]), done(c, [15, 13]), done(winners()[1]!, [15, 8]), done(a, [18, 16])];
+const quarters = (): Told[] => winners().map((w, i) => (i === 1 ? done(w, [0, 0], 'gone') : done(w, [15, 9 + i])));
+/** Every match has been played; `last` changes the final. */
+const all = (last: Partial<Told> = {}): CupView => {
+  const [a, , c] = winners() as [number, number, number, number], matches = [...quarters(), done(a, [15, 12]), done(c, [15, 13]), done(winners()[1]!, [15, 8]), { ...done(a, [18, 16]), ...last }];
   return running(matches, 0, { phase: 'over' });
 };
 
@@ -114,7 +117,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'podium', selector: '#cup-podium canvas' },
     { state: 'podium', selector: '#m-cup .stats tr:nth-child(2) td', text: 'Marlin' },
     { state: 'podium', selector: '#cup-foot [data-act="new"].primary', text: key('cup.new') },
-    { state: 'no-winner', selector: TITLE, text: key('cup.over'), act: () => { const v = all(), last = { ...v.matches[7]!, winner: null, how: 'gone' } as CupMatch; show({ ...running([...v.matches.slice(0, 7), last]), phase: 'over' }); } },
+    { state: 'no-winner', selector: TITLE, text: key('cup.over'), act: () => { show(all({ winner: null, how: 'gone' })); } },
   ]),
   cupCase('cup-ended', 'not in the room', 'While the way into a room is open, and why it closed. A player who was removed may try again (emits cup.retry); after a ban, a start or a closed room the button leads to an own tournament.', () => ({ ...BASE, phase: 'connecting' }), [
     { state: 'connecting', selector: '#cup-main [role="status"]', text: key('cup.connecting') },
