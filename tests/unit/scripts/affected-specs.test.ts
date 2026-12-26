@@ -146,6 +146,7 @@ describe('rule f: a manual spec is reported as not run while its variable is uns
   const MANUAL = [
     { path: 'tests/engines/online-stalls.spec.ts', env: 'WB_STALLS' },
     { path: 'tests/engines/online-experience.spec.ts', env: 'WB_EXPERIENCE' },
+    { path: 'tests/engines/online-watch.spec.ts', env: 'WB_WATCH' },
   ];
   const specs = [...MANUAL.map(m => spec(m.path)), spec('tests/engines/loop.spec.ts')];
 

@@ -1,4 +1,4 @@
-import { WATCH_PART_TICKS, type ClientMsg } from '@wobble/shared/protocol';
+import type { ClientMsg } from '@wobble/shared/protocol';
 import { createWatchStream } from '../../src/app/online/watch-stream';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import type { WatchLog } from '../../src/game/online-match';
@@ -6,6 +6,9 @@ import { replayCursor, type FramePair } from '../../src/sim/replay';
 import type { InputFrame } from '../../src/sim/types';
 import { encodeInputBody, inputFrames } from '../../src/storage/input-body';
 import { scripted } from './online-experience';
+
+/** `WATCH_PART_TICKS`; files in tests/engines take only types from the shared package. */
+const PART_TICKS = 600;
 
 /** Finger play that never rests, the largest stream measured for the design; `scripted` is keyboard play. */
 const finger = (side: 0 | 1) => (t: number): InputFrame => ({ ...scripted(side)(t), axis: 0, left: false, right: false, dragX: 100 + side * 400 + Math.round(120 * Math.sin((t + side * 9) / 17)) });
@@ -36,7 +39,7 @@ export async function watchCost(seconds: number, touch: boolean) {
 /** Time a spectator's device needs to read and compute a match of `ticks` ticks, as parts from the server. */
 export function watchCatchUp(ticks: number, touch: boolean): { ms: number; ticks: number; bytes: number } {
   const frames = log(ticks, touch), parts: { n: number; body: string }[] = [];
-  for (let at = 0; at < ticks; at += WATCH_PART_TICKS) { const part = frames.slice(at, at + WATCH_PART_TICKS); parts.push({ n: part.length, body: encodeInputBody(part) }); }
+  for (let at = 0; at < ticks; at += PART_TICKS) { const part = frames.slice(at, at + PART_TICKS); parts.push({ n: part.length, body: encodeInputBody(part) }); }
   const wire = parts.map(p => JSON.stringify(p));
   const from = performance.now();
   // Long enough that no game over ends it early.
