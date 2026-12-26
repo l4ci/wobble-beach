@@ -21,6 +21,11 @@ async function boot(page: Page) {
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
 }
+/** The scale of the settled home view. The menu shows before the first game tick aims the camera; until then the scale is still FIT (#2917). */
+async function homeScale(page: Page): Promise<number> {
+  await expect.poll(() => scale(page)).toBeGreaterThan(FIT);
+  return scale(page);
+}
 async function openZoomFromSettings(page: Page) {
   await page.click('#settings-tab-display');
   await page.click('#settings-zoom');
@@ -38,8 +43,7 @@ async function expectBackInSettings(page: Page) {
 test('zoom bar from the main menu: live over a still court, Cancel restores, Save stores, survives a reload and stays off the menus @desktop', async ({ page }) => {
   await boot(page);
   // The lobby camera zooms in on the wobble; the stored court zoom must leave that view as it is.
-  await expect.poll(() => scale(page)).toBeGreaterThan(FIT);
-  const menu = await scale(page);
+  const menu = await homeScale(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-display');
   await expect(page.locator('#settings-zoom-value')).toHaveText(pct(100));
@@ -138,7 +142,7 @@ for (const how of ['router', 'menu'] as const) test(`a bar hidden by the ${how} 
 
 test('main menu: a bar hidden by the router also drops the still court @desktop', async ({ page }) => {
   await boot(page);
-  const menu = await scale(page);
+  const menu = await homeScale(page);
   await page.click('#settings-button');
   await openZoomFromSettings(page);
   await page.locator('#zoom-slider').fill('0.5');

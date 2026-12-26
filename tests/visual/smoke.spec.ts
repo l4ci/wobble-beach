@@ -630,7 +630,15 @@ for (const available of [true, false]) {
     await page.click('#m-settings-back');
     // Creating and switching profiles must preserve the shared device preference.
     await page.click('#m-profile1'); await page.click('#pm-new'); await page.click('#np-create');
-    await page.click('#m-profile1'); await page.locator('#pm-board [data-pick]').filter({ hasText: 'Tilt' }).click();
+    await page.click('#m-profile1');
+    const tiltRow = page.locator('#pm-board [data-pick]').filter({ hasText: 'Tilt' });
+    const tiltId = (await tiltRow.getAttribute('data-pick'))!;
+    // Saves queue behind the storage lock and a reload drops the waiting ones (#2917). Tilt was active before the new profile too,
+    // so first see the new profile stored: only then does the stored Tilt prove the switch back.
+    const storedActive = () => page.evaluate(() => localStorage.getItem('bv.activeProfile') ?? '');
+    await expect.poll(async () => ['', tiltId].includes(await storedActive())).toBe(false);
+    await tiltRow.click();
+    await expect.poll(storedActive).toBe(tiltId);
     await page.reload();
     await dismissDueFullscreenOffer(page);   // no match played yet, so the reload brings the offer (#2160)
     await page.click('#settings-button');
