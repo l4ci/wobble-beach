@@ -24,10 +24,11 @@ export interface SignalLifecycle {
   open(): Signaling;
   close(): void;
   /**
-   * Tries a new socket beside one that may be dead, and changes to it only when it opens (`replaced` runs first). Until then
-   * the old one stays: a close that reaches the server would tell the other player that this one left. Returns the cancel.
+   * Tries a new socket beside `old`, which may be dead, and changes to it only when it opens (`replaced` runs first). Until then
+   * the old one stays: a close that reaches the server would tell the other player that this one left. Changes nothing once
+   * `old` is no longer the socket in use. `failed` runs when the new one ends without opening. Returns the cancel.
    */
-  renew(replaced: () => void): () => void;
+  renew(old: Signaling, on: { replaced(): void; failed(): void }): () => void;
   /** The host says whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
   announce(): void;
 }
@@ -59,17 +60,18 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   return {
     session: signal,
     open: () => use(ports.connect),
-    renew(replaced) {
-      const old = signal.current(), next = ports.connect();
+    renew(old, { replaced, failed }) {
+      const next = ports.connect();
       let settled = false;
       next.onOpen(() => {
         if (settled) return;
         settled = true;
-        if (!old || signal.current() !== old) { next.close(); return; }
+        if (signal.current() !== old) { next.close(); return; }
         replaced();
         use(() => next);
         old.close();
       });
+      next.onClose(() => { if (!settled) { settled = true; failed(); } });
       return () => { if (!settled) { settled = true; next.close(); } };
     },
     close() {

@@ -10,7 +10,7 @@ const RELINK_RETRY_MS = 500;
 const RELINK_FULL_MAX_MS = 4000;
 /** How long another link is looked for while the old one is still in use. */
 const PREPARE_MS = 15_000;
-/** A socket that leaves a question to the server unanswered this long may be dead without knowing it (the phone left its network): a new one is tried beside it, as often as this. */
+/** A socket that leaves a question to the server unanswered this long may be dead without knowing it (the phone left its network): a new one is tried beside it, and again this long after a failed trial. */
 const SIGNAL_SILENT_MS = 3000;
 
 /**
@@ -93,9 +93,16 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       const c = ports.conn();
       const reuse = signal.session.state === 'member', give = new AbortController(), giveUp = () => give.abort();
       stop.addEventListener('abort', giveUp);
-      let dropTrial = (): void => {};
-      const silent = reuse ? setInterval(() => { dropTrial(); dropTrial = signal.renew(giveUp); }, SIGNAL_SILENT_MS) : undefined;
-      const heard = (): void => { clearInterval(silent); dropTrial(); };
+      const used = mine;
+      let dropTrial = (): void => {}, silent: ReturnType<typeof setTimeout> | undefined;
+      /** One trial at a time: a slow network gets the time it needs, the next trial starts after this one failed. */
+      const waitForAnswer = (): void => {
+        silent = setTimeout(() => {
+          if (g.isCurrent() && signal.session.current() === used) dropTrial = signal.renew(used, { replaced: giveUp, failed: waitForAnswer });
+        }, SIGNAL_SILENT_MS);
+      };
+      if (reuse) waitForAnswer();
+      const heard = (): void => { clearTimeout(silent); dropTrial(); };
       const unhear = mine.onMessage(heard);
       if (reuse) mine.send({ t: 'event-info' });   // the server always answers it; the other player may have nothing to say
       return ports.connectPeer({

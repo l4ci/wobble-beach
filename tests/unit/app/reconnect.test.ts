@@ -1,3 +1,4 @@
+import type { Signaling } from '../../../src/net/signaling';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createAttempts } from '../../../src/app/online/attempt';
@@ -22,7 +23,7 @@ function setup(allowTurn = true) {
   const linkLost = vi.fn(() => { st.phase = 'reconnecting'; });
   const heard = new Set<() => void>();
   const mine = { close: vi.fn(), send: vi.fn(), onMessage: (cb: () => void) => { heard.add(cb); return () => { heard.delete(cb); }; } };
-  const cancelTrial = vi.fn(), renew = vi.fn((_replaced: () => void) => cancelTrial);
+  const cancelTrial = vi.fn(), renew = vi.fn((_old: Signaling, _on: { replaced(): void; failed(): void }) => cancelTrial);
   const signalClose = vi.fn(), turnUnavailable = vi.fn();
   const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
   const onPlaylist = vi.fn();
@@ -303,18 +304,24 @@ describe('createReconnect', () => {
     expect(signalClose).not.toHaveBeenCalled();
     const { abort } = connectPeer.mock.calls[0]![0];
     expect(abort?.aborted).toBe(false);   // the old socket stays in use until the new one opens
-    renew.mock.calls[0]?.[0]();
+    renew.mock.calls[0]?.[1].replaced();
     expect(abort?.aborted).toBe(!heardOne);
   });
 
-  it('tries again every 3 s and drops the trial when the old socket answers after all', async () => {
-    const { r, g, renew, cancelTrial, hear } = setup();
+  it('starts the next trial 3 s after the last one failed, never beside it, and drops it when the old socket answers', async () => {
+    const { r, g, renew, cancelTrial, hear, mine } = setup();
     void r.reconnect(g);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(renew).toHaveBeenCalledTimes(1);   // still on its way
+    expect(renew.mock.calls[0]![0]).toBe(mine);
+    renew.mock.calls[0]![1].failed();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(renew).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(renew).toHaveBeenCalledTimes(2);
-    expect(cancelTrial).toHaveBeenCalledTimes(1);
+    expect(cancelTrial).not.toHaveBeenCalled();
     hear();
-    expect(cancelTrial).toHaveBeenCalledTimes(2);
+    expect(cancelTrial).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(renew).toHaveBeenCalledTimes(2);
   });

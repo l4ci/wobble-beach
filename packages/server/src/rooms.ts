@@ -218,7 +218,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
       // A player on a new socket whose old one died without a close: the server would hold the dead one for up to two pings (20 s) and answer `full`.
-      const held = seat === undefined ? undefined : (['host', 'guest'] as const).find(role => room[role] && sameToken(seat, room.seats[role]));
+      // Only for a room with both players.
+      const held = seat === undefined || !room.paired ? undefined : (['host', 'guest'] as const).find(role => room[role] && sameToken(seat, room.seats[role]));
       if (held) {
         roomOf.delete(room[held]!);
         room[held] = null; room.handshake = false;

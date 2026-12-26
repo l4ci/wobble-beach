@@ -221,6 +221,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     if (closed) return;
     closed = true;
     clearTimeout(weakTimer); clearTimeout(lostTimer);
+    // Given up for good, so the other side must not find its way back to it: it would drop the try for a new link that this side waits on.
+    dc.close(); pc.close();
     for (const cb of [...closeCbs]) cb();
   };
   dc.addEventListener('message', e => {
@@ -256,7 +258,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
         return () => { listeners.delete(cb); };
       },
     },
-    close() { dc.close(); pc.close(); ended(); },
+    close: ended,
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
     onWeak(cb) { weakCbs.add(cb); return () => { weakCbs.delete(cb); }; },
     silentMs: () => Date.now() - heardAt,
@@ -461,8 +463,8 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         markNegotiating();
         startClock();
         // The server issues TURN only after it relays a signal. A fresh pairing has sent none yet, so send an inert
-        // `ready` (no listener of a rejoin: listener 0 is never offered to) before the one request.
-        if (!rejoin) send({ kind: 'ready', listener: 0 });
+        // `ready` (listener 0: nobody listens yet) before the one request. The same after a rejoin: the new socket starts over.
+        askPeer();
         requestTurn();
         return;
       }
@@ -506,7 +508,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
           break;
         case 'signal': {
           const { data } = msg;
-          if (data.kind === 'ready') { if (role === 'host' && rejoin) guard(offer(data.listener)); break; }
+          if (data.kind === 'ready') { if (role === 'host' && rejoin && data.listener) guard(offer(data.listener)); break; }
           if (!pc) break;
           if (data.kind === 'offer' && role === 'guest') {
             if (!rejoin || data.listener === listener) guard(answer(data.sdp));   // else an offer to a listener we have replaced
@@ -538,9 +540,9 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     /** A rejoining host cannot offer before the guest listens. The guest may not have noticed the loss yet: an inert `ready` tells it that the host looks for it. */
     function askPeer(): void { send({ kind: 'ready', listener: 0 }); }
     function resumeMember(): void {
-      if (role === 'guest') sayReady();
-      else if (rejoin?.peerReady !== undefined) guard(offer(rejoin.peerReady));
-      else askPeer();
+      if (role === 'guest') { sayReady(); return; }
+      askPeer();   // also with a `ready` at hand: that listener may be gone since, and a guest that still listens ignores this
+      if (rejoin?.peerReady) guard(offer(rejoin.peerReady));
     }
     function finishRefresh(ice?: readonly IceServer[]): void {
       if (settled || !refreshing) return;

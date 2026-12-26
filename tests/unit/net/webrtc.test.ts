@@ -370,6 +370,17 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 0 } }]);
     expect(FakePeerConnection.all).toHaveLength(0);
   });
+  it('a host that heard a ready before offers to it and asks again: that guest may have stopped listening', async () => {
+    const { sig } = hostIn({ reuse: true, peerReady: 7 });
+    await flush();
+    expect(sig.sent.map(m => (m.t === 'signal' ? [m.data.kind, 'listener' in m.data ? m.data.listener : null] : m.t)).slice(0, 2)).toEqual([['ready', 0], ['offer', 7]]);
+  });
+  it('a rejoining host makes no offer to a ready without a listener', async () => {
+    const { sig } = hostIn({ reuse: true });
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 0 } });
+    await flush();
+    expect(FakePeerConnection.all).toHaveLength(0);
+  });
   it('a first connect keeps its plain offer, without a listener', async () => {
     const sig = fakeSignaling();
     track(start(sig));
@@ -470,6 +481,19 @@ describe('PeerLink', () => {
     vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
     expect(closed).toBe(0);
     vi.advanceTimersByTime(1);
+    expect(closed).toBe(1);
+  });
+
+  it('closes its connection when it gives the link up, so the other side cannot go back to it (#2931)', async () => {
+    const { pc, link } = await connected();
+    let closed = 0;
+    link.onClose(() => closed++);
+    pc.setIce('disconnected');
+    vi.advanceTimersByTime(ICE_DISCONNECTED_GRACE_MS - 1);
+    expect(pc.closed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(pc.closed).toBe(true);
+    link.close();
     expect(closed).toBe(1);
   });
 
