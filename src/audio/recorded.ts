@@ -13,20 +13,25 @@ export interface Shot {
   bend?: number;
   bendTime?: number;
   lowpass?: number;
-  /** Seconds after which the sound fades out, over a quarter of a second. */
+  /** Seconds after which the sound fades out: over a quarter of a second, or over `fade` seconds as a crowd dies down (#2916). */
   cut?: number;
+  fade?: number;
 }
 
 export const db = (value: number): number => 10 ** (value / 20);
 
+/** The slow fade: level at first, then ever softer, and flat again at zero, so neither end is heard. */
+const DIE_DOWN = Array.from({ length: 65 }, (_, i) => Math.cos(i / 64 * Math.PI / 2) ** 2);
+
 /** Plays one recording. Returns its source, so the caller can end it early. */
-export function shot({ ctx, out, at }: Stage, { buffer, start }: Recording, { gain = 0, rate = 1, bend = 1, bendTime = 0.06, lowpass, cut }: Shot): AudioBufferSourceNode {
+export function shot({ ctx, out, at }: Stage, { buffer, start }: Recording, { gain = 0, rate = 1, bend = 1, bendTime = 0.06, lowpass, cut, fade }: Shot): AudioBufferSourceNode {
   const source = ctx.createBufferSource(), level = ctx.createGain();
   source.buffer = buffer;
   source.playbackRate.setValueAtTime(rate * bend, at);
   if (bend !== 1) source.playbackRate.exponentialRampToValueAtTime(rate, at + bendTime);
   level.gain.setValueAtTime(db(gain), at);
-  if (cut !== undefined) { level.gain.setValueAtTime(db(gain), at + cut); level.gain.exponentialRampToValueAtTime(0.0001, at + cut + 0.25); }
+  if (cut !== undefined && fade) level.gain.setValueCurveAtTime(Float32Array.from(DIE_DOWN, v => v * db(gain)), at + cut, fade);
+  else if (cut !== undefined) { level.gain.setValueAtTime(db(gain), at + cut); level.gain.exponentialRampToValueAtTime(0.0001, at + cut + 0.25); }
   if (lowpass) {
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass'; filter.frequency.value = lowpass; filter.Q.value = 0.5;
@@ -34,7 +39,7 @@ export function shot({ ctx, out, at }: Stage, { buffer, start }: Recording, { ga
   } else source.connect(level);
   level.connect(out);
   source.start(at, start);
-  if (cut !== undefined) source.stop(at + cut + 0.26);
+  if (cut !== undefined) source.stop(at + cut + (fade ?? 0.25) + 0.01);
   return source;
 }
 

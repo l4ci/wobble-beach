@@ -42,7 +42,7 @@ def fade(x, fin, fout):
     if m: x[-m:] *= np.cos(np.linspace(0, math.pi / 2, m)) ** 2
     return x
 
-def layer(name, gain=0.0, rate=1.0, dur=0.3, hp=None, lp=None, decay=None, at=0.0, skip=None, onset=0.08):
+def layer(name, gain=0.0, rate=1.0, dur=0.3, hp=None, lp=None, decay=None, at=0.0, skip=None, onset=0.08, fout=0.06):
     """One source: cut at its start, repitched, filtered, faded. gain in dB against the layer's own peak."""
     x = load(name)
     if skip is None:
@@ -53,7 +53,7 @@ def layer(name, gain=0.0, rate=1.0, dur=0.3, hp=None, lp=None, decay=None, at=0.
     if hp: x = biquad(x, 'hp', hp)
     if lp: x = biquad(x, 'lp', lp)
     if decay: x = x * np.exp(-np.arange(len(x)) / SR / decay)
-    x = fade(x, 0.0003, min(0.06, dur * 0.4))
+    x = fade(x, 0.0003, min(fout, dur * 0.4))
     return name, int(at * SR), x / (np.abs(x).max() + 1e-9) * 10 ** (gain / 20)
 
 def write(out, x, bitrate, rate=SR):
@@ -147,8 +147,9 @@ bake('cloth-2', layer(R + 'cloth_3.ogg', 0, 1.6, 0.2, hp=250, onset=0.2))
 bake('coins-1', layer(R + 'handle_coins_2.ogg', 0, 1.0, 0.3, onset=0.3), layer(C + 'chips-collide-2.ogg', -5, 1.0, 0.2, onset=0.3))
 bake('coins-2', layer(R + 'handle_coins.ogg', 0, 1.0, 0.5, onset=0.3), layer(C + 'chips-handle-5.ogg', -8, 1.1, 0.4))
 # Crowd: a small beach crowd, a stadium roar, the breath before a match point, the sigh after a loss.
-bake('cheer-small-1', layer('hurray', 0, 1.0, 1.9, hp=200, skip=5.85), layer('applause2', -3, 1.0, 3.0, hp=200, skip=0.75), bitrate='56k')
-bake('cheer-big-1', layer('football', 0, 1.0, 4.6, hp=140, skip=58.6), bitrate='56k')
+# The cheers are longer than any use of them in crowd.ts, which fades them out before they end (#2916).
+bake('cheer-small-1', layer('hurray', 0, 1.0, 2.9, hp=200, skip=5.85, fout=1.1), layer('applause2', -3, 1.0, 5.5, hp=200, skip=0.75), bitrate='56k')
+bake('cheer-big-1', layer('football', 0, 1.0, 7.5, hp=140, skip=58.6), bitrate='56k')
 bake('ooh-1', layer('ooh', 0, 1.0, 1.7, hp=180, skip=0.22), bitrate='56k')
 bake('aah-1', layer('ooh', 0, 0.92, 1.7, hp=160, skip=2.72), bitrate='56k')
 # The background of each arena (#2880).
