@@ -16,6 +16,7 @@ import { closeOpenedPages, openApp } from './online-player';
  *
  * One spectator comes and goes in the same match, so both states share the match, the drawing and the load of the machine.
  * `WB_WATCH_SIDE=guest`: the host loses its connection to the server first, so the guest sends the inputs and is the one measured.
+ *   Such a match leaves the list after a minute, so take `WB_WATCH_PAIRS=4` and `--repeat-each 2`.
  * `WB_WATCH_PAIRS` (default 12): pairs of windows with and without a spectator; fewer when the match ends first.
  */
 const TAKEN_OVER = process.env.WB_WATCH_SIDE === 'guest';

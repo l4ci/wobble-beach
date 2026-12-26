@@ -89,7 +89,9 @@ In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectato
 
 Measured in December 2026 (Chromium, throttled): the sending player's processor time changes by -0.0 ± 1.9 percentage points at 4x (32.8 % with and without) and +0.7 ± 2.0 at 6x (44.5 % to 45.1 %), so the difference is within the noise of about 3 points. With the list and the present pacing (8 pairs instead of 12) the change is -0.1 ± 0.9 and +1.0 ± 1.8 points. With a spectator the host sends one message a second, 135 to 400 bytes; without one it sends only the score, 0.18 messages and 6 bytes a second. A spectator who joins after 10 minutes needs 36 to 79 ms at 6x to compute them. 500 spectators through Caddy with TLS: server 0.9 to 1.5 % of one core and 62 to 92 MB, Caddy 1.2 to 1.3 % and 129 MB, 0.2 MB/s in total; the entry of 495 at once takes 36 MB/s for 2.4 seconds.
 
-Measure again: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators).
+A player who takes the inputs over sends the same: 1.14 messages and 150 to 157 bytes a second. Ticks per second and messages to the opponent do not change, and the processor time did not rise (8 pairs at 4x and 8 at 6x).
+
+Measure again: `tests/engines/online-watch.spec.ts` (sending player; `WB_WATCH_SIDE=guest` for the one who takes over) and `packages/server/test/watch-load.measure.ts` (500 spectators).
 
 ## TURN relay and shared addresses
 
