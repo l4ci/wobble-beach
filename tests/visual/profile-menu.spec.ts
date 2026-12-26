@@ -41,6 +41,39 @@ test('two taps switch the profile and end on the home screen @desktop @mobile', 
   await expect(page.locator('#pm-board [data-pick="prof0001"]')).toContainText('Volker');
 });
 
+for (const build of ['dist', 'dist-cloud'] as const) {
+  test(`a switch and an input choice survive an immediate reload while another tab holds the storage lock (${build}) @desktop`, async ({ page: other, context }) => {
+    await other.goto('/dist/404.html');
+    const page = await context.newPage();   // opened last: the tab in front, so its clicks get frames
+    if (build === 'dist-cloud') await stubApi(page);
+    await seedPage(page, { preset: PRESETS.twoProfiles, once: { storage: 'session', key: 'seeded' } });   // the reload keeps the settings
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/${build}/index.html`);
+    await settleHome(page);
+    await expect.poll(() => page.evaluate(() => navigator.locks.query().then(q => [...q.held!, ...q.pending!].filter(l => l.name === 'wobble-beach-storage').length))).toBe(0);
+    await other.evaluate(() => new Promise<void>(held => {
+      void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(release => { Object.assign(window, { release }); held(); }));
+    }));
+    await page.click('#settings-button');
+    await page.click('#settings-tab-input');
+    const wasd = page.locator('#c-devs').getByRole('button', { name: /WASD/ });
+    await expect(wasd).toHaveAttribute('aria-pressed', 'false');
+    await wasd.click();
+    await page.click('#m-settings-back');
+    await page.click('#m-profile1');
+    const reloaded = page.waitForEvent('domcontentloaded');
+    await page.evaluate(() => { document.querySelector<HTMLElement>('#pm-board [data-pick="prof0002"]')!.click(); location.reload(); });
+    await reloaded;
+    await expect.poll(() => page.evaluate(() => navigator.locks.query().then(q => q.pending!.filter(l => l.name === 'wobble-beach-storage').length))).toBeGreaterThan(0);   // the new page waits
+    expect((await saved(page)).active).toBe('prof0001');
+    await other.evaluate(() => (window as unknown as { release(): void }).release());
+    await settleHome(page);
+    await expect(page.locator('#m-profile1')).toContainText('Gast');
+    await expect.poll(() => saved(page)).toEqual({ ...BEFORE, active: 'prof0002' });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).inputPreferences.choices['profile:prof0001'])).toEqual(['wasd']);
+  });
+}
+
 test('New profile makes nothing until Create, then plays with it on the home screen @desktop @mobile', async ({ page }) => {
   await boot(page);
   for (const leave of ['X', 'Back'] as const) {
