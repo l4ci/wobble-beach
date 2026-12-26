@@ -143,6 +143,13 @@ describe('profile menu (#2888)', () => {
     expect(s.active()).toBe(s.opener);
     expect(stopPropagation).toHaveBeenCalledOnce();
   });
+  it('the closed menu leaves Escape to the window that opened from it, even while its row still has the focus', () => {
+    const s = mount(), preventDefault = vi.fn(), stopPropagation = vi.fn();
+    s.opener.click(); s.tap('#pm-me');
+    s.pop.fire('keydown', { key: 'Escape', preventDefault, stopPropagation });
+    expect(stopPropagation).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
   it('Back and a tap beside the menu close it the same way', () => {
     const s = mount();
     s.opener.click();

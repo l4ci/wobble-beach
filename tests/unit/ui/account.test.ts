@@ -93,6 +93,8 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['local-error', signedIn, saveView('local-error'), { form: 'hidden', text: 'account.status.local-error', action: 'refresh' }],
     ['ready', signedIn, saveView('ready'), { form: 'hidden', text: 'account.status.synced' }],
     ['pending', signedIn, saveView('pending'), { form: 'hidden', text: 'account.line.saving' }],
+    ['a refused save read is not in sync', signedIn, saveView('signed-out'), { form: 'hidden', text: 'account.line.saving' }],
+    ['no save view yet is not in sync', signedIn, undefined, { form: 'hidden', text: 'account.line.saving' }],
     ['ready, other scope has no backups', signedIn, saveView('ready', { scope: 'other' }), { form: 'hidden', text: 'account.status.synced' }],
     ['admin without email never shows the id', { ...guest, session: { ...session, email: undefined, isAdmin: true } }, saveView('ready'), { form: 'hidden', text: 'account.status.synced', identity: 'Angemeldet · Admin' }],
 ];

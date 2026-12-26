@@ -39,6 +39,7 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
   // The popup owns Escape and the Tab ring. Every other key goes on to the menu keyboard, which scopes its arrows to an
   // open modal dialog (ui/keyboard-nav.ts).
   pop.addEventListener('keydown', e => {
+    if (!shown) return;   // closed for a window that has not taken the focus yet: the key belongs to that window
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key !== 'Tab') return;
     const items = [...pop.querySelectorAll<HTMLElement>('button,input,[tabindex="0"]')]

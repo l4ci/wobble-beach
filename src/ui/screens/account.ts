@@ -101,9 +101,9 @@ function saveStatus(saves: AccountSaveView | undefined): KontoStatus {
     case 'error': return st('error', 'saveError', { action: 'refresh' });
     case 'rate-limited': return st('warn', 'saveRateLimited', { action: 'refresh' });
     case 'local-error': return st('error', 'local-error', { action: 'refresh' });
-    case 'pending': return { tone: 'neutral', text: 'account.line.saving' };
-    default: // ready, and the moment before the save view exists
-      return st('ok', 'synced');
+    case 'ready': return st('ok', 'synced');
+    // On its way, or not known: before the first save read and after a refused one.
+    default: return { tone: 'neutral', text: 'account.line.saving' };
   }
 }
 
