@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type WatchHead, type WatchInputs, type WatchKind, type WatchList, type WatchPlayerMsg, type WatchServerMsg } from '@wobble/shared';
+import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type RankedMode, type WatchHead, type WatchInputs, type WatchKind, type WatchList, type WatchPlayerMsg, type WatchServerMsg } from '@wobble/shared';
 import { FRAME_RECORD_BYTES, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
 import type { Member, RoomView } from './rooms';
 
@@ -61,6 +61,8 @@ interface Seat {
 interface Part { until: number; sum?: number; at: number; raw: string }
 interface Stream {
   id: string; kind: WatchKind; seats: Record<Role, Seat>;
+  /** The queue of a ranked match (#2926), from the room and so from the server's own pass, not from what the games say. */
+  mode: RankedMode | undefined;
   /** Points as the host counted them, oldest first; the list shows the last one that is old enough. */
   scores: { score: [number, number]; at: number }[];
   /** Host inputs up to tick `logged`; `records` are the frame records from `verified` on, which the guest has not confirmed yet. */
@@ -118,8 +120,8 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     for (const role of ROLES) delete s.seats[role].head;
   }
   function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, account: null, shows: null }; }
-  function create(kind: WatchKind, seats: Stream['seats']): Stream {
-    const s: Stream = { id: randomUUID(), kind, seats, scores: [], parts: [], logged: 0, verified: 0, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
+  function create(kind: WatchKind, mode: RankedMode | undefined, seats: Stream['seats']): Stream {
+    const s: Stream = { id: randomUUID(), kind, mode, seats, scores: [], parts: [], logged: 0, verified: 0, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
     streams.add(s);
     return s;
   }
@@ -142,7 +144,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     const { seed } = s.seats[role];
     if (seed !== undefined && seed !== head.seed) {
       if (s.stopped) return;
-      const { host, guest } = s.seats, asked = s.on, next = create(s.kind, { host: { ...host, head: undefined, seed: undefined }, guest: { ...guest, head: undefined, seed: undefined } });
+      const { host, guest } = s.seats, asked = s.on, next = create(s.kind, s.mode, { host: { ...host, head: undefined, seed: undefined }, guest: { ...guest, head: undefined, seed: undefined } });
       byRoom.set(code, next);
       // An ended match shows its last ticks to who watches; its players speak of the next one now.
       if (s.closing === null) drop(s, 'over'); else if (asked) for (const side of ROLES) ask(next, side);
@@ -215,7 +217,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
         if (!room) byRoom.delete(code);
         return;
       }
-      const s = old && !old.stopped ? old : create(room.kind, { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) });
+      const s = old && !old.stopped ? old : create(room.kind, room.mode, { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) });
       byRoom.set(code, s);
       for (const role of ROLES) {
         const member = room[role], account = room.accounts?.[role];
@@ -269,7 +271,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       }
     },
     list(sim) {
-      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, ...(s.kind === 'ranked' && agreed(s)!.rules.turbo ? { turbo: true as const } : {}), score: scoreOf(s), viewers: s.viewers.size, full: full(s), looks: agreed(s)!.looks }));
+      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, ...(s.mode === 'turbo' ? { turbo: true as const } : {}), score: scoreOf(s), viewers: s.viewers.size, full: full(s), looks: agreed(s)!.looks }));
       // Free ones first, then what most people watch, then the newest: `streams` is in the order of their start.
       const matches = all.reverse().sort((a, b) => Number(a.full) - Number(b.full) || b.viewers - a.viewers).slice(0, WATCH_LIST_MAX);
       return { running: all.length, matches };

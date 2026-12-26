@@ -132,11 +132,19 @@ Migration `056_turbo_ratings.sql` adds the table `turbo_ratings` and the column 
 Rollback to an API image from before 056. An older image does not know the mode and would book an open Turbo ticket into the Classic rating, so keep this order:
 
 1. Remove `RANKED_TURBO` from `deploy/.env` and recreate the `api` container. No new Turbo ticket can start now.
-2. Wait until no Turbo ticket is open, at most 24 h (the life of a ticket). This query must return 0:
+2. Run this query until `waiting` and `parked` are both 0:
 
    ```sql
-   SELECT count(*) FROM match_tickets WHERE ranked AND status = 'open' AND (rules->>'turbo')::boolean;
+   SELECT count(*) FILTER (WHERE settlement_parked_at IS NULL) AS waiting,
+          count(*) FILTER (WHERE settlement_parked_at IS NOT NULL) AS parked
+   FROM match_tickets
+   WHERE ranked AND status = 'open' AND (rules->>'turbo')::boolean
+     AND (evidence_at IS NOT NULL OR expires_at > extract(epoch FROM now()) * 1000);
    ```
+
+   `waiting` normally reaches 0 after at most 24 h 10 min: a ticket without evidence expires 24 h after its issue, and one with evidence is decided at most 10 min after its first evidence. An expired ticket without evidence can never be settled. It keeps the status `open` for good, so the query leaves it out; do not wait for a plain count of open tickets.
+
+   `parked` does not fall on its own, because the sweep skips these tickets. Repair the fault and release each one as described in [Account operations](account-operations.md#parked-match-settlements), while the current image still runs. If one cannot be repaired in time, you can roll back with it: images with migration 051 leave a parked ticket alone. Do not release it until an image with migration 056 runs again, or the older image books it as Classic.
 
 3. Run `deploy/deploy.sh rollback`.
 

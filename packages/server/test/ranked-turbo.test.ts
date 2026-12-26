@@ -7,6 +7,7 @@ import type { AppDeps } from '../src/app';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { memoryWorld } from '../src/memory-world';
 import type { MemoryRatings, RatingBooker } from '../src/rating';
+import { createRooms } from '../src/rooms';
 import { accountHarness } from './account-saves-contract';
 import { authDeps, login, DECLARED, type Account } from './match-http';
 import { rankedTurboContract } from './ranked-turbo-contract';
@@ -107,6 +108,14 @@ describe('2926 the switch is on', () => {
     expect(await turbo.next()).toMatchObject({ t: 'room' });
     for (const m of await tickets(turbo, await r.queue(await r.account('q-turbo-2'), 'turbo'))) expect(m).toMatchObject({ t: 'ticket', ticket: { rules: { ...RANKED_RULES, turbo: true } } });
     for (const m of await tickets(classic, await r.queue(await r.account('q-classic-2'), 'classic'))) expect(m).toMatchObject({ t: 'ticket', ticket: { rules: RANKED_RULES } });
+  });
+
+  it('tells the live list the mode of the pass that opened the room', () => {
+    const seen: (string | undefined)[] = [], member = () => ({ send() {} });
+    const rooms = createRooms({ now: () => 0, idleMs: 1000, onRoom: (_code, room) => { if (room?.guest) seen.push(room.mode); } });
+    rooms.ranked(member(), BUILD, 'a', undefined, 'turbo'); rooms.ranked(member(), BUILD, 'b', undefined, 'turbo');
+    rooms.ranked(member(), BUILD, 'c'); rooms.ranked(member(), BUILD, 'd');
+    expect(seen).toEqual(['turbo', 'classic']);
   });
 
   it('lets one account wait in one queue only', async () => {
