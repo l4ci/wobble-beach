@@ -76,6 +76,7 @@ async function watching(a: FastifyInstance) {
   const id = (await list(a)).body.matches[0]!.id, viewer = await connect(a, '/watch');
   viewer.send({ t: 'open', id });
   const asked = [await m.host.next(), await m.guest.next()];
+  expect([await m.host.next(), await m.guest.next()]).toEqual([{ t: 'viewers', n: 1 }, { t: 'viewers', n: 1 }]);
   return { ...m, id, viewer, asked };
 }
 
@@ -94,7 +95,9 @@ describe('live watching: the players (#2895)', () => {
     second.ws.terminate(); await second.closed;
     expect(await m.host.next(150), 'a second spectator costs the players nothing').toBeNull();
     m.viewer.ws.terminate(); await m.viewer.closed; await settle();
-    await wait(300); now += 29_000; expect(await m.host.next(300)).toBeNull();
+    await wait(300); now += 29_000;
+    expect([await m.host.next(), await m.guest.next()]).toEqual([{ t: 'viewers', n: 0 }, { t: 'viewers', n: 0 }]);
+    expect(await m.host.next(300)).toBeNull();
     now += 1000;
     expect(await m.host.next()).toMatchObject({ t: 'watch', on: false });
     expect(await m.guest.next()).toMatchObject({ t: 'watch', on: false });
@@ -104,7 +107,7 @@ describe('live watching: the players (#2895)', () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 120)); m.host.send(inputs(120, 60)); m.guest.send(check(0, 120));
     await settle(); now += 5000; expect(await m.viewer.next()).toEqual(match(120)); await m.viewer.next();
-    m.viewer.ws.terminate(); await m.viewer.closed; await wait(300); now += 30_000; await m.host.next(); await m.guest.next();
+    m.viewer.ws.terminate(); await m.viewer.closed; await wait(300); now += 30_000; for (const c of [m.host, m.guest]) expect([await c.next(), await c.next()]).toMatchObject([{ t: 'viewers', n: 0 }, { t: 'watch', on: false }]);
     const again = await connect(app!, '/watch');
     again.send({ t: 'open', id: m.id });
     expect(await m.host.next()).toMatchObject({ t: 'watch', on: true, from: 180 });
@@ -122,7 +125,8 @@ describe('live watching: the players (#2895)', () => {
     now += 5000; expect(await m.viewer.next(), 'the socket was lost, so the host counts alone').toEqual(match(120));
     const back = await connect(app!, '/signal');
     back.send({ t: 'join', code: m.code, seat: m.seat });
-    const heard = [await back.next(), await back.next()];
+    const heard = [await back.next(), await back.next(), await back.next()];
+    expect(heard).toContainEqual({ t: 'viewers', n: 1 });
     expect(heard).toContainEqual(expect.objectContaining({ t: 'joined' }));
     expect(heard).toContainEqual({ t: 'watch', on: true, as: 'check', from: 120, key: m.announced[1]!.key });
   });
@@ -195,9 +199,9 @@ describe('live watching: the spectator (#2895)', () => {
     m.host.send(inputs(0, 120)); m.guest.send(check(0, 120)); await settle(); now += 5000;
     expect(await m.viewer.next()).toEqual(match(120)); await m.viewer.next();
     const second = await connect(app!, '/watch');
-    second.send({ t: 'open', id: m.id }); await settle(); now += 1000;
+    second.send({ t: 'open', id: m.id }); await settle(); now += 5000;
     expect(await m.viewer.next()).toEqual({ t: 'viewers', n: 2 });
-    second.ws.terminate(); await second.closed; await settle(); now += 1000;
+    second.ws.terminate(); await second.closed; await settle(); now += 5000;
     expect(await m.viewer.next()).toEqual({ t: 'viewers', n: 1 });
   });
 

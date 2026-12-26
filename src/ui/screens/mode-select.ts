@@ -2,6 +2,7 @@ import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import { mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
+import type { CupUi } from '../contracts/online-tournament';
 import type { OpenMatchPorts } from '../contracts/open-match';
 import type { LiveWatchUi } from '../contracts/live-watch';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
@@ -79,6 +80,8 @@ export interface ModeSelectPorts {
   openMatch?: OpenMatchPorts;
   /** The strip to the running matches of others (#2895). Absent: none. */
   live?: Pick<LiveWatchUi, 'list'>;
+  /** The tournament between devices (#2892). */
+  cup?: Pick<CupUi, 'view' | 'leave' | 'open'>;
   cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -123,6 +126,12 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     ranked: () => { returnFocus('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
     signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
+    cup: () => {
+      const { cup } = ctx;
+      returnFocus('oc-cup');
+      if (cup && ['over', 'ended'].includes(cup.view().phase)) cup.leave();   // what is over makes room for a new one
+      cup?.open();
+    },
     retry: () => { ctx.actions.online.retryReach(); },
   });
   const liveStrip = ctx.live ? mountLiveStrip(onlineCard.el, ctx.live, () => { returnFocus('live-strip'); ctx.actions.openWatchList(); }) : null;

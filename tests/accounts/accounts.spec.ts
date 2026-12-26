@@ -1541,11 +1541,11 @@ test('2588 the leaderboard icon sits under Replays, opens the board, and Back re
     await page.locator('#lb-back').click();
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(icon).toBeFocused();
-    // The Online card has no leaderboard link any more; the third tile is Invite a friend.
+    // The Online card has no leaderboard link any more; the third tile is Invite a friend, the fourth the tournament.
     await page.evaluate(() => { location.hash = '#/play'; });   // a new player's first PLAY starts the first career match instead
     await expect(page.locator('#m-sub')).toBeVisible();
     await expect(page.locator('#oc-leaderboard')).toHaveCount(0);
-    await expect(page.locator('.online-card .modebtn:not([hidden])')).toHaveCount(3);
+    await expect(page.locator('.online-card .modebtn:not([hidden])')).toHaveCount(4);
   } finally { await ctx.close(); }
 });
 

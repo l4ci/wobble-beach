@@ -45,6 +45,8 @@ export interface NavFacts {
   /** The last session read got no answer (#2520): who plays is unknown until a later read answers. */
   sessionUnknown: boolean;
   conn: Conn;
+  /** The match that connects belongs to a tournament between devices (#2892): the player may look around until it starts. */
+  bracketMatch?: boolean;
   runnerLive: boolean;
   visible: string | null;
   /** The route the visible screen writes (`routes.route()`). */
@@ -137,7 +139,7 @@ const backFromQuests = (from: string | null, path: string): boolean => from === 
 
 /** Navigating away from a pre-match room closes its connection; Settings, Account, Quests and the room's own pages keep it. */
 function leavesRoomOnNavigation(f: NavFacts, path: string, sameRoom: boolean): boolean {
-  return f.conn.phase !== 'idle' && !f.runnerLive && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(f.visible, path);
+  return f.conn.phase !== 'idle' && !f.bracketMatch && !f.runnerLive && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(f.visible, path);
 }
 
 /** Where the X of the profile editor and of the Account window goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the opener. */
@@ -154,6 +156,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
  * The list of live matches (#2895) returns to the play screen, over every match watched from it.
+ * A tournament between devices (#2892) returns there too, over the matches played in it.
  * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
@@ -161,7 +164,7 @@ function closeParent(button: string, s: DestinationState, f: NavFacts): string |
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
   if (button === 'm-news-back') return '';
-  if (button === 'wl-back') return screenMeta('m-sub').path;
+  if (button === 'wl-back' || button === 'cup-back') return screenMeta('m-sub').path;
   if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
   // Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {

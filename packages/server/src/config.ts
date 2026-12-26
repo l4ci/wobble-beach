@@ -213,11 +213,16 @@ export const loadRankedTurbo = (env: Readonly<Record<string, string | undefined>
  * Live watching (#2895), on unless `LIVE_WATCH` is `0`, `off` or `false`: then the server asks no player for a match, has no list and no
  * `/watch`, and the client hides the entry. Another value than these and their opposites is a startup error.
  */
-export function loadLiveWatch(env: Readonly<Record<string, string | undefined>>): boolean {
-  const value = env.LIVE_WATCH?.trim().toLowerCase() ?? '';
+export const loadLiveWatch = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'LIVE_WATCH');
+
+/** Both players of an online match in step (#2925), on unless `CLOCK_ALIGN` is `0`, `off` or `false`: then every client hears `align` off on its signalling socket. */
+export const loadClockAlign = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'CLOCK_ALIGN');
+
+function onUnlessOff(env: Readonly<Record<string, string | undefined>>, name: string): boolean {
+  const value = env[name]?.trim().toLowerCase() ?? '';
   if (['0', 'off', 'false'].includes(value)) return false;
   if (['', '1', 'on', 'true'].includes(value)) return true;
-  throw new Error('LIVE_WATCH must be on or off');
+  throw new Error(`${name} must be on or off`);
 }
 
 /**

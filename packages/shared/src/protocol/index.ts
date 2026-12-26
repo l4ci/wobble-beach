@@ -20,6 +20,7 @@ export * from './ice';
 export * from './admin';
 export * from './signal';
 export * from './watch';
+export * from './tournament-room';
 export * from './event-admission';
 export * from './room-code';
 export * from './check';

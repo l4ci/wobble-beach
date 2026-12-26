@@ -91,6 +91,18 @@ export function scoreBlockBox(view: View, size: HudSize | undefined, sets: numbe
   };
 }
 
+/** Half the width of two scores with two digits each, in HUD units. */
+const DIGITS_HALF = 88;
+
+/** What `scoreBlockBox` holds, row by row: the set diamonds, the score, then the names with the lines under them. The upper rows are narrower than the names, so more fits beside them. */
+export function scoreBlockRows(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): { left: number; right: number; top: number; bottom: number }[] {
+  const box = scoreBlockBox(view, size, sets, obstruction, ruleLine), { k, scoreY } = scoreAnchor(view, sets, obstruction);
+  const scale = view.s * k, scoreTop = view.oy + scoreY * view.s, namesTop = scoreTop + hudMetrics(size).nameY * scale, cx = (box.left + box.right) / 2;
+  const row = (half: number, top: number, bottom: number) => ({ left: cx - half, right: cx + half, top, bottom });
+  const score = row(DIGITS_HALF * scale, scoreTop, namesTop), names = { ...box, top: namesTop };
+  return sets > 1 ? [row(setDiamondLayout(sets, scale, scoreTop).width * scale / 2 + 1, box.top, scoreTop), score, names] : [score, names];
+}
+
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
   const result = s.resultMatch ?? match, m = hudMetrics(s.hudSize);

@@ -19,7 +19,7 @@ import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { ShopTabId } from '../../profile/shop';
 import { FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
-import { isPublicId } from '@wobble/shared/protocol';
+import { isPublicId, isTourRoom } from '@wobble/shared/protocol';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -56,6 +56,8 @@ interface RouteDeps {
   openReplays(): void;
   /** A match of others is on show (#2895). */
   watching(): boolean;
+  /** The tournament between devices (#2892): the room on show, and the way into another one. */
+  cup: { room(): string | null; join(room: string): void };
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
   /** Opener of the leaderboard card: Back from a player profile reopens the leaderboard with it. */
@@ -90,6 +92,7 @@ export function createScreenRoutes(d: RouteDeps) {
     pause: () => `${matchRoute()}/pause`,
     missing: () => missing,
     news: () => { const news = d.news.current(); return news ? `/news/${news}` : ''; },
+    cup: () => { const room = d.cup.room(); return room ? `/t/${room}` : '/t'; },
     player: () => { const player = d.player.current(); return player ? `/p/${player}` : ''; },
   };
   function route(): string {
@@ -193,6 +196,13 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === screenPath('m-watch')) { show('m-watch'); return; }
     // A reload or an old address has no match any more: the list is where the next one is.
     if (path === screenPath('m-watch-view')) { show(d.watching() ? 'm-watch-view' : 'm-watch'); return; }
+    if (path === '/t') { show('m-cup'); return; }
+    if (path.startsWith('/t/')) {
+      // The link of a tournament room (#2892). A place this tab holds already is not asked for again.
+      const room = path.slice(3);
+      if (isTourRoom(room)) { d.cup.join(room); show('m-cup'); } else notFound(path);
+      return;
+    }
     if (path === screenPath('m-credits')) { show('m-credits'); return; }
     // Purist hides the career (#1725): its address leads to the play screen, where its entry would be.
     if (path === screenPath('m-career')) { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }

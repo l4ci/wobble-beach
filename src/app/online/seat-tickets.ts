@@ -115,6 +115,7 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
       return got.ok ? got.body.pass : null;
     },
     ticketFor(attempt, intent) {
+      if (intent.policy === 'none') return Promise.resolve(null);
       if (intent.kind === 'host') return seats.forHost(intent.policy, intent.rules, intent.event, () => attempt.ranked.next());
       if (intent.policy !== 'paired') return seats.forGuest(intent.preview);
       return attempt.ranked.next().then(got => seats.forRankedGuest(got, intent.preview) ?? 'refused');

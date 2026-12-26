@@ -8,7 +8,7 @@ import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { Cosmetics } from '../net/protocol';
 import { COLORS } from '../data/colors';
-import { matchReplayRules } from './match-rules';
+import { isLive, matchReplayRules } from './match-rules';
 import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
@@ -46,6 +46,8 @@ export interface OnlineLog extends InputLog {
   };
 }
 
+/** The seed of the match both devices play, or null before it runs. */
+export const onlineSeed = (app: AppState): number | null => (isLive(app.session.online.phase) && app.session.online.lockstep ? app.session.online.seed >>> 0 : null);
 /**
  * The log of the online match that just ended, or null (no match, one still running, or left). It is built on demand
  * from the lockstep, which keeps both sides' frames anyway, so a rematch's new `startOnline` replaces it with its own.

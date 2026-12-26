@@ -8,7 +8,7 @@ import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
-import { RANKED } from '../config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
@@ -142,7 +142,9 @@ const LEAVE_GRACE_MS = 300;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
-  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs }): void;
+  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: 'paid' | 'unpaid' }): void;
+  /** How this player looks to others: the look a tournament between devices shows (#2892). */
+  look(): WatchLook;
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -151,10 +153,13 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   exportLog(): void;
   /** The opponent's public id the server confirmed for the last match (#2370); null without one. Add friend uses it (#2326). */
   peerPublicId(): string | null;
+  /** How many people watch the running match (#2895). */
+  viewers(): number;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
 
+const lookOf = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
 /** A running match that hears nothing for this long after its signaling socket died has lost its path. */
 const PATH_SILENT_MS = 1000;
 /** When to look, counted from the death of the socket: later than the silence, because the last messages of the old path still arrive after it. */
@@ -413,7 +418,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     void l.pairType().then(t => g.run(() => { match.conn.apply({ type: 'pairType', value: t }); console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); }), () => {});
   }
   /** Call only while `g` is current. */
-  function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+  function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, startDelayMs = 0): void {
     // Time to link: from the start of the negotiation with the other side to the open link, so no wait for a guest, no quick
     // countdown, accept decision or ranked ticket. Only a first link has report state; a rematch reports nothing.
     const linkedAfterMs = g.run(r => { const a = r.report; return a && !a.finished && a.negotiated !== undefined && a.linked !== undefined ? Math.max(0, a.linked - a.negotiated) : null; });
@@ -433,7 +438,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = seat?.ticket;
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
-    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), ...(seat ? { verify: seat } : {}) });
+    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
@@ -441,11 +446,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
   const watchBudget = createWatchBudget(d.now);
   let stream: WatchStream | null = null;
-  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); return stream = createWatchStream({
+  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); signal.forgetViewers(); return stream = createWatchStream({
     side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
-      const look = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
-      return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [look(o.cosmetics[0]), look(o.cosmetics[1])] };
+      return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
     },
   }); };
   /** Decide once before sending start. The admitted guest follows this decision,
@@ -456,7 +460,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       fail(g, new EventConnectError('event-expired')); return false;
     }
     host.start();
-    begin(g, result, 0, link);
+    // The guest begins when `start` arrives. The match is built now, so nothing the guest sends is lost; only the first tick waits.
+    begin(g, result, 0, link, host.startDelayMs());
     return true;
   }
   /** The host's finished handshake and its link, when the match can begin now. */
@@ -634,6 +639,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
     peerPublicId: () => peerPublicId.confirmed(),
+    look: () => lookOf(own()),
+    viewers: () => signal.viewers,
     retry() { lastStart?.(); },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);
@@ -650,16 +657,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;
-      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } };
+      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = !reserved.bracket ? UNRATED : reserved.bracket === 'paid' ? BRACKET : BRACKET_UNPAID;
       // A reservation is single-use: neither automatic retries nor the status action may replay it.
       lastStart = null;
       reset();
       const g = attempts.current();
       g.run(r => { r.challengeRules = rules; });
       if (reserved.role === 'host') {
-        match.conn.apply({ type: 'hosting', privateRoom: true });
+        match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
-      } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true });
+      } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true, policy });
       match.preview({ rules, cosmetics: [own(), own()], playlist: null });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)
