@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wireAudio } from '../../../src/app/audio-wiring';
-import { createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
+import { createAmbienceWatch, createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
 import { crowd as matchCrowd, type Crowd } from '../../../src/audio/crowd';
 import type { gameSounds } from '../../../src/audio/game-sounds';
+import { unlockAudio } from '../../../src/audio/context';
 import { createFxState } from '../../../src/fx/state';
 import { ReplayPlayer } from '../../../src/game/replay-player';
 import { createAppState } from '../../../src/game/state';
 import type { GameMode } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
+import { FakeAudioContext } from '../audio/fake-audio';
 import { replayFixture } from '../../support/replay-fixture';
 
 const fakeCrowd = () => ({ hit: vi.fn(), point: vi.fn(), end: vi.fn(), matchPoint: vi.fn(), stop: vi.fn(), reset: vi.fn(), react: vi.fn() }) satisfies Crowd;
@@ -94,6 +96,41 @@ describe('the crowd stays with its match (#2878)', () => {
   });
 });
 
+describe('the background of the arena (#2880)', () => {
+  /** Every wish the watch sends, as track ids; null is silence. */
+  function watched() {
+    const { S } = setup(), wishes: (string | null)[] = [];
+    return { S, wishes, watch: createAmbienceWatch(S, { want: track => { wishes.push(track?.id ?? null); } }) };
+  }
+  it('starts with the match, asks once and not per tick, and ends with the match', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'lake'; S.match.phase = 'menu'; watch(); expect(wishes).toEqual([]);
+    for (const phase of ['countdown', 'play', 'point', 'setend', 'play'] as const) { S.match.phase = phase; for (let i = 0; i < 20; i++) watch(); }
+    expect(wishes).toEqual(['lake']);
+    S.match.phase = 'over'; watch(); watch(); expect(wishes).toEqual(['lake', null]);
+  });
+  it('is silent in a pause and while the online link is lost, and comes back', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'moon'; watch(); S.match.phase = 'paused'; watch(); S.match.phase = 'play'; watch();
+    expect(wishes).toEqual(['moon', null, 'moon']);
+    S.mode = 'online'; S.online.phase = 'playing'; watch(); S.online.phase = 'reconnecting'; watch();
+    expect(wishes).toEqual(['moon', null, 'moon', null]);
+  });
+  it('follows the arena a new match picked, and stays out of the attract match', () => {
+    const { S, wishes, watch } = watched();
+    S.arena = 'city'; watch(); S.arena = 'cove'; S.matchIdentity++; watch();
+    expect(wishes).toEqual(['city', 'cove']);
+    S.attract = {} as NonNullable<typeof S.attract>; watch(); expect(wishes.at(-1)).toBeNull();
+  });
+  it('stays silent in a replay, also over a match that goes on behind it', async () => {
+    const { S, wishes, watch } = watched(), player = new ReplayPlayer(), { doc } = replayFixture(600);
+    await player.load({ ...doc, rules: { ...doc.rules, custom: { ...doc.rules.custom, on: true, arena: 5 } } });
+    S.arena = 'city'; S.replayPlayer = player; player.play(); watch(); player.advance(); watch();
+    expect(wishes).toEqual([]);
+    S.replayPlayer = null; watch(); expect(wishes).toEqual(['city']);
+  });
+});
+
 describe('a hidden tab (#2878)', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   it('stops the crowd when the tab is hidden, not when it comes back', () => {
@@ -103,5 +140,22 @@ describe('a hidden tab (#2878)', () => {
     doc.dispatchEvent(new Event('visibilitychange')); expect(stop).not.toHaveBeenCalled();
     doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
     doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
+  });
+  it('stops the arena background, and brings it back when the tab shows again (#2880)', async () => {
+    vi.stubGlobal('MutationObserver', class { observe(): void {} });
+    vi.stubGlobal('window', { AudioContext: FakeAudioContext });
+    vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(8)));
+    FakeAudioContext.made = [];
+    const samples = new Float32Array(48000 * 6).fill(0.3);
+    FakeAudioContext.decode = () => Promise.resolve({ numberOfChannels: 1, sampleRate: 48000, length: samples.length, getChannelData: () => samples });
+    const doc = Object.assign(new EventTarget(), { hidden: false, documentElement: {} }), { S } = setup();
+    S.arena = 'cove';
+    unlockAudio();
+    const loops = () => FakeAudioContext.made.flatMap(c => c.sources).filter(s => s.loop), playing = () => loops().filter(s => s.stopAt === null).length;
+    const wiring = wireAudio(doc as unknown as Document, S);
+    wiring.frame(); await vi.waitFor(() => expect(playing()).toBe(1));
+    doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(0);
+    doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(1); expect(loops()).toHaveLength(2);
+    S.match.phase = 'paused'; wiring.frame(); expect(playing()).toBe(0);
   });
 });

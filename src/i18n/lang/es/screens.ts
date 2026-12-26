@@ -210,6 +210,7 @@ export const esScreens = {
   'screens.settings.bindings.retry': 'Reintentar',
   'screens.settings.sound': 'Sonido',
   'screens.settings.volume': 'Volumen de efectos',
+  'screens.settings.ambienceVolume': 'Ambiente y público',
   'screens.settings.musicVolume': 'Volumen de música',
   'screens.settings.uiVolume': 'Volumen del menú',
   'screens.settings.pointSound': 'Sonido de punto',

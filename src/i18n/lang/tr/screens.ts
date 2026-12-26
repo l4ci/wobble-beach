@@ -210,6 +210,7 @@ export const trScreens = {
   "screens.settings.bindings.retry": "Yeniden dene",
   "screens.settings.sound": "Ses",
   "screens.settings.volume": "Efekt sesi",
+  "screens.settings.ambienceVolume": "Ortam ve seyirci",
   "screens.settings.musicVolume": "Müzik sesi",
   "screens.settings.uiVolume": "Menü sesi",
   "screens.settings.pointSound": "Puan sesi",

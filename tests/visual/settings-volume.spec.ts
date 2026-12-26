@@ -58,3 +58,28 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
   await expect(slider).toHaveValue('4');
   await expect(number).toHaveValue('4');
 });
+
+test('settings: "Background and crowd" sits under the effects volume, starts at the effects volume in an old save and persists (#2880) @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
+  await page.reload();
+  await page.click('#settings-button');
+  await page.click('#settings-tab-sound');
+  const slider = page.locator('#settings-ambience-volume');
+  await expect(slider).toHaveValue('10');   // the preset is a save from before the setting, with full effects
+  await expect(slider).toHaveAttribute('min', '0');
+  await expect(slider).toHaveAttribute('max', '10');
+  const box = async (id: string) => (await page.locator(id).boundingBox())!;
+  const effects = await box('#settings-volume-row'), own = await box('#settings-ambience-volume-row'), music = await box('#settings-music-volume-row');
+  expect(own.y).toBeGreaterThanOrEqual(effects.y + effects.height - 0.5);
+  expect(music.y).toBeGreaterThanOrEqual(own.y + own.height - 0.5);
+  await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight'); await slider.press('ArrowRight');
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { ambienceVolume?: number; volume?: number };
+    return [saved.ambienceVolume, saved.volume];
+  })).toEqual([2, 10]);
+  await page.reload();
+  await page.click('#settings-tab-sound');
+  await expect(slider).toHaveValue('2');
+  await expect(page.locator('#settings-volume')).toHaveValue('10');
+});

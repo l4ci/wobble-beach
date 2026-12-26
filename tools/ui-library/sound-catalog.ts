@@ -1,8 +1,11 @@
 import type { Gap } from './types';
 import * as sfx from '../../src/audio/sfx';
+import { BEDS, createAmbience } from '../../src/audio/ambience';
 import { CROWD_RECIPES, crowd, type CrowdMoment } from '../../src/audio/crowd';
 import { gameSounds } from '../../src/audio/game-sounds';
 import type { End } from '../../src/audio/match-sounds';
+import { fetchRecording } from '../../src/audio/recordings';
+import { ARENAS, type Arena } from '../../src/config/arenas';
 import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
 import { RECORDED_LENGTH, REWARD_LENGTH, REWARD_RECIPES, playRewardSound, type RewardSound } from '../../src/audio/reward-sounds';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
@@ -11,11 +14,11 @@ import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types
 export interface SoundEntry {
   /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
   code: string;
-  group: 'ball' | 'player' | 'rally' | 'point' | 'end' | 'crowd' | 'ui' | 'reward' | 'scenery';
+  group: 'ball' | 'player' | 'rally' | 'point' | 'end' | 'crowd' | 'background' | 'ui' | 'reward' | 'scenery';
   label: string;
   /** When the game plays it. */
   when: string;
-  /** Audio exports this entry exercises, as `gameSounds.<name>`, `crowdSounds.<name>` (a key of `CROWD_RECIPES`), `sfx.<name>`, `uiSounds.<name>` (a key of `UI_RECIPES`) or `rewardSounds.<name>` (a key of `REWARD_RECIPES`). */
+  /** Audio exports this entry exercises, as `gameSounds.<name>`, `crowdSounds.<name>` (a key of `CROWD_RECIPES`), `backgrounds.<arena>` (a key of `BEDS`), `sfx.<name>`, `uiSounds.<name>` (a key of `UI_RECIPES`) or `rewardSounds.<name>` (a key of `REWARD_RECIPES`). */
   uses: string[];
   play: () => void;
 }
@@ -63,6 +66,28 @@ const people = (moment: CrowdMoment, label: string, when: string, big = false): 
   code: `crowd.${moment.toLowerCase()}${big ? '.big' : ''}`, group: 'crowd', label, when, uses: [`crowdSounds.${moment}`], play: () => crowd.react(moment, big),
 });
 
+const BED_WHAT: Record<Arena, string> = {
+  beach: 'waves', city: 'a street', stadium: 'a stadium crowd', jungle: 'birds, insects and a waterfall', snow: 'wind in the firs and a thin cold whistle',
+  canyon: 'dry wind, crickets and a far raven', lake: 'small waves, frogs and a wind chime', moon: 'the hum of the base, radio blips and singing ice', cove: 'a calm bay and two far gulls',
+};
+/** The arena backgrounds (#2880) of this page: the game's player, stopped after ten seconds. It starts four seconds before the loop point, so the loop is heard. */
+export const backgrounds = {
+  fetchBytes: fetchRecording as (url: string) => Promise<ArrayBuffer>,
+  player: null as ReturnType<typeof createAmbience> | null,
+  timer: 0,
+  play(arena: Arena): void {
+    this.stop();
+    this.player ??= createAmbience({ fetchBytes: url => this.fetchBytes(url) });
+    this.player.jumpBeforeLoop(4); this.player.want(BEDS[arena]);
+    this.timer = window.setTimeout(() => { this.stop(); }, 10_000);
+  },
+  stop(): void { if (this.timer) window.clearTimeout(this.timer); this.timer = 0; this.player?.want(null); },
+};
+const background = (arena: Arena): SoundEntry => ({
+  code: `background.${arena}`, group: 'background', label: `Background, ${arena}`, when: `A match in the ${arena} arena: ${BED_WHAT[arena]}. Plays ten seconds across the loop point.`,
+  uses: [`backgrounds.${arena}`], play: () => { backgrounds.play(arena); },
+});
+
 export const SOUNDS: SoundEntry[] = [
   ball('hit.normal.s0', 'Normal hit, side 0', 'A player of side 0 touches the ball without a smash.', HIT, () => gameSounds.hitSound(0, false, 13.2)),
   ball('hit.normal.s1', 'Normal hit, side 1', 'A player of side 1 touches the ball without a smash.', HIT, () => gameSounds.hitSound(1, false, 13.2)),
@@ -101,6 +126,7 @@ export const SOUNDS: SoundEntry[] = [
   people('won', 'Match won, big cheer', 'A smash wins the match; the same chance as for a point.', true),
   people('lost', 'Match lost, sigh', `${END_WHEN.lost[1]}.`),
   people('matchPoint', 'Match point, ooh and clapping', 'MATCHPOINT appears: in the pause after a point, or with the first serve of a golden point match.'),
+  ...ARENAS.map(background),
   ...(Object.keys(UI_RECIPES) as UiSound[]).map(ui),
   ...(Object.keys(REWARD_RECIPES) as RewardSound[]).map(reward),
   scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
@@ -136,6 +162,7 @@ export const SEQUENCES: Sequence[] = [
   { id: 'seq.match-point', label: 'Point, match point, serve and rally', steps: [{ at: 0, code: 'point' }, { at: 0, code: 'crowd.point' }, { at: 0.83, code: 'crowd.matchpoint' }, { at: 2.6, code: 'hit.normal.s0' }, { at: 3.4, code: 'hit.normal.s1' }] },
   { id: 'seq.match-won', label: 'Smash wins the match', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.5, code: 'end' }, { at: 0.5, code: 'crowd.won' }] },
   { id: 'seq.match-lost', label: 'The match is lost', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.5, code: 'end.whistle.lost' }, { at: 0.5, code: 'crowd.lost' }] },
+  { id: 'seq.background', label: 'Beach background under a serve, two hits and a cheer', steps: [{ at: 0, code: 'background.beach' }, { at: 1.5, code: 'serve' }, { at: 2.3, code: 'hit.normal.s0' }, { at: 3.1, code: 'hit.normal.s1' }, { at: 3.9, code: 'point' }, { at: 3.9, code: 'crowd.point' }] },
   { id: 'seq.set-end', label: 'Last point and set end', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'net' }, { at: 1.0, code: 'point' }, { at: 2.0, code: 'end' }] },
   { id: 'seq.shop-visit', label: 'Shop visit: open, tab, buy, wear, refused, close', steps: [{ at: 0, code: 'ui.tap' }, { at: 0.6, code: 'ui.open' }, { at: 1.4, code: 'ui.tab' }, { at: 2.2, code: 'ui.purchase' }, { at: 3.2, code: 'ui.equip' }, { at: 4.0, code: 'ui.error' }, { at: 4.9, code: 'ui.close' }] },
   { id: 'seq.rewards', label: 'Rewards from the smallest to the biggest', steps: [{ at: 0, code: 'reward.gold' }, { at: 1.2, code: 'reward.quest' }, { at: 2.4, code: 'reward.levelup' }, { at: 4.2, code: 'reward.item' }, { at: 5.8, code: 'reward.tournament' }] },
@@ -146,10 +173,11 @@ export function sequenceSteps(seq: Sequence, style: PointSoundStyle): { at: numb
   return seq.steps.map(s => (s.code === 'point' || s.code === 'end' ? { at: s.at, code: `${s.code}.${style}` } : s));
 }
 
-/** Every sound export of the audio modules, in `gameSounds.<name>` / `crowdSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` / `rewardSounds.<name>` form. */
+/** Every sound export of the audio modules, in `gameSounds.<name>` / `crowdSounds.<name>` / `backgrounds.<arena>` / `sfx.<name>` / `uiSounds.<name>` / `rewardSounds.<name>` form. */
 export function liveSoundIds(): string[] {
   const ids = Object.keys(gameSounds).map(n => `gameSounds.${n}`);
   for (const name of Object.keys(CROWD_RECIPES)) ids.push(`crowdSounds.${name}`);
+  for (const name of Object.keys(BEDS)) ids.push(`backgrounds.${name}`);
   for (const [name, value] of Object.entries(sfx)) if (typeof value === 'function') ids.push(`sfx.${name}`);
   for (const name of Object.keys(UI_RECIPES)) ids.push(`uiSounds.${name}`);
   for (const name of Object.keys(REWARD_RECIPES)) ids.push(`rewardSounds.${name}`);

@@ -44,7 +44,7 @@ async function loadMissing(fetchBytes: (url: string) => Promise<ArrayBuffer>): P
   }
 }
 
-async function fetchRecording(url: string): Promise<ArrayBuffer> {
+export async function fetchRecording(url: string): Promise<ArrayBuffer> {
   const res = await fetch(url, { priority: 'low' });
   if (!res.ok) throw new Error(`recording ${res.status}`);
   return res.arrayBuffer();

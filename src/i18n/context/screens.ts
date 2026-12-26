@@ -448,6 +448,7 @@ export const ctxScreens = {
   'screens.settings.bindings.retry': 'Button that tries to save the bindings again after a failed save. Short phrase. Max ~40 characters.',
   'screens.settings.sound': 'Label of the Sound tab in settings and of its on/off switch row. Max ~16 characters.',
   'screens.settings.volume': 'Slider label for the volume of sound effects. Max ~24 characters.',
+  'screens.settings.ambienceVolume': 'Slider label for the volume of two match sounds together: the quiet background of the arena (waves, birds, wind) and the reactions of the spectators. Max ~24 characters.',
   'screens.settings.musicVolume': 'Slider label for the volume of the background music in the menus. Max ~24 characters.',
   'screens.settings.uiVolume': 'Slider label for the volume of the short sounds of menu buttons, panels, purchases and errors. Max ~24 characters.',
   'screens.settings.pointSound': 'Label of the selector for the sound played when a point is scored. "Point" is a score point. Max ~20 characters.',

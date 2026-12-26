@@ -217,6 +217,7 @@ export const deScreens = {
   'screens.settings.bindings.retry': 'Erneut versuchen',
   'screens.settings.sound': 'Ton',
   'screens.settings.volume': 'Effekt-Lautstärke',
+  'screens.settings.ambienceVolume': 'Umgebung und Publikum',
   'screens.settings.musicVolume': 'Musik-Lautstärke',
   'screens.settings.uiVolume': 'Menü-Klänge',
   'screens.settings.pointSound': 'Punkt-Ton',

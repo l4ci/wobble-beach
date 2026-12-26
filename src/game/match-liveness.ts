@@ -41,7 +41,7 @@ export function matchLiveness(s: LivenessSource): MatchLiveness {
 }
 
 /** The match is on screen and moves on, or shows its result: nobody pauses it and, online, the link is there. */
-export function matchRuns(s: LivenessSource): boolean {
-  const { present, live, paused } = matchLiveness(s);
+export function matchRuns(s: LivenessSource, liveness: MatchLiveness = matchLiveness(s)): boolean {
+  const { present, live, paused } = liveness;
   return present && !paused && (s.mode !== 'online' || !live || s.online.phase === 'playing');
 }

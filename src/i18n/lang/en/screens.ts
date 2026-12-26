@@ -218,6 +218,7 @@ export const enScreens = {
   'screens.settings.bindings.retry': 'Retry',
   'screens.settings.sound': 'Sound',
   'screens.settings.volume': 'Effects volume',
+  'screens.settings.ambienceVolume': 'Background and crowd',
   'screens.settings.musicVolume': 'Music volume',
   'screens.settings.uiVolume': 'Menu sound volume',
   'screens.settings.pointSound': 'Point sound',

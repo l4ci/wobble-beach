@@ -337,7 +337,7 @@ export interface AppInit {
 
 export function createAppState({ rng, createFxState }: AppInit): AppState {
   const rand = () => rng.next();
-  const { muted: _muted, volume: _volume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
+  const { muted: _muted, volume: _volume, ambienceVolume: _ambienceVolume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
     matchVariant: null, resumedRules: null, padStandIn: [null, null], firstMatch: null,

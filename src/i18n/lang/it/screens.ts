@@ -209,6 +209,7 @@ export const itScreens = {
   'screens.settings.bindings.retry': 'Riprova',
   'screens.settings.sound': 'Audio',
   'screens.settings.volume': 'Volume effetti',
+  'screens.settings.ambienceVolume': 'Ambiente e pubblico',
   'screens.settings.musicVolume': 'Volume musica',
   'screens.settings.uiVolume': 'Volume menu',
   'screens.settings.pointSound': 'Suono del punto',

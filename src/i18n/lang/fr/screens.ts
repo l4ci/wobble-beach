@@ -210,6 +210,7 @@ export const frScreens = {
   "screens.settings.bindings.retry": "Réessayer",
   "screens.settings.sound": "Son",
   "screens.settings.volume": "Volume des effets",
+  "screens.settings.ambienceVolume": "Ambiance et public",
   "screens.settings.musicVolume": "Volume de la musique",
   "screens.settings.uiVolume": "Volume des menus",
   "screens.settings.pointSound": "Son des points",

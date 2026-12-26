@@ -108,6 +108,34 @@ test('the attract match behind the first start plays its ball, but no crowd (#28
   expect(seen.heard).toContain('hit'); expect(seen.heard.filter(n => CROWD.test(n))).toEqual([]);
 });
 
+test('a match loads and loops only the background of its arena, and a pause ends it (#2880) @desktop', async ({ page }, info) => {
+  const errors = collectPageErrors(page), beds: string[] = [];
+  page.on('request', r => { const bed = /bed-(\w+?)-[\w-]+\.mp3$/.exec(r.url())?.[1]; if (bed) beds.push(bed); });
+  const loud = { ...PRESETS.twoPlayers, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.twoPlayers['bv.settings']), muted: false }) };
+  await seedPage(page, { preset: loud, clock: 'deterministic' }, () => {
+    const loops = window as unknown as { loops: { playing: number; started: number } };
+    loops.loops = { playing: 0, started: 0 };
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function(...args) { if (this.loop) { loops.loops.playing++; loops.loops.started++; } start.apply(this, args); };
+    AudioBufferSourceNode.prototype.stop = function(...args) { if (this.loop) loops.loops.playing--; stop.apply(this, args); };
+  });
+  const loops = () => page.evaluate(() => (window as unknown as { loops: { playing: number; started: number } }).loops);
+  await openWithSounds(page, info.timeout);
+  expect(beds).toEqual([]);
+  await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+  const arena = await page.evaluate(() => { window.__tick(5); return window.__wbDebug!.session().arena; });
+  await expect.poll(loops).toEqual({ playing: 1, started: 1 });
+  expect(beds).toEqual([arena]);
+  await page.evaluate(() => window.__tick(300));
+  expect(await loops()).toEqual({ playing: 1, started: 1 });   // one source, however long the match runs
+  await page.keyboard.press('Escape'); await page.evaluate(() => window.__tick(5));
+  expect((await loops()).playing).toBe(0);
+  await page.keyboard.press('Escape'); await page.evaluate(() => window.__tick(5));
+  await expect.poll(loops).toEqual({ playing: 1, started: 2 });
+  expect(beds).toEqual([arena]);   // the kept file plays again without a second download
+  expect(errors).toEqual([]);
+});
+
 test('a press in the menu plays its recording: a panel that opens and closes (#2879) @desktop', async ({ page }, info) => {
   const errors = collectPageErrors(page);
   const loud = { ...PRESETS.twoPlayers, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.twoPlayers['bv.settings']), muted: false }) };

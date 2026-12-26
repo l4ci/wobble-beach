@@ -17,8 +17,8 @@ const setup = () => {
     inputEnvironment: () => ({ hasFine: true, hasCoarse: true, hasTilt: false, gamepads: facts.absent[0] ? 1 : 2 }),
     showInputAssignments: vi.fn(), padFallback: () => facts, padFallbackNotice: vi.fn(),
   };
-  const { muted, volume, uiVolume, musicVolume } = defaultSettings();
-  const saved = () => collectSettings(app, { muted, volume, uiVolume, musicVolume }).devs;
+  const { muted, volume, ambienceVolume, uiVolume, musicVolume } = defaultSettings();
+  const saved = () => collectSettings(app, { muted, volume, ambienceVolume, uiVolume, musicVolume }).devs;
   return { app, deps, saved, padBack: () => { facts = { absent: [false, false], free: [] }; }, padGone: () => { facts = { absent: [true, false], free: [] }; } };
 };
 

@@ -6,8 +6,8 @@ import { MAX_VOLUME } from '../config/constants';
  */
 // `typeof`: Node tools (the UI-library checker) load this module without the Vite define; a build replaces the name.
 export const defaultMusicVolume = (testBuild: boolean = typeof __WB_DEBUG_HOOK__ !== 'undefined' && __WB_DEBUG_HOOK__): number => testBuild ? 0 : MAX_VOLUME;
-/** Mute and the three volumes (settings `AUDIO_FIELDS`). Mute silences every bus. */
-export const audio = { muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: defaultMusicVolume() };
+/** Mute and the four volumes (settings `AUDIO_FIELDS`). Mute silences every bus. */
+export const audio = { muted: false, volume: MAX_VOLUME, ambienceVolume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: defaultMusicVolume() };
 let actx: AudioContext | null = null;
 /** True once the player has pressed something: browsers let audio start only after a gesture (#2304). */
 let gesture = false;
@@ -15,14 +15,14 @@ let gesture = false;
 export const volumeGain = (v: number): number => (v / MAX_VOLUME) ** 2;
 
 /**
- * Output buses: match and scene effects, the crowd (#2878), menu sounds (#2299), menu music (#2315). Each has its own volume;
- * the crowd follows the effects volume until it gets a setting (#2880).
+ * Output buses: match and scene effects, the arena background with the crowd (#2878, #2880), menu sounds (#2299), menu music
+ * (#2315). Each has its own volume.
  */
-export type Bus = 'fx' | 'crowd' | 'ui' | 'music';
+export type Bus = 'fx' | 'ambience' | 'ui' | 'music';
 /** Music sits below the effects at equal slider positions: the track is mastered loud, the effects are short peaks. */
 const MUSIC_LEVEL = 0.35;
-/** Mute closes the effects and the crowd at once, tails included (#2877); the music fades out by itself. */
-const busVolume = (bus: Bus): number => bus === 'fx' || bus === 'crowd' ? (audio.muted ? 0 : volumeGain(audio.volume)) : bus === 'ui' ? volumeGain(audio.uiVolume) : volumeGain(audio.musicVolume) * MUSIC_LEVEL;
+/** Mute closes the effects, the background and the crowd at once, tails included (#2877); the music fades out by itself. */
+const busVolume = (bus: Bus): number => bus === 'fx' || bus === 'ambience' ? (audio.muted ? 0 : volumeGain(bus === 'fx' ? audio.volume : audio.ambienceVolume)) : bus === 'ui' ? volumeGain(audio.uiVolume) : volumeGain(audio.musicVolume) * MUSIC_LEVEL;
 const buses = new Map<Bus, GainNode>();
 /** Below this level (1 is full scale) the effects pass unchanged; the loudest single sound stays under it. */
 const LIMIT_FROM = 0.9;
@@ -42,12 +42,12 @@ export function limited(ac: BaseAudioContext, out: AudioNode): AudioNode {
   return half;
 }
 let limiter: AudioNode | null = null;
-/** Effects and crowd share one limit, so their sum stays below full scale too. */
+/** Effects, background and crowd share one limit, so their sum stays below full scale too. */
 const matchLimit = (ac: AudioContext): AudioNode => limiter?.context === ac ? limiter : limiter = limited(ac, ac.destination);
 /** Single output of every sound of `bus`; its volume setting only moves this gain. */
 export function busOut(ac: AudioContext, bus: Bus): AudioNode {
   let g = buses.get(bus);
-  if (!g || g.context !== ac) { g = ac.createGain(); g.connect(bus === 'fx' || bus === 'crowd' ? matchLimit(ac) : ac.destination); buses.set(bus, g); }
+  if (!g || g.context !== ac) { g = ac.createGain(); g.connect(bus === 'fx' || bus === 'ambience' ? matchLimit(ac) : ac.destination); buses.set(bus, g); }
   g.gain.value = busVolume(bus);
   return g;
 }
@@ -62,6 +62,7 @@ function changed(): void {
   for (const fn of listeners) fn();
 }
 export function setVolume(v: number): void { audio.volume = v; changed(); }
+export function setAmbienceVolume(v: number): void { audio.ambienceVolume = v; changed(); }
 export function setUiVolume(v: number): void { audio.uiVolume = v; changed(); }
 export function setMusicVolume(v: number): void { audio.musicVolume = v; changed(); }
 export function setMuted(m: boolean): void { audio.muted = m; changed(); }

@@ -77,11 +77,20 @@ describe('crowd', () => {
 
   it('has its own output that mute closes, apart from the effects', async () => {
     const { context, ac, crowd } = await load();
-    const effects = context.busOut(ac as unknown as AudioContext, 'fx'), people = context.busOut(ac as unknown as AudioContext, 'crowd') as GainNode;
+    const effects = context.busOut(ac as unknown as AudioContext, 'fx'), people = context.busOut(ac as unknown as AudioContext, 'ambience') as GainNode;
     expect(people).not.toBe(effects);
     crowd.point(0);
     context.setMuted(true); expect(people.gain.value).toBe(0);
     context.setMuted(false); expect(people.gain.value).toBe(1);
+  });
+
+  it('the sample of the settings is one small cheer, and the next one takes over from it (#2880)', async () => {
+    const { ac, crowd, heard } = await load();
+    const { crowdSample } = await import('../../../src/audio/crowd');
+    expect(heard(crowdSample)).toEqual(['cheer-small']);
+    const first = ac.sources.at(-1)!, end = first.stopAt!;
+    crowd.stop(); expect(first.stopAt).toBe(end);   // the match crowd is stopped on every tick in the menus
+    ac.currentTime = 0.5; crowdSample(); expect(first.stopAt).toBeLessThan(end);
   });
 
   it('a stop fades the reaction out and ends every part of it, also those still to come', async () => {
