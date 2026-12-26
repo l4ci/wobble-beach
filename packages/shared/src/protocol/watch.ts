@@ -19,7 +19,7 @@ export interface WatchHead { seed: number; sim: number; rules: WatchRules; dayti
 
 /** The confirmed inputs of both sides for the ticks `from` to `from + n`, in the replay body grammar, readable without the parts before. `sum`: the state checksum after the last of them. */
 export interface WatchInputs { from: number; n: number; body: string; sum?: number }
-/** Player to server, only after the server said `watch`. Head and end come once per match, the score once per point; inputs and checks only while somebody watches. */
+/** Player to server, only after the server said `watch`. Head and end come once per match, the score once per point; inputs and checks only while somebody watches, from the side that was asked for them. */
 export type WatchPlayerMsg =
   /** `signedIn`: the server lists the match only once this seat's account said so too (`watch-seat` on its presence socket). True as well while the client cannot tell. */
   | { t: 'watch-head'; signedIn: boolean; head: WatchHead }
@@ -29,12 +29,12 @@ export type WatchPlayerMsg =
   | { t: 'watch-end'; ticks: number }
   /** From the host, for the list. */
   | { t: 'watch-score'; score: [number, number] }
-  /** From the host. */
   | ({ t: 'watch-inputs' } & WatchInputs)
-  /** From the guest: SHA-256 over the frame records (`writeFrameRecord`) of the same ticks, as it has them. */
+  /** From the other side: SHA-256 over the frame records (`writeFrameRecord`) of the same ticks, as it has them. */
   | { t: 'watch-check'; from: number; n: number; digest: string; sum?: number };
-/** Server to player. `on: false`: nobody watches. `key`: the secret of this seat for `watch-seat`; `from`: the first tick the server lacks. */
-export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; key: string; on: true; from: number };
+/** Server to player. `on: false`: nobody watches. `key`: the secret of this seat for `watch-seat`; `from`: the first tick the server lacks. `as`: what this side sends. The host starts with the inputs; the other side takes them over when the connection of their sender is away. */
+export type WatchRole = 'inputs' | 'check';
+export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; key: string; on: true; as: WatchRole; from: number };
 
 export type WatchKind = 'quick' | 'ranked' | 'event';
 /** One running match in the list. `full`: no place left. */
@@ -45,11 +45,12 @@ export const WATCH_LIST_MAX = 40;
 
 export type WatchClientMsg = { t: 'open'; id: string };
 export type WatchServerMsg =
-  /** `to`: how far the log goes that follows at once; the spectator joins there. */
-  | { t: 'match'; kind: WatchKind; head: WatchHead; to: number; viewers: number }
+  /** `to`: how far the log goes that follows at once; the spectator joins there. A second one on the same socket is the rematch. */
+  | { t: 'match'; id: string; kind: WatchKind; head: WatchHead; to: number; viewers: number }
   | ({ t: 'inputs' } & WatchInputs)
   | { t: 'viewers'; n: number }
-  | { t: 'end'; reason: 'over' | 'unavailable' }
+  /** `rematch`: the players are still together. The socket stays: either their next `match` follows or an `end` without it. */
+  | { t: 'end'; reason: 'over' | 'unavailable'; rematch?: true }
   | { t: 'error'; code: 'not-found' | 'full' | 'bad-request' };
 
 const TICKS = int(0, 648_000), SUM = opt(int(0, 0xffffffff)), short = str(0, 64);
@@ -104,10 +105,10 @@ export function parseWatchServerMsg(raw: string): WatchServerMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObj(v)) return null;
-  if (v.t === 'match') { const head = cleanHead(v.head); return head && kind(v.kind) && TICKS(v.to) && int(0)(v.viewers) ? { t: 'match', kind: v.kind, head, to: v.to, viewers: v.viewers } : null; }
+  if (v.t === 'match') { const head = cleanHead(v.head); return head && str(1, 64)(v.id) && kind(v.kind) && TICKS(v.to) && int(0)(v.viewers) ? { t: 'match', id: v.id, kind: v.kind, head, to: v.to, viewers: v.viewers } : null; }
   if (v.t === 'inputs') { const { t, from, n, body, sum } = v; return TICKS(from) && N(n) && str(1)(body) && SUM(sum) ? { t, from, n, body, ...(sum === undefined ? {} : { sum }) } : null; }
   if (v.t === 'viewers') return int(0)(v.n) ? { t: 'viewers', n: v.n } : null;
-  if (v.t === 'end') return { t: 'end', reason: v.reason === 'over' ? 'over' : 'unavailable' };
+  if (v.t === 'end') return v.reason === 'over' ? { t: 'end', reason: 'over', ...(v.rematch === true && { rematch: true }) } : { t: 'end', reason: 'unavailable' };
   return v.t === 'error' ? { t: 'error', code: v.code === 'full' ? 'full' : v.code === 'bad-request' ? 'bad-request' : 'not-found' } : null;
 }
 
