@@ -52,15 +52,21 @@ test('edge catalog fades the scene into the page without a line at the art edge'
     const pixel = (x: number, y: number) => c.getImageData(x, y, 1, 1).data;
     // At scale 0.3 on a 400 px tall canvas the art spans rows 110 to 290.
     const top = 110, bottom = 290, out: string[] = [];
+    // Leaves and roofs cross the row where the art used to end. A cut there would show as a step along the row that its neighbours do not have.
+    const rowStep = (y: number) => {
+      const two = c.getImageData(0, y - 1, canvas.width, 2).data, half = two.length / 2;
+      let sum = 0;
+      for (let i = 0; i < half; i += 4) sum += Math.max(...[0, 1, 2, 3].map((n) => Math.abs(two[i + n]! - two[i + half + n]!)));
+      return sum / canvas.width;
+    };
+    const cut = Math.max(...[-1, 0, 1].map((d) => rowStep(top + d))), around = Math.max(...[-14, -10, 10, 14].map((d) => rowStep(top + d)));
+    if (cut > 8 + 2 * around) out.push(`${canvas.dataset.arenaEdge}: a line at the top of the art, step ${cut.toFixed(1)} beside ${around.toFixed(1)}`);
     for (const x of [20, 60, 90, 130, 160]) {
       if (pixel(x, 0)[3]! < 250) out.push(`${canvas.dataset.arenaEdge}: the sky does not reach the top at ${x}`);
       if (pixel(x, 399)[3] !== 0) out.push(`${canvas.dataset.arenaEdge}: lower edge of the canvas is not clear at ${x}`);
-      for (const row of [top, bottom]) {
-        const above = pixel(x, row - 3), below = pixel(x, row + 3);
-        const step = Math.max(...[0, 1, 2, 3].map((i) => Math.abs(above[i]! - below[i]!)));
-        if (row === top && step > 40) out.push(`${canvas.dataset.arenaEdge}: top step ${step} at ${x}`);
-        if (row === bottom && step > 40) out.push(`${canvas.dataset.arenaEdge}: bottom step ${step} at ${x}`);
-      }
+      const above = pixel(x, bottom - 3), below = pixel(x, bottom + 3);
+      const step = Math.max(...[0, 1, 2, 3].map((i) => Math.abs(above[i]! - below[i]!)));
+      if (step > 40) out.push(`${canvas.dataset.arenaEdge}: bottom step ${step} at ${x}`);
     }
     return out;
   }));
