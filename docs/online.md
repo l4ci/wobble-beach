@@ -79,7 +79,7 @@ What the server does (`packages/server/src/watch.ts`):
 - No database, and no name in the server log.
 - `LIVE_WATCH=off` turns all of it off ([deploy.md](deploy.md#live-watching-2895)).
 
-What the players see: the eye with that number beside the menu button (`ui/components/match-viewers.ts`), and nothing while nobody watches. On narrow phones held upright, where the score reaches up to the button, it stands under the score. The place follows the window alone, so it does not jump with the number, and it moves nothing else.
+What the players see: the eye with that number beside the menu button (`ui/components/match-viewers.ts`), and nothing while nobody watches. On narrow phones held upright, where the score reaches up to the button, it stands under the score and the reaction button. The place follows the window alone, so it does not jump with the number, and it moves nothing else.
 
 What the spectator's device does:
 

@@ -9,12 +9,14 @@ interface Controls { x: number; y: number; right: number; bottom: number }
 /** The eye with three digits (a match takes 100 spectators) and the menu button, both before the menu's factor; the shadow under the button does not grow. */
 const WIDEST = 84, BUTTON = 32, SHADOW = 4;
 const GAP = 8;
+/** From the toolbar's bottom to that of the reaction button under it (`.reactbtn` in reactions.css); kept free with every kind of input, so the eye has one place. */
+const REACTION = 56;
 
-/** Null: beside the menu button. Where the widest eye would touch the score there, on narrow phones held upright, the top under the score block. */
+/** Null: beside the menu button. Where the widest eye would touch the score there, on narrow phones held upright, the top under the score block and the reaction button. */
 export function viewersTop(controls: Controls, width: number, score: readonly Box[]): number | null {
   const right = controls.x - GAP, left = right - width;
   const free = score.every(row => row.right <= left || row.left >= right || row.bottom <= controls.y || row.top >= controls.bottom);
-  return free ? null : Math.max(...score.map(row => row.bottom)) + GAP;
+  return free ? null : Math.max(controls.bottom + REACTION, ...score.map(row => row.bottom)) + GAP;
 }
 
 /**

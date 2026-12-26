@@ -7,10 +7,10 @@ import { mountMatchViewers, viewersTop, type Box } from '../../../src/ui/compone
 
 const hit = (a: Box, b: Box): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 /** The widest eye ("100") at a window size, and where it goes; the button is 32 px and grows with the menu's factor. */
-function place(width: number, height: number, sets: number) {
+function place(width: number, height: number, sets: number, notch = 12) {
   setFit(width, height, 1);
   const k = uiScale(width, height), size = hudSize({ width, height, maxTouchPoints: 1 });
-  const controls = { x: width - 12 - 32 * k, y: 12, right: width - 12, bottom: 12 + 32 * k + 4 };
+  const controls = { x: width - 12 - 32 * k, y: notch, right: width - 12, bottom: notch + 32 * k + 4 };
   const rows = scoreBlockRows(fitView, size, sets, controls), eye = { width: 84 * k, height: 36 * k };
   const top = viewersTop(controls, eye.width, rows);
   const right = top === null ? controls.x - 8 : controls.right, y = top ?? controls.y;
@@ -24,6 +24,11 @@ describe('the place of the eye in a match (#2895)', () => {
   it.each([[320, 568], [360, 640], [375, 667]])('is under the score at %ix%i, where the score reaches up to the button', (w, h) => {
     const p = place(w, h, 1);
     expect(p.top).toBeGreaterThanOrEqual(p.block.bottom);
+  });
+  it.each([[320, 568, 12], [375, 812, 44], [390, 844, 47], [393, 852, 59], [402, 874, 62], [430, 932, 59], [440, 956, 62]])('stays clear of the reaction button at %ix%i with %i px at the top', (w, h, notch) => {
+    // `.reactbtn` in reactions.css
+    const button = { left: w - 24 - 48, right: w - 24, top: notch + 32 + 12 - 8, bottom: notch + 32 + 12 + 48 + 8 };
+    for (const sets of [1, 3]) expect(hit(place(w, h, sets, notch).eye, button)).toBe(false);
   });
   it('covers no row of the score at any size', () => {
     const covered: string[] = [];
