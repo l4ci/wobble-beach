@@ -65,3 +65,46 @@ test('a guest watches a running quick match of two others, from the strip to its
   await expect(v.locator('#m-watch')).toHaveJSProperty('hidden', false);
   expect(viewer.errors).toEqual([]);
 });
+
+/** Closes only the signalling socket of a page, as a proxy or a network change does; the direct link of the match stays. */
+const loseSignal = (page: Page) => page.evaluate(() => { for (const s of Reflect.get(window, '__signals') as WebSocket[]) s.close(); });
+const keepSignals = async (page: Page) => { await page.addInitScript(() => {
+  const open: WebSocket[] = [];
+  Reflect.set(window, '__signals', open);
+  window.WebSocket = class extends WebSocket { constructor(url: string | URL, protocols?: string | string[]) { super(url, protocols); if (String(url).endsWith('/signal')) open.push(this); } };
+}); };
+
+// #2895 slice 2: the spectator stays for the rematch, and the second player goes on with the inputs when the first one's connection to the server is lost.
+test('a spectator follows the rematch, also when the player who sends the inputs loses the server', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0, {}, 'dist', keepSignals), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
+  await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
+  const v = viewer.page, phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
+  await host.page.click('#m-playbig'); await host.page.click('#oc-quick');
+  await expect(host.page.locator('#os-title')).toBeVisible();
+  await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
+  for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
+  await play(host.page, 0); await play(guest.page, 5);
+  await v.click('#m-playbig'); await v.click('#live-strip');
+  await v.locator('#wl-grid [data-live] [data-live-open]').click({ timeout: 25_000 });
+  await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
+
+  await guest.page.keyboard.press('Escape');
+  await expect(guest.page.locator('#p-main')).toHaveText('Aufgeben');
+  await guest.page.click('#p-main');
+  await expect(v.locator('#wv-end')).toBeVisible({ timeout: 25_000 });
+  await expect(v.locator('#wv-end-text')).toHaveText('Das Match endete vorzeitig. Spielen die beiden noch einmal, siehst du auch das.');
+  for (const s of [host, guest]) await s.page.click('#oe-rematch');
+  for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
+  await expect(v.locator('#wv-end')).toBeHidden({ timeout: 25_000 });
+  await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
+
+  await loseSignal(host.page);
+  // More than the spectator can have in hand, so these ticks come from the guest.
+  const from = (await watched(v))!.tick;
+  await expect.poll(async () => (await watched(v))!.tick - from, { timeout: 40_000 }).toBeGreaterThan(900);
+  expect((await watched(v))!.status).not.toBe('broken');
+  await expect(v.locator('#wv-end')).toBeHidden();
+  for (const s of [host, guest]) expect(await phase(s.page)).toBe('playing');
+  expect(viewer.errors).toEqual([]);
+});

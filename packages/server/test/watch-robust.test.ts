@@ -1,52 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { CUSTOM_DEFAULT, parseClientMsg, type WatchHead, type WatchPlayerMsg, type WatchServerMsg } from '@wobble/shared';
-import { encodeInputBody, FRAME_RECORD_BYTES, writeFrameRecord, type FramePair } from '@wobble/shared/match';
+import { CUSTOM_DEFAULT, parseClientMsg, type WatchPlayerMsg } from '@wobble/shared';
+import { encodeInputBody } from '@wobble/shared/match';
 import { guarded } from '../src/socket-guard';
-import type { Member, RoomView } from '../src/rooms';
-import { createWatchHub, type Viewer } from '../src/watch';
+import type { Member } from '../src/rooms';
 import { testApp } from './test-app';
+import { digest, frames, head, rules, table, viewer } from './watch-table';
 
 // What one player, one spectator or one bad message can do to live watching (#2895): nothing to anybody else.
-const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } });
-const rules = { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, ballR: 22, maxTouches: 3 } as const;
-const head: WatchHead = { seed: 7, sim: 7, rules, daytime: 'noon', seasons: [], looks: [look('Anna'), look('Ben')] };
 const parse = (over: object) => parseClientMsg(JSON.stringify({ t: 'watch-head', signedIn: false, head: { ...head, ...over } }));
-const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-const frames = (n: number): FramePair[] => Array.from({ length: n }, () => [idle, idle]);
-const digest = (n: number): string => {
-  const bytes = new DataView(new ArrayBuffer(n * 2 * FRAME_RECORD_BYTES));
-  frames(n).flat().forEach((f, i) => { writeFrameRecord(bytes, i * FRAME_RECORD_BYTES, f); });
-  return createHash('sha256').update(new Uint8Array(bytes.buffer)).digest('hex');
-};
-
-let now = 0;
-/** A running quick match straight on the hub: `asked` holds what each side heard. */
-function table(options: { showsStatus?: () => Promise<boolean> } = {}) {
-  now = 0;
-  const hub = createWatchHub({ now: () => now, perMatch: 9, total: 9, showsStatus: options.showsStatus ?? (async () => true) });
-  const asked: { host: { on: boolean; from?: number }[]; guest: { on: boolean; from?: number }[] } = { host: [], guest: [] };
-  const member = (role: 'host' | 'guest'): Member => ({ send: m => { if (m.t === 'watch') asked[role].push(m); } });
-  const host = member('host'), guest = member('guest');
-  const room = (over: Partial<RoomView> = {}): void => { hub.room('CODE', { host, guest, running: true, kind: 'quick', seats: { host: 's1', guest: 's2' }, ...over }); };
-  room();
-  const say = (from: Member, msg: WatchPlayerMsg): void => { hub.receive('CODE', from, msg); };
-  const heads = (over: Partial<WatchHead> = {}): void => { for (const m of [host, guest]) say(m, { t: 'watch-head', signedIn: false, head: { ...head, ...over } }); };
-  heads();
-  /** `ms` of time with the server's own rhythm. */
-  const pass = (ms: number): void => { for (const end = now + ms; now < end;) { now = Math.min(end, now + 250); hub.pump(); } };
-  const inputs = (from: number, n: number): void => { say(host, { t: 'watch-inputs', from, n, body: encodeInputBody(frames(n)) }); };
-  /** The same ticks from both sides. */
-  const both = (from: number, n: number): void => { inputs(from, n); say(guest, { t: 'watch-check', from, n, digest: digest(n) }); };
-  return { hub, host, guest, asked, both, room, say, heads, pass, inputs, running: () => hub.list(7).running, id: () => hub.list(7).matches[0]!.id };
-}
-function viewer() {
-  const got: WatchServerMsg[] = [];
-  const v: Viewer = { send: raw => { got.push(JSON.parse(raw) as WatchServerMsg); }, buffered: 0, close: () => {} };
-  return { v, got };
-}
 
 describe('what a player may say about a match (#2895)', () => {
   it('takes the rules every online match has', () => { expect(parse({})).toMatchObject({ t: 'watch-head', head: { rules } }); });
@@ -143,7 +106,7 @@ describe('a match that is over (#2895)', () => {
     t.pass(8_000);
     expect(got[0]).toMatchObject({ t: 'match', to: 3_600 });
     expect(got.filter(m => m.t === 'inputs')).toHaveLength(6);
-    expect(got.at(-1)).toEqual({ t: 'end', reason: 'over' });
+    expect(got.at(-1)).toEqual({ t: 'end', reason: 'over', rematch: true });
   });
 });
 
@@ -171,7 +134,7 @@ describe('spectator sockets (#2895)', () => {
   it('see a tick at least 5 seconds after it was played, the last of a part too', () => {
     const t = table(), { v, got } = viewer();
     t.hub.open(t.id(), v); t.both(0, 60);   // the part arrives with its last tick
-    now += 4_999; t.hub.pump(); expect(got).toEqual([]);
-    now += 1; t.hub.pump(); expect(got.map(m => m.t)).toEqual(['match', 'inputs']);
+    t.skip(4_999); expect(got).toEqual([]);
+    t.skip(1); expect(got.map(m => m.t)).toEqual(['match', 'inputs']);
   });
 });
