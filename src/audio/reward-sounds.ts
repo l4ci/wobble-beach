@@ -1,4 +1,5 @@
 import { audio, audioCtx, busOut, gestureSeen, tone } from './context';
+import { menuSoundLoaded, playMenuSound } from './menu-sounds';
 import { quietUiSounds } from './ui-sounds';
 
 /** Reward sounds (#2300), from the smallest to the biggest reward: length and weight rise in this order. */
@@ -12,7 +13,7 @@ const notes = (ac: AudioContext, t0: number, out: AudioNode, type: OscillatorTyp
 };
 
 /**
- * Recipes, synthesised like the UI sounds (no asset in the first load). Each peaks under half a ball hit at serve speed and
+ * Synthetic recipes. Gold and level-up play recordings (`menu-sounds.ts`) once these are loaded. Each peaks under half a ball hit at serve speed and
  * above the UI taps. Gold is a two-note coin blip short enough to repeat; quest a three-note rise; level-up a filtered
  * square arpeggio over a bass note; item a sparkle run into a held chord; tournament win a fanfare with a held chord and bass.
  */
@@ -33,8 +34,14 @@ export const REWARD_RECIPES: Record<RewardSound, Recipe> = {
     notes(ac, t0, out, 'triangle', 0.05, [[131, 0.36, 0.9]]);
   },
 };
-/** Seconds from the start to the last voice's stop (`tone` stops 20 ms after its length); the queue waits this long. */
+/** Seconds from the start to the last voice's stop (`tone` stops 20 ms after its length). */
 export const REWARD_LENGTH: Record<RewardSound, number> = { gold: 0.18, quest: 0.38, levelUp: 0.67, item: 0.87, tournament: 1.28 };
+
+/** Seconds until a recorded sound has faded at least 30 dB below its loudest moment; its faint tail may run under the next reward. */
+export const RECORDED_LENGTH = { gold: 0.25, levelUp: 0.75 } as const;
+const hasRecording = (kind: RewardSound): kind is keyof typeof RECORDED_LENGTH => kind in RECORDED_LENGTH;
+/** How long the queue waits after the start of a reward. */
+export const rewardLength = (kind: RewardSound): number => hasRecording(kind) && menuSoundLoaded(kind) ? RECORDED_LENGTH[kind] : REWARD_LENGTH[kind];
 
 const RANK = (kind: RewardSound): number => REWARD_SOUNDS.indexOf(kind);
 /** The reward that plays next: the biggest one asked for since the last sound started. */
@@ -45,10 +52,15 @@ let busyUntil = 0;
 /** The queue wakes this long before a playing reward ends and starts the next one exactly at that end. */
 const LEAD_S = 0.05;
 
+function start(kind: RewardSound, ac: AudioContext, at: number): void {
+  const out = busOut(ac, 'ui');
+  if (!hasRecording(kind) || !playMenuSound(kind, { ctx: ac, out, at })) REWARD_RECIPES[kind](ac, at, out);
+}
+
 /** Plays one reward sound at once on the UI bus, without the queue; the UI library's sound page uses it. */
 export function playRewardSound(kind: RewardSound): void {
   const ac = audioCtx(); if (!ac) return;
-  REWARD_RECIPES[kind](ac, ac.currentTime, busOut(ac, 'ui'));
+  start(kind, ac, ac.currentTime);
 }
 
 function flush(woken = false): void {
@@ -60,8 +72,8 @@ function flush(woken = false): void {
   if (!woken && wait > LEAD_S) { timer = setTimeout(() => flush(true), (wait - LEAD_S) * 1000); return; }
   pending = null;
   const t0 = Math.max(ac.currentTime, busyUntil);
-  REWARD_RECIPES[kind](ac, t0, busOut(ac, 'ui'));
-  busyUntil = t0 + REWARD_LENGTH[kind];
+  start(kind, ac, t0);
+  busyUntil = t0 + rewardLength(kind);
 }
 
 /**

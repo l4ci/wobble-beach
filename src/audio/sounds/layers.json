@@ -149,6 +149,28 @@
   "vcsl/Clap_rr5.wav",
   "vcsl/Clap_rr6.wav"
  ],
+ "tap-1": [
+  "kiface/click_005.wav",
+  "vcsl/wood_click_mp.wav"
+ ],
+ "tab-1": [
+  "kiface/drop_003.wav",
+  "vcsl/wood_click_pp_rr2.wav"
+ ],
+ "cloth-1": [
+  "krpg/cloth_1.ogg"
+ ],
+ "cloth-2": [
+  "krpg/cloth_3.ogg"
+ ],
+ "coins-1": [
+  "kcasino/chips-collide-2.ogg",
+  "krpg/handle_coins_2.ogg"
+ ],
+ "coins-2": [
+  "kcasino/chips-handle-5.ogg",
+  "krpg/handle_coins.ogg"
+ ],
  "cheer-small-1": [
   "applause2",
   "hurray"

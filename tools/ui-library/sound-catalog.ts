@@ -4,7 +4,7 @@ import { CROWD_RECIPES, crowd, type CrowdMoment } from '../../src/audio/crowd';
 import { gameSounds } from '../../src/audio/game-sounds';
 import type { End } from '../../src/audio/match-sounds';
 import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
-import { REWARD_LENGTH, REWARD_RECIPES, playRewardSound, type RewardSound } from '../../src/audio/reward-sounds';
+import { RECORDED_LENGTH, REWARD_LENGTH, REWARD_RECIPES, playRewardSound, type RewardSound } from '../../src/audio/reward-sounds';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
 
 /** One sound the page plays. `play` calls the game's own audio code; no synthesis value is copied here. */
@@ -30,7 +30,7 @@ const scenery = (code: string, label: string, when: string, name: keyof typeof s
   code: `scenery.${code}`, group: 'scenery', label, when, uses: [`sfx.${name}`], play: sfx[name] as () => void,
 });
 const HIT = ['gameSounds.hitSound', 'sfx.thump'];
-/** Menu sounds (#2299), on their own volume; `when` names what plays each one in the game. */
+/** Menu sounds (#2299), on their own volume, from recordings once these are loaded (#2879); `when` names what plays each one in the game. */
 const UI_WHEN: Record<UiSound, [string, string]> = {
   tap: ['Button press', 'The player presses any menu button, link, switch or chip (one delegated listener).'],
   tab: ['Tab change', 'The player changes the tab of a tab row, by click or arrow key.'],
@@ -40,7 +40,7 @@ const UI_WHEN: Record<UiSound, [string, string]> = {
   purchase: ['Purchase', 'A purchase in the shop is booked.'],
   error: ['Error', 'A warning toast shows: a refused or failed purchase, a load error.'],
 };
-/** Reward sounds (#2300), on the UI volume, from the smallest reward to the biggest; the label carries the length. */
+/** Reward sounds (#2300), on the UI volume, from the smallest reward to the biggest; gold and level-up are recordings (#2879). The label carries the length. */
 const REWARD_WHEN: Record<RewardSound, [string, string]> = {
   gold: ['Gold', 'Gold is paid: a claimed quest or achievement, the gold of a result board without a level-up.'],
   quest: ['Quest complete', 'A quest is finished and its gold waits for the claim.'],
@@ -49,7 +49,7 @@ const REWARD_WHEN: Record<RewardSound, [string, string]> = {
   tournament: ['Tournament win', 'The finished tournament shows its podium.'],
 };
 const reward = (kind: RewardSound): SoundEntry => ({
-  code: `reward.${kind.toLowerCase()}`, group: 'reward', label: `${REWARD_WHEN[kind][0]} (${Math.round(REWARD_LENGTH[kind] * 1000)} ms)`, when: REWARD_WHEN[kind][1],
+  code: `reward.${kind.toLowerCase()}`, group: 'reward', label: `${REWARD_WHEN[kind][0]} (${Math.round({ ...REWARD_LENGTH, ...RECORDED_LENGTH }[kind] * 1000)} ms)`, when: REWARD_WHEN[kind][1],
   uses: [`rewardSounds.${kind}`], play: () => playRewardSound(kind),
 });
 const ui = (kind: UiSound): SoundEntry => ({ code: `ui.${kind}`, group: 'ui', label: UI_WHEN[kind][0], when: UI_WHEN[kind][1], uses: [`uiSounds.${kind}`], play: () => playUiSound(kind) });
@@ -137,6 +137,8 @@ export const SEQUENCES: Sequence[] = [
   { id: 'seq.match-won', label: 'Smash wins the match', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.5, code: 'end' }, { at: 0.5, code: 'crowd.won' }] },
   { id: 'seq.match-lost', label: 'The match is lost', steps: [{ at: 0, code: 'hit.smash.s1' }, { at: 0.5, code: 'end.whistle.lost' }, { at: 0.5, code: 'crowd.lost' }] },
   { id: 'seq.set-end', label: 'Last point and set end', steps: [{ at: 0, code: 'hit.smash.s0' }, { at: 0.4, code: 'net' }, { at: 1.0, code: 'point' }, { at: 2.0, code: 'end' }] },
+  { id: 'seq.shop-visit', label: 'Shop visit: open, tab, buy, wear, refused, close', steps: [{ at: 0, code: 'ui.tap' }, { at: 0.6, code: 'ui.open' }, { at: 1.4, code: 'ui.tab' }, { at: 2.2, code: 'ui.purchase' }, { at: 3.2, code: 'ui.equip' }, { at: 4.0, code: 'ui.error' }, { at: 4.9, code: 'ui.close' }] },
+  { id: 'seq.rewards', label: 'Rewards from the smallest to the biggest', steps: [{ at: 0, code: 'reward.gold' }, { at: 1.2, code: 'reward.quest' }, { at: 2.4, code: 'reward.levelup' }, { at: 4.2, code: 'reward.item' }, { at: 5.8, code: 'reward.tournament' }] },
 ];
 
 /** Steps of a sequence with `point` and `end` resolved to the chosen style. */

@@ -84,7 +84,7 @@ export function mountSounds(fetchBytes: MusicDeps['fetchBytes'], fetchRecording?
     unlockAudio(); cancelSequence(); play(byCode.get(`point.${currentStyle()}`)!);
   });
   installMusic(fetchBytes);
-  // The match sounds play today's synthetic voice (or nothing) until their recordings are there, as in the game.
+  // The sounds play their synthetic voice (or nothing) until their recordings are there, as in the game.
   void loadRecordings(fetchRecording).then(() => {
     const names = Object.keys(RECORDINGS) as RecordingName[];
     $('recordings-status').textContent = `Recordings: ${names.filter(recording).length} of ${names.length}`;
