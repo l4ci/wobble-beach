@@ -131,6 +131,7 @@ describe('tilesFor', () => {
       ['plaster', false],
       ['freckles', false],
       ['zincstripe', false], ['sunsticker', false], ['cheekbolt', false],
+      ['avengermask', false],
     ]);
   });
   it('ownership comes only via variants: only cap:rot → tile owned, base dot locked', () => {
@@ -225,6 +226,7 @@ describe('tilesFor', () => {
       'plungerhat',
       'jellyhood', 'lighthouse', 'headphones', 'rallyband',
       'unicornhorn', 'sweatband', 'glasshelmet', 'jethelmet',
+      'flatcap', 'avengerhat', 'musketeerhat',
     ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 5)).toEqual(['bumps', 'plain', 'spiky', 'wavehead', 'scallophead']);
   });

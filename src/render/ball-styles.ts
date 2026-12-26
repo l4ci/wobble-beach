@@ -440,6 +440,16 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
     }
     dot(ctx, 0, 0, 4.1, gold, ink); ctx.restore();
   } },
+  'ball:golf': { draw(ctx, radius) {                      // Golf ball: white with rows of round dimples, each with a light lower rim
+    ctx.save(); ctx.scale(radius / 28, radius / 28);
+    ctx.fillStyle = '#fbfcfa'; ctx.fillRect(-28, -28, 56, 56);
+    for (let row = -3; row <= 3; row++) for (let col = -4; col <= 4; col++) {
+      const x = (col + (row % 2 ? 0.5 : 0)) * 8.6, y = row * 7.6;
+      if (Math.hypot(x, y) > 28) continue;
+      dot(ctx, x, y + 0.7, 3.1, '#ffffff'); dot(ctx, x, y, 2.9, '#c3ccd6'); dot(ctx, x + 0.3, y + 0.8, 2.1, '#dde3e9');
+    }
+    ctx.restore();
+  } },
 };
 
 // Small preview images for the menu: own offscreen canvas, no global ctx
