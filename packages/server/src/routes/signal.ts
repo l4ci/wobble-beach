@@ -178,7 +178,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
         }
         case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check':
-          watch?.receive(rooms.codeOf(member), member, msg);
+          if (watch?.receive(rooms.codeOf(member), member, msg)) rooms.playing(member);
           break;
         case 'leave':
           waitingRanked.delete(member);

@@ -18,7 +18,7 @@ export const digest = (n: number): string => {
 
 type Side = 'host' | 'guest';
 /** A running match on the hub: `asked` holds what each side heard. */
-export function table(options: { showsStatus?: () => Promise<boolean>; perMatch?: number; kind?: RoomView['kind'] } = {}) {
+export function table(options: { showsStatus?: (account: string) => Promise<boolean>; perMatch?: number; kind?: RoomView['kind'] } = {}) {
   let now = 0;
   const hub = createWatchHub({ now: () => now, perMatch: options.perMatch ?? 9, total: 9, showsStatus: options.showsStatus ?? (async () => true) });
   const asked: Record<Side, WatchAsk[]> = { host: [], guest: [] };

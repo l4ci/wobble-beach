@@ -138,6 +138,20 @@ describe('live watching: a lost socket and a player who leaves (#2895)', () => {
     expect(await m.viewer.next()).toEqual(match(60));
     expect(await m.viewer.next()).toMatchObject({ t: 'inputs', from: 0, n: 60 });
   });
+  it('keeps the room while the guest sends alone for longer than a silent room may stay', async () => {
+    const a = await start(), m = await watching(a);
+    m.host.ws.terminate(); await m.guest.next(); await m.guest.next();
+    for (let i = 0; i < 9; i++) {
+      now += 50_000; m.guest.send(inputs(i * 60, 60)); await settle();
+      const visitor = await connect(a, '/signal');
+      visitor.send({ t: 'create' }); await visitor.next();   // the server drops silent rooms now
+      visitor.ws.terminate(); await visitor.closed;
+    }
+    expect(m.guest.ws.readyState).toBe(m.guest.ws.OPEN);
+    now += 5000; const got = []; for (let msg = await m.viewer.next(400); msg; msg = await m.viewer.next(400)) got.push(msg);
+    expect(got.filter(msg => msg.t === 'inputs')).toHaveLength(9);
+    expect(got.filter(msg => msg.t === 'end')).toEqual([]);
+  });
   it('asks the guest for nothing when the host leaves', async () => {
     const m = await watching(await start());
     m.host.send({ t: 'leave' });
