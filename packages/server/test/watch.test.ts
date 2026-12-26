@@ -52,7 +52,7 @@ const BUILD = 'abcdef012345';
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const settle = () => wait(50);
 /** What a new viewer hears first, once the log is up to the present. */
-const match = (to: number, viewers = 1) => ({ t: 'match', kind: 'quick', head, to, viewers });
+const match = (to: number, viewers = 1) => ({ t: 'match', id: expect.any(String), kind: 'quick', head, to, viewers });
 const list = async (a: FastifyInstance, sim = 7) => { const res = await a.inject({ method: 'GET', url: `/watch/matches?sim=${sim}` }); return { status: res.statusCode, body: res.json<WatchList>(), headers: res.headers }; };
 /** Both players say who plays, as every client does when it hears `watch`. */
 async function heads(m: { host: Client; guest: Client }, of: object = head) {
@@ -88,7 +88,7 @@ describe('live watching: the players (#2895)', () => {
 
   it('asks both seats for the match from its first tick when the first spectator comes, and to stop 30 seconds after the last one went', async () => {
     const m = await watching(await start());
-    expect(m.asked).toMatchObject([{ t: 'watch', on: true, from: 0 }, { t: 'watch', on: true, from: 0 }]);
+    expect(m.asked).toMatchObject([{ t: 'watch', on: true, as: 'inputs', from: 0 }, { t: 'watch', on: true, as: 'check', from: 0 }]);
     const second = await connect(app!, '/watch');
     second.send({ t: 'open', id: m.id });
     second.ws.terminate(); await second.closed;
@@ -119,11 +119,44 @@ describe('live watching: the players (#2895)', () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 120)); m.guest.send(check(0, 120));
     m.guest.ws.terminate(); expect(await m.host.next()).toEqual({ t: 'peer-left' });
+    now += 5000; expect(await m.viewer.next(), 'the socket was lost, so the host counts alone').toEqual(match(120));
     const back = await connect(app!, '/signal');
     back.send({ t: 'join', code: m.code, seat: m.seat });
     const heard = [await back.next(), await back.next()];
     expect(heard).toContainEqual(expect.objectContaining({ t: 'joined' }));
-    expect(heard).toContainEqual({ t: 'watch', on: true, from: 120, key: m.announced[1]!.key });
+    expect(heard).toContainEqual({ t: 'watch', on: true, as: 'check', from: 120, key: m.announced[1]!.key });
+  });
+});
+
+describe('live watching: a lost socket and a player who leaves (#2895)', () => {
+  it('has the guest send the inputs when the host loses its socket', async () => {
+    const m = await watching(await start());
+    m.host.ws.terminate();
+    expect(await m.guest.next()).toEqual({ t: 'peer-left' });
+    expect(await m.guest.next()).toEqual({ t: 'watch', on: true, as: 'inputs', from: 0, key: m.announced[1]!.key });
+    m.guest.send(inputs(0, 60)); await settle(); now += 5000;
+    expect(await m.viewer.next()).toEqual(match(60));
+    expect(await m.viewer.next()).toMatchObject({ t: 'inputs', from: 0, n: 60 });
+  });
+  it('keeps the room while the guest sends alone for longer than a silent room may stay', async () => {
+    const a = await start(), m = await watching(a);
+    m.host.ws.terminate(); await m.guest.next(); await m.guest.next();
+    for (let i = 0; i < 9; i++) {
+      now += 50_000; m.guest.send(inputs(i * 60, 60)); await settle();
+      const visitor = await connect(a, '/signal');
+      visitor.send({ t: 'create' }); await visitor.next();   // the server drops silent rooms now
+      visitor.ws.terminate(); await visitor.closed;
+    }
+    expect(m.guest.ws.readyState).toBe(m.guest.ws.OPEN);
+    now += 5000; const got = []; for (let msg = await m.viewer.next(400); msg; msg = await m.viewer.next(400)) got.push(msg);
+    expect(got.filter(msg => msg.t === 'inputs')).toHaveLength(9);
+    expect(got.filter(msg => msg.t === 'end')).toEqual([]);
+  });
+  it('asks the guest for nothing when the host leaves', async () => {
+    const m = await watching(await start());
+    m.host.send({ t: 'leave' });
+    expect(await m.guest.next()).toEqual({ t: 'peer-left' });
+    expect(await m.guest.next(200)).toBeNull();
   });
 });
 
@@ -214,14 +247,14 @@ describe('live watching: the spectator (#2895)', () => {
     m.host.send(inputs(120, 7)); m.guest.send(check(120, 7));
     await settle(); now += 5000;
     expect([await m.viewer.next(), await m.viewer.next(), await m.viewer.next(), await m.viewer.next()]).toEqual([
-      match(127),       expect.objectContaining({ from: 0, n: 120 }), expect.objectContaining({ from: 120, n: 7 }), { t: 'end', reason: 'over' }]);
+      match(127),       expect.objectContaining({ from: 0, n: 120 }), expect.objectContaining({ from: 120, n: 7 }), { t: 'end', reason: 'over', rematch: true }]);
   });
 
   it('starts over when a rematch begins before the server heard of the first end', async () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 120)); await settle();
     m.guest.send({ t: 'watch-head', signedIn: false, head: { ...head, seed: 8 } });   // whichever side is first
-    expect(await m.viewer.next()).toEqual({ t: 'end', reason: 'over' });
+    expect(await m.viewer.next()).toEqual({ t: 'end', reason: 'over', rematch: true });
     expect(await m.host.next()).toMatchObject({ t: 'watch', on: false });
     expect((await list(app!)).body.running, 'the other side still speaks of the old match').toBe(0);
     m.host.send({ t: 'watch-head', signedIn: false, head: { ...head, seed: 8 } }); await settle();

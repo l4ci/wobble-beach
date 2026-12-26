@@ -17,6 +17,7 @@ export const esWatch = {
   'watch.waiting': 'Esperando a los jugadores …',
   'watch.ended': 'Partido terminado',
   'watch.endedText': 'El partido terminó antes de tiempo.',
+  'watch.rematchText': 'Si vuelven a jugar, también lo verás.',
   'watch.unavailable': 'Ya no está en directo',
   'watch.unavailableText': 'Ya no puedes ver este partido.',
   'watch.lost': 'Conexión perdida',

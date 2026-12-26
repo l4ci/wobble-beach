@@ -1,4 +1,4 @@
-import { WATCH_CHECK_TICKS, WATCH_PART_TICKS, WATCH_SEND_TICKS, type ClientMsg, type WatchAsk, type WatchHead } from '@wobble/shared/protocol';
+import { WATCH_CHECK_TICKS, WATCH_PART_TICKS, WATCH_SEND_TICKS, type ClientMsg, type WatchAsk, type WatchHead, type WatchRole } from '@wobble/shared/protocol';
 import type { OnlineWatch, WatchLog } from '../../game/online-match';
 import { FRAME_RECORD_BYTES, writeFrameRecord } from '../../sim/input-record';
 import type { FramePair } from '../../sim/replay';
@@ -54,12 +54,15 @@ async function digest(frames: readonly FramePair[]): Promise<string> {
 }
 
 /**
- * This player's part of a watched match (#2895): the host sends the confirmed inputs of both sides, the guest a digest of the same
- * ticks, so one changed client cannot show a match that was not played. Until somebody watches, only who plays, the end and, from the
+ * This player's part of a watched match (#2895): one side sends the confirmed inputs of both, the other a digest of the same ticks,
+ * so one changed client cannot show a match that was not played. The server says which side does what: the host starts with the
+ * inputs, and the guest goes on with them when the host's connection to the server is lost. Until somebody watches, only who plays, the end and, from the
  * host, each point leave this device, for the list of running matches; nothing at all when the server cannot show matches.
  */
 export function createWatchStream({ side, head, asked, send, budget, now, later, account, claim, force }: WatchStreamPorts): WatchStream {
-  const every = side === 0 ? WATCH_SEND_TICKS : WATCH_CHECK_TICKS;
+  /** What this side sends, and how many ticks of it at a time. */
+  let as: WatchRole = side === 0 ? 'inputs' : 'check';
+  const every = (): number => (as === 'inputs' ? WATCH_SEND_TICKS : WATCH_CHECK_TICKS);
   let request: WatchAsk | null = null, on = false, next = 0, sentAt = -Infinity, told = '0:0', stopped = false;
   /** Whether the server heard that somebody is signed in here, and which account took the seat. */
   let signedIn = false, seated: string | null = null;
@@ -73,6 +76,7 @@ export function createWatchStream({ side, head, asked, send, budget, now, later,
       const known = request?.key === heard?.key;
       request = heard; waiting = null;
       on = heard !== null && (heard.on || force === true);
+      if (heard?.on) as = heard.as;
       if (on) { next = heard!.on ? heard!.from : 0; sentAt = -Infinity; }
       if (heard && !known) { seated = null; signedIn = account() !== null; send({ t: 'watch-head', signedIn, head: head() }); }
     }
@@ -83,18 +87,18 @@ export function createWatchStream({ side, head, asked, send, budget, now, later,
   }
   /** Sends the next part when it is due and the budget has room. */
   function part(log: WatchLog): void {
-    const behind = log.ticks - next;
-    if (behind < (log.ended ? 1 : every) || ((log.ended || behind >= 2 * every) && now() - sentAt < PART_GAP_MS)) return;
+    const behind = log.ticks - next, step = every();
+    if (behind < (log.ended ? 1 : step) || ((log.ended || behind >= 2 * step) && now() - sentAt < PART_GAP_MS)) return;
     if (!waiting) {
-      let n = Math.min(WATCH_PART_TICKS, log.ended ? behind : behind - behind % every), frames = log.frames(next, next + n), body = side === 0 ? encodeInputBody(frames) : '';
-      while (body.length > BODY_MAX && n > every) { n = Math.max(every, Math.floor(n / 2 / every) * every); frames = frames.slice(0, n); body = encodeInputBody(frames); }
+      let n = Math.min(WATCH_PART_TICKS, log.ended ? behind : behind - behind % step), frames = log.frames(next, next + n), body = as === 'inputs' ? encodeInputBody(frames) : '';
+      while (body.length > BODY_MAX && n > step) { n = Math.max(step, Math.floor(n / 2 / step) * step); frames = frames.slice(0, n); body = encodeInputBody(frames); }
       waiting = { n, frames, body };
     }
     const { n, frames, body } = waiting;
     if (!budget.take(body.length + FIELDS_BYTES)) return;
     const from = next, sum = log.sum(from + n), what = { from, n, ...(sum === undefined ? {} : { sum }) };
     next += n; sentAt = now(); waiting = null;
-    if (side === 0) { send({ t: 'watch-inputs', ...what, body }); return; }
+    if (as === 'inputs') { send({ t: 'watch-inputs', ...what, body }); return; }
     const mine = request;
     // The server takes the checksums in the order of their ticks.
     order = order.then(() => digest(frames)).then(d => { if (request === mine && !stopped) send({ t: 'watch-check', ...what, digest: d }); }, () => {});
