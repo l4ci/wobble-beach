@@ -35,8 +35,8 @@ export interface LibraryCase {
   /** A scrollable asset gallery can fill the available space in Auto. */
   fluidSize?: boolean;
   /**
-   * A composition whose states are device sizes (#1556): one frame per declared state at that state's size, with an optional
-   * bottom safe-area inset the frame sets through the `--safe-area-bottom` token. States not listed take the selected viewport.
+   * A composition whose states are device sizes (#1556): one frame per declared state at that state's size, with optional
+   * safe-area insets, at the bottom and at both sides, the frame sets through the `--safe-raw-*` tokens. States not listed take the selected viewport.
    */
   viewports?: Readonly<Record<string, StateViewport>>;
   /** Initial CSS height of a state frame (default 160); frames grow to their content. Fixed-position specimens need room. */
@@ -45,7 +45,7 @@ export interface LibraryCase {
   obligations?: readonly string[];
   mount(context: FixtureContext): Promise<void>;
 }
-export interface StateViewport { width: number; height: number; insetBottom?: number }
+export interface StateViewport { width: number; height: number; insetBottom?: number; insetSides?: number }
 export type FrameMessage =
   | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[]; height: number }
   | { channel: 'wb-ui-library'; generation: string; type: 'event'; event: FixtureEvent }

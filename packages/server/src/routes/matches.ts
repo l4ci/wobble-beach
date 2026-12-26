@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchPublicIdCheck, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
-  type EventPlaylist, type MatchStartReply, type MatchTicketStatus,
+  type EventPlaylist, type MatchRankedPass, type MatchStartReply, type MatchTicketStatus,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
 import type { DepsOf } from '../app';
@@ -36,7 +36,7 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   return { status: t.status, verdict: storedVerdict(t) };
 }
 
-export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'matches' | 'quests' | 'ratings' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
+export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'rankedTurbo' | 'hashSecret', 'accounts' | 'matches' | 'quests' | 'ratings' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
   if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
@@ -126,7 +126,10 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
     if (body.version !== serverVersion) return sendMatchError(reply, MATCH_ERROR_CODES.versionMismatch, { expected: serverVersion });
     // The same profile check as issue and join, so a pass never carries a claim the ticket would refuse.
     if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return sendMatchError(reply, MATCH_ERROR_CODES.unknownProfile);
-    return reply.code(201).send(ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version }));
+    // Switched off (#2926), every pass is Classic and the reply names no mode, like a server from before the modes.
+    const mode = deps.rankedTurbo ? body.mode ?? 'classic' : 'classic';
+    const pass = ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version, mode });
+    return reply.code(201).send((deps.rankedTurbo ? { ...pass, mode } : pass) satisfies MatchRankedPass);
   });
 
   // Server quests (#1345), shadow: the W01 visit event. The day is the server's, in the profile's stored zone; the body names

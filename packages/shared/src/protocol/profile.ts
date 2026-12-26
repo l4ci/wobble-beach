@@ -44,6 +44,10 @@ const isPublicProfileStats: Check<PublicProfileStats> = obj<PublicProfileStats>(
   matches: int(0), wins: int(0), bestStreak: int(0), onlineWins: int(0), smashes: int(0), seconds: int(0),
 });
 
+/** The Turbo rating of a public profile (#2926), with the meaning of the same three fields of `PublicProfile`. */
+export interface PublicProfileTurbo { rating: number | null; provisional: boolean; rank: number | null }
+const isPublicProfileTurbo: Check<PublicProfileTurbo> = obj<PublicProfileTurbo>({ rating: nullable(int()), provisional: bool, rank: nullable(int(1)) });
+
 /**
  * `GET /profiles/:publicId` (#2325): the public profile of a listed or unlisted account, without signing in. Only what the
  * server holds itself: the board entry's name and flag, the level of the entry's profile from the ledger's XP, the rating and the
@@ -62,6 +66,8 @@ export interface PublicProfile {
   provisional: boolean;
   /** Competition rank on the global board; null when the account is not listed there (inactive, unrated). */
   rank: number | null;
+  /** The same for Ranked Turbo (#2926); the three fields above are Classic. Absent while the server has it switched off. */
+  turbo?: PublicProfileTurbo;
   stats: PublicProfileStats;
   look: ProfileLook | null;
   /** Only with a session (#2326): how the reader stands to this profile, and whether it can send a friend request now. */
@@ -73,6 +79,6 @@ export interface PublicProfile {
 
 // The client puts these numbers into markup on the strength of this guard, as with the leaderboard (#1334).
 export const isPublicProfile: Check<PublicProfile> = obj<PublicProfile>({
-  name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), rating: nullable(int()), provisional: bool, rank: nullable(int(1)),
+  name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), rating: nullable(int()), provisional: bool, rank: nullable(int(1)), turbo: opt(isPublicProfileTurbo),
   stats: isPublicProfileStats, look: nullable(isProfileLook), relation: opt(isFriendRelation), canRequest: opt(bool), score: opt(isHeadToHead),
 });

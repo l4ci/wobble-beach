@@ -1,5 +1,5 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
-import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
+import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { DEFAULT_LEADERBOARD_CONFIG, type LeaderboardConfig } from './config';
 import type { Rating } from './rating';
@@ -15,12 +15,15 @@ import type { Rating } from './rating';
  * `LEADERBOARD_CACHE_MS`, and the caller's own state, read live under the session and device check on every call. The reply
  * places the caller by its live state into the cached list, so `me` never comes from another caller's read and an own hide,
  * publish or rename shows at once; everybody else's change shows within the window.
+ *
+ * Each ranked mode (#2926) has a board of its own, built from its own ratings and duels by these rules; `hidden` counts for both. A read
+ * without a mode is Classic.
  */
 export interface LeaderboardStore {
   /** Every listed account, in any order. No caller: it is the same for everyone. */
-  listed(): Promise<Listed[]>;
+  listed(mode?: RankedMode): Promise<Listed[]>;
   /** The caller's own rating and entry as of now. Read under the session and device check; throws like every account read. */
-  own(proof: AccountProof, device: string): Promise<Own>;
+  own(proof: AccountProof, device: string, mode?: RankedMode): Promise<Own>;
 }
 
 /**
@@ -123,33 +126,34 @@ export function guestReply(ranked: readonly Listed[], country: string | null, as
 }
 
 /**
- * The board as the route serves it. One ranking (`store.listed()`, sorted) serves every caller for `ttlMs` from the time it was
+ * The boards as the routes serve them. One ranking per mode (`store.listed()`, sorted) serves every caller for `ttlMs` from the time it was
  * taken; concurrent reads share one ranking in flight, and a failed ranking is not kept. Time is the caller's `proof.now()`, the
  * clock every account read already uses. `ttlMs` 0 ranks on every read. `asOf` is the time the ranking was taken, and activity is
  * measured at it (#1699).
  */
 export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, config: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG) {
   /** `guests`: the guest reply per country of this ranking, so a guest read costs a map lookup inside the window (#2322). */
-  let cached: { at: number; ranked: Promise<Listed[]>; guests: Map<string, Promise<LeaderboardReply>> } | null = null;
-  const ranking = (now: number) => {
+  const kept: Partial<Record<RankedMode, { at: number; ranked: Promise<Listed[]>; guests: Map<string, Promise<LeaderboardReply>> }>> = {};
+  const ranking = (now: number, mode: RankedMode) => {
+    const cached = kept[mode];
     if (cached && now >= cached.at && now - cached.at < ttlMs) return cached;
-    const entry = { at: now, ranked: store.listed().then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)), guests: new Map<string, Promise<LeaderboardReply>>() };
-    entry.ranked.catch(() => { if (cached === entry) cached = null; });
-    return (cached = entry);
+    const entry = { at: now, ranked: store.listed(mode).then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)), guests: new Map<string, Promise<LeaderboardReply>>() };
+    entry.ranked.catch(() => { if (kept[mode] === entry) delete kept[mode]; });
+    return (kept[mode] = entry);
   };
   return {
-    async read(proof: AccountProof, device: string): Promise<LeaderboardReply> {
+    async read(proof: AccountProof, device: string, mode: RankedMode = 'classic'): Promise<LeaderboardReply> {
       // The caller's own read comes first: it is the session and device check, so a refused caller never starts a ranking.
-      const own = await store.own(proof, device);
-      const { at, ranked } = ranking(proof.now());
+      const own = await store.own(proof, device, mode);
+      const { at, ranked } = ranking(proof.now(), mode);
       return boardReply(await ranked, proof.accountId, own, at, config);
     },
     /**
-     * The global rank of `accountId` in the ranking of `now` (#2325): competition style, as on the board; null when the account is
+     * The global rank of `accountId` in `mode`'s ranking of `now` (#2325): competition style, as on the board; null when the account is
      * not listed there. Shares the board's cache, so a profile read costs no scan inside the window.
      */
-    async rankOf(now: number, accountId: string): Promise<number | null> {
-      const ranked = await ranking(now).ranked;
+    async rankOf(now: number, accountId: string, mode: RankedMode = 'classic'): Promise<number | null> {
+      const ranked = await ranking(now, mode).ranked;
       const i = ranked.findIndex(l => l.id === accountId);
       if (i < 0) return null;
       let first = i;
@@ -157,8 +161,8 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       return first + 1;
     },
     /** The read without an account at `now`. `country` must be a board country or null: the route checks it, which bounds the cache. */
-    readGuest(now: number, country: string | null): Promise<LeaderboardReply> {
-      const entry = ranking(now), key = country ?? '';
+    readGuest(now: number, country: string | null, mode: RankedMode = 'classic'): Promise<LeaderboardReply> {
+      const entry = ranking(now, mode), key = country ?? '';
       let reply = entry.guests.get(key);
       if (!reply) entry.guests.set(key, reply = entry.ranked.then(ranked => guestReply(ranked, country, entry.at, config)));
       return reply;
@@ -171,7 +175,7 @@ export type LeaderboardReader = ReturnType<typeof leaderboardReader>;
 
 /** What the memory board reads from its sibling memory stores. */
 export interface MemoryBoardSource {
-  ratings(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>;
+  ratings(mode: RankedMode): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>;
   /** Every stored entry with its last write time and public id. */
   entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
   /** An account whose deletion is pending: never listed. */
@@ -186,15 +190,15 @@ export function memoryLeaderboardStore(guard: MemoryAccountGuard, source: Memory
     rating && entry && entry.entry.name !== null && entry.entry.country !== null && !entry.entry.hidden && !source.fenced(id)
       ? { id, rating: rating.rating, games: rating.games, at: entry.at, name: entry.entry.name, country: entry.entry.country, lastRankedAt: rating.lastRankedAt, publicId: entry.publicId } : null;
   const entries = () => new Map([...source.entries()].map(([id, entry, at, publicId]) => [id, { entry, at, publicId }]));
-  const rated = (): Map<string, Rated> => new Map([...source.ratings()].map(([id, r, lastRankedAt]) => [id, { ...r, lastRankedAt }]));
+  const rated = (mode: RankedMode): Map<string, Rated> => new Map([...source.ratings(mode)].map(([id, r, lastRankedAt]) => [id, { ...r, lastRankedAt }]));
   return {
-    async listed() {
+    async listed(mode = 'classic') {
       const byId = entries();
-      return [...rated()].flatMap(([id, r]) => listing(id, r, byId.get(id)) ?? []);
+      return [...rated(mode)].flatMap(([id, r]) => listing(id, r, byId.get(id)) ?? []);
     },
-    async own(proof, device) {
+    async own(proof, device, mode = 'classic') {
       return guard(proof, device, () => {
-        const id = proof.accountId, r = rated().get(id), entry = entries().get(id);
+        const id = proof.accountId, r = rated(mode).get(id), entry = entries().get(id);
         return { rating: r ? { rating: r.rating, games: r.games } : null, hidden: entry?.entry.hidden ?? false, listed: listing(id, r, entry), lastRankedAt: r?.lastRankedAt ?? null, country: entry?.entry.country ?? null };
       });
     },
