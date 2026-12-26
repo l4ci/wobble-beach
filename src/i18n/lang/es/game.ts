@@ -83,6 +83,7 @@ export const esGame = {
   'ball.snowball': 'Bola de nieve',
   'ball.citrus': 'Saque cítrico',
   'ball.compass': 'Rosa de los vientos',
+  'ball.golf': 'Pelota de golf',
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",
