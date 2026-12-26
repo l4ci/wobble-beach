@@ -11,11 +11,11 @@ const link = (rttMs: number): ExperienceScenario => ({ name: `${rttMs} ms`, oneW
 /** Screens refresh at different moments and the finger meets the ball elsewhere in each run. */
 const RUNS = Array.from({ length: 6 }, (_, i) => ({ phase: i * 63, screenOffsetMs: i * (1000 / 60) / 6 }));
 const JITTER_MS = 5;
-/** Play per run: short enough for the unit tests of a busy machine; the table of the PR takes a minute and all six. */
-const GATE_SECONDS = 6;
+/** Play per run: short enough for the unit tests of a busy machine; the table of the PR takes a minute. The gain depends on the screens' offset, so all six always run. */
+const GATE_SECONDS = 3;
 
 function pooled(rttMs: number, align: boolean, turbo = false, options: ModelOptions = {}) {
-  const runs = (options.seconds === 60 ? RUNS : RUNS.filter((_, i) => i % 2 === 0)).map(run => modelExperience(link(rttMs), turbo, { apart: true, finger: true, jitterMs: JITTER_MS, seconds: GATE_SECONDS, ...run, ...options, align }));
+  const runs = RUNS.map(run => modelExperience(link(rttMs), turbo, { apart: true, finger: true, jitterMs: JITTER_MS, seconds: GATE_SECONDS, ...run, ...options, align }));
   const sides = ([0, 1] as const).map(side => {
     const of = runs.map(r => r.results[side]!), minutes = runs.length * (options.seconds ?? GATE_SECONDS) / 60;
     const perMinute = (n: number) => +(n / minutes).toFixed(1);
@@ -54,7 +54,7 @@ describe('both sides in step (#2925), model that starts them apart', () => {
 
   // Turbo at 100 ms: four shorter ticks cover less time, and in step the guest would get jumps it does not have today.
   it.each([[200, false], [200, true], [100, true]])('at %i ms, Turbo %s, it stays off: every figure is the one of today', (rtt, turbo) => {
-    const before = pooled(rtt, false, turbo, { seconds: 3 }), after = pooled(rtt, true, turbo, { seconds: 3 });
+    const before = pooled(rtt, false, turbo), after = pooled(rtt, true, turbo);
     expect([after.host, after.guest]).toEqual([before.host, before.guest]);
   });
 
