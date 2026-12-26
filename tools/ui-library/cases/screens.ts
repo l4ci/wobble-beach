@@ -770,6 +770,8 @@ const creditsCase: LibraryCase = {
     // Development and music credits (#2315, #2405): bold names, each followed by the Homage link icon.
     { state: 'default', selector: '#m-credits #m-credits-dev', text: () => t('screens.credits.dev').replace('{volker}', 'Volker').replace('{rota}', 'rota') },
     { state: 'default', selector: '#m-credits #m-credits-music', text: () => t('screens.credits.music').replace('{author}', 'Marco Conti').replace('{source}', 'Pixabay') },
+    { state: 'default', selector: '#m-credits #m-credits-sounds', text: () => t('screens.credits.sounds').replace('{work}', 'Football Austria vs. Sweden').replace('{author}', 'Work With Sounds / Torsten Nilsson').replace('{licence}', 'CC BY 4.0') },
+    { state: 'default', selector: '#m-credits #m-credits-sounds b + a.link-icon[href="https://creativecommons.org/licenses/by/4.0/"]', role: 'link', attribute: ['target', '_blank'] },
     { state: 'default', selector: '#m-credits #m-credits-dev b + a.link-icon[href="https://volkerotto.net"]', role: 'link', attribute: ['target', '_blank'] },
     { state: 'default', selector: '#m-credits #m-credits-dev b + a.link-icon[href="https://github.com/l4ci/rota"]', role: 'link', attribute: ['target', '_blank'] },
     { state: 'default', selector: '#m-credits #m-credits-music b + a.link-icon[href="https://pixabay.com/users/velariomusic-54515099/"]', role: 'link', attribute: ['target', '_blank'] },

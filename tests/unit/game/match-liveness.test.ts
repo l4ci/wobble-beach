@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OnlinePhase } from '../../../src/config/online-view';
-import { matchLiveness, type LivenessSource, type MatchLiveness } from '../../../src/game/match-liveness';
+import { matchLiveness, matchRuns, type LivenessSource, type MatchLiveness } from '../../../src/game/match-liveness';
 import { PHASES } from '../../../src/sim/phase-class';
 import type { Phase } from '../../../src/sim/types';
 
@@ -55,5 +55,15 @@ describe('matchLiveness: online phases', () => {
   });
   it('online, the sim pause phase is not a pause of this side', () => {
     expect(matchLiveness(online('ended', null, 'paused'))).toMatchObject({ paused: false, ended: true });
+  });
+});
+
+describe('matchRuns', () => {
+  it('holds in every pause, on a lost link and without a match', () => {
+    for (const s of [offline('menu'), offline('tourney'), offline('paused', 'play'), offline('paused', 'over'), { ...offline('play'), attract: {} as never },
+      online('paused-local', 'menu'), online('paused-remote'), online('reconnecting'), online('idle', null, 'menu')]) expect(matchRuns(s), JSON.stringify(s)).toBe(false);
+  });
+  it('runs in play, between points and over a result', () => {
+    for (const s of [offline('countdown'), offline('point'), offline('over'), online('playing'), online('playing', null, 'over'), online('ended', null, 'over')]) expect(matchRuns(s), JSON.stringify(s)).toBe(true);
   });
 });

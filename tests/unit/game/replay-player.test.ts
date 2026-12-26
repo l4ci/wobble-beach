@@ -60,3 +60,18 @@ it('shows MATCHPOINT after the reason and off the court before the ball is live,
   const shown = played.findIndex(s => s.matchPoint);
   for (const tick of [shown - 1, shown, shown + 49, shown + 50]) { player.seek(tick); expect(look(), `tick ${tick}`).toEqual(played[tick]); }
 });
+
+it('reports each MATCHPOINT once while it plays, never from a seek or the load (#2878)', async () => {
+  const { doc } = replayFixture(3600, { setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5 } });
+  const player = new module.ReplayPlayer!(), matchPoint = vi.fn();
+  await player.load(doc);
+  const shown = (): boolean => player.hud.zoomFx?.text === t('hud.matchPoint');
+  player.play();
+  let texts = 0, before = false;
+  while (player.playing) { player.advance(() => {}, matchPoint); if (shown() && !before) texts++; before = shown(); }
+  expect(texts).toBeGreaterThan(0);
+  expect(matchPoint).toHaveBeenCalledTimes(texts);
+  matchPoint.mockClear();
+  player.seek(0); player.seek(doc.length);
+  expect(matchPoint).not.toHaveBeenCalled();
+});

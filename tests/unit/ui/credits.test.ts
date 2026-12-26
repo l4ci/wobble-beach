@@ -32,6 +32,7 @@ it('close returns to the menu start card', () => {
 it.each([
   ['m-credits-dev', [['Volker', 'https://volkerotto.net', 'screens.credits.linkVolker'], ['rota', 'https://github.com/l4ci/rota', 'screens.credits.linkRota']]],
   ['m-credits-music', [['Marco Conti', 'https://pixabay.com/users/velariomusic-54515099/', 'screens.credits.linkConti'], ['Pixabay', 'https://pixabay.com/music/', 'screens.credits.linkPixabay']]],
+  ['m-credits-sounds', [['Football Austria vs. Sweden', 'https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg', 'screens.credits.linkCrowd'], ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'screens.credits.linkCcBy']]],
 ] as const)('%s shows bold names, each followed by a link icon to the same address', (id, links) => {
   const d = stubDom();
   mountCredits(d.root, ports(null).ctx);

@@ -18,6 +18,8 @@ const HTML = `<div id="m-credits" class="cv" hidden>
         <p id="m-credits-dev"></p>
         <h3 data-i18n="screens.credits.musicTitle"></h3>
         <p id="m-credits-music"></p>
+        <h3 data-i18n="screens.credits.soundsTitle"></h3>
+        <p id="m-credits-sounds"></p>
       </div>
       ${closeButton('m-credits-back', 'screens.common.close')}
     </div>`;
@@ -40,7 +42,7 @@ export interface CreditsPorts {
 export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandle {
   const el = insertCard(root, CREDITS_DEF.id, HTML);
   const s = ctx.session;
-  // The tribute, development and music texts hold slots for the link icons, so they are filled here and on every render (language change).
+  // The tribute, development, music and sound texts hold slots for the link icons, so they are filled here and on every render (language change).
   function tribute(): void {
     $('m-credits-tribute').innerHTML = t('screens.credits.tribute')
       .replace('{arcade}', linkIcon('https://dos.zone/arcade-volleyball-1987/', t('screens.credits.linkArcade')))
@@ -57,7 +59,14 @@ export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandl
       .replace('{author}', creditLink('Marco Conti', 'https://pixabay.com/users/velariomusic-54515099/', t('screens.credits.linkConti')))
       .replace('{source}', creditLink('Pixabay', 'https://pixabay.com/music/', t('screens.credits.linkPixabay')));
   }
-  function fill(): void { tribute(); dev(); music(); }
+  /** The one recording whose licence asks for a credit (#2878, `audio/sounds/credits.json`): title, author, licence and the change. */
+  function sounds(): void {
+    $('m-credits-sounds').innerHTML = t('screens.credits.sounds')
+      .replace('{work}', creditLink('Football Austria vs. Sweden', 'https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg', t('screens.credits.linkCrowd')))
+      .replace('{author}', 'Work With Sounds / Torsten Nilsson')
+      .replace('{licence}', creditLink('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', t('screens.credits.linkCcBy')));
+  }
+  function fill(): void { tribute(); dev(); music(); sounds(); }
   function title(): void { fill(); if (!el.hidden) setCardTitle(t('screens.title.credits')); }
   function open(): void {
     ctx.router.show('m-credits'); title();

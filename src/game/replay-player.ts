@@ -65,30 +65,32 @@ export class ReplayPlayer {
     if (this.tick === this.length) this.pause();
   }
   step(n: number): void { this.seek(this.tick + n); }
-  advance(events?: (events: readonly SimEvent[]) => void): void {
+  /** `matchPoint` is called in the tick that shows MATCHPOINT. */
+  advance(events?: (events: readonly SimEvent[]) => void, matchPoint?: () => void): void {
     if (!this.playing) return;
-    const emitted = this.runTick();
+    const emitted = this.runTick(matchPoint);
     events?.(emitted);
     if (this.tick === this.length) this.pause();
   }
   private capture(): void {
     this.keys.push({ tick: this.tick, match: snapshotMatch(this.match), rng: this.rng.state(), hud: structuredClone(this.hud), faces: structuredClone(this.faces) });
   }
-  private runTick(): readonly SimEvent[] {
+  private runTick(matchPoint?: () => void): readonly SimEvent[] {
     const doc = this.doc!, log = this.log!;
-    tickHud(this.hud); tickFaces(this.faces);
+    if (tickHud(this.hud)) matchPoint?.();
+    tickFaces(this.faces);
     const events = stepMatch(this.match, this.config!, log.frames[this.tick]!, this.rng);
     this.tick++;
-    if (events.length) this.showEvents(events, doc);
+    if (events.length) this.showEvents(events, doc, matchPoint);
     syncPendingZoom(this.hud, this.match.phase, this.match.timer);
     return events;
   }
-  private showEvents(events: readonly SimEvent[], doc: ReplayDoc): void {
+  private showEvents(events: readonly SimEvent[], doc: ReplayDoc, matchPoint: () => void = () => {}): void {
     const noop = () => {};
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
     const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0,
       nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
-      hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
+      hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, matchPointSound: matchPoint, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
     handleSimEvents(events, sinks);

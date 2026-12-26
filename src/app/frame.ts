@@ -183,14 +183,14 @@ export function createFrame(d: FrameDeps) {
           case 'hit': hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.doc!.colors[e.idx][0], e.smash ? 12 : 6); break;
           case 'wall': d.sinks.wallSound(); break;
           case 'net': d.sinks.netSound(); break;
-          case 'point': if (e.reason === 'ground') d.sinks.sandSound(); if (e.ends) d.sinks.matchEndSound(); else d.sinks.pointSound(); break;
-          case 'countdownTick': d.sinks.countdownSound(); break;
+          case 'point': if (e.reason === 'ground') d.sinks.sandSound(); if (e.ends) d.sinks.matchEndSound(e.winner, e.ends); else d.sinks.pointSound(e.winner); break;
+          case 'countdownTick': d.sinks.countdownSound(e.n); break;
           case 'serveStart': d.sinks.serveSound(); break;
           case 'jump': d.sinks.jumpSound(e.idx); d.sinks.sandSpray(e.x, 8, false); break;
           case 'land': d.sinks.landSound(e.idx); d.sinks.sandSpray(e.x, 16, true); break;
           }
         }
-      });
+      }, () => d.sinks.matchPointSound?.());
       return;
     }
     // Observe pause/resume for device calibration even while replay simulation/sampling is held.

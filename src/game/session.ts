@@ -392,7 +392,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   // decor runs before it and so already gets the new frame number.
   deps.updateDecor(match.frame + 1);
   // HUD texts (zoom wobble, messages) and faces stand still during pause
-  if (match.phase !== 'paused') { tickHud(hud); tickFaces(app.session.faces); }
+  if (match.phase !== 'paused') { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
