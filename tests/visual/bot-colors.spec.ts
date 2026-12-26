@@ -19,12 +19,12 @@ test('bot setup hides both color pickers and the color heading @desktop @mobile'
 });
 
 test('both bots roll their color at match start @desktop @mobile', async ({ page }) => {
-  // Pin the boundary RNG after setup: the final pair is now Shore break and Koi pond.
+  // Pin the boundary RNG after setup: the final pair is now Koi pond and Unicorn.
   await page.evaluate(() => { Math.random = () => 0.999; });
   await page.locator('#m-play').click();
   await page.locator('#menubtn').click();
   const colors = await page.locator('#p-overview strong').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').backgroundColor));
-  expect(new Set(colors)).toEqual(new Set(['rgb(47, 209, 217)', 'rgb(255, 246, 219)']));
+  expect(new Set(colors)).toEqual(new Set(['rgb(255, 246, 219)', 'rgb(255, 245, 250)']));
 });
 
 test('human profile and guest color pickers remain usable after bot setup @desktop @mobile', async ({ page, isMobile }) => {

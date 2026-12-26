@@ -50,7 +50,7 @@ export const COLOR_TIER: Readonly<Record<string, ColorTier>> = {
   'Navy': 4, 'Pink': 4, 'Schneemann': 4, 'Sonnenuntergang': 4, 'Tarnfarbe': 4, 'Zebra': 4,
   'Leopard': 4, 'Pastellregenbogen': 4, 'Giraffe': 4, 'Kuh': 4, 'Tiger': 4, 'Dalmatiner': 4,
   'Frosch': 4, 'Konfetti': 4, 'Herzen': 4, 'Kleeblatt': 4, 'Ostereier': 4, 'Skelett': 4,
-  'Zombie': 4, 'Lebkuchen': 4, 'Raureif': 4, 'Brandung': 4, 'Koi': 4,
+  'Zombie': 4, 'Lebkuchen': 4, 'Raureif': 4, 'Brandung': 4, 'Koi': 4, 'Einhorn': 4,
   'Rot': 5, 'Koralle': 5, 'Pfirsich': 5, 'Orange': 5, 'Braun': 5, 'Sand': 5,
   'Gelb': 5, 'Grün': 5, 'Mint': 5, 'Türkis': 5, 'Hellblau': 5, 'Blau': 5,
   'Rosa': 5, 'Grau': 5, 'base': 5, 'blau': 5, 'blond': 5, 'braun': 5,
