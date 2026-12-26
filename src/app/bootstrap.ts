@@ -126,7 +126,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.
   if (document.fonts?.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   holdSkinPreload();   // the ticks below already ask for every part (the demo match behind onboarding)
-  startLoop(() => { observeQuestMatch(); step(); }, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs, painted }) => { if (painted && fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
+  startLoop(() => { observeQuestMatch(); step(); }, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) * (S.replayPlayer.live ? S.replayPlayer.rate : 1) : G.speedFactor(app), ({ fpsShown, frameMs, painted }) => { if (painted && fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock,
     // Only paused/finished scenes get the lower rate (#1879); menu and live play retain #827's cadence.

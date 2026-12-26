@@ -10,11 +10,13 @@ import type { ReplayViewerUi } from '../ui/contracts/replay';
  */
 export function createReplayPlayback(session: Pick<Session, 'replayPlayer'>, state: { loading: boolean }): ReplayViewerUi {
   const S = session;
+  /** A running match of others (#2895) has no timeline and its own port. */
+  const replay = (): ReplayPlayer | null => { const p = S.replayPlayer; return p && !p.live ? p : null; };
   return {
-    get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: state.loading, doc: p?.doc ?? null }; },
-    toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
-    pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
-    close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; state.loading = false; },
+    get view() { const p = replay(); return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: state.loading, doc: p?.doc ?? null }; },
+    toggle: () => { const p = replay(); if (p?.playing) p.pause(); else p?.play(); },
+    pause: () => replay()?.pause(), seek: tick => replay()?.seek(tick), step: n => replay()?.step(n),
+    close: () => { const p = replay(); if (!p) return; p.dispose(); S.replayPlayer = null; state.loading = false; },
   };
 }
 

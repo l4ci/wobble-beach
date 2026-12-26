@@ -1,5 +1,5 @@
 import { daytimeAtSet, type Daytime } from '../data/daytime';
-import { configFromRules, type InputLog } from '../sim/replay';
+import { configFromRules, type FramePair, type InputLog, type ReplayHead } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import { matchPointSides } from '../sim/rules';
@@ -16,24 +16,68 @@ const INTERVAL = 300;
 const withoutOwnSide = ({ ownSide: _sharer, ...doc }: ReplayDoc): ReplayDoc => doc;
 interface Keyframe { tick: number; match: MatchSnapshot; rng: number; hud: HudState; faces: ReplayDoc['faces'] }
 
-/** An isolated simulation: no session, persistence, rewards or live game callbacks. */
-export class ReplayPlayer {
+/** What the renderer shows of a match that is not the one of this device: a replay or a running match of others (`live-player.ts`). An isolated simulation: no session, persistence, rewards or live game callbacks. */
+export abstract class MatchPlayer {
   doc: ReplayDoc | null = null;
   match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
   hud = createHud();
   faces: ReplayDoc['faces'] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   tick = 0;
   playing = false;
+  /** A running match, which only goes forward; false: a replay with a timeline. */
+  abstract readonly live: boolean;
+  abstract readonly length: number;
+  protected rng = seededRng(0);
+  protected config: MatchConfig | null = null;
   private setDaytimes: Daytime[] = [];
   get daytime(): Daytime | undefined { return this.setDaytimes.length ? daytimeAtSet(this.setDaytimes, this.match) : undefined; }
+
+  /** One tick for the screen; `matchPoint` is called in the tick that shows MATCHPOINT. */
+  abstract advance(events?: (events: readonly SimEvent[]) => void, matchPoint?: () => void): void;
+  abstract dispose(): void;
+  protected abstract frame(tick: number): FramePair;
+  /** The match before its first tick. */
+  protected begin(doc: ReplayDoc, head: ReplayHead): void {
+    this.doc = doc;
+    this.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [];
+    this.rng = seededRng(doc.seed); this.tick = 0; this.hud = createHud(); this.faces = structuredClone(doc.faces);
+    this.match = newMatchState(doc.colors, doc.names); this.match.frame = doc.initialFrame ?? 0;
+    this.config = configFromRules(head.rules, doc.names);
+    restartMatch(this.match, this.config, this.rng);
+  }
+  protected runTick(matchPoint?: () => void): readonly SimEvent[] {
+    const doc = this.doc!;
+    if (tickHud(this.hud)) matchPoint?.();
+    tickFaces(this.faces);
+    const events = stepMatch(this.match, this.config!, this.frame(this.tick), this.rng);
+    this.tick++;
+    if (events.length) this.showEvents(events, doc, matchPoint);
+    syncPendingZoom(this.hud, this.match.phase, this.match.timer);
+    return events;
+  }
+  /** The match as the win and loss callouts read it. */
+  protected lossDoc(doc: ReplayDoc): ReplayDoc { return doc; }
+  private showEvents(events: readonly SimEvent[], doc: ReplayDoc, matchPoint: () => void = () => {}): void {
+    const noop = () => {};
+    // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
+    const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0, lost: winner => replayLost(this.lossDoc(doc), winner),
+      maxTouches: () => this.config!.maxTouches, nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
+      hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, matchPointSound: matchPoint, countdownSound: noop, serveSound: noop,
+      buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
+      onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
+    handleSimEvents(events, sinks);
+  }
+}
+
+/** Plays a stored match, with keyframes to move in it. */
+export class ReplayPlayer extends MatchPlayer {
+  readonly live = false;
   private shared = false;
   private ready = false;
   private disposed = false;
   private log: InputLog | null = null;
-  private rng = seededRng(0);
   private keys: Keyframe[] = [];
-  private config: MatchConfig | null = null;
-  constructor(private readonly yieldFrame: () => Promise<void> = async () => {}) {}
+  constructor(private readonly yieldFrame: () => Promise<void> = async () => {}) { super(); }
   get length(): number { return this.doc?.length ?? 0; }
   get marks(): ReplayDoc['marks'] { return this.doc?.marks ?? []; }
 
@@ -41,12 +85,8 @@ export class ReplayPlayer {
   async load(doc: ReplayDoc, shared = false): Promise<void> {
     this.shared = shared;
     this.ready = false; this.playing = false; this.disposed = false;
-    this.log = decodeReplay(doc); this.doc = structuredClone(doc);
-    this.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [];
-    this.rng = seededRng(doc.seed); this.tick = 0; this.hud = createHud(); this.faces = structuredClone(doc.faces);
-    this.match = newMatchState(doc.colors, doc.names); this.match.frame = doc.initialFrame ?? 0;
-    this.config = configFromRules(this.log.rules, doc.names);
-    restartMatch(this.match, this.config, this.rng);
+    this.log = decodeReplay(doc);
+    this.begin(structuredClone(doc), this.log);
     this.keys = []; this.capture();
     while (this.tick < this.length) {
       this.runTick();
@@ -70,7 +110,6 @@ export class ReplayPlayer {
     if (this.tick === this.length) this.pause();
   }
   step(n: number): void { this.seek(this.tick + n); }
-  /** `matchPoint` is called in the tick that shows MATCHPOINT. */
   advance(events?: (events: readonly SimEvent[]) => void, matchPoint?: () => void): void {
     if (!this.playing) return;
     const emitted = this.runTick(matchPoint);
@@ -80,24 +119,6 @@ export class ReplayPlayer {
   private capture(): void {
     this.keys.push({ tick: this.tick, match: snapshotMatch(this.match), rng: this.rng.state(), hud: structuredClone(this.hud), faces: structuredClone(this.faces) });
   }
-  private runTick(matchPoint?: () => void): readonly SimEvent[] {
-    const doc = this.doc!, log = this.log!;
-    if (tickHud(this.hud)) matchPoint?.();
-    tickFaces(this.faces);
-    const events = stepMatch(this.match, this.config!, log.frames[this.tick]!, this.rng);
-    this.tick++;
-    if (events.length) this.showEvents(events, doc, matchPoint);
-    syncPendingZoom(this.hud, this.match.phase, this.match.timer);
-    return events;
-  }
-  private showEvents(events: readonly SimEvent[], doc: ReplayDoc, matchPoint: () => void = () => {}): void {
-    const noop = () => {};
-    // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
-    const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0, lost: winner => replayLost(this.shared ? withoutOwnSide(doc) : doc, winner),
-      maxTouches: () => this.config!.maxTouches, nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
-      hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, matchPointSound: matchPoint, countdownSound: noop, serveSound: noop,
-      buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
-      onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
-    handleSimEvents(events, sinks);
-  }
+  protected frame(tick: number): FramePair { return this.log!.frames[tick]!; }
+  protected override lossDoc(doc: ReplayDoc): ReplayDoc { return this.shared ? withoutOwnSide(doc) : doc; }
 }

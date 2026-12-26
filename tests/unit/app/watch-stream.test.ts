@@ -95,8 +95,9 @@ describe('the stream of a watched match (#2895)', () => {
     await d.play(60_000, () => d.peers.every(p => p.o.phase === 'ended'));
     expect(d.peers.map(p => p.o.endReason)).toEqual(['over', 'over']);
     d.hub.room('ABCD', { ...d.room, running: false });
-    d.add(5000); d.hub.pump();
-    expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'over' });
+    d.add(5000);
+    // The digest of the last ticks comes from another thread.
+    await vi.waitFor(() => { d.hub.pump(); expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'over' }); });
     const head = s.got.find(m => m.t === 'match')!.head, m = d.peers[0]!.app.session.match;
     expect(JSON.stringify(head)).not.toMatch(/secret-id|level":3/);
     const seen = replayCursor({ seed: head.seed, rules: head.rules as never }, s.frames()[Symbol.iterator]());
