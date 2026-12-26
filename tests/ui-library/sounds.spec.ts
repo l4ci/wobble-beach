@@ -58,7 +58,7 @@ test('catalog Sounds opens the shared player, filters by code and plays a menu s
   await expect(frame.locator('#sequences li')).toHaveCount(SEQUENCES.length);
   expect(await frame.locator('#sound-library').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
   await frame.getByLabel('Search sounds').fill('UI.OPEN');
-  await expect(frame.locator('li:visible code')).toHaveText(['ui.open']);
+  await expect(frame.locator('li:visible code')).toHaveText(['seq.shop-visit', 'ui.open']);
   await frame.getByLabel('Sound group').selectOption('reward');
   await expect(frame.locator('#sound-count')).toHaveText('No matches');
   await frame.getByLabel('Search sounds').fill('');

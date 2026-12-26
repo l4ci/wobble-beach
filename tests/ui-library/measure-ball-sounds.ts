@@ -4,9 +4,11 @@ import { limited } from '../../src/audio/context';
 import { scheduleCrowd, type CrowdMoment } from '../../src/audio/crowd';
 import { createHitVoice } from '../../src/audio/hit-voice';
 import { createMatchSounds, type End } from '../../src/audio/match-sounds';
+import { playMenuSound, type MenuSound } from '../../src/audio/menu-sounds';
+import { REWARD_RECIPES, type RewardSound } from '../../src/audio/reward-sounds';
 
 /**
- * Renders the production match sounds offline and measures them (#2877, #2878). Loudness is the loudest 400 ms with the
+ * Renders the production sounds offline and measures them (#2877, #2878, #2879). Loudness is the loudest 400 ms with the
  * K weighting of ITU-R BS.1770, the mean of four renders with different takes: the method behind the approved preview (#2875).
  */
 const RATE = 48000, AT = 0.5;
@@ -14,6 +16,8 @@ type Play = (sounds: ReturnType<typeof createBallSounds>, stage: Stage, voice: R
 const hit = (speed: number, smash = false, side: 0 | 1 = 0): Play => (s, stage, voice) => s.hit(stage, side, smash, speed, voice(speed));
 const crowd = (moment: CrowdMoment, big = false): Play => (_s, stage, _voice, rand) => { scheduleCrowd(stage, moment, big, rand); };
 const match = (moment: 'serve' | 'point' | End): Play => (_s, stage, _voice, rand) => createMatchSounds(rand)[moment](stage);
+const menu = (kind: MenuSound): Play => (_s, stage, _voice, rand) => { if (!playMenuSound(kind, stage, rand)) throw new Error(`${kind} is not loaded`); };
+const tones = (kind: RewardSound): Play => (_s, { ctx, out, at }) => REWARD_RECIPES[kind](ctx as AudioContext, at, out);
 const all = (...plays: Play[]): Play => (...args) => { for (const play of plays) play(...args); };
 const PLAYS: Record<string, Play> = {
   hitSoft: hit(4), hitNormal: hit(13.2), hitHard: hit(24), smash: hit(20, true), smashHard: hit(24, true),
@@ -22,6 +26,8 @@ const PLAYS: Record<string, Play> = {
   together: (s, stage, voice, rand) => { hit(24, true)(s, stage, voice, rand); s.net(stage); s.land(stage, 1); },
   countdown: (_s, stage, _voice, rand) => createMatchSounds(rand).countdown(stage, 2), serve: match('serve'), point: match('point'), setEnd: match('set'), matchWon: match('won'), matchLost: match('lost'),
   crowdPoint: crowd('point'), crowdPointBig: crowd('point', true), crowdWon: crowd('won'), crowdWonBig: crowd('won', true), crowdLost: crowd('lost'), crowdMatchPoint: crowd('matchPoint'),
+  tap: menu('tap'), tab: menu('tab'), open: menu('open'), close: menu('close'), equip: menu('equip'), purchase: menu('purchase'), error: menu('error'),
+  gold: menu('gold'), levelUp: menu('levelUp'), quest: tones('quest'), item: tones('item'), tournament: tones('tournament'),
   wonAtOnce: (s, stage, voice, rand) => all(hit(24, true), match('won'), crowd('won', true))(s, stage, voice, rand),
 };
 

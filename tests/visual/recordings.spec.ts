@@ -32,7 +32,7 @@ test('the sound recordings load after the boot screen, and only where a test ask
   await boot(page, '');
   expect(await fetches(page)).toEqual([]);
   await boot(page, '?wbsounds=1');
-  await expect.poll(async () => (await fetches(page)).length).toBe(37);
+  await expect.poll(async () => (await fetches(page)).length).toBe(43);
   expect(await fetches(page)).not.toContain(false);
   expect(errors).toEqual([]);
 });
@@ -68,7 +68,7 @@ async function openWithSounds(page: Page, timeout: number): Promise<void> {
   page.on('requestfinished', r => { if (/-\d(-[\w-]+)?\.mp3$/.test(r.url())) loaded++; });
   await page.goto('/dist/index.html?wbdebug=1&wbsounds=1&lang=en');
   await waitForBuildBoot(page, timeout);
-  await expect.poll(() => loaded).toBe(37);
+  await expect.poll(() => loaded).toBe(43);
 }
 const CROWD = /^(cheer|ooh|aah|clap)/;
 
@@ -106,4 +106,20 @@ test('the attract match behind the first start plays its ball, but no crowd (#28
   });
   expect(seen.attract).toBe(true); expect(seen.points).toBeGreaterThan(0);
   expect(seen.heard).toContain('hit'); expect(seen.heard.filter(n => CROWD.test(n))).toEqual([]);
+});
+
+test('a press in the menu plays its recording: a panel that opens and closes (#2879) @desktop', async ({ page }, info) => {
+  const errors = collectPageErrors(page);
+  const loud = { ...PRESETS.twoPlayers, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.twoPlayers['bv.settings']), muted: false }) };
+  await seedPage(page, { preset: loud, clock: 'deterministic' }, listen);
+  await openWithSounds(page, info.timeout);
+  // The sounds of one press merge in a timer, which the frozen clock holds back.
+  const heard = () => page.evaluate(() => { window.__tick(5); return window.heard; });
+  await page.click('#m-inv1');
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  await expect.poll(heard).toEqual(['cloth', 'tab']);   // the open sound; the tap of the same press is merged into it
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-inventory')).toBeHidden();
+  await expect.poll(heard).toEqual(['cloth', 'tab', 'cloth', 'tab']);
+  expect(errors).toEqual([]);
 });

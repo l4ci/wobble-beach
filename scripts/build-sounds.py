@@ -1,9 +1,9 @@
 """Bakes src/audio/sounds/*.mp3 and layers.json from the source recordings (#2877).
 
 Usage: python3 -I scripts/build-sounds.py <source folder> src/audio/sounds
-The source folder holds one folder per pack (vcsl, kimpact, krpg) and commons/<name>/orig.<ending> for each single recording; src/audio/sounds/credits.json lists every pack with its
+The source folder holds one folder per pack (vcsl, kimpact, krpg, kcasino, kiface) and commons/<name>/orig.<ending> for each single recording; src/audio/sounds/credits.json lists every pack with its
 page, commit and licence. The source recordings are not in the repo. Needs numpy and ffmpeg. Each layer is cut at its real start, so a hit has no silence in
-front; layers are mixed, faded at both ends and brought to one peak. Loudness per moment is set in src/audio/ball-sounds.ts, match-sounds.ts and crowd.ts.
+front; layers are mixed, faded at both ends and brought to one peak. Loudness per moment is set in src/audio/ball-sounds.ts, match-sounds.ts, menu-sounds.ts and crowd.ts.
 """
 import json, math, os, subprocess, sys, tempfile
 import numpy as np
@@ -66,7 +66,7 @@ def bake(out, *layers, bitrate='112k'):
     for _, at, x in layers: mix[at:at + len(x)] += x
     used[out] = sorted({n for n, _, _ in layers}); write(out, mix, bitrate)
 
-V, K, R = 'vcsl/', 'kimpact/', 'krpg/'
+V, K, R, C, I = 'vcsl/', 'kimpact/', 'krpg/', 'kcasino/', 'kiface/'
 # Ball hit: a short slap (attack 1 ms), a muted drum skin for the body of the ball, a dull thud under it.
 HIT = [('footstep_concrete_001.ogg', 'BongoL_HitMuted2_v3_rr1_Mid.wav', 'impact_soft_medium_000.ogg', 'SoloClap_vl2.wav', 0.86),
        ('impact_generic_light_002.ogg', 'BongoL_HitMuted2_v2_rr2_Mid.wav', 'impact_soft_medium_002.ogg', 'SoloClap_vl4.wav', 0.80),
@@ -100,6 +100,13 @@ bake('xylo-c6-1', layer(V + 'Xylo_Medium_C6_ff_01_far.wav', 0, 1.0, 0.45), bitra
 bake('glock-c6-1', layer(V + 'glock_medium_C6_01.wav', 0, 1.0, 1.0), bitrate='96k')
 bake('belltree-1', layer(V + 'BellTree_Stroke_6_Mid.wav', 0, 1.0, 1.3), bitrate='96k')
 bake('clap-1', *[layer(V + f'Clap_rr{n}.wav', -2, r, 0.3, hp=300, at=t, decay=0.06, onset=0.2) for n, r, t in [(1, 1.0, 0), (3, 0.9, 0.012), (5, 1.1, 0.02), (6, 0.95, 0.007)]], bitrate='96k')
+# Menus, gold and level-up (#2879).
+bake('tap-1', layer(I + 'click_005.wav', 0, 1.0, 0.05), layer(V + 'wood_click_mp.wav', -7, 0.7, 0.07))
+bake('tab-1', layer(I + 'drop_003.wav', 0, 1.5, 0.08), layer(V + 'wood_click_pp_rr2.wav', -6, 1.0, 0.07))
+bake('cloth-1', layer(R + 'cloth_1.ogg', 0, 1.3, 0.24, hp=200, onset=0.2))
+bake('cloth-2', layer(R + 'cloth_3.ogg', 0, 1.6, 0.2, hp=250, onset=0.2))
+bake('coins-1', layer(R + 'handle_coins_2.ogg', 0, 1.0, 0.3, onset=0.3), layer(C + 'chips-collide-2.ogg', -5, 1.0, 0.2, onset=0.3))
+bake('coins-2', layer(R + 'handle_coins.ogg', 0, 1.0, 0.5, onset=0.3), layer(C + 'chips-handle-5.ogg', -8, 1.1, 0.4))
 # Crowd: a small beach crowd, a stadium roar, the breath before a match point, the sigh after a loss.
 bake('cheer-small-1', layer('hurray', 0, 1.0, 1.9, hp=200, skip=5.85), layer('applause2', -3, 1.0, 3.0, hp=200, skip=0.75), bitrate='56k')
 bake('cheer-big-1', layer('football', 0, 1.0, 4.6, hp=140, skip=58.6), bitrate='56k')

@@ -2,7 +2,7 @@
 
 ## Original code and assets
 
-Original code/assets use MIT (`LICENSE`). Most sound effects are synthesized at runtime (`src/audio/`). The bundled audio files are the match recordings and the menu music below.
+Original code/assets use MIT (`LICENSE`). Most sound effects are synthesized at runtime (`src/audio/`). The bundled audio files are the sound recordings and the menu music below.
 
 ## Country flags
 
@@ -14,9 +14,9 @@ MIT, Copyright (c) 2013 Panayiotis Lipiridis; full notice: `src/ui/components/FL
 
 Luckiest Guy uses Apache License 2.0; Fredoka uses SIL Open Font License 1.1. Both are self-hosted with licence texts since PR #907 (`index.html` preloads); see [font files and provenance](../src/styles/fonts/README.md). Copies in `tests/visual/fonts/` use the same licences.
 
-## Match recordings
+## Sound recordings
 
-`src/audio/sounds/*.mp3` are mixes of recordings by Versilian Studios LLC (Versilian Community Sample Library), Kenney (Impact Sounds, RPG Audio) and authors on Wikimedia Commons (#2877, #2878). One needs a credit: `cheer-big-1.mp3` is cut and filtered from [Football Austria vs. Sweden](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) by Work With Sounds / Torsten Nilsson, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The credits screen in the game names it (`src/ui/screens/credits.ts`); keep that line as long as the file ships. The others are CC0 1.0 or public domain. Source, commit and licence of each pack: [`src/audio/sounds/README.md`](../src/audio/sounds/README.md), `credits.json` and `layers.json` beside it.
+`src/audio/sounds/*.mp3` are mixes of recordings by Versilian Studios LLC (Versilian Community Sample Library), Kenney (Impact Sounds, RPG Audio, Casino Audio, Interface Sounds) and authors on Wikimedia Commons (#2877, #2878, #2879). One needs a credit: `cheer-big-1.mp3` is cut and filtered from [Football Austria vs. Sweden](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) by Work With Sounds / Torsten Nilsson, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The credits screen in the game names it (`src/ui/screens/credits.ts`); keep that line as long as the file ships. The others are CC0 1.0 or public domain. Source, commit and licence of each pack: [`src/audio/sounds/README.md`](../src/audio/sounds/README.md), `credits.json` and `layers.json` beside it.
 
 ## Menu music
 
