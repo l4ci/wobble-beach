@@ -38,7 +38,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
@@ -150,7 +150,7 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;
     case 'main-menu': h.session.toMainMenu(); return;
-    case 'open-replay': h.openReplay(fx.doc); return;
+    case 'open-replay': h.openSharedReplay(fx.doc); return;
     case 'fill-room-code': ($('ol-code') as HTMLInputElement).value = fx.code; h.onlineLobby.render(); return;
     case 'notice': toast(t(fx.key)); return;
     case 'drop-first-match': S.firstMatch = null; return;

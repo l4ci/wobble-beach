@@ -46,7 +46,7 @@ function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Pe
     return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 };
   };
   const sinks = {
-    hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+    hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: () => false,
     blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
     onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
       burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recordReplay(); recorded.push(w2); },

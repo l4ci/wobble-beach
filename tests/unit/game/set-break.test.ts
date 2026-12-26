@@ -14,7 +14,7 @@ function setup() {
   Object.assign(s.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
   const next = vi.fn();
   const sinks: EffectSinks = {
-    hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+    hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, lost: () => false,
     nameOf: i => s.playerNames[i], blobColor: i => s.match.blobs[i].color,
     hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onGameOver() {}, onNextSet: next, onMatchRestarted() {}, onTournamentDue() {},

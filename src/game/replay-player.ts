@@ -10,8 +10,10 @@ import { decodeReplay, type ReplayDoc } from '../storage/replay-codec';
 import { createHud, syncPendingZoom, tickHud, type HudState } from './hud-state';
 import { tickFaces } from './faces';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
+import { replayLost } from './match-rules';
 
 const INTERVAL = 300;
+const withoutOwnSide = ({ ownSide: _sharer, ...doc }: ReplayDoc): ReplayDoc => doc;
 interface Keyframe { tick: number; match: MatchSnapshot; rng: number; hud: HudState; faces: ReplayDoc['faces'] }
 
 /** An isolated simulation: no session, persistence, rewards or live game callbacks. */
@@ -24,6 +26,7 @@ export class ReplayPlayer {
   playing = false;
   private setDaytimes: Daytime[] = [];
   get daytime(): Daytime | undefined { return this.setDaytimes.length ? daytimeAtSet(this.setDaytimes, this.match) : undefined; }
+  private shared = false;
   private ready = false;
   private disposed = false;
   private log: InputLog | null = null;
@@ -34,7 +37,9 @@ export class ReplayPlayer {
   get length(): number { return this.doc?.length ?? 0; }
   get marks(): ReplayDoc['marks'] { return this.doc?.marks ?? []; }
 
-  async load(doc: ReplayDoc): Promise<void> {
+  /** `shared`: the own side is the player who shared the replay, so the callouts ignore it (#2887). The end sound still follows `doc.ownSide`. */
+  async load(doc: ReplayDoc, shared = false): Promise<void> {
+    this.shared = shared;
     this.ready = false; this.playing = false; this.disposed = false;
     this.log = decodeReplay(doc); this.doc = structuredClone(doc);
     this.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [];
@@ -88,8 +93,8 @@ export class ReplayPlayer {
   private showEvents(events: readonly SimEvent[], doc: ReplayDoc, matchPoint: () => void = () => {}): void {
     const noop = () => {};
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
-    const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0,
-      nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
+    const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0, lost: winner => replayLost(this.shared ? withoutOwnSide(doc) : doc, winner),
+      maxTouches: () => this.config!.maxTouches, nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
       hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, matchPointSound: matchPoint, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
