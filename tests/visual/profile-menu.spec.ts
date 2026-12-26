@@ -187,15 +187,25 @@ for (const [path, id] of [['/profile/account', 'm-account'], ['/profile/invite',
 }
 
 test('a first load of the old invite address reads and shows the friends list @desktop @mobile', async ({ page }) => {
+  // The read needs the device's own secret, so the device is linked.
+  const saves = linkedSaves(twoKontoDocs);
+  // The session answer is held back: Friends must not open, and read nothing, before the player is known.
+  let release: () => void = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const session = async () => { await held; return sessionJson({ accountId: 'acc1' }); };
   let reads = 0;
-  await stubApi(page, { session: sessionJson(), rest: 503, answer: (route, path) => {
-    if (path !== '/api/account/friends') return undefined;
+  await stubApi(page, { session, rest: 503, answer: (route, path, request) => {
+    if (path !== '/api/account/friends') return saves(route, path, request);
     reads++;
     return route.fulfill({ json: { friends: [{ publicId: 'AbCdEfGhIjKlMnOpQrSt-_', name: 'Ada', country: 'DE', level: 3, look: null }], incoming: [], outgoing: [], allowRequests: true, showStatus: true } });
   } });
-  await seedPage(page, { preset: PRESETS.player });
+  await seedPage(page, { preset: PRESETS.twoProfilesAccount });
   await page.goto('/dist-cloud/index.html#/profile/invite');
-  await expectBooted(page, '#m-friends');
+  await expectBooted(page, '#m-step1');
+  await expect(page.locator('#m-friends')).toBeHidden();
+  expect(reads).toBe(0);
+  release();
+  await expect(page.locator('#m-friends')).toBeVisible();
   await expect(page.locator('#fr-list .fr-row')).toContainText('Ada');
   expect(reads).toBeGreaterThan(0);
 });
