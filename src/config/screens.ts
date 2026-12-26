@@ -89,8 +89,10 @@ export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
 /** All views (in registration order) that carry a flag. */
 export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender' | 'session'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+/** The address of the former invite tab (#1703), which messages and bookmarks still carry: it opens Friends. */
+export const FORMER_INVITE_PATH = '/profile/invite';
 /** Whether the session decides this static address (`session`): a first load holds it until the account is known. */
-export const sessionGatedPath = (path: string): boolean => screensWhere('session').some(id => screenMeta(id).path === path);
+export const sessionGatedPath = (path: string): boolean => path === FORMER_INVITE_PATH || screensWhere('session').some(id => screenMeta(id).path === path);
 
 /** CSS selector of the Back buttons whose click goes through history (`navigation.back`): all with `backButton`, except `directBack`. */
 export const historyBackSelector = (): string => SCREEN_IDS.flatMap(id => { const m = screenMeta(id); return m.backButton && !m.directBack ? [`#${m.backButton}`] : []; }).join(', ');

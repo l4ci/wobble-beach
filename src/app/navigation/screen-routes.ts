@@ -17,7 +17,7 @@ import { editorPath, statsPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { ShopTabId } from '../../profile/shop';
-import { screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
+import { FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 import { isPublicId } from '@wobble/shared/protocol';
 
@@ -211,10 +211,9 @@ export function createScreenRoutes(d: RouteDeps) {
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }
-    // `/profile/invite` is the address of the former invite tab (#1703): messages and bookmarks still carry it.
-    if (path === screenPath('m-friends') || path === '/profile/invite') {
+    if (path === screenPath('m-friends') || path === FORMER_INVITE_PATH) {
       // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
-      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === '/profile/invite' ? 'friends' : undefined); } else unavailable();
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'friends' : undefined); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {

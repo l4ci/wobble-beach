@@ -186,6 +186,20 @@ for (const [path, id] of [['/profile/account', 'm-account'], ['/profile/invite',
   });
 }
 
+test('a first load of the old invite address reads and shows the friends list @desktop @mobile', async ({ page }) => {
+  let reads = 0;
+  await stubApi(page, { session: sessionJson(), rest: 503, answer: (route, path) => {
+    if (path !== '/api/account/friends') return undefined;
+    reads++;
+    return route.fulfill({ json: { friends: [{ publicId: 'AbCdEfGhIjKlMnOpQrSt-_', name: 'Ada', country: 'DE', level: 3, look: null }], incoming: [], outgoing: [], allowRequests: true, showStatus: true } });
+  } });
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto('/dist-cloud/index.html#/profile/invite');
+  await expectBooted(page, '#m-friends');
+  await expect(page.locator('#fr-list .fr-row')).toContainText('Ada');
+  expect(reads).toBeGreaterThan(0);
+});
+
 test('a paused match cannot switch, add or delete a profile @desktop @mobile', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.twoProfiles, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
