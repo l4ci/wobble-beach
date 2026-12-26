@@ -134,12 +134,14 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     if (on) { s.live = null; takeOver(s); }
     for (const role of ROLES) ask(s, role);
   }
-  /** One number for the players, the spectators and the list. After the match its players may sit in another room, so they hear nothing more. */
+  /** The room still plays this match, also when watching ends because a player was away too long. After the match its players may sit in another room, so they hear nothing more. */
+  const playing = (s: Stream): boolean => s.closing === null || (!s.stopped && s.total === null && byRoom.get(s.code) === s);
+  /** One number for the players, the spectators and the list. */
   function count(s: Stream): void {
     const n = s.viewers.size, at = now();
     if (n === s.counted.n || (s.counted.n > 0 && at - s.counted.at < COUNT_MS)) return;
     s.counted = { n, at };
-    if (s.closing === null) for (const role of ROLES) s.seats[role].member?.send({ t: 'viewers', n });
+    if (playing(s)) for (const role of ROLES) s.seats[role].member?.send({ t: 'viewers', n });
     for (const [viewer, v] of s.viewers) if (v.head) say(viewer, { t: 'viewers', n });
   }
   function dismiss(s: Stream, reason: 'over' | 'unavailable'): void {
@@ -149,7 +151,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       else { say(viewer, { t: 'end', reason }); viewer.close(); }
     }
     s.viewers.clear();
-    if (s.closing === null) turn(s, false);
+    if (playing(s)) turn(s, false);
   }
   function drop(s: Stream, reason: 'over' | 'unavailable'): void {
     dismiss(s, reason);
@@ -277,19 +279,20 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   function admit(s: Stream, viewer: Viewer): void {
     s.viewers.set(viewer, { next: 0, stuck: null, head: false });
     turn(s, true);
-    count(s);
   }
   /** Who waits for a rematch gets it once it may be watched, or hears that none comes. */
   function follow(at: number): void {
+    const joined = new Set<Stream>();
     for (const [viewer, { code, until }] of waiting) {
       const s = byRoom.get(code), next = s && listed(s) && streams.has(s) ? s : null;
       if (!next && paired.has(code) && at < until) continue;
       waiting.delete(viewer);
       try {
-        if (next && !full(next)) admit(next, viewer);
+        if (next && !full(next)) { admit(next, viewer); joined.add(next); }
         else { say(viewer, { t: 'end', reason: 'over' }); viewer.close(); }
       } catch (e) { report(e); viewer.close(); }   // the others still wait
     }
+    for (const s of joined) count(s);   // once for all: the first number goes out at once, the next one 5 seconds later
   }
 
   return {
@@ -345,6 +348,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       if (!s || !listed(s)) return 'not-found';
       if (full(s)) return 'full';
       admit(s, viewer);
+      count(s);
       return 'ok';
     },
     leave(viewer) {

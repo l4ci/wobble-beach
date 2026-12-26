@@ -79,4 +79,26 @@ describe('the number of spectators (#2895)', () => {
     t.hub.open(t.id(), s.v);
     expect(t.told.host).toEqual([1, 1]);
   });
+
+  it('goes off for the player who still plays when the last one leaves after the other was away for long', () => {
+    const { t, all } = watchedBy(1);
+    t.both(0, 120); t.pass(5_000);
+    t.room({ guest: null, held: 'guest' });
+    // The direct link goes on: the host's inputs still come.
+    for (let i = 0; i < 65; i++) { t.inputs(120 + i * 60, 60); t.pass(1_000); }
+    t.hub.leave(all[0]!.v); t.pass(1_000);
+    expect(t.told.host).toEqual([1]);
+    expect(t.asked.host.at(-1), 'which is 0 for the client').toMatchObject({ on: false });
+  });
+
+  it('counts everybody who waited for the rematch at once', () => {
+    const { t, all } = watchedBy(5);
+    t.both(0, 120); t.pass(6_000);
+    for (const m of [t.host, t.guest]) t.say(m, { t: 'watch-end', ticks: 120 });
+    t.room({ running: false }); t.pass(6_000);
+    expect(all.map(s => s.got.at(-1))).toEqual(all.map(() => ({ t: 'end', reason: 'over', rematch: true })));
+    const before = t.told.host.length;
+    t.room(); t.heads({ seed: 8 }); t.pass(1_000);
+    expect([t.told.host.slice(before), t.told.guest.slice(before)]).toEqual([[5], [5]]);
+  });
 });
