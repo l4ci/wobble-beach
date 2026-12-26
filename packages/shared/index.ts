@@ -11,5 +11,5 @@ export { normalizeCollection, normalizeCurrentCollection } from '../../src/stora
 export * from './src/protocol';
 export { escapeHtml } from './src/text';
 export { growthStep, type GrowthBase } from '../../src/storage/save-sanity';
-export { gateLevelItems } from '../../src/storage/sync-docs';
+export { carryOutfits, gateLevelItems } from '../../src/storage/sync-docs';
 export { SYNC_FUTURE_SKEW_MS } from '../../src/config/save-limits';

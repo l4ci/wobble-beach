@@ -1,6 +1,7 @@
 import { clipPlayerName } from '@wobble/shared/protocol';
 import { countryCode } from '../data/countries';
 import { newProfileStats } from '../profile/model';
+import { readOutfits } from '../profile/outfits';
 import { normStats } from './stats-codec';
 import { isFutureProfileVersion, upgradeProfileEquipment } from './profile-upgrades';
 import type { Device, Profile, ProfileStats } from '../config/types';
@@ -23,6 +24,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   if (!o || !o.name) return null;
   const equipment = upgradeProfileEquipment(o);
   if (!equipment) return null;
+  const outfits = readOutfits(o.outfits, equipment.inventory);
   return {
     id: o.id || newId(),
     name: clipPlayerName(String(o.name)) || FALLBACK_PLAYER_NAME,
@@ -36,6 +38,8 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     country: countryCode(o.country),
     skin: equipment.skin,
     inventory: equipment.inventory,
+    // Absent until the first own set is saved (#2687), as the random flags.
+    ...(outfits ? { outfits } : {}),
   };
 }
 

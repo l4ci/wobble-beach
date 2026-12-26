@@ -15,6 +15,7 @@ import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/
 import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
+import type { OutfitUi } from '../../ui/contracts/cosmetic-sets';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
@@ -54,7 +55,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { app, S, blobs, twoHumans, nameOf, replayService } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
-  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, claimQuest } = h.core.profiles;
+  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, saveOutfit, wearOutfit, previewOutfit, claimQuest } = h.core.profiles;
   const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -173,8 +174,33 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     actions: actionsContext(h, setLanguage),
     profileActions,
     sets: { list: COSMETIC_SETS, buySet, equipSet },
+    outfits: {
+      state: () => outfitState(cloud.account), save: slot => { if (outfitState(cloud.account) === 'on') saveOutfit(slot); },
+      wear: wearOutfit, preview: previewOutfit, signIn: () => cloud.account.open(),
+    },
   };
   return { setLanguage, replayState, uiCtx };
+}
+
+/**
+ * Whether the profile can hold own sets (#2687): the local save belongs to an account, which stays true offline. A deleted account
+ * leaves its save on the device without a sync, so its player counts as one without an account. A session whose save is not joined
+ * yet, or a first session read without an answer, shows neither the slots nor the invitation.
+ */
+export function outfitState(account: Pick<CloudPorts['account'], 'ready' | 'view' | 'saves'>): ReturnType<OutfitUi['state']> {
+  const deleted = account.saves?.view.status === 'disabled';
+  if (account.saves?.view.scope && !deleted) return 'on';
+  return account.view.enabled && account.ready && (deleted || !account.view.session) ? 'signed-out' : 'off';
+}
+
+/** Paints an open wardrobe again when the answer of `outfitState` changed, and only then: most account events are quiet sync passes. */
+export function followOutfitState(state: () => ReturnType<OutfitUi['state']>, wardrobe: { el: Pick<HTMLElement, 'hidden'>; render(): void }): () => void {
+  let shown = state();
+  return () => {
+    const now = state(); if (now === shown) return;
+    shown = now;
+    if (!wardrobe.el.hidden) wardrobe.render();
+  };
 }
 
 function accountContext(h: UiContextInputs): CloudPorts['account'] {

@@ -74,8 +74,8 @@ export interface ItemBarView {
   /** The strip's accessible name; default: the colour choice. A set's strip lists its parts (#1966). */
   stripLabel?: string;
   line: ItemFootLine;
-  /** `data` becomes the button's `data-*` attributes (kebab-case keys), e.g. `{ buy: id }` → `data-buy`. */
-  button: { label: string; disabled: boolean; data: Readonly<Record<string, string>> };
+  /** `data` becomes the button's `data-*` attributes (kebab-case keys), e.g. `{ buy: id }` → `data-buy`. Null: nothing to confirm yet (#2687). */
+  button: { label: string; disabled: boolean; data: Readonly<Record<string, string>> } | null;
   /** Undefined: the screen has no Cancel. False keeps its place (#1556), so the primary button does not move. */
   cancel?: boolean;
   /** False leaves out the earning hint below an unaffordable price: a profile that has bought an item knows how gold is earned (#2404). */
@@ -90,10 +90,10 @@ const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
   const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
-  const data = Object.entries(v.button.data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
+  const data = Object.entries(v.button?.data ?? {}).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
     `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
-    `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` +
+    (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : '') +
     (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') + `</div>` +
     (earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '');
 }

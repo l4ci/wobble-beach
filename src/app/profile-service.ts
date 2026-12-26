@@ -25,7 +25,8 @@ import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import { t } from '../i18n';
-import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
+import { assignMenuSkins, clearPreview, equipSkin, previewSkin, previewWholeSkin } from '../game/skins';
+import * as outfits from '../profile/outfits';
 import { ruleInputs } from '../game/session';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
@@ -262,6 +263,11 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   function clearItemPreview(): void { clearPreview(app, S.profile); }
 
+  /** The player's own sets (#2687): the worn outfit goes into a slot, a slot is worn as a whole or only shown on the menu figure. */
+  function saveOutfit(slot: number): void { if (S.profile) { outfits.saveOutfit(S.profile, slot); saveProfile(); } }
+  function wearOutfit(slot: number): void { if (S.profile && outfits.wearOutfit(S.profile, slot)) showWorn(true); }
+  function previewOutfit(slot: number): void { const saved = S.profile?.outfits?.[slot]; if (saved) previewWholeSkin(app, saved.skin); }
+
   /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
   const recentUnlocks = createRecentUnlocks();
   /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
@@ -496,7 +502,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     inputSelection, effectiveSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
-    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
+    equipItem, equipSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
     recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

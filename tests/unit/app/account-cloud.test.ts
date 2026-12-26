@@ -4,6 +4,7 @@ import { client, collection, server } from './support/account-server';
 import { replyOf } from './memory-account';
 import type { SentRequest } from './memory-account';
 import type { AccountReply } from '../../../src/app/account-request';
+import { carryEdits, holdSave, type HeldSave } from '../../../src/profile/window-edits';
 import { KEYS } from '../../../src/storage/keys';
 import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-root';
 import { newProfileStats } from '../../../src/profile/model';
@@ -32,6 +33,167 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
   expect(c.cloud.view.status).toBe('signed-out');
   expect(c.cloud.repo.scope).toBe('a');
   expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
+});
+
+describe('2687 outfit slots across devices', () => {
+  const outfit = (color: string) => ({ skin: { id: 'bumps', parts: [] }, color, ball: 'ball:logo' });
+  const slotsOf = (docs: readonly { key: string; body: unknown }[]) => (docs.find(d => d.key === 'profile:p')!.body as { outfits?: unknown }).outfits;
+  const slotsAt = (s: ReturnType<typeof server>) => slotsOf(s.account!.collection);
+  const puts = (s: ReturnType<typeof server>) => s.log.filter(r => r.method === 'PUT').length;
+  type Client = Awaited<ReturnType<typeof client>>;
+  async function edit(c: Client, change: (p: { name: string; outfits?: unknown }) => void) {
+    const { profiles } = await c.cloud.repo.loadProfiles(); change(profiles[0]!);
+    expect((await c.cloud.repo.saveProfiles(profiles, 'p')).ok).toBe(true);
+  }
+  /** Device A stored `slots`; device B synced that revision with a version before the slots, which dropped the field, and now runs this one. */
+  async function updated(slots: unknown[], games = 1) {
+    const s = server(), a = await linked(s), b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity);
+    await a.cloud.refresh(); await edit(a, p => { p.outfits = slots; }); await a.cloud.refresh(); await b.cloud.refresh();
+    expect(slotsAt(s)).toEqual(slots);
+    const root = JSON.parse(b.data.get(ACCOUNT_STORE_KEY)!), save = root.accounts.a;
+    for (const doc of [...save.collection, ...save.base]) if (doc.key === 'profile:p') delete doc.body.outfits;
+    // `games` 0: neither side holds progress.
+    if (!games) {
+      const fresh = (docs: AccountCollection) => docs.map(d => d.key === 'stats:p' ? { ...d, body: newProfileStats() } : { ...d, body: { ...(d.body as object), inventory: ['bumps'], skin: { id: 'bumps', parts: [] } } }) as AccountCollection;
+      s.setCollection(fresh(s.account!.collection)); save.collection = fresh(save.collection); save.base = fresh(save.base); save.revision = s.account!.revision;
+    }
+    b.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root)); b.reboot();
+    expect((await b.cloud.repo.loadProfiles()).profiles[0]!.outfits).toBeUndefined();
+    s.log.length = 0;
+    return { s, b };
+  }
+
+  it('a set saved on one device is there on the second device after sync', async () => {
+    const s = server(), a = await linked(s);
+    const b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity);
+    await a.cloud.refresh();
+    const { profiles } = await a.cloud.repo.loadProfiles();
+    profiles[0]!.outfits = [null, outfit('Blau') as never];
+    expect((await a.cloud.repo.saveProfiles(profiles, 'p')).ok).toBe(true);
+    await a.cloud.refresh();
+    expect(slotsOf(s.account!.collection)).toEqual([null, outfit('Blau')]);
+    await b.cloud.refresh();
+    expect((await b.cloud.repo.loadProfiles()).profiles[0]!.outfits).toEqual([null, outfit('Blau')]);
+  });
+
+  it('a device that updates with an unsent edit takes the slots the server kept, loads them and stops pushing', async () => {
+    const kept = [outfit('Gelb')], { s, b } = await updated(kept);
+    await edit(b, p => { p.name = 'Edited'; });
+    b.onCollectionChanged.mockClear();
+    await b.cloud.connect(identity);
+    expect(b.cloud.view.status).toBe('ready');
+    expect(b.onCollectionChanged).toHaveBeenCalledWith('incoming');
+    expect((await b.cloud.repo.loadProfiles()).profiles[0]).toMatchObject({ name: 'Edited', outfits: kept });
+    const before = puts(s);
+    await b.cloud.refresh();
+    expect(puts(s)).toBe(before);
+  });
+
+  it('a set saved into a free slot before the first sync joins the stored slots', async () => {
+    const { s, b } = await updated([outfit('Gelb'), outfit('Blau'), outfit('Grün')]);
+    await edit(b, p => { p.outfits = [null, null, null, outfit('Orange')]; });
+    await b.cloud.connect(identity);
+    const all = [outfit('Gelb'), outfit('Blau'), outfit('Grün'), outfit('Orange')];
+    expect(slotsAt(s)).toEqual(all);
+    expect(b.cloud.view.status).toBe('ready');
+    expect((await b.cloud.repo.loadProfiles()).profiles[0]!.outfits).toEqual(all);
+  });
+
+  it.each([['local', 'Orange'], ['other', 'Gelb']] as const)('a set saved into a slot the device did not know is used asks first; %s keeps the other slots', async (keep, first) => {
+    const stored = [outfit('Gelb'), outfit('Blau'), outfit('Grün')], { s, b } = await updated(stored);
+    await edit(b, p => { p.outfits = [outfit('Orange')]; });
+    await b.cloud.connect(identity);
+    expect(b.cloud.view.status).toBe('conflict');
+    expect(puts(s)).toBe(0);
+    await b.cloud.refresh();
+    expect(slotsAt(s)).toEqual(stored);
+    await b.cloud.resolve(keep); await settleTimers(b);
+    expect(b.cloud.view.status).toBe('ready');
+    expect(slotsAt(s)).toEqual([outfit(first), outfit('Blau'), outfit('Grün')]);
+    expect(slotsOf(b.cloud.repo.state()!.collection)).toEqual(slotsAt(s));
+  });
+
+  it('a set saved while the first push is under way asks too', async () => {
+    const stored = [outfit('Gelb'), outfit('Blau')], { s, b } = await updated(stored);
+    await edit(b, p => { p.name = 'Edited'; });
+    const answer = s.answer.getMockImplementation()!;
+    let saved = false;
+    s.answer.mockImplementation(async req => {
+      const reply = await answer(req);
+      if (req.method === 'PUT' && !saved) { saved = true; await edit(b, p => { p.outfits = [outfit('Orange')]; }); }
+      return reply;
+    });
+    await b.cloud.connect(identity); await b.cloud.refresh();
+    expect(saved).toBe(true);
+    expect(slotsAt(s)).toEqual(stored);
+    expect(b.cloud.view.status).toBe('conflict');
+  });
+
+  it('a set saved while the menu loads the slots of the account goes into a free slot', async () => {
+    const { s, b } = await updated([outfit('Gelb'), outfit('Blau')]);
+    const load = async (): Promise<HeldSave> => ({ ...await b.cloud.repo.loadProfiles(), stats: {} });
+    // As the menu reloads (`bootstrap.ts`): a copy, the load, the player's edit during it, the merge.
+    const menu = await load();
+    let merged: HeldSave | null = null;
+    b.onCollectionChanged.mockImplementation(async () => {
+      const base = holdSave(menu), theirs = await load();
+      menu.profiles[0]!.outfits = [outfit('Orange') as never];
+      carryEdits(base, menu, theirs); merged = theirs;
+      return true;
+    });
+    await edit(b, p => { p.name = 'Edited'; });
+    await b.cloud.connect(identity);
+    expect(merged).not.toBeNull();
+    expect((await b.cloud.repo.saveProfiles(merged!.profiles, 'p')).ok).toBe(true);
+    await b.cloud.refresh();
+    expect(b.cloud.view.status).toBe('ready');
+    expect(slotsAt(s)).toEqual([outfit('Gelb'), outfit('Blau'), outfit('Orange')]);
+  });
+
+  it('replacing a slot while its first save is under way needs no question', async () => {
+    const s = server(), c = await linked(s);
+    await edit(c, p => { p.outfits = [outfit('Blau')]; });
+    const answer = s.answer.getMockImplementation()!;
+    let replaced = false;
+    s.answer.mockImplementation(async req => {
+      const reply = await answer(req);
+      if (req.method === 'PUT' && !replaced) { replaced = true; await edit(c, p => { p.outfits = [outfit('Orange')]; }); }
+      return reply;
+    });
+    await c.cloud.refresh(); await c.cloud.refresh();
+    expect(replaced).toBe(true);
+    expect(c.cloud.view.status).toBe('ready');
+    expect(slotsAt(s)).toEqual([outfit('Orange')]);
+  });
+
+  it('a kept account save whose request fails is not replaced by the next refresh', async () => {
+    const stored = [outfit('Gelb'), outfit('Blau')], { s, b } = await updated(stored, 0);
+    await edit(b, p => { p.outfits = [outfit('Orange')]; });
+    await b.cloud.connect(identity);
+    expect(b.cloud.view.status).toBe('conflict');
+    const answer = s.answer.getMockImplementation()!;
+    let failed = 0;
+    s.answer.mockImplementation(req => req.path.endsWith('/select') && !failed++ ? Promise.resolve(replyOf(503, {})) : answer(req));
+    await b.cloud.resolve('other');
+    expect(failed).toBe(1);
+    await b.cloud.refresh();
+    expect(slotsAt(s)).toEqual(stored);
+    expect(b.cloud.view.status).toBe('conflict');
+    await b.cloud.resolve('other'); await settleTimers(b);
+    expect(b.cloud.view.status).toBe('ready');
+    expect(slotsAt(s)).toEqual(stored);
+    expect(slotsOf(b.cloud.repo.state()!.collection)).toEqual(stored);
+  });
+
+  it('replacing a slot the device knows needs no question', async () => {
+    const s = server(), c = await linked(s);
+    await edit(c, p => { p.outfits = [outfit('Blau'), outfit('Gelb')]; }); await c.cloud.refresh();
+    await edit(c, p => { p.outfits = [outfit('Orange'), outfit('Gelb')]; }); await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('ready');
+    expect(slotsAt(s)).toEqual([outfit('Orange'), outfit('Gelb')]);
+  });
 });
 
 describe('223 account collection controller', () => {
