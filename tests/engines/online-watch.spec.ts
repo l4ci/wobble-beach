@@ -1,0 +1,137 @@
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { testApp } from '../../packages/server/test/test-app';
+import { DEFAULT_LIMITS } from '../../packages/server/src/config';
+import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { leaveFirstMatch } from '../support/first-match';
+import { playwrightPorts } from '../support/playwright-ports';
+import { closeOpenedPages, openApp } from './online-player';
+
+/**
+ * Measurement for #2895, not a gate test: what live watching costs the player who sends the match. Needs `pnpm build:test` and the
+ * engine harness build. Run:
+ *
+ *   WB_WATCH=1 PW_WORKERS=2 pnpm exec playwright test -c tests/engines/playwright.config.ts online-watch --project chromium
+ *
+ * One spectator comes and goes in the same match, so both states share the match, the drawing and the load of the machine.
+ * `WB_WATCH_PAIRS` (default 12): pairs of windows with and without a spectator; fewer when the match ends first.
+ */
+const PAIRS = Number(process.env.WB_WATCH_PAIRS ?? 12), SETTLE_MS = 1500, WINDOW_MS = 3500;
+const mean = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+const sd = (v: readonly number[]) => Math.sqrt(v.reduce((a, b) => a + (b - mean(v)) ** 2, 0) / (v.length - 1));
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Counts what the page sends, and plays: a change of direction about twice a second and a jump now and then. */
+const count = async (page: Page) => { await page.addInitScript(() => {
+  const sent = { signal: 0, signalBytes: 0, peer: 0, peerBytes: 0 };
+  Reflect.set(window, '__sent', sent);
+  const ws = WebSocket.prototype.send, dc = RTCDataChannel.prototype.send;
+  WebSocket.prototype.send = function (data) { sent.signal++; sent.signalBytes += (data as string).length; ws.call(this, data); };
+  RTCDataChannel.prototype.send = function (data: never) { sent.peer++; sent.peerBytes += (data as string).length; dc.call(this, data); };
+}); };
+const play = (page: Page, offset: number) => page.evaluate(offset => {
+  const key = (type: string, code: string, k: string) => window.dispatchEvent(new KeyboardEvent(type, { code, key: k, bubbles: true }));
+  let n = offset;
+  setInterval(() => {
+    n++;
+    const right = n % 9 < 4;
+    key('keyup', right ? 'KeyA' : 'KeyD', right ? 'a' : 'd'); key('keydown', right ? 'KeyD' : 'KeyA', right ? 'd' : 'a');
+    key(n % 6 === 0 ? 'keydown' : 'keyup', 'KeyW', 'w');
+  }, 120);
+}, offset);
+async function quick(page: Page): Promise<void> {
+  await dismissFullscreenOffer(page);
+  await page.click('#m-playbig');
+  if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
+  await page.click('#oc-quick');
+}
+
+async function duel(browser: Browser, rate: number) {
+  const ports = playwrightPorts('engines', process.env, test.info().config.workers), port = ports.workerPort(test.info().parallelIndex);
+  const app = await testApp({ newSecret: () => randomBytes(32).toString('hex'), limits: DEFAULT_LIMITS, watch: { connectsPerMinute: 1000 } });
+  await app.listen({ host: '127.0.0.1', port });
+  try {
+    // Small, without decoration: software drawing alone would fill the slowed main thread, and a full thread shows no difference.
+    const phone = { viewport: { width: 568, height: 320 } };
+    const host = await openApp(browser, 'Anna', 0, phone, 'dist', count), guest = await openApp(browser, 'Ben', 3, phone, 'dist', count);
+    for (const { page } of [host, guest]) {
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as object; localStorage.setItem('bv.settings', JSON.stringify({ ...s, fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false, screenShake: false } })); });
+      await page.reload();
+      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    }
+    await quick(host.page); await expect(host.page.locator('#os-title')).toBeVisible();
+    await quick(guest.page);
+    for (const s of [host, guest]) await expect.poll(() => s.page.evaluate(() => window.__wbDebug!.online.phase), { timeout: 30_000 }).toBe('playing');
+    for (const { page } of [host, guest]) await page.setViewportSize({ width: 320, height: 180 });
+    await play(host.page, 0); await play(guest.page, 5);
+    const cdp = await host.page.context().newCDPSession(host.page);
+    await cdp.send('Performance.enable');
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    const read = async () => {
+      const metrics = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value])) as Record<string, number>;
+      return { ...metrics, ...await host.page.evaluate(() => ({ ...(Reflect.get(window, '__sent') as object), ticks: window.__wbDebug!.online.ticks() })) } as Record<string, number>;
+    };
+    await wait(3000);
+    const side = await host.page.evaluate(() => window.__wbDebug!.session().online.side);
+    const windows: { on: boolean; cpu: number; script: number; perTick: number; signal: number; signalBytes: number; peer: number; peerBytes: number; ticks: number }[] = [];
+    let viewer: WebSocket | null = null, parts = 0;
+    for (let i = 0; i < PAIRS * 2; i++) {
+      const on = i % 4 === 1 || i % 4 === 2;   // off, on, on, off: a slow drift hits both alike
+      if (on && !viewer) {
+        viewer = new WebSocket(`ws://127.0.0.1:${port}/watch`);
+        viewer.addEventListener('message', e => { if (String(e.data).startsWith('{"t":"inputs"')) parts++; });
+        await new Promise(resolve => viewer!.addEventListener('open', resolve));
+        viewer.send(JSON.stringify({ t: 'open', id: app.watch.ids()[0] }));
+      } else if (!on && viewer) { viewer.close(); viewer = null; }
+      await wait(SETTLE_MS);
+      const a = await read();
+      await wait(WINDOW_MS);
+      if (await host.page.evaluate(() => window.__wbDebug!.online.phase) !== 'playing') break;   // the match is over: the complete pairs count
+      const b = await read(), d = (k: string) => b[k]! - a[k]!, s = d('Timestamp');
+      windows.push({ on, cpu: 100 * d('TaskDuration') / s, script: 100 * d('ScriptDuration') / s, perTick: 1000 * d('TaskDuration') / d('ticks'), signal: d('signal') / s, signalBytes: d('signalBytes') / s, peer: d('peer') / s, peerBytes: d('peerBytes') / s, ticks: d('ticks') / s });
+    }
+    viewer?.close();
+    return { side, windows: windows.slice(0, windows.length - windows.length % 4), parts };
+  } finally {
+    await closeOpenedPages();
+    await app.close();
+  }
+}
+
+for (const rate of [4, 6]) {
+  test(`the sending player with and without a spectator, processor ${rate} times slower`, async ({ browser }) => {
+    test.setTimeout(PAIRS * 2 * (SETTLE_MS + WINDOW_MS) + 120_000);
+    const { side, windows, parts } = await duel(browser, rate);
+    const pairs = windows.length / 2;
+    const row = (k: Exclude<keyof typeof windows[number], 'on'>) => {
+      const off = windows.filter(w => !w.on).map(w => w[k]), on = windows.filter(w => w.on).map(w => w[k]);
+      const diffs = Array.from({ length: pairs }, (_, i) => { const [x, y] = [windows[2 * i]!, windows[2 * i + 1]!]; return x.on ? x[k] - y[k] : y[k] - x[k]; });
+      const f = (n: number) => +n.toFixed(2);
+      // The noise: the same difference between two windows of the same state.
+      const same = windows.flatMap((w, i) => (i % 4 === 0 ? [windows[i + 3]![k] - w[k], windows[i + 2]![k] - windows[i + 1]![k]] : []));
+      return { off: f(mean(off)), offSpread: f(sd(off)), on: f(mean(on)), onSpread: f(sd(on)), diff: f(mean(diffs)), plusMinus95: f(2.2 * sd(diffs) / Math.sqrt(pairs)), sameStateDiff: f(mean(same)), sameStateSpread: f(sd(same)) };
+    };
+    console.info(`[#2895] rate ${rate}, side ${side}, ${pairs} pairs, ${parts} parts seen\n` + (['cpu', 'script', 'perTick', 'signal', 'signalBytes', 'peer', 'peerBytes', 'ticks'] as const).map(k => `  ${k}: ${JSON.stringify(row(k))}`).join('\n'));
+    expect(side).toBe(0);
+    expect(pairs).toBeGreaterThanOrEqual(Math.min(PAIRS, 6));
+    expect(parts).toBeGreaterThan(0);
+    expect(row('signal').off).toBeLessThan(0.2);
+  });
+}
+
+test('the work of the stream alone, and a 10-minute match on the device of a spectator', async ({ page }) => {
+  await page.goto('/tests/visual/__out__/engines/index.html');
+  await page.waitForFunction(() => !!window.__wbWatch);
+  const cdp = await page.context().newCDPSession(page);
+  for (const rate of [1, 4, 6]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    for (const touch of [false, true]) {
+      const cost = await page.evaluate(touch => window.__wbWatch.cost(120, touch), touch);
+      const runs: { ms: number; ticks: number; bytes: number }[] = [];
+      for (let i = 0; i < 5; i++) runs.push(await page.evaluate(touch => window.__wbWatch.catchUp(36_000, touch), touch));
+      expect(runs[0]!.ticks).toBe(36_000);
+      console.info(`[#2895] rate ${rate}, ${touch ? 'finger' : 'keys'}: ${cost.map(c => `side ${c.side} ${c.msPerSecond.toFixed(3)} ms and ${Math.round(c.bytesPerSecond)} bytes per second`).join(', ')}; 10-minute log ${runs.map(r => Math.round(r.ms)).join('/')} ms, ${runs[0]!.bytes} bytes`);
+      expect(Math.max(...runs.map(r => r.ms))).toBeLessThan(1000);
+    }
+  }
+});

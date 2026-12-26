@@ -55,6 +55,19 @@ After the first confirmed point, storage provisionally resets the streak so clos
 Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. Local results are not server-certified. Ranked results are: the server verifies them and rates them for the leaderboard ([Accounts](accounts.md#leaderboard-1333)).
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
+## Live watching (experiment, #2895)
+
+The server does not see the inputs of a match. It can show a running match only if the players send them. Only transport exists so far: no list, no spectator screen.
+
+- When a match starts, the server sends both seats `watch` with `on: false`: it can show matches. A client that never gets this message sends nothing. When the first spectator opens the match, the server sends `on: true` with the tick to start from; when the last one leaves, `on: false`.
+- The host then sends `watch-inputs` once a second: the confirmed inputs of both sides, run-length encoded like a replay. The guest sends `watch-check` every 2 seconds: a SHA-256 digest of the same ticks and a state checksum. Both go over the signalling socket. A side that is behind sends at most one part every 300 ms.
+- The server releases a tick only when both agree, and 5 seconds after it was played. If they disagree, spectators get `end` with `unavailable`; the match itself goes on.
+- `GET /watch` is a WebSocket of its own: 100 spectators per match, 500 in total, 20 per address. Only quick, ranked and event matches can be opened. A spectator gets seed, sim version, rules, daytime, seasons, and for each player name, colour, ball and skin. Never the room code, the invite token or the ticket id.
+- The log lives in memory only and goes shortly after the match. No database.
+- In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectator and `wbwatch=off` stops it from sending. Every other build ignores the switch.
+
+Measure: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators). Phone test: [online-watch-phone-test.md](online-watch-phone-test.md).
+
 ## TURN relay and shared addresses
 
 Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests, one live credential and two relay allocations. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).

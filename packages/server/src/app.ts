@@ -106,7 +106,7 @@ function decodedPath(url: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; /** The running matches a spectator can open (#2895). */ watch: Pick<WatchHub, 'ids'> } }
+declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; /** The running matches a spectator can open (#2895). */ watch: Pick<WatchHub, 'ids' | 'open'> } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (deps.matches && 'economyLive' in deps.matches) throw new Error('buildApp: economyLive comes from the store match config, not AppDeps.matches');

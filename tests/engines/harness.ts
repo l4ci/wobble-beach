@@ -18,6 +18,7 @@ import { seededRng } from '../../src/sim/rng';
 import type { InputFrame, MatchState, Side } from '../../src/sim/types';
 import { delayedLog, IDLE, rallyFrom, signedZeros } from './rally';
 import { createMatchChain } from '../../src/net/match-chain';
+import { watchCatchUp, watchCost } from './watch-cost';
 import { observe, type ConformanceFixture, type Observed } from '../fixtures/conformance/conformance';
 
 interface PairResult { sums: number[]; states: string[]; ticks: number[]; maxWait: number }
@@ -27,6 +28,8 @@ interface NetResult { sum: number; state: string; ticks: number; pair: PairType 
 declare global {
   interface Window {
     __wbSetBreak: typeof setBreakProfile;
+    /** What live watching costs a player and a spectator (#2895), see `watch-cost.ts`. */
+    __wbWatch: { cost: typeof watchCost; catchUp: typeof watchCatchUp };
     __wbRollback: (profile: Profile, speed: number, prediction?: number) => ReturnType<typeof runProfile>;
     __wbCorrections: typeof correctionFixtures;
     __wbChecksum: (log: InputLog) => number;
@@ -240,3 +243,4 @@ const side = query.get('side');
 if (side === '0' || side === '1') {
   addEventListener('DOMContentLoaded', () => void playInThisTab(Number(side) as Side, Number(query.get('delay') ?? 3), Number(query.get('ticks') ?? 1000)));
 }
+window.__wbWatch = { cost: watchCost, catchUp: watchCatchUp };

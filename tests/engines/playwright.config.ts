@@ -9,7 +9,7 @@ const manual = manualOff(process.env).map(m => `**/${m.path}`);
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1. The list is MANUAL_SPECS.
+  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1, online-watch (#2895) only with WB_WATCH=1. The list is MANUAL_SPECS.
   testIgnore: manual,
   fullyParallel: true,
   workers,

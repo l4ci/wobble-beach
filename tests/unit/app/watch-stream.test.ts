@@ -94,7 +94,7 @@ describe('the stream of a watched match (#2895)', () => {
   it('costs one message a second from the host and one every 2 seconds from the guest, however many watch', async () => {
     const d = duel();
     for (let i = 0; i < 8; i++) d.hub.open(d.hub.ids()[0]!, spectator().viewer);
-    await d.play(600);
+    await d.play(620);   // a little more than 10 s: the last ticks are confirmed a few ticks late
     expect(kinds(d.sent[0]!)).toEqual(['watch-head', ...Array<string>(10).fill('watch-inputs')]);
     expect(kinds(d.sent[1]!)).toEqual(['watch-head', ...Array<string>(5).fill('watch-check')]);
   });
