@@ -43,6 +43,9 @@ const EXTEND_TOP = 248,
 const SWELL = 1.65;
 /** Clouds drift this much faster than in v0.32.0. */
 const CLOUD_SPEED = 1.6;
+/** The rover against its drawing, so that it fits the domes and the dish of the station (#2942), and the line it drives on. */
+const ROVER_SIZE = 0.58,
+  ROVER_GROUND = 559;
 const skyIds: Daytime[] = ['noon', 'dusk', 'night', 'dawn', 'afternoon', 'deepnight'];
 const settings: Arena[] = ['city', 'stadium', 'jungle', 'snow', 'canyon', 'lake', 'moon', 'cove', 'beach'];
 function surface(w: number) {
@@ -2188,9 +2191,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         for (let k = 0; k < 2; k++) paper(635 + k * 85 + 17 * sin(t * 0.9 + k), 394 - t * 42 - k * 51, 0.78 + 0.14 * k);
         break;
       case 'rover': {
+        // The wheels reach 18 units below the middle of the rover: at every size they stand on the ground line of the shadow.
         const x = t * 81 - 52;
-        groundCast(x, 559, 40, 47);
-        local(x, 540 + 1.4 * sin(t * 8), 1, () => rover(t), 0.035 * cos(t * 7));
+        groundCast(x, ROVER_GROUND, 40 * ROVER_SIZE, 47 * ROVER_SIZE);
+        local(x, ROVER_GROUND + (1.4 * sin(t * 8) - 19) * ROVER_SIZE, ROVER_SIZE, () => rover(t), 0.035 * cos(t * 7));
         break;
       }
     }
