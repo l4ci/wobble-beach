@@ -111,6 +111,8 @@ To see how often online connections succeed, my server keeps daily totals of con
 
 At the start of the match your game sends your opponent's device the name, flag, level and look of your profile. If you are signed in and play with the profile of your leaderboard entry, it also sends the public ID of your profile (section 7). Your opponent's replay then links your name to your public profile. This also applies if your profile is set to “Private”: the public ID is sent all the same.
 
+Others can watch public online matches (quick match, ranked and weekly event) with a delay of a few seconds, also without an account. For this both devices send my server the profile name, flag and look of both players, the settings of the match and whether you are signed in. One of the devices also sends the score. As soon as somebody watches, the control inputs are sent too. The server holds this data only in memory and deletes it a few minutes after the match. Spectators see neither your IP address nor your account. Private matches cannot be watched. If you are signed in and hide your online status, your public match cannot be watched either.
+
 For ranked matches your game sends the server the log of your inputs. The server replays the match with it, to verify the result and to prevent cheating. After the check it does not keep the log. It stores the result with checksum and check values, your opponent's account and profile, interim states of the match, the points scored during play, the equipment worn, quests claimed and the times.
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
@@ -196,5 +198,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 17 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 26 December 2026.
 `;

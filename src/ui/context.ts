@@ -12,6 +12,7 @@ import type { CloudPorts } from './contracts/cloud';
 import type { ChallengesUi } from './contracts/challenges';
 import type { QuestUi } from './contracts/quests';
 import type { ReplayViewerUi } from './contracts/replay';
+import type { LiveWatchUi } from './contracts/live-watch';
 import type { SessionView, SessionQuery } from './contracts/session';
 import type { UiActions, ProfileActions } from './contracts/actions';
 import type { ScreenRegistry } from './contracts/screen-registry';
@@ -45,6 +46,8 @@ export interface UiContext extends DevicePorts {
   /** Starts a career match (#1725); absent, the career screen offers no Play. */
   career?: CareerPorts;
   replayViewer?: ReplayViewerUi;
+  /** Running online matches of others (#2895). */
+  live?: LiveWatchUi;
   /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */
   viewZoom?: ViewZoomUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };

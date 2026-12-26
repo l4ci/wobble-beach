@@ -22,6 +22,7 @@ import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import type { ReplayViewerUi } from '../../ui/contracts/replay';
+import type { LiveWatchUi } from '../../ui/contracts/live-watch';
 import { createReplayPlayback } from '../replay-playback';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
 import { skinPartsReady } from '../skin-parts';
@@ -65,6 +66,8 @@ export interface RoutingGroup {
 }
 
 interface RoutingInputs {
+  /** Live matches of others (#2895): what a screen shows of them follows the visible screen. */
+  live: LiveWatchUi;
   core: AppCore;
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps' | 'reducedMotion'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -98,7 +101,8 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const screenCamera = createScreenCamera(S.camera, homeCamera);
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view, skinPartsReady });
   const screenLeave = createScreenLeave({
-    replay: { open: () => !!S.replayPlayer, close: () => replayViewer.close() },
+    replay: { open: () => !!S.replayPlayer && !S.replayPlayer.live, close: () => replayViewer.close() },
+    watch: { open: () => h.live.match !== null, close: () => h.live.close() },
     quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },
     stats: { leave: () => h.profileScreens.statsScreen.leave() },
     profile: { leave: () => h.profileScreens.profileScreen.leave() },
@@ -155,6 +159,7 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id === 'm-step2') assignSkins(app, profileAt);
+  h.live.want(id === 'm-watch' ? 'list' : id === 'm-sub' ? 'strip' : id === 'm-step1' ? 'home' : null);
   h.menuBrandSlot.ref.show(id);
   h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();

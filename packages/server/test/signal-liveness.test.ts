@@ -42,7 +42,7 @@ async function connect(a: FastifyInstance, answersPings = true, ip?: string) {
   const closed = new Promise<number>(resolve => ws.on('close', code => resolve(code)));
   const inbox: ServerMsg[] = [];
   const waiting: Array<(m: ServerMsg) => void> = [];
-  ws.on('message', raw => { const msg = JSON.parse(String(raw)) as ServerMsg; const w = waiting.shift(); if (w) w(msg); else inbox.push(msg); });
+  ws.on('message', raw => { const msg = JSON.parse(String(raw)) as ServerMsg; if (msg.t === 'watch') return; /* #2895: watch.test.ts */ const w = waiting.shift(); if (w) w(msg); else inbox.push(msg); });
   return {
     ws, closed,
     send: (m: unknown) => ws.send(JSON.stringify(m)),

@@ -3,10 +3,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import type { Rooms } from '../rooms';
+import type { WatchHub } from '../watch';
 import { clientKey } from '../client-ip';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { createPresence, createPresencePasses, type Presence, type PresenceConnection } from '../presence';
 import { createBudget, sendBounded } from '../signal-budget';
+import { guarded, socketFailed } from '../socket-guard';
 
 /** Per-account budgets: passes (a reconnect with backoff takes one each time) and the switch. */
 export const PRESENCE_PASSES_PER_MINUTE = 10, PRESENCE_PASSES_PER_HOUR = 300;
@@ -34,7 +36,7 @@ export interface PresenceRoutes extends Presence {
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms): PresenceRoutes {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, watch?: Pick<WatchHub, 'claim' | 'showStatus'>): PresenceRoutes {
   const store = deps.store.friends;
   const presence = createPresence({ now: clock.now, rooms });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
@@ -76,6 +78,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     if (!ROUTES.presenceSettings.req(req.body)) return reply.code(400).send({ error: 'invalid-presence-settings' });
     await store.setShowStatus(proof.accountId, req.body.showStatus, app.now());
     presence.setShowStatus(proof.accountId, req.body.showStatus);
+    watch?.showStatus(proof.accountId, req.body.showStatus);
     return reply.code(204).send();
   });
 
@@ -92,10 +95,12 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     let account: string | null | 'pending' = null, closed = false;
     /** The last `state` sent while the account was read: the client sends it right after `hello` (a match already running). */
     let early: 'online' | 'match' | null = null;
+    /** Likewise the seat of that match (`watch-seat`). */
+    let earlySeat: string | null = null;
     const hello = setTimeout(() => { if (account === null || account === 'pending') socket.close(4401, 'no-hello'); }, PRESENCE_HELLO_MS);
     const heard = (): void => { live.alive = true; live.heard = clock.now(); };
     socket.on('pong', heard);
-    socket.on('message', (raw: Buffer, isBinary: boolean) => {
+    socket.on('message', guarded('presence', socket, (raw: Buffer, isBinary: boolean) => {
       // `ws` still delivers messages after our own close() until the peer answers it.
       if (socket.readyState !== socket.OPEN) return;
       heard();
@@ -119,13 +124,15 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           clearTimeout(hello);
           presence.connect({ accountId, ...found }, conn);
           if (early) presence.report(accountId, conn, early);
-        }, () => { if (!closed) socket.close(1011, 'unavailable'); });
+          if (earlySeat) watch?.claim(earlySeat, accountId);
+        }, () => { if (!closed) socket.close(1011, 'unavailable'); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
         return;
       }
-      if (account === 'pending') { if (msg.t === 'state') early = msg.state; return; }
+      if (account === 'pending') { if (msg.t === 'state') early = msg.state; else if (msg.t === 'watch-seat') earlySeat = msg.key; return; }
       if (account === null) { socket.close(1008, 'bad-request'); return; }
       // A change over the per-minute limit is dropped (AC-8).
       if (msg.t === 'state') presence.report(account, conn, msg.state);
+      else if (msg.t === 'watch-seat') watch?.claim(msg.key, account);
       else {
         const check = presence.prepareChallenge(account, conn, msg);
         if (!check) return;
@@ -133,9 +140,9 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
         void Promise.all(check.accounts.map(id => store.presence(id))).then(([a, b]) => {
           check.complete(Boolean(a?.showStatus && b?.showStatus && a.friends.includes(check.accounts[1]) && b.friends.includes(check.accounts[0])));
-        }, () => { check.complete(false); });
+        }, () => { check.complete(false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
-    });
+    }));
     socket.on('close', () => {
       closed = true;
       clearTimeout(hello);
@@ -146,6 +153,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   });
   return {
     ...presence,
+    drop(accountId) { presence.drop(accountId); watch?.showStatus(accountId, false); },
     dropOtherSessions(accountId, keptSession) {
       for (const { owner, socket } of sockets) if (owner?.accountId === accountId && owner.session !== keptSession) socket.close(4410, 'gone');
     },

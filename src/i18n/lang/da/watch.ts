@@ -1,0 +1,25 @@
+import type { deWatch } from '../de/watch';
+import type { Msg } from '../../types';
+export const daWatch = {
+  'watch.title': 'Se live',
+  'watch.running': '{n} {n|kamp|kampe} i gang',
+  'watch.none': 'Ingen kampe i gang',
+  'watch.loading': 'Leder efter kampe …',
+  'watch.failed': 'Ikke tilgængelig lige nu',
+  'watch.noneText': 'Start selv en. Så kan andre se dig spille.',
+  'watch.failedText': 'Kampene kunne ikke indlæses.',
+  'watch.full': 'Fuld',
+  'watch.fullText': 'Alle pladser til denne kamp er optaget. Vælg en anden.',
+  'watch.viewers': '{n} {n|person|personer} ser med',
+  'watch.open': 'Se',
+  'watch.live': 'Live',
+  'watch.connecting': 'Forbinder til kampen …',
+  'watch.waiting': 'Venter på spillerne …',
+  'watch.ended': 'Kampen er slut',
+  'watch.endedText': 'Kampen sluttede før tid.',
+  'watch.unavailable': 'Ikke længere live',
+  'watch.unavailableText': 'Du kan ikke længere se denne kamp.',
+  'watch.lost': 'Forbindelsen er tabt',
+  'watch.lostText': 'Tjek din internetforbindelse.',
+  'watch.others': 'Andre kampe',
+} as const satisfies Record<keyof typeof deWatch, Msg>;

@@ -14,15 +14,17 @@ import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';
+import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { eventAdmits, eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectCommon, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
+import { SIM_VERSION } from '../sim/version';
 import { sendConnectFailureReport, reportOpenLink } from './online/connect-report';
 import { failureOf, failureVerdict, type FailureVerdict } from './online/failure-verdict';
 import type { OnlineAttempt, OnlineAttemptState } from './online/session';
@@ -36,9 +38,11 @@ import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } fro
 import { declaredOf } from './online/declared';
 import { createSeatTickets, TICKET_DEADLINE_MS } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
+import { createWatchBudget, createWatchStream, type WatchStream } from './online/watch-stream';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
-import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
+import type { MatchDeclared, MatchTicket, WatchLook, WatchRules } from '@wobble/shared/protocol';
+import type { Cosmetics } from '../net/protocol';
 import type { PlayedTicket } from './local-tickets';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { estimateFor, matchAwards, type MatchAwards } from './settlement';
@@ -104,6 +108,12 @@ export interface OnlineDeps {
   /** The network adapters; tests pass fakes. */
   /** Optional test transport decorator; production omits it. */
   profileChannel?: (channel: Channel) => ProfiledChannel;
+  /** Test switch of the live stream (#2895), see `createDebugSession`; null or absent follows the server. */
+  forceWatch?: boolean | null;
+  /** The signed-in account has the seat `key` of a match that may be watched (#2895). */
+  claimSeat?(key: string): void;
+  /** Who is signed in, for the watching of others: undefined while the account read is not done or failed. Absent: nobody. */
+  watchedAccount?(): string | null | undefined;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: InviteDeps;
   /** The server's gold and XP of a live profile (#1983): the level the handshake sends. Absent: the profile's own stats. */
@@ -397,10 +407,21 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const ticket = seat?.ticket;
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
-    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, ...(seat ? { verify: seat } : {}) });
+    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.openMatch();
   }
+  /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
+  const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
+  const watchBudget = createWatchBudget(d.now);
+  let stream: WatchStream | null = null;
+  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); return stream = createWatchStream({
+    side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
+    head: () => {
+      const look = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
+      return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [look(o.cosmetics[0]), look(o.cosmetics[1])] };
+    },
+  }); };
   /** Decide once before sending start. The admitted guest follows this decision,
    * even when delivery crosses the boundary on its independently anchored clock. */
   function startHost(g: OnlineAttempt, result: HandshakeResult, host: HandshakeHost, link: PeerLink): boolean {

@@ -2,8 +2,9 @@ import { isEventPlaylist, isWeeklyEventDescriptor, type EventPlaylist, type Week
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
 import { isIceReply, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
-import { exact, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
+import { exact, int, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
 import { playerName } from './player-name';
+import { parseWatchPlayerMsg, type WatchAsk, type WatchPlayerMsg } from './watch';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
@@ -56,6 +57,7 @@ export type ClientMsg =
   | { t: 'match'; running: boolean }
   /** Request credentials only for a currently paired room member; the hint grants no membership. */
   | { t: 'turn'; turnUser?: string; request?: number }
+  | WatchPlayerMsg
   | { t: 'leave' };
 
 /** Server to client. A relayed `signal` arrives as sent. */
@@ -73,6 +75,7 @@ export type ServerMsg =
   /** The ranked ticket of this seat, sent once both seats of a ranked room are paired and the server issued it. */
   | { t: 'ticket'; ticket: MatchTicket }
   | { t: 'signal'; data: SignalPayload }
+  | WatchAsk
   | { t: 'error'; code: SignalErrorCode };
 
 const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
@@ -94,6 +97,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   'peer-left': variant({}),
   ticket: variant({ ticket: isMatchTicket }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
+  watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && int(0)(v.from))),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 
@@ -120,6 +124,12 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
   signal: exact({ t: any, data: any }),
+  'watch-head': exact({ t: any, signedIn: any, head: any }),
+  'watch-score': exact({ t: any, score: any }),
+  'watch-account': exact({ t: any, signedIn: any }),
+  'watch-end': exact({ t: any, ticks: any }),
+  'watch-inputs': exact({ t: any, from: any, n: any, body: any, sum: any }),
+  'watch-check': exact({ t: any, from: any, n: any, digest: any, sum: any }),
 };
 
 /** The client message in `raw`, or null when it is not JSON, not a client message or carries an unlisted top-level key. */
@@ -154,6 +164,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
         ? { t: 'ranked', build: v.build, pass: v.pass, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
+    case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
     default: return null;
   }
 }

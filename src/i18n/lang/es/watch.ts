@@ -1,0 +1,25 @@
+import type { deWatch } from '../de/watch';
+import type { Msg } from '../../types';
+export const esWatch = {
+  'watch.title': 'Ver en directo',
+  'watch.running': '{n} {n|partido|partidos} en juego',
+  'watch.none': 'No hay partidos en juego',
+  'watch.loading': 'Buscando partidos …',
+  'watch.failed': 'No disponible ahora',
+  'watch.noneText': 'Empieza uno. Así otros podrán verte jugar.',
+  'watch.failedText': 'No se han podido cargar los partidos.',
+  'watch.full': 'Lleno',
+  'watch.fullText': 'Todas las plazas de este partido están ocupadas. Elige otro.',
+  'watch.viewers': '{n} {n|persona|personas} mirando',
+  'watch.open': 'Ver',
+  'watch.live': 'En vivo',
+  'watch.connecting': 'Conectando con el partido …',
+  'watch.waiting': 'Esperando a los jugadores …',
+  'watch.ended': 'Partido terminado',
+  'watch.endedText': 'El partido terminó antes de tiempo.',
+  'watch.unavailable': 'Ya no está en directo',
+  'watch.unavailableText': 'Ya no puedes ver este partido.',
+  'watch.lost': 'Conexión perdida',
+  'watch.lostText': 'Comprueba tu conexión a internet.',
+  'watch.others': 'Otros partidos',
+} as const satisfies Record<keyof typeof deWatch, Msg>;

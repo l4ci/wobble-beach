@@ -28,6 +28,8 @@ export interface OnlineGroup {
 }
 
 interface OnlineInputs {
+  /** A match of this player ends watching another one (#2895). */
+  live: { close(): void };
   core: AppCore;
   match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
@@ -37,7 +39,7 @@ interface OnlineInputs {
   profileScreens: Pick<ProfileScreens, 'leaderboardScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
-  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating' | 'board'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'board' | 'presence'>;
 }
 
 /** Play Ranked in the leaderboard's bar follows the search and the reach of the server, as the Ranked tile does (#2882). */
@@ -57,7 +59,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   const { debug, deps } = h.match;
   return createOnlineService({
     leaving: recordLocalDeparture,
-    profileChannel: debug.profileChannel,
+    profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
     iceServers: ICE_SERVERS,
     matchCode: gameView.load,
@@ -67,6 +69,8 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,
+    // A read that is not done or failed is not the same as nobody: a player who hides the status must not be listed.
+    watchedAccount: () => { const { view } = h.account.identity; return view.session?.accountId ?? (view.enabled && (!h.account.account.ready || h.account.identity.sessionRead().failed) ? undefined : null); },
     unsent: e => h.account.resultQueue?.enqueue(e),
     ticketPlayed: t => h.match.tickets.onlinePlayed(t),
     serverEconomy: id => h.account.economy?.view(id) ?? null,
@@ -75,6 +79,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     rated: step => h.account.rating.handOver(step),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      h.live.close();
       h.match.lifecycle.started('online', 'new');   // once per handshake: a rematch opens a new match as well
       // Build-time gate as in installDebug: a production build drops the debug fixtures with this branch.
       if (__WB_DEBUG_HOOK__ || import.meta.env.DEV) {

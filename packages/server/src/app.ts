@@ -10,6 +10,7 @@ import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { loadAuthPolicy } from './auth-config';
 import { signalRoutes } from './routes/signal';
+import { watchRoutes, type WatchLimits } from './routes/watch';
 import { syncRoutes } from './routes/sync';
 import { deviceLookup } from './http/auth';
 import { registerAccountGuard } from './http/account-guard';
@@ -71,6 +72,8 @@ export interface AppDeps {
   signal?: { idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** The presence socket (#2327): its ping interval; absent: `PRESENCE_PING_MS`. */
   presence?: { pingMs?: number };
+  /** Live watching (#2895): `enabled: false` turns it off as a whole. The bounds are overridden by tests and the load measurement. */
+  watch?: Partial<WatchLimits> & { enabled?: boolean };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
@@ -102,7 +105,7 @@ function decodedPath(url: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
+declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (deps.matches && 'economyLive' in deps.matches) throw new Error('buildApp: economyLive comes from the store match config, not AppDeps.matches');
@@ -214,14 +217,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
+  const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, async account => (await deps.store.friends.presence(account))?.showStatus === true, deps.watch);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked, watch);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   referralRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
   publicProfileRoutes(app, deps, board, deviceOf);
-  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms);
+  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms, watch);
   friendsRoutes(app, deps, deviceOf, presence);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);

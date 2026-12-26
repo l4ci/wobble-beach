@@ -8,6 +8,8 @@ export const editorPath = (path: string): boolean => path === screenPath('m-sett
 export interface ScreenLeaveDeps {
   /** `close` is the viewer's own close step (player, loading state), without its return to the library. */
   replay: { open(): boolean; close(): void };
+  /** The watched match of others (#2895): `close` ends its connection too. */
+  watch: { open(): boolean; close(): void };
   quests: { hidden(): boolean; leave(): void };
   stats: { leave(): void };
   profile: { leave(): void };
@@ -45,6 +47,12 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
       route: (previous, path) => (previous === 'm-replay-viewer' || (previous === 'm-player' && d.replay.open())) && path !== screenPath('m-replay-viewer') && !path.startsWith('/p/'),
       show: next => next !== 'm-replay-viewer' && next !== 'm-player' && d.replay.open(),
       leave: () => d.replay.close(),
+    },
+    {
+      screen: 'm-watch-view',
+      route: (previous, path) => previous === 'm-watch-view' && path !== screenPath('m-watch-view'),
+      show: next => next !== 'm-watch-view' && d.watch.open(),
+      leave: () => d.watch.close(),
     },
     {
       screen: 'm-quests-screen',

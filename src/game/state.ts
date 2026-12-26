@@ -1,5 +1,6 @@
 import type { FirstMatch } from '../profile/play-history';
 import { DEFAULT_BALL, type BallId } from '../data/balls';
+import type { LivePlayer } from './live-player';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
@@ -266,7 +267,7 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   replayRecorder: ReplayRecorder | null;
   /** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. Null without a ticket. */
   ticketLog: { id: string; frames: [InputFrame, InputFrame][] } | null;
-  replayPlayer: ReplayPlayer | null;
+  replayPlayer: ReplayPlayer | LivePlayer | null;
   /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
   viewZoomPreview: number | null;
   // The stored fields come from `Settings`; mute and the volumes (`AudioField`) live in the audio module, `tourFormat` on `tour` (D28).

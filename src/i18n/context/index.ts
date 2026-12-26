@@ -10,8 +10,9 @@ import { ctxMeta } from './meta';
 import { ctxOnline } from './online';
 import { ctxQuests } from './quests';
 import { ctxScreens } from './screens';
+import { ctxWatch } from './watch';
 import { ctxWeeklyEvent } from './weekly-event';
 
 export const context: Readonly<Record<string, string>> = {
-  ...ctxQuests, ...ctxCareer, ...ctxWeeklyEvent, ...ctxMeta, ...ctxMenu, ...ctxScreens, ...ctxGame, ...ctxData, ...ctxOnline, ...ctxAccount, ...ctxAdmin, ...ctxLegal,
+  ...ctxQuests, ...ctxCareer, ...ctxWeeklyEvent, ...ctxWatch, ...ctxMeta, ...ctxMenu, ...ctxScreens, ...ctxGame, ...ctxData, ...ctxOnline, ...ctxAccount, ...ctxAdmin, ...ctxLegal,
 };

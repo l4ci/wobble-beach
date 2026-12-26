@@ -48,12 +48,13 @@ export function createCrowdWatch(session: Session, crowd: Pick<Crowd, 'stop' | '
 
 /**
  * Once per tick, after the match: the background of the arena (#2880) plays while a match runs. It ends with the match, not with the
- * result screen, and a replay has none. Asks the player only when the answer changes.
+ * result screen. A replay has none, a running match of others (#2895) has it. Asks the player only when the answer changes.
  */
 export function createAmbienceWatch(session: Session, ambience: Pick<MusicPlayer, 'want'>): (liveness?: MatchLiveness) => void {
   let wanted: Arena | undefined;
   return (liveness = matchLiveness(session)) => {
-    const arena = !session.replayPlayer && liveness.live && matchRuns(session, liveness) ? session.arena : undefined;
+    const player = session.replayPlayer, watched = player?.live && (player.status === 'playing' || player.status === 'waiting');
+    const arena = player ? (watched ? player.doc?.scenery?.arena : undefined) : liveness.live && matchRuns(session, liveness) ? session.arena : undefined;
     if (arena === wanted) return;
     wanted = arena; ambience.want(arena ? BEDS[arena] : null);
   };

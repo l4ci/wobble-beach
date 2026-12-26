@@ -55,6 +55,39 @@ After the first confirmed point, storage provisionally resets the streak so clos
 Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. Local results are not server-certified. Ranked results are: the server verifies them and rates them for the leaderboard ([Accounts](accounts.md#leaderboard-1333)).
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
+## Live watching (#2895)
+
+A player can watch a running quick, ranked or event match of others, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). Private matches (room codes, challenges) are not listed. The server does not see the inputs of a match, so the players send them.
+
+What the players send, over the signalling socket:
+
+- When a match starts, the server sends both seats `watch` with `on: false`. A client that never gets this message sends nothing. Each side then sends `watch-head` (seed, sim version, rules, looks, whether somebody is signed in) once per match, and the host `watch-score` once per point, so the list has names and a score before anybody watches. While a side does not know yet who is signed in, or the read failed, it says "signed in", so a hidden player is never listed by mistake; `watch-account` corrects it.
+- When the first spectator opens the match, the server sends `on: true` with the tick to start from; 30 seconds after the last one left, `on: false`. While it is on, the host sends `watch-inputs` once a second: the confirmed inputs of both sides, run-length encoded like a replay. The guest sends `watch-check` every 2 seconds: a SHA-256 digest of the same ticks and a state checksum. A side that is behind catches up in parts, never more than 600 ticks in one. Parts are paced by number and by size over a sliding minute (`createWatchBudget`), across rematches on the same connection, so there is always room for signalling.
+- At the end each side sends `watch-end` with the length of the match and then the rest of its part, also in several messages. If the rest does not arrive in time, spectators see that the match ended early.
+- Nothing comes back from a spectator: the server sends the players no message that depends on one, except on and off.
+
+What the server does (`packages/server/src/watch.ts`):
+
+- It releases a tick only when both sides agree, and at least 5 seconds after it arrived. With the parts of one second and the reserve of the spectator's device, the picture is about 6.5 to 7 seconds behind. If they disagree, spectators get `end` with `unavailable`; the match itself goes on. The score in the list is the host's alone and only as old as the picture.
+- One function decides who can watch what, for the list and for the socket. People without an account can watch. A match is left out when one of its players is signed in and hides the online status, or when the server cannot tell; a change of the switch during the match counts at once, also for people who watch already.
+- `GET /watch/matches` answers with the matches of the caller's sim version. `GET /watch` is a WebSocket of its own: 100 spectators per match, 500 in total, 20 per address. A spectator gets seed, sim version, rules, daytime, seasons, and for each player name, country, colour, ball and skin. Never the room code, the invite token or the ticket id.
+- The log lives in memory only and goes shortly after the match. The end that either side reports counts, and so does a player whose connection has been gone for 60 seconds.
+- Every field of a message has a strict check with bounds, and an error in a message handler closes that socket only (`socket-guard.ts`).
+- No database, and no name in the server log.
+- `LIVE_WATCH=off` turns all of it off ([deploy.md](deploy.md#live-watching-2895)).
+
+What the spectator's device does:
+
+- `game/live-player.ts` simulates the match from its first input, like a replay, and then follows the inputs that arrive. It keeps about 1.5 seconds in reserve, runs up to 10 % faster to catch up, and jumps when it is far behind.
+- Watching starts no reward, statistic, quest, replay or "in a match" status. The court sounds and the background of the arena play as in a match.
+- `app/live-watch.ts` reads the list every 10 seconds while it shows, and every 30 seconds for the number on the strip. It does not ask while the page is hidden or an own match runs, and asks at once after that. The start of an own match ends watching.
+
+In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectator and `wbwatch=off` stops it from sending. Every other build ignores the switch.
+
+Measured in December 2026 (Chromium, throttled): the sending player's processor time changes by -0.0 ± 1.9 percentage points at 4x (32.8 % with and without) and +0.7 ± 2.0 at 6x (44.5 % to 45.1 %), so the difference is within the noise of about 3 points. With the list and the present pacing (8 pairs instead of 12) the change is -0.1 ± 0.9 and +1.0 ± 1.8 points. With a spectator the host sends one message a second, 135 to 400 bytes; without one it sends only the score, 0.18 messages and 6 bytes a second. A spectator who joins after 10 minutes needs 36 to 79 ms at 6x to compute them. 500 spectators through Caddy with TLS: server 0.9 to 1.5 % of one core and 62 to 92 MB, Caddy 1.2 to 1.3 % and 129 MB, 0.2 MB/s in total; the entry of 495 at once takes 36 MB/s for 2.4 seconds.
+
+Measure again: `tests/engines/online-watch.spec.ts` (sending player) and `packages/server/test/watch-load.measure.ts` (500 spectators).
+
 ## TURN relay and shared addresses
 
 Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests, one live credential and two relay allocations. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).

@@ -129,6 +129,14 @@ describe('the background of the arena (#2880)', () => {
     expect(wishes).toEqual([]);
     S.replayPlayer = null; watch(); expect(wishes).toEqual(['city']);
   });
+  it('plays under a running match of others, also while it waits for its players, and ends with it (#2895)', () => {
+    const { S, wishes, watch } = watched();
+    const player = { live: true, status: 'loading', doc: { scenery: { arena: 'lake' } } };
+    S.match.phase = 'menu'; S.replayPlayer = player as unknown as typeof S.replayPlayer; watch(); expect(wishes).toEqual([]);
+    for (const status of ['playing', 'waiting', 'playing']) { player.status = status; watch(); }
+    expect(wishes).toEqual(['lake']);
+    player.status = 'over'; watch(); expect(wishes).toEqual(['lake', null]);
+  });
 });
 
 describe('a hidden tab (#2878)', () => {

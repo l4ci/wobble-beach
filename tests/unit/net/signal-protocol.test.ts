@@ -54,6 +54,22 @@ describe('parseClientMsg match', () => {
   });
 });
 
+describe('live watching messages (#2895)', () => {
+  const inputs = { t: 'watch-inputs', from: 60, n: 60, body: '=*60', sum: 5 }, check = { t: 'watch-check', from: 0, n: 120, digest: 'a'.repeat(64) };
+  it('takes the inputs and the checksum of a player as sent', () => {
+    for (const msg of [inputs, check]) expect(parseClientMsg(JSON.stringify(msg))).toEqual(msg);
+  });
+  it('refuses a part out of range, a bad digest and a field that is not listed', () => {
+    for (const msg of [{ ...inputs, n: 601 }, { ...inputs, n: 0 }, { ...inputs, from: -1 }, { ...inputs, body: '' }, { ...check, digest: 'A'.repeat(64) }, { ...check, sum: -1 }, { ...inputs, code: 'ABCD' }]) {
+      expect(parseClientMsg(JSON.stringify(msg))).toBeNull();
+    }
+  });
+  it('reads what the server asks', () => {
+    for (const msg of [{ t: 'watch', key: 'k', on: false }, { t: 'watch', key: 'k', on: true, from: 0 }]) expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
+    expect(parseServerMsg('{"t":"watch","on":true}')).toBeNull();
+  });
+});
+
 describe('member TURN signaling', () => {
   it('accepts bounded reuse hints and refresh requests', () => {
     for (const msg of [{ t: 'turn' }, { t: 'turn', turnUser: '3600:id', request: 5 }, { t: 'join', code: 'ABCD', turnUser: '3600:id' }, { t: 'quick', build: 'b', turnUser: '3600:id' }]) {

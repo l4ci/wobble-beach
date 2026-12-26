@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { WatchHead, WatchList, WatchRules, WatchServerMsg } from '@wobble/shared/protocol';
+import { createLiveWatch, watchUrls, type LiveWatchDeps } from '../../../src/app/live-watch';
+import type { WatchSocket } from '../../../src/net/watch';
+import { replayFixture } from '../../support/replay-fixture';
+import { encodeInputBody } from '../../../src/storage/input-body';
+import { SIM_VERSION } from '../../../src/sim/version';
+
+const { log } = replayFixture(1200, { mode: 'online', simVersion: SIM_VERSION, setsMode: 1 });
+const look = (name: string) => ({ name, country: 'DE', color: name === 'Mia' ? 'Rot' : 'Blau', ball: 'classic', skin: { id: 'bumps', parts: [] } });
+const head = (over: Partial<WatchHead> = {}): WatchHead => ({ seed: 42, sim: SIM_VERSION, rules: log.rules as unknown as WatchRules, daytime: 'noon', seasons: [], looks: [look('Mia'), look('Ben')], ...over });
+const LIST: WatchList = { running: 3, matches: [{ id: 'a', kind: 'ranked', score: [4, 2], viewers: 5, full: false, looks: [look('Mia'), look('Ben')] }] };
+const inputs = (from: number, n: number): WatchServerMsg => ({ t: 'inputs', from, n, body: encodeInputBody(log.frames.slice(from, from + n)) });
+
+function setup(reply: () => Promise<{ status: number; body: unknown }> = async () => ({ status: 200, body: LIST })) {
+  let now = 0;
+  const timers = new Map<number, { at: number; fn: () => void }>(); let ids = 0;
+  const sockets: { id: string; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
+  const session: LiveWatchDeps['session'] = { replayPlayer: null };
+  const d = {
+    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn(reply), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: () => void) => { start(); }),
+    setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
+    connect: (id: string): WatchSocket => {
+      let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
+      const s = { id, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
+      sockets.push(s);
+      return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
+    },
+  };
+  const watch = createLiveWatch(d);
+  const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  return { d, watch, sockets, session, flush, last: () => sockets.at(-1)!,
+    play: (ticks: number) => { for (let i = 0; i < ticks; i++) session.replayPlayer?.advance(); },
+    async pass(ms: number) { now += ms; for (const [id, t] of [...timers]) if (t.at <= now) { timers.delete(id); t.fn(); } await flush(); } };
+}
+
+describe('the list of running matches (#2895)', () => {
+  it('loads when a screen wants it and refreshes only while one does', async () => {
+    const f = setup();
+    expect(f.watch.list.state).toBe('loading');
+    f.watch.want('list'); await f.flush();
+    expect(f.watch.list).toMatchObject({ state: 'ready', running: 3, matches: LIST.matches });
+    await f.pass(10_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+    f.watch.want('strip'); await f.pass(10_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+    await f.pass(20_000); expect(f.d.fetchList).toHaveBeenCalledTimes(3);
+    f.watch.want(null); await f.pass(60_000); expect(f.d.fetchList).toHaveBeenCalledTimes(3);
+  });
+  it.each(['list', 'strip'] as const)('does not ask from a hidden page, and asks at once when a player returns to the %s', async screen => {
+    const f = setup(); f.watch.want(screen); await f.flush();
+    f.d.visible.mockReturnValue(false); await f.pass(40_000); await f.pass(40_000);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    f.d.visible.mockReturnValue(true); f.watch.refresh(); await f.flush();
+    expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+    f.watch.refresh(); await f.flush(); expect(f.d.fetchList, 'fresh enough').toHaveBeenCalledTimes(2);
+  });
+  it('asks within a second after an own match, which shows no page change', async () => {
+    const f = setup(); f.watch.want('strip'); await f.flush();
+    f.d.visible.mockReturnValue(false); for (let i = 0; i < 60; i++) await f.pass(1_000);
+    f.d.visible.mockReturnValue(true); await f.pass(1_000);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+  });
+  it('decides whether the play screen has the strip when it opens, and keeps to it while it shows', async () => {
+    let status = 200;
+    const f = setup(async () => ({ status, body: status === 200 ? LIST : null }));
+    f.watch.want('strip'); expect(f.watch.list.offered).toBe(false); await f.flush();
+    expect(f.watch.list, 'the answer came too late for this visit').toMatchObject({ state: 'ready', offered: false });
+    f.watch.want('list'); f.watch.want('strip'); expect(f.watch.list.offered).toBe(true);
+    status = 404; await f.pass(30_000); expect(f.watch.list).toMatchObject({ state: 'off', offered: true });
+    f.watch.want(null); f.watch.want('strip'); expect(f.watch.list.offered).toBe(false);
+  });
+  it('asks once on the main menu, so that the play screen knows it from the start', async () => {
+    const f = setup(); f.watch.want('home'); await f.flush(); await f.pass(100_000);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    f.watch.want('strip'); expect(f.watch.list.offered).toBe(true);
+  });
+  it.each([[404, 'off'], [500, 'failed'], [200, 'failed']] as const)('answers %i without a list with %s', async (status, state) => {
+    const f = setup(async () => ({ status, body: null })); f.watch.want('strip'); await f.flush();
+    expect(f.watch.list.state).toBe(state);
+  });
+  it('keeps the last list when one refresh fails, and loads again on Retry', async () => {
+    let ok = true;
+    const f = setup(async () => { if (!ok) throw new Error('offline'); return { status: 200, body: LIST }; });
+    f.watch.want('list'); await f.flush(); ok = false;
+    await f.pass(10_000); expect(f.watch.list.state).toBe('ready');
+    await f.pass(10_000); expect(f.watch.list.state, 'two in a row').toBe('failed');
+    ok = true; f.watch.retry(); expect(f.watch.list.state).toBe('loading'); await f.flush();
+    expect(f.watch.list.state).toBe('ready');
+  });
+});
+
+describe('watching one match (#2895)', () => {
+  const live = () => {
+    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', kind: 'ranked', head: head(), to: 600, viewers: 7 });
+    f.last().say(inputs(0, 600)); f.play(1);
+    return f;
+  };
+  it('goes from connecting to live with names, kind and number of spectators', () => {
+    const f = setup(); f.watch.open('a');
+    expect(f.d.showMatch).toHaveBeenCalledOnce(); expect(f.last().id).toBe('a');
+    expect(f.watch.match).toMatchObject({ phase: 'connecting', looks: null });
+    f.last().say({ t: 'match', kind: 'ranked', head: head(), to: 600, viewers: 7 });
+    expect(f.watch.match?.phase, 'still on the way to the present').toBe('connecting');
+    f.last().say(inputs(0, 600)); f.play(1);
+    expect(f.watch.match).toMatchObject({ phase: 'live', viewers: 7, kind: 'ranked' });
+    expect(f.watch.match!.looks!.map(l => l.name)).toEqual(['Mia', 'Ben']);
+    f.last().say({ t: 'viewers', n: 8 }); expect(f.watch.match!.viewers).toBe(8);
+  });
+  it('says that it waits for the players after two seconds without play', async () => {
+    const f = live(); f.play(200);
+    expect(f.watch.match!.phase).toBe('live'); await f.pass(2_100);
+    expect(f.watch.match!.phase).toBe('waiting');
+    f.last().say(inputs(600, 120)); f.play(1);
+    expect(f.watch.match!.phase).toBe('live');
+  });
+  it('plays what it has before it shows the end', () => {
+    const f = live(); f.last().say({ t: 'end', reason: 'over' });
+    expect(f.watch.match!.phase).toBe('live'); f.play(200);
+    expect(f.watch.match).toMatchObject({ phase: 'over', winner: null });
+    expect(f.last().closed).toBe(true);
+  });
+  it('stops at once when the match may not be watched any more', () => {
+    const f = live(), { tick } = f.session.replayPlayer!; f.last().say({ t: 'end', reason: 'unavailable' }); f.play(5);
+    expect([f.watch.match!.phase, f.session.replayPlayer!.tick]).toEqual(['unavailable', tick]);
+  });
+  it('calls a closed connection lost, before and during the match, and connects again on Retry', () => {
+    const f = setup(); f.watch.open('a'); f.last().drop();
+    expect(f.watch.match!.phase).toBe('lost');
+    f.watch.again(); expect(f.sockets).toHaveLength(2); expect(f.last().id).toBe('a');
+    const g = live(); g.last().drop(); g.play(200);
+    expect(g.watch.match!.phase).toBe('lost');
+  });
+  it.each([['another simulation', { sim: SIM_VERSION + 1 }], ['rules nobody can play', { rules: { mode: 'bot' } as unknown as WatchRules }]])('does not start with %s', (_, over) => {
+    const f = setup(); f.watch.open('a'); f.last().say({ t: 'match', kind: 'quick', head: head(over), to: 60, viewers: 1 });
+    expect(f.watch.match!.phase).toBe('unavailable'); expect(f.session.replayPlayer).toBeNull(); expect(f.last().closed).toBe(true);
+  });
+  it('gives up when a part is missing', () => {
+    const f = live(); f.last().say(inputs(660, 60)); expect(f.watch.match!.phase).toBe('unavailable');
+  });
+  it('returns to the list with a notice when the last place is gone', () => {
+    const f = setup(); f.watch.open('a'); f.last().say({ t: 'error', code: 'full' });
+    expect(f.d.showList).toHaveBeenCalledOnce(); expect(f.watch.match).toBeNull(); expect(f.watch.list.full).toBe(true);
+    f.watch.open('b'); expect(f.watch.list.full).toBe(false);
+  });
+  it('leaves nothing behind when it closes, and ignores what comes late', () => {
+    const f = live(), old = f.last(); f.watch.close();
+    expect([f.watch.match, f.session.replayPlayer, old.closed]).toEqual([null, null, true]);
+    old.say(inputs(600, 60)); old.drop(); expect(f.watch.match).toBeNull();
+  });
+});
+
+it('finds the watch addresses next to signaling', () => {
+  expect(watchUrls('wss://x.test/api/signal')).toEqual({ socket: 'wss://x.test/api/watch', list: `https://x.test/api/watch/matches?sim=${SIM_VERSION}` });
+  expect(watchUrls('ws://127.0.0.1:4000/signal').list).toBe(`http://127.0.0.1:4000/watch/matches?sim=${SIM_VERSION}`);
+});

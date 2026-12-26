@@ -28,8 +28,8 @@
 .rp-round span{display:grid;place-items:center;box-sizing:border-box;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;background:#fff}
 .rp-round svg{display:block;width:18px;height:18px}
 .rp-round:is(:active,.pressed) span{transform:translateY(2px)}
-.rp-round[data-replay-open] span{background:linear-gradient(#fff09a,var(--sun));box-shadow:0 2px 0 var(--ink)}
-.rp-round[data-replay-open]:is(:active,.pressed) span{box-shadow:none}
+.rp-round:is([data-replay-open],[data-live-open]) span{background:linear-gradient(#fff09a,var(--sun));box-shadow:0 2px 0 var(--ink)}
+.rp-round:is([data-replay-open],[data-live-open]):is(:active,.pressed) span{box-shadow:none}
 .rp-card .btn{padding-inline:10px;font-size:15px;white-space:nowrap}
 .rp-acts .btn{flex:1 1 auto}
 .rp-card .btn.danger{color:var(--danger-text)}

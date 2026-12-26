@@ -113,6 +113,8 @@ Um zu sehen, wie oft Online-Verbindungen gelingen, speichert mein Server 30 Tage
 
 Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, Stufe und Aussehen deines Profils. Bist du angemeldet und spielst du mit dem Profil deines Ranglisteneintrags, schickt es auch die öffentliche ID deines Profils mit (Abschnitt 7). Damit verlinkt die Wiederholung deines Gegners deinen Namen auf dein öffentliches Profil. Das gilt auch, wenn dein Profil auf „Privat“ steht: Die öffentliche ID wird trotzdem mitgeschickt.
 
+Öffentliche Online-Partien (Quick-Match, Ranked und Wochen-Event) können andere mit einigen Sekunden Verzögerung ansehen, auch ohne Konto. Dafür senden beide Geräte Profilname, Flagge und Aussehen beider Spieler, die Einstellungen der Partie und ob du angemeldet bist an meinen Server. Eines der Geräte sendet auch den Spielstand. Sobald jemand zusieht, kommen die Steuereingaben dazu. Der Server hält diese Daten nur im Arbeitsspeicher und löscht sie wenige Minuten nach der Partie. Zuschauer sehen weder deine IP-Adresse noch dein Konto. Private Partien sind nicht zu sehen. Bist du angemeldet und verbirgst deinen Online-Status, ist auch deine öffentliche Partie nicht zu sehen.
+
 Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
@@ -198,5 +200,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 17. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 26. Dezember 2026.
 `;

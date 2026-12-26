@@ -9,7 +9,7 @@ const manual = manualOff(process.env).map(m => `**/${m.path}`);
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1. The list is MANUAL_SPECS.
+  // Manual measurements (see their headers): online-stalls (#909) registers only with WB_STALLS=1, online-experience (#2653) only with WB_EXPERIENCE=1, online-watch (#2895) only with WB_WATCH=1. The list is MANUAL_SPECS.
   testIgnore: manual,
   fullyParallel: true,
   workers,
@@ -31,6 +31,6 @@ export default defineConfig({
     // Two contexts on one machine pair over plain host candidates: Chromium's mDNS names for local IPs
     // do not resolve on every host (#415). The switch replaces Playwright's own --disable-features list.
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--mute-audio'] } } },
-    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: [/(webrtc|online-app)\.spec/, ...manual] },
+    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: [/(webrtc|online-app|live-watch-app)\.spec/, ...manual] },
   ],
 });

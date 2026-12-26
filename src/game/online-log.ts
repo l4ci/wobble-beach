@@ -1,5 +1,5 @@
 import { matchArena } from '../config/arenas';
-import { legacyBallIndex, type BallId } from '../data/balls';
+import { DEFAULT_BALL, isBallId, legacyBallIndex, type BallId } from '../data/balls';
 import { setDaytimes, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { checksumMatch } from '../sim/checksum';
@@ -12,7 +12,9 @@ import { matchReplayRules } from './match-rules';
 import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
-import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
+import { encodeReplay, replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
+import type { WatchHead } from '@wobble/shared/protocol';
+import type { ReplayRules } from '../sim/replay';
 import type { MatchState, Side } from '../sim/types';
 import type { AppState, OnlineEnd } from './state';
 
@@ -102,4 +104,21 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
   if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;
   return recorder.finish(match);
+}
+
+/** The head of a running match of others (#2895) as the document its player and the renderer read, without inputs; null when this build cannot play it. */
+export function watchedMatchDoc(head: WatchHead, id: string): ReplayDoc | null {
+  const [a, b] = head.looks, rules = head.rules as ReplayRules, daytime = head.daytime as Daytime;
+  if (rules.mode !== 'online') return null;
+  const ball = (v: string): BallId => (isBallId(v) ? v : DEFAULT_BALL);
+  const colors = onlineColors([a, b]).map(c => [...COLORS[c]]) as ReplayDoc['colors'];
+  try {
+    const lights = setDaytimes(rules, head.seed, () => daytime);
+    return encodeReplay({ seed: head.seed, rules, frames: [] }, {
+      id, createdAt: 0, build: '', names: [a.name, b.name], countries: [countryCode(a.country, 'XX'), countryCode(b.country, 'XX')],
+      skins: [a.skin, b.skin], faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors,
+      ballStyle: legacyBallIndex(ball(a.ball)), ballBySide: [ball(a.ball), ball(b.ball)], marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
+      scenery: { arena: matchArena(rules.custom, head.seed), daytime, seasons: head.seasons as SeasonId[], later: lights.slice(1) },
+    });
+  } catch { return null; }   // written by another player: anything can be in it
 }
