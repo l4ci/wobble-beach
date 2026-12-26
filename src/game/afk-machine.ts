@@ -73,8 +73,11 @@ const sameEvidence = (a: AfkEvidence, b: AfkEvidence): boolean => JSON.stringify
 
 interface Cx { s: AfkProtocol; fx: AfkEffect[]; env: AfkEnv; term: { -readonly [K in keyof TerminalFacts]: TerminalFacts[K] } }
 
+/** A new state whose own fields may be written; pairs and evidence below them are shared and only ever replaced. A deep copy cost 2 to 3.5 ms/s in a match (#2896). */
+const copy = (p: AfkProtocol): AfkProtocol => ({ ...p, clock: { ...p.clock }, own: { ...p.own }, run: p.run && { ...p.run }, cross: p.cross && { ...p.cross } });
+
 export function afkStep(state: AfkProtocol, event: AfkEvent, env: AfkEnv): { state: AfkProtocol; effects: AfkEffect[] } {
-  const s = structuredClone(state);
+  const s = copy(state);
   const c: Cx = { s, fx: [], env, term: { ...env.terminal } };
   switch (event.t) {
     case 'tick': tick(c, event); break;
