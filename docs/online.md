@@ -10,6 +10,18 @@ Small corrections blend over three ticks, comparing previously displayed positio
 
 With `?wbdebug=1`, `__wbDebug.online.netStats()` reports RTT, jitter, confirmed/displayed progress, waits, corrections and local frame gaps. Large frame gaps prove local stalls; missing opponent input alone does not prove network failure. Diagnostics never change the negotiated buffer mid-match. [#1880 measurements](online-latency.md) define corrections/waits and reproduce high or rising RTT.
 
+## Both players in step (#2925)
+
+The guest begins a match when the host's `start` message arrives. A host that begins at once leads for the whole match, and only the host has to guess the other player's moves and correct its picture. `src/net/clock-align.ts` keeps both sides at the same tick:
+
+- The host builds the match when it sends `start`, but its first tick waits half the round trip of the handshake.
+- In the match each side compares its own tick with the tick numbers of the inputs that arrive, less half the measured round trip. It takes the smallest values of the last half second, so one late message is no lead.
+- The side that leads by more than 0.75 ticks runs its tick clock 2 % slower until the lead is 0.25 ticks or less. The other side never runs faster. No tick is skipped or run twice; the picture blends between ticks as always.
+- It works only while the input delay covers the way of an input (half the round trip) with 4 ms to spare: up to 125 ms round trip at normal speed and 4 ticks of delay, 98 ms at Turbo. On a longer way both sides have to guess, and sharing the lead would only give the guest the host's jumps.
+- No message between the players is new, and the simulation is unchanged. `CLOCK_ALIGN=off` turns it off ([deploy.md](deploy.md#players-in-step-2925)).
+
+Measurement: `WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/clock-align.test.ts --disable-console-intercept`. The real game: `tests/engines/online-in-step.spec.ts`.
+
 ## Weekly event
 
 Mode selection shows the event name, fixed rules and remaining time. Events change worldwide Monday 00:00 UTC. Expanding the card shows the local changeover time, all three bot levels, separate online matchmaking and code rooms. Saved Custom settings and ordinary bot difficulty persist. Normal bot/online rewards apply, without an event bonus.

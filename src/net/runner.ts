@@ -4,6 +4,7 @@ import { stepMatch } from '../sim/match';
 import type { SeededRng } from '../sim/rng';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Channel } from './channel';
+import { createClockAlign } from './clock-align';
 import type { Lockstep } from './lockstep';
 import { createDiagnostics, type NetStats } from './diagnostics';
 import { capturePositions, createPrediction, type PreviousPositions } from './prediction';
@@ -30,6 +31,12 @@ export interface RunnerOptions {
   onDesync: (tick: number) => void;
   /** True while this side must not sample or run (pause, lost link): nothing is sampled, so the other side waits in the lockstep. */
   held?: () => boolean;
+  /** Length of one tick; with `aligned` it is what the clock alignment (`clock-align.ts`) counts in. */
+  tickMs?: number;
+  /** The first tick waits this long: the host's half round trip, so both sides begin together. */
+  startDelayMs?: number;
+  /** Whether the leading side may run slower now; read on every `pace()`, so the server's switch works in a running match. Default: never. */
+  aligned?: () => boolean;
 }
 
 /** Drives `stepMatch` for one side. */
@@ -51,6 +58,8 @@ export interface Runner {
   readonly previousPositions: PreviousPositions | null;
   netStats(): NetStats;
   recordFrame(at: number): void;
+  /** Speed of this side's tick clock: 1, or a little less while this side leads the other. The caller's accumulator stretches its tick by it. */
+  pace(): number;
   /** Ticks that ran `stepMatch`: the first `stepped` ticks are the ones a replay must play; frozen ticks (after the match was decided) are no part of it. */
   readonly stepped: number;
   /** `Lockstep.verifiedThrough`. */
@@ -58,9 +67,10 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0, tickMs = 1000 / 60, startDelayMs = 0, aligned = () => false }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
   const diagnostics = createDiagnostics(channel, now, matchId);
+  const clock = createClockAlign({ delay: lockstep.delay, tickMs, now }), startsAt = now() + startDelayMs;
   let next = 0;
   let confirmed = 0, maxProvisionalTicks = 0;
   let disposed = false;
@@ -82,7 +92,9 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
 
   const unsubscribe = channel.onMessage(msg => {
     diagnostics.receive(msg);
+    const remoteNext = lockstep.remoteNext;
     lockstep.pushRemote(msg);
+    if (msg.t === 'input' && lockstep.remoteNext > remoteNext) clock.heard(msg.tick, next);   // a repeated input is no news of the other clock
     reportDesync();
   });
 
@@ -110,7 +122,8 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   return {
     tick() {
       if (disposed || lockstep.state === 'desync') return false;
-      if (held?.()) { diagnostics.hold(); flush(); return false; }
+      if (held?.()) { diagnostics.hold(); clock.reset(); flush(); return false; }
+      if (next === 0 && now() < startsAt) return false;
       const started = now(), before = confirmed;
       diagnostics.pulse();
       confirm();
@@ -127,7 +140,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       }
       // Baseline mode retains lockstep's sampling-before-wait semantics.
       if (maxPredictionTicks === 0 && !lockstep.inputsFor(next)) return false;
-      next++; sampled = false;
+      next++; sampled = false; clock.ticked();
       confirm();
       const rebuilt = next > confirmed ? prediction.rebuild(confirmed, next, isFrozen()) : prediction.reconcile();
       maxProvisionalTicks = Math.max(maxProvisionalTicks, prediction.bufferedTicks);
@@ -142,6 +155,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen()); else prediction.reconcile();
     },
     recordFrame: diagnostics.frame,
+    pace: () => (disposed || isFrozen() || !aligned() ? 1 : clock.pace(diagnostics.roundTrips)),
     netStats: () => ({ ...diagnostics.snapshot(), ticks: next, confirmedTicks: confirmed, verifiedThrough: lockstep.verifiedThrough, remoteNext: lockstep.remoteNext,
       delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed, provisionalTicks: prediction.bufferedTicks, maxProvisionalTicks }),
     get ticks() { return next; },

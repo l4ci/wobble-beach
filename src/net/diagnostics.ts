@@ -21,6 +21,8 @@ export function createDiagnostics(channel: Channel, now: () => number, match = 0
     if (!waiting && waitStart !== null) { waitMs += Math.max(0, now() - waitStart); waitStart = null; }
   }
   return {
+    /** The latest round trips in ms, oldest first; read once per frame, so not a copy. */
+    roundTrips: rtts as readonly number[],
     pulse() {
       if (!active || now() < nextPing) return;
       nextPing = now() + 1000;

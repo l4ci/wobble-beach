@@ -16,7 +16,7 @@ const SWEEP_EVERY_MS = 10_000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; align?: boolean }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -113,6 +113,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     const member: Member = { address: ipKey, send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };
     sockets.set(member, live);
+    if (clock.align === false) member.send({ t: 'align', on: false });   // before any pairing, so both sides of a match know it at the start
     socket.on('pong', () => { live.alive = true; });
     const fail = (code: Extract<ServerMsg, { t: 'error' }>['code']) => member.send({ t: 'error', code });
 

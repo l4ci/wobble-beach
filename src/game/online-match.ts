@@ -16,7 +16,8 @@ import type { InputFrame, MatchState, Side } from '../sim/types';
 import type { FramePair, InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
-import type { RuleInputs } from '../config/rules';
+import { speedFactor, type RuleInputs } from '../config/rules';
+import { TICK_HZ } from '../config/constants';
 import { MATCH_CHECKPOINT_STRIDE, eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
@@ -90,6 +91,10 @@ export interface OnlineStart {
   verify?: OnlineVerify;
   /** Shows the match to spectators (#2895). */
   watch?: OnlineWatch;
+  /** The first tick waits this long: the host's part of a common start (#2925). */
+  startDelayMs?: number;
+  /** Whether the leading side may run slower now (#2925); the server can switch it off, also in a running match. */
+  aligned?: () => boolean;
 }
 
 /** The part of a match both sides have confirmed, as spectators may see it. */
@@ -434,7 +439,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1 }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
   const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
@@ -502,6 +507,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.runner = createRunner({
     match: s.match, cfg, rng, channel: line,
     lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
+    tickMs: 1000 / TICK_HZ / speedFactor(o.rules), startDelayMs, aligned,
     held: () => o.phase !== 'playing' || !o.control?.playing || afkHolds(o.afkProtocol, o.runner?.confirmedTicks ?? null),
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by `tick` before every runner tick
     onInputs: (tick, inputs) => {
@@ -629,6 +635,8 @@ export interface OnlineMatch {
   rate(seat: OnlineVerify, rating: NonNullable<OnlineView['rating']>): boolean;
   /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record; the events are latched (once per match), so dropping them loses the reward. */
   tick(deps: TickDeps): OnlineEvent[];
+  /** Speed of the tick clock while a match plays: 1, or a little less while this side leads the other (#2925). */
+  pace(): number;
   /** A control message from the other side (pause, resume, leave, sync, AFK). The channel feeds it from `start` on. */
   receive(msg: NetMsg): void;
   /** Tells the opponent about a local reaction that passed the gate. */
@@ -670,6 +678,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
       start: opts => startOnline(app, opts),
       rate: (seat, rating) => rateOnline(app, seat, rating),
       tick: deps => tick(app, deps),
+      pace: () => { const o = app.session.online; return o.phase === 'playing' ? o.runner?.pace() ?? 1 : 1; },
       receive: msg => receive(app, msg),
       react: id => { const o = app.session.online; if (o.phase === 'playing') o.channel?.send({ t: 'react', match: o.seed, id }); },
       pause: reason => pauseOnline(app, reason),

@@ -4,6 +4,7 @@ import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
 import { eventForWeek, isEventPlaylist, isObj, isPublicId, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
+import { startDelayMs } from './clock-align';
 import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 
@@ -118,6 +119,8 @@ export interface HandshakeHost {
   result: Promise<HandshakeResult>;
   /** The guest's invite hash from `welcome`, once `result` has resolved; null when it did not come through the room link. */
   linkJoin(): string | null;
+  /** How long this side waits after `start()` so that both begin together (#2925); 0 before `result` has resolved. */
+  startDelayMs(): number;
   /** Tells the guest to begin. Throws before `result` has resolved and after `close()`. */
   start(): void;
   /** Terminal and idempotent: stops listening and rejects every still-pending promise with `closed`. */
@@ -136,7 +139,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   const result = deferred<HandshakeResult>();
   const sentAt = new Map<number, number>();
   const rtts: number[] = [];
-  let guest: Cosmetics | null = null, guestLink: string | null = null, ready: HandshakeResult | null = null, failed = false, closed = false;
+  let guest: Cosmetics | null = null, guestLink: string | null = null, ready: HandshakeResult | null = null, failed = false, closed = false, waitMs = 0;
 
   const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
   const off = o.channel.onMessage((msg: NetMsg) => {
@@ -153,7 +156,9 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
       const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
-      ready = { rules: cloneRules(rules), seed, daytime, seasons: [...seasons], delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest], ...(playlist ? { playlist: { ...playlist } } : {}) };
+      const delay = delayFor(median, tickMs);
+      waitMs = startDelayMs(Math.min(...rtts), { delay, tickMs });   // the shortest, as the alignment in the match reads it
+      ready = { rules: cloneRules(rules), seed, daytime, seasons: [...seasons], delay, maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest], ...(playlist ? { playlist: { ...playlist } } : {}) };
       result.resolve(ready);
     }
   });
@@ -162,6 +167,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),
+    startDelayMs: () => waitMs,
     start() {
       if (closed) throw new HandshakeError('closed');
       if (!ready) throw new Error('handshake: start() before the guest is ready');

@@ -1,0 +1,61 @@
+/**
+ * Keeps both sides of a match at the same tick (#2925). The host used to begin when it sent `start` and led for the whole match,
+ * so only the host had to guess the other player's moves. Now the host waits half a round trip, and in the match the side that
+ * leads runs its tick clock a little slower until both agree. No tick is skipped or run twice, and nothing goes over the wire
+ * for it: each side reads the other's clock from the tick numbers of its inputs and from the measured round trip.
+ */
+
+/** How much slower the leading side runs. */
+export const SLOWDOWN = 0.02;
+/** Lead in ticks at which a side begins to run slower, and at which it stops. Screens that refresh half a tick apart must not make both sides take turns. */
+const LEAD_START = 0.75, LEAD_STOP = 0.25;
+/** Inputs (half a second of them) and round trips the estimate reads: the smallest of each, so one late message is no lead. */
+const HEARD = 30, ROUND_TRIPS = 5;
+
+/** Time the input delay must cover beyond the way of an input. Without it a Turbo match at 100 ms gets more corrections in step than apart. */
+const SPARE_MS = 4;
+
+/** The input delay and the tick of one match. */
+export interface TickTiming { delay: number; tickMs: number }
+
+/**
+ * Whether sides in step gain: the input delay covers the way of an input. On a longer way both have to guess, and sharing the
+ * host's lead would only give the guest the host's jumps, so such a link stays as it was.
+ */
+const covered = (rttMs: number, { delay, tickMs }: TickTiming): boolean => rttMs / 2 + SPARE_MS <= delay * tickMs;
+
+/** How long the host waits after `start`, for the round trip of the handshake: the message needs half of it. */
+export const startDelayMs = (rttMs: number, timing: TickTiming): number => (covered(rttMs, timing) ? rttMs / 2 : 0);
+
+export interface ClockAlign {
+  /** This side ran a tick. */
+  ticked(): void;
+  /** The input the other side sampled at `remoteTick` arrived for the first time, while this side has run `ticks` ticks. */
+  heard(remoteTick: number, ticks: number): void;
+  /** A pause or a lost link: what was heard before says nothing about the clocks after it. */
+  reset(): void;
+  /** Speed for the tick clock: 1, or `1 - SLOWDOWN` while this side leads. */
+  pace(roundTrips: readonly number[]): number;
+}
+
+export function createClockAlign({ now, ...timing }: TickTiming & { now: () => number }): ClockAlign {
+  const { tickMs } = timing;
+  /** How far this side was past each input's tick when it arrived, in ticks; still holds the way of the input. */
+  let past: number[] = [];
+  let tickedAt = 0, slow = false;
+  return {
+    ticked() { tickedAt = now(); },
+    heard(remoteTick, ticks) {
+      past.push(ticks + Math.min(1, (now() - tickedAt) / tickMs) - (remoteTick + 1));
+      if (past.length > HEARD) past.shift();
+    },
+    reset() { past = []; slow = false; },
+    pace(roundTrips) {
+      const rttMs = Math.min(...roundTrips.slice(-ROUND_TRIPS));   // Infinity while none is measured
+      if (past.length < HEARD || !covered(rttMs, timing)) { slow = false; return 1; }
+      const lead = Math.min(...past) - rttMs / 2 / tickMs;
+      slow = lead > (slow ? LEAD_STOP : LEAD_START);
+      return slow ? 1 - SLOWDOWN : 1;
+    },
+  };
+}
