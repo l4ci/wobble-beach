@@ -15,6 +15,8 @@ import { signalingUrl, test } from './signaling';
  */
 interface Case { name: string; gapMs?: number; left?: 'host' | 'guest' }
 const GAPS: readonly Case[] = [1000, 2000, 3000].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
+/** Nothing gets through, no new connection either, until one side has given the old one up and the other one has not or only just has. */
+const LONG_GAPS: readonly Case[] = [9800, 10_500, 11_300].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
 const LOSSES: readonly Case[] = [{ name: 'path gone' }, { name: 'path gone, host left its network', left: 'host' }, { name: 'path gone, guest left its network', left: 'guest' }];
 
 /** A way to the signaling server whose client end can die alone: the server gets no close and no pong any more. */
@@ -90,7 +92,7 @@ async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<s
 }
 
 test.afterEach(closeOpenedPages);
-for (const [title, cases] of [['a gap in the path', GAPS], ['the path is gone', LOSSES]] as const) {
+for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES]] as const) {
   test(`standstill after ${title}`, async ({ browser }) => {
     test.setTimeout(150_000);
     // Three matches side by side: the times are network times, not processor times.

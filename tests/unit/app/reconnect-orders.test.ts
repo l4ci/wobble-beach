@@ -17,6 +17,7 @@ import { seededRng } from '../../../src/sim/rng';
  * Each test pins one order of events of the reconnect.
  */
 const LATENCY = 10;
+const RELAY = 'turn:relay.example:3478?transport=udp';
 /** Measured in Chromium: how long after the path died each side says `disconnected`. */
 const DISCONNECTED_AFTER = { host: 5500, guest: 7450 } as const;
 type Side = 'host' | 'guest';
@@ -56,8 +57,10 @@ function netPeerConnection(net: Net) {
     dc: NetChannel | null = null;
     /** The DTLS fingerprint this connection shows: its side's page certificate, else a fresh one per connection. */
     readonly print: string;
-    constructor(config?: { certificates?: Array<{ print?: string }> }) {
-      super(); NetPC.byId.set(this.id, this);
+    readonly relay: boolean;
+    constructor(config?: { certificates?: Array<{ print?: string }>; iceServers?: Array<{ urls: string | string[] }> }) {
+      super(); this.relay = config?.iceServers?.some(s => [s.urls].flat().includes(RELAY)) ?? false;
+      NetPC.byId.set(this.id, this);
       this.print = config?.certificates?.[0]?.print ?? `FF:${this.id.toString(16).toUpperCase()}`;
     }
     get remoteDescription(): { sdp: string } | null {
@@ -94,7 +97,8 @@ function netPeerConnection(net: Net) {
       if (c.pc !== this.remote) throw new Error('OperationError: unknown ufrag');
     }
     pairWith(other: NetPC | undefined): void {
-      if (!net.iceOpen || this.closed || !other || other.closed || !this.dc) return;
+      if (this.closed || !other || other.closed || !this.dc) return;
+      if (!net.iceOpen) { net.waiting.push(() => this.pairWith(other)); return; }
       const incoming = new NetChannel();
       this.dc.peer = incoming; incoming.peer = this.dc;
       other.dc = incoming;
@@ -114,14 +118,23 @@ interface NetSocket extends Signaling { member: Member; side: Side; ended: boole
 class Net {
   nextPc = 1;
   iceOpen = true;
+  /** Connections that found no path yet: ICE keeps trying, so they open when there is one (`openIce`). */
+  waiting: Array<() => void> = [];
+  openIce(): void { this.iceOpen = true; for (const go of this.waiting.splice(0)) go(); }
   pair: Record<Side, NetChannel> | null = null;
-  ends: Record<Side, { setIce(state: RTCIceConnectionState): void }> | null = null;
-  rooms = createRooms({ now: () => Date.now(), idleMs: 5 * 60_000 });
+  ends: Record<Side, { closed: boolean; relay: boolean; setIce(state: RTCIceConnectionState): void }> | null = null;
+  rooms = createRooms({ now: () => Date.now(), idleMs: 5 * 60_000, turn: { urls: [RELAY], secret: 'a'.repeat(32) } });
+  /** Every request for relay credentials, in order. */
+  turnAsks: Array<{ side: Side; served: boolean }> = [];
   sockets: NetSocket[] = [];
   /** The `running` of every `match` message the host sent, in order. */
   matchSent: boolean[] = [];
   /** Sides whose device reaches no server: their sockets carry nothing and new ones do not open. */
   offline = new Set<Side>();
+  /** How long a dead socket takes to report the close the page asked for: the browser waits for an answer from the server. */
+  closeAfter = 0;
+  /** How long a new socket of a side takes to open. */
+  openAfter: Partial<Record<Side, number>> = {};
   connectSignaling(side: Side): Signaling {
     const messageCbs = new Set<(m: ServerMsg) => void>();
     const closeCbs = new Set<() => void>();
@@ -130,7 +143,9 @@ class Net {
       s.ended = true;
       for (const cb of [...closeCbs]) cb();
     };
-    const member: Member = {
+    const opensAt = Date.now() + (this.openAfter[side] ?? 0);
+    const member: Member & { address: string } = {
+      address: side,
       send: msg => {
         const raw = JSON.stringify(msg);
         setTimeout(() => { if (!s.ended && !s.mute) { const m = parseServerMsg(raw)!; for (const cb of [...messageCbs]) cb(m); } }, LATENCY);
@@ -144,8 +159,12 @@ class Net {
       },
       onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
       onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
-      onOpen(cb) { if (!s.mute) cb(); return () => {}; },
-      close: () => { if (s.ended) return; end(); setTimeout(() => this.rooms.leave(member, true), LATENCY); },   // a dead socket tells the server nothing
+      onOpen(cb) {
+        const wait = opensAt - Date.now(), go = () => { if (!s.ended) cb(); };
+        if (!s.mute) { if (wait > 0) setTimeout(go, wait); else go(); }
+        return () => {};
+      },
+      close: () => { if (s.ended) return; if (s.mute && this.closeAfter) { setTimeout(end, this.closeAfter); return; } end(); setTimeout(() => this.rooms.leave(member, true), LATENCY); },   // a dead socket tells the server nothing
     };
     (s as NetSocket & { end(): void }).end = end;
     this.sockets.push(s);
@@ -158,8 +177,8 @@ class Net {
     if (!msg) { fail('bad-request'); return; }
     switch (msg.t) {
       case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
-      case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat }); break; }
-      case 'turn': { const ice = this.rooms.turn(s.member, msg.turnUser); s.member.send({ t: 'turn', request: msg.request, ...(ice ? { ice } : {}) }); break; }
+      case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat, msg.turnUser); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat, peer: r.peer, ...(r.ice ? { ice: r.ice } : {}) }); break; }
+      case 'turn': { const ice = this.rooms.turn(s.member, msg.turnUser); this.turnAsks.push({ side: s.side, served: !!ice }); s.member.send({ t: 'turn', request: msg.request, ...(ice ? { ice } : {}) }); break; }
       case 'match': this.rooms.setMatch(s.member, msg.running); if (s.side === 'host') this.matchSent.push(msg.running); break;
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;
       case 'leave': this.rooms.leave(s.member); break;
@@ -185,7 +204,7 @@ class Net {
     return () => {
       timers.forEach(clearTimeout);
       p.host.heal(); p.guest.heal();
-      ends.host.setIce('connected'); ends.guest.setIce('connected');
+      if (!ends.host.closed && !ends.guest.closed) { ends.host.setIce('connected'); ends.guest.setIce('connected'); }   // a closed end answers no check
     };
   }
   /** The network under the link goes: `side` notices its channel closed; the other side notices when it is cut too. */
@@ -590,6 +609,136 @@ describe('how long the match stands still (issue 2931)', () => {
     expect(phases()).toEqual(['playing', 'playing']);
     expect(net.pair!.host.readyState).toBe('open');
     expect(net.pair!.guest.readyState).toBe('open');
+  });
+
+  it.each([9550, 9800, 10_500, 11_300])('comes together again at once when the path returns after %i ms: one side gave the link up, the other had not or only just', async gap => {
+    const rig = await match(), { net, advance, phases } = rig;
+    net.iceOpen = false;   // no other path either
+    const heal = net.losePath();
+    await advance(gap);
+    heal(); net.openIce();
+    expect(await standstill(rig)).toBeLessThan(1000);
+    await advance(20_000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    // The next loss: nothing old is left that the host could wait for.
+    net.losePath();
+    expect(await standstill(rig)).toBeLessThan(7000);
+  });
+
+  it('the host asks again when the guest it heard before stopped listening', async () => {
+    const rig = await match(), { net, advance } = rig;
+    net.iceOpen = false;
+    const heal = net.losePath();
+    await advance(7500);   // both prepare, the host heard `ready`
+    heal();   // both go back to the old path; the prepared connection never opened
+    await advance(20_000);   // the guest's try is over too
+    net.waiting = []; net.iceOpen = true;
+    net.losePath();
+    expect(await standstill(rig)).toBeLessThan(7000);
+  });
+
+  describe('a dead socket of a match the player left', () => {
+    /** The guest's network hangs: its socket looks open, the link is gone, and it leaves the match while it looks for the host. */
+    async function leftHanging(closeAfter: number) {
+      const rig = await match(), { net, advance, guest } = rig;
+      net.closeAfter = closeAfter;
+      net.sockets.filter(s => s.side === 'guest').at(-1)!.mute = true;
+      net.cut('host'); net.cut('guest');
+      await advance(2500);   // the wait for relay credentials is over, the 3 s for an answer of the server are not
+      guest.svc.leave();
+      await advance(100);
+      return { ...rig, before: net.sockets.length };
+    }
+    const own = (net: Net) => net.sockets.filter(s => s.side === 'guest');
+    it.each([2500, 4000, 10_000])('leaves the new room alone (the old socket reports its close after %i ms)', async closeAfter => {
+      const { net, advance, guest, before } = await leftHanging(closeAfter);
+      guest.svc.host(RULES);
+      await advance(200);
+      const code = guest.c.code, socket = own(net).at(-1)!;
+      expect(code).toMatch(/^[A-Z0-9]{4}$/);
+      await advance(15_000);
+      expect([guest.c.code, guest.c.phase, socket.ended, net.rooms.has(socket.member)]).toEqual([code, 'waiting', false, true]);
+      expect(net.sockets.slice(before).filter(s => s.side === 'guest')).toEqual([socket]);
+    });
+    it.each([2500, 4000, 10_000])('leaves the new search alone (the old socket reports its close after %i ms)', async closeAfter => {
+      const { net, advance, guest, before } = await leftHanging(closeAfter);
+      guest.svc.quick();
+      await advance(200);
+      const socket = own(net).at(-1)!, phase = guest.c.phase;
+      await advance(12_000);
+      expect([guest.c.phase, socket.ended]).toEqual([phase, false]);
+      expect(net.sockets.slice(before).filter(s => s.side === 'guest')).toEqual([socket]);
+    });
+  });
+
+  it.each([['host', true], ['guest', true], ['host', false], ['guest', false]] as const)('the first new connection has the relay on both sides when the %s comes back on a new socket (the server still holds the old one: %s)', async (side, zombie) => {
+    const rig = await match(), { net } = rig;
+    expect([net.ends!.host.relay, net.ends!.guest.relay]).toEqual([true, true]);
+    await rig.advance(20_000);
+    const before = net.nextPc;
+    net.turnAsks.length = 0;
+    net.losePath();
+    net.killSocket(side, { zombie });
+    expect(await standstill(rig)).toBeLessThan(3000);
+    expect(net.nextPc - before).toBeLessThanOrEqual(3);   // the host offers once; the guest may listen twice
+    expect([net.ends!.host.relay, net.ends!.guest.relay]).toEqual([true, true]);
+    expect(net.turnAsks.filter(a => !a.served)).toEqual([]);
+    expect(net.turnAsks.length).toBeLessThanOrEqual(2);
+  });
+
+  it('lets a slow new socket finish: it opens after 5 s, and no other one is opened meanwhile', async () => {
+    const { net, advance, phases } = await match(), before = net.sockets.length;
+    net.sockets.filter(s => s.side === 'guest').at(-1)!.mute = true;
+    net.openAfter.guest = 5000;
+    net.cut('host'); net.cut('guest');
+    await advance(9000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.sockets.length - before).toBe(1);
+  });
+
+  describe('during the change-over', () => {
+    /** The path is gone, both sides prepare another connection, and the match still counts the old one. */
+    async function preparing() {
+      const rig = await match(), { net, advance, phases, host, guest } = rig;
+      net.iceOpen = false;
+      const old = net.pair, heal = net.losePath();
+      await advance(7500);
+      expect(phases()).toEqual(['playing', 'playing']);
+      expect(net.waiting.length).toBeGreaterThan(0);
+      return { ...rig, old, heal, on: { host: onlineMatch(host.app), guest: onlineMatch(guest.app) } };
+    }
+    it.each(['host', 'guest'] as const)('a pause of the %s goes over to the new connection', async side => {
+      const { net, advance, phases, on, old } = await preparing();
+      on[side].pause('menu');
+      net.openIce();
+      await advance(3000);
+      expect(net.pair).not.toBe(old);
+      expect(phases()).toEqual(side === 'host' ? ['paused-local', 'paused-remote'] : ['paused-remote', 'paused-local']);
+      on[side].resume();
+      await advance(5000);
+      expect(phases()).toEqual(['playing', 'playing']);
+    });
+    it.each(['host', 'guest'] as const)('the %s gives up: the match ends for both and stays ended', async side => {
+      const { net, advance, phases, on } = await preparing();
+      expect(on[side].giveUp()).toBe(true);
+      net.openIce();
+      await advance(70_000, 500);
+      expect(phases()).toEqual(['ended', 'ended']);
+    });
+    it('a rematch after a match that ended then starts on a working link', async () => {
+      const { net, advance, phases, on, heal, host, guest } = await preparing();
+      expect(on.guest.giveUp()).toBe(true);
+      heal(); net.openIce();
+      await advance(3000);
+      expect(phases()).toEqual(['ended', 'ended']);
+      const seed = host.o.seed;
+      host.svc.rematch(); guest.svc.rematch();
+      await advance(6000);
+      expect(phases()).toEqual(['playing', 'playing']);
+      expect(host.o.seed).toBe(guest.o.seed);
+      expect(host.o.seed).not.toBe(seed);
+      expect([net.pair!.host.readyState, net.pair!.guest.readyState]).toEqual(['open', 'open']);
+    });
   });
 
   it('keeps the link when only the signaling sockets die (a server restart)', async () => {
