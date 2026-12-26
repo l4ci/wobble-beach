@@ -15,6 +15,8 @@ import { createAccountCloud } from './account-cloud';
 import { accountRequestsFor } from './account-request';
 import { BUILD_ID } from '../config/build';
 import { applyLanguage, languageFromPath } from './language';
+import { ChoiceJournal } from '../storage/choice-journal';
+import type { SaveRepository } from '../storage/repository';
 import { browserTabs, onAccountStoreWrite } from './tabs';
 import { ReplayStore } from '../storage/replay-store';
 import { ReplayService } from './replay-service';
@@ -56,6 +58,11 @@ export async function createHost() {
     onCollectionChanged: reason => collectionHandler(reason),
   }) : null;
 
+  // Records a profile switch or an input choice at once, so a reload before the locked write keeps it (#2920).
+  const repo: SaveRepository = new ChoiceJournal(accountCloud?.repo ?? guestCloud.repo, {
+    kv: localStorageKv(), scope: () => accountCloud?.repo.scope ?? null, pageId: `${performance.timeOrigin}`,
+  });
+
   // Lazy: first lookup happens in wire()/boot(), not at construction.
   let canvasEl: HTMLCanvasElement | undefined, ctx2d: CanvasRenderingContext2D | undefined;
   const canvas = (): HTMLCanvasElement => canvasEl ??= document.getElementById('c') as HTMLCanvasElement;
@@ -83,7 +90,7 @@ export async function createHost() {
     accountCloud,
     /** Device settings bypass the account collection; history must never enter profile sync. */
     deviceRepo: guestCloud.repo,
-    repo: accountCloud?.repo ?? guestCloud.repo,
+    repo,
     replayService: new ReplayService(new ReplayStore(localStorageKv())),
     /** Started after local play is ready and the initial identity query has settled. */
     startCloud: (): Promise<void> => (accountCloud ?? guestCloud).start(),
