@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arm, AUTO_REFRESH_GAP_MS, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
+import { arm, AUTO_REFRESH_GAP_MS, fire, FOLLOW_POLL_MS, followPolled, followWait, IDLE_MS, initSchedule, MAX_BACKOFF_MS, online, refreshFailureStatus, resume, settle } from '../../../src/app/account-schedule';
 
 const visible = { hidden: false, pendingPush: false };
 
@@ -115,6 +115,22 @@ describe('account schedule: settle', () => {
   it('a success clears the failures and the backoff', () => {
     const failed = settle(initSchedule(), { failed: true, retryAfterMs: null, now: 0 });
     expect(settle(failed, { failed: false, retryAfterMs: null, now: 5 })).toMatchObject({ failures: 0, backoffUntil: 0 });
+  });
+});
+
+describe('account schedule: online again', () => {
+  const failed = (retryAfterMs: number | null, s = initSchedule(), now = 0) => settle(s, { failed: true, retryAfterMs, now });
+  it('ends a wait that came from failures', () => {
+    expect(online(failed(null), 10)).toMatchObject({ state: { backoffUntil: 0 }, next: 'refresh' });
+  });
+  it('does nothing without a failure', () => {
+    expect(online(initSchedule(), 10)).toEqual({ state: initSchedule(), next: null });
+  });
+  it('falls back to the wait the server asked for, and refreshes once that is over', () => {
+    const s = { ...failed(60_000), backoffUntil: 300_000 };
+    expect(failed(null, failed(90_000), 1_000).backoffUntil).toBe(90_000);
+    expect(online(s, 2_000)).toMatchObject({ state: { backoffUntil: 60_000 }, next: 'arm' });
+    expect(online(s, 60_000)).toMatchObject({ next: 'refresh' });
   });
 });
 

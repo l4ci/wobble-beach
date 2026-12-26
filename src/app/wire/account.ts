@@ -136,7 +136,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     code: takeReferralLink(location, history), intake: referralIntake,
     guest: () => identity.view.session === null, read: code => readReferralInvitation(api, code),
   });
-  if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); });
+  if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); accountCloud?.online(); });
   const careerWon = (profileId: string, opponentId: string): void => {
     if (!h.core.profiles.recordVerifiedCareerWin(profileId, opponentId)) return;
     for (const screen of [h.profileScreens.career, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) {

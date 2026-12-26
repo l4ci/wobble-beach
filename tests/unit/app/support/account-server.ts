@@ -83,8 +83,8 @@ export async function client(s: ReturnType<typeof server>, name = 'Local', secre
   s.devices.set(secret, { collection: collection('Device cloud'), revision: 2, linked: false });
   let apply = true, hidden = false, idle = true; const foreign: (() => void)[] = [];
   const onCollectionChanged = vi.fn(async (reason: string) => reason === 'incoming');
-  const pause = vi.fn(async () => {}), start = vi.fn(async () => {});
-  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', requests: s.requests, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, hidden: () => hidden, canReloadNow: () => idle, changed() {}, onAccountStoreWrite: (fn: () => void) => { foreign.push(fn); }, onCollectionChanged };
+  const pause = vi.fn(async () => {}), start = vi.fn(async () => {}), changed = vi.fn();
+  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', requests: s.requests, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, hidden: () => hidden, canReloadNow: () => idle, changed, onAccountStoreWrite: (fn: () => void) => { foreign.push(fn); }, onCollectionChanged };
   let cloud = createAccountCloud(d);
-  return { get cloud() { return cloud; }, guest, kv, data, exclusive, timers, delays, pause, start, onCollectionChanged, foreign, setApply(v: boolean) { apply = v; }, setHidden(v: boolean) { hidden = v; }, setIdle(v: boolean) { idle = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
+  return { get cloud() { return cloud; }, guest, kv, data, exclusive, timers, delays, pause, start, changed, onCollectionChanged, foreign, setApply(v: boolean) { apply = v; }, setHidden(v: boolean) { hidden = v; }, setIdle(v: boolean) { idle = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
 }

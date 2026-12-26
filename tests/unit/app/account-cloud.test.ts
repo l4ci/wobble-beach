@@ -1068,3 +1068,75 @@ describe('1533 fence: the client takes the server\'s protected fields from each 
     expect(await c.cloud.repo.loadStats('p')).toMatchObject({ gold: own, games: 2 });
   });
 });
+
+describe('#2888: the shown save state follows the outbox', () => {
+  const rename = async (c: Awaited<ReturnType<typeof client>>, name: string) => {
+    const { profiles } = await c.cloud.repo.loadProfiles(); profiles[0].name = name;
+    expect((await c.cloud.repo.saveProfiles(profiles, 'p')).ok).toBe(true);
+  };
+  it('a local write is on its way until the push answers, and redraws at once', async () => {
+    const s = server(), c = await linked(s);
+    c.changed.mockClear();
+    await rename(c, 'Renamed');
+    expect(c.cloud.view.status).toBe('pending');
+    expect(c.changed).toHaveBeenCalledOnce();
+    await rename(c, 'Renamed again');
+    expect(c.changed).toHaveBeenCalledOnce();
+    await settleTimers(c);
+    expect(c.cloud.view.status).toBe('ready');
+    expect(names(s.account!.collection)).toEqual(['Renamed again']);
+  });
+  it('a write that changes nothing keeps the check, without a redraw', async () => {
+    const c = await linked(server());
+    c.changed.mockClear();
+    await rename(c, 'Local');
+    expect(c.cloud.view.status).toBe('ready');
+    expect(c.changed).not.toHaveBeenCalled();
+  });
+});
+
+describe('#2888: the browser is online again', () => {
+  const requests = (s: ReturnType<typeof server>) => s.answer.mock.calls.length;
+  it('ends the wait after failed polls with one refresh at once', async () => {
+    const s = server(), c = await linked(s);
+    s.offline(true);
+    await c.cloud.refresh(); await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('error');
+    s.offline(false); c.timers.splice(0);
+    const before = requests(s);
+    c.cloud.online();
+    expect(c.cloud.view.status).not.toBe('error');
+    await vi.waitFor(() => expect(c.cloud.view.busy).toBe(false));
+    expect(c.cloud.view.status).toBe('ready');
+    expect(requests(s)).toBe(before + 1);
+    c.cloud.online();
+    expect(requests(s)).toBe(before + 1);
+  });
+  it('a poll that was under way and fails after the event is repeated at once', async () => {
+    const s = server(), c = await linked(s);
+    let drop: (r: AccountReply) => void = () => {};
+    s.answer.mockImplementationOnce(() => new Promise<AccountReply>(resolve => { drop = resolve; }));
+    const poll = c.cloud.refresh();
+    await vi.waitFor(() => expect(s.answer).toHaveBeenCalled());
+    c.cloud.online();
+    drop(replyOf(0)); await poll;
+    await vi.waitFor(() => expect(c.cloud.view.busy).toBe(false));
+    expect(c.cloud.view.status).toBe('ready');
+  });
+  it('keeps the wait the server asked for, also after a later network failure', async () => {
+    const s = server(), c = await linked(s);
+    s.answer.mockImplementationOnce(() => Promise.resolve(replyOf(429, {}, 90_000)));
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('rate-limited');
+    const before = requests(s);
+    c.cloud.online();
+    expect(c.cloud.view).toMatchObject({ status: 'rate-limited', busy: false });
+    expect(requests(s)).toBe(before);
+    s.offline(true); await c.cloud.refresh(); s.offline(false);
+    const after = requests(s);
+    c.cloud.online();
+    expect(requests(s)).toBe(after);
+    // The live timer is the last one armed.
+    expect(c.delays.at(-1)).toBeGreaterThan(80_000);
+  });
+});
