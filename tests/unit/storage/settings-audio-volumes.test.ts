@@ -14,7 +14,8 @@ describe.each([
 ] as const)('$field ($issue)', ({ field }) => {
   it('defaults to full, and a save from before the field loads full', () => {
     expect(D[field]).toBe(MAX_VOLUME);
-    expect(dec({ volume: 4 })[field]).toBe(MAX_VOLUME);
+    expect(dec({ muted: false })[field]).toBe(MAX_VOLUME);
+    if (field !== 'ambienceVolume') expect(dec({ volume: 4 })[field]).toBe(MAX_VOLUME);
   });
   it('round-trips every step, zero included', () => {
     for (let v = 0; v <= MAX_VOLUME; v++) expect(decodeSettings(encodeSettings({ ...D, [field]: v }), D)[field]).toBe(v);
@@ -27,6 +28,13 @@ describe.each([
   it.each([-1, MAX_VOLUME + 1, 2.5, '5', null])('rejects %s as full', v => {
     expect(dec({ [field]: v })[field]).toBe(MAX_VOLUME);
   });
+});
+
+describe('background and crowd in a save from before the setting (#2880)', () => {
+  it.each([[0, 0], [4, 4], [undefined, MAX_VOLUME], [99, MAX_VOLUME]])('effects volume %s starts it at %s: the crowd was as loud as the effects', (volume, start) => {
+    expect(dec({ volume }).ambienceVolume).toBe(start);
+  });
+  it('a saved value wins over the effects volume', () => { expect(dec({ volume: 0, ambienceVolume: 6 }).ambienceVolume).toBe(6); });
 });
 
 describe('music volume default of a build (#2348)', () => {

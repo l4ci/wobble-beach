@@ -5,8 +5,7 @@ import type { End } from '../audio/match-sounds';
 import type { MusicPlayer } from '../audio/music';
 import type { Arena } from '../config/arenas';
 import type { EffectSinks } from '../game/effects-bridge';
-import { shownMatchArena } from '../game/match-arena';
-import { matchLiveness, matchRuns } from '../game/match-liveness';
+import { matchLiveness, matchRuns, type MatchLiveness } from '../game/match-liveness';
 import { deviceLost, replayLost } from '../game/match-rules';
 import type { AppState, Session } from '../game/state';
 import type { Side } from '../sim/types';
@@ -34,28 +33,27 @@ export function createMatchAudio(app: AppState, sounds: typeof gameSounds, crowd
 }
 
 /** Once per tick, after the match: ends the crowd when its match is left, restarted or paused, and when a replay is paused, closed or moved. */
-export function createCrowdWatch(session: Session, crowd: Pick<Crowd, 'stop' | 'reset'>): () => void {
+export function createCrowdWatch(session: Session, crowd: Pick<Crowd, 'stop' | 'reset'>): (liveness?: MatchLiveness) => void {
   let shown: unknown = null, tick = 0;
-  return () => {
+  return (liveness = matchLiveness(session)) => {
     const player = session.replayPlayer, now = player ?? session.matchIdentity;
     // A replay moves one tick at a time while it plays; anything else is a jump.
     const jumped = !!player && now === shown && player.tick !== tick && player.tick !== tick + 1;
     if (now !== shown || jumped) crowd.reset();
     shown = now; tick = player?.tick ?? 0;
     // A replay that ran to its end keeps its last cheer.
-    if (player ? !player.playing && player.tick < player.length : !matchRuns(session)) crowd.stop();
+    if (player ? !player.playing && player.tick < player.length : !matchRuns(session, liveness)) crowd.stop();
   };
 }
 
 /**
- * Once per tick, after the match: the background of the arena (#2880) plays while a match or a replay runs. It ends with the match,
- * not with the result screen. Asks the player only when the answer changes, so a running match costs one comparison.
+ * Once per tick, after the match: the background of the arena (#2880) plays while a match runs. It ends with the match, not with the
+ * result screen, and a replay has none. Asks the player only when the answer changes.
  */
-export function createAmbienceWatch(session: Session, ambience: Pick<MusicPlayer, 'want'>): () => void {
+export function createAmbienceWatch(session: Session, ambience: Pick<MusicPlayer, 'want'>): (liveness?: MatchLiveness) => void {
   let wanted: Arena | undefined;
-  return () => {
-    const player = session.replayPlayer, runs = player ? player.playing : matchRuns(session) && matchLiveness(session).live;
-    const arena = runs ? shownMatchArena(session) : undefined;
+  return (liveness = matchLiveness(session)) => {
+    const arena = !session.replayPlayer && liveness.live && matchRuns(session, liveness) ? session.arena : undefined;
     if (arena === wanted) return;
     wanted = arena; ambience.want(arena ? BEDS[arena] : null);
   };

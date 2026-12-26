@@ -3,11 +3,13 @@ import { wireAudio } from '../../../src/app/audio-wiring';
 import { createAmbienceWatch, createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
 import { crowd as matchCrowd, type Crowd } from '../../../src/audio/crowd';
 import type { gameSounds } from '../../../src/audio/game-sounds';
+import { unlockAudio } from '../../../src/audio/context';
 import { createFxState } from '../../../src/fx/state';
 import { ReplayPlayer } from '../../../src/game/replay-player';
 import { createAppState } from '../../../src/game/state';
 import type { GameMode } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
+import { FakeAudioContext } from '../audio/fake-audio';
 import { replayFixture } from '../../support/replay-fixture';
 
 const fakeCrowd = () => ({ hit: vi.fn(), point: vi.fn(), end: vi.fn(), matchPoint: vi.fn(), stop: vi.fn(), reset: vi.fn(), react: vi.fn() }) satisfies Crowd;
@@ -120,12 +122,12 @@ describe('the background of the arena (#2880)', () => {
     expect(wishes).toEqual(['city', 'cove']);
     S.attract = {} as NonNullable<typeof S.attract>; watch(); expect(wishes.at(-1)).toBeNull();
   });
-  it('a replay plays the arena of its match while it runs', async () => {
+  it('stays silent in a replay, also over a match that goes on behind it', async () => {
     const { S, wishes, watch } = watched(), player = new ReplayPlayer(), { doc } = replayFixture(600);
     await player.load({ ...doc, rules: { ...doc.rules, custom: { ...doc.rules.custom, on: true, arena: 5 } } });
-    S.match.phase = 'menu'; S.arena = 'city'; S.replayPlayer = player;
-    player.play(); watch(); player.pause(); watch();
-    expect(wishes).toEqual(['canyon', null]);
+    S.arena = 'city'; S.replayPlayer = player; player.play(); watch(); player.advance(); watch();
+    expect(wishes).toEqual([]);
+    S.replayPlayer = null; watch(); expect(wishes).toEqual(['city']);
   });
 });
 
@@ -138,5 +140,22 @@ describe('a hidden tab (#2878)', () => {
     doc.dispatchEvent(new Event('visibilitychange')); expect(stop).not.toHaveBeenCalled();
     doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
     doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
+  });
+  it('stops the arena background, and brings it back when the tab shows again (#2880)', async () => {
+    vi.stubGlobal('MutationObserver', class { observe(): void {} });
+    vi.stubGlobal('window', { AudioContext: FakeAudioContext });
+    vi.stubGlobal('fetch', async () => new Response(new ArrayBuffer(8)));
+    FakeAudioContext.made = [];
+    const samples = new Float32Array(48000 * 6).fill(0.3);
+    FakeAudioContext.decode = () => Promise.resolve({ numberOfChannels: 1, sampleRate: 48000, length: samples.length, getChannelData: () => samples });
+    const doc = Object.assign(new EventTarget(), { hidden: false, documentElement: {} }), { S } = setup();
+    S.arena = 'cove';
+    unlockAudio();
+    const loops = () => FakeAudioContext.made.flatMap(c => c.sources).filter(s => s.loop), playing = () => loops().filter(s => s.stopAt === null).length;
+    const wiring = wireAudio(doc as unknown as Document, S);
+    wiring.frame(); await vi.waitFor(() => expect(playing()).toBe(1));
+    doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(0);
+    doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(1); expect(loops()).toHaveLength(2);
+    S.match.phase = 'paused'; wiring.frame(); expect(playing()).toBe(0);
   });
 });

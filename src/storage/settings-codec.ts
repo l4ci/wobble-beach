@@ -103,8 +103,8 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.pointSound = POINT_SOUND_STYLES.includes(st.pointSound) ? st.pointSound : 'whistle';
   out.volume = decodeVolume(st.volume);   // old saves have none: full, as before
-  out.ambienceVolume = decodeVolume(st.ambienceVolume);   // #2880, #2299, #2315: saves before them have none: full
-  out.uiVolume = decodeVolume(st.uiVolume);
+  out.ambienceVolume = decodeVolume(st.ambienceVolume, out.volume);   // #2880: before it the crowd played at the effects volume
+  out.uiVolume = decodeVolume(st.uiVolume);   // #2299, #2315: saves before them have none: full
   out.musicVolume = decodeVolume(st.musicVolume, defaults.musicVolume);
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';

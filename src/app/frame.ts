@@ -1,7 +1,6 @@
 import { arenaArt, homeArenaHeld, menuSceneChanged } from './arena-load';
-import { fixedDaytime, type Arena } from '../config/arenas';
+import { arenaOf, fixedDaytime, type Arena } from '../config/arenas';
 import { createImpactMotion } from '../fx/impact-motion';
-import { shownMatchArena } from '../game/match-arena';
 import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0, GROUND } from '../config/constants';
 import { screenMeta, type ScreenId } from '../config/screens';
@@ -262,7 +261,7 @@ export function createFrame(d: FrameDeps) {
     const hud = d.hud?.() ?? null;
     if (hud) scene.drawHud = hud.drawHudLayer;
     const doc = S.replayPlayer?.doc;
-    const id = shownMatchArena(S);
+    const id = doc ? doc.scenery?.arena ?? (doc.rules.custom.on ? arenaOf(doc.rules.custom.arena, doc.seed) : undefined) : S.arena;
     const art = arenaArt();
     const board = !doc && match.phase === 'tourney' && !!scene.noFigures;
     const screen = !doc && (match.phase === 'menu' || S.attract) ? d.visibleScreen() : null;

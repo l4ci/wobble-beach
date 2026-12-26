@@ -84,7 +84,7 @@ export const backgrounds = {
   stop(): void { if (this.timer) window.clearTimeout(this.timer); this.timer = 0; this.player?.want(null); },
 };
 const background = (arena: Arena): SoundEntry => ({
-  code: `background.${arena}`, group: 'background', label: `Background, ${arena}`, when: `A match or a running replay in the ${arena} arena: ${BED_WHAT[arena]}. Plays ten seconds across the loop point.`,
+  code: `background.${arena}`, group: 'background', label: `Background, ${arena}`, when: `A match in the ${arena} arena: ${BED_WHAT[arena]}. Plays ten seconds across the loop point.`,
   uses: [`backgrounds.${arena}`], play: () => { backgrounds.play(arena); },
 });
 

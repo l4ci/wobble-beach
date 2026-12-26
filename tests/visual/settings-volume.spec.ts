@@ -59,14 +59,14 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
   await expect(number).toHaveValue('4');
 });
 
-test('settings: "Background and crowd" sits under the effects volume, starts full in an old save and persists (#2880) @desktop @mobile', async ({ page }) => {
+test('settings: "Background and crowd" sits under the effects volume, starts at the effects volume in an old save and persists (#2880) @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
   await page.click('#settings-button');
   await page.click('#settings-tab-sound');
   const slider = page.locator('#settings-ambience-volume');
-  await expect(slider).toHaveValue('10');   // the preset is a save from before the setting
+  await expect(slider).toHaveValue('10');   // the preset is a save from before the setting, with full effects
   await expect(slider).toHaveAttribute('min', '0');
   await expect(slider).toHaveAttribute('max', '10');
   const box = async (id: string) => (await page.locator(id).boundingBox())!;

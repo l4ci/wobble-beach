@@ -36,7 +36,10 @@ export function wireAudio(doc: Document, session: Session): AudioWiring {
   // A hidden tab draws no frame, so the crowd stops here and not in `frame`.
   doc.addEventListener('visibilitychange', () => { music.setHidden(doc.hidden); ambience.setHidden(doc.hidden); if (doc.hidden) crowd.stop(); });
   music.setHidden(doc.hidden); ambience.setHidden(doc.hidden);
-  const watchCrowd = createCrowdWatch(session, crowd), watchAmbience = backgroundsWanted() ? createAmbienceWatch(session, ambience) : () => {};
-  return { music, frame(): void { watchCrowd(); watchAmbience(); music.want(matchLiveness(session).present ? null : MENU_TRACK); } };
+  const watchCrowd = createCrowdWatch(session, crowd), watchAmbience = backgroundsWanted() ? createAmbienceWatch(session, ambience) : null;
+  return { music, frame(): void {
+    const liveness = matchLiveness(session);
+    watchCrowd(liveness); watchAmbience?.(liveness); music.want(liveness.present ? null : MENU_TRACK);
+  } };
 }
 
