@@ -14,7 +14,7 @@ import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
-import { driveLog } from '../fixtures/conformance/conformance';
+import { winningLog } from './winning-log';
 import { replayToFinish } from '../../src/sim/replay';
 import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
@@ -1241,7 +1241,7 @@ test('1725 career step syncs to a second device', async ({ browser }) => {
     expect(ticket).not.toHaveProperty('seed');
     const { seed } = await (await marked).json() as MatchStartReply;
     await expect.poll(() => harness(first, h => h.careerReady())).toBe(true);
-    const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+    const log = winningLog(seed, ticket.rules, ticket.initialFrame);
     expect(replayToFinish(log).winner).toBe(0);
     // Account for the accelerated match on both server clocks; keep its real too-fast check and re-simulation enabled.
     matchOffset += Math.ceil(log.frames.length / tickHz(ticket.rules) * 1000) + 1_000;
@@ -1286,7 +1286,7 @@ test('2788 a match log refused at its first send shows the notice once and takes
   await harness(page, h => h.startCareer('sunny'));
   const ticket = await (await issued).json() as MatchTicket, { seed } = await (await marked).json() as MatchStartReply;
   await expect.poll(() => harness(page, h => h.careerReady())).toBe(true);
-  const log = driveLog(seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+  const log = winningLog(seed, ticket.rules, ticket.initialFrame);
   await page.evaluate(frames =>
     (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.playCareer(frames), log.frames);
   await harness(page, h => { h.showResult(); });
