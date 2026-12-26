@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Project start and commands](../README.md)
 
-The cloud build has no account button in the main menu. The profile button opens a small menu with the profiles of this device and, as its last line, the account in words with one button: **Sign in** for a guest, else **Account**. The rule for the words and the mark is `accountLine` (`src/ui/components/account-line.ts`). The profile button shows a green check only while the save is in sync and a yellow `!` while the account needs the player (a save to choose, a device to link, a sync that is paused, off or failed, a link to confirm). A guest, a save on its way, a rate limit and an offline device have no mark. The button's accessible name states the session (`… · logged in` or `… · not logged in`). Without a configured account service the menu has no account line and the button no mark and no suffix.
+The cloud build has no account button in the main menu. The profile button opens a small menu with the profiles of this device and, as its last line, the account in words with one button: **Sign in** for a guest, else **Account**. The rule for the words and the mark is `accountLine` (`src/ui/components/account-line.ts`). The profile button shows a green check only while the save is in sync and a yellow `!` while the account needs the player (a save to choose, a device to link, a sync that is paused, off or failed, a link to confirm). A guest, a save on its way, a rate limit and an offline device have no mark. The button's accessible name ends with the same words. Without a configured account service the menu has no account line and the button no mark and no suffix.
 
 ## Profile and account
 
