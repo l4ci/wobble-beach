@@ -107,8 +107,24 @@ describe('crowd', () => {
 
   it('a new reaction takes over from the last one, so two never add up', async () => {
     const { ac, crowd } = await load();
-    crowd.point(0); ac.currentTime = 0.83; crowd.matchPoint();
+    crowd.point(0); ac.currentTime = 0.83; crowd.point(0);
     expect(ac.sources[0]!.stopAt).toBeCloseTo(0.83 + 0.26);
+  });
+
+  it('applause dies down over a second under the ooh of a match point, and a stop ends both at once (#2916)', async () => {
+    const { ac, crowd } = await load();
+    crowd.point(0); const cheer = ac.sources.at(-1)!;
+    ac.currentTime = 0.83; crowd.matchPoint(); const ooh = ac.sources.slice(ac.sources.indexOf(cheer) + 1);
+    expect(cheer.stopAt).toBeCloseTo(0.83 + 1.01);
+    ac.currentTime = 1; crowd.stop();
+    expect([cheer, ...ooh].filter(s => s.stopAt! > 1.06)).toEqual([]);
+  });
+
+  it('never leaves two former reactions fading (#2916)', async () => {
+    const { ac, crowd } = await load();
+    crowd.point(0); const cheer = ac.sources.at(-1)!;
+    ac.currentTime = 0.83; crowd.matchPoint(); ac.currentTime = 1; crowd.point(0);
+    expect(cheer.stopAt).toBeCloseTo(1.26);
   });
 
   it('a stop or a new reaction during the slow fade does not wait for its end (#2916)', async () => {
@@ -119,8 +135,15 @@ describe('crowd', () => {
     expect(second.stopAt).toBeCloseTo(5.26);
   });
 
-  /** Seconds a cheer sounded before #2916, from its start to the end of its fade. The end of a match played the whole file. */
-  const BEFORE = { point: 2.15, set: 2.85 };
+  /**
+   * Before #2916, seconds from the start of a cheer: where its full level ended, and where it was silent. A won match played
+   * the whole recording of that time, 3.0 s of the small cheer and 4.6 s of the big one, so its speed counts there.
+   */
+  const before = (moment: 'point' | 'set' | 'won', file: string, rate: number): { full: number; end: number } => {
+    if (moment !== 'won') return moment === 'point' ? { full: 1.9, end: 2.15 } : { full: 2.6, end: 2.85 };
+    const whole = (file.startsWith('cheer-big') ? 4.6 : 3) / rate;
+    return { full: whole, end: whole };
+  };
   it.each([['point', false], ['point', true], ['set', false], ['set', true], ['won', false], ['won', true]] as const)('the applause of %s (big: %s) lasts longer and fades out slowly before its recording ends (#2916)', async (moment, big) => {
     const { ac, crowd } = await load(() => 1);   // 1 draws the highest speed, which uses up a recording soonest
     crowd.react(moment, big);
@@ -134,9 +157,12 @@ describe('crowd', () => {
       expect(fade.value).toBeCloseTo(0);
       expect(fade.curve![0]).toBeCloseTo(level.gain.events[0]!.value);   // no step where the fade starts
       expect(source.stopAt!).toBeGreaterThanOrEqual(fade.at);
-      if (moment !== 'won') expect(seconds).toBeGreaterThan(BEFORE[moment] + 1);
-      const { file } = source.buffer as { file: string }, bytes = statSync(new URL(`../../../src/audio/sounds/${file}`, import.meta.url)).size;
-      expect(seconds * source.playbackRate.events[0]!.value).toBeLessThan(bytes * 8 / 56000 - 0.08);   // 56 kbit/s; the encoder pads up to 0.08 s
+      const { file } = source.buffer as { file: string }, rate = source.playbackRate.events[0]!.value, old = before(moment, file, rate);
+      expect(seconds).toBeGreaterThan(old.end + 1);
+      // After a point it dies down sooner, under the next serve; after a set and a match it first stays as loud as before.
+      if (moment !== 'point') expect(fade.from! - source.startAt!).toBeGreaterThanOrEqual(old.full - 1e-6);
+      const bytes = statSync(new URL(`../../../src/audio/sounds/${file}`, import.meta.url)).size;
+      expect(seconds * rate).toBeLessThan(bytes * 8 / 56000 - 0.08);   // 56 kbit/s; the encoder pads up to 0.08 s
     }
   });
 

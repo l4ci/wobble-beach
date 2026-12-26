@@ -149,7 +149,7 @@ bake('coins-2', layer(R + 'handle_coins.ogg', 0, 1.0, 0.5, onset=0.3), layer(C +
 # Crowd: a small beach crowd, a stadium roar, the breath before a match point, the sigh after a loss.
 # The cheers are longer than any use of them in crowd.ts, which fades them out before they end (#2916).
 bake('cheer-small-1', layer('hurray', 0, 1.0, 2.9, hp=200, skip=5.85, fout=1.1), layer('applause2', -3, 1.0, 5.5, hp=200, skip=0.75), bitrate='56k')
-bake('cheer-big-1', layer('football', 0, 1.0, 5.5, hp=140, skip=58.6), bitrate='56k')
+bake('cheer-big-1', layer('football', 0, 1.0, 7.5, hp=140, skip=58.6), bitrate='56k')
 bake('ooh-1', layer('ooh', 0, 1.0, 1.7, hp=180, skip=0.22), bitrate='56k')
 bake('aah-1', layer('ooh', 0, 0.92, 1.7, hp=160, skip=2.72), bitrate='56k')
 # The background of each arena (#2880).
