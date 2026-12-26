@@ -86,7 +86,7 @@
      The grid keeps 180px; a viewport too low for that scrolls the sheet instead of squeezing the tiles. */
   #m-inventory{--inv-grid-min:180px;--inv-body-min:var(--inv-grid-min)}
   @media (orientation:portrait){#m-inventory{--inv-grid-min:136px}}
-  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:max-content minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   #m-inventory:has(> .inv-foot[hidden]){margin-bottom:var(--safe-area-bottom)}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
