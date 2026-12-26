@@ -179,13 +179,14 @@ const leaderboardCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Ranked Classic and Turbo (#2926)
-const CLASSIC_ME = mine(3), PROVISIONAL_ME: LeaderboardMe = { state: 'listed', row: row(5, 'Ada', 'DE', 1031, { you: true, provisional: true, games: 4 }) };
+const CLASSIC_TOP: LeaderboardRow[] = [TOP[0]!, row(2, 'Juno', 'XX', 1688), row(3, 'Ada', 'DE', 1650, { you: true, publicId: PID.Ada }), ...TOP.slice(3)];
+const CLASSIC_ME: LeaderboardMe = { state: 'listed', row: CLASSIC_TOP[2]! }, PROVISIONAL_ME: LeaderboardMe = { state: 'listed', row: row(5, 'Ada', 'DE', 1031, { you: true, provisional: true, games: 4 }) };
 const TURBO_TOP: LeaderboardRow[] = [
   row(1, 'Kenji', 'JP', 1186, { publicId: PID.Kenji }), row(2, 'Bo', 'AT', 1142, { provisional: true, games: 4, publicId: PID.Bo }), row(3, 'Malik', 'TR', 1097, { publicId: PID.Malik }),
   row(4, 'Juno', 'XX', 1064, { provisional: true, games: 6 }), PROVISIONAL_ME.row, row(6, LONG, 'AT', 988, { provisional: true, games: 3 }),
 ];
 /** A reply of a server with both modes: the board of `mode`, and the own position in each. */
-const inMode = (mode: 'classic' | 'turbo', turbo: LeaderboardMe = PROVISIONAL_ME, classic: LeaderboardMe = CLASSIC_ME, top = mode === 'turbo' ? TURBO_TOP : withMe(classic)): LeaderboardReply =>
+const inMode = (mode: 'classic' | 'turbo', turbo: LeaderboardMe = PROVISIONAL_ME, classic: LeaderboardMe = CLASSIC_ME, top = mode === 'turbo' ? TURBO_TOP : CLASSIC_TOP): LeaderboardReply =>
   ({ ...reply(mode === 'turbo' ? turbo : classic, top), mode, modes: { classic, turbo } });
 const EU_TURBO: LeaderboardReply['regional'] = [{ scope: 'continent', region: 'EU', top: [TURBO_TOP[1]!, TURBO_TOP[4]!].map((r, i) => ({ ...r, rank: i + 1 })), me: { state: 'listed', row: { ...PROVISIONAL_ME.row, rank: 2 } } }];
 const MODES = '#lb-modes:not([hidden])[role=tablist]';
