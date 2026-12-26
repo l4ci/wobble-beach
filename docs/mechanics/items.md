@@ -230,6 +230,16 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | jethelmet | head-top | 240 | Starfish | ![jethelmet](../item-images/jethelmet.png) | – | – |
 | oxygenmask | mouth | 90 | Shell | ![oxygenmask](../item-images/oxygenmask.png) | – | – |
 | flightsuit | body | 240 | Starfish | ![flightsuit](../item-images/flightsuit.png) | – | – |
+| flatcap | head-top | 60 | Pebble | ![flatcap](../item-images/flatcap.png) | – | – |
+| argylevest | body | 130 | Shell | ![argylevest](../item-images/argylevest.png) | – | – |
+| avengerhat | head-top | 130 | Shell | ![avengerhat](../item-images/avengerhat.png) | – | – |
+| avengermask | eye-line | 90 | Shell | ![avengermask](../item-images/avengermask.png) | – | – |
+| avengercape | body | 240 | Starfish | ![avengercape](../item-images/avengercape.png) | – | – |
+| musketeerhat | head-top | 240 | Starfish | ![musketeerhat](../item-images/musketeerhat.png) | – | – |
+| musketeerbeard | mouth | 90 | Shell | ![musketeerbeard](../item-images/musketeerbeard.png) | – | – |
+| musketeertabard | body | 240 | Starfish | ![musketeertabard](../item-images/musketeertabard.png) | – | – |
+| camouniform | body | 240 | Starfish | ![camouniform](../item-images/camouniform.png) | – | – |
+| dogtags | neck | 110 | Shell | ![dogtags](../item-images/dogtags.png) | – | – |
 
 ## Level rewards
 
@@ -348,3 +358,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:snowball | 40 | Pebble | winter | ![ball:snowball](../item-images/ball%253Asnowball.png) |
 | ball:citrus | 40 | Pebble | – | ![ball:citrus](../item-images/ball%253Acitrus.png) |
 | ball:compass | 220 | Starfish | – | ![ball:compass](../item-images/ball%253Acompass.png) |
+| ball:golf | 40 | Pebble | – | ![ball:golf](../item-images/ball%253Agolf.png) |
