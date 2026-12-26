@@ -44,6 +44,11 @@ export function previewSkin(app: AppState, profile: Profile, itemIds: readonly s
   app.session.skins[0] = copy(itemIds.reduce(withItem, profile.skin));
 }
 
+/** Preview of a whole saved outfit (#2687): the menu figure wears exactly this skin, so a place it leaves empty is empty. */
+export function previewWholeSkin(app: AppState, skin: SkinRef): void {
+  if (showsMenuFigure(app)) app.session.skins[0] = copy(skin);
+}
+
 /** Discard the preview: the menu figure wears the stored skin again. */
 export function clearPreview(app: AppState, profile: Profile | null): void { assignMenuSkins(app, profile); }
 

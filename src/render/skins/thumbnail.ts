@@ -61,7 +61,9 @@ export function setCardBodyPatterned(itemIds: readonly string[]): boolean {
 export function drawSetThumb(ctx: CanvasRenderingContext2D, size: number, itemIds: readonly string[], palette: Palette): void {
   const loadout = setLoadoutIds({ items: itemIds });
   if (loadout.color) palette = PALETTES[loadout.color];
-  const skin = resolveSkin({ id: 'bumps', parts: loadout.parts });
+  // Only a player's own set names a head shape (#2687); the built-in sets show the default one.
+  const isHead = (id: string) => itemById(id)?.slot === 'headShape';
+  const skin = resolveSkin({ id: loadout.parts.find(isHead) ?? 'bumps', parts: loadout.parts.filter(id => !isHead(id)) });
   const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0);
   frames['eye-line'].frontEye = frontEyeCenter(skin.eyes);
   // Include the complete body and each part's approved envelope, with four world-pixels of breathing room.

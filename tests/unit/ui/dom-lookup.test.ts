@@ -36,13 +36,13 @@ const NULLABLE_SITES = [
   "src/ui/keyboard-nav.ts: $opt('online-quick-bar')",
   'src/ui/keyboard-nav.ts: $opt(id)',
   'src/ui/keyboard-nav.ts: $opt(p)',
-  // The Sets purchase button lives in a conditional bar; a profile/economy refresh can remove the bar before focus is restored.
-  "src/ui/screens/inventory.ts: $opt('inv-buy')",
   // The wardrobe's colour strip lives in the selected-item bar, which is empty while no item is selected (#1683).
   "src/ui/screens/inventory.ts: $opt('inv-vbar')",
   "src/ui/screens/inventory.ts: $opt('inv-vbar')",
   "src/ui/screens/inventory.ts: $opt('inv-vbar')",
   // A render that keeps the trial item gives focus back to the rebuilt Buy/Equip or Cancel button, which the render may have removed (PR #1745 review).
+  'src/ui/screens/inventory.ts: $opt(barButton)',
+  // The same in the Sets tab, for a set's Buy and the bar of the own sets (#2687).
   'src/ui/screens/inventory.ts: $opt(barButton)',
 ];
 

@@ -374,6 +374,44 @@
   /* Each price stays whole; a narrow card puts the old price on its own line instead of splitting "190 / Gold" (#2512). */
   .inv-set-prices > *{white-space:nowrap}
 
+  /* Own sets (#2687): the heading with its save button, then one row of five small cards above the built-in sets. Neutral border: the slots carry no rarity. */
+  .own-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .own-head .inv-setsec{margin:0}
+  .own-head .own-save{flex:none;min-height:38px;margin:0;padding:4px 14px;font-size:14px}
+  .own-save.own-saving{visibility:hidden}
+  .own-signin{grid-column:1/-1;margin:0 0 8px}
+  .own-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-inline:2px}
+  .own-strip .inv-tile{padding:0}
+  .own-strip .inv-main{flex:1;padding:6px 3px}
+  .own-strip .inv-main :is(canvas,.own-plus){width:100%;max-width:96px;height:auto;aspect-ratio:1}
+  .own-strip .inv-check{top:-8px;right:-7px}
+  .own-strip .inv-tile:is(.on,.picked){box-shadow:0 0 0 1px #fff,0 0 0 4px #2775d6}
+  .own-empty{border-style:dashed;border-color:rgba(29,35,64,.5);background:rgba(255,255,255,.28);box-shadow:none}
+  .own-plus{display:grid;place-items:center}
+  .own-plus::before{content:"";width:16px;height:16px;background:linear-gradient(var(--ink) 0 0) center/4px 100% no-repeat,linear-gradient(var(--ink) 0 0) center/100% 4px no-repeat}
+  .item-bar-strip canvas{position:static;display:block;flex:none;width:42px;height:42px}
+  .own-arrow{font-weight:800}
+  @media (pointer:coarse){
+    .own-head .own-save,.own-signin .btn{min-height:44px}
+    .cardwrap > .cv > .item-bar.own-bar{--item-bar-row:44px}
+    .item-bar.own-bar .item-bar-row button{min-height:44px}
+  }
+  /* A 320px phone: both pictures of the question stay in view beside the two buttons. */
+  @media (max-width:360px){
+    .own-strip .inv-main{padding-inline:0;font-size:11px}
+    .own-bar .item-bar-strip{gap:2px}
+    .own-bar .item-bar-strip canvas{width:28px;height:28px}
+    .item-bar.own-bar .item-bar-row button,.item-bar.own-bar .item-bar-row button.item-bar-cancel{padding-inline:8px}
+  }
+  @media (max-height:500px){
+    .own-save.own-saving{display:none}
+    .own-strip .inv-main{padding-inline:0;font-size:12px}
+    .own-bar .item-bar-strip{gap:4px}
+    .own-bar .item-bar-strip canvas{width:36px;height:36px}
+    .item-bar.own-bar .item-bar-row button{padding-inline:12px}
+    .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
+  }
+
   .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}

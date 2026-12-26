@@ -9,6 +9,7 @@ import { testApp } from '../../packages/server/test/test-app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { installMenuPad } from '../support/menu-pad';
 import { openPlay, pickSetupInput } from '../visual/menu-entry';
 import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
@@ -1309,6 +1310,122 @@ test('2788 a match log refused at its first send shows the notice once and takes
   await expect(notice).toHaveCount(1);
   await expect(rewards).toHaveCount(0);
   expect(sends).toBe(1);
+});
+
+test('2687 an own set saved on one device is worn on a second device; without an account nothing is saved', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  const slot = (page: Page, n: number) => page.locator(`.own-strip > .own:nth-child(${n})`);
+  const openSets = async (page: Page) => { await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click(); };
+  try {
+    const first = await a.newPage();
+    await profile(first, 'Own Sets');
+    await openSets(first);
+    await expect(first.locator('.own-signin [data-own-signin]')).toBeVisible();
+    await expect(first.locator('.own-strip')).toHaveCount(0);
+    await first.locator('#inv-back').click();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'own-sets@example.test'));
+    await first.goto('/');   // leaves the Account window
+    await openSets(first);
+    await expect(first.locator('.own-empty')).toHaveCount(5);
+    await slot(first, 3).locator('button').click();
+    await expect(slot(first, 3)).toHaveClass(/\bon\b/);
+    // Another colour is worn and synced, so the set on the second device differs from what is worn there.
+    await first.locator('#inv-cats [data-chip="wobble"]').click();
+    await first.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]:not([data-part="random"])').first().click();
+    // Only the upload with the new colour counts: the one that carries the saved slot alone can still be under way.
+    const recoloured = (put: { collection: { key: string; body: { color?: string; outfits?: ({ color: string } | null)[] } }[] }) =>
+      put.collection.some(d => d.key.startsWith('profile:') && !!d.body.outfits?.[2] && d.body.outfits[2].color !== d.body.color);
+    const pushed = first.waitForResponse(r => r.url().endsWith('/account/saves') && r.request().method() === 'PUT' && r.ok() && recoloured(r.request().postDataJSON()));
+    await first.locator('#inv-buy').click();
+    await pushed;
+    const second = await b.newPage();
+    await second.goto('/');
+    await expect(second.locator('#m-onboard')).toBeVisible();
+    const { link } = await loginMail(second, 'own-sets@example.test');
+    await second.goto(link);
+    await Promise.all([second.waitForNavigation({ waitUntil: 'load' }), second.locator('[data-action="confirm"]').click()]);
+    await expect(second.locator('#m-profile1')).toContainText('Own Sets');
+    await second.goto('/');
+    await dismissFullscreenOffer(second);
+    await openSets(second);
+    await expect(second.locator('.own-empty')).toHaveCount(4);
+    await expect(slot(second, 3)).not.toHaveClass(/own-empty|\bon\b/);
+    await slot(second, 3).locator('button').click();
+    await second.locator('#inv-buy').click();
+    await expect(slot(second, 3)).toHaveClass(/\bon\b/);
+  } finally { await a.close(); await b.close(); }
+});
+
+test('2687 keyboard and gamepad save, cancel and replace an own set without leaving the wardrobe', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage(), pad = await installMenuPad(page);
+    await profile(page, 'Set Keys');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'set-keys@example.test'));
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    const save = page.locator('[data-own-save]'), first = page.locator('[data-own="0"]'), empty = page.locator('.own-empty');
+    for (const [press, left] of [[() => page.keyboard.press('Enter'), 4], [() => pad.tap(0), 4]] as const) {
+      await save.focus(); await press();
+      await expect(first).toBeFocused();
+      await page.locator('#inv-no').focus(); await press();
+      await expect(save).toBeFocused();
+      await press(); await press();   // the first slot: empty in the first round, used in the second
+      if (await page.locator('#inv-buy').isVisible()) { await page.locator('#inv-buy').focus(); await press(); }
+      await expect(first).toBeFocused();
+      await expect(empty).toHaveCount(left);
+      await expect(page.locator('#inv-foot')).toBeHidden();
+      // A used slot asks; Replace puts the focus back on it.
+      await save.focus(); await press(); await press();
+      await expect(page.locator('#inv-foot')).toContainText('Replace');
+      await page.locator('#inv-buy').focus(); await press();
+      await expect(first).toBeFocused();
+      await expect(page.locator('#inv-grid')).toBeVisible();
+    }
+  } finally { await ctx.close(); }
+});
+
+test('2687 an open Sets tab shows the invitation when the first session answer arrives, and keeps the set on trial', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Late Answer');
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    await page.route('**/api/account', async route => { await held; await route.continue(); });
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    await expect(page.locator('#inv-setsec-own')).toHaveCount(0);
+    const set = page.locator('#inv-grid [data-buy-set]').first();
+    await set.click();
+    await expect(page.locator('#inv-foot')).toBeVisible();
+    release();
+    await expect(page.locator('[data-own-signin]')).toBeVisible();
+    await expect(set).toBeFocused();
+    await expect(page.locator('#inv-foot')).toBeVisible();
+  } finally { await ctx.close(); }
+});
+
+test('2687 an account deleted elsewhere turns the slots of an open Sets tab into the invitation', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Set Deleted');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'set-deleted@example.test'));
+    await page.goto('/');
+    await dismissFullscreenOffer(page);
+    await page.locator('#m-inv1').click(); await page.locator('#inv-cats [data-chip="sets"]').click();
+    await expect(page.locator('.own-empty')).toHaveCount(5);
+    await page.route('**/api/v4/account/saves**', route => route.fulfill({ status: 410, json: {} }));
+    await page.locator('[data-own="0"]').click();   // the save goes out and meets the deletion
+    await expect(page.locator('[data-own-signin]')).toBeFocused();
+    await expect(page.locator('[data-own]')).toHaveCount(0);
+  } finally { await ctx.close(); }
 });
 
 test('1725 save choice keeps the higher career step and pays nothing', async ({ browser }) => {

@@ -17,7 +17,7 @@ import type { SessionView, SessionQuery } from './contracts/session';
 import type { UiActions, ProfileActions } from './contracts/actions';
 import type { ScreenRegistry } from './contracts/screen-registry';
 import type { DevicePorts, BindingPadPort, PadClaimPort } from './contracts/device';
-import type { CosmeticSetUi } from './contracts/cosmetic-sets';
+import type { CosmeticSetUi, OutfitUi } from './contracts/cosmetic-sets';
 import type { AchievementRewardsUi } from './contracts/achievement-rewards';
 
 // The ports moved to their own modules (#2227); screens keep importing them from here.
@@ -25,7 +25,7 @@ export type { SessionView, SessionQuery, MatchOverview, MatchScore, MatchEnding,
 export type { ProfileFrom, LeaderboardFrom, UiActions, ProfileActions } from './contracts/actions';
 export type { ScreenRegistry } from './contracts/screen-registry';
 export type { DevicePorts, BindingPadPort, PadClaimPort } from './contracts/device';
-export type { CosmeticSetUi } from './contracts/cosmetic-sets';
+export type { CosmeticSetUi, OutfitUi } from './contracts/cosmetic-sets';
 export type { AchievementRewardsUi } from './contracts/achievement-rewards';
 
 export interface UiContext extends DevicePorts {
@@ -37,6 +37,8 @@ export interface UiContext extends DevicePorts {
 
   /** Canonical set list and purchase/wear actions. */
   sets?: CosmeticSetUi;
+  /** The player's own sets (#2687). */
+  outfits?: OutfitUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
   /** The open bot match of the shown profile (#2407): the notice on the home and play screens. Absent: none. */

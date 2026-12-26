@@ -8,9 +8,9 @@ import { dropLockedItems, statsViolations } from './save-sanity';
 import type { SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
-/** The single list of synced profile fields. `device` belongs to the device settings; a future runtime field stays local until it is listed here. The random flags appear only when set (byte-identical to before the allow-list). */
-const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
-const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom']);
+/** The single list of synced profile fields. `device` belongs to the device settings; a future runtime field stays local until it is listed here. The random flags and the outfit slots appear only when set (byte-identical to before the allow-list). */
+const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory', 'outfits'] as const satisfies readonly (keyof Profile)[];
+const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom', 'outfits']);
 export type SyncedProfile = Pick<Profile, typeof SYNCED_PROFILE_FIELDS[number]>;
 export const projectProfile = (p: Profile): SyncedProfile =>
   Object.fromEntries(SYNCED_PROFILE_FIELDS.filter(k => !OPTIONAL_PROFILE_FIELDS.has(k) || p[k]).map(k => [k, p[k]])) as SyncedProfile;
@@ -59,6 +59,33 @@ export function gateLevelItems(docs: SyncDoc[], knownXp: ReadonlyMap<string, num
     // Re-run the profile codec so a worn item that left the inventory is unequipped.
     const profile = decodeProfiles(JSON.stringify([{ ...body, inventory }]), null, () => '').profiles[0];
     return profile ? { ...d, body: projectProfile(profile) } : d;
+  });
+}
+
+type Doc = Pick<SyncDoc, 'key' | 'body'>;
+/** The outfit slots (#2687) of the profile document `key`; an unused slot is null or beyond the end. */
+function slotsIn(docs: readonly Doc[], key: string): readonly unknown[] {
+  if (parseDocKey(key)?.kind !== 'profile') return [];
+  const body = docs.find(d => d.key === key)?.body, outfits = isRecord(body) ? body.outfits : null;
+  return Array.isArray(outfits) ? outfits : [];
+}
+/**
+ * `next` with every outfit slot that only `held` has. No player action empties a slot, so an empty one always means "not known",
+ * never "cleared": a version from before the slots drops them on read, and a set saved after the update can stand alone in the list.
+ */
+export function carryOutfits<T extends Doc>(next: readonly T[], held: readonly Doc[]): T[] {
+  return next.map(d => {
+    if (!isRecord(d.body)) return d;
+    const own = slotsIn([d], d.key), theirs = slotsIn(held, d.key);
+    if (!theirs.some((slot, i) => slot && !own[i])) return d;
+    return { ...d, body: { ...d.body, outfits: Array.from({ length: Math.max(own.length, theirs.length) }, (_, i) => own[i] ?? theirs[i] ?? null) } };
+  });
+}
+/** Whether `local` filled an outfit slot that `remote` uses for another outfit and that `base` did not know: only the player can pick. */
+export function outfitsClash(base: readonly Doc[], local: readonly Doc[], remote: readonly Doc[]): boolean {
+  return local.some(({ key }) => {
+    const known = slotsIn(base, key), theirs = slotsIn(remote, key);
+    return slotsIn(local, key).some((slot, i) => slot && theirs[i] && !known[i] && JSON.stringify(slot) !== JSON.stringify(theirs[i]));
   });
 }
 

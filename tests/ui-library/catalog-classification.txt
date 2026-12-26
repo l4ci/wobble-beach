@@ -352,6 +352,10 @@ wardrobe-dismiss composition
 wardrobe-foot-line composition
 wardrobe-footer-states composition
 wardrobe-lock-states composition
+wardrobe-own-sets composition
+wardrobe-own-sets-empty composition
+wardrobe-own-sets-full composition
+wardrobe-own-sets-signed-out composition
 wardrobe-owned composition
 wardrobe-present-in-season composition
 wardrobe-present-out-of-season composition

@@ -22,6 +22,37 @@ function merge(edit: (mine: HeldSave) => void, theirs: HeldSave, start: HeldSave
 }
 
 describe('carryEdits (#2660)', () => {
+  it('2687 moves an outfit saved in the window into its slot and keeps the other slots of the incoming save', () => {
+    const outfit = (color: Profile['color'], parts: string[] = []) => ({ skin: { id: 'bumps', parts }, color, ball: DEFAULT_BALL });
+    const incoming = () => save([profile({ outfits: [outfit('Rot'), outfit('Gelb')] })]);
+    const start = () => save([profile({ outfits: [outfit('Rot')] })]);
+    // An older copy in the menu moves nothing.
+    expect(merge(() => {}, incoming(), start()).me.outfits).toEqual([outfit('Rot'), outfit('Gelb')]);
+    const { edits, me } = merge(mine => { mine.profiles[0]!.outfits = [outfit('Rot'), null, outfit('Blau', ['cap', 'sunglasses'])]; }, incoming(), start());
+    // The incoming inventory has no sunglasses.
+    expect(me.outfits).toEqual([outfit('Rot'), outfit('Gelb'), outfit('Blau', ['cap'])]);
+    expect(edits.profiles).toBe(true);
+    // The first outfit ever, saved in the window.
+    expect(merge(mine => { mine.profiles[0]!.outfits = [outfit('Blau')]; }, save([profile()])).me.outfits).toEqual([outfit('Blau')]);
+  });
+  it('2687 keeps the set of the account in a slot the menu did not know is used; the new set takes the first free slot', () => {
+    const outfit = (color: Profile['color']) => ({ skin: { id: 'bumps', parts: [] }, color, ball: DEFAULT_BALL });
+    const [red, yellow, blue, green, orange] = (['Rot', 'Gelb', 'Blau', 'Grün', 'Orange'] as const).map(outfit) as [ReturnType<typeof outfit>, ReturnType<typeof outfit>, ReturnType<typeof outfit>, ReturnType<typeof outfit>, ReturnType<typeof outfit>];
+    const window = (mine: Profile['outfits'], theirs: Profile['outfits'], start?: Profile['outfits']) =>
+      merge(m => { m.profiles[0]!.outfits = mine; }, save([profile({ outfits: theirs })]), save([profile({ outfits: start })]));
+    const moved = window([blue], [red, yellow]);
+    expect(moved.me.outfits).toEqual([red, yellow, blue]);
+    expect(moved.edits.profiles).toBe(true);
+    // A set the player put into a free slot keeps its place.
+    expect(window([blue, null, green], [red, yellow]).me.outfits).toEqual([red, yellow, green, blue]);
+    // No free slot: the sets of the account stay. The same set in the same slot is no edit.
+    const full = window([blue], [red, yellow, green, orange, red]);
+    expect(full.me.outfits).toEqual([red, yellow, green, orange, red]);
+    expect(full.edits.profiles).toBe(false);
+    expect(window([red], [red, yellow]).me.outfits).toEqual([red, yellow]);
+    // A slot the menu knew: the player replaced it on purpose.
+    expect(window([blue], [red, yellow], [red]).me.outfits).toEqual([blue, yellow]);
+  });
   it('changes nothing when the player made no edit, whatever the menu held before', () => {
     // The menu state is older than the incoming save in every field; none of it may reach the result.
     const incoming = profile({ name: 'Newer', color: 'Raureif', country: 'DE', ball: OTHER_BALL, skin: { id: 'bumps', parts: ['cap'] }, inventory: ['bumps', DEFAULT_BALL, 'cap', 'color:Raureif', OTHER_BALL, 'sunglasses'] });

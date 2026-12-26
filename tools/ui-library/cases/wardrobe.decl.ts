@@ -51,6 +51,10 @@ export const caseDecls = [
   kase('wardrobe-all-owned', 'owned-kept', 'all-set-cards'),
   kase('wardrobe-sets-owned-out-of-season', 'partial-hidden', 'unowned-hidden', 'complete-wear', 'complete-worn'),
   kase('wardrobe-sets-zero-saving', 'zero-card', 'zero-bar'),
+  kase('wardrobe-own-sets-empty', 'own-empty', 'own-saved'),
+  kase('wardrobe-own-sets', 'own-used', 'own-choose', 'own-replace', 'own-preview'),
+  kase('wardrobe-own-sets-full', 'own-full', 'own-worn'),
+  kase('wardrobe-own-sets-signed-out', 'own-signed-out'),
   kase('wardrobe-no-new', 'no-new'),
   kase('wardrobe-no-new-season', 'no-new')
 ];
@@ -104,6 +108,10 @@ export const obligations: readonly Obligation[] = [
   ...['gelb', 'weiß'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'glasses variant price tier', ['offer-eye-line'], ['wardrobe-categories'])),
   at('src/data/rarity.ts', 'registry:COLOR_TIER.gold', 'unsold level gold', ['bar-level-lock'], ['wardrobe-variant-bar']),
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
+  // The player's own sets (#2687): the five slots, "Save outfit" and the sign-in of a player without an account.
+  at('src/ui/own-sets.ts', 'control:button[data-part=own: ]', 'own set slot', ['own-empty', 'own-saved', 'own-used', 'own-choose', 'own-replace', 'own-preview', 'own-full', 'own-worn'], ['wardrobe-own-sets-empty', 'wardrobe-own-sets', 'wardrobe-own-sets-full']),
+  at('src/ui/own-sets.ts', 'control:button[data-part=own:save]', 'save the worn outfit', ['own-used', 'own-choose'], ['wardrobe-own-sets']),
+  at('src/ui/own-sets.ts', 'control:button[data-part=own:signin]', 'sign-in of a player without an account', ['own-signed-out'], ['wardrobe-own-sets-signed-out']),
   // Wardrobe Sets tab (#1282): the chip, the set card and its Wear set button.
   at(`${U}inventory.ts`, 'control:button[data-part=set: ]', 'canonical complete and incomplete set card', ['set-with-colour', 'set-with-ball', 'set-worn', 'set-incomplete', 'set-selected'], ['wardrobe-sets', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending', 'wardrobe-set-bar-some-owned']),
 ];

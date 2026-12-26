@@ -3,6 +3,7 @@ import { AccountRepository, resolveSaves } from '../storage/account-repository';
 import type { AccountPosition, LocalCapture } from '../storage/account-root';
 import { collectionsEqual } from '../storage/account-data';
 import { normalizeCollection } from '../storage/account-protocol';
+import { outfitsClash } from '../storage/sync-docs';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveConflict, AccountSaveActions } from '../ui/contracts/account';
@@ -269,7 +270,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
       const state = repo.state();
       const recovery = repo.pendingSelection();
       if (recovery?.accountId === session.accountId) {
-        const decision = resolveSaves(recovery.local.collection, recovery.other, true);
+        // The slot clash (#2687) that asked the player still stands after a failed request.
+        const decision = outfitsClash([], recovery.local.collection, recovery.other ?? []) ? 'conflict' : resolveSaves(recovery.local.collection, recovery.other, true);
         if (decision !== 'conflict' && remote.account && !collectionsEqual(remote.account.collection, recovery.local.collection) && !collectionsEqual(remote.account.collection, recovery.other ?? [])) {
           if (!(await repo.advanceSelection(decision === 'adopt-account' ? 'other' : 'local', remote.account.collection))) throw new LocalCommitError();
           rerun = true; return;
@@ -305,7 +307,9 @@ export function createAccountCloud(d: Deps): AccountCloud {
       // Selecting an unchanged account on another device advances only its revision.
       // The stored base still permits our pending collection to use that newer CAS revision.
       const diverged = state.dirty && remote.account.revision !== state.revision && !collectionsEqual(state.base, remote.account.collection);
-      const decision = diverged ? resolveSaves(state.collection, remote.account.collection, true) : null;
+      // A version from before the outfit slots (#2687) drops them and keeps the revision, so a slot filled since then can hide one of the account.
+      const unseen = state.dirty && outfitsClash(state.base, state.collection, remote.account.collection);
+      const decision = unseen ? 'conflict' : diverged ? resolveSaves(state.collection, remote.account.collection, true) : null;
       if (decision === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'account', collection: remote.account.collection } }); return; }
       closeConflict();
       if (decision === 'equal') {
@@ -320,8 +324,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
         const result = versionOf(reply);
         if (!valid(c, scope, epoch)) return;
         // While live the server kept its own protected fields (#1347 T9): take them, else the outbox never gets clean.
-        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined))) throw new LocalCommitError();
+        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined, state.collection))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';
+        // The reply brought outfit slots this save did not know (#2687): the menu loads them before the player can save over them.
+        if (repo.unreadChanges() && !repo.state()?.conflicts.length && d.canApplyIncoming()) { repo.fenceWrites(); await notify('incoming'); }
       } else if (!collectionsEqual(state.collection, remote.account.collection)) {
         if (!d.canApplyIncoming()) { status = 'pending'; return; }
         if (await repo.adoptIncoming(remote.account.collection, remote.account.revision, state.generation)) { status = 'ready'; await notify('incoming'); }

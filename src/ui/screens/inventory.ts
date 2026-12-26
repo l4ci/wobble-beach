@@ -6,7 +6,7 @@ import { registry as marks } from '../../render/icons/mark-registry';
 import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml, lockSpoken, tileLockHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
+import type { CosmeticSetUi, OutfitUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
@@ -22,6 +22,7 @@ import type { ItemBarView } from '../item-foot';
 import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, groupOf, tabOfGroup, wardrobeLevels, WARDROBE_GROUPS, type WardrobeGroup } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
+import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { fitNames } from '../components/text-fit';
@@ -109,6 +110,8 @@ export interface InventoryPorts {
   session: SessionView;
   /** Cosmetic sets (#1282). Fixtures supply the same list and action ports as production. */
   sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'> & Partial<Pick<CosmeticSetUi, 'buySet'>>;
+  /** The player's own sets (#2687); absent, the Sets tab shows only the built-in ones. */
+  outfits?: OutfitUi;
 }
 
 /** One wardrobe tile. Pure markup from the tile and the saved profile, so the UI library shows every state with it (#2804). `blocked`: why Buy does not work now, see `ItemLock`. */
@@ -149,6 +152,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let choices = 0;   // counts the player's own selection changes; a render that drops a bought set is none (#2714)
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
   let trialSet: CosmeticSet | null = null;   // set not fully owned that the figure wears on trial: all its parts, colour and ball (#2610); never saved
+
+  let ownAct: OwnSetsAction | null = null;   // what the player does with the own sets (#2687): a slot on trial, a slot to choose, or the question before one is replaced
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
@@ -294,18 +299,24 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     shownTabs = tabs;
     lastIn[groupOf(cat)] = cat;
-    const sets = setSections();
+    const sets = setSections(), ownState = ctx.outfits?.state() ?? 'off';
+    // A sign-out or another device's save can take the slot away while it is on trial.
+    if (ownAct && (ownState !== 'on' || ownAct.kind !== 'choose' && !p.outfits?.[ownAct.slot])) dropPreview();
+    $('inv-foot').classList.toggle('own-bar', !!ownAct);
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
-      renderItemBar($('inv-foot'), selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
+      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
-      $('inv-grid').innerHTML = sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
+      $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
-      if (barButton === 'inv-buy' && selectedSet) $opt('inv-buy')?.focus({ preventScroll: true });
+      // Signing in or out swaps the invitation and the slots: the focus stays in the section.
+      if (focusedTile?.part?.startsWith('own:') && !$('inv-grid').contains(document.activeElement)) $('inv-grid').querySelector<HTMLElement>('[data-own-save], [data-own-signin]')?.focus({ preventScroll: true });
+      if (restoreOrigin && (selectedSet || ownAct)) $opt(barButton)?.focus({ preventScroll: true });
       if (changedTab) { revealChips(); activeChip()?.focus({ preventScroll: true }); }
       sizeGrid(); syncCountdown();
+      if (ownAct) paintItemThumbs($('inv-foot'), ctx.query.blobColor(0));
       return;
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
@@ -398,7 +409,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   // Tabs and names measured with a fallback font are wrong once the web font arrives.
   document.fonts?.addEventListener('loadingdone', sizeGrid);
   /** Discard the preview: the figure wears the saved skin again. */
-  function dropPreview(): void { if (preview || trialSet) { preview = null; trialSet = null; ctx.profileActions.clearPreview(); } }
+  function dropPreview(): void { if (preview || trialSet || ownAct) { preview = null; trialSet = null; ownAct = null; ctx.profileActions.clearPreview(); } }
   /** Selecting a buyable set puts the whole set on the figure at once (#2610); the previous trial, item or set, ends first. */
   function tryOnSet(id: string): void {
     dropPreview(); picked = null; selectedSet = id;
@@ -408,8 +419,29 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** The figure wears the current trial, if there is one. A colour or ball has its own preview. */
   function dressTrial(): void {
-    if (trialSet) ctx.profileActions.preview(setLoadoutIds(trialSet).parts);
+    if (ownAct?.kind === 'preview') ctx.outfits?.preview(ownAct.slot);
+    else if (trialSet) ctx.profileActions.preview(setLoadoutIds(trialSet).parts);
     else if (preview && !colorOfItem(preview)) ctx.profileActions.preview([preview]);
+  }
+  /** The outfit of the slot on trial; its colour and ball show like those of a set on trial. */
+  const trialOutfit = () => ownAct?.kind === 'preview' ? s.profile?.outfits?.[ownAct.slot] ?? null : null;
+  /**
+   * A tap in the own sets (#2687). An empty slot takes the worn outfit at once; a used one goes on trial, or asks before it is
+   * replaced when the player is choosing a slot. What is on trial is never saved: each tap ends it first.
+   */
+  function pickOwn(b: HTMLElement): void {
+    const outfits = ctx.outfits; if (!s.profile || outfits?.state() !== 'on') return;
+    const before = ownAct, saving = before?.kind === 'choose' || before?.kind === 'replace';
+    dropPreview(); selectedSet = null; picked = null; previewOrigin = tileFocus(b);
+    if (b.dataset.own === undefined) ownAct = { kind: 'choose' };
+    else {
+      const slot = Number(b.dataset.own);
+      if (!s.profile.outfits?.[slot]) outfits.save(slot);
+      else if (saving) ownAct = { kind: 'replace', slot };
+      else if (before?.slot !== slot) { ownAct = { kind: 'preview', slot }; dressTrial(); }
+    }
+    // "Save outfit" hides itself for the choice, so keyboard and pad go on at the first slot; Cancel leads back to the button.
+    render(); focusTile(ownAct?.kind === 'choose' ? { part: 'own:0' } : previewOrigin);
   }
   function show(options?: WardrobeOpenOptions): void {
     visit++;
@@ -458,6 +490,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     choices++;
+    if (b.dataset.ownSignin !== undefined) { ctx.outfits?.signIn(); return; }
+    if (b.dataset.own !== undefined || b.dataset.ownSave !== undefined) { pickOwn(b); return; }
     // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
     if (cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
       const id = b.dataset.wearSet;
@@ -501,6 +535,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const seasons = ctx.query.itemSeasons?.() ?? [];
     // Calendar changes can arrive between ticks and a click; discard the trial before any purchase.
     if (s.profile && !wardrobeTabs(seasons, ctx.newUpTo).includes(cat)) { render(); return; }
+    if (ownAct) {
+      const action = ownAct; if (action.kind === 'choose') return;
+      dropPreview();
+      if (action.kind === 'preview') ctx.outfits?.wear(action.slot); else ctx.outfits?.save(action.slot);
+      render(); focusTile({ part: `own:${action.slot}` });
+      return;
+    }
     if (cat === SETS_TAB || selectedSet) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;
@@ -521,7 +562,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // `buyItem` wears what was bought on the profile that bought it (or leaves it unworn); the screen only drops its trial.
     purchase(() => a.buyItem(id), () => { dropPreview(); render(); focusTile(previewOrigin); });
   }
-  const selection = (): string | null => selectedSet ? `set:${selectedSet}` : preview;
+  const selection = (): string | null => ownAct ? `own:${JSON.stringify(ownAct)}` : selectedSet ? `set:${selectedSet}` : preview;
   /**
    * One completion for item and set purchases (#2714): `finish` runs only while the selection that started the purchase is still the
    * current one, in the same wardrobe visit. Otherwise the answer shows the new ownership and leaves the later selection and the
@@ -561,5 +602,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) $('inv-back').click();
   }, true);
   applyI18n(el);
-  return { el, def: INVENTORY_DEF, render, show, dispose, get previewBall() { return preview ? ballById(preview)?.id ?? null : trialSet ? setLoadoutIds(trialSet).ball ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : trialSet ? setLoadoutIds(trialSet).color ?? null : null; } };
+  const trialLoadout = (): { color?: ColorName; ball?: BallId } | null => trialOutfit() ?? (trialSet && setLoadoutIds(trialSet));
+  return { el, def: INVENTORY_DEF, render, show, dispose, get previewBall() { return preview ? ballById(preview)?.id ?? null : trialLoadout()?.ball ?? null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : trialLoadout()?.color ?? null; } };
 }

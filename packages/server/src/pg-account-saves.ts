@@ -4,7 +4,7 @@ import { firstWinImports } from './ledger';
 import { lockBalances, pairKey } from './pg-ledger';
 import { bindReferral } from './pg-referral-store';
 import type { ReferralConfig } from './config';
-import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
+import { carryOutfits, normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, assertRevision, checkCollectionQuota, type AccountBases, type AccountProof, type AccountSaveStore } from './account-save-store';
 
 /** `referral`: the invite reward's config (#1703), for the binding at a device's first link; default `DEFAULT_REFERRAL_CONFIG`. */
@@ -55,7 +55,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
   select(proof,device,selection,limits,fence){return transaction(proof,device,'select',false,async(client,state)=>{
    const revision=state.account?.revision??0;assertRevision(revision,selection.accountRevision);assertRevision(state.deviceRevision,selection.deviceRevision);
    if(state.linked&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
-   const picked=selection.choice==='local'?selection.local:state.account?.collection;
+   const picked=selection.choice==='local'?carryOutfits(selection.local,state.account?.collection??[]):state.account?.collection;
    if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;
    if(selection.choice==='local')await importFirstWins(client,proof.accountId,chosen,proof.now());
@@ -67,7 +67,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    await client.query('UPDATE devices SET account_id=$2 WHERE id=$1',[device,proof.accountId]);return result;
   });},
   write(proof,device,sent,revision,limits,fence){return transaction(proof,device,'write',true,async(client,state)=>{
-   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);const collection=fence?fence(sent):sent;
+   if(!state.account)throw new AccountSaveError('conflict');assertRevision(state.account.revision,revision);const known=carryOutfits(sent,state.account.collection),collection=fence?fence(known):known;
    if(fencedNoChange(fence,collection,state.account.collection))return state.account;
    checkCollectionQuota(collection,limits);const bases=nextAccountBases(state.bases,collection,proof.now());return put(client,proof.accountId,collection,revision+1,bases);
   });},
