@@ -115,7 +115,6 @@ export const enAccount = {
   "account.delete.unavailable": "Account deletion is currently unavailable. Your local copies are preserved.",
   "account.delete.rate-limited": "Too many deletion attempts. Please wait a little.",
   "account.delete.deleted": "Account and online save deleted. Local copies are preserved and will not be uploaded again automatically.",
-  "referral.tab": "Invite friends",
   "referral.intro": "Share your invite link. When someone opens an account with it and finishes a few matches, you both get gold.",
   "referral.link": "Your invite link",
   "referral.code": "Code {code}",

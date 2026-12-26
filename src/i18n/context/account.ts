@@ -118,7 +118,6 @@ export const ctxAccount = {
   'account.delete.unavailable': 'Error message: account deletion is currently unavailable; local copies stay. Keep under 100 characters.',
   'account.delete.rate-limited': 'Error message: too many deletion attempts, wait. Keep under 60 characters.',
   'account.delete.deleted': 'Success message after deletion: account and online save are gone, local copies stay and are not re-uploaded automatically. Keep under 150 characters.',
-  "referral.tab": "Tab label in the profile overlay that opens the invite screen (#1703). The fixed product term \"Invite friends\". Keep under 24 characters.",
   "referral.intro": "Explanation at the top of the invites on the Friends screen: share the link; when a new player opens an account with it and finishes a few matches, both players get gold. Keep under 140 characters.",
   "referral.link": "Label above the own invite link (a web address) in the invites on the Friends screen. Keep under 28 characters.",
   "referral.code": "Small label that shows the bare invite code next to the link. {code} is 8 letters and digits, keep it unchanged. Keep under 20 characters.",

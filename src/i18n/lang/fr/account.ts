@@ -116,7 +116,6 @@ export const frAccount = {
   "account.delete.unavailable": "La suppression du compte est indisponible pour le moment. Tes copies locales sont conservées.",
   "account.delete.rate-limited": "Trop de tentatives de suppression. Patiente un peu.",
   "account.delete.deleted": "Compte et sauvegarde en ligne supprimés. Les copies locales sont conservées et ne seront pas renvoyées automatiquement.",
-  "referral.tab": "Inviter des amis",
   "referral.intro": "Partage ton lien d’invitation. Si quelqu’un ouvre un compte avec ce lien et termine quelques matchs, vous recevez tous les deux de l’or.",
   "referral.link": "Ton lien d’invitation",
   "referral.code": "Code {code}",

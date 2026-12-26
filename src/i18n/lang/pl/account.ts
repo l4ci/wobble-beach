@@ -115,7 +115,6 @@ export const plAccount = {
   "account.delete.unavailable": "Usuwanie konta jest teraz niedostępne. Lokalne kopie pozostają.",
   "account.delete.rate-limited": "Za dużo prób usunięcia. Poczekaj chwilę.",
   "account.delete.deleted": "Usunięto konto i zapis online. Lokalne kopie pozostają i nie zostaną automatycznie wysłane ponownie.",
-  "referral.tab": "Zaproś znajomych",
   "referral.intro": "Udostępnij swój link z zaproszeniem. Gdy ktoś założy z nim konto i skończy kilka meczów, oboje dostaniecie złoto.",
   "referral.link": "Twój link z zaproszeniem",
   "referral.code": "Kod {code}",

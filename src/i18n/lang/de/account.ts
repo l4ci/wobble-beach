@@ -114,7 +114,6 @@ export const deAccount = {
   "account.delete.unavailable": "Die Kontolöschung ist gerade nicht verfügbar. Lokale Kopien bleiben erhalten.",
   "account.delete.rate-limited": "Zu viele Löschversuche. Bitte warte etwas.",
   "account.delete.deleted": "Konto und Online-Spielstand wurden gelöscht. Lokale Kopien bleiben; sie werden nicht automatisch erneut hochgeladen.",
-  "referral.tab": "Freunde einladen",
   "referral.intro": "Teile deinen Einladungslink. Eröffnet jemand damit ein Konto und beendet ein paar Matches, bekommt ihr beide Gold.",
   "referral.link": "Dein Einladungslink",
   "referral.code": "Code {code}",

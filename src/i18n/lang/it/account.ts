@@ -114,7 +114,6 @@ export const itAccount = {
   'account.delete.unavailable': 'L’eliminazione dell’account non è disponibile al momento. Le copie locali restano.',
   'account.delete.rate-limited': 'Troppi tentativi di eliminazione. Aspetta un momento.',
   'account.delete.deleted': 'Account e salvataggio online eliminati. Le copie locali restano e non verranno ricaricate automaticamente.',
-  "referral.tab": "Invita amici",
   "referral.intro": "Condividi il tuo link di invito. Se qualcuno apre un account con il link e finisce qualche partita, ricevete oro entrambi.",
   "referral.link": "Il tuo link di invito",
   "referral.code": "Codice {code}",

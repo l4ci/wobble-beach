@@ -116,7 +116,6 @@ export const daAccount = {
   'account.delete.unavailable': "Kontosletning er ikke tilgængelig lige nu. Lokale kopier bliver.",
   'account.delete.rate-limited': "For mange sletteforsøg. Vent lidt.",
   'account.delete.deleted': "Konto og online-gemt spil er slettet. Lokale kopier bliver; de uploades ikke automatisk igen.",
-  "referral.tab": "Inviter venner",
   "referral.intro": "Del dit invitationslink. Når nogen opretter en konto med det og spiller et par kampe færdig, får I begge guld.",
   "referral.link": "Dit invitationslink",
   "referral.code": "Kode {code}",

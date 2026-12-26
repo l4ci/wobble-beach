@@ -116,7 +116,6 @@ export const trAccount = {
   "account.delete.unavailable": "Hesap silme şu an kullanılamıyor. Yerel kopyaların korunur.",
   "account.delete.rate-limited": "Çok fazla silme denemesi. Lütfen biraz bekle.",
   "account.delete.deleted": "Hesap ve online kayıt silindi. Yerel kopyalar kalır; otomatik olarak tekrar yüklenmez.",
-  "referral.tab": "Arkadaşlarını davet et",
   "referral.intro": "Davet bağlantını paylaş. Biri bu bağlantıyla hesap açıp birkaç maç bitirirse ikiniz de altın kazanırsınız.",
   "referral.link": "Davet bağlantın",
   "referral.code": "Kod {code}",

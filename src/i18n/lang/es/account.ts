@@ -116,7 +116,6 @@ export const esAccount = {
   'account.delete.unavailable': 'Ahora no se puede eliminar la cuenta. Tus copias locales se conservan.',
   'account.delete.rate-limited': 'Demasiados intentos de eliminación. Espera un poco.',
   'account.delete.deleted': 'Cuenta y progreso en línea eliminados. Las copias locales se conservan y no se volverán a subir automáticamente.',
-  "referral.tab": "Invitar amigos",
   "referral.intro": "Comparte tu enlace de invitación. Si alguien abre una cuenta con él y termina unos partidos, los dos recibís oro.",
   "referral.link": "Tu enlace de invitación",
   "referral.code": "Código {code}",
