@@ -116,6 +116,7 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 - The handshake requires equal build IDs. `buildId()` in `vite.config.ts` hashes the paths and contents under `src/` and `packages/shared/src/`, plus the package version, so shared-only changes also separate incompatible builds.
 - A frame sampled at tick t runs at t + delay; until then both sides play idle. So the executed log is the input log shifted by the delay. The matching Node replay is built by `delayedLog` in `tests/engines/rally.ts`.
 - Both sides need the same Rng seed: `restartMatch` draws at once, so different seeds show at the first checksum.
+- On the wire a running match packs frames and checkpoints into `inputs` messages (`input-batch.ts`, #2890); lockstep and runner see one `input` per tick. Rules and measurements: [online-latency.md](online-latency.md#fewer-messages-2890).
 - Every `checksum` message carries two values: `sum` (`checksumMatch` at that tick) and `inputs` (hash of the frames run since the previous checkpoint). A mismatch in either is a desync. So every forged frame shows at the next checkpoint, even without effect on state or if the state converges again (`sum` alone misses this).
 - The input hash treats `-0` and `0` as equal, because a JSON transport loses the sign. This does not hold for `sum`; see the learning on #95 for slice 2.
 - A desync shows at the latest after `checksumEvery` + delay + latency in ticks. The 60-tick limit holds while this sum stays below 60.

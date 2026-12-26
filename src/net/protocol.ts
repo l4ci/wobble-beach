@@ -47,6 +47,10 @@ export type AfkSettleWire = { match: number } & (
   | { t: 'afk-commit'; epoch: number; evidence: AfkEvidence }
   | { t: 'afk-cancel'; epoch: number }
 );
+/** `n` ticks in a row with the same frame; left out for one. */
+export interface InputRun { n?: number; frame: InputFrame }
+/** Most ticks one `inputs` message may carry. */
+export const INPUTS_MAX = 8;
 /** Everything two lockstep peers say to each other: plain, structured-cloneable objects. */
 export type NetMsg =
   | PauseWire
@@ -55,6 +59,11 @@ export type NetMsg =
   | { t: 'input'; tick: number; frame: InputFrame }
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
+  /**
+   * How a running match sends the two above (`input-batch.ts`): the frames from `tick` on, and a checkpoint that was due.
+   * `hurry`: the sender is close to its prediction limit and wants the next frames sooner.
+   */
+  | { t: 'inputs'; tick: number; runs: InputRun[]; checkpoint?: { tick: number; sum: number; inputs: number }; hurry?: true }
   /** Host to guest, first message: everything the match is built from. */
   | { t: 'hello'; build: string; rules: RuleInputs; seed: number; cosmetics: Cosmetics;
       /** The host's opening light and the seasons for the match. */
@@ -129,6 +138,8 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'afk-commit': variant({ match, epoch: count(), evidence }),
   'afk-cancel': variant({ match, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
+  inputs: variant({ tick: count(), runs: list(obj<InputRun>({ n: opt(int(1, INPUTS_MAX)), frame: isFrame }), INPUTS_MAX),
+    checkpoint: opt(obj({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) })), hurry: opt(lit<true>(true)) }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
   hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked(), playlist: unchecked(), ticket: unchecked() }),
   welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),

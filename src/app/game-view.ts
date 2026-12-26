@@ -5,6 +5,7 @@
  */
 import { createLockstep } from '../net/lockstep';
 import { createRunner } from '../net/runner';
+import { batchInputs } from '../net/input-batch';
 import { switchChannel } from '../net/switch-channel';
 import { createPauseControl } from '../game/online-control';
 import type { OnlineKit } from '../game/online-match';
@@ -12,4 +13,4 @@ import type { OnlineKit } from '../game/online-match';
 export { drawHudLayer, hudLabels, scoreBlockBox } from '../render/hud';
 
 /** The online match factories; the loader installs them into `game/online-match`. */
-export const onlineKit: OnlineKit = { createLockstep, createRunner, createPauseControl, switchChannel };
+export const onlineKit: OnlineKit = { createLockstep, createRunner, createPauseControl, switchChannel, batchInputs };

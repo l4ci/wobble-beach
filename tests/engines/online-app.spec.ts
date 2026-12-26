@@ -1136,9 +1136,9 @@ test.describe('online duel in the app', () => {
     const flood = await a.page.evaluate(() => new Promise<{ inputs: number; syncs: number }>(resolve => {
       const w = window as unknown as { __dc: RTCDataChannel[]; __out: string[] };
       const dc = w.__dc.find(d => d.readyState === 'open')!;
-      const msgs = w.__out.map(s => JSON.parse(s) as { t: string; match?: number; frame?: unknown });
+      const msgs = w.__out.map(s => JSON.parse(s) as { t: string; match?: number; runs?: { frame: unknown }[] });
       const match = msgs.find(m => typeof m.match === 'number')!.match;
-      const frame = msgs.find(m => m.t === 'input')!.frame;
+      const frame = msgs.find(m => m.t === 'inputs')!.runs![0]!.frame;
       let tick = 1e9, inputs = 0, syncs = 0;
       const start = performance.now();
       const step = () => {
@@ -1741,8 +1741,8 @@ for (const plane of [false, true]) test(plane ? '260 rendered free flight sample
     RTCDataChannel.prototype.send = function(data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>) {
       Reflect.apply(send, this, [data]);
       if (typeof data === 'string') {
-        const msg = JSON.parse(data) as { t: string; tick?: number };
-        if (msg.t === 'input' && typeof msg.tick === 'number') state.sentNext = Math.max(state.sentNext, msg.tick + 1);
+        const msg = JSON.parse(data) as { t: string; tick?: number; runs?: { n?: number }[] };
+        if (msg.t === 'inputs' && typeof msg.tick === 'number') state.sentNext = Math.max(state.sentNext, msg.runs!.reduce((next, r) => next + (r.n ?? 1), msg.tick));
         if (msg.t === 'start') state.sentStart = true;
       }
     };

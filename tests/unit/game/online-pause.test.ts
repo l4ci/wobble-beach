@@ -8,6 +8,7 @@ import { createHud } from '../../../src/game/hud-state';
 import { onlineMatch } from '../../../src/game/online-match';
 import { gameOver, nameOf, pauseGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
+import { unpack } from '../../../src/net/input-batch';
 import type { Channel } from '../../../src/net/channel';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics } from '../../../src/net/protocol';
@@ -247,7 +248,7 @@ describe('reconnect (AC-4, AC-5)', () => {
     return {
       send: msg => end.send(msg),
       onMessage: cb => end.onMessage(msg => {
-        if (msg.t === 'input') { if (heard.seen.has(msg.tick)) heard.repeats++; else heard.seen.add(msg.tick); }
+        for (const m of unpack(msg)) if (m.t === 'input') { if (heard.seen.has(m.tick)) heard.repeats++; else heard.seen.add(m.tick); }
         cb(msg);
       }),
     };

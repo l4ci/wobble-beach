@@ -4,7 +4,7 @@ import { LATENCY_PROFILES, measureLatency } from './latency-measurement';
 describe('prediction at high and rising RTT (#1880)', () => {
   it('does not report corrections when the input delay covers latency', () => {
     const result = measureLatency(LATENCY_PROFILES[1], 600);
-    expect(result.results.every(p => p.maxProvisionalTicks === 0)).toBe(true);
+    expect(result.results.every(p => p.corrections === 0 && p.stalls === 0)).toBe(true);
     expect(result.largestCorrectionPx).toBe(0);
   });
 

@@ -10,6 +10,7 @@ import { afkStep, createAfkProtocol, type AfkEffect, type AfkEvent, type AfkProt
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
+import { QUIET_TICKS } from '../../../src/net/input-batch';
 import { type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, Side } from '../../../src/sim/types';
@@ -318,6 +319,8 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     guard = 0;
     while (!d.peers[0].app.session.online.afkProtocol.run && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
     expect(d.peers[0].app.session.online.afkProtocol.run).not.toBeNull();   // the AFK settlement is open ...
+    guard = 0;   // the ball may only be moved while both sides have confirmed the same tick
+    while (d.peers[0].app.session.online.runner!.confirmedTicks !== d.peers[1].app.session.online.runner!.confirmedTicks && guard++ < 60) d.runTo(d.clock.ms + FRAME_MS);
     for (const p of d.peers) Object.assign(p.app.session.match.ball, { x: 600, y: 470, vx: 0, vy: 6 });   // ... when the ball drops on the guest's floor
     d.runTo(60_000);
     for (const p of d.peers) {
@@ -403,7 +406,7 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.runTo(5_000);
     const before = d.peers.map(p => p.app.session.online.afkProtocol.clock.elapsed[0]);
     d.clock.ms += 3 * AFK_MAX_STEP_MS;   // the tab slept: the next frame sees a clock that jumped
-    d.runTo(d.clock.ms + 2 * FRAME_MS);
+    d.runTo(d.clock.ms + (QUIET_TICKS + 1) * FRAME_MS);   // confirmed ticks arrive in bundles
     const after = d.peers.map(p => p.app.session.online.afkProtocol.clock.elapsed[0]);
     for (const i of [0, 1]) {
       expect(after[i]).toBeGreaterThan(before[i]);   // the frames after the gap count again

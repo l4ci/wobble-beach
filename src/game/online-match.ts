@@ -4,6 +4,7 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/co
 import { DEPARTURE_VERIFIED, OVER_GRACE_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
+import type { batchInputs } from '../net/input-batch';
 import type { createLockstep } from '../net/lockstep';
 import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
 import type { createRunner } from '../net/runner';
@@ -46,7 +47,7 @@ const CHECKPOINTS_KEPT = 40;
 export const SYNC_RESEND_MS = 250;
 
 /**
- * The factories only a running match uses: lockstep, runner, pause control, channel switch. They arrive with the game-view
+ * The factories only a running match uses: lockstep, runner, pause control, channel switch, input batches. They arrive with the game-view
  * chunk (#2088); the app installs them when it loads, before any start. The lobby and the menu work without them.
  */
 export interface OnlineKit {
@@ -54,6 +55,7 @@ export interface OnlineKit {
   createRunner: typeof createRunner;
   createPauseControl: typeof createPauseControl;
   switchChannel: typeof switchChannel;
+  batchInputs: typeof batchInputs;
 }
 let kit: OnlineKit | null = null;
 /** Installs the game-view factories; `null` takes them away again (tests). */
@@ -407,7 +409,7 @@ function endForPause(app: AppState): void {
 function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, weekendFactor = 1 }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
-  const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
+  const { createLockstep, createRunner, createPauseControl, switchChannel, batchInputs } = kit;
   const s = app.session, o = s.online;
   endVerify(app, false);
   if (verify) verifies.set(app, { port: verify, idle: false, done: false }); else verifies.delete(app);
@@ -418,7 +420,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  const rng = seededRng(result.seed), line = switchChannel(channel);
+  const rng = seededRng(result.seed), line = batchInputs(switchChannel(channel), () => o.runner?.nearLimit ?? false);
   const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   // Every per-match field starts from its one definition; only the handshake's values differ from it.
   Object.assign(o, freshOnlineMatch(), {

@@ -5,6 +5,7 @@ import type { SeededRng } from '../sim/rng';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Channel } from './channel';
 import type { Lockstep } from './lockstep';
+import type { InputBatch } from './input-batch';
 import { createDiagnostics, type NetStats } from './diagnostics';
 import { capturePositions, createPrediction, type PreviousPositions } from './prediction';
 
@@ -19,7 +20,8 @@ export interface RunnerOptions {
   now?: () => number;
   matchId?: number;
   lockstep: Lockstep;
-  channel: Channel;
+  /** With `flush` when it holds frames back (`input-batch.ts`): called whenever this side stops sampling. */
+  channel: Channel & Partial<InputBatch>;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
   sampleLocal: (tick: number) => InputFrame;
   /** Called once per confirmed tick, in order, with both sides' real (never predicted) frames: what the AFK clock watches. Must not sample. */
@@ -46,6 +48,8 @@ export interface Runner {
   /** Presentation/transport count. Confirmation may lag by at most maxPredictionTicks. */
   readonly ticks: number;
   readonly confirmedTicks: number;
+  /** The next tick may be the last one before this side has to wait for the other. */
+  readonly nearLimit: boolean;
   readonly preview: MatchState;
   /** Positions before the last simulated tick of `preview`, or null before any step. */
   readonly previousPositions: PreviousPositions | null;
@@ -74,9 +78,11 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   function flush(): void {
     for (const msg of lockstep.outbox()) channel.send(msg);
   }
+  function release(): void { flush(); channel.flush?.(); }
   function reportDesync(): void {
     if (reported || lockstep.desyncAt === null) return;
     reported = true;
+    release();   // the other side needs this checkpoint to see the desync too
     onDesync(lockstep.desyncAt);
   }
 
@@ -110,12 +116,13 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   return {
     tick() {
       if (disposed || lockstep.state === 'desync') return false;
-      if (held?.()) { diagnostics.hold(); flush(); return false; }
+      if (held?.()) { diagnostics.hold(); release(); return false; }
       const started = now(), before = confirmed;
       diagnostics.pulse();
       confirm();
       if (lockstep.desyncAt !== null) return false;
       if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) {
+        release();   // the other side may be waiting for exactly these frames
         const rebuilt = prediction.rebuild(confirmed, next, isFrozen());
         maxProvisionalTicks = Math.max(maxProvisionalTicks, prediction.bufferedTicks);
         diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, true);
@@ -126,7 +133,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
         sampled = true; flush();
       }
       // Baseline mode retains lockstep's sampling-before-wait semantics.
-      if (maxPredictionTicks === 0 && !lockstep.inputsFor(next)) return false;
+      if (maxPredictionTicks === 0 && !lockstep.inputsFor(next)) { release(); return false; }
       next++; sampled = false;
       confirm();
       const rebuilt = next > confirmed ? prediction.rebuild(confirmed, next, isFrozen()) : prediction.reconcile();
@@ -134,7 +141,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, false);
       return true;
     },
-    flush,
+    flush: release,
     confirmBuffered(stop = () => false) {
       if (disposed) return;
       confirm(Infinity, stop);
@@ -146,6 +153,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed, provisionalTicks: prediction.bufferedTicks, maxProvisionalTicks }),
     get ticks() { return next; },
     get confirmedTicks() { return confirmed; },
+    get nearLimit() { return next - confirmed >= maxPredictionTicks - 1; },
     get preview() { return next === confirmed ? match : prediction.preview; },
     get previousPositions() { return next === confirmed ? previousPositions : prediction.previousPositions; },
     get stepped() { return stepped; },

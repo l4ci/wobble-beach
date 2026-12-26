@@ -4,7 +4,8 @@
 import { installOnlineKit } from '../../src/game/online-match';
 import { createLockstep } from '../../src/net/lockstep';
 import { createRunner } from '../../src/net/runner';
+import { batchInputs } from '../../src/net/input-batch';
 import { switchChannel } from '../../src/net/switch-channel';
 import { createPauseControl } from '../../src/game/online-control';
 
-installOnlineKit({ createLockstep, createRunner, createPauseControl, switchChannel });
+installOnlineKit({ createLockstep, createRunner, createPauseControl, switchChannel, batchInputs });

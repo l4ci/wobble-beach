@@ -1,6 +1,6 @@
 # Prediction at high latency
 
-[Online](online.md) · [Issue #1880](https://github.com/l4ci/wobble-beach/issues/1880) · [Issue #2653](https://github.com/l4ci/wobble-beach/issues/2653)
+[Online](online.md) · [Issue #1880](https://github.com/l4ci/wobble-beach/issues/1880) · [Issue #2653](https://github.com/l4ci/wobble-beach/issues/2653) · [Issue #2890](https://github.com/l4ci/wobble-beach/issues/2890)
 
 ## Constant and rising delay (#1880)
 
@@ -157,3 +157,82 @@ Nothing was tuned here. The buffer, the prediction limit and the missing clock a
 ### Limits
 
 One input script and one match seed. Delay is constant apart from the bursts; mobile jitter is not covered. The browser runs use the production runner, link and frame loop in a test page, without the game's drawing work, on one machine and in Chromium only. One minute per browser row is too short for firm ball-correction rates.
+
+## Fewer messages (#2890)
+
+Until #2890 each side sent one `input` message per tick. Now `src/net/input-batch.ts` sits between the match and its channel. It packs frames and checkpoints into `inputs` messages and unpacks them on arrival, so lockstep, runner and every control message work as before.
+
+- A frame the other side would predict wrong is sent on its own tick. Every tick earns half a message of credit, up to three, so an input that changes on every tick goes out every second tick.
+- A frame the other side predicts right waits for the next message, at most three ticks in one message.
+- A side one tick from its prediction limit sets `hurry` in its messages. For the next 120 ticks the other side then packs at most two ticks.
+- Every message other than a ping first sends what waits. So does a side that stops sampling: pause, lost link, prediction limit, desync.
+
+The message format changed without a protocol number: the handshake refuses a peer with another build.
+
+### Messages, bytes and delay
+
+Model, one minute, no loss, before / after. "Delay" is the mean time until a changed frame has arrived (for the player who stands still: any frame) at a 60 ms round trip.
+
+| Player | Messages/s | Bytes/s | Delay ms |
+| --- | ---: | ---: | ---: |
+| keys: turns and jumps | 64.0 / 23.1 | 7159 / 3160 | 30.0 / 30.0 |
+| finger: moves with short rests | 64.0 / 31.6 | 7127 / 5504 | 30.0 / 36.8 |
+| finger that never rests | 64.0 / 32.0 | 7129 / 6805 | 30.0 / 38.3 |
+| stands still | 64.0 / 22.0 | 7191 / 2881 | 30.0 / 46.6 |
+
+64 messages are 60 frames, two checkpoints, a ping and its answer. `tests/unit/net/input-batch.test.ts` checks the limits and prints a `[#2890]` line per player.
+
+### Corrections and stalls
+
+Inputs of #1880 (keys), one minute, before / after. With loss: mean of six seeds, every message lost with this chance, sent again after 250 ms, doubling.
+
+| Round trip | Loss | Messages/s | Corrections/min | Largest px | Stalls/min | Stalled ms/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 ms | 0 % | 64.0 / 23.1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 60 ms | 2 % | 56.8 / 29.8 | 79 / 80 | 132 / 116 | 31 / 18 | 6928 / 3796 |
+| 60 ms | 5 % | 47.3 / 26.4 | 70 / 69 | 116 / 116 | 57 / 38 | 16168 / 11423 |
+| 120 ms | 0 % | 64.0 / 23.1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 120 ms | 2 % | 56.3 / 29.3 | 79 / 72 | 128 / 128 | 30 / 51 | 7457 / 5104 |
+| 120 ms | 5 % | 46.4 / 25.7 | 63 / 64 | 128 / 128 | 57 / 84 | 17011 / 12626 |
+| 200 ms | 0 % | 64.0 / 23.1 | 180 / 180 | 39 / 39 | 0 / 0 | 0 / 0 |
+| 200 ms | 2 % | 53.6 / 28.3 | 75 / 72 | 132 / 128 | 77 / 53 | 10047 / 7136 |
+| 200 ms | 5 % | 44.0 / 24.7 | 66 / 66 | 132 / 128 | 106 / 85 | 19368 / 14919 |
+| 300 ms | 0 % | 64.0 / 24.2 | 180 / 179 | 85 / 85 | 0 / 0 | 0 / 0 |
+| 300 ms | 2 % | 49.7 / 26.8 | 114 / 115 | 132 / 132 | 71 / 51 | 13841 / 10348 |
+| 300 ms | 5 % | 40.1 / 22.8 | 79 / 86 | 132 / 128 | 99 / 79 | 23080 / 18695 |
+| 60-300 ms rising | 0 % | 64.0 / 26.3 | 111 / 110 | 83 / 83 | 0 / 0 | 0 / 0 |
+| 60-300 ms rising | 2 % | 52.3 / 28.1 | 90 / 98 | 132 / 128 | 59 / 42 | 11288 / 7555 |
+| 60-300 ms rising | 5 % | 42.7 / 24.1 | 73 / 77 | 132 / 132 | 87 / 69 | 20584 / 16152 |
+
+The moving finger:
+
+| Round trip | Loss | Messages/s | Corrections/min | Largest px | Stalls/min | Stalled ms/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 60 ms | 0 % | 64.0 / 31.6 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 60 ms | 2 % | 56.8 / 29.9 | 847 / 535 | 102 / 95 | 31 / 20 | 6928 / 4332 |
+| 60 ms | 5 % | 47.3 / 26.7 | 610 / 438 | 102 / 102 | 57 / 41 | 16168 / 11504 |
+| 120 ms | 0 % | 64.0 / 31.6 | 0 / 906 | 0 / 14 | 0 / 0 | 0 / 0 |
+| 120 ms | 2 % | 56.3 / 29.8 | 827 / 532 | 99 / 102 | 30 / 50 | 7457 / 4835 |
+| 120 ms | 5 % | 46.4 / 25.8 | 560 / 417 | 102 / 102 | 57 / 85 | 17011 / 12761 |
+| 200 ms | 0 % | 64.0 / 31.6 | 2222 / 1406 | 39 / 51 | 0 / 0 | 0 / 0 |
+| 200 ms | 2 % | 53.6 / 28.7 | 798 / 519 | 102 / 98 | 77 / 56 | 10047 / 7051 |
+| 200 ms | 5 % | 44.0 / 24.7 | 557 / 406 | 102 / 100 | 106 / 88 | 19368 / 15280 |
+| 300 ms | 0 % | 64.0 / 31.6 | 2218 / 1402 | 73 / 83 | 0 / 0 | 0 / 0 |
+| 300 ms | 2 % | 49.7 / 27.1 | 1243 / 842 | 101 / 100 | 71 / 56 | 13841 / 10320 |
+| 300 ms | 5 % | 40.1 / 22.6 | 742 / 583 | 102 / 102 | 99 / 78 | 23080 / 18730 |
+| 60-300 ms rising | 0 % | 64.0 / 31.7 | 1357 / 839 | 77 / 85 | 0 / 0 | 0 / 0 |
+| 60-300 ms rising | 2 % | 52.3 / 28.2 | 999 / 676 | 100 / 99 | 59 / 45 | 11288 / 8047 |
+| 60-300 ms rising | 5 % | 42.7 / 24.6 | 644 / 513 | 102 / 99 | 87 / 81 | 20584 / 16432 |
+
+Bursts and hitches of [#2653](#uneven-delay-loss-bursts-and-hitches-2653): the corrections stay close, but a burst of 150 ms freezes the picture for 150 instead of 117 ms at normal speed, because up to two quiet ticks were still waiting when it began. The tables there were measured with one message per tick.
+
+### Compared with plain bundles
+
+Two ticks in every message also halve the messages. But that delays every second change by a tick, and at 120 ms the buffer has only 7 ms to spare: 89 corrections a minute with keys where there were none, and still 32 messages a second for a player who stands still.
+
+### Limits
+
+- A finger at a 40 or 120 ms round trip sees new small corrections of the other player, up to 15 px, because every second frame arrives a tick later than the buffer covers. With 30 ms of jitter at 120 ms, about 700 a minute are visible before and after; the largest grows from 14 to 28 px.
+- Above 360 ms the stalls start earlier: at 380 ms round trip the model stalls for 4.6 s a minute, where it stalled only from 400 ms on before.
+- Ticks are confirmed up to two ticks later while the other player's input does not change, and sounds and points with them.
+- Model only. Neither the packets on a real link nor the heat of a phone was measured.

@@ -508,25 +508,18 @@ describe('link loss around the final checkpoint (#855)', () => {
    * so it settles `over` while the guest waits.
    */
   function hostSettledGuestWaits() {
-    const link = fakeLink({ seed: 5 });
     let host: Peer | null = null;
-    const lossy: FakeLink = {
-      advance: () => link.advance(),
-      ends: [{
-        send(msg) {
-          const at = host?.app.session.online.settleAt ?? null;
-          if (msg.t === 'checksum' && at !== null && msg.tick >= at) return;
-          link.ends[0].send(msg);
-        },
-        onMessage: cb => link.ends[0].onMessage(cb),
-      }, link.ends[1]],
-    };
-    host = peer(0, lossy, result(), script(0));
-    const guest = peer(1, lossy, result(), script(1));
+    const link = fakeLink({ seed: 5, tamper: (msg, from) => {
+      const at = host?.app.session.online.settleAt ?? null;
+      return from === 0 && msg.t === 'checksum' && at !== null && msg.tick >= at ? { t: 'lost' } as unknown as NetMsg : msg;   // the guard drops it
+    } });
+    host = peer(0, link, result(), script(0));
+    const guest = peer(1, link, result(), script(1));
     for (const p of [host, guest]) p.app.session.match.score = [9, 0];
     const peers: [Peer, Peer] = [host, guest];
-    play(lossy, peers, ps => ps[0].app.session.online.phase === 'ended');
-    for (let i = 0; i < 200; i++) { lossy.advance(); for (const p of peers) tickGame(p.app, p.deps); }    return peers;
+    play(link, peers, ps => ps[0].app.session.online.phase === 'ended');
+    for (let i = 0; i < 200; i++) { link.advance(); for (const p of peers) tickGame(p.app, p.deps); }
+    return peers;
   }
 
   it('the side that settled over relinks and serves the missing checkpoint, so the peer settles the same result', () => {

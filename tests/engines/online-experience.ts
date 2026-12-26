@@ -1,8 +1,9 @@
 import { CUSTOM_DEFAULT, speedFactor, type RuleInputs } from '../../src/config/rules';
 import type { Channel } from '../../src/net/channel';
 import { delayFor } from '../../src/net/handshake';
+import { batchInputs } from '../../src/net/input-batch';
 import { createLockstep } from '../../src/net/lockstep';
-import { createRunner } from '../../src/net/runner';
+import { createRunner, type Runner } from '../../src/net/runner';
 import { checksumMatch } from '../../src/sim/checksum';
 import { equal, IDLE } from '../../src/sim/input-frame';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
@@ -58,6 +59,8 @@ const percentile = (values: readonly number[], p: number) => {
 export interface ExperiencePeerOptions {
   side: Side; delay: number; turbo: boolean; rules: RuleInputs; seed: number; channel: Channel; now: () => number;
   input?: (tick: number) => InputFrame;
+  /** False: one message per tick, as before #2890, to measure against. */
+  batch?: boolean;
   /** Default: nothing, the caller reads `lockstep.state`. */
   onDesync?: (tick: number) => void;
 }
@@ -66,7 +69,7 @@ export type ExperiencePeer = ReturnType<typeof createExperiencePeer>;
 export interface ExperienceRun { result: ReturnType<ExperiencePeer['result']>; through: number; confirmed: number; state: string; sums: [number, number][] }
 
 /** The host calls `tick()` for every due simulation tick and `draw(at)` once per frame, as `startLoop` does. */
-export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side), onDesync = () => {} }: ExperiencePeerOptions) {
+export function createExperiencePeer({ side, delay, turbo, rules, seed, channel, now, input = scripted(side), batch = true, onDesync = () => {} }: ExperiencePeerOptions) {
   const cfg = configFromRules({ ...rules, mode: 'online', setsMode: 5, turbo }), rng = seededRng(seed);
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
   restartMatch(match, cfg, rng);
@@ -80,8 +83,9 @@ export function createExperiencePeer({ side, delay, turbo, rules, seed, channel,
   let lastDraw: number | null = null, lastInput = IDLE;
   const waiting: { tick: number; from: number }[] = [];
 
-  const runner = createRunner({
-    match, cfg, rng, lockstep, channel, now,
+  const runner: Runner = createRunner({
+    match, cfg, rng, lockstep, now,
+    channel: batch ? batchInputs(channel, () => runner.nearLimit) : channel,
     sampleLocal(t) {
       const frame = input(t);
       // A press can land in this sample from the draw before it on: the longest wait a player can have for this change.
