@@ -1,20 +1,31 @@
 import { expect, test } from '@playwright/test';
 import { openCase } from './open-case';
+import { openVerifiedFrame } from './verified-frame';
 
 /**
- * #2227: a case without a `referral` option has an inert invite port that keeps the invite gate closed, so a signed-in profile
- * shows no Invite tab there. Only the invite cases, which pass a referral view, show it.
+ * #2227: a case without a `referral` option has an inert invite port that keeps the invite gate closed, so the Friends screen of a
+ * signed-in player shows no invite there. Only the invite cases, which pass a referral view, show it.
  */
-const WITHOUT_INVITE = ['profile-board', 'profile-board-hidden', 'profile-friend-requests', 'profile-show-status', 'profile-rank', 'profile-rank-inactive', 'account-session', 'account-status'];
+const WITHOUT_INVITE = ['friends-list', 'presence-groups', 'friends-empty', 'requests', 'loading', 'offline'];
 
-for (const id of WITHOUT_INVITE) {
-  test(`2227 ${id}: no Invite tab without a referral service`, async ({ page }) => {
-    await openCase(page, id, { frame: true });
-    await expect(page.locator('#pf-tab-invite')).toHaveCount(0);
+for (const state of WITHOUT_INVITE) {
+  test(`2227 friends ${state}: no invite without a referral service`, async ({ page }) => {
+    await openVerifiedFrame(page, 'friends', state);
+    await expect(page.locator('#m-friends')).toBeVisible();
+    await expect(page.locator('#fr-invite')).toBeHidden();
   });
 }
 
-test('2227 profile-invite: the Invite tab shows where the case sets a referral view', async ({ page }) => {
+for (const id of ['profile-invite-signed-out', 'profile-invite-purist']) {
+  test(`2227 ${id}: a referral view alone does not open the invite`, async ({ page }) => {
+    await openCase(page, id, { frame: true });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    await expect(page.locator('#fr-invite')).toBeHidden();
+  });
+}
+
+test('2227 profile-invite: the invite shows where the case sets a referral view', async ({ page }) => {
   await openCase(page, 'profile-invite', { frame: true });
-  await expect(page.locator('#pf-tab-invite')).toHaveCount(1);
+  await expect(page.locator('#fr-invite')).toBeVisible();
+  await expect(page.locator('#fr-ref-link-value')).toBeVisible();
 });

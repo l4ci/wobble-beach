@@ -79,10 +79,10 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
   ['stats', 'stats-stats'], ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
-  ['leaderboard', 'leaderboard'], ['player', 'player'], ['own-profile', 'own-profile'],
+  ['leaderboard', 'leaderboard'], ['player', 'player'], ['own-profile', 'own-profile'], ['account', 'account-form'], ['new-profile', 'profile-new'],
 ];
 const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
-  stats: 'm-stats', settings: 'm-settings', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', 'own-profile': 'm-me', leaderboard: 'm-leaderboard', player: 'm-player',
+  stats: 'm-stats', settings: 'm-settings', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', 'own-profile': 'm-me', account: 'm-account', 'new-profile': 'm-newprofile', leaderboard: 'm-leaderboard', player: 'm-player',
 };
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
@@ -149,12 +149,11 @@ for (const [id, selector] of HINTS) {
   });
 }
 
-// The profile card fits at 1280x800 and 900x600, so the footer would never have to stick there. Since #1235 (no stats
-// button, labels beside their controls) profile-tabs also fits at 320x568 (460/460px) and in portrait; it overflows by
-// 38px at 844x390 (372/334) and by 36px at 320x480 (460/424), so those are the sizes where the footer has work to do.
-for (const viewport of ['844x390', '320x480']) {
+// The profile editor fits at 1280x800 and at 844x390 (251/251px), so the footer would never have to stick there. It overflows at
+// 568x320 (421/234) and at 320x480 (459/394), so those are the sizes where the footer has work to do.
+for (const viewport of ['568x320', '320x480']) {
   test(`the sticky footer keeps the panel fill while the card scrolls, and nested rows stay in the flow at ${viewport}`, async ({ page }) => {
-    const frame = await open(page, 'profile-tabs', viewport);
+    const frame = await open(page, 'profile-settings', viewport);
     const facts = await frame.locator('.cv:not([hidden])').evaluate(async cv => {
       const overflow = cv.scrollHeight - cv.clientHeight;   // a card that fits would pass with a static footer
       cv.scrollTop = Math.floor(cv.scrollHeight / 2); await new Promise(requestAnimationFrame);

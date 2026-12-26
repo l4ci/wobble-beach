@@ -140,7 +140,8 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await second.reload();
     await expect(second.locator('#m-profile1')).toContainText('Offline retained');
     await account(second);
-    await expect(second.locator('#account-status')).toContainText(/Save only on this device|Cloud paused|Cloud backup deleted/);
+    await expect(second.locator('#account-hero')).toContainText('Keep your profiles safe');   // a guest again: no save status, the picture asks to sign in
+    await expect(second.locator('#account-form')).toBeVisible();
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
     const afterDeletion = requests.map(r => r.method === 'POST' && r.path === '/api/account/delete').lastIndexOf(true);
     expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/v4/sync') || (r.method === 'PUT' && r.path === '/api/v4/account/saves'))).toEqual([]);
@@ -158,7 +159,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     // The fresh account is empty, so the sync takes the retained local save without asking.
     await expect.poll(() => acrossReload(second.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.scope !== null && !r.disabled && r.accounts[r.scope]?.dirty === false; })), { timeout: 30_000 }).toBe(true);
     await accountAfterReload(second);
-    await expect(second.locator('#account-status')).toContainText('Save synced');
+    await expect(second.locator('#account-status')).toContainText('Progress saved');
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations + 1);
     await expect(popupOf(second)).toBeHidden();
     await expect(second.locator('#m-profile1')).toContainText('Offline retained');
@@ -197,16 +198,18 @@ async function resolveConflict(page: Page, keep: 'local' | 'other'): Promise<voi
   await expect(popup).toBeHidden({ timeout: 20_000 });
   await expect(page.locator('#m-profile1')).toBeVisible({ timeout: 20_000 });
 }
-/** Closes the profile tabs to the home screen: opened from the own card (#2325 T4), their X stops on the card first. */
+/** Closes the open Account window or profile editor to the home screen; an editor opened from "My profile" stops on that card first. */
 async function closeProfile(page: Page): Promise<void> {
-  await page.locator('#pf-back').click();
+  await page.locator(await page.locator('#m-account').isVisible() ? '#ac-back' : '#pf-back').click();
+  await expect(page.locator('#m-account')).toBeHidden();
   await expect(page.locator('#m-profile')).toBeHidden();
   if (await page.locator('#m-me').isVisible()) await page.locator('#me-back').click();
 }
-/** Opens the profile tabs through the own card the pill opens; a card restored from history is used as it is. */
-async function editProfile(page: Page, timeout?: number): Promise<void> {
-  if (!(await page.locator('#m-me').isVisible())) await page.locator('#m-profile1').click({ timeout });
-  await page.locator('#me-edit').click({ timeout });
+/** Opens the menu under the home profile button and takes one of its rows; an open Account window is closed first. */
+async function pickFromProfileMenu(page: Page, row: '#pm-me' | '#pm-account', timeout?: number): Promise<void> {
+  if (await page.locator('#m-account').isVisible()) await closeProfile(page);
+  if (!(await page.locator('#m-profiles').isVisible())) await page.locator('#m-profile1').click({ timeout });
+  await page.locator(row).click({ timeout });
 }
 async function account(page: Page): Promise<void> {
   // The account card may already be open over the start menu, which is then hidden.
@@ -215,10 +218,9 @@ async function account(page: Page): Promise<void> {
   await expect(async () => {
     // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
     await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
-    if (await page.locator('#pf-account').isVisible()) return;
-    if (!(await page.locator('#pf-tab-account').isVisible())) await editProfile(page, 2000);
-    await page.locator('#pf-tab-account').click({ timeout: 2000 });
-    await expect(page.locator('#pf-account')).toBeVisible({ timeout: 2000 });
+    if (await page.locator('#m-account').isVisible()) return;
+    await pickFromProfileMenu(page, '#pm-account', 2000);
+    await expect(page.locator('#m-account')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
 }
 
@@ -265,7 +267,7 @@ test('223 email link signs in only the requesting browser and preserves the gues
     // The account took the guest save and linked this device; the old device cloud no longer accepts reads or uploads.
     await expect(guestStore.since(deviceId, 0, 500)).rejects.toThrow('account-linked');
     await closeProfile(first);
-    await openProfileTab(first);
+    await openEditor(first);
     await first.locator('#pf-name').fill('Still local');
     // The account holds the save now; the guest copy in bv.identities stays as it was.
     await expect.poll(() => first.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return JSON.stringify(r.accounts[r.scope].collection); })).toContain('Still local');
@@ -347,12 +349,15 @@ for (const signedIn of [false, true]) {
     });
   }
 }
-/** A card restored after a reload has not read the session yet: open the account tab and switch tabs to render it. */
+/** An Account window restored after a reload may not have read the session yet: opening it again reads it. */
 async function accountAfterReload(page: Page): Promise<void> {
   await expect(page.locator('#boot-loading')).toHaveCount(0);
   await account(page);
-  await page.locator('#pf-tab-settings').click();
-  await page.locator('#pf-tab-account').click();
+  await reopenAccount(page);
+}
+async function reopenAccount(page: Page): Promise<void> {
+  await closeProfile(page);
+  await account(page);
 }
 /** Signs in where one side is empty or both saves are equal: the sync takes the save itself, and the app may reload for it. */
 async function confirmLink(page: Page, link: string, synced = true): Promise<void> {
@@ -365,8 +370,8 @@ async function confirmLink(page: Page, link: string, synced = true): Promise<voi
   await accountAfterReload(page);
   await expect(page.locator('#account-identity')).toContainText('Signed in');
   if (!synced) return;
-  await expect(page.locator('#account-status')).toContainText('Save synced');
-  // The line reads "Save synced" while an upload is still pending: wait for the upload itself.
+  await expect(page.locator('#account-status')).toContainText('Progress saved');
+  // Wait for the upload itself, not only for the line.
   await expect.poll(() => acrossReload(dirtyOf(page))).toBe(false);
 }
 /** Signs in where both sides hold progress: the sync does not pick one, the popup opens in the menu. */
@@ -432,20 +437,16 @@ test('2529 ten reloads with three open tabs keep every session and passive read 
   expect(refusals.filter(url => new URL(url).pathname !== '/api/visit')).toEqual([]);
   expect(sessionRequests.filter(r => r.route === '/account').length).toBeGreaterThanOrEqual(13);
 });
-/** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
-async function openProfileTab(page: Page): Promise<void> {
+/** Opens the profile editor through "My profile"; a card restored from history is used as it is. */
+async function openEditor(page: Page): Promise<void> {
   await dismissFullscreenOffer(page, { menuMayBeCovered: true });   // the profile card may already be open over the menu
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
-  if (!(await page.locator('#pf-tab-settings').isVisible())) await editProfile(page);
-  await page.locator('#pf-tab-settings').click();
-}
-async function renameFromAccount(page: Page, name: string): Promise<void> {
-  await page.locator('#pf-tab-settings').click();
-  await page.locator('#pf-name').fill(name);
-  await closeProfile(page);
+  if (await page.locator('#m-profile').isVisible()) return;
+  if (!(await page.locator('#m-me').isVisible())) await pickFromProfileMenu(page, '#pm-me');
+  await page.locator('#me-edit').click();
 }
 async function renameFromMenu(page: Page, name: string): Promise<void> {
-  await openProfileTab(page);
+  await openEditor(page);
   await page.locator('#pf-name').fill(name);
   await closeProfile(page);
 }
@@ -454,7 +455,7 @@ async function renameFromMenu(page: Page, name: string): Promise<void> {
  * relied on for it: on a busy machine the menu's frames leave no idle time and it never starts (#2730).
  */
 async function goOffline(page: Page): Promise<void> {
-  await page.locator('#m-profile1').click();
+  await pickFromProfileMenu(page, '#pm-me');
   await page.locator('#me-back').click();
   await expect(page.locator('#m-me')).toBeHidden();
   await page.context().setOffline(true);
@@ -492,7 +493,7 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(second);
     const link = await requestLink(second, 'shared@example.test');
-    await renameFromAccount(second, 'Local B');
+    await renameFromMenu(second, 'Local B');
     await confirmLinkToPopup(second, link);
     const popup = popupOf(second);
     await expect(popup.locator('[data-save="local"]')).toContainText('Local B');
@@ -525,7 +526,7 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
     await renameFromMenu(second, 'Offline B');
     await renameFromMenu(first, 'Latest A');
     await account(first);
-    // The status line already reads "Save synced" while an upload is pending, so wait for the upload itself.
+    // Wait for the upload itself, not only for the status line.
     await syncUntil(first, async () => { await expect.poll(() => dirtyOf(first), { timeout: 2000 }).toBe(false); });
     await b.setOffline(false);
     // Both changed: B's popup offers this device (Offline B) against the account (Latest A). B's push may have failed
@@ -573,7 +574,7 @@ test('400 a rename before polling an unchanged account selection syncs without a
 
     releaseReads();
     await account(first);
-    await expect(first.locator('#account-status')).toContainText('Save synced', { timeout: 15_000 });
+    await expect(first.locator('#account-status')).toContainText('Progress saved', { timeout: 15_000 });
     await expect(popupOf(first)).toBeHidden();
     await expect(second.locator('#m-profile1')).toContainText('Before poll A', { timeout: 20_000 });
   } finally { releaseReads(); await a.close(); await b.close(); }
@@ -608,7 +609,8 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
     await page.reload();
     await expect(page.locator('#m-profile1')).toContainText('Response lost');
     await account(page);
-    await expect(page.locator('#account-status')).toContainText(/Save only on this device|Cloud paused|Cloud backup deleted/);
+    await expect(page.locator('#account-hero')).toContainText('Keep your profiles safe');   // a guest again: no save status, the picture asks to sign in
+    await expect(page.locator('#account-form')).toBeVisible();
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
   } finally { await context.close(); }
 });
@@ -669,11 +671,11 @@ test('223 same-origin completed matches and awards survive hydration and reload 
 
 test('URL navigation consumes same-tab account fragments and retains a room through Account and onboarding', async ({ page }) => {
   await page.goto('/en/?room=K7QD#account-token=unused-login&account-delete-token=unused-deletion');
-  await expect(page.locator('#pf-account')).toBeVisible();
+  await expect(page.locator('#m-account')).toBeVisible();
   await expect(page).not.toHaveURL(/account-token|account-delete-token|unused-/);
   expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/unused-/);
-  await page.click('#pf-back');
+  await page.click('#ac-back');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await page.click('#ob-new'); await page.fill('#ob-name', 'Invitation Player');
   await page.click('#ob-go');
@@ -685,10 +687,10 @@ test('URL navigation consumes same-tab account fragments and retains a room thro
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   for (const key of ['account-token', 'account-delete-token']) {
     await page.evaluate(key => { location.hash = `${key}=same-tab-secret`; }, key);
-    await expect(page.locator('#pf-account')).toBeVisible();
+    await expect(page.locator('#m-account')).toBeVisible();
     await expect(page).not.toHaveURL(/same-tab-secret/);
     expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('same-tab-secret');
-    await page.click('#pf-back');
+    await page.click('#ac-back');
     await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   }
   expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
@@ -771,7 +773,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
       const after = await (await a.request.get(origin + '/api/v4/account/saves', { headers })).json();
       expect(after.account).toEqual(bought);
       await first.reload(); await account(first);
-      await expect(first.locator('#account-status')).toContainText(/Save synced/);
+      await expect(first.locator('#account-status')).toContainText(/Progress saved/);
     }
     await profile(second, 'Second device', true); await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'ball-upgrade@example.test'));
@@ -803,39 +805,38 @@ for (const reason of ['expiry', 'logout'] as const) {
       await account(page);
       if (reason === 'expiry') {
         // Transport failure must leave the scoped account playable and intact. A signed-in player sees the save status,
-        // not the failed read, so the proof is the failed request and the untouched scope. Reopening the tab reads the session again.
-        const reopen = async () => { await page.locator('#pf-tab-settings').click(); await page.locator('#pf-tab-account').click(); };
+        // not the failed read, so the proof is the failed request and the untouched scope. Reopening the window reads the session again.
         await page.route('**/api/account', route => route.abort());
-        await Promise.all([page.waitForEvent('requestfailed', r => r.url().endsWith('/api/account')), reopen()]);
+        await Promise.all([page.waitForEvent('requestfailed', r => r.url().endsWith('/api/account')), reopenAccount(page)]);
         expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope)).not.toBeNull();
         await page.unroute('**/api/account');
         authOffset += loadAuthPolicy({}).absoluteMs + 1;
-        await reopen();
+        await reopenAccount(page);
       } else await page.locator('#account-logout').click();
       await expect.poll(() => acrossReload(scopeOf(page)), { message: 'the account scope is cleared' }).toBeNull();
       // The scope transition reloads the app; re-open the card if navigation returned to the menu.
       await expect(page.locator('#m-profile1')).toContainText('Original guest');
-      if (await page.locator('#pf-account').isHidden()) await account(page);
+      if (await page.locator('#m-account').isHidden()) await account(page);
       await expect(page.locator('#account-status')).toContainText('Signed out');
       await expect(page.locator('#account-form')).toBeVisible();
       await expect(page.locator('#account-logout')).toBeHidden();
-      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/);
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · Only on this device$/);
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).accounts)).toEqual({});
       expect(await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(identities|stats\.|streak\.)/.test(key))))).toEqual(guestBefore);
       const selections = requests.filter(r => r.path.endsWith('/select')).length;
       await page.goto(await requestLink(page, 'session-loss@example.test'));
       await page.locator('[data-action="confirm"]').click();
       await expect(page.locator('#m-profile1')).toContainText('Account cloud');
-      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · logged in$/);
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · Progress saved$/);
       expect(requests.filter(r => r.path.endsWith('/select'))).toHaveLength(selections);
-      if (await page.locator('#pf-account').isHidden()) await account(page);
-      await expect(page.locator('#account-status')).toContainText('Save synced');
+      if (await page.locator('#m-account').isHidden()) await account(page);
+      await expect(page.locator('#account-status')).toContainText('Progress saved');
       await expect(popupOf(page)).toBeHidden();
     } finally { await context.close(); }
   });
 }
 
-/** Asks for the sign-out code on the open Account tab; the warning and the field are then up, nothing is ended. */
+/** Asks for the sign-out code in the open Account window; the warning and the field are then up, nothing is ended. */
 async function askSignOutOthers(page: Page): Promise<string> {
   const count = signOutCodes.length;
   await page.locator('#account-others').click();
@@ -902,7 +903,7 @@ test('2649 signing out other devices keeps this one, ends an offline device on r
     await syncUntil(lost, async () => { await expect.poll(() => scopeOf(lost), { timeout: 2000 }).toBeNull(); }, 2 * IDLE_MS);
     for (const page of [lost, lostTab]) {
       await syncUntil(page, async () => { await expect(page.locator('#m-profile1')).toContainText('Guest there', { timeout: 2000 }); });
-      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/);
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · Only on this device$/);
     }
     expect(await lost.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/Account name|Offline edit|Renamed here/);
 
@@ -938,7 +939,7 @@ test('2649 a save choice open on a signed-out device keeps both saves and return
     await popup.locator('[data-act="confirm"]').click();
     await expect(popup).toBeHidden({ timeout: 20_000 });
     await expect(lost.locator('#m-profile1')).toContainText('Played guest', { timeout: 20_000 });
-    await expect(lost.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/, { timeout: 20_000 });
+    await expect(lost.locator('#m-profile1')).toHaveAttribute('aria-label', / · Only on this device$/, { timeout: 20_000 });
 
     await account(lost); await confirmLinkToPopup(lost, await requestLink(lost, 'choice@example.test'));
     await expect(popup.locator('[data-save="local"]')).toContainText('Played guest');
@@ -1374,7 +1375,7 @@ test('2521 reload on Friends waits for the session and opens Friends again', asy
   } finally { await ctx.close(); }
 });
 
-test('2882 the leaderboard bar of a private profile leads to the visibility in the profile editor, and Close leads back', async ({ browser }) => {
+test('2882 the leaderboard bar of a private profile leads to the visibility in the Account window, and Close leads back', async ({ browser }) => {
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await ctx.newPage();
@@ -1387,18 +1388,17 @@ test('2882 the leaderboard bar of a private profile leads to the visibility in t
     await account(page);
     await confirmLink(page, await requestLink(page, 'bar-private@example.test'));
     await account(page);
-    await page.locator('#pf-tab-settings').click();
-    await page.locator('#pf-board-vis .chip', { hasText: 'Private' }).click();
-    await expect(page.locator('#pf-board-vis .chip', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#account-vis .chip', { hasText: 'Private' }).click();
+    await expect(page.locator('#account-vis .chip', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
     await closeProfile(page);
     await openBoard();
     await expect(page.locator('#lb-foot .lb-say')).toHaveText('Your profile is not public. You are not on the list.');
     await expect(page.locator('#lb-foot .lb-value')).toHaveCount(0);
     await expect(page.locator('#m-leaderboard .chip')).toHaveCount(0);
     await page.locator('#lb-change').click();
-    await expect(page.locator('#pf-board-visrow')).toBeInViewport();
-    await page.locator('#pf-board-vis .chip', { hasText: 'Public' }).click();
-    await page.locator('#pf-back').click();
+    await expect(page.locator('#account-vis')).toBeInViewport();
+    await page.locator('#account-vis .chip', { hasText: 'Public' }).click();
+    await page.locator('#ac-back').click();
     await expect(page.locator('#m-leaderboard')).toBeVisible();
     await expect(page.locator('#lb-play')).toHaveText('Play Ranked');
     await page.locator('#lb-back').click();
