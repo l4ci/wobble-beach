@@ -1,46 +1,126 @@
-  /* Leaderboard (#1334): rank · flag · name · rating; long names wrap to two lines at a 12px floor, then ellipsis. */
-  /* A stable layout (#2313): the card takes its full height from the first frame and the list area (#lb-body) fills what the
-     tabs and the rows below leave, so loading, the board and the error with Retry share one size and nothing moves when data
-     arrives. `height` stops at the card's own max-height. */
+  /* Leaderboard (#1334, #2882): tabs and window on top, the podium beside the list (above it on an upright phone), the own bar at the
+     bottom. The card takes its full height from the first frame, so loading, the board and an error share one size (#2313). */
   #menu:has(#m-leaderboard:not([hidden])) .cardwrap{height:var(--app-height,calc(100 * var(--dvh)))}
-  #m-leaderboard:not([hidden]){display:flex;flex-direction:column}
-  #lb-body{flex:1 0 auto}
-  /* Scope tabs (#1699): Global, continent, country. Global stands alone before the reply and without a regional board (#2313). */
-  #lb-scopes{margin:0 0 8px;flex-shrink:0}
-  #lb-scopes[hidden]{display:none}
-  #lb-signin{margin:0 0 8px}
-  .lb-status,.lb-me{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
-  .lb-me{font-weight:700}
-  #lb-retry{margin:4px 0 8px}
+  #menu #m-leaderboard{--px:24px;--digits:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;padding:0;overflow:hidden;color:var(--ink)}
+  #menu #m-leaderboard:not([hidden]){display:flex;flex-direction:column}
+  #m-leaderboard p{margin:0}
+  #m-leaderboard .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+  /* The row keeps the height of the tabs without them, and the window its place at the right: nothing moves when regional boards arrive. */
+  #lb-top{flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:calc(var(--ctl-h) + 16px);padding:8px var(--px)}
+  #lb-top[hidden],#lb-foot[hidden]{display:none}
+  #lb-top .tabrow{margin:0}
+  #lb-when{margin-left:auto;font-size:14px;font-weight:600;color:var(--text-hint)}
+  #lb-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  /* A message fills the area; above a kept board (a failed reload) it is one line. */
+  .lb-msg{flex:1;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px var(--px);text-align:center;font-size:16px;line-height:1.35}
+  .lb-msg:not(:only-child){flex:none;flex-flow:row wrap;padding-block:0 10px}
+  .lb-msg .btn{margin:0}
+  .lb-split{flex:1 1 auto;min-height:0;display:grid;grid-template:minmax(min-content,1fr)/264px minmax(0,1fr);gap:16px;padding:2px var(--px) 0;overflow-y:auto;overscroll-behavior:contain}
+
+  /* The podium stands on the sand of its picture. In the flow, so the picture grows with the names and a flag never leaves it. */
+  .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--flag:36px;--pole:74px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);background:#4fb4f2}
+  .lb-stage > .beach-back{inset:auto 0 0;height:auto;aspect-ratio:1}
+  .lb-steps{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
+  .lb-steps > li{display:contents}
+  .lb-at-1{--c:2;--r:12px 12px 0 0;--foot:0}
+  .lb-at-2{--c:1;--r:12px 0 0;--foot:0 0 0 12px}
+  .lb-at-3{--c:3;--r:0 12px 0 0;--foot:0 0 12px}
+  /* Beside an equal step the middle one has no corner to round. */
+  .lb-steps:has(> .lb-at-2.place-1) > .lb-at-1{--r:0 12px 0 0}
+  .lb-steps:has(> .lb-at-3.place-1) > .lb-at-1{--r:0}
+  /* Height and colour follow the rank, not the column: tied players stand equal. */
+  .lb-steps .place-1{--h:var(--h1);--m:#ffd23f;--e:#ffe99a}
+  .lb-steps .place-2{--h:var(--h2);--m:#cfd8e3;--e:#f3f6fa}
+  .lb-steps .place-3{--h:var(--h3);--m:#dd9556;--e:#f2bd8c}
+  .lb-step{grid-area:1/var(--c);align-self:end;min-width:0;display:flex;flex-direction:column;align-items:center}
+  .lb-block{align-self:stretch;box-sizing:border-box;height:var(--h);display:grid;place-items:center;border:3px solid var(--ink);border-bottom:0;border-radius:var(--r);background:var(--m);box-shadow:inset 0 5px 0 var(--e);font:400 var(--digit)/1 var(--digits)}
+  .lb-steps .place-3 .lb-block{font-size:calc(var(--digit)*.82)}
+  .lb-at-2 .lb-block{margin-right:-3px}
+  .lb-at-3 .lb-block{margin-left:-3px}
+  .lb-at-1 .lb-step{z-index:1}
+  /* The flag of the country on a pole, as beside the court. Pole and flag are centred as one, so both keep off the picture's edge. */
+  .lb-pole{position:relative;box-sizing:border-box;width:9px;height:var(--pole);margin:0 calc(var(--flag) - 2px) -3px 0;border:2px solid var(--ink);border-bottom:0;border-radius:4px 4px 0 0;background:#a8713c}
+  .lb-pole .flag-icon{position:absolute;left:5px;top:3px;display:block;box-sizing:border-box;width:var(--flag);height:calc(var(--flag)*.75);border:2px solid var(--ink);border-radius:2px 5px 5px 2px;overflow:hidden;background:#fff}
+  .lb-pole .flag-icon > img{object-fit:cover;box-shadow:none}
+  .lb-step .beach-figure{position:relative;margin-bottom:-4px}
+  :is(.lb-step,.lb-face) > .beach-figure::before{content:none}
+  .lb-plate{grid-area:2/var(--c);min-width:0;box-sizing:border-box;margin:0 -1px;padding:5px 3px 3px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;border:3px solid var(--ink);border-radius:var(--foot);background:#fff;color:var(--ink);text-align:center;text-decoration:none;font-size:14px;font-weight:700;line-height:1.15}
+  .lb-steps .you .lb-plate{background:var(--sun)}
+  .lb-plate-name{overflow-wrap:anywhere;hyphens:auto}
+  .lb-plate small{font-size:12px;font-weight:600;color:var(--text-hint)}
+  .you small{color:inherit}
+  .lb-plate-rating{margin-top:auto;font:400 19px/1 var(--digits)}
+  a.lb-plate:focus-visible,#menu.kb a.lb-plate:focus{outline:3px solid var(--focus);outline-offset:-6px}
+
+  /* The shared player row (#2326); long names wrap to two lines at a 12px floor, then ellipsis. The friends list sets its own columns. */
   .lb-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px}
-  .lb-row,.lb-gap{display:grid;grid-template-columns:3.2em 1.6em minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;color:var(--ink)}
+  .lb-row{display:grid;grid-template-columns:3.2em 1.6em minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;color:var(--ink)}
   .lb-row:nth-child(odd){background:rgba(29,35,64,.06)}
   .lb-row.you{background:var(--sun);border:2px solid var(--ink);padding:4px 8px;font-weight:700}
-  .lb-gap{display:block;text-align:center;color:var(--text-hint);padding:0}
-  .lb-rank,.lb-rating{font-variant-numeric:tabular-nums;font-weight:700}
-  .lb-rank{text-align:right}
-  .lb-rank::before{content:'#';opacity:.5}
-  /* Medals for the places 1 to 3 (#2818): a metal disc with the ink number in the rank column, so flags, names and ratings keep
-     their x. The negative margin keeps the rows 2 and 3 at the height of a plain row; the first row is a little taller. */
-  .lb-row:is(.place-1,.place-2,.place-3) .lb-rank{--medal:#ffb921;box-sizing:border-box;justify-self:end;display:grid;place-items:center;width:28px;height:28px;margin:-4px 2px -4px 0;border:2px solid var(--ink);border-radius:50%;background:var(--medal);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55);color:var(--ink);font-size:15px;line-height:1}
-  .lb-row.place-2 .lb-rank{--medal:#cfd6e2}
-  .lb-row.place-3 .lb-rank{--medal:#d98a4e}
-  .lb-row:is(.place-1,.place-2,.place-3) .lb-rank::before{content:none}
-  .lb-row.place-1{padding-block:8px}
-  .lb-row.place-1.you{padding-block:6px}
-  .lb-row.place-1 .lb-rank{width:32px;height:32px;margin-right:0;font-size:17px}
-  .lb-rating{text-align:right;white-space:nowrap}
-  /* Every row reserves the "?" slot, so ratings end at one x with and without the mark (#2020). The mark's own em is .85 of the rating's. */
-  .lb-row .lb-rating{padding-right:calc(3px + .85em)}
-  .lb-row .lb-prov{display:inline-block;width:1em;margin-right:calc(-3px - 1em)}
   .lb-name{font-size:clamp(12px,calc(3.6 * var(--vw)),15px);line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
   /* A listed name links to the public profile (#2325): it reads like the plain name; focus shows the card controls' ring. */
   a.lb-name{color:inherit;text-decoration:none}
   a.lb-name:focus-visible,#menu.kb a.lb-name:focus{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
+
+  /* The list below the podium. */
+  .lb-below{position:relative;min-width:0}
+  .lb-board{margin:0;gap:2px}
+  .lb-below > .lb-board{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 14px 0;scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent;-webkit-mask:linear-gradient(#000 calc(100% - 16px),transparent);mask:linear-gradient(#000 calc(100% - 16px),transparent)}
+  .lb-board .lb-row{flex:none;grid-template-columns:34px 1.6em minmax(0,1fr) auto;box-sizing:border-box;min-height:40px;padding:4px 14px 4px 6px;font-size:16px}
+  .lb-board .lb-row.you{border:0;box-shadow:inset 0 0 0 2px var(--ink)}
+  .lb-board .lb-name{display:block;font-size:inherit;line-height:1.2}
+  .lb-who small{display:block;font-size:12px;font-weight:600;color:var(--text-hint)}
+  .lb-row.you .lb-who small{color:inherit}
+  .lb-rank{position:relative;top:2px;text-align:right;font:400 18px/1 var(--digits,"Luckiest Guy",Impact,sans-serif)}
+  .lb-rating{text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+  /* Medals (#2818): tied players without a step lead the list with the medal of their rank. */
+  .lb-row:is(.place-1,.place-2,.place-3) .lb-rank{--medal:#ffb921;top:0;box-sizing:border-box;justify-self:end;display:grid;place-items:center;width:30px;height:30px;padding-top:3px;border:2px solid var(--ink);border-radius:50%;background:var(--medal);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+  .lb-row.place-2 .lb-rank{--medal:#cfd6e2}
+  .lb-row.place-3 .lb-rank{--medal:#d98a4e}
+
+  /* The own bar. */
+  #lb-foot{flex:none;display:flex;align-items:center;gap:12px;min-height:52px;box-sizing:border-box;padding:8px var(--px) 10px;border-top:2px dashed var(--panel-line);font-size:15px;font-weight:600;line-height:1.25}
+  .beach.lb-face{--fig:68px;flex:none;width:46px;height:46px;border:3px solid var(--ink);border-radius:50%}
+  .lb-face > .beach-figure{left:50%;top:-5px;transform:translateX(-50%)}
+  .lb-say{flex:1 1 auto;min-width:0}
+  #lb-foot > .btn{flex:0 1 auto}
+  #lb-foot > .btn:disabled{opacity:.45;cursor:default}
+  /* The label of the rating wraps first, that of the rank only when a phone has no room left. */
+  #lb-foot > .lb-place{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:8px}
+  .lb-place > b{position:relative;top:3px;font:400 32px/1 var(--digits);letter-spacing:.5px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .lb-value{flex:0 99999 auto;display:flex;align-items:center;gap:6px;text-align:right}
+  .lb-value > b{position:relative;top:2px;font:400 22px/1 var(--digits)}
+
+  @media (min-width:900px) and (min-height:600px){
+    .beach.lb-stage{--h1:176px;--h2:128px;--h3:92px;--flag:44px;--pole:96px;--fig:106px;--digit:44px}
+  }
+  /* Upright phone: the podium above the list, one scroll for both. */
+  @media (max-width:640px) and (min-height:451px){
+    #menu #m-leaderboard{--px:14px}
+    /* Long names of a continent and a country wrap inside their tabs. */
+    #lb-top .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:18px}
+    #lb-top .tabrow > [role=tab]{flex:1 1 auto;min-width:0;height:auto;padding:4px 8px;border-radius:15px;white-space:normal;line-height:1.1}
+    #lb-when{margin-left:0}
+    /* Tabs may still come above it: the window shows with the board, so it does not move. */
+    #lb-top.pending #lb-when{visibility:hidden}
+    .lb-split{display:block}
+    .beach.lb-stage{--pole:64px;--fig:80px;min-height:276px;margin-bottom:12px;padding-inline:14px}
+    .lb-below > .lb-board{position:static;overflow:visible;padding:0 0 12px;-webkit-mask:none;mask:none}
+    .lb-board .lb-row{min-height:44px}
+    #lb-foot{gap:10px}
+  }
+  @media (max-height:450px){
+    #lb-top{min-height:calc(var(--ctl-h) + 11px);padding-block:6px 5px}
+    .beach.lb-stage{--h1:52px;--h2:38px;--h3:28px;--flag:28px;--pole:36px;--fig:62px;--digit:22px;margin-bottom:8px;padding:5px 8px 6px}
+    .lb-plate{gap:2px;padding:3px 2px 1px;font-size:13px}
+    .lb-plate-rating{font-size:16px}
+    .lb-board .lb-row{min-height:44px}
+    #lb-foot{min-height:44px;padding-block:4px 6px}
+    .beach.lb-face{--fig:57px;width:38px;height:38px}
+  }
+
   /* The provisional "?" mark; also the rating row of the ranked end screen (components/rating-change.css, #1424). */
   .lb-prov{margin-left:3px;text-decoration:none;cursor:help;color:var(--text-hint);font-size:.85em}
-  #lb-rulesrow,#lb-visrow{margin-top:10px}
-  #lb-rulesrow[hidden],#lb-visrow[hidden]{display:none}
   /* Header rank (#1388): a text button into the leaderboard, with the focus ring of the card controls. */
   .pf-rank{align-self:flex-start;text-align:left;appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   @media (hover:hover){.pf-rank:hover{text-decoration-thickness:2px}}

@@ -31,13 +31,10 @@ const preview = (page: Page) => page.frameLocator('iframe[title="Production UI p
 
 const hideHelpSurfaces = [
   { id: 'profile-board', row: '#pf-board-visrow', below: '#m-profile > .actions', text: () => t('screens.profile.visibilityHint') },
-  // The 30-day rule has its own tip in #lb-rulesrow (#1699), so a player without an entry reads it too.
-  { id: 'leaderboard-hidden', row: '#lb-visrow', below: '#lb-back', text: () => t('screens.profile.visibilityHint') },
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`profile visibility help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
-    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, surface.id, { query: `&locale=${locale}&viewport=390x844&verify=off` });
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
@@ -69,7 +66,7 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
     await expect(panel).toBeVisible();
     await row.locator('.rl').click();
     await expect(panel).toBeHidden();
-    await expect(row.locator('.chip[aria-pressed="true"]')).toHaveText(t(surface.id === 'profile-board' ? 'screens.profile.visibilityPublic' : 'screens.profile.visibilityPrivate'));
+    await expect(row.locator('.chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPublic'));
   });
 }
 
@@ -935,23 +932,6 @@ for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
     expect(lines, 'line count of the header rank').toBe(1);
   });
 }
-
-// #1699: the 30-day rule and the regional boards have their own tip, outside the Hide-me row, so every signed-in player reads it.
-for (const locale of LANGS) {
-  test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
-    await loadLang(locale); setLang(locale);
-    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
-    await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, 'leaderboard', { query: `&locale=${locale}&viewport=320x700&verify=off` });
-    const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
-    await expect(row).toBeVisible();
-    await expect(help).toHaveAccessibleName(t('screens.leaderboard.rules'));
-    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label and help control fit the phone row').toBe(true);
-    await help.click();
-    await expect(panel).toHaveText(`${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`);
-  });
-}
-
 
 for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid']) {
   test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {

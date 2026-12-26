@@ -221,7 +221,7 @@ describe('Back', () => {
     const fx = step(s, back(button), f).effects.at(-1);
     return fx?.do === 'history-back' ? fx.parent : 'no history-back';
   };
-  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me']] as const)('sends Profile Close from %s to the opener route', (profile, route) => {
+  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me'], ['leaderboard', '/leaderboard']] as const)('sends Profile Close from %s to the opener route', (profile, route) => {
     expect(parentOf('pf-back', { from: { ...base.from, profile } })).toBe(route);
   });
   it('names the local match setup for two players', () => {

@@ -3,17 +3,17 @@ import { openVerifiedFrame } from './verified-frame';
 
 // UI polish batch (#2020): tabular digits, aligned amounts, wrap rules, toggle motion and the keyboard chip gap.
 
-/** Right edge of an element's own text, without trailing marks such as the provisional "?". */
+/** Right edge of an element's own text. */
 const textRight = (page: Page, selector: string) => page.locator(selector).evaluateAll(els => els.map(el => {
   const range = document.createRange();
   range.selectNodeContents(el.firstChild!);
   return range.getBoundingClientRect().right;
 }));
 
-test('leaderboard ratings end at one x with and without the provisional mark', async ({ page }) => {
+test('leaderboard ratings end at one x with and without the provisional note', async ({ page }) => {
   await openVerifiedFrame(page, 'leaderboard', 'ready');
   const rights = await textRight(page, '.lb-row .lb-rating');
-  expect(await page.locator('.lb-row .lb-prov').count()).toBeGreaterThan(0);
+  expect(await page.locator('.lb-row .lb-who small').count()).toBeGreaterThan(0);
   expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(0.5);
 });
 
@@ -22,11 +22,10 @@ test('leaderboard keeps one card size and list area in loading, the board, the e
   const boxes: Record<string, string> = {};
   for (const state of ['loading', 'ready', 'error', 'guest', 'empty']) {
     await openVerifiedFrame(page, 'leaderboard', state);
-    boxes[state] = await page.evaluate(() => ['cardwrap', 'lb-scopes', 'lb-body'].map(id => {
+    boxes[state] = await page.evaluate(() => ['cardwrap', 'lb-top', 'lb-body'].map(id => {
       const r = document.getElementById(id)!.getBoundingClientRect();
-      // The list area grows past the card with a long board (the card scrolls), so only its top and width are fixed; the tab row
-      // keeps its place and height, its width follows the tabs the reply carries.
-      return id === 'cardwrap' ? [r.left, r.top, r.width, r.height] : id === 'lb-scopes' ? [r.top, r.height] : [r.top, r.width];
+      // The own bar takes the height its sentence needs, so only the top and width of the list area are fixed.
+      return id === 'cardwrap' ? [r.left, r.top, r.width, r.height] : id === 'lb-top' ? [r.top, r.height] : [r.top, r.width];
     }).flat().map(Math.round).join());
   }
   expect(new Set(Object.values(boxes)).size, JSON.stringify(boxes)).toBe(1);

@@ -190,12 +190,13 @@ const friendsCase: LibraryCase = {
 
 const rowCase: LibraryCase = {
   ...decl('player-row'), title: 'Player row · leaderboard and friend', group: 'Controls', presentation: 'atom', owners: ['m-leaderboard', 'm-friends'], cellHeight: 90,
-  description: 'Real playerRow() (#2326), the one row of the leaderboard and the friends list: lead, flag, name linked to the public profile, tail. The leaderboard puts rank and rating around it (the own row highlighted); the friends list the small wobble, the level and one action. A friend without a published look keeps the empty avatar slot. A friend has the head-to-head score `won : lost` before the level (#2329), 0 : 0 before the first match; request rows have none. In the friends list a friend\'s status dot (#2327) sits on the wobble: green online, blue in a match, grey offline.',
+  description: 'Real playerRow() (#2326), the one row of the leaderboard and the friends list: lead, flag, name linked to the public profile, tail. The leaderboard puts rank and rating around it (the own row highlighted, a provisional rating named under the name); the friends list the small wobble, the level and one action. A friend without a published look keeps the empty avatar slot. A friend has the head-to-head score `won : lost` before the level (#2329), 0 : 0 before the first match; request rows have none. In the friends list a friend\'s status dot (#2327) sits on the wobble: green online, blue in a match, grey offline.',
   sources: [{ file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row' }, { file: 'src/ui/screens/leaderboard.ts', symbol: 'leaderboardRow' }, { file: 'src/ui/screens/friends.ts', symbol: 'friendRow' }],
   capabilities: 'Production markup and CSS of both lists; the wobble is drawn by the game renderer.',
   expectations: [
     { state: 'leaderboard', selector: '[data-state="leaderboard"] .lb-row:not(.you) .lb-rank', text: '2', also: '[data-state="leaderboard"] .lb-row .lb-rating' },
     { state: 'leaderboard-you', selector: '[data-state="leaderboard-you"] .lb-row.you[aria-current="true"] .lb-name', text: 'Ada' },
+    { state: 'leaderboard-you', selector: '[data-state="leaderboard-you"] .lb-who small', text: () => t('screens.leaderboard.provisional') },
     { state: 'friend', selector: `[data-state="friend"] .lb-row.fr-row a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '[data-state="friend"] .lb-row' },
     { state: 'friend', selector: '[data-state="friend"] .fr-avatar canvas.fr-look[data-ready]' },
     { state: 'friend', selector: '[data-state="friend"] .fr-score[role="img"]', text: '12 : 9' },
@@ -212,7 +213,7 @@ const rowCase: LibraryCase = {
     ]);
     const root = specimen(card, 'playerRow()');
     const add = (state: string, html: string): void => {
-      const list = document.createElement('ol'); list.className = 'lb-list'; list.dataset.state = state; list.style.width = '340px';
+      const list = document.createElement('ol'); list.className = state.startsWith('leaderboard') ? 'lb-list lb-board' : 'lb-list'; list.dataset.state = state; list.style.width = '340px';
       list.innerHTML = html; root.append(list);
     };
     const action = `<button class="btn fr-btn" type="button">${t('screens.friends.remove')}</button>`;

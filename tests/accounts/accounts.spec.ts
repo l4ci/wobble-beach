@@ -1365,6 +1365,38 @@ test('2521 reload on Friends waits for the session and opens Friends again', asy
   } finally { await ctx.close(); }
 });
 
+test('2882 the leaderboard bar of a private profile leads to the visibility in the profile editor, and Close leads back', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Bar Private', true);
+    const openBoard = () => page.locator('#m-board1').click();
+    await openBoard();
+    await expect(page.locator('#lb-foot .lb-say')).toHaveText('Sign in and play Ranked to get on the list.');
+    await expect(page.locator('#lb-foot button')).toHaveText('Sign in');
+    await page.locator('#lb-back').click();
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'bar-private@example.test'));
+    await account(page);
+    await page.locator('#pf-tab-settings').click();
+    await page.locator('#pf-board-vis .chip', { hasText: 'Private' }).click();
+    await expect(page.locator('#pf-board-vis .chip', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await closeProfile(page);
+    await openBoard();
+    await expect(page.locator('#lb-foot .lb-say')).toHaveText('Your profile is not public. You are not on the list.');
+    await expect(page.locator('#lb-foot .lb-value')).toHaveCount(0);
+    await expect(page.locator('#m-leaderboard .chip')).toHaveCount(0);
+    await page.locator('#lb-change').click();
+    await expect(page.locator('#pf-board-visrow')).toBeInViewport();
+    await page.locator('#pf-board-vis .chip', { hasText: 'Public' }).click();
+    await page.locator('#pf-back').click();
+    await expect(page.locator('#m-leaderboard')).toBeVisible();
+    await expect(page.locator('#lb-play')).toHaveText('Play Ranked');
+    await page.locator('#lb-back').click();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  } finally { await ctx.close(); }
+});
+
 test('2588 the leaderboard icon sits under Replays, opens the board, and Back returns to home with the focus on it', async ({ browser }) => {
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {

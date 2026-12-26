@@ -147,7 +147,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
     // A first publish gives the account a presence (#2327).
-    changed: () => { h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); presence.update(); },
+    changed: () => {
+      h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); presence.update();
+      if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();   // its bar names a profile that is not public (#2882)
+    },
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };

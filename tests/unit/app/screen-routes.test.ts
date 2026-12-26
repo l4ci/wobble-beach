@@ -95,6 +95,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let profileTab = 'settings', statsTab = 'stats', statsFrom = 'menu';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
   const profileHandle = {
+    from: vi.fn(() => 'step1'),
     show: vi.fn((_from: string, tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
     reopen: vi.fn((tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
     setTab: vi.fn((tab: string) => { profileTab = tab; }), tab: () => profileTab, leave: vi.fn(),
@@ -234,6 +235,13 @@ describe('stats screen routes', () => {
   it('Back from a player profile reopens the leaderboard with its own opener (#2325)', () => {
     const f = routeFixture();
     f.setVisible('m-player'); f.setLeaderboardFrom('menu');
+    f.routes.apply(at('/leaderboard'), 'history');
+    expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
+  });
+  it('Back from the profile editor that Change opened keeps the leaderboard\'s own opener (#2882)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.setLeaderboardFrom('menu'); f.profile.from.mockReturnValue('leaderboard');
     f.routes.apply(at('/leaderboard'), 'history');
     expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
   });

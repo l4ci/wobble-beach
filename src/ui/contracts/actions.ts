@@ -9,7 +9,8 @@ import type { ProfileTab } from '../screens/profile';
 import type { ItemSlot } from '../../data/items';
 import type { OnlineActions } from './online';
 
-export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
+/** Opener of the profile editor; `leaderboard` is Change on the bar of a private profile (#2882). */
+export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card' | 'leaderboard';
 /** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
 export type LeaderboardFrom = 'profile' | 'menu' | 'direct';
 
