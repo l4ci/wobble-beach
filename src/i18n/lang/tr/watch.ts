@@ -17,6 +17,7 @@ export const trWatch = {
   'watch.waiting': 'Oyuncular bekleniyor …',
   'watch.ended': 'Maç bitti',
   'watch.endedText': 'Maç erken bitti.',
+  'watch.rematchText': 'Yeniden oynarlarsa onu da izlersin.',
   'watch.unavailable': 'Artık canlı değil',
   'watch.unavailableText': 'Bu maçı artık izleyemezsin.',
   'watch.lost': 'Bağlantı koptu',

@@ -17,6 +17,7 @@ export const ctxWatch = {
   'watch.waiting': 'Status in the spectator view while no play arrives, for example during a pause of the players. Keep under 40 characters.',
   'watch.ended': 'Ribbon title when a watched match ended without a winner. Keep under 26 characters.',
   'watch.endedText': 'Text under that title: a player left before the last point.',
+  'watch.rematchText': 'Text on the end panel of a watched match, sometimes after the text above: when the same two players start another match, it appears here by itself.',
   'watch.unavailable': 'Ribbon title when a match cannot be watched any more. Keep under 26 characters.',
   'watch.unavailableText': 'Text under that title: the match ended for spectators or is no longer public.',
   'watch.lost': 'Ribbon title when the connection of this device broke while watching. Keep under 26 characters.',

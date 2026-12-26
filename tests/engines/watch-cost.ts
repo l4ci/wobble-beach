@@ -23,7 +23,7 @@ export async function watchCost(seconds: number, touch: boolean) {
   for (const side of [0, 1] as const) {
     const sent: string[] = [];
     let ticks = 0, now = 0;
-    const asked = { t: 'watch', key: 'k', on: true, from: 0 } as const;
+    const asked = { t: 'watch', key: 'k', on: true, as: side ? 'check' : 'inputs', from: 0 } as const;
     const stream = createWatchStream({ side, force: null, asked: () => asked, now: () => now, account: () => null, budget: createWatchBudget(() => now), later: () => {}, claim: () => {}, send: (m: ClientMsg) => { sent.push(JSON.stringify(m)); },
       head: () => ({ seed: 1, sim: 7, rules: {} as never, daytime: 'noon', seasons: [], looks: [] as never }) });
     const state: WatchLog = { get ticks() { return ticks; }, ended: false, score: [0, 0], frames: (from, to) => frames.slice(from, to), sum: () => 1 };
