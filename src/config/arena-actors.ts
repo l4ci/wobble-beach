@@ -15,11 +15,11 @@ export const ACTOR_TICKS_PER_SECOND = 60;
 /** The least rest of the stadium crowd between two waves (#2942), from the scenery plan and from taps alike. */
 export const WAVE_BREAK_SECONDS = 60;
 
-/** The actors of each arena. An arena without a row has none. The turn lengths are those of the former endless loops. */
+/** The actors of each arena. An arena without a row has none. The turn lengths are those of the former endless loops, except for the calmer wave of the stadium. */
 export const ARENA_ACTORS: Partial<Record<Arena, readonly ArenaActorDef[]>> = {
   city: [{ id: 'train', seconds: 10.1 }],
   // Entries are at least 14 seconds apart, so five of them hold one wave and `WAVE_BREAK_SECONDS`.
-  stadium: [{ id: 'wave', seconds: 6.65, every: 5 }],
+  stadium: [{ id: 'wave', seconds: 9.2, every: 5 }],
   jungle: [{ id: 'toucan', seconds: 9 }, { id: 'monkey', seconds: 4.3 }],
   snow: [{ id: 'cableCar', seconds: 15 }, { id: 'skier', seconds: 6.8 }],
   canyon: [{ id: 'hayBale', seconds: 7.8 }],

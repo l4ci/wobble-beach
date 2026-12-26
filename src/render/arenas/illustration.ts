@@ -807,8 +807,36 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
 
   function arena() {
     sky(653, 208, 46, ['#396ccc', '#558ce8', '#bfeaff']);
-    const frame = tone('#333963', '#4e305e', '#17143d');
-    // Curved stands with rows of faces, aisle breaks, banners and a ribbon display.
+    // One soft mass (#2942): close, quiet tones in the stands and nothing bright in front of them, so that the ball and the players lead.
+    const frame = tone('#4a5486', '#5b3f6d', '#1b1842'),
+      stand = tone(['#56619a', '#6d74a4'], ['#6d4c7c', '#875f86'], ['#221f4e', '#2f2c60']),
+      people = tone(
+        ['#737eae', '#6a75a7', '#7f86b1', '#8a89ae', '#646f9f', '#9693ae'],
+        ['#8f688f', '#83608a', '#9b7192', '#a67b93', '#7a5883', '#b38995'],
+        ['#3d3c72', '#36366a', '#464379', '#3f447a', '#32315f', '#565080']
+      );
+    // The masts stand behind the stands in the haze. By day the lamps are off.
+    const mast = tone('#6f86c4', '#8a5a8f', '#2b2860');
+    const mastY = (x: number) => (x === 60 || x === 940 ? 90 : 173);
+    for (const x of [60, 229, 771, 940]) {
+      local(x, mastY(x), 0.84, () => {
+        for (let j = 0; j < 8; j++) {
+          line(mast, 2, -12, j * 24, 12, j * 24 + 24, -12, j * 24 + 24);
+          line(mast, 2, 12, j * 24, -12, j * 24 + 24);
+        }
+        for (const i of [-1, 1]) line(mast, 4, i * 12, 0, i * 12, 192);
+        local(
+          0,
+          0,
+          1,
+          () => {
+            rect(-55, -27, 110, 54, mast, 7);
+            for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) dot(i * 14, j * 14, 5.2, tone('#a9bde6', '#f3dcd2', '#dfe9ff'));
+          },
+          x < 500 ? 0.14 : -0.14
+        );
+      });
+    }
     for (let i = 0; i < 2; i++) {
       const y = i ? 366 : 288;
       ctx.beginPath();
@@ -816,18 +844,18 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.quadraticCurveTo(500, y + 54, 1000, y - 54);
       ctx.lineTo(1000, 465);
       ctx.lineTo(0, 465);
-      paint(grad(y - 50, y + 94, frame, '#53477b'));
+      paint(grad(y - 50, y + 94, ...stand));
       for (let j = 0; j < 9; j++)
         for (let x = 0; x < 1000; x += 10) {
           if ((x + 15) % 145 < 13) continue;
           const yy = y + j * 9 - (500 - x) ** 2 * 0.000216 + range(-3, 3);
-          dot(x, yy, range(2, 4.6), pick(['#6875bf', '#9f80bf', '#f8c56d', '#6dabe4', '#54467c', '#e38288', '#ede2da']));
+          dot(x + range(-2, 2), yy, range(3.4, 5.2), pick(people));
         }
       const edge = i ? 448 : 356;
       for (const [dy, col, w] of [
         [0, frame, 19],
-        [0, i ? '#ffa23e' : '#5861da', 11],
-        [-7, '#fff2c2', 1.8],
+        [0, tone('#5d68a0', '#7a5480', '#2a2758'), 9],
+        [-7, tone('#a9b3d6', '#c79aa6', '#5a5890'), 1.4],
       ] as const) {
         const cy = edge + dy;
         ctx.beginPath();
@@ -835,38 +863,15 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         ctx.quadraticCurveTo(500, cy + 54, 1000, cy - 54);
         paint(null, col, w);
       }
-      for (let x = 0; x < 1000; x += 20) {
-        const yy = edge - (500 - x) ** 2 * 0.000216;
-        line('#fff0caab', 2, x, yy - 3, x + 4, yy, x, yy + 3);
+    }
+    // The light of the lamps falls over the stands.
+    if (light)
+      for (const x of [60, 229, 771, 940]) {
+        const y = mastY(x);
+        glow(x, y, 92, tone('', '#ffe3cf50', '#bcd2ff66'));
+        poly(tone('', '#ffe9da0d', '#c6dcff12'), x - 40, y, x + 40, y, x < 500 ? 605 : 530, 464, x < 500 ? 302 : 283, 464);
       }
-    }
-    for (const x of [60, 229, 771, 940]) {
-      const y = x === 60 || x === 940 ? 90 : 173;
-      local(x, y, 1, () => {
-        for (let j = 0; j < 8; j++) {
-          line(frame, 3, -12, j * 24, 12, j * 24 + 24, -12, j * 24 + 24);
-          line(frame, 3, 12, j * 24, -12, j * 24 + 24);
-        }
-        for (const i of [-1, 1]) line(frame, 5, i * 12, 0, i * 12, 182);
-        local(
-          0,
-          0,
-          1,
-          () => {
-            rect(-55, -27, 110, 54, frame, 7);
-            rect(-50, -22, 100, 44, '#6487c0', 4);
-            for (let i = -3; i <= 3; i++)
-              for (let j = -1; j <= 1; j++) {
-                dot(i * 14, j * 14, 5.7, '#fcfff5');
-                glow(i * 14, j * 14, 16, '#e1fdff99');
-              }
-          },
-          x < 500 ? 0.14 : -0.14
-        );
-      });
-      glow(x, y, 108, '#cbf3ffe0');
-      poly('#c6ffff1f', x - 45, y, x + 44, y, x < 500 ? 605 : 530, 464, x < 500 ? 302 : 283, 464);
-    }
+    const roofEdge = tone('#7884b8', '#9a6a94', '#3b3870');
     for (const s of [-1, 1])
       local(
         s < 0 ? 1000 : 0,
@@ -874,28 +879,32 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         s,
         () => {
           path('M0 0H330 Q255 43 0 96Z', frame);
-          path('M0 69 Q163 44 322 3', null, '#5b67b2', 9);
-          for (let i = 0; i < 7; i++) {
+          if (rise) {
+            // The upper side of the roof with its ribs, which only a tall screen shows.
+            path('M0 1V-104 Q214 -92 330 1Z', frame);
+            for (let i = 0; i < 6; i++) line(tone('#56619a', '#6d4c7c', '#24214f'), 3, 26 + i * 48, -98 + i * i * 2.9, 30 + i * 44, 82 - i * 13);
+            path('M0 -104 Q214 -92 330 1', null, roofEdge, 4);
+          }
+          path('M0 69 Q163 44 322 3', null, roofEdge, 5);
+          for (let i = 0; i < 5; i++) {
             const x = 18 + i * 39,
               y = 82 - i * 9;
-            line('#e0faff', 3, x, y, x + 22, y - 5);
-            if (i < 5) poly(i % 2 ? '#ffcd44' : '#3e94ff', x, y + 13, x + 23, y + 8, x + 13, y + 54);
+            poly(i % 2 ? tone('#b9b3bd', '#c9a29c', '#5b5680') : tone('#8ea3d6', '#a5789f', '#474a86'), x, y + 13, x + 19, y + 9, x + 11, y + 40);
           }
         },
         0,
         1
       );
     rect(0, 433, 1000, 34, frame);
-    rect(0, 435, 1000, 3, '#97f6ff');
-    rect(0, 310, 1000, 154, grad(310, 464, '#24214c00', '#24214c80'));
+    rect(0, 435, 1000, 2, roofEdge);
+    rect(0, 310, 1000, 154, grad(310, 464, '#24214c00', '#24214c60'));
     for (let x = 0; x < 1100; x += 152) {
-      rect(x, 442, 148, 19, x % 304 ? '#2976da' : '#ffc645', 2);
-      ctx.fillStyle = x % 304 ? '#fff' : ink;
+      rect(x, 442, 148, 19, x % 304 ? tone('#4d629c', '#6d4b7b', '#26275a') : tone('#66729f', '#835a80', '#343163'), 2);
+      ctx.fillStyle = tone('#d5dcf0', '#ecccd0', '#9a9cc9');
       ctx.font = LABEL_FONT(13);
       ctx.textAlign = 'center';
       ctx.fillText('WOBBLE BEACH', x + 74, 458);
     }
-    rect(0, 439, 1000, 26, '#24214c45');
     cachePass('mid');
     floorArt('sand');
     rect(0, 465, 1000, 135, grad(465, 600, '#ffdf7940', '#ffe49c55'));
@@ -2149,6 +2158,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       dot(2, -2, 0.85, ink);
     });
   }
+  /** The fans who stand up are lighter than the crowd, in its own hues. */
+  const fanColor = (n: number) => (n % 3 ? tone('#b9c2e2', '#d9adb9', '#8486bd') : tone('#a3b0da', '#c698ae', '#7174ae'));
   function toucan(t: number) {
     local(
       0,
@@ -2231,8 +2242,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         for (let j = 0; j < 3; j++)
           for (let x = 0; x < 1010; x += 13) {
             const y = 411 + j * 9 - (x - 500) ** 2 * 0.000216,
-              phase = (x - (t * 215 - 180)) / 61 - j * 0.36;
-            if (abs(phase) < 2.5) fan(x, y, 0.76, x % 3 ? '#ffcd37' : '#55ddff', 15 * Math.exp(-phase * phase));
+              phase = (x - (t * 155 - 180)) / 61 - j * 0.36;
+            if (abs(phase) < 2.5) fan(x, y, 0.76, fanColor(x), 11 * Math.exp(-phase * phase));
           }
         break;
       case 'toucan':
@@ -2438,10 +2449,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
             if (!k) continue;
             for (let j = 0; j < 3; j++) {
               const yy = 372 + j * 11 - (i - 500) ** 2 * 0.00026;
-              fan(i, yy, 0.84, (i / 14 + j) % 2 ? '#ffef60' : '#56f6ff', k * 21);
+              fan(i, yy, 0.8, fanColor(i / 14 + j), k * 13);
             }
           }
-          for (let j = 0; j < 17; j++) {
+          for (let j = 0; j < 9; j++) {
             const a = j * 2.39,
               b = sin(a) * u * 85,
               h = cos(a) * 22;
@@ -2449,7 +2460,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
               x + b,
               y - 91 * u + 180 * u * u + h * u,
               1,
-              () => rect(-2, -4, 4, 8, ['#ffcd32', '#1ff4ff', '#fff', '#ff6d78'][j % 4]),
+              () => rect(-2, -4, 4, 8, ['#e8cf9a', '#a9cbe0', '#e6e8f2', '#d9a3ad'][j % 4]),
               9 * u + a
             );
           }
