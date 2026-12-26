@@ -1,6 +1,7 @@
 import { ACH, ownedCounts } from '../data/achievements';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import { achTier, achTierGold, claimAchievement as payAchievement, claimGoldBetween, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
+import { levelFor } from '../profile/economy';
 import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import type { Profile, ProfileStats } from '../config/types';
 import type { QuestState } from '../config/quests';
@@ -51,7 +52,8 @@ export interface EconomyPort {
   /**
    * The award guard (#1346, #1997): every settlement that pays gold, XP or items (game, tournament, AFK) runs through here.
    * Unless the profile awards locally, `run` still counts games, wins, points and achievement progress, but gold, XP and the
-   * inventory stay as they were: the server's ledger is the only writer of those numbers.
+   * inventory stay as they were: the server's ledger is the only writer of those numbers. `run` starts from the server's XP, with
+   * every level up to it paid, so the card shows the levels and the level gold the server books (#2900).
    */
   settle<T>(p: Profile, st: ProfileStats, run: () => T): T;
   /**
@@ -220,11 +222,15 @@ export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; conn
     awardsLocally: profileId => mode(profileId) === 'local',
     settle(p, st, run) {
       if (port.awardsLocally(p.id)) return run();
-      const { gold, xp } = st, inventory = [...p.inventory];
+      const { gold, xp, rewardLevel } = st, inventory = [...p.inventory], booked = port.view(p.id);
+      // The stored XP misses every match the server booked, as it is set back below. Without a read yet, it is all there is.
+      if (booked) { st.xp = booked.xp; st.rewardLevel = levelFor(booked.xp); }
       const out = run();
       // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
       const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
-      st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
+      st.gold = gold; st.xp = xp;
+      if (rewardLevel === undefined) delete st.rewardLevel; else st.rewardLevel = rewardLevel;
+      p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
       return out;
     },
     careerGoldOnServer: () => server?.svc.signedIn() ?? false,

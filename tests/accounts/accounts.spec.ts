@@ -45,6 +45,13 @@ const acrossReload = <T>(read: Promise<T>): Promise<T | string> => read.catch((e
   throw error;
 });
 
+/** How far the next noon UTC of `weekday` (0 is Sunday) lies ahead: always forward, so no client sees a server day before its own. */
+function untilNoonOn(weekday: number): number {
+  const noon = new Date(); noon.setUTCHours(12, 0, 0, 0);
+  while (noon.getUTCDay() !== weekday || noon.getTime() < Date.now()) noon.setUTCDate(noon.getUTCDate() + 1);
+  return noon.getTime() - Date.now();
+}
+
 test.beforeEach(async () => {
   mail.length = 0;
   codes.length = 0;
@@ -60,8 +67,10 @@ test.beforeEach(async () => {
   const deletion = { deletion: { journalPath } };
   // 2886 pays from the server's economy, so its world is live and open before the first sign-in.
   const live = test.info().title.startsWith('2886');
+  // The server's day decides the Weekend Bonus: each case names its day, so both run on every day of the week (#2900).
+  if (live) matchOffset = untilNoonOn(test.info().title.endsWith('on the weekend') ? 6 : 3);
   const { store, auth } = memoryWorld(() => Date.now() + matchOffset, undefined, {}, { economyLive: live });
-  if (live) await store.cutover.open(Date.now());
+  if (live) await store.cutover.open(Date.now() + matchOffset);
   guestStore = store;
   api = await testApp({
     ...deletion,
@@ -1663,7 +1672,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
   } finally { await a.close(); await b.close(); }
 });
 
-test('2886 an online match and its rematch pay both signed-in players what the result screen shows', async ({ browser }) => {
+for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an online match and its rematch pay both signed-in players what the result screen shows ${day}`, async ({ browser }) => {
   test.setTimeout(240_000);   // two real matches to five points, about 30 s each
   const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
   let stirring: ReturnType<typeof setInterval> | undefined;
@@ -1711,6 +1720,7 @@ test('2886 an online match and its rematch pay both signed-in players what the r
       for (const [i, s] of seats.entries()) {
         const card = await shown(s.page);
         expect(card.xp).toBeGreaterThan(0);
+        await expect(s.page.locator('#online-end .award .weekend')).toHaveCount(day === 'on the weekend' ? 1 : 0);
         promised[i]!.gold += card.gold; promised[i]!.xp += card.xp;
         await expect.poll(() => booked(s), { timeout: 20_000 }).toEqual(promised[i]);
         // Quests and achievements count the match for the profile that played it.
