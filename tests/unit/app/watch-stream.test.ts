@@ -104,7 +104,7 @@ describe('the stream of a watched match (#2895)', () => {
     expect(seen.advance(Infinity)!.winner).toBe(m.sets[0] > m.sets[1] ? 0 : 1);
     expect(checksumMatch(seen.state)).toBe(checksumMatch(m));
     expect(s.parts().some(p => p.sum !== undefined)).toBe(true);
-  });
+  }, 20_000);   // plays a whole match twice, about three seconds alone
 
   it('costs one message a second from the host and one every 2 seconds from the guest, however many watch', async () => {
     const d = duel();
