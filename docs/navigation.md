@@ -25,13 +25,14 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
 | `#/settings` | Settings using its existing screen/pause/result/tournament return transaction |
-| `#/me` | Own profile card from local data (the home profile pill opens it): Edit profile, All my statistics, Share link for a signed-in account |
-| `#/profile` | Profile editor |
+| `#/me` | My profile from local data, opened from the profile menu: Edit, Statistics, Public profile for a signed-in account that shows this profile |
+| `#/profile` | Editor of the active profile: name, country, delete |
+| `#/profile/new` | New profile: a suggestion that exists only after Create |
 | `#/profile/stats` | All my statistics, without a tab row; over a paused match the screen keeps both tabs |
 | `#/profile/achievements` | Achievements when enabled, without a tab row; over a paused match the screen keeps both tabs |
 | `#/quests` | Quests when enabled; a fresh load uses the active profile |
-| `#/profile/account` | Profile, Account tab when the account service is enabled |
-| `#/profile/invite` | Profile, Invite tab; opens Settings and writes `#/profile` while the tab is not offered (guest, Purist) |
+| `#/profile/account` | Account when the account service is enabled |
+| `#/profile/invite` | Old address of the invites, still in messages: opens Friends, and the address is rewritten to `#/friends` |
 | `#/inventory` | Wardrobe when enabled and a profile exists |
 | `#/shop` | Old alias of `#/inventory`, starting on New, the first active season or Sets; the address is rewritten to `#/inventory` |
 | `#/credits` | Credits |
@@ -65,11 +66,11 @@ opener, and Forward opens it again. Reloading Quests shows the active profile
 without recreating a match. Opening Quests and returning to its home or pause
 opener keep a waiting room or background quick search, as Settings does. In-app Back
 uses a prior owned entry, or the screen's existing parent action for a direct
-entry. Edit profile and All my statistics on the own profile card push their
-own entry, so their X returns to the card; the card's X returns home. The
-profile's Back button returns from Stats or Achievements opened in
-the editor directly to that editor, skipping sibling tabs in history. Browser
-Back/Forward still visits those tabs individually. Profile edits keep their
+entry. The home profile button opens a small menu over the main menu (own
+profile, the other profiles, New profile, account); it has no address, and Back
+closes it. Edit, Statistics and Public profile on My profile push their
+own entry, so their X returns to My profile; its X returns home. "Change" on the
+leaderboard opens Account, whose X returns to the leaderboard. Profile edits keep their
 existing immediate-save behavior and close cleanup. History applies setup mode
 in memory without saving settings and reuses the
 prepared setup when the mode is unchanged. An explicit click on a match-setup mode
@@ -83,7 +84,7 @@ viewer it sits on the playback bar's corner and hides with the bar. Escape and p
 activate the visible screen's X, so Back plays its sound once. The onboarding start
 view has no Back.
 
-Quests, Achievements, Profile, the own profile card, Replays, News and Settings use the centred home
+Quests, Achievements, My profile, the profile editor, New profile, Account, Replays, News and Settings use the centred home
 scene when opened in the menu, including direct addresses. Credits keeps the
 camera and scene of its opener. Play screens, leaderboard and career keep the
 court view; Settings over a paused match keeps that match behind it.

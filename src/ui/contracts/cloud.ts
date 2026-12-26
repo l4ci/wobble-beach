@@ -30,7 +30,7 @@ export interface CloudPorts {
   /** The signed-in account's friends and requests (#2326). */
   friends: FriendsUi;
   friendOffer: FriendOfferUi;
-  /** Invite friends (#1703): the profile's invite tab. */
+  /** Invite friends (#1703): on the Friends screen. */
   referrals: ReferralUi;
   /** The own rating on the Ranked search. */
   rating: RatingPorts;

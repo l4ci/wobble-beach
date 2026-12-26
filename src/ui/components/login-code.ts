@@ -1,7 +1,7 @@
 import { $ } from '../dom';
 
 /**
- * The field for the 6-digit code of a sign-in mail. The account tab and the onboarding login view share it.
+ * The field for the 6-digit code of a sign-in mail. The Account window and the onboarding login view share it.
  * Markup only: `mountLoginCode` wires it. The caller owns the error text (its own status line) and hands the
  * raw input to `AccountActions.submitCode`, which strips spaces and dashes and checks for six digits.
  */

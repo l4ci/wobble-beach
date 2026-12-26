@@ -102,7 +102,7 @@ export interface OnboardingPorts extends DevicePorts {
   profileActions: Pick<ProfileActions, 'createFromDraft' | 'refreshButton'>;
   query: Pick<SessionQuery, 'tiltDenied'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
-  /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the account tab. */
+  /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the Account window. */
   cloud?: {
     account: {
       readonly view: Pick<AccountView, 'status' | 'session' | 'busy' | 'retryAfterMs'>;
@@ -324,7 +324,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   /**
    * A signed-in player without a local profile gets the account profile, not the profile form: the sync adopts the
    * account save on its own when this device holds nothing, and the page reloads with it. If the sync does not become
-   * ready (a conflict, a paused cloud), the account tab opens, as a sign-in link does; not once the player created a
+   * ready (a conflict, a paused cloud), the Account window opens, as a sign-in link does; not once the player created a
    * profile in the meantime (`started` is no longer the draft), because the tab would then cover the menu or a match.
    */
   async function finishSignIn(started: OnboardDraft | null): Promise<void> {

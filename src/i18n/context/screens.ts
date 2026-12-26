@@ -268,7 +268,7 @@ export const ctxScreens = {
   'screens.common.close': 'Button and aria label that closes a dialog or panel. Max ~12 characters.',
   'screens.common.noticeClaim': 'Button on a short notice (toast) about a finished quest: it collects the gold reward at once. Use the verb of the claim button on the quest row. One word if possible, max ~10 characters.',
   'screens.common.noticeRetry': 'Button on a short notice (toast) that says a screen could not load: it tries the load again. Max ~12 characters.',
-  'screens.common.noticeView': 'Button on a short notice (toast): it opens the place the notice is about, for example the invite tab of the profile. One word, max ~10 characters.',
+  'screens.common.noticeView': 'Button on a short notice (toast): it opens the place the notice is about, for example the invites on the Friends screen. One word, max ~10 characters.',
   'screens.common.yourGold': 'Label next to the gold balance of the player in the shop and wardrobe header. "Gold" is the in-game currency, not the metal. Max ~16 characters.',
   'screens.common.gold': 'Gold amount with unit, for example a price on a shop card or a reward. {n} is a whole number; "Gold" is the in-game currency. Max ~12 characters.',
   'screens.menu.goldPending': 'Small note after the gold amount on the main menu: gold from finished matches that the server has not booked yet (the device was offline). {n} is a whole number; keep "+{n}". Keep under 16 characters.',

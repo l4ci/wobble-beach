@@ -154,7 +154,7 @@ export interface AccountDeleteModel {
   stage: 'request' | 'sent' | 'final' | 'deleted' | 'error';
   text: string; goLabel: string | null;
 }
-/** What the Account tab's deletion box shows: the link needs a session or a deletion in flight, the box opens on its own once a deletion is under way. */
+/** What the Account window's deletion box shows: the link needs a session or a deletion in flight, the box opens on its own once a deletion is under way. */
 export function accountDeleteModel(view: AccountView, opened: boolean): AccountDeleteModel {
   const status = view.deletionStatus ?? 'idle';
   const failed = status === 'error' || status === 'unavailable' || status === 'rate-limited';

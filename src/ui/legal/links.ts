@@ -1,5 +1,5 @@
 /**
- * Imprint and privacy links for Settings › About and the account tab (#1378). Real anchors to the static pages; they
+ * Imprint and privacy links for Settings › About and the Account window (#1378). Real anchors to the static pages; they
  * open in a new tab so a running game or a typed e-mail address stays where it is. Every language except German
  * links to the English translation and carries the notice that the German version governs.
  */

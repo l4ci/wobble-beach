@@ -22,7 +22,7 @@ export function createSaveConflictGate(d: GateDeps): { check(): void; menuEntere
     check,
     menuEntered() { declined = null; check(); },
     later(conflict) { declined = conflict; },
-    /** The account tab's action: opens on request, in the menu only (the tab itself lives there). */
+    /** The Account window's action: opens on request, in the menu only (the window itself lives there). */
     open() { const popup = d.popup(); if (d.conflict() && !popup.isOpen()) popup.open(); },
   };
 }
