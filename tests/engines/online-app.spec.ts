@@ -1070,7 +1070,9 @@ test.describe('online duel in the app', () => {
     test.setTimeout(240_000);
     const [a, b] = await pauseMatch(browser, 'code');
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([3, 2]));
-    await b.page.context().setOffline(true);
+    // Both keep their seat and no path is found: only then nobody is known to have left. Not `setOffline`: there Chromium answers the
+    // server's pings only until the server sends the page something, so the seat went or stayed by chance (#2931).
+    for (const p of [a.page, b.page]) await p.evaluate(() => { RTCPeerConnection.prototype.addIceCandidate = () => Promise.resolve(); });
     await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
     await expect.poll(() => phase(a.page)).toBe('reconnecting');
     await advanceBoth([a.page, b.page], 60_100);
