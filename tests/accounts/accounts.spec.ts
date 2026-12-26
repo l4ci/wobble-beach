@@ -1715,12 +1715,14 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
     stirring = setInterval(() => { for (const p of pages) void p.keyboard.press('d', { delay: 250 }).catch(() => {}); }, 4_000);
 
     const promised = seats.map(() => ({ gold: 0, xp: 0 }));
+    let levelUps = 0;
     for (const match of [1, 2]) {
       for (const page of pages) await expect(page.locator('#online-end')).toBeVisible({ timeout: 90_000 });
       for (const [i, s] of seats.entries()) {
         const card = await shown(s.page);
         expect(card.xp).toBeGreaterThan(0);
         await expect(s.page.locator('#online-end .award .weekend')).toHaveCount(day === 'on the weekend' ? 1 : 0);
+        levelUps += await s.page.locator('#online-end .award .levelgold').count();
         promised[i]!.gold += card.gold; promised[i]!.xp += card.xp;
         await expect.poll(() => booked(s), { timeout: 20_000 }).toEqual(promised[i]);
         // Quests and achievements count the match for the profile that played it.
@@ -1733,5 +1735,7 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
       for (const page of pages) await page.locator('#oe-rematch').click();
       for (const page of pages) await expect(page.locator('#online-end')).toBeHidden({ timeout: 20_000 });
     }
+    // The doubled XP reaches level 2 within the two matches: without a level-up line this case would not test its gold (#2900).
+    if (day === 'on the weekend') expect(levelUps).toBeGreaterThan(0);
   } finally { clearInterval(stirring); await a.close(); await b.close(); }
 });

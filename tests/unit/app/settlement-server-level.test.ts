@@ -26,18 +26,18 @@ const SCORE: [number, number] = [15, 5];
 
 /** One signed-in player (side 0) with `server` as the account's balance and `local` as the numbers this device stored. */
 function world(at: number, server: Partial<LedgerBalance> = {}, local: { xp?: number; rewardLevel?: number } = {}) {
-  let balance: LedgerBalance = { ...EMPTY_BALANCE, ...server }, view = { gold: balance.gold, xp: balance.xp }, firstWin = false, n = 0;
+  let balance: LedgerBalance = { ...EMPTY_BALANCE, ...server }, view = { gold: balance.gold, xp: balance.xp }, firstWin = false, n = 0, account = 'a', answered = true, revision = 0;
   const S = createAppState({ createFxState, rng: seededRng(1) }).session;
   const p = normProfile({ name: 'Ada', color: 'Blau', country: 'DE' }, () => 'mine')!;
   S.profile = p; S.profiles = [p]; S.stats[p.id] = { ...newProfileStats(), ...local };
   S.mode = 'online'; S.setsMode = 1; S.online.rules = RULES; S.weekendFactor = weekendBonusAt(at).factor;
   S.match.score = [...SCORE]; S.match.sets = [1, 0]; S.match.setScores = [[...SCORE]]; S.match.stats = STATS; S.match.playSeconds = 61;
-  const svc = { mode: () => 'live', signedIn: () => true, view: () => ({ ...view, owned: [], revision: n }), quests: () => undefined, visit: async () => undefined } as unknown as ServerEconomy;
+  const svc = { mode: () => (answered ? 'live' : 'offline'), signedIn: () => true, account: () => account, view: () => (answered ? { ...view, owned: [], revision } : null), quests: () => undefined, visit: async () => undefined } as unknown as ServerEconomy;
   const economy = economyPortOf({ S, persistence: { saveProfile: vi.fn(), saveStatsOf: vi.fn() }, server: svc });
   const settlement = createSettlement({ session: S, repo: new MemoryRepository(() => 'profile'), hour: () => 12, reportSave: vi.fn(), saveProfile: vi.fn(), announceUnlocks: vi.fn(), refreshProfileButton: vi.fn(), economy });
   const settle = (input: SettleInput) => settlement.settle([{ p, side: 0, input }]);
   return {
-    S, st: S.stats[p.id]!,
+    S, p, economy, st: S.stats[p.id]!,
     /** The client settles a won match. */
     card() {
       const finished = { winner: 0 as Side, state: S.match, stats: STATS }, played = { mode: S.mode, rules: ruleInputs(S), botLevel: 1 };
@@ -50,12 +50,15 @@ function world(at: number, server: Partial<LedgerBalance> = {}, local: { xp?: nu
       const ticket = { id, accountId: 'a', profileId: p.id, opponentAccountId: 'b', opponentProfileId: 'q', version: CANONICAL_VERSION, issuedAt: at, expiresAt: at + 1_000_000, initialFrame: 0, seed: 1, mode: 'online', rules: RULES } as unknown as StoredTicket;
       const result: VerifiedResult = { ticketId: id, version: CANONICAL_VERSION, mode: 'online', winner: 0, score: [...SCORE], sets: [1, 0], setScores: [[...SCORE]], smashes: [0, 0], ticks: 3660, playSeconds: 61, checksum: 1 };
       const mine = bookingsOf(ticket, result, account => (account === 'a' ? balance : null), at, null, null, false, () => firstWin).find(b => b.accountId === 'a')!;
-      balance = mine.balance!; firstWin = true;
+      balance = mine.balance!; firstWin = true; revision++;
       view = { gold: balance.gold, xp: balance.xp };
       return { gold: mine.entries.reduce((s, e) => s + e.gold, 0), xp: mine.entries.reduce((s, e) => s + e.xp, 0) };
     },
     /** The server's balance moves for another reason and the client reads it. */
-    read(xp: number) { view = { ...view, xp }; },
+    read(xp: number) { view = { ...view, xp }; revision++; },
+    /** No economy read has answered yet, or the first one does. */
+    answer(on: boolean) { answered = on; },
+    signIn(id: string) { account = id; },
   };
 }
 /** All the gold a card lists: the totals and the lines of their own. */
@@ -95,5 +98,44 @@ describe('2900 the card of a match the server books', () => {
     const w = world(SAT, { xp: 99 }, { xp: 7, rewardLevel: 1 });
     expect(w.card().views[0]!.levelGold).toBe(levelRewards(1, 2).gold);
     expect(w.st).toMatchObject({ gold: 0, xp: 7, rewardLevel: 1, games: 1 });
+  });
+
+  describe('two matches without a new economy read between them', () => {
+    const gold = levelRewards(1, 2).gold;
+    /** The level gold of the next two cards, and the lifetime gold the second one added next to its totals. */
+    const twoCards = (w: ReturnType<typeof world>, between = () => {}) => {
+      const first = w.card().views[0]!; between();
+      const earned = w.st.goldEarned!, second = w.card().views[0]!;
+      return { levelGold: [first.levelGold ?? 0, second.levelGold ?? 0], extra: w.st.goldEarned! - earned - second.gold - (second.firstWinGold ?? 0) };
+    };
+
+    it('lists a level once while the server view is old', () => {
+      expect(twoCards(world(SAT, { xp: 90 }))).toEqual({ levelGold: [gold, 0], extra: 0 });
+    });
+
+    it('lists a level once while no read has answered', () => {
+      const w = world(SAT, {}, { xp: 90 });
+      w.answer(false);
+      expect(twoCards(w)).toEqual({ levelGold: [gold, 0], extra: 0 });
+    });
+
+    it('lists a level once when a read answers without the match', () => {
+      const bought = world(SAT, { xp: 90 }), first = world(SAT, { xp: 90 }, { xp: 90 });
+      first.answer(false);
+      expect(twoCards(bought, () => bought.read(90)).levelGold).toEqual([gold, 0]);   // a purchase: new revision, same XP
+      expect(twoCards(first, () => first.answer(true)).levelGold).toEqual([gold, 0]);
+    });
+
+    it('lists the level again for another account', () => {
+      const w = world(SAT, { xp: 90 });
+      expect(twoCards(w, () => w.signIn('b')).levelGold).toEqual([gold, gold]);
+    });
+  });
+
+  it('gives the device its own numbers back when a settlement throws', () => {
+    const w = world(SAT, { xp: 5000 }, { xp: 7, rewardLevel: 1 }), items = [...w.p.inventory];
+    expect(() => w.economy.settle(w.p, w.st, () => { w.st.gold += 9; w.p.inventory.push('x'); throw new Error('broken'); })).toThrow('broken');
+    expect(w.st).toMatchObject({ gold: 0, xp: 7, rewardLevel: 1 });
+    expect(w.p.inventory).toEqual(items);
   });
 });

@@ -24,7 +24,7 @@ function fakeServer(start: { gold: number; owned?: string[]; xp?: number }) {
   const sent: EconomyCommand[] = [];
   const refused = (error: string): CommandResult => ({ kind: 'refused', error });
   const svc: ServerEconomy = {
-    mode: () => mode, signedIn: () => true,
+    mode: () => mode, signedIn: () => true, account: () => null,
     view: () => (mode === 'local' ? null : { gold: book.gold, xp: start.xp ?? 0, owned: [...book.owned], goldEarned: 0, rewardStreak: 0, rewardLevel: 1, economyVersion: 0 } as never),
     visit: async () => undefined,
     quests: () => undefined,
