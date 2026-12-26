@@ -204,6 +204,12 @@ export interface MatchConfig { enabled: boolean; economyLive: boolean }
 export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1', economyLive: env.ECONOMY_LIVE === '1' });
 
 /**
+ * Ranked Turbo (#2926) is dark: only `RANKED_TURBO=1` offers it. Off, a pass is always Classic and no reply names a mode. The switch
+ * only opens the queue and the replies: a stored Turbo ticket is rated as Turbo either way. Rollback steps: docs/deploy.md.
+ */
+export const loadRankedTurbo = (env: Readonly<Record<string, string | undefined>>): boolean => env.RANKED_TURBO === '1';
+
+/**
  * Live watching (#2895), on unless `LIVE_WATCH` is `0`, `off` or `false`: then the server asks no player for a match, has no list and no
  * `/watch`, and the client hides the entry. Another value than these and their opposites is a startup error.
  */

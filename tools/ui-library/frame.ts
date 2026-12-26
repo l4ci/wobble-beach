@@ -43,9 +43,10 @@ async function mount(): Promise<void> {
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
-  // A device's bottom safe-area inset (#1556): the browser cannot fake env(), so the frame sets the raw token the safe-area tokens (and the menu's divided copies, #2584) are built from.
-  const insetBottom = cellState ? selected.viewports?.[cellState]?.insetBottom : undefined;
-  if (insetBottom) document.documentElement.style.setProperty('--safe-raw-bottom', `${insetBottom}px`);
+  // A device's safe-area insets (#1556, sides #2933): the browser cannot fake env(), so the frame sets the raw tokens the safe-area tokens (and the menu's divided copies, #2584) are built from.
+  const { insetBottom, insetSides } = (cellState ? selected.viewports?.[cellState] : undefined) ?? {};
+  const setInset = (edge: string, px?: number) => { if (px) document.documentElement.style.setProperty(`--safe-raw-${edge}`, `${px}px`); };
+  setInset('bottom', insetBottom); setInset('left', insetSides); setInset('right', insetSides);
   // The menu grows with the window in the game (#2584, app/viewport.ts); the frame publishes the same factor for its own size.
   const { uiScale } = await import('../../src/config/ui-scale');
   const publishUiScale = () => {

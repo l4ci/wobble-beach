@@ -5,7 +5,7 @@ import { publicStatsOf } from './achievement-progress';
 import { progressRowOf, type ProgressColumns } from './pg-achievement-progress';
 import { storedLook, storedVisibilitySql } from './pg-board-entry-store';
 
-interface Row extends ProgressColumns { account_id: string; visibility: 'public' | 'friends'; name: string; country: string; xp: string | null; rating: number | null; games: number | null; look: unknown }
+interface Row extends ProgressColumns { account_id: string; visibility: 'public' | 'friends'; name: string; country: string; xp: string | null; rating: number | null; games: number | null; turbo_rating: number | null; turbo_games: number | null; look: unknown }
 
 /**
  * One statement by the unique public id (#2325): a private or unpublished entry (a Friends one reads with its visibility, #2326) and an account whose deletion is pending answer no
@@ -13,11 +13,12 @@ interface Row extends ProgressColumns { account_id: string; visibility: 'public'
  * statistics its achievement progress row (T2).
  */
 const READ = `
-SELECT e.account_id, ${storedVisibilitySql('e')} AS visibility, e.name, e.country, e.look, b.xp, r.rating, r.games,
+SELECT e.account_id, ${storedVisibilitySql('e')} AS visibility, e.name, e.country, e.look, b.xp, r.rating, r.games, tr.rating AS turbo_rating, tr.games AS turbo_games,
   p.counters, p.counted_through, p.counted_through_id, p.baseline_stats, p.baseline_inventory, p.baseline_claims, p.baseline_at
 FROM board_entries e
 LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.profile_id
 LEFT JOIN ratings r ON r.account_id = e.account_id
+LEFT JOIN turbo_ratings tr ON tr.account_id = e.account_id
 LEFT JOIN achievement_progress p ON p.account_id = e.account_id AND p.profile_id = e.profile_id
 WHERE e.public_id = $1 AND e.name IS NOT NULL AND ${storedVisibilitySql('e')} <> 'private' AND ${liveAccount('e.account_id')}`;
 
@@ -28,6 +29,7 @@ export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
       if (!r) return null;
       return {
         accountId: r.account_id, visibility: r.visibility, name: r.name, country: r.country, xp: r.xp === null ? 0 : Number(r.xp), rating: r.rating === null ? null : { rating: r.rating, games: r.games! },
+        turbo: r.turbo_rating === null ? null : { rating: r.turbo_rating, games: r.turbo_games! },
         look: storedLook(r.look), stats: publicStatsOf(progressRowOf(r)),
       };
     },

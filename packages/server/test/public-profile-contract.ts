@@ -58,7 +58,7 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       await publish(f, a, 'Ann', 'NL', 'prof-a');
       await seeds.xp(f, a.proof.accountId, 'prof-a', 1234);
       await seeds.xp(f, a.proof.accountId, 'prof-other', 99_999);
-      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, visibility: 'public', name: 'Ann', country: 'NL', xp: 1234, rating: null, look: null, stats: NO_STATS });
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, visibility: 'public', name: 'Ann', country: 'NL', xp: 1234, rating: null, turbo: null, look: null, stats: NO_STATS });
       await seeds.rating(f, a.proof.accountId, 1180, 7);
       expect(await f.store.publicProfiles.read(await idOf(f, a))).toMatchObject({ xp: 1234, rating: { rating: 1180, games: 7 } });
     });

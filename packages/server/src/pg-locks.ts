@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { RankedMode } from '@wobble/shared';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 
@@ -14,7 +15,8 @@ type Client = Pick<pg.PoolClient, 'query'>;
  *   3  ticket         the ticket row FOR UPDATE (`lockTicket`), or a registration's tickets FOR SHARE in id order.
  *   4  ending-counts  a closing of a two-seat online ticket only: the ending counts (`countEnding`, #1339), both seats' account rows
  *                     in id order, then the pair's row (keyed lower id first), each locked by its upsert.
- *   5  ratings        a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331).
+ *   5  ratings        a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331), in
+ *                     the table of the ticket's mode (#2926): a ticket has one mode, so no transaction locks rows of both tables.
  *   6  balances       the ledger balance rows in (account, profile) order (`lockBalances`, `bookSettled`), created if missing.
  *   7  progress       the achievement progress rows in (account, profile) order (`creditProgress`, #1481).
  *   8  quest-state    the quest state rows in (account, profile) order (`creditQuests`, the quest visit and claim, #1345).
@@ -125,12 +127,15 @@ export async function lockSweptTicket<R extends pg.QueryResultRow>(client: Clien
   return (await client.query<R>(`${select} FOR UPDATE OF t SKIP LOCKED`, [id])).rows[0];
 }
 
-/** Step `ratings`: the accounts' rating rows, created at `start` if missing, then locked in account-id order. */
-export async function lockRatings<R extends pg.QueryResultRow>(client: Client, accounts: readonly string[], start: number, at: number): Promise<R[]> {
+/** The rating table of each ranked mode (#2926): `ratings` has been Classic all along. */
+export const RATING_TABLE: Readonly<Record<RankedMode, string>> = { classic: 'ratings', turbo: 'turbo_ratings' };
+
+/** Step `ratings`: the accounts' rating rows of `mode`, created at `start` if missing, then locked in account-id order. */
+export async function lockRatings<R extends pg.QueryResultRow>(client: Client, mode: RankedMode, accounts: readonly string[], start: number, at: number): Promise<R[]> {
   const ordered = [...accounts].sort();
   enterStep(client, 'ratings', ordered);
-  for (const a of ordered) await client.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,$2,0,$3) ON CONFLICT DO NOTHING', [a, start, at]);
-  return (await client.query<R>('SELECT account_id, rating, games FROM ratings WHERE account_id = ANY($1::uuid[]) ORDER BY account_id FOR UPDATE', [ordered])).rows;
+  for (const a of ordered) await client.query(`INSERT INTO ${RATING_TABLE[mode]}(account_id,rating,games,updated_at) VALUES($1,$2,0,$3) ON CONFLICT DO NOTHING`, [a, start, at]);
+  return (await client.query<R>(`SELECT account_id, rating, games FROM ${RATING_TABLE[mode]} WHERE account_id = ANY($1::uuid[]) ORDER BY account_id FOR UPDATE`, [ordered])).rows;
 }
 
 /** Step `balances`: the balance row of (account, profile), FOR UPDATE; none without a row. `lockBalances` (pg-ledger) creates missing rows. */

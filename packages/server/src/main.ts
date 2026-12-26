@@ -4,7 +4,7 @@ import { startDeviceExpiry } from './device-expiry';
 import { startDeclinePurge } from './friend-decline-purge';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPoolConfig, loadPort, loadReferralConfig, loadSignalBuildIds, loadTurnConfig } from './config';
+import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -66,6 +66,7 @@ const app = await buildApp({
   limits,
   turn,
   leaderboard: loadLeaderboardConfig(process.env),
+  rankedTurbo: loadRankedTurbo(process.env),
   accountLimits: loadAccountSaveLimits(process.env),
   matches: { enabled: matches.enabled },
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
