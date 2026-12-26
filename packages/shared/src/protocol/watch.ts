@@ -37,8 +37,8 @@ export type WatchRole = 'inputs' | 'check';
 export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; key: string; on: true; as: WatchRole; from: number };
 
 export type WatchKind = 'quick' | 'ranked' | 'event';
-/** One running match in the list. `full`: no place left. */
-export interface WatchMatch { id: string; kind: WatchKind; score: [number, number]; viewers: number; full: boolean; looks: [WatchLook, WatchLook] }
+/** One running match in the list. `full`: no place left. `turbo` (#2926): a ranked match of the Turbo mode; absent otherwise. */
+export interface WatchMatch { id: string; kind: WatchKind; turbo?: true; score: [number, number]; viewers: number; full: boolean; looks: [WatchLook, WatchLook] }
 /** `running`: how many matches of the asked simulation version anybody may watch; `matches`: at most `WATCH_LIST_MAX` of them. */
 export interface WatchList { running: number; matches: WatchMatch[] }
 export const WATCH_LIST_MAX = 40;
@@ -118,7 +118,7 @@ export function parseWatchList(v: unknown): WatchList | null {
   const matches = v.matches.slice(0, WATCH_LIST_MAX).flatMap((m: unknown): WatchMatch[] => {
     const looks = isObj(m) ? cleanLooks(m.looks) : null;
     return looks && isObj(m) && short(m.id) && kind(m.kind) && points(m.score) && int(0)(m.viewers) && bool(m.full)
-      ? [{ id: m.id, kind: m.kind, score: m.score, viewers: m.viewers, full: m.full, looks }] : [];
+      ? [{ id: m.id, kind: m.kind, ...(m.turbo === true ? { turbo: true } : {}), score: m.score, viewers: m.viewers, full: m.full, looks }] : [];
   });
   return { running: v.running, matches };
 }

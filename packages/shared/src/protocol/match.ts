@@ -5,6 +5,7 @@
  */
 import { isBracketId } from './tournament';
 import { WEEKEND_BONUS_FACTOR, isEventPlaylist, type EventPlaylist } from '../weekly-event';
+import { isRankedMode, type RankedMode } from './rating';
 import { CUSTOM_DEFAULT, isCustomShape, type CustomRules } from '../custom-rules';
 
 /** Match route errors and their HTTP responses. The wire codes stay stable across client and server. */
@@ -163,10 +164,17 @@ export const RANKED_RULES: MatchStoredRules = {
   mode: 'online', turbo: false, setsMode: 1, level: 1,
   custom: { ...CUSTOM_DEFAULT },
 };
-/** The request of a ranked pass (#1330): the seat's own version, profile and declared claim, as a join carries them. */
-export interface MatchRankedPassRequest { version: string; profileId?: string; declared: MatchDeclared }
-/** A pass the signal socket's `ranked` message redeems once; `expiresAt` in milliseconds. */
-export interface MatchRankedPass { pass: string; expiresAt: number }
+/** The rules of a ranked ticket of `mode` (#2926): Turbo differs from Classic only in the Turbo rule. */
+export const rankedRules = (mode: RankedMode): MatchStoredRules => ({ ...RANKED_RULES, turbo: mode === 'turbo' });
+/** The mode a ranked ticket was issued for, read from its rules: the one source for its rating. */
+export const rankedModeOf = (rules: Pick<MatchRequestRules, 'turbo'>): RankedMode => (rules.turbo ? 'turbo' : 'classic');
+/** The request of a ranked pass (#1330): the seat's own version, profile and declared claim, as a join carries them. `mode` (#2926): absent = `classic`. */
+export interface MatchRankedPassRequest { version: string; profileId?: string; declared: MatchDeclared; mode?: RankedMode }
+/**
+ * A pass the signal socket's `ranked` message redeems once; `expiresAt` in milliseconds. `mode` (#2926): the queue the pass opens. It is
+ * absent from a server without Ranked Turbo, whose passes are all Classic: a client that asked for Turbo must not redeem such a pass.
+ */
+export interface MatchRankedPass { pass: string; expiresAt: number; mode?: RankedMode }
 export interface MatchJoinRequest { version: string; profileId?: string; declared: MatchDeclared }
 /**
  * A local log may end on a give-up (#2410): the unfinished log up to the pause, with `giveUp.seat` the side that gave up (0 in a
@@ -336,10 +344,10 @@ export interface MatchStartReply { seed: number }
 export const isMatchStartReply = (v: unknown): v is MatchStartReply => isObj(v) && hasOnly(v, ['seed']) && isSeed(v.seed);
 
 export const isMatchRankedPassRequest = (v: unknown): v is MatchRankedPassRequest =>
-  isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared);
+  isObj(v) && isVersion(v.version) && (v.profileId === undefined || isProfileId(v.profileId)) && isMatchDeclared(v.declared) && (v.mode === undefined || isRankedMode(v.mode));
 
 export const isMatchRankedPass = (v: unknown): v is MatchRankedPass =>
-  isObj(v) && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= 64 && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER);
+  isObj(v) && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= 64 && isInt(v.expiresAt, 0, Number.MAX_SAFE_INTEGER) && (v.mode === undefined || isRankedMode(v.mode));
 
 export const isMatchCheckpoint = (v: unknown): v is MatchCheckpoint =>
   isObj(v) && hasOnly(v, 'checksum' in v ? ['tick', 'digest', 'checksum'] : ['tick', 'digest']) && isInt(v.tick, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_TICKS) && v.tick % MATCH_CHECKPOINT_STRIDE === 0

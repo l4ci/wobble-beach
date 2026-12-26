@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ROUTES, isBoardCountry, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
+import { ROUTES, isBoardCountry, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { authenticate, bearer, cookieSecret } from '../http/auth';
 import { clientKey } from '../client-ip';
@@ -23,6 +23,16 @@ const wire = (read: LeaderboardReply): LeaderboardReply => ({
   top: read.top.map(row), me: mine(read.me), asOf: read.asOf, activeDays: read.activeDays,
   regional: read.regional.map(b => ({ scope: b.scope, region: b.region, top: b.top.map(row), me: mine(b.me) })),
 });
+/**
+ * The board of the asked `?mode=` (#2926; anything but `turbo` is Classic) with the own position in both modes. Switched off: the
+ * Classic board, whatever was asked, in the shape from before the modes.
+ */
+async function inMode(query: unknown, turboOn: boolean, read: (mode: RankedMode) => Promise<LeaderboardReply>): Promise<LeaderboardReply> {
+  const classic = await read('classic');
+  if (!turboOn) return wire(classic);
+  const turbo = await read('turbo'), mode = (query as { mode?: unknown } | undefined)?.mode === 'turbo' ? 'turbo' : 'classic';
+  return { ...wire(mode === 'turbo' ? turbo : classic), mode, modes: { classic: mine(classic.me), turbo: mine(turbo.me) } };
+}
 /** The guest's `?country=`: a board country other than `XX`, else none (Global only). */
 const guestCountry = (query: unknown): string | null => {
   const c = (query as { country?: unknown } | undefined)?.country;
@@ -41,7 +51,7 @@ const guestCountry = (query: unknown): string | null => {
  * guest spends `LEADERBOARD_GUEST_PER_MINUTE` reads a minute per address (429 with `Retry-After` beyond). A request that carries
  * either credential stays the signed-in read and its 401.
  */
-export function leaderboardRoutes(app: FastifyInstance, deps: DepsOf<'leaderboard' | 'hashSecret', 'accounts' | 'leaderboard'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
+export function leaderboardRoutes(app: FastifyInstance, deps: DepsOf<'leaderboard' | 'rankedTurbo' | 'hashSecret', 'accounts' | 'leaderboard'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
   const board = leaderboardReader(deps.store.leaderboard, undefined, deps.leaderboard);
   const guestBudget = app.createRateLimit({ max: LEADERBOARD_GUEST_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `leaderboard-guest:${clientKey(req.ip)}` });
   app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {
@@ -49,10 +59,11 @@ export function leaderboardRoutes(app: FastifyInstance, deps: DepsOf<'leaderboar
     if (bearer(req) === null && cookieSecret(req) === undefined) {
       const budget = await guestBudget(req);
       if (!budget.isAllowed && budget.isExceeded) return reply.code(429).header('Retry-After', budget.ttlInSeconds).send({ error: 'rate-limited' });
-      return wire(await board.readGuest(app.now(), guestCountry(req.query)));
+      const now = app.now(), country = guestCountry(req.query);
+      return inMode(req.query, deps.rankedTurbo === true, mode => board.readGuest(now, country, mode));
     }
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
-    return wire(await board.read(proof, device));
+    return inMode(req.query, deps.rankedTurbo === true, mode => board.read(proof, device, mode));
   });
   return board;
 }

@@ -1,6 +1,6 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
+import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, RANKED_RULES, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import type { MemoryRatings, RatingBooker } from '../src/rating';
@@ -15,7 +15,7 @@ import { LEADERBOARD_GUEST_PER_MINUTE } from '../src/routes/leaderboard';
 leaderboardContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); }, async (f, accountId, rating, games, at = f.proof.now()) => {
   (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, at);
 }, async (f, accountId, at) => {
-  (f.store.ratings as typeof f.store.ratings & RatingBooker).hold({ id: `held-${accountId}`, accountId, opponentAccountId: accountId } as StoredTicket, at);
+  (f.store.ratings as typeof f.store.ratings & RatingBooker).hold({ id: `held-${accountId}`, accountId, opponentAccountId: accountId, rules: RANKED_RULES } as StoredTicket, at);
 });
 
 describe('1699 LEADERBOARD_ACTIVE_DAYS', () => {

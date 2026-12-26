@@ -66,6 +66,8 @@ export interface AppDeps {
   turn?: TurnConfig;
   /** The ranked board's activity window (#1699). Absent: the defaults. */
   leaderboard?: LeaderboardConfig;
+  /** Ranked Turbo (#2926, `loadRankedTurbo`). Absent: off. */
+  rankedTurbo?: boolean;
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
   /** The one server clock (#1506, #1672): every route, sessions, signalling and room metrics read it (`app.now`). Absent: `Date.now`. Tests pass a fake clock. */
