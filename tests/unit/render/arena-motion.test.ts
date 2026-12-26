@@ -35,3 +35,31 @@ describe('moon rover', () => {
     expect(rover.bottom).toBeLessThan(561);
   });
 });
+
+describe('crowd wave of a tap', () => {
+  const FANS = 40;   // a wave paints far more ovals than the ring, the bear and the camera flashes of a tap
+  const ovals = (calls: readonly (readonly unknown[])[]) => calls.filter(c => c[0] === 'ellipse').length;
+
+  it('2942 starts once, then a tap gets its ring but no further wave until the break is over', () => {
+    const { art, front } = stage('stadium');
+    front(1);
+    expect(art.tap(500, 420, false)).toBe('cheer');
+    expect(ovals(front(1.8))).toBeGreaterThan(FANS);
+    for (const at of [3, 8, 20, 40, 60]) {
+      front(at);
+      expect(art.tap(500, 330, false), 'the tap is answered').toBe('cheer');
+      expect(ovals(front(at + 0.3)), `tap at ${at} s`).toBeGreaterThan(0);
+      expect(ovals(front(at + 0.8)), `tap at ${at} s`).toBeLessThan(FANS);
+    }
+    front(62);
+    art.tap(500, 330, false);
+    expect(ovals(front(62.8))).toBeGreaterThan(FANS);
+  });
+
+  it('2942 does not follow a wave of the scenery plan', () => {
+    const { art, front } = stage('stadium');
+    front(1, [{ id: 'wave', t: 200 }]);
+    art.tap(500, 330, false);
+    expect(ovals(front(1.8))).toBeLessThan(FANS);
+  });
+});

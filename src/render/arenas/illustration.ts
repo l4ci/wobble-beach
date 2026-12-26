@@ -4,7 +4,7 @@ import type { Daytime } from '../../config/sky';
 import type { FxFlags } from '../../config/types';
 import type { Gimmick, GimmickType } from '../../config/gimmick-state';
 import { brushes, type Paint } from './brushes';
-import { ACTOR_TICKS_PER_SECOND, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
+import { ACTOR_TICKS_PER_SECOND, WAVE_BREAK_SECONDS, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
 import { discoveries, type Bottle } from './discoveries';
 import { fadeMask } from './fade';
 import { visitorPainter } from './visitors';
@@ -2163,6 +2163,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         local(t * 126 - 134, 386, 1, train);
         break;
       case 'wave':
+        lastWave = clock;
         for (let j = 0; j < 3; j++)
           for (let x = 0; x < 1010; x += 13) {
             const y = 411 + j * 9 - (x - 500) ** 2 * 0.000216,
@@ -2443,6 +2444,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       }
     }
   }
+  /** The crowd does one wave, then rests: a tap in the break gets its ring, the bear and the camera flashes, but no wave. */
+  function crowdRested() {
+    if (clock - lastWave < WAVE_BREAK_SECONDS) return false;
+    lastWave = clock;
+    return true;
+  }
   function drawTouches() {
     if (selected === 0 || selected === 3) switchedWindows();
     if (selected === 4) desertPlants.forEach(plantShadow);
@@ -2559,7 +2566,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     } else if (kind === 'beacon') {
       for (const e of pulses) if (e.kind === kind) e.kind = 'spent';
       addPulse(kind, spot, 2.25);
-    } else {
+    } else if (kind !== 'cheer' || crowdRested()) {
       addPulse(
         kind,
         spot,
@@ -2582,6 +2589,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   ctx = target;
   ({ local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star } = brushes(ctx));
   let clock = 0,
+    lastWave = -Infinity,
     still = false;
   const extras = discoveries(ctx, key, light === 2, groundCast, bottle);
   const upper = surface(8),
