@@ -176,7 +176,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (error) fail(error);
           break;
         }
-        case 'watch-head': case 'watch-inputs': case 'watch-check':
+        case 'watch-head': case 'watch-score': case 'watch-inputs': case 'watch-check':
           watch?.receive(rooms.codeOf(member), member, msg);
           break;
         case 'leave':

@@ -41,13 +41,16 @@ export type ChallengeServerMsg =
  */
 export type PresenceClientMsg = ChallengeClientMsg
   | { t: 'hello'; pass: string }
-  | { t: 'state'; state: Exclude<PresenceState, 'offline'> };
+  | { t: 'state'; state: Exclude<PresenceState, 'offline'> }
+  /** This account plays on the seat that got `key` with `watch` on the signaling socket (#2895), so its status switch decides whether the match is listed. */
+  | { t: 'watch-seat'; key: string };
 const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 't'>('t', {
   'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeRulesCode) }),
   'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
   'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
   hello: variant({ pass: str(1, 64) }),
   state: variant({ state: lit('online', 'match') }),
+  'watch-seat': variant({ key: str(1, 64) }),
 });
 
 /** Friends events (AC-6): `request` a friend request came in; `friends-changed` a request was answered or a friendship ended. */

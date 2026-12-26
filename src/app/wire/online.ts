@@ -37,7 +37,7 @@ interface OnlineInputs {
   profileScreens: Pick<ProfileScreens, 'leaderboardScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
-  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating' | 'board'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating' | 'board' | 'presence'>;
 }
 
 /** Play Ranked in the leaderboard's bar follows the search and the reach of the server, as the Ranked tile does (#2882). */
@@ -57,7 +57,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   const { debug, deps } = h.match;
   return createOnlineService({
     leaving: recordLocalDeparture,
-    profileChannel: debug.profileChannel, forceWatch: debug.watch,
+    profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
     iceServers: ICE_SERVERS,
     matchCode: gameView.load,

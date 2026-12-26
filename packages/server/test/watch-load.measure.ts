@@ -17,21 +17,23 @@ const base = Number(process.env.ROTA_PORT_BASE ?? 20000) + 60, API = base, TLS =
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 if (process.argv[2] === 'server') {
-  const { testApp } = await import('./test-app');
+  const { default: Fastify } = await import('fastify'), { default: websocket } = await import('@fastify/websocket'), { watchRoutes } = await import('../src/routes/watch');
   const { createHash } = await import('node:crypto');
   const { FRAME_RECORD_BYTES, writeFrameRecord } = await import('@wobble/shared/match');
-  const app = await testApp({ trustProxy: ['127.0.0.1', '::1'] });
+  // The route alone, with its hub in reach: the rooms are driven without 10 players.
+  const app = Fastify({ trustProxy: ['127.0.0.1', '::1'] });
+  await app.register(websocket);
+  const hub = watchRoutes(app, { now: Date.now, pingMs: 10_000 }, async () => true);
   await app.listen({ host: '127.0.0.1', port: API });
   // Finger play that never rests, the largest stream; the hub gets it as the two players' sockets would hand it over.
   const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
   const pair = (t: number): FramePair => [0, 1].map(side => ({ ...idle, dragX: 200 + side * 400 + Math.round(120 * Math.sin((t + side * 9) / 17)), jump: t % 40 < 5, jumpPressed: t % 40 === 0 })) as unknown as FramePair;
   const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => pair(from + i));
-  const look = { name: 'Anna', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } };
-  const hub = app.watch as unknown as import('../src/watch').WatchHub;
+  const look = { name: 'Anna', country: 'DE', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } };
   const rooms = Array.from({ length: MATCHES }, (_, i) => {
-    const asked = [{ on: false }, { on: false }] as { on: boolean }[];
-    const seats = asked.map((a, s) => ({ send(m: { t: string; on?: boolean }) { if (m.t === 'watch') { a.on = m.on!; if (m.on) hub.receive(`R${i}`, seats[s]!, { t: 'watch-head', head: { seed: i + 1, sim: 7, rules: {}, daytime: 'noon', seasons: [], looks: [look, look] } } as never); } } }));
-    hub.room(`R${i}`, { host: seats[0]!, guest: seats[1]!, running: true, open: true } as never);
+    const seats = [{ send() {} }, { send() {} }];
+    hub.room(`R${i}`, { host: seats[0]!, guest: seats[1]!, running: true, kind: 'quick', seats: { host: 'h', guest: 'g' } });
+    for (const seat of seats) hub.receive(`R${i}`, seat, { t: 'watch-head', signedIn: false, head: { seed: i + 1, sim: 7, rules: {}, daytime: 'noon', seasons: [], looks: [look, look] } });
     return { code: `R${i}`, seats };
   });
   const digest = (frames: FramePair[]) => {
@@ -42,7 +44,7 @@ if (process.argv[2] === 'server') {
   const inputs = (from: number, n: number) => ({ t: 'watch-inputs', from, n, body: encodeInputBody(range(from, n)) }), check = (from: number, n: number) => ({ t: 'watch-check', from, n, digest: digest(range(from, n)) });
   let at = 0;
   process.on('message', (m: string) => {
-    if (m === 'ids') process.send!({ ids: hub.ids() });
+    if (m === 'ids') process.send!({ ids: hub.list(7).matches.map(m => m.id) });
     if (m === 'backlog') {   // one part after the other, as the players catch up
       for (; at < BACKLOG; at += WATCH_PART_TICKS) { const a = inputs(at, WATCH_PART_TICKS), b = check(at, WATCH_PART_TICKS); for (const r of rooms) { hub.receive(r.code, r.seats[0]! as never, a as never); hub.receive(r.code, r.seats[1]! as never, b as never); } }
       const live = setInterval(() => {

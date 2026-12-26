@@ -150,6 +150,8 @@ export const ROUTES = {
   presencePass: { method: 'POST', path: '/account/presence/pass', res: isPresencePass },
   /** Sets 'Show my status to friends' (#2327); off reads as offline to every friend. 204. */
   presenceSettings: { method: 'PUT', path: '/account/presence/settings', req: isPresenceSettingsWrite },
+  /** The running matches anybody may watch (#2895), for one simulation version (`?sim=`); 404 while the server has live watching off. Public: not a cloud path. */
+  watchMatches: { method: 'GET', path: '/watch/matches' },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous success report of a link that opened (#2581): path and time to link only; answers 204. A server without it answers 404, which the client ignores. */
   connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },

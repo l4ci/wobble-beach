@@ -97,7 +97,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   'peer-left': variant({}),
   ticket: variant({ ticket: isMatchTicket }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
-  watch: (v): v is WatchAsk => isObj(v) && (v.on === false || (v.on === true && int(0)(v.from))),
+  watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && int(0)(v.from))),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 
@@ -124,7 +124,8 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
   signal: exact({ t: any, data: any }),
-  'watch-head': exact({ t: any, head: any }),
+  'watch-head': exact({ t: any, signedIn: any, head: any }),
+  'watch-score': exact({ t: any, score: any }),
   'watch-inputs': exact({ t: any, from: any, n: any, body: any, sum: any }),
   'watch-check': exact({ t: any, from: any, n: any, digest: any, sum: any }),
 };
@@ -161,7 +162,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
         ? { t: 'ranked', build: v.build, pass: v.pass, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
-    case 'watch-head': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
+    case 'watch-head': case 'watch-score': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
     default: return null;
   }
 }

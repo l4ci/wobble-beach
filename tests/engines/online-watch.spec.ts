@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import type { WatchList } from '@wobble/shared/protocol';
 import { testApp } from '../../packages/server/test/test-app';
 import { DEFAULT_LIMITS } from '../../packages/server/src/config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -81,7 +82,8 @@ async function duel(browser: Browser, rate: number) {
         viewer = new WebSocket(`ws://127.0.0.1:${port}/watch`);
         viewer.addEventListener('message', e => { if (String(e.data).startsWith('{"t":"inputs"')) parts++; });
         await new Promise(resolve => viewer!.addEventListener('open', resolve));
-        viewer.send(JSON.stringify({ t: 'open', id: app.watch.ids()[0] }));
+        const { matches } = (await app.inject({ method: 'GET', url: '/watch/matches?sim=7' })).json<WatchList>();
+        viewer.send(JSON.stringify({ t: 'open', id: matches[0]!.id }));
       } else if (!on && viewer) { viewer.close(); viewer = null; }
       await wait(SETTLE_MS);
       const a = await read();

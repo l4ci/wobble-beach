@@ -78,6 +78,19 @@ describe('2327 presence service', () => {
     expect(s.m.requests).toHaveLength(3); // Existing pass path only: initial, dropped socket, explicit identity reset.
   });
 
+  it('names the seat of a watched match on every connection, until the match ends', async () => {
+    const s = setup();
+    s.svc.update(); await s.flush();
+    s.svc.match(true); s.svc.watchSeat('seat-1');
+    const seats = (i: number) => s.sockets[i]!.sent.filter(m => m.t === 'watch-seat');
+    s.sockets[0]!.sent.length = 0; s.sockets[0]!.open();
+    expect(seats(0)).toEqual([{ t: 'watch-seat', key: 'seat-1' }]);
+    s.sockets[0]!.drop(); s.fire(); await s.flush(); s.sockets[1]!.open();
+    expect(seats(1)).toEqual([{ t: 'watch-seat', key: 'seat-1' }]);
+    s.svc.match(false); s.sockets[1]!.drop(); s.fire(); await s.flush(); s.sockets[2]!.open();
+    expect(seats(2)).toEqual([]);
+  });
+
   it('routes challenge messages without spending another friends-list read', async () => {
     const challengeMessage = vi.fn();
     const s = setup();

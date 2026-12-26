@@ -23,10 +23,10 @@ export async function watchCost(seconds: number, touch: boolean) {
   for (const side of [0, 1] as const) {
     const sent: string[] = [];
     let ticks = 0, now = 0;
-    const asked = { t: 'watch', on: true, from: 0 } as const;
-    const stream = createWatchStream({ side, force: null, asked: () => asked, now: () => now, send: (m: ClientMsg) => { sent.push(JSON.stringify(m)); },
+    const asked = { t: 'watch', key: 'k', on: true, from: 0 } as const;
+    const stream = createWatchStream({ side, force: null, asked: () => asked, now: () => now, signedIn: () => false, claim: () => {}, send: (m: ClientMsg) => { sent.push(JSON.stringify(m)); },
       head: () => ({ seed: 1, sim: 7, rules: {}, daytime: 'noon', seasons: [], looks: [] as never }) });
-    const state: WatchLog = { get ticks() { return ticks; }, ended: false, frames: (from, to) => frames.slice(from, to), sum: () => 1 };
+    const state: WatchLog = { get ticks() { return ticks; }, ended: false, score: [0, 0], frames: (from, to) => frames.slice(from, to), sum: () => 1 };
     const from = performance.now();
     for (; ticks < frames.length; now += 1000 / 60) { ticks++; stream.step(state); }
     const ms = performance.now() - from;

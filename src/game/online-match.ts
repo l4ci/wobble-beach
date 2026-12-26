@@ -99,6 +99,8 @@ export interface WatchLog {
   /** No tick comes after these. */
   readonly ended: boolean;
   frames(from: number, to: number): FramePair[];
+  /** The points now. */
+  readonly score: readonly [number, number];
   /** The state checksum after `ticks` ticks, while this side still has that checkpoint. */
   sum(ticks: number): number | undefined;
 }
@@ -108,7 +110,7 @@ const watches = new WeakMap<AppState, { port: OnlineWatch; log: WatchLog & { end
 
 function startWatch(app: AppState, port: OnlineWatch): void {
   const o = app.session.online, { lockstep, runner, checkpoints } = o;
-  watches.set(app, { port, log: { get ticks() { return runner!.stepped; }, ended: false, frames: (from, to) => lockstep!.framesBetween(from, to), sum: ticks => checkpoints.get(ticks - 1) } });
+  watches.set(app, { port, log: { get ticks() { return runner!.stepped; }, get score() { return app.session.match.score; }, ended: false, frames: (from, to) => lockstep!.framesBetween(from, to), sum: ticks => checkpoints.get(ticks - 1) } });
 }
 function endWatch(app: AppState): void {
   const w = watches.get(app);

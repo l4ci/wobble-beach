@@ -110,6 +110,8 @@ export interface OnlineDeps {
   profileChannel?: (channel: Channel) => ProfiledChannel;
   /** Test switch of the live stream (#2895), see `createDebugSession`; null or absent follows the server. */
   forceWatch?: boolean | null;
+  /** The signed-in account has the seat `key` of a match that may be watched (#2895). */
+  claimSeat?(key: string): void;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: InviteDeps;
   /** The server's gold and XP of a live profile (#1983): the level the handshake sends. Absent: the profile's own stats. */
@@ -409,9 +411,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchStream = (side: 0 | 1) => createWatchStream({
-    side, now: d.now, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m),
+    side, now: d.now, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), signedIn: () => d.account?.() != null, claim: key => d.claimSeat?.(key),
     head: () => {
-      const look = ({ name, color, ball, skin }: Cosmetics): WatchLook => ({ name, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
+      const look = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
       return { seed: o.seed, sim: SIM_VERSION, rules: matchReplayRules(S), daytime: o.daytime, seasons: [...o.seasons], looks: [look(o.cosmetics[0]), look(o.cosmetics[1])] };
     },
   });

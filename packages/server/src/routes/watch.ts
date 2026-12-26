@@ -1,18 +1,20 @@
 import type { FastifyInstance } from 'fastify';
-import { parseWatchClientMsg, type WatchServerMsg } from '@wobble/shared';
+import { parseWatchClientMsg, ROUTES, type WatchServerMsg } from '@wobble/shared';
 import { clientKey, signalSocketKey } from '../client-ip';
 import { createSignalAdmission } from '../signal-admission';
-import { createWatchHub, type Viewer, type WatchHub } from '../watch';
+import { createWatchHub, type Viewer, type WatchHub, type WatchHubOptions } from '../watch';
 
 /** Spectator sockets: per match, in total, per address at once, and new ones per address and minute. Apart from the players' `/signal` sockets. */
 export interface WatchLimits { perMatch: number; total: number; perIp: number; connectsPerMinute: number }
 const DEFAULT_WATCH_LIMITS: WatchLimits = { perMatch: 100, total: 500, perIp: 20, connectsPerMinute: 30 };
 const PUMP_MS = 250, MAX_MESSAGE_BYTES = 256;
+/** Reads of the list per address and minute: an open list reads every 10 s, and many phones can share one address. */
+const LISTS_PER_MINUTE = 240;
 
-/** `GET /watch` (WebSocket): `open` names a running match, then the server sends what it is built from and its inputs, 5 s late. A spectator has nothing else to say. */
-export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs: number }, limits: Partial<WatchLimits> = {}): WatchHub {
+/** `GET /watch/matches`: the running matches, for everybody. `GET /watch` (WebSocket): `open` names a running match, then the server sends what it is built from and its inputs, 5 s late. A spectator has nothing else to say. */
+export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs: number }, showsStatus: WatchHubOptions['showsStatus'], limits: Partial<WatchLimits> = {}): WatchHub {
   const { perMatch, total, perIp, connectsPerMinute } = { ...DEFAULT_WATCH_LIMITS, ...limits };
-  const hub = createWatchHub(clock.now, perMatch);
+  const hub = createWatchHub({ now: clock.now, perMatch, total, showsStatus });
   const admission = createSignalAdmission({ signalSocketsTotal: total, signalSocketsPerIp: perIp });
   const live = new Map<{ terminate(): void; ping(): void }, boolean>();
   const pump = setInterval(() => hub.pump(), PUMP_MS);
@@ -21,6 +23,13 @@ export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs
   }, clock.pingMs);
   pump.unref(); pinger.unref();
   app.addHook('onClose', async () => { clearInterval(pump); clearInterval(pinger); });
+
+  app.get<{ Querystring: { sim?: string } }>(ROUTES.watchMatches.path, {
+    config: { rateLimit: { max: LISTS_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `watch-list:${clientKey(req.ip)}` } },
+  }, async (req, reply) => {
+    if (!/^\d{1,6}$/.test(req.query.sim ?? '')) return reply.code(400).send({ error: 'invalid-sim' });
+    return reply.header('Cache-Control', 'no-store').send(hub.list(Number(req.query.sim)));
+  });
 
   app.get('/watch', {
     websocket: true,

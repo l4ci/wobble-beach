@@ -53,6 +53,8 @@ export interface PresenceService {
   reset(): void;
   /** A match of any mode started (`true`) or ended; sent at once while connected, and again on every reconnect. */
   match(inMatch: boolean): void;
+  /** This account plays on the seat `key` of a match that may be watched (#2895); sent like `match`, until that match ends. */
+  watchSeat(key: string): void;
   /** Uses the authenticated presence socket; never opens an HTTP request. */
   sendChallenge(message: ChallengeClientMsg): boolean;
   /** Challenge messages and connection availability for the tab's challenge UI. */
@@ -72,6 +74,7 @@ export interface PresenceObserver {
  */
 export function createPresence(deps: PresenceDeps): PresenceService {
   let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
+  let seat: string | null = null;
   let opened = false;
   const observers = new Set<PresenceObserver>();
   const connection = (next: boolean): void => {
@@ -153,6 +156,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       deps.friends.clearPresence();
       s.send({ t: 'hello', pass });
       if (inMatch) s.send({ t: 'state', state: 'match' });
+      if (seat) s.send({ t: 'watch-seat', key: seat });
       connection(true);
     });
     s.onMessage(msg => {
@@ -185,9 +189,11 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       refused = null;
       if (wanted()) void connect();
     },
+    watchSeat(key) { seat = key; socket?.send({ t: 'watch-seat', key }); },
     match(next) {
       if (next === inMatch) return;
       inMatch = next;
+      if (!next) seat = null;
       socket?.send({ t: 'state', state: next ? 'match' : 'online' });
     },
   };

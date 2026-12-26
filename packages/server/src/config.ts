@@ -204,6 +204,17 @@ export interface MatchConfig { enabled: boolean; economyLive: boolean }
 export const loadMatchConfig = (env: Readonly<Record<string, string | undefined>>): MatchConfig => ({ enabled: env.MATCH_VERIFY === '1', economyLive: env.ECONOMY_LIVE === '1' });
 
 /**
+ * Live watching (#2895), on unless `LIVE_WATCH` is `0`, `off` or `false`: then the server asks no player for a match, has no list and no
+ * `/watch`, and the client hides the entry. Another value than these and their opposites is a startup error.
+ */
+export function loadLiveWatch(env: Readonly<Record<string, string | undefined>>): boolean {
+  const value = env.LIVE_WATCH?.trim().toLowerCase() ?? '';
+  if (['0', 'off', 'false'].includes(value)) return false;
+  if (['', '1', 'on', 'true'].includes(value)) return true;
+  throw new Error('LIVE_WATCH must be on or off');
+}
+
+/**
  * The ranked board (#1699): `activeDays` (`LEADERBOARD_ACTIVE_DAYS`) is how long ago the last ranked duel may be for an account to
  * be listed and ranked. The privacy pages name the default of 30; another value needs a text edit there. A regional board shows
  * while its region has more active listed accounts than its threshold: `countryThreshold` (`LEADERBOARD_COUNTRY_THRESHOLD`) and

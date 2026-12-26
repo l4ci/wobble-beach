@@ -24,8 +24,8 @@ describe('signal session seat observation', () => {
     const s = socket(), session = createSignalSession();
     session.open(() => s.sig);
     expect(session.watch).toBeNull();
-    s.emit({ t: 'watch', on: true, from: 60 });
-    expect(session.watch).toEqual({ t: 'watch', on: true, from: 60 });
+    s.emit({ t: 'watch', key: 'k', on: true, from: 60 });
+    expect(session.watch).toEqual({ t: 'watch', key: 'k', on: true, from: 60 });
     session.open(() => socket().sig);
     expect(session.watch).toBeNull();
   });

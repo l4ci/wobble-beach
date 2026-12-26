@@ -65,7 +65,7 @@ describe('live watching messages (#2895)', () => {
     }
   });
   it('reads what the server asks', () => {
-    for (const msg of [{ t: 'watch', on: false }, { t: 'watch', on: true, from: 0 }]) expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
+    for (const msg of [{ t: 'watch', key: 'k', on: false }, { t: 'watch', key: 'k', on: true, from: 0 }]) expect(parseServerMsg(JSON.stringify(msg))).toEqual(msg);
     expect(parseServerMsg('{"t":"watch","on":true}')).toBeNull();
   });
 });
