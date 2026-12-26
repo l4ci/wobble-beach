@@ -9,8 +9,8 @@ import { collectErrors } from './errors';
 const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } });
 const match = (id: string) => ({ id, kind: 'quick', score: [0, 0], viewers: 1, full: false, looks: [look('Anna'), look('Ben')] });
 
-/** `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
-async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string } = {}) {
+/** Returns once the main menu has the answer of the list, so the play screen has its strip; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
+async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean } = {}) {
   const errors = collectErrors(page, m => /ERR_FAILED|WebSocket/.test(m.text())), opened: string[] = [];
   await page.route('**/watch/matches?sim=*', async route => {
     const got = await (options.list ?? (async () => [match('m1'), match('m2'), match('m3')]))();
@@ -18,7 +18,9 @@ async function boot(page: Page, options: { list?: () => Promise<object[] | numbe
   });
   await page.routeWebSocket(/\/watch$/, ws => { ws.onMessage(raw => { opened.push((JSON.parse(String(raw)) as { id: string }).id); options.socket?.(ws); }); });
   await seedPage(page, { preset: PRESETS.player });
+  const answered = options.late ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
   await page.goto(`/dist/de/index.html${options.hash ?? ''}`);
+  await answered;
   await finishAnimations(page);
   return { errors, opened };
 }
@@ -73,7 +75,7 @@ test('nothing on the play screen moves when the answer comes, whatever it is @de
   for (const answer of [[match('m1')], 404] as const) {
     let release = (): void => {};
     const late = new Promise<void>(resolve => { release = resolve; });
-    await boot(page, { hash: '#/play', list: async () => { await late; return answer as object[] | number; } });
+    await boot(page, { hash: '#/play', late: true, list: async () => { await late; return answer as object[] | number; } });
     await shown(page, '#m-sub');
     const places = () => page.locator('#m-sub :is(button,h2,h3):visible').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.x), Math.round(r.y), Math.round(r.height)].join(); }));
     // The entrance of the screen is over once two looks agree.
@@ -86,8 +88,7 @@ test('nothing on the play screen moves when the answer comes, whatever it is @de
 });
 
 test('the play screen has the strip from the start once the main menu asked @desktop', async ({ page }) => {
-  const answered = page.waitForResponse('**/watch/matches?sim=*');
-  await boot(page); await answered;
+  await boot(page);
   await openPlay(page);
   await expect(page.locator('#live-strip small')).toHaveText('3 Matches laufen');
 });
