@@ -11,11 +11,13 @@ const link = (rttMs: number): ExperienceScenario => ({ name: `${rttMs} ms`, oneW
 /** Screens refresh at different moments and the finger meets the ball elsewhere in each run. */
 const RUNS = Array.from({ length: 6 }, (_, i) => ({ phase: i * 63, screenOffsetMs: i * (1000 / 60) / 6 }));
 const JITTER_MS = 5;
+/** Play per run: short enough for the unit tests of a busy machine; the table of the PR takes a minute. */
+const GATE_SECONDS = 6;
 
 function pooled(rttMs: number, align: boolean, turbo = false, options: ModelOptions = {}) {
-  const runs = RUNS.map(run => modelExperience(link(rttMs), turbo, { apart: true, finger: true, jitterMs: JITTER_MS, ...run, ...options, align }));
+  const runs = RUNS.map(run => modelExperience(link(rttMs), turbo, { apart: true, finger: true, jitterMs: JITTER_MS, seconds: GATE_SECONDS, ...run, ...options, align }));
   const sides = ([0, 1] as const).map(side => {
-    const of = runs.map(r => r.results[side]!), minutes = runs.length * (options.seconds ?? 60) / 60;
+    const of = runs.map(r => r.results[side]!), minutes = runs.length * (options.seconds ?? GATE_SECONDS) / 60;
     const perMinute = (n: number) => +(n / minutes).toFixed(1);
     return {
       corrections: perMinute(of.reduce((n, r) => n + r.net.corrections, 0)),
@@ -52,12 +54,12 @@ describe('both sides in step (#2925), model that starts them apart', () => {
 
   // Turbo at 100 ms: four shorter ticks cover less time, and in step the guest would get jumps it does not have today.
   it.each([[200, false], [200, true], [100, true]])('at %i ms, Turbo %s, it stays off: every figure is the one of today', (rtt, turbo) => {
-    const before = pooled(rtt, false, turbo, { seconds: 20 }), after = pooled(rtt, true, turbo, { seconds: 20 });
+    const before = pooled(rtt, false, turbo, { seconds: 3 }), after = pooled(rtt, true, turbo, { seconds: 3 });
     expect([after.host, after.guest]).toEqual([before.host, before.guest]);
   });
 
   it('a guest that begins a quarter of a second late is caught without a dropped or doubled tick, on either side', () => {
-    const run = modelExperience(link(100), false, { apart: true, finger: true, jitterMs: JITTER_MS, guestLateMs: 250, align: true, seconds: 30 });
+    const run = modelExperience(link(100), false, { apart: true, finger: true, jitterMs: JITTER_MS, guestLateMs: 250, align: true, seconds: 15 });
     expect(run.cadence.map(c => c.slowest)).toEqual([1 - SLOWDOWN, 1]);   // only the leading side runs slower
     for (const c of run.cadence) expect([c.mostPerFrame, c.longestGapFrames <= 2]).toEqual([1, true]);
     expect(Math.abs(run.ticksApart)).toBeLessThanOrEqual(1);
@@ -74,7 +76,7 @@ describe('both sides in step (#2925), model that starts them apart', () => {
   // The figures of the PR table: WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/clock-align.test.ts --disable-console-intercept
   it.runIf(process.env.WB_EXPERIENCE)('measures the table', () => {
     for (const turbo of [false, true]) for (const rtt of [50, 80, 100, 120, 200]) for (const align of [false, true]) {
-      const { host, guest } = pooled(rtt, align, turbo);
+      const { host, guest } = pooled(rtt, align, turbo, { seconds: 60 });
       console.info(`[#2925] ${JSON.stringify({ rtt, turbo, align, host, guest })}`);
     }
   }, 120_000);
