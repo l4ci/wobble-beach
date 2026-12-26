@@ -117,7 +117,7 @@ for (const rate of [4, 6]) {
     expect(side).toBe(0);
     expect(pairs).toBeGreaterThanOrEqual(Math.min(PAIRS, 6));
     expect(parts).toBeGreaterThan(0);
-    expect(row('signal').off).toBeLessThan(0.2);
+    expect(row('signal').off).toBeLessThan(0.5);   // without a spectator only the score, once per point
   });
 }
 
