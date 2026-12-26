@@ -1,9 +1,9 @@
 import { defaultSkinRef } from '../config/skin';
-import type { InputPreferences, Profile, ProfileStats, SkinRef } from '../config/types';
+import type { InputPreferences, Outfit, Profile, ProfileStats, SkinRef } from '../config/types';
 import { ownedColors } from './colors';
 import { inputKey } from './input-selection';
 import { ownedBalls } from './inventory';
-import { ownedOutfit, withOutfit } from './outfits';
+import { OUTFIT_SLOTS, ownedOutfit, withOutfit } from './outfits';
 
 /** The part of a save the menu holds in memory and an incoming account save replaces. */
 export interface HeldSave { profiles: Profile[]; activeId: string | null; stats: Record<string, ProfileStats> }
@@ -26,7 +26,8 @@ const ownsSkin = (skin: SkinRef, inventory: readonly string[]): boolean =>
  * that was already in memory before the window (and may be older than the incoming save) can reach `theirs`.
  * - Name, country, device, colour, ball, skin, the random flags and the active profile: the player's edit wins for that
  *   one field. A look the merged inventory does not own stays as the incoming save has it.
- * - Outfit slots (#2687): each slot the player saved in the window wins; the others stay as the incoming save has them.
+ * - Outfit slots (#2687): each slot the player saved in the window wins; the others stay as the incoming save has them. A slot
+ *   that looked empty but is used in the incoming save keeps its set: the new one takes the first free slot, or is dropped when none is left.
  * - Inventory only grows. Items added in the window are kept only when the profile's stats did not change in the window:
  *   nothing was paid on this device (the server booked the item, or it was free). A purchase paid from local gold is
  *   left out with its look, as before #2660: the incoming gold is never touched, so nothing is paid twice or half saved.
@@ -61,9 +62,18 @@ export function carryEdits(base: HeldSave, mine: HeldSave, theirs: HeldSave): Ca
     if (m.ball !== b.ball && ownedBalls(t).includes(m.ball)) { t.ball = m.ball; out.profiles = true; }
     if (m.ballRandom !== b.ballRandom) { if (m.ballRandom) t.ballRandom = true; else delete t.ballRandom; out.profiles = true; }
     if (!sameSkin(m.skin, b.skin) && ownsSkin(m.skin, t.inventory)) { t.skin = structuredClone(m.skin); out.profiles = true; }
+    const moved: Outfit[] = [];
     m.outfits?.forEach((outfit, i) => {
-      if (outfit && !same(outfit, b.outfits?.[i])) { t.outfits = withOutfit(t.outfits, i, ownedOutfit(outfit, t.inventory)); out.profiles = true; }
+      if (!outfit || same(outfit, b.outfits?.[i])) return;
+      const mineNow = ownedOutfit(outfit, t.inventory), used = t.outfits?.[i];
+      if (used && same(mineNow, used)) return;
+      if (used && !b.outfits?.[i]) { moved.push(mineNow); return; }
+      t.outfits = withOutfit(t.outfits, i, mineNow); out.profiles = true;
     });
+    for (const outfit of moved) {
+      const free = Array.from({ length: OUTFIT_SLOTS }, (_, i) => i).find(i => !t.outfits?.[i]);
+      if (free !== undefined) { t.outfits = withOutfit(t.outfits, free, outfit); out.profiles = true; }
+    }
   }
   if (mine.activeId !== base.activeId && mine.activeId !== theirs.activeId && theirs.profiles.some(p => p.id === mine.activeId)) {
     out.activeId = mine.activeId; out.profiles = true;

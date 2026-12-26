@@ -270,7 +270,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
       const state = repo.state();
       const recovery = repo.pendingSelection();
       if (recovery?.accountId === session.accountId) {
-        const decision = resolveSaves(recovery.local.collection, recovery.other, true);
+        // The slot clash (#2687) that asked the player still stands after a failed request.
+        const decision = outfitsClash([], recovery.local.collection, recovery.other ?? []) ? 'conflict' : resolveSaves(recovery.local.collection, recovery.other, true);
         if (decision !== 'conflict' && remote.account && !collectionsEqual(remote.account.collection, recovery.local.collection) && !collectionsEqual(remote.account.collection, recovery.other ?? [])) {
           if (!(await repo.advanceSelection(decision === 'adopt-account' ? 'other' : 'local', remote.account.collection))) throw new LocalCommitError();
           rerun = true; return;
@@ -323,7 +324,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
         const result = versionOf(reply);
         if (!valid(c, scope, epoch)) return;
         // While live the server kept its own protected fields (#1347 T9): take them, else the outbox never gets clean.
-        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined))) throw new LocalCommitError();
+        if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined, state.collection))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';
         // The reply brought outfit slots this save did not know (#2687): the menu loads them before the player can save over them.
         if (repo.unreadChanges() && !repo.state()?.conflicts.length && d.canApplyIncoming()) { repo.fenceWrites(); await notify('incoming'); }

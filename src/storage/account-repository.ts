@@ -184,12 +184,12 @@ export class AccountRepository implements SaveRepository {
   }
   /**
    * `live`: see `acknowledgePush`. The server's protected fields it takes over are no change of another tab: this tab's
-   * baseline takes them too, so its next save of the same document is not parked as a stale result.
+   * baseline takes them too, so its next save of the same document is not parked as a stale result. `sent`: the pushed save.
    */
-  async acknowledgePush(collection: AccountCollection, revision: number, _generation: number, live?: { sent: AccountCollection }): Promise<boolean> {
+  async acknowledgePush(collection: AccountCollection, revision: number, _generation: number, live?: { sent: AccountCollection }, sent = live?.sent): Promise<boolean> {
     return this.transition(() => {
       const before = live ? this.state()?.collection ?? [] : null;
-      if (!acknowledgePush(this.d.kv, this.at(), collection, revision, live)) return false;
+      if (!acknowledgePush(this.d.kv, this.at(), collection, revision, live, sent)) return false;
       const after = this.state();
       if (before && after && !collectionsEqual(before, after.collection)) this.followOwnChange(before, after.collection, after.generation);
       // The menu does not hold these slots yet, so the baseline stays: `unreadChanges` then asks for a reload.
@@ -456,7 +456,7 @@ function adoptProtected(local: AccountCollection, sent: AccountCollection, reply
  * The server took a push: `collection` is the new base. The outbox stays dirty when the save moved on since. `live`: the reply
  * said the server owns the economy (#1347 T9), so its protected fields replace the local ones in the documents `sent` unchanged.
  */
-function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number, live?: { sent: AccountCollection }): boolean {
+function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: AccountCollection, revision: number, live?: { sent: AccountCollection }, sent?: AccountCollection): boolean {
   return changeScope(kv, at, (_r, e) => {
     if (revision < e.revision) return false;
     if (live) {
@@ -464,7 +464,9 @@ function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: Acc
       if (!collectionsEqual(adopted, e.collection)) { e.collection = adopted; e.generation++; }
     }
     // A set saved during the push into a slot this device did not know (#2687): the base stays without it, so the next pass asks.
-    e.base = outfitsClash(e.base, e.collection, collection) ? withOutfitsOf(collection, e.base) : collection;
+    // A slot the push itself filled is known, and the player may replace it at once.
+    const known = sent ?? e.base;
+    e.base = outfitsClash(known, e.collection, collection) ? withOutfitsOf(collection, known) : collection;
     e.revision = revision; e.dirty = !collectionsEqual(e.collection, e.base); return true;
   });
 }
