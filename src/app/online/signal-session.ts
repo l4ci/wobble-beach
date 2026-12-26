@@ -1,5 +1,5 @@
 import type { Signaling } from '../../net/signaling';
-import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { WatchAsk, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
 export type SignalState = 'dead' | 'outside' | 'member';
@@ -26,6 +26,8 @@ export interface SignalSession {
   readonly paired: boolean;
   /** The current socket opened (it reached the server); false for one that is still connecting or never could. */
   readonly opened: boolean;
+  /** What the server last asked for spectators on this socket (#2895), a new object each time; null: this server cannot show matches, or not yet. */
+  readonly watch: WatchAsk | null;
   /** The latest room observation explicitly removed the other seat. */
   readonly peerGone: boolean;
 }
@@ -37,17 +39,19 @@ export function createSignalSession(): SignalSession {
   let seat: string | undefined;
   let paired = false, peerGone = false, opened = false;
   let playlist: WeeklyEventDescriptor | null = null;
+  let watch: WatchAsk | null = null;
   return {
     open(connect) {
       const s = connect();
       sig = s;
-      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false;
+      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null;
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onOpen(() => { if (sig === s) opened = true; });
       s.onMessage(m => {
         if (sig !== s) return;
         if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
+        if (m.t === 'watch') watch = m;
         if (m.t === 'peer-left') peerGone = true;
         if (m.t === 'joined' && m.peer === false) { paired = false; peerGone = true; }
         else if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
@@ -65,6 +69,7 @@ export function createSignalSession(): SignalSession {
     get playlist() { return playlist; },
     get paired() { return paired; },
     get opened() { return opened; },
+    get watch() { return watch; },
     get peerGone() { return peerGone; },
   };
 }

@@ -15,6 +15,10 @@ describe('debug session', () => {
     expect(d.profileChannel).toBeTypeOf('function');
     expect(createDebugSession('?wbdebug=1').stunOnlyIce).toBe(false);
   });
+  it('forces the live stream on or off only in debug mode of a build with the hook (#2895)', () => {
+    expect(['?wbdebug=1&wbwatch=on', '?wbdebug=1&wbwatch=off', '?wbdebug=1', '?wbwatch=on'].map(q => createDebugSession(q, false, true).watch)).toEqual([true, false, null, null]);
+    expect(createDebugSession('?wbdebug=1&wbwatch=on', false, false).watch).toBeNull();
+  });
   it('ignores a remote wbsignal in a release build', () => {
     const d = createDebugSession('?wbdebug=1&wbsignal=wss://evil.example', false, true);
     expect([d.on, d.stunOnlyIce, d.signalUrl]).toEqual([true, false, null]);

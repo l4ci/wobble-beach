@@ -10,6 +10,8 @@ import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { loadAuthPolicy } from './auth-config';
 import { signalRoutes } from './routes/signal';
+import { watchRoutes, type WatchLimits } from './routes/watch';
+import type { WatchHub } from './watch';
 import { syncRoutes } from './routes/sync';
 import { deviceLookup } from './http/auth';
 import { registerAccountGuard } from './http/account-guard';
@@ -71,6 +73,8 @@ export interface AppDeps {
   signal?: { idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
   /** The presence socket (#2327): its ping interval; absent: `PRESENCE_PING_MS`. */
   presence?: { pingMs?: number };
+  /** Bounds of the spectator route (#2895); tests and the load measurement override single values. */
+  watch?: Partial<WatchLimits>;
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
@@ -102,7 +106,7 @@ function decodedPath(url: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
+declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; /** The running matches a spectator can open (#2895). */ watch: Pick<WatchHub, 'ids'> } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (deps.matches && 'economyLive' in deps.matches) throw new Error('buildApp: economyLive comes from the store match config, not AppDeps.matches');
@@ -214,7 +218,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked);
+  const watch = watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, deps.watch);
+  app.decorate('watch', watch);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked, watch);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   referralRoutes(app, deps, deviceOf);

@@ -37,6 +37,8 @@ export interface Lockstep {
    * match. Throws for a tick that never ran (its frames are missing). A `-0` is stored as `0`, the way the wire has it.
    */
   framesThrough(ticks: number): [InputFrame, InputFrame][];
+  /** The same for the ticks `from` to `to`, the last one left out. */
+  framesBetween(from: number, to: number): [InputFrame, InputFrame][];
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
@@ -118,6 +120,16 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     return side === 0 ? [own, other] : [other, own];
   }
 
+  function framesBetween(from: number, to: number): [InputFrame, InputFrame][] {
+    const out: [InputFrame, InputFrame][] = [];
+    for (let t = from; t < to; t++) {
+      const frames = framesFor(t);
+      if (!frames) throw new Error(`tick ${t} has no frames`);
+      out.push([canonical(frames[0]), canonical(frames[1])]);
+    }
+    return out;
+  }
+
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
@@ -177,15 +189,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       for (let t = from; t < from + RESEND_WINDOW; t++) { const frame = local.get(t); if (frame) queue.push({ t: 'input', tick: t, frame }); }
       for (let t = checkpointsFrom; t < checkpointsFrom + RESEND_WINDOW; t++) { const sum = localSums.get(t); if (sum) queue.push(sum); }
     },
-    framesThrough(ticks) {
-      const out: [InputFrame, InputFrame][] = [];
-      for (let t = 0; t < ticks; t++) {
-        const frames = framesFor(t);
-        if (!frames) throw new Error(`tick ${t} has no frames`);
-        out.push([canonical(frames[0]), canonical(frames[1])]);
-      }
-      return out;
-    },
+    framesThrough: ticks => framesBetween(0, ticks),
+    framesBetween,
     outbox() {
       const out = queue;
       queue = [];

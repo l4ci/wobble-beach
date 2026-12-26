@@ -31,6 +31,7 @@ async function connect(a: FastifyInstance) {
   const waiting: Array<(m: ServerMsg) => void> = [];
   ws.on('message', raw => {
     const msg = JSON.parse(String(raw)) as ServerMsg;
+    if (msg.t === 'watch') return;   // every running match has one (#2895): watch.test.ts
     const w = waiting.shift();
     if (w) w(msg); else inbox.push(msg);
   });

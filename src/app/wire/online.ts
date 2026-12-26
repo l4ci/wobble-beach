@@ -57,7 +57,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   const { debug, deps } = h.match;
   return createOnlineService({
     leaving: recordLocalDeparture,
-    profileChannel: debug.profileChannel,
+    profileChannel: debug.profileChannel, forceWatch: debug.watch,
     app,
     iceServers: ICE_SERVERS,
     matchCode: gameView.load,

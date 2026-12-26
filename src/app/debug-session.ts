@@ -20,6 +20,7 @@ export function createDebugSession(search: string, dev: boolean = import.meta.en
   const signal = on ? query.get('wbsignal') : null;
   // Release builds honour the override only for a loopback target, so a shared link cannot redirect signaling.
   const signalOk = signal !== null && signal !== '' && (dev || isLoopbackWs(signal));
+  const watch = on ? query.get('wbwatch') : null;
   let build: string | null = null;
   let fixture: Fixture | null = null;
   let link: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
@@ -44,6 +45,8 @@ export function createDebugSession(search: string, dev: boolean = import.meta.en
       now: () => performance.now(), profile: () => link,
       schedule: (ms: number, fn: () => void) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
     }) : undefined,
+    /** `wbwatch=on|off` (#2895): this side sends the live stream without a spectator, or never; null follows the server. */
+    watch: watch === 'on' ? true : watch === 'off' ? false : null,
     /** The engine harness owns only signaling, with no API at the page origin: its ICE list stays STUN-only. */
     stunOnlyIce: signalOk,
     /** Tests start their own signaling server on another port; a page link must never redirect the signaling. */

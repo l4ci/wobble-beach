@@ -24,7 +24,12 @@ export interface RoomsOptions {
   onExpire?(members: Member[], reason?: 'expired' | 'event-expired'): void;
   /** How long a seat that was lost with its socket stays reserved for the player who held it. Default 60 s, the client's reconnect window. */
   reserveMs?: number;
+  /** Called after every change of who sits in a room and whether its match runs; null once the room is gone (#2895). */
+  onRoom?(code: string, room: RoomView | null): void;
 }
+
+/** `open`: made by quick match, ranked or the weekly event, so anybody may watch it. */
+export interface RoomView { host: Member | null; guest: Member | null; running: boolean; open: boolean }
 
 /** What a link preview shows of a room: its host's name and UI language. */
 export interface RoomCard { name: string; lang: SignalLang }
@@ -84,7 +89,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { /** Anybody may watch (`RoomView`). */ open?: boolean; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 const challengeToken = (): string => randomBytes(24).toString('base64url');
@@ -95,7 +100,7 @@ const sameToken = (given: string | undefined, expected: string | undefined): boo
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused, onRoom }: RoomsOptions): Rooms {
   const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
   relay?.start();
   const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()));
@@ -105,12 +110,14 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   /** Removes `code` from the rooms and from the challenge index. */
   function dropRoom(code: string, room: Room): void {
     rooms.delete(code);
+    onRoom?.(code, null);
     for (const account of room.challenge?.accounts ?? []) {
       const codes = challengeCodes.get(account);
       if (codes?.delete(code) && codes.size === 0) challengeCodes.delete(account);
     }
   }
   const roomOf = new Map<Member, string>();
+  const changed = (code: string, { host, guest, match, open }: Room): void => onRoom?.(code, { host, guest, running: match === true, open: open === true });
   /** Build/playlist key -> code of its one room waiting for a partner. */
   const queue = new Map<string, string>();
   /** Owner -> number of listings it holds. */
@@ -163,6 +170,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     room.lastActivity = now();
     const waitingIce = waiting ? self.turn(waiting) : undefined;
     waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
+    changed(code, room);
     return { waiting, ice: self.turn(member, turnUser) };
   }
 
@@ -250,7 +258,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { open: true, playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(key, code);
@@ -273,7 +281,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { ranked: true, rankedKey: build, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { open: true, ranked: true, rankedKey: build, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       rankedQueue.set(build, code);
       rankedAccounts.set(accountId, code);
       roomOf.set(member, code);
@@ -318,6 +326,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       room.lastActivity = now();
       room.reserved = keepSeat && (room.match !== false || (room.playlist && room.paired)) ? { role, until: now() + reserveMs } : undefined;
       left?.send({ t: 'peer-left' });
+      changed(code, room);
     },
     sweep() {
       credentials.prune();
@@ -346,13 +355,14 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       return expired;
     },
     setMatch(member, running) {
-      const room = rooms.get(roomOf.get(member) ?? '');
+      const code = roomOf.get(member) ?? '', room = rooms.get(code);
       if (!room || room.host !== member) return;
       if (running && room.playlist && room.match !== true && now() >= eventAdmissionEndsAt(room.playlist, startStage(room))) return 'event-expired';
       if (room.match !== running) room.lastActivity = now();
       room.match = running;
       if (running) room.started = true;
       if (!running && !room.playlist) room.reserved = undefined;
+      changed(code, room);
       return undefined;
     },
     playlist(member, playlist) {

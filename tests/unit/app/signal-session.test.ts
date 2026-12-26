@@ -20,6 +20,15 @@ describe('signal session seat observation', () => {
     expect(session.peerGone).toBe(false);
     expect(session.paired).toBe(true);
   });
+  it('keeps what the server last asked for live watching on this socket, and forgets it with the socket (#2895)', () => {
+    const s = socket(), session = createSignalSession();
+    session.open(() => s.sig);
+    expect(session.watch).toBeNull();
+    s.emit({ t: 'watch', on: true, from: 60 });
+    expect(session.watch).toEqual({ t: 'watch', on: true, from: 60 });
+    session.open(() => socket().sig);
+    expect(session.watch).toBeNull();
+  });
   it('treats a join that finds the opponent present as paired', () => {
     const s = socket(), session = createSignalSession();
     session.open(() => s.sig);

@@ -7,6 +7,7 @@ import { createRooms, type Member, type Rooms } from '../rooms';
 import type { Ranked, RankedEntry } from '../ranked';
 import { createBudget, sendBounded } from '../signal-budget';
 import { createSignalAdmission } from '../signal-admission';
+import type { WatchHub } from '../watch';
 
 const SWEEP_EVERY_MS = 10_000;
 
@@ -14,7 +15,7 @@ const SWEEP_EVERY_MS = 10_000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -24,7 +25,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   app.addHook('onResponse', async req => { reservations.get(req)?.(); reservations.delete(req); });
   let turnRefusal: 'address' | 'global' | undefined;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ turn, onTurnRefused: (reason, count, limit) => { turnRefusal = reason; console.info(JSON.stringify({ event: 'turn-refused', reason, limit, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { waitingRanked.delete(m); m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
+  const rooms = createRooms({ onRoom: watch?.room, turn, onTurnRefused: (reason, count, limit) => { turnRefusal = reason; console.info(JSON.stringify({ event: 'turn-refused', reason, limit, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { waitingRanked.delete(m); m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -175,6 +176,9 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (error) fail(error);
           break;
         }
+        case 'watch-head': case 'watch-inputs': case 'watch-check':
+          watch?.receive(rooms.codeOf(member), member, msg);
+          break;
         case 'leave':
           waitingRanked.delete(member);
           rooms.leave(member);

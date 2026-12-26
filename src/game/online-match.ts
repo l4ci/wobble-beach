@@ -13,7 +13,7 @@ import { restartMatch } from '../sim/match';
 import { resetMatchInPlace } from '../sim/snapshot';
 import { seededRng } from '../sim/rng';
 import type { InputFrame, MatchState, Side } from '../sim/types';
-import type { InputLog } from '../sim/replay';
+import type { FramePair, InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
@@ -88,6 +88,33 @@ export interface OnlineStart {
   peerGone?: () => boolean;
   /** The seat of the match's server ticket (#1329), when it has one. */
   verify?: OnlineVerify;
+  /** Shows the match to spectators (#2895). */
+  watch?: OnlineWatch;
+}
+
+/** The part of a match both sides have confirmed, as spectators may see it. */
+export interface WatchLog {
+  /** Ticks that ran the sim so far; frozen ticks after the game over never count. */
+  readonly ticks: number;
+  /** No tick comes after these. */
+  readonly ended: boolean;
+  frames(from: number, to: number): FramePair[];
+  /** The state checksum after `ticks` ticks, while this side still has that checkpoint. */
+  sum(ticks: number): number | undefined;
+}
+/** Asked once per game tick and once at the end of the match, whichever way it ended. */
+export interface OnlineWatch { step(log: WatchLog): void }
+const watches = new WeakMap<AppState, { port: OnlineWatch; log: WatchLog & { ended: boolean } }>();
+
+function startWatch(app: AppState, port: OnlineWatch): void {
+  const o = app.session.online, { lockstep, runner, checkpoints } = o;
+  watches.set(app, { port, log: { get ticks() { return runner!.stepped; }, ended: false, frames: (from, to) => lockstep!.framesBetween(from, to), sum: ticks => checkpoints.get(ticks - 1) } });
+}
+function endWatch(app: AppState): void {
+  const w = watches.get(app);
+  if (!w) return;
+  watches.delete(app);
+  w.log.ended = true; w.port.step(w.log);
 }
 
 /**
@@ -110,8 +137,9 @@ function syncVerifyIdle(app: AppState): void {
   if (idle !== v.idle) { v.idle = idle; v.port.idle(idle); }
 }
 
-/** Hands the seat its log once: the frames of the ticks that ran the sim, the checksum of the confirmed state after them. */
+/** The match is over for everyone who follows it: spectators get their last ticks, the seat its log once: the frames of the ticks that ran the sim, the checksum of the confirmed state after them. */
 function endVerify(app: AppState, leaving: boolean): void {
+  endWatch(app);
   const v = verifies.get(app), o = app.session.online;
   if (!v || v.done) return;
   v.done = true;
@@ -404,7 +432,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, weekendFactor = 1 }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1 }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
   const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
@@ -498,6 +526,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
       endOnline(o, 'desync', t('online.msg.desync', { tick }));   // a late checksum after the result was settled is no news: not live
     },
   });
+  if (watch) startWatch(app, watch);
 }
 
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
@@ -559,6 +588,8 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
   serveSync(app);
   o.tickDeps = deps;
   o.runner.tick();   // holds itself while paused or reconnecting
+  const watch = watches.get(app);
+  watch?.port.step(watch.log);
   // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
