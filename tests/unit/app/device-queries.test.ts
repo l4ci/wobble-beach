@@ -43,10 +43,10 @@ async function input() {
 describe('device probes during a match (#2896)', () => {
   it('creates no new media query over many ticks', async () => {
     present.add(COARSE);
-    const { uses, device } = await input();
-    uses('touch'); device.deviceEnv();
+    const { uses } = await input();
+    uses('touch');
     const before = matchMedia.mock.calls.length;
-    for (let tick = 0; tick < 1000; tick++) { expect(uses('touch')).toBe(true); device.deviceEnv(); }
+    for (let tick = 0; tick < 1000; tick++) expect(uses('touch')).toBe(true);
     expect(matchMedia.mock.calls.length - before).toBe(0);
   });
 

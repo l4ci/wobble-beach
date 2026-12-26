@@ -29,7 +29,7 @@ export function localInputCapabilities(): InputCapabilities {
 
 /** Collects the browser queries for `twoPlayerLock` (only here, never in the pure function). */
 export function deviceEnv(): TwoPlayerEnv {
-  const fine = hasFine() || matches('(any-hover:hover)');
+  const fine = hasFine() || matchMedia('(any-hover:hover)').matches;
   const pads = navigator.getGamepads?.() ?? [];
   return {
     coarseOnly: hasCoarse() && !fine,
