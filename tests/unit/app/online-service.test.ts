@@ -651,6 +651,10 @@ describe('quick match', () => {
     expect(app.session.online.phase).toBe('reconnecting');
     adopted.channel.deliver({ t: 'pause-sync', match: app.session.online.seed, seq: 0, reason: null, point: false, serial: 0 });
     expect(app.session.online.phase).toBe('playing');
+    link.lateClose();   // the replaced link reports its end late: no news for the match on the new one
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(attempts).toHaveLength(2);
+    expect(app.session.online.phase).toBe('playing');
     expect(adopted.channel.sent).toContainEqual(expect.objectContaining({ t: 'sync', match: app.session.online.seed, next: 0, verified: -1 }));
     adopted.channel.deliver({ t: 'leave', match: app.session.online.seed }); // the match ended, the link is still open
     expect(app.session.online.phase).toBe('ended');
