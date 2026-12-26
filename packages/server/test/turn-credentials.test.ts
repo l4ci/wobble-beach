@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { createTurnCredentials } from '../src/turn-credentials';
-import { TURN_TTL_SECONDS, TURN_ADDRESSES_TOTAL, TURN_USERS_PER_ADDRESS } from '../src/config';
+import { TURN_TTL_SECONDS, TURN_ADDRESSES_TOTAL, TURN_REQUESTS_PER_ADDRESS } from '../src/config';
 const config = { urls: ['turn:relay.example:3478'], secret: 'a'.repeat(32) };
 
 describe('TURN abuse budgets', () => {
@@ -24,16 +24,14 @@ describe('TURN abuse budgets', () => {
     const servingUsers = Math.floor(Math.min(value('total-quota'), value('bps-capacity') / value('max-bps')) / value('user-quota'));
     expect(TURN_ADDRESSES_TOTAL).toBeLessThanOrEqual(servingUsers);
   });
-  it('lets one honest address renew credentials for rematch and reconnect within the hour', () => {
+  it('serves one address up to the request limit within the hour, then refuses until the window moves on', () => {
     let now = 1_800_000_000_000;
     const refused = vi.fn();
     const pool = createTurnCredentials(config, () => now, refused);
-    for (let n = 0; n < TURN_USERS_PER_ADDRESS; n++) {
+    for (let n = 0; n < TURN_REQUESTS_PER_ADDRESS; n++) {
       expect(pool.issue('same')).toHaveLength(1);
-      now += 300_001;   // the previous credential has expired
+      now += 14_000;
     }
-    expect(TURN_USERS_PER_ADDRESS).toBeGreaterThanOrEqual(2);
-    expect(TURN_USERS_PER_ADDRESS).toBeLessThanOrEqual(4);
     expect(pool.issue('same')).toBeUndefined();
     expect(refused).toHaveBeenLastCalledWith('address', 1);
     now += 3_600_000;
@@ -53,9 +51,9 @@ describe('TURN abuse budgets', () => {
   it('fewer than 100 addresses cannot exhaust the relay however often they renew', () => {
     let now = 1_800_000_000_000;
     const pool = createTurnCredentials(config, () => now);
-    for (let round = 0; round < TURN_USERS_PER_ADDRESS; round++) {
+    for (let round = 0; round < 24; round++) {
       for (let address = 0; address < 99; address++) pool.issue(`address-${address}`);
-      now += 1000;
+      now += 150_001;   // every round renews every username
     }
     expect(pool.issue('honest')).toHaveLength(1);
   });

@@ -1,5 +1,6 @@
 import type { MatchTicket } from '@wobble/shared/protocol';
 import type { IceServer } from '../config/net';
+import type { TurnRefusal } from '../config/online-view';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
@@ -57,8 +58,8 @@ export interface ConnectCommon {
   isCurrent?: () => boolean;
   /** Explicit STUN-only diagnostic mode. */
   allowTurn?: boolean;
-  /** The credential pool is full; direct STUN negotiation continues. */
-  onTurnUnavailable?(): void;
+  /** No relay for this attempt; direct STUN negotiation continues. */
+  onTurnUnavailable?(reason: TurnRefusal): void;
   /** From the call, not from the first message. */
   timeoutMs: number;
   /**
@@ -271,10 +272,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     const cached = allowTurn ? turn?.ice : undefined;
     const turnUser = cached?.find(s => s.username)?.username;
     const reuseHint = turnUser ? { turnUser } : {};
-    function notifyTurnUnavailable(): void {
+    function notifyTurnUnavailable(reason: TurnRefusal): void {
       if (turnUnavailableNotified) return;
       turnUnavailableNotified = true;
-      onTurnUnavailable?.();
+      onTurnUnavailable?.(reason);
     }
     function useIce(ice: readonly IceServer[] | undefined): void {
       if (!isCurrent() || !allowTurn) return;
@@ -345,9 +346,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       next.addEventListener('icecandidateerror', event => {
         if (settled || next !== pc || !isCurrent() || !allowTurn || event.errorCode !== 486) return;
         // coturn may retain allocations beyond REST credential expiry. Browsers that
-        // expose the TURN quota error can report real capacity pressure immediately.
+        // expose the TURN quota error can report it immediately. 486 does not say which quota; the
+        // server refuses a full relay itself, so this is nearly always the two allocations per address.
         useIce(undefined);
-        notifyTurnUnavailable();
+        notifyTurnUnavailable('address');
       });
       next.addEventListener('iceconnectionstatechange', () => {
         if (settled || next !== pc || !isCurrent()) return;
@@ -485,7 +487,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         }
         case 'turn':
           if (refreshing && msg.request === refreshRequest) {
-            if (msg.turnUnavailable) notifyTurnUnavailable();
+            if (msg.turnUnavailable) notifyTurnUnavailable(msg.turnUnavailable);
             finishRefresh(msg.ice);
           }
           break;
