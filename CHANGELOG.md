@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.36.0 — 2026-12-26
+
+Save your favourite outfits, and hear each arena.
+
+## New
+- Save up to five outfits of your own in the wardrobe, under Sets. Tap a set to see it on your wobble, then equip it with one button. You need an account, and your sets are there on all your devices.
+- Each of the nine arenas has its own background sound.
+- Settings, Sound has a new control for background and crowd.
+
+## Improved
+- Menu and reward sounds are real recordings.
+
+## Fixed
+- Security, performance and server optimisations.
+
+## Stats
+21 commits, 121 files changed, +2141 −208 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.35.0...v0.36.0
+
 ## v0.35.0 — 2026-12-26
 
 Hear real recordings and a crowd in every match, switch profiles from a small menu, and get your gold and XP for online matches.
