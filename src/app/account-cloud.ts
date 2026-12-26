@@ -36,6 +36,8 @@ export interface AccountCloud extends AccountSaveActions {
   canSignOut(): boolean;
   /** The tab became visible again: continues an idle poll that a hidden tab had stopped. */
   resume(): void;
+  /** The browser is online again: after failed polls the save is read at once, but never before a wait the server asked for is over. */
+  online(): void;
   /** The last save reply of this session said the economy is live: guest gold and items are not imported. */
   guestImportNote(): boolean;
 }
@@ -66,6 +68,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
   /** A 409 already caused one immediate re-read; a second one in a row is a failure with backoff. */
   let reread = false;
   let status: AccountSaveView['status'] = 'signed-out';
+  /** The device save holds changes the account never saw, as last shown: `ready` is then a save on its way (#2888). */
+  let unsent = false;
+  /** The browser came online while a refresh was under way: if that one fails, it is repeated at once. */
+  let cameOnline = false;
   /** What the last save reply of a connection said about the economy (#1347); a new connection starts without the note. */
   let economyNote = { live: false, connection: -1 };
   /**
@@ -76,13 +82,17 @@ export function createAccountCloud(d: Deps): AccountCloud {
   let pending: { kind: 'account'; remote: Candidates; local: LocalCapture; other?: Version['collection']; connection: number } | { kind: 'tab'; id: string; generation: number; connection: number } | null = null;
   // Bound to the session and device secret this cloud holds, which can differ from the stored one (a new device's secret).
   const api = d.requests({ identity: () => session, deviceToken: () => token });
-  const repo = new AccountRepository({ guest: d.guest.repo, kv: d.kv, exclusive: d.exclusive, genId: d.genId, onWrite: () => { arm(300); } });
+  const repo = new AccountRepository({ guest: d.guest.repo, kv: d.kv, exclusive: d.exclusive, genId: d.genId, onWrite: () => {
+    arm(300);
+    // Only a write that starts or ends the wait for a push changes the shown state.
+    if (status === 'ready' && pendingPush() !== unsent) changed();
+  } });
   try { if (repo.cloudState().disabled) status = 'disabled'; } catch { status = 'local-error'; }
   const view: AccountSaveView = {
     get scope() { return repo.scope; }, get epoch() { return repo.epoch; }, get busy() { return busy; },
-    get status() { return status; }, get conflict() { return conflict; },
+    get status() { return status === 'ready' && unsent ? 'pending' : status; }, get conflict() { return conflict; },
   };
-  function changed(): void { d.changed(); }
+  function changed(): void { unsent = pendingPush(); d.changed(); }
   /**
    * Another tab changed the account root. A tab without a session never reaches `refresh`, so it follows the new scope here.
    * Writes stay fenced from the moment the scope is seen. The reload waits until nothing is in play, then runs the `scope` path.
@@ -109,6 +119,15 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   function pendingPush(): boolean { try { return repo.state()?.dirty === true; } catch { return true; } }
   function resume(): void { const next = schedule.resume(sched); sched = next.state; if (next.armNow) arm(0); }
+  function online(): void {
+    if (busy) { cameOnline = true; return; }
+    const back = schedule.online(sched, Date.now()); sched = back.state;
+    if (back.next === 'arm') arm(0);
+    if (back.next !== 'refresh') return;
+    // The failure is over as far as this device knows: no warning while the answer is on its way.
+    if (status === 'error') status = 'pending';
+    void refresh();
+  }
   function valid(c: number, scope: string | null, epoch: number): boolean { try { return c === connection && scope === repo.scope && epoch === repo.epoch && (!repo.cloudState().disabled || reactivating); } catch { return false; } }
   async function hold(): Promise<void> {
     await d.guest.pause();
@@ -326,6 +345,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (c === connection) sched = schedule.settle(sched, { failed: failed !== null, retryAfterMs: failed instanceof ApiError && failed.status === 429 ? failed.retryAfterMs : null, now: Date.now() });
       changed();
       if (rerun) { rerun = false; arm(0); } else arm();
+      if (cameOnline) { cameOnline = false; online(); }
     }
   }
   /**
@@ -380,7 +400,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (c === connection && token) await refresh();
     else if (rerun) { rerun = false; arm(0); }   // the identity changed meanwhile: its save read waited for this request
   }
-  return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
+  return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, online, refresh, resolve, newDevice,
     guestImportNote: () => economyNote.live && economyNote.connection === connection,
     start: async () => { if (holdFailed) return; const root = repo.cloudState(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };

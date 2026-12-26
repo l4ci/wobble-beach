@@ -24,12 +24,15 @@ const POPUP_STACK_GAP = 6;
 
 /** Every control kind. A tab row counts as one control; its tabs are measured through it. */
 const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([type=hidden]), select, textarea, .tabrow';
+/** The parts of the visibility choice in the Account window (#2888) join into one pill, so they keep no gap between each other. */
+const JOINED = ' in #account-vis ';
 
 /** Controls that keep their own size on purpose. Every entry needs its reason. */
 export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.stickbox, .jumpbtn, .reactbtn, .reaction-slot, #tilthud button, #tiltperm', reason: 'match touch overlay, sized by touch.css and reactions.css (AC-8)' },
   { selector: '.home-nav button', reason: 'Lobby home bottom bar (#1126): icon-over-label entries of at least 44px and the raised Spielen button (display type); the 44px touch rule of the mockup, not the 32px menu rule' },
   { selector: '.home-quick button', reason: 'Lobby home quick-play chips (#1126): 40px pills (36px on a short landscape) and the two-line event banner; mockup sizes, checked by menu-taglines.spec.ts' },
+  { selector: '.pm-row, .pm-account, .me-actions button', reason: 'rows of the profile menu and the icon-over-label buttons of "My profile" (#2888): rows and tiles with a figure or an icon, not menu controls' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
@@ -41,6 +44,8 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
  *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
 export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
   { selector: '#ob-lang', height: 44, reason: 'shared onboarding language dropdown (#2318 AC-6): the phone touch target is at least 44px; clipping, text and spacing checks still apply' },
+  { selector: '#menu .pform-line :is(input, select, .btn), #account-form input', height: 46, reason: 'fields of the profile forms and the e-mail field of the Account window (#2888): fixed 46px in profile.css' },
+  { selector: '#account-logout, #account-vis .chip', height: 44, reason: 'Log out and the visibility choice in the Account window (#2888): fixed 44px touch targets in profile.css' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
   { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },
@@ -167,7 +172,8 @@ export function problems(boxes: Box[]): { small: string[]; wrong: string[]; over
     // Neighbours in one row: share most of their height and sit closer than the gap token.
     const sameRow = dy > 0.5 * Math.min(a.h, b.h);
     const gap = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
-    if (sameRow && gap >= -0.5 && gap < CTL_GAP - 0.5) tight.push(`${a.label} ${gap.toFixed(1)}px from ${b.label}`);
+    const joined = a.label.includes(JOINED) && b.label.includes(JOINED);
+    if (sameRow && !joined && gap >= -0.5 && gap < CTL_GAP - 0.5) tight.push(`${a.label} ${gap.toFixed(1)}px from ${b.label}`);
   }
   const small = boxes.filter(b => b.minText < MIN_TEXT).map(b => `${b.label} has ${b.minText}px text`);
   return { small, wrong, overlaps, tight, cut: boxes.filter(b => b.cut).map(b => b.label), unnamed };

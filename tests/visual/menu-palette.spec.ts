@@ -4,7 +4,7 @@ import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 
 // #343: the menu palette comes from the logo. Only the XP ring, the XP bar and the profile pill dot follow the wobble colour (`--p`).
-const KEPT = ['.lvring circle', '.pfpill i', '.xpbar i'];
+const KEPT = ['.lvring circle', '.pfpill i', '.me-xp i'];
 
 /** Menu elements whose painted colours change when `--p` changes, split into the kept ones and all others, for the screen showing now. */
 async function followers(page: Page): Promise<{ kept: string[]; other: string[] }> {
@@ -41,7 +41,7 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
 
   await check('main menu');
   await settleHome(page);
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#pm-me');
   await check('own card');
   await page.click('#me-edit');
   await check('profile');
@@ -51,5 +51,5 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
   expect(text).toMatch(/circle/);
   // The pill dot takes the colour inline from profile.ts, so it follows the profile colour without `--p`.
   await expect(page.locator('#m-profile1 i')).toHaveAttribute('style', /background/);
-  expect(text).toMatch(/xpbar > i/);
+  expect(text).toMatch(/me-xp > i/);
 });

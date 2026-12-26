@@ -1,8 +1,8 @@
 # Visual regression harness
 
-338 pixel scenarios (226 desktop, 112 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 673 comparisons (226 in desktop, 224 in webkit, 112 in mobile, 111 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 777 PNGs in all (259 desktop, 257 webkit, 131 mobile, 130 webkit-mobile).
-Inventory: 2026-12-19. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
+346 pixel scenarios (230 desktop, 116 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 689 comparisons (230 in desktop, 228 in webkit, 116 in mobile, 115 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 793 PNGs in all (263 desktop, 261 webkit, 135 mobile, 134 webkit-mobile).
+Inventory: 2026-12-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
@@ -68,6 +68,8 @@ Keep visual and engine suites sequential, and use separate worktrees and port al
 separate invocations; builds, diagnostic cleanup and reference updates belong to one invocation.
 
 Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag, fails on page or console errors.
+
+`profile-menu.spec.ts` checks the profile menu of the home screen (#2888): switch, New profile, the way back from every window, keyboard focus and the lock during a paused match. The `profile-menu*`, `own-profile*` and `new-profile*` scenarios hold its look.
 
 `home-achievement-rewards.spec.ts` reuses the server-backed achievement scenario and checks that the Home claim mark survives opening Achievements, refreshing its tiers and returning, in desktop/mobile Chromium and WebKit. It exercises navigation independently of reference captures.
 

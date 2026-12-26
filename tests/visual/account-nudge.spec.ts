@@ -27,7 +27,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   await expectBooted(page);
   // The page's own fonts load on first use: wait for them so the layout is measured after the late reflow.
   await page.evaluate(() => Promise.all(['500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'].map(f => document.fonts.load(f))));
-  if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
   await finishAnimations(page);   // the menu's entrance animations move the pill: measure the settled layout
 }
 
@@ -48,10 +48,9 @@ for (const locale of ['de-DE', 'en-US']) {
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
       await page.screenshot({ path: info.outputPath('account-nudge.png') });
       if (info.project.use.hasTouch) await bubble.tap(); else await bubble.click();
-      await expect(page.locator('#pf-account')).toBeVisible();
-      await expect(page.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#m-account')).toBeVisible();
       await expect(bubble).toBeHidden();
-      await page.click('#pf-back');
+      await page.click('#ac-back');
       await expect(bubble).toBeHidden();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).accountNudgeLastShown)).toBe(NOW.getTime());
       await page.reload();
@@ -123,7 +122,7 @@ for (const key of ['Enter', 'Space']) {
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(bubble).toBeFocused();
     await page.keyboard.press(key);
-    await expect(page.locator('#pf-account')).toBeVisible();
+    await expect(page.locator('#m-account')).toBeVisible();
     await expect(bubble).toBeHidden();
   });
 }

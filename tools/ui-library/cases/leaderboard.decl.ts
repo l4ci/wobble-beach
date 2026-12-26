@@ -8,7 +8,8 @@ export const caseDecls = [
   kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'provisional', 'no-entry', 'unrated', 'searching', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'reloading', 'reload-error', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'scopes-long'),
   kase('leaderboard-hidden', 'hidden'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
-  kase('own-profile', 'public', 'private', 'friends', 'guest', 'no-matches', 'purist'),
+  kase('own-profile', 'public', 'inactive', 'guest', 'long-name', 'purist'),
+  kase('player-own', 'own-public', 'own-friends', 'own-private'),
   kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friend-unplayed', 'friends-only', 'friends-only-add', 'self'),
 ];
 export const decl = caseDeclaration(caseDecls);
@@ -35,12 +36,14 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-player', 'player screen', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'ui-module', 'profile card', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'control:button.pcard-retry', 'retry button', ['offline'], ['player']),
-  // The own profile card (#2325 T4), opened by the home profile pill: signed in public or private, guest, no matches yet, Purist.
+  // The own profile card (#2325 T4), opened by the home profile pill: signed in, inactive, guest, Purist.
   at(`${U}own-profile.ts`, 'ui-module', 'screen module', ['public', 'guest'], ['own-profile']),
-  at('src/ui/screens/defs.ts', 'screen:m-me', 'own profile screen', ['public', 'private', 'guest', 'no-matches', 'purist'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button#me-edit', 'edit profile button', ['public', 'guest'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button#me-stats', 'all statistics button', ['public', 'guest'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private', 'friends'], ['own-profile']),
+  at('src/ui/screens/defs.ts', 'screen:m-me', 'own profile screen', ['public', 'inactive', 'guest', 'long-name', 'purist'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button', 'Edit, Statistics and Public profile', ['public', 'guest'], ['own-profile']),
+  at(`${C}profile-rank.ts`, 'ui-module', 'rank in words', ['public', 'inactive'], ['own-profile']),
+  // The own public page (#2888): its link, and who sees it.
+  at(`${U}player.ts`, 'control:button#pl-share', 'share link button', ['own-public', 'own-friends', 'own-private'], ['player-own']),
+  at(`${U}player.ts`, 'control:button#pl-change', 'visibility button', ['own-friends', 'own-private'], ['player-own']),
   // Friend actions on a player's page (#2326): by relation, and the private card of a Friends profile.
   at(`${C}friend-action.ts`, 'ui-module', 'friend action', ['add-friend', 'request-sent', 'accept-request', 'friends-mark'], ['player-friends']),
   at(`${C}friend-action.ts`, 'control:button.btn', 'friend action button', ['add-friend', 'request-sent', 'accept-request'], ['player-friends']),
@@ -49,6 +52,4 @@ export const obligations: readonly Obligation[] = [
   at(`${C}friend-action.ts`, 'state:FriendActionState.accept', 'friend action', ['accept-request'], ['player-friends']),
   at(`${C}friend-action.ts`, 'state:FriendActionState.friends', 'friend action', ['friends-mark'], ['player-friends']),
   at(`${C}friend-action.ts`, 'state:FriendActionState.none', 'friend action', ['self', 'friends-only'], ['player-friends']),
-  at(`${U}own-profile.ts`, 'control:button#me-invite', 'invite friends button', ['public', 'private', 'guest', 'purist'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button#me-visibility', 'visibility button', ['private'], ['own-profile']),
 ];

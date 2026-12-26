@@ -44,7 +44,7 @@ const DECISIONS = {
   'm-step1': 'home', 'm-sub': 'home', 'm-step2': 'home', 'm-tour': 'home', 'm-online': 'court', 'm-online-status': 'court',
   'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-player': 'court', 'm-friends': 'court', 'm-onboard': 'home', 'm-inventory': 'keep',
   'm-credits': 'inherit', 'm-career': 'home', 'm-replays': 'home', 'm-replay-viewer': 'court', 'm-zoom': 'court',
-  'm-me': 'home', 'm-profile': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
+  'm-me': 'home', 'm-profile': 'home', 'm-newprofile': 'home', 'm-account': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
   'gameover': 'court', 'online-end': 'court', 'online-pause': 'court', 'online-quick-bar': 'court', 'tour': 'court',
 } satisfies Record<ScreenId, 'home' | 'court' | 'keep' | 'inherit'>;
 

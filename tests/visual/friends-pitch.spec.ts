@@ -35,7 +35,7 @@ test('2542 pointer: the tile opens the pitch, Sign in opens the sign-in, Back re
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.click('#m-friends1');
   await page.click('#fr-signin');
-  await expect(page.locator('#pf-account')).toBeVisible();
+  await expect(page.locator('#m-account')).toBeVisible();
 });
 
 test('2542 keyboard: Enter on the tile opens the pitch and Tab reaches Sign in and Back @desktop', async ({ page, browserName }) => {
@@ -53,7 +53,7 @@ test('2542 keyboard: Enter on the tile opens the pitch and Tab reaches Sign in a
   expect([...reached].sort()).toEqual(['fr-back', 'fr-signin']);
   await page.locator('#fr-signin').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#pf-account')).toBeVisible();
+  await expect(page.locator('#m-account')).toBeVisible();
 });
 
 test('2542 keyboard: Back from the pitch returns to the main menu @desktop', async ({ page }) => {
@@ -92,7 +92,7 @@ test('2542 pad: A on Sign in opens the sign-in @desktop', async ({ page }) => {
     await expect(page.locator('#fr-signin')).toBeFocused({ timeout: 500 });
   }).toPass({ timeout: 8000 });
   await pad.tap(A);
-  await expect(page.locator('#pf-account')).toBeVisible();
+  await expect(page.locator('#m-account')).toBeVisible();
 });
 
 test('2542 address: /friends opened directly shows the pitch, not the unavailable notice @desktop', async ({ page }) => {

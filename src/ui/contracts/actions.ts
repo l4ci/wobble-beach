@@ -2,17 +2,19 @@ import type { WardrobeOpenOptions } from './inventory';
 import type { InputSelection } from '../../profile/input-selection';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { Lang } from '../../i18n';
+import type { ColorName } from '../../config/color-names';
 import type { Profile } from '../../config/types';
 import type { Bindings } from '../../config/bindings';
 import type { OnboardDraft } from '../screens/onboarding';
-import type { ProfileTab } from '../screens/profile';
 import type { ItemSlot } from '../../data/items';
 import type { OnlineActions } from './online';
 
-/** Opener of the profile editor; `leaderboard` is Change on the bar of a private profile (#2882). */
-export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card' | 'leaderboard';
-/** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
-export type LeaderboardFrom = 'profile' | 'menu' | 'direct';
+/** Opener of the profile editor: a direct address (`step1`), a setup screen, or Edit on the own card. */
+export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
+/** Opener of the leaderboard card: the menu, or a direct address. */
+export type LeaderboardFrom = 'menu' | 'direct';
+/** What "New profile" (#2888) asks for, and the colour the new wobble gets. */
+export interface NewProfile { readonly name: string; readonly country: string; readonly color: ColorName }
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); profile operations: `ProfileActions`. */
 export interface UiActions {
@@ -26,8 +28,10 @@ export interface UiActions {
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
-  showProfile(from: ProfileFrom, tab?: ProfileTab): void;
-  /** The own profile card (#2325 T4), opened by the home profile pill. */
+  showProfile(from: ProfileFrom): void;
+  /** The window that adds a profile (#2888), opened from the home profile menu. */
+  openNewProfile(): void;
+  /** The own profile card (#2325 T4), opened from the home profile menu. */
   showOwnProfile(): void;
   /** Quests as a card view; Close returns to `from` and focuses `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
@@ -40,6 +44,8 @@ export interface UiActions {
   openNews(id?: string): void;
   /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
   openLeaderboard(from: LeaderboardFrom): void;
+  /** The public profile of `publicId` (#2325), the own one from the own card. */
+  openPlayer(publicId: string): void;
   /** The friends list (#2326) through its address; only a signed-in player reaches it. */
   openFriends(): void;
   openReplays(): void;
@@ -86,8 +92,10 @@ export interface ProfileActions {
   setName(name: string): void;
   setCountry(country: string): void;
   setInputs(selection: InputSelection, id?: string | null): void;
-  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
-  create(): Profile;
+  /** The suggestion for a new profile (#2888): a random name, a free colour and the active profile's country. Creates nothing. */
+  draft(): NewProfile;
+  /** Creates the profile of `draft` and activates it. */
+  create(draft: NewProfile): Profile;
   switchTo(id: string): void;
   /** Removes the active profile; activates the first remaining one, or leaves no active profile. */
   deleteActive(): Profile;

@@ -206,13 +206,6 @@ export function milestoneItemsUpTo(level: number, seasons: readonly SeasonId[] =
   return Object.entries(MILESTONE_ITEMS).filter(([l, id]) => Number(l) <= level && itemInSeason(cosmeticById(id), seasons)).map(([, id]) => id);
 }
 
-/** The next cosmetic milestone (5, 15, 25, 35), then double gold at 45 and every tenth level after it. */
-export function nextMilestone(level: number): { level: number; item: string | null; gold: number } {
-  let l = level + 1;
-  while (!MILESTONE_ITEMS[l] && !isGoldMilestone(l)) l++;
-  return { level: l, item: MILESTONE_ITEMS[l] ?? null, gold: levelRewards(l - 1, l).gold };
-}
-
 export interface LevelProgress { level: number; into: number; span: number; left: number }
 export interface LevelSegment { level: number; from: number; to: number }
 

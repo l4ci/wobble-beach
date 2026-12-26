@@ -9,7 +9,7 @@ test('profile stat numbers use the menu yellow with the ink outline @desktop', a
   await seedPage(page, { preset: PRESETS.playerPlayed, clear: true, now: true });
   await page.reload();
   await settleHome(page);
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#pm-me');
   await page.click('#me-stats');   // All my statistics on the own card (#2325 T4)
   const num = page.locator('#pf-stats .stat b').first();
   await expect(num).toBeVisible();

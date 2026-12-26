@@ -242,10 +242,10 @@ describe('2326 friends screen', () => {
   });
 });
 
-describe('2524 the empty Friends tab offers the invite', () => {
+describe('2524 the Friends tab offers the invite', () => {
   const LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
   const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
-  /** A signed-in player with a profile; `offered` false leaves out one condition of the profile's invite gate. */
+  /** A signed-in player with a profile; `offered` false leaves out one condition of the invite gate. */
   function mount(list: FriendsReply, opts: { progression?: boolean } = {}) {
     const dom = fakeDom({ hidden: true });
     const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
@@ -296,9 +296,11 @@ describe('2524 the empty Friends tab offers the invite', () => {
     expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));
     expect(s.get('fr-invite').hidden).toBe(false);
   });
-  it('one friend: the list shows as before, no invite', () => {
+  it('one friend: the invite stands under the list (#2888)', () => {
     const s = mount(reply({ friends: [f('Ada', A)] }));
-    expect(s.get('fr-invite').hidden).toBe(true);
+    expect(s.get('fr-list').innerHTML).toContain(`data-act="remove" data-id="${A}"`);
+    expect(s.get('fr-invite').hidden).toBe(false);
+    expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
   });
   it.each([['progression off', { progression: false }]] as const)('%s: only the empty line', (_, opts) => {

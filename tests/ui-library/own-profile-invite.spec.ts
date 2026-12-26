@@ -3,16 +3,19 @@ import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const locale of LANGS) {
-  test(`2372 own-profile Invite friends translates and fits a narrow card (${locale})`, async ({ page }) => {
+  test(`2372 Invite friends on the Friends screen translates and fits a narrow card (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
     await page.setViewportSize({ width: 320, height: 900 });
-    await openVerifiedFrame(page, 'own-profile', 'public', 'noon', { locale });
-    const invite = page.locator('#me-invite');
-    await expect(invite).toBeVisible();
-    await expect(invite).toHaveAccessibleName(t('referral.tab'));
-    expect(await invite.evaluate(el => {
-      const box = el.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect();
-      return box.left >= row.left && box.right <= row.right && box.bottom <= row.bottom && el.scrollWidth <= el.clientWidth;
-    }), 'the translated button fits the wrapping action row').toBe(true);
+    await openVerifiedFrame(page, 'profile-invite', 'link', 'noon', { locale });
+    await expect(page.locator('#fr-ref-intro')).toHaveText(t('referral.intro'));
+    for (const [id, name] of [['#fr-ref-copy', t('referral.copy')], ['#fr-ref-share', t('referral.share')]] as const) {
+      const button = page.locator(id);
+      await expect(button).toBeVisible();
+      await expect(button).toHaveAccessibleName(name);
+      expect(await button.evaluate(el => {
+        const box = el.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect();
+        return box.left >= row.left && box.right <= row.right && box.bottom <= row.bottom && el.scrollWidth <= el.clientWidth;
+      }), `${id}: the translated button fits the action row`).toBe(true);
+    }
   });
 }

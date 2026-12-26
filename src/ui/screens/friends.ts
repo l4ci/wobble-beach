@@ -121,14 +121,14 @@ export interface FriendsPorts extends InviteGatePorts {
 }
 export type FriendsHandle = ScreenHandle & {
   /** Shows the list and reads it; a signed-out player gets the pitch (#2542); a build without accounts returns home. */
-  open(): void;
+  open(tab?: FriendsTab): void;
 };
 
 /**
  * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
  * lists when it opens; the service reads again after each action and with the heartbeat. A signed-out player gets the pitch with the sign-in action instead of the lists (#2542).
- * With no friends the Friends tab shows "Invite friends" under its empty line (#2524), the profile's component mounted again, where the
- * profile offers it; it shows the loaded invitations and the service reads only when none are loaded or they are old (`freshen`).
+ * The Friends tab always shows "Invite friends" under the list (#2888), the one place for the invite link and the invited players; it
+ * shows the loaded invitations and the service reads only when none are loaded or they are old (`freshen`).
  */
 export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandle {
   const el = insertCard(root, FRIENDS_DEF.id, HTML);
@@ -151,8 +151,8 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     tabs.hidden = mode !== 'list';
     if (mode === 'list') tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
     const hadFocus = body.contains(document.activeElement);
-    const offer = !el.hidden && tab === 'friends' && v.reply?.friends.length === 0 && inviteOffered(ctx);
-    // "Invite friends" under the empty line (#2524), with the invitations already loaded; it reads only when none are.
+    const offer = !el.hidden && mode === 'list' && tab === 'friends' && inviteOffered(ctx);
+    // "Invite friends" under the list (#2888), with the invitations already loaded; it reads only when none are.
     invitePane.hidden = !offer;
     if (offer) invite.show();
     body.setAttribute('aria-busy', String(mode === 'wait' || v.status === 'loading'));
@@ -201,7 +201,8 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       case 'withdraw': void run(id, friends.withdraw); return;
     }
   });
-  function open(): void {
+  function open(next?: FriendsTab): void {
+    if (next) tab = next;
     if (!ctx.cloud) { ctx.home.to('m-step1'); return; }
     confirming = null;
     ctx.router.show(FRIENDS_DEF.id);

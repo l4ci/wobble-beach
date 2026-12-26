@@ -129,18 +129,7 @@ test('variant bar stays aligned with its action row and restores its position af
   expect(await geometry()).toEqual(owned);
 });
 
-test('menu controls are 32px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
-  await page.click('#m-profile1'); await page.click('#me-edit');
-  // The panel opens with a 200 ms lift and scale (#1116); the ring is measured settled.
-  await page.evaluate(() => Promise.allSettled(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));
-  const profile = await page.locator('.pfhead').evaluate(el => {
-    const s = getComputedStyle(el), ring = el.querySelector('.lvring')!;
-    return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), inner: ring.getBoundingClientRect().height / 2 };
-  });
-  const ring = await zoomAt(page.locator('.pfhead .lvring'));
-  if (ring === 1) expect.soft(profile.radius).toBe(profile.inner + profile.padding);
-  else expect.soft(profile.radius).toBeCloseTo(profile.inner / ring + profile.padding, 1);   // the ring is a window-pixel rect, the radius a menu length; measured 40 vs 39.995 at 1280x800 (0.005 px)
-  await page.click('#pf-back'); await page.click('#me-back');
+test('menu controls are 32px and the buy buttons keep their pill shape @desktop @mobile', async ({ page }) => {
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);
@@ -235,7 +224,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   expect.soft(metrics.ballFilter).toBe('none');
   expect.soft(metrics.shadowFilter).toContain('drop-shadow');
   expect.soft(metrics.shadowAnimation).toBe('none');
-  const numeric = await page.locator('.xpline, .lvring b').evaluateAll(els => els.map(el => getComputedStyle(el).fontVariantNumeric));
+  const numeric = await page.locator('.me-xp, .lvring b').evaluateAll(els => els.map(el => getComputedStyle(el).fontVariantNumeric));
   for (const value of numeric) expect.soft(value).toBe('tabular-nums');
   const wrapping = await page.locator('#account-status,#account-del-text').evaluateAll(els => els.map(el => getComputedStyle(el).textWrapStyle));
   expect(wrapping.length).toBe(2);

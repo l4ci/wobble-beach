@@ -31,11 +31,11 @@ describe('link intake', () => {
     expect(r.state.discardRoomOnBack).toBe(false);
     expect(r.state.pendingDestination).toEqual({ url: at('#/settings'), source: 'history' });
   });
-  it('an email link opens the Account tab, keeps only the sanitized destination and hands the token to the account', () => {
+  it('an email link opens the Account panel, keeps only the sanitized destination and hands the token to the account', () => {
     const links = { login: 'tok', deletion: null, hint: 'h' };
     const r = step(state({ pendingSharedReplay: doc }), intake(at(), 'history', links), { route: '/settings' });
     expect(r.proceed).toBe(false);
-    expect(r.effects).toEqual([{ do: 'cancel-leave' }, { do: 'hold-replay-links' }, { do: 'hold-cloud' }, { do: 'receive-links', links }, { do: 'show-account-tab' }]);
+    expect(r.effects).toEqual([{ do: 'cancel-leave' }, { do: 'hold-replay-links' }, { do: 'hold-cloud' }, { do: 'receive-links', links }, { do: 'show-account' }]);
     expect(r.state.pendingDestination).toEqual({ url: at('#/settings'), source: 'history', returnToOrigin: true });
     expect(r.state.pendingSharedReplay).toBeNull();
     expect(JSON.stringify(r.state)).not.toContain('tok');
@@ -47,7 +47,7 @@ describe('link intake', () => {
     for (const matchPhase of ['menu', 'tourney']) expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase }).effects)).not.toContain('show-settings');
     expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'play', attract: true }).effects)).not.toContain('show-settings');
     const order = kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'play' }).effects);
-    expect(order.slice(-2)).toEqual(['show-settings', 'show-account-tab']);
+    expect(order.slice(-2)).toEqual(['show-settings', 'show-account']);
   });
   it('a different room code in the address stays an invitation; the own room is the origin', () => {
     const links = { login: 'tok', deletion: null, hint: null };
@@ -90,11 +90,11 @@ describe('link intake', () => {
     expect(step(state(), intake(at('?room=ABCD#/admin'), 'initial'), { accountReady: false }).state.pendingSession).toBeNull();
   });
   // #2521: the session decides Friends, so a first load waits for it like Admin. Signed-in and guest outcomes after the resume: screen-routes.test.ts.
-  it('holds a first-load Friends address until the account is ready', () => {
-    const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
-    expect(held).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at('#/friends') } });
+  it.each(['#/friends', '#/profile/invite'])('holds a first-load Friends address until the account is ready: %s', hash => {
+    const held = step(state(), intake(at(hash), 'initial'), { accountReady: false });
+    expect(held).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at(hash) } });
     const ready = step(held.state, { kind: 'account-ready' });
-    expect(ready.effects).toEqual([{ do: 'replace-address', url: at('#/friends') }, { do: 'resume' }]);
+    expect(ready.effects).toEqual([{ do: 'replace-address', url: at(hash) }, { do: 'resume' }]);
     expect(ready.state.pendingSession).toBeNull();
   });
   it('routes a first-load Friends address at once without accounts or once the account is known', () => {
@@ -221,7 +221,7 @@ describe('Back', () => {
     const fx = step(s, back(button), f).effects.at(-1);
     return fx?.do === 'history-back' ? fx.parent : 'no history-back';
   };
-  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me'], ['leaderboard', '/leaderboard']] as const)('sends Profile Close from %s to the opener route', (profile, route) => {
+  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me']] as const)('sends Profile Close from %s to the opener route', (profile, route) => {
     expect(parentOf('pf-back', { from: { ...base.from, profile } })).toBe(route);
   });
   it('names the local match setup for two players', () => {
@@ -234,7 +234,7 @@ describe('Back', () => {
   it.each([['pause', '/match/bot/pause'], ['home', ''], ['profile', '/profile'], ['card', '/me']])('sends Stats Close opened from %s to %s', (stats, route) => {
     expect(parentOf('st-back', { from: { ...base.from, stats } })).toBe(route);
   });
-  it.each([['menu', ''], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {
+  it.each([['menu', ''], ['direct', '/play/online']] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {
     expect(parentOf('lb-back', { from: { ...base.from, leaderboard } })).toBe(route);
   });
   it('sends news Close home and other Backs one step', () => {

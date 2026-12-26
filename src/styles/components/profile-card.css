@@ -16,10 +16,3 @@
 .pcard-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
 .pcard-stats{--g:#2468b8;flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
 @media (min-width:520px){.pcard-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* The own card (#2325 T4): the actions in a wrapping row under the card, the line about this device's numbers above them and
-   the private notice with its way to the Public/Private choice below. */
-.me-note,.me-private{margin:0 0 12px;color:var(--ink);font-size:14px;line-height:1.4}
-.me-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.me-actions .btn:disabled{opacity:.45;cursor:default}
-.me-private{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.me-note[hidden],.me-private[hidden],.me-actions .btn[hidden]{display:none}

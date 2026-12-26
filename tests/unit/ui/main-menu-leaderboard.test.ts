@@ -13,6 +13,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function mount(opts: { accounts: boolean; signedIn?: boolean }) {
   // A `#id` lookup finds the node (the focus target); any other selector gets a throw-away element.
   const d: ReturnType<typeof fakeDom> = fakeDom({ hidden: false, extend: () => ({ querySelector: (sel: string) => sel.startsWith('#') ? d.get(sel.slice(1)) : document.createElement('div') }) });
+  d.get('m-profiles').hidden = true;   // closed in its markup, which the double does not read
   const openLeaderboard = vi.fn();
   const ctx = fakePorts<MainMenuPorts>({
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },

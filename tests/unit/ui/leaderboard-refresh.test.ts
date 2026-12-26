@@ -96,13 +96,14 @@ describe('the bar and its buttons (#2882)', () => {
     const s = screen(undefined, { phase: 'paused' }); s.handle.show();
     expect(s.get('lb-foot').innerHTML).not.toContain('lb-play');
   });
-  it('Change opens the profile editor, Sign in the account', () => {
+  it('Change opens the account at the visibility, Sign in the account', () => {
     const s = screen({ status: 'ready', reply: reply({ state: 'hidden', rating: 1200, games: 20, provisional: false }) }); s.handle.show();
     s.get('lb-change').click();
-    expect(s.actions.showProfile).toHaveBeenCalledExactlyOnceWith('leaderboard');
+    expect(s.account).toHaveBeenCalledExactlyOnceWith('visibility');
+    expect(s.actions.showProfile).not.toHaveBeenCalled();
     const g = screen({ status: 'ready', reply: reply({ state: 'guest' }) }); g.handle.show();
     g.get('lb-signin').click();
-    expect(g.account).toHaveBeenCalledTimes(1);
+    expect(g.account).toHaveBeenCalledExactlyOnceWith();
   });
   it('the wobble is the profile that stands on the board, else the active one', () => {
     const fills = () => vi.mocked(paintBeachPictures).mock.calls.flatMap(([, looks]) => looks.map(l => l.fill));

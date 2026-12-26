@@ -1733,3 +1733,15 @@ describe('recordGiveUp', () => {
     expect(S.stats[mine.id]).toMatchObject({ games: 0, wins: 0, losses: 0 });
   });
 });
+
+it('a drafted profile exists only once it is created (#2888)', () => {
+  createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  const before = [...S.profiles], draft = profileActions.draft();
+  expect(draft).toMatchObject({ country: 'DE' });
+  expect(draft.color).not.toBe('Blau');
+  expect(S.profiles).toEqual(before);
+  const made = profileActions.create({ ...draft, name: 'Bo', country: 'AT' });
+  expect(S.profiles).toEqual([...before, made]);
+  expect(S.profile).toBe(made);
+  expect(made).toMatchObject({ name: 'Bo', country: 'AT', color: draft.color });
+});

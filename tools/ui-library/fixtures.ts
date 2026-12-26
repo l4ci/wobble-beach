@@ -71,7 +71,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from), openFriends: () => emit('friends.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
-    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
+    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), giveUp: unsupported('giveUp'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
@@ -81,7 +81,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   const profileActions: ProfileActions = {
     setInputs: value => { selection = [...value]; emit('profile.inputs', value); },
     setName: unsupported('profile.setName'), setCountry: unsupported('profile.setCountry'),
-    create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
+    draft: unsupported('profile.draft'), create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
     deleteActive: unsupported('profile.deleteActive'), createFromDraft: unsupported('profile.createFromDraft'),
     refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), equipRandom: unsupported('profile.equipRandom'), preview: unsupported('profile.preview'),
     clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'), claimAchievement: unsupported('profile.claimAchievement'),

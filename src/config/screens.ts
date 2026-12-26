@@ -1,5 +1,5 @@
 /** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
-export type DynamicScreenRoute = 'mode' | 'profile' | 'stats' | 'pause' | 'missing' | 'news' | 'player';
+export type DynamicScreenRoute = 'mode' | 'stats' | 'pause' | 'missing' | 'news' | 'player';
 export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career';
 
 export interface ScreenMeta {
@@ -57,9 +57,12 @@ const SCREEN_META = {
   'm-replay-viewer': { group: 'menu', primary: 'replay-toggle', path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
   'm-zoom': { group: 'menu', primary: 'zoom-slider', backButton: 'zoom-cancel', directBack: true, rerender: true },
-  // The own profile card (#2325 T4), opened by the home profile pill; Edit and All my statistics step on from it.
+  // The own profile card (#2325 T4), opened from the menu under the home profile button (#2888); Edit, Statistics and the public profile step on from it.
   'm-me': { group: 'menu', primary: 'me-edit', path: '/me', backButton: 'me-back', brand: true, zoom: true, rerender: true },
-  'm-profile': { route: 'profile', group: 'menu', primary: { back: true }, backButton: 'pf-back', brand: true, zoom: true, rerender: true },
+  // Name, country and delete of the active profile, a new profile, and the account (#2888): three windows, no tabs.
+  'm-newprofile': { group: 'menu', primary: 'np-create', path: '/profile/new', backButton: 'np-back', brand: true, zoom: true, rerender: true },
+  'm-account': { group: 'menu', primary: { back: true }, path: '/profile/account', backButton: 'ac-back', brand: true, zoom: true, rerender: true },
+  'm-profile': { group: 'menu', primary: { back: true }, path: '/profile', backButton: 'pf-back', brand: true, zoom: true, rerender: true },
   'm-quests-screen': { group: 'menu', primary: { back: true }, path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
   'm-stats': { route: 'stats', group: 'menu', primary: { back: true }, backButton: 'st-back', brand: true, zoom: true, rerender: true },
   // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
@@ -86,8 +89,10 @@ export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
 /** All views (in registration order) that carry a flag. */
 export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender' | 'session'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+/** The address of the former invite tab (#1703), which messages and bookmarks still carry: it opens Friends. */
+export const FORMER_INVITE_PATH = '/profile/invite';
 /** Whether the session decides this static address (`session`): a first load holds it until the account is known. */
-export const sessionGatedPath = (path: string): boolean => screensWhere('session').some(id => screenMeta(id).path === path);
+export const sessionGatedPath = (path: string): boolean => path === FORMER_INVITE_PATH || screensWhere('session').some(id => screenMeta(id).path === path);
 
 /** CSS selector of the Back buttons whose click goes through history (`navigation.back`): all with `backButton`, except `directBack`. */
 export const historyBackSelector = (): string => SCREEN_IDS.flatMap(id => { const m = screenMeta(id); return m.backButton && !m.directBack ? [`#${m.backButton}`] : []; }).join(', ');

@@ -55,7 +55,7 @@ test.describe('touch hover feedback', () => {
   });
 });
 
-test('five existing mouse hover effects keep their appearance (#1895)', async ({ page }) => {
+test('four existing mouse hover effects keep their appearance (#1895)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let frame = await open(page, 'mode-select');
   await frame.locator('#weekly-event-toggle').hover();
@@ -64,14 +64,13 @@ test('five existing mouse hover effects keep their appearance (#1895)', async ({
   for (const [id, selector, property, expected] of [
     ['controls-compact', '.pclose', 'background-color', 'rgb(255, 247, 224)'],
     ['online-quick-bar', '#oq-cancel', 'background-color', 'rgba(29, 35, 64, 0.08)'],
-    ['profile-rank', '.pf-rank', 'text-decoration-thickness', '2px'],
   ] as const) {
     frame = await open(page, id);
     const control = frame.locator(selector).first();
     await control.hover();
     await expect(control).toHaveCSS(property, expected);
   }
-  console.log('existing mouse hover effects preserved: 5/5');
+  console.log('existing mouse hover effects preserved: 4/4');
 });
 
 test('the event popup X has the hover and press of every other close X (#2786)', async ({ page }) => {

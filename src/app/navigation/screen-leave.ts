@@ -1,12 +1,9 @@
 import { screenPath, type ScreenId } from '../../config/screens';
 
-/**
- * Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. The leaderboard and a
- * player profile opened from it (#2325) keep the profile open underneath.
- */
-export const playerPath = (path: string): boolean => path.startsWith('/profile') || path === '/account' || path === screenPath('m-leaderboard') || path.startsWith('/p/');
-/** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto and invite tabs. */
-export const editorPath = (path: string): boolean => path === screenPath('m-settings') || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
+/** Both tabs of the stats overlay. */
+export const statsPath = (path: string): boolean => path === '/profile/stats' || path === '/profile/achievements';
+/** The editors of the Settings transaction over a paused match: Settings, the profile editor and the Account window (`/account` is its alias). */
+export const editorPath = (path: string): boolean => path === screenPath('m-settings') || path === screenPath('m-profile') || path === screenPath('m-account') || path === '/account';
 
 export interface ScreenLeaveDeps {
   /** `close` is the viewer's own close step (player, loading state), without its return to the library. */
@@ -58,14 +55,13 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     },
     {
       screen: 'm-stats',
-      route: (previous, path) => previous === 'm-stats' && !playerPath(path),
+      route: (previous, path) => previous === 'm-stats' && !statsPath(path),
       show: () => false,
       leave: () => d.stats.leave(),
     },
     {
-      // The leaderboard opened from the profile header keeps the profile open underneath; leave() is a no-op when it is closed.
       screen: 'm-profile',
-      route: (previous, path) => (previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard' || previous === 'm-player') && !playerPath(path),
+      route: (previous, path) => previous === 'm-profile' && path !== screenPath('m-profile'),
       show: () => false,
       leave: () => d.profile.leave(),
     },
@@ -76,9 +72,9 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
       leave: () => d.inventory.close(),
     },
     {
-      // Settings (or the profile over it) closes its transaction; pause, result and tournament return through it.
+      // Settings (or the profile editor or the Account window over it) closes its transaction; pause, result and tournament return through it.
       screen: 'm-settings',
-      route: (previous, path) => (previous === 'm-settings' || previous === 'm-profile') && !editorPath(path) && !!d.settings.target(),
+      route: (previous, path) => (previous === 'm-settings' || previous === 'm-profile' || previous === 'm-account') && !editorPath(path) && !!d.settings.target(),
       show: () => false,
       leave: () => { d.settings.close(); return true; },
     },

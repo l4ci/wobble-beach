@@ -20,7 +20,7 @@ export type ToastIconId = GainIconId | NoticeIconId;
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
 /** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
 /**
- * `action`: what the toast offers besides its text, on a button of its own (#2646): open the place it is about (the invite tab, #1703),
+ * `action`: what the toast offers besides its text, on a button of its own (#2646): open the place it is about (the invites, #1703),
  * claim a finished quest's gold (#2162) or try a failed load again. Only that button runs it, once, and closes the toast.
  * The × and the reading timer close the toast and run nothing. A toast without an action is one button: a tap closes it.
  */

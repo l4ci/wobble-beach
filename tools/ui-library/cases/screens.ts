@@ -63,7 +63,7 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
   ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .home-nav / .home-quick / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], expectations,
-  obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
+  obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The menu the profile pill opens is shown by the profile-menu cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
   mount: async fixture => { await mountHome(fixture, options, newsClock, brand); },
 });
@@ -146,7 +146,7 @@ const homeCases: LibraryCase[] = [
      [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
-      { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
+      { state: 'account-hidden', selector: '#m-profile1:not(.account-synced):not(.account-warn):not(.account-signed-out)' },
       // #2588: without the account service there is no leaderboard to open, so the rail ends with Replays.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
@@ -200,8 +200,8 @@ const homeCases: LibraryCase[] = [
       // A guest on a build with accounts still has the leaderboard (it reads the public board).
       { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
     ]),
-  home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
-     [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }, { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
+  home('home-account-signed-in', 'Home · account signed in', 'Signed in and in sync: the check on the profile pill (#2888), no nudge.', { profile: true, account: 'signed-in', nudgeDue: true },
+     [{ state: 'account-signed-in', selector: '#m-profile1.account-synced' }, { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
   home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. The signed-out tile is home-friends-signed-out. The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [

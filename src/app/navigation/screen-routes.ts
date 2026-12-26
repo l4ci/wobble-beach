@@ -5,7 +5,7 @@ import { matchLiveness } from '../../game/match-liveness';
 import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
-import type { ProfileHandle, ProfileTab } from '../../ui/screens/profile';
+import type { ProfileHandle } from '../../ui/screens/profile';
 import { enterScreen, type EnterableScreen } from '../../ui/screens/types';
 import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsFrom } from '../../ui/screens/quests';
@@ -13,11 +13,11 @@ import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
-import { editorPath, type ScreenLeave } from './screen-leave';
+import { editorPath, statsPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { ShopTabId } from '../../profile/shop';
-import { screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
+import { FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 import { isPublicId } from '@wobble/shared/protocol';
 
@@ -27,7 +27,10 @@ interface RouteDeps {
   session: Session;
   router: ScreenRouter;
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
-  profile: ProfileHandle;
+  profile: Pick<ProfileHandle, 'show'>;
+  newProfile: { open(): void };
+  /** The Account window (#2888). */
+  account: { show(): void };
   stats: StatsHandle;
   /** The screen-leave table (#2105), shared with the direct show path. */
   leave: Pick<ScreenLeave, 'route'>;
@@ -59,8 +62,8 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** The own profile card (#2325 T4). */
   ownProfile: { open(): void };
-  /** The friends list (#2326); a signed-out player gets the pitch (#2542). */
-  friends: { open(): void };
+  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `friends` opens it on that tab, where the invites are. */
+  friends: { open(tab?: 'friends'): void };
   signedIn(): boolean;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
@@ -79,10 +82,8 @@ export function createScreenRoutes(d: RouteDeps) {
   const matchRoute = () => `/match/${modeName(s.mode)}`;
   const paused = () => matchLiveness(s).paused;
   const hasMatch = () => matchLiveness(s).present;
-  const profilePath: Record<ProfileTab, string> = { settings: '/profile', account: '/profile/account', invite: '/profile/invite' };
   const dynamicRoutes: Record<DynamicScreenRoute, () => string> = {
     mode: () => `/play/${modeName(s.mode)}`,
-    profile: () => profilePath[d.profile.tab()],
     stats: () => d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats',
     pause: () => `${matchRoute()}/pause`,
     missing: () => missing,
@@ -124,7 +125,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!path) { show('m-step1'); if (previous === 'm-quests-screen') d.focusQuests('menu'); return; }
     if (path === screenPath('m-onboard')) { show('m-step1'); return; }
     if (path === screenPath('m-settings')) {
-      if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
+      if ((previous === 'm-profile' || previous === 'm-account') && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
         d.settingsUi.showSettings();
@@ -143,19 +144,15 @@ export function createScreenRoutes(d: RouteDeps) {
       else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
-    if (path === '/profile' || path === '/profile/account' || path === '/account' || path === '/profile/invite') {
-      // The address of `/account` becomes `/profile/account` through route() when navigation writes the entry. The invite tab
-      // (#1703) lands on settings while it is not offered (guest, Purist); route() then writes `/profile`.
-      const tab: ProfileTab = path === '/profile' ? 'settings' : path === '/profile/invite' ? 'invite' : 'account';
-      if (tab === 'account' && !d.accountEnabled()) { unavailable(); return; }
-      d.menu.showContainer();
-      if (previous === 'm-profile') d.profile.setTab(tab);
-      else if (previous === 'm-leaderboard') d.profile.reopen(tab);   // back from the leaderboard: the profile as it was
-      else d.profile.show(previous === 'm-me' ? 'card' : 'step1', tab);
+    if (path === screenPath('m-profile')) { d.menu.showContainer(); if (previous !== 'm-profile') d.profile.show(previous === 'm-me' ? 'card' : 'step1'); return; }
+    if (path === screenPath('m-newprofile')) { d.menu.showContainer(); d.newProfile.open(); return; }
+    // The address of `/account` becomes `/profile/account` through route() when navigation writes the entry.
+    if (path === screenPath('m-account') || path === '/account') {
+      if (d.accountEnabled()) { d.menu.showContainer(); d.account.show(); } else unavailable();
       return;
     }
     if (path === screenPath('m-me')) { d.menu.showContainer(); d.ownProfile.open(); return; }
-    if (path === '/profile/stats' || path === '/profile/achievements') {
+    if (statsPath(path)) {
       if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
@@ -209,14 +206,14 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === screenPath('m-leaderboard')) {
-      // Back from a player profile, or from the editor that Change opened (#2882), keeps the leaderboard's own opener, so its Back still returns there.
-      const from = previous === 'm-player' || (previous === 'm-profile' && d.profile.from() === 'leaderboard') ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-step1' ? 'menu' : 'direct';
+      // Back from a player profile, or from the Account window that Change opened, keeps the leaderboard's own opener, so its Back still returns there.
+      const from = previous === 'm-player' || previous === 'm-account' ? d.leaderboardFrom() : previous === 'm-step1' ? 'menu' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }
-    if (path === screenPath('m-friends')) {
+    if (path === screenPath('m-friends') || path === FORMER_INVITE_PATH) {
       // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
-      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(); } else unavailable();
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'friends' : undefined); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {
@@ -249,7 +246,7 @@ export function createScreenRoutes(d: RouteDeps) {
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === screenPath('m-settings') || (editorPath(path) && d.settings.target())) return false;
     // Stats over the paused match is the same kind of detour.
-    if ((path === '/profile/stats' || path === '/profile/achievements') && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
+    if (statsPath(path) && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
     // Quests is a detour over the pause list; other departures still use Leave/Stay.
     if (path === screenPath('m-quests-screen') && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
     const identity = d.entryIdentity();

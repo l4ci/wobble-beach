@@ -15,6 +15,9 @@ import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import { isOnlinePaused } from '../game/match-rules';
 import type { OnlinePhase } from '../config/online-view';
 
+/** The windows an address or a mail link can open over the Settings transaction. */
+const EDITORS = ['m-profile', 'm-account'] as const;
+const isEditor = (id: string | null): boolean => id === 'm-settings' || (EDITORS as readonly (string | null)[]).includes(id);
 const TOOLBAR_SCREENS: readonly string[] = screensWhere('toolbar');
 /** The online pause note shows during a pause and while the link reconnects. */
 const onlinePauseNote = (p: OnlinePhase): boolean => isOnlinePaused(p) || p === 'reconnecting';
@@ -75,7 +78,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
       update();
     },
     yieldToCurrent: () => {
-      d.router.hide('m-settings'); d.router.hide('m-profile');
+      d.router.hide('m-settings'); hideEditors();
       if (s.match.phase === 'paused' && s.mode !== 'online') d.menu.openMenu('pause');
       else if (s.match.phase === 'menu') {
         if (!s.profile) { d.menu.openMenu('start'); return; }
@@ -87,13 +90,14 @@ export function createSettingsUi(d: SettingsUiDeps) {
       } else d.menu.closeMenu();
     },
   });
+  const hideEditors = (): void => { for (const id of EDITORS) d.router.hide(id); };
   const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
   const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus(); };
-  /** Email links can enter the Account tab without a Settings origin; seed its existing Back chain safely. */
+  /** Email links can enter the Account window without a Settings origin; seed its existing Back chain safely. */
   function backToSettings(): void {
     if (d.settings.target()) showSettingsEditor();
     else {
-      d.router.hide('m-profile');
+      hideEditors();
       if (s.match.phase === 'menu') showMenuHome(); else d.menu.closeMenu();
       nav.showSettings();
     }
@@ -106,7 +110,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
     const disabled = s.mode === 'online' && s.online.phase !== 'idle' && s.online.phase !== 'ended'
       && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
     d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });
-    const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-profile')
+    const withNote = !!d.settings.target() && containerVisible && isEditor(id)
       && s.mode === 'online' && onlinePauseNote(s.online.phase);
     doc.body.classList.toggle('settings-online-pause', withNote);
     // The pause card (#1204) leaves the note in its corner, where no toast lands, and ends above it.
@@ -126,14 +130,14 @@ export function createSettingsUi(d: SettingsUiDeps) {
       const editor = d.router.visible();
       if (!nav.matchStarted()) return false;
       d.menu.showContainer();
-      if (editor === 'm-settings' || editor === 'm-profile') d.router.show(editor);
+      if (editor && isEditor(editor)) d.router.show(editor);
       update(); return true;
     },
     backToSettings,
-    /** Profile Close as the Settings editor: an open Settings origin wins; the bare main menu returns home; anything else seeds Settings. */
+    /** The X of the profile editor or the Account window as the Settings editor: an open Settings origin wins; the bare main menu returns home; anything else seeds Settings. */
     backFromPlayer(): void {
       if (d.settings.target()) showSettingsEditor();
-      else if (s.match.phase === 'menu') { d.router.hide('m-profile'); showMenuHome(); }
+      else if (s.match.phase === 'menu') { hideEditors(); showMenuHome(); }
       else { backToSettings(); return; }
       update();
     },

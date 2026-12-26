@@ -81,10 +81,10 @@ test('account: save-conflict-economy-live shows the guest-import note on the sel
   await event(page, 'saves.resolve: "other"');
 });
 
-test('account: the Konto tab lives in the production profile card', async ({ page }) => {
+test('account: the form lives in its own Account window, without the profile editor', async ({ page }) => {
   const frame = await openCase(page, 'account-form', { query: pristine });
-  await expect(frame.locator('#m-profile #pf-account #account-form')).toBeVisible();
-  await expect(frame.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator('#m-account #account-form')).toBeVisible();
+  await expect(frame.locator('#m-account [role="tab"]')).toHaveCount(0);
   await expect(frame.locator('#pf-delgrp')).toBeHidden();
 });
 

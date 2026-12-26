@@ -215,7 +215,7 @@ export const REFERRALS_RETRY_PAUSE_MS = 30_000;
 export interface ReferralUiDeps {
   /** `createReferrals`: read the invitations, mark the paid ones seen. */
   referrals: { read(): Promise<ReferralsReply | null>; seen(): Promise<boolean> };
-  /** The view changed: the open invite tab repaints. */
+  /** The view changed: the open invites repaint. */
   changed(): void;
   /** The reward toast may show (#1703): not in Purist. */
   shown(): boolean;
@@ -233,7 +233,7 @@ export interface ReferralUiService extends ReferralUi {
 }
 
 /**
- * Invite friends (#1703), app side: the invite tab's view and the reward toast at the next visit. In Purist the toast waits:
+ * Invite friends (#1703), app side: the view of the invites and the reward toast at the next visit. In Purist the toast waits:
  * the payouts stay unseen, so the next visit outside Purist announces them.
  */
 export function createReferralUi(d: ReferralUiDeps): ReferralUiService {

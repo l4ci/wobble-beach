@@ -36,11 +36,6 @@ for (const [id, full, price, saving] of [['chef', 190, 152, 38], ['tourist', 260
   });
 }
 
-test('2324 profile next reward names level 15 after the headband', async ({ page }) => {
-  await openVerifiedFrame(page, 'profile-settings', 'next-milestone');
-  await expect(page.locator('#pf-head .xpline.milestone')).toContainText('Level 15');
-});
-
 test('2324 result card grants the cap at level 15', async ({ page }) => {
   await openVerifiedFrame(page, 'game-over-awards', 'milestone');
   await expect(page.locator('.award .lvnum .new')).toHaveText('15');

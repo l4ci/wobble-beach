@@ -8,7 +8,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** Views without a fixed path: the path depends on mode/tab (`route()`), or the view has none. */
-const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'm-player', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
+const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-stats', 'm-pause', 'm-news', 'm-player', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
 
 describe('screen registry', () => {
   it('declares route, Back and primary focus together, including screens whose primary differs from Back', () => {
@@ -27,7 +27,7 @@ describe('screen registry', () => {
       return 'route' in meta ? [[id, meta.route]] : [];
     }));
     expect(routes).toEqual({
-      'm-step2': 'mode', 'm-profile': 'profile', 'm-stats': 'stats', 'm-pause': 'pause',
+      'm-step2': 'mode', 'm-stats': 'stats', 'm-pause': 'pause',
       'm-notfound': 'missing', 'm-news': 'news', 'm-player': 'player',
     });
   });
@@ -51,15 +51,15 @@ describe('screen registry', () => {
   });
   it('derives the history-back click list: every back button except direct-home screens', () => {
     const selectors = historyBackSelector().split(', ').sort();
-    expect(selectors).toEqual(['#admin-back', '#career-back', '#fr-back', '#inv-back', '#lb-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#me-back', '#os-back', '#ol-back', '#pf-back', '#pl-back', '#quest-close', '#replay-close', '#st-back', '#t-back'].sort());
+    expect(selectors).toEqual(['#ac-back', '#admin-back', '#career-back', '#fr-back', '#inv-back', '#lb-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#me-back', '#np-back', '#os-back', '#ol-back', '#pf-back', '#pl-back', '#quest-close', '#replay-close', '#st-back', '#t-back'].sort());
     expect(selectors).toContain('#quest-close');
     expect(selectors).not.toContain('#shop-back');
     expect(selectors).not.toContain('#m-notfound-back');
   });
   it('derives the screen lookup tables', () => {
-    expect(screensWhere('zoom')).toEqual(['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-settings', 'm-onboard', 'm-inventory', 'm-career', 'm-replays', 'm-me', 'm-profile', 'm-quests-screen', 'm-stats', 'm-news']);
-    expect(screensWhere('brand').sort()).toEqual(['m-credits', 'm-me', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
-    const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-player': 'pl-back', 'm-friends': 'fr-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-me': 'me-back', 'm-stats': 'st-back',
+    expect(screensWhere('zoom')).toEqual(['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-settings', 'm-onboard', 'm-inventory', 'm-career', 'm-replays', 'm-me', 'm-newprofile', 'm-account', 'm-profile', 'm-quests-screen', 'm-stats', 'm-news']);
+    expect(screensWhere('brand').sort()).toEqual(['m-account', 'm-credits', 'm-me', 'm-newprofile', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings', 'm-stats']);
+    const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-player': 'pl-back', 'm-friends': 'fr-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-newprofile': 'np-back', 'm-account': 'ac-back', 'm-me': 'me-back', 'm-stats': 'st-back',
       'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-career': 'career-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-tour': 't-back', 'm-pause': 'p-close', 'm-zoom': 'zoom-cancel' };
     for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : null);
     // #1204: Escape and pad B click the pause board's X; it resumes without a history step (directBack).

@@ -9,19 +9,16 @@ import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { mountSettings } from '../../../src/ui/screens/settings';
-import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountOnboarding } from '../../../src/ui/screens/onboarding';
-import type { Profile } from '../../../src/config/types';
 import { stubDocument } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { SettingsPorts } from '../../../src/ui/screens/settings';
 import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
 import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
-import type { ProfilePorts } from '../../../src/ui/screens/profile';
 import type { OnboardingPorts } from '../../../src/ui/screens/onboarding';
 
-/** The one context all five screens under test mount against. */
-type AllScreenPorts = SettingsPorts & MatchSetupPorts & TournamentSetupPorts & ProfilePorts & OnboardingPorts;
+/** The one context all four screens under test mount against. */
+type AllScreenPorts = SettingsPorts & MatchSetupPorts & TournamentSetupPorts & OnboardingPorts;
 
 /** A tree double; writes count observable control replacement, not private render calls. */
 class Node {
@@ -78,25 +75,19 @@ function fixture() {
 }
 afterEach(() => { vi.unstubAllGlobals(); });
 
-it.each(['match', 'tournament', 'settings', 'profile', 'onboarding'] as const)('%s owns exactly one settings write and control redraw', name => {
+it.each(['match', 'tournament', 'settings', 'onboarding'] as const)('%s owns exactly one settings write and control redraw', name => {
   const f = fixture();
-  if (name === 'profile') {
-    const p: Profile = { id: 'one', name: 'One', color: 'Orange', country: 'XX', inventory: [], device: 'mouse', ball: 'ball:logo', ballEquipmentVersion: 2, skin: { id: 'bumps', parts: [] } };
-    const q = { ...p, id: 'two', name: 'Two' };
-    Object.assign(f.ctx.session, { profile: p, profiles: [p, q] });
-    f.ctx.profileActions.switchTo = id => { f.ctx.session.profile = id === 'two' ? q : p; };
-  }
-  const mount = { match: mountMatchSetup, tournament: mountTournamentSetup, settings: mountSettings, profile: mountProfile, onboarding: mountOnboarding }[name];
+  const mount = { match: mountMatchSetup, tournament: mountTournamentSetup, settings: mountSettings, onboarding: mountOnboarding }[name];
   const screen = mount(f.root, f.ctx);
   screen.render();
-  const [hostId, countId, index] = { match: ['c-dev1', 'm-vs', 0], tournament: ['t-speed', 't-players', 1], settings: ['c-tj', 'c-tj', 1], profile: ['pf-switch', 'pf-switch', 1], onboarding: ['ob-color', 'ob-color', 0] }[name] as [string, string, number];
+  const [hostId, countId, index] = { match: ['c-dev1', 'm-vs', 0], tournament: ['t-speed', 't-players', 1], settings: ['c-tj', 'c-tj', 1], onboarding: ['ob-color', 'ob-color', 0] }[name] as [string, string, number];
   const before = f.get(countId).writes;
   f.get(hostId).children[index].click();
   const counts = { saves: f.saveSettings.mock.calls.length, redraws: f.get(countId).writes - before };
   console.info(`${name}: ${JSON.stringify(counts)}`);
   expect(counts).toEqual({ saves: 1, redraws: 1 });
-  const selected = { match: f.ctx.session.devs[0], tournament: f.ctx.session.turbo, settings: f.ctx.session.touchJump, profile: f.ctx.session.profile?.id, onboarding: f.get(hostId).children.findIndex((c: { className: string }) => c.className === 'chip on') }[name];
-  expect(selected).toBe({ match: 'mouse', tournament: true, settings: 'stick', profile: 'two', onboarding: 0 }[name]);
+  const selected = { match: f.ctx.session.devs[0], tournament: f.ctx.session.turbo, settings: f.ctx.session.touchJump, onboarding: f.get(hostId).children.findIndex((c: { className: string }) => c.className === 'chip on') }[name];
+  expect(selected).toBe({ match: 'mouse', tournament: true, settings: 'stick', onboarding: 0 }[name]);
 });
 
 it('keeps picks local when another row or control is mounted and replaced', () => {

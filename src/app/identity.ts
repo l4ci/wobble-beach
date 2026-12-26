@@ -79,7 +79,7 @@ export interface IdentityConsumers {
   challenges?: Reaction;
   /** The server economy: its queue drains and the active profile is read. Absent without an account API. */
   economy?: Reaction;
-  /** A sign-in drops an open invite offer; the invite tab resets and reads again. */
+  /** A sign-in drops an open invite offer; the invite list resets and reads again. */
   referralOffer: Reaction; referralUi: Reaction;
 }
 

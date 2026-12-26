@@ -89,7 +89,7 @@ export type NavEffect =
   | { do: 'hold-cloud' }
   | { do: 'receive-links'; links: AccountLinks }
   | { do: 'show-settings' }
-  | { do: 'show-account-tab' }
+  | { do: 'show-account' }
   | { do: 'join-room'; code: string }
   | { do: 'leave-room' }
   | { do: 'drop-online-service' }
@@ -124,7 +124,7 @@ export function addressRoom(s: DestinationState): string | null {
 
 const NO_LINKS: AccountLinks = { login: null, deletion: null, hint: null };
 const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests'];
-/** Edit profile and All my statistics on the own card (#2325 T4) close back to the card. */
+/** Edit and Statistics on the own card (#2325 T4) close back to the card. */
 const OWN_CARD = screenMeta('m-me').path;
 
 /** The address names the live code room: not idle, not failed, not a quick seat. */
@@ -140,7 +140,7 @@ function leavesRoomOnNavigation(f: NavFacts, path: string, sameRoom: boolean): b
   return f.conn.phase !== 'idle' && !f.runnerLive && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(f.visible, path);
 }
 
-/** Where a profile Close goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the profile's opener. */
+/** Where the X of the profile editor and of the Account window goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the opener. */
 function profileCloseTarget(s: DestinationState, f: NavFacts): 'destination' | 'onboarding' | 'settings' | 'opener' {
   if (s.pendingDestination) return 'destination';
   if (!f.hasProfile) return 'onboarding';
@@ -153,18 +153,18 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
- * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the home screen it returns there, from a direct address to the lobby.
+ * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
   const mode = f.mode === '2p' ? 'local' : f.mode;
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
   if (button === 'm-news-back') return '';
-  if (button === 'lb-back') return f.from.leaderboard === 'profile' ? undefined : f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
-  // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
+  if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
+  // Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {
     const from = f.from.profile;
-    return from === 'step2' ? `/play/${mode}` : from === 'tour' ? screenMeta('m-tour').path : from === 'card' ? OWN_CARD : from === 'leaderboard' ? screenMeta('m-leaderboard').path : '';
+    return from === 'step2' ? `/play/${mode}` : from === 'tour' ? screenMeta('m-tour').path : from === 'card' ? OWN_CARD : '';
   }
   return undefined;
 }
@@ -227,8 +227,7 @@ function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts,
     out.push({ do: 'hold-cloud' });
     if (e.links.login || e.links.deletion) out.push({ do: 'receive-links', links: e.links });
     if (accountLinkShowsSettings(f)) out.push({ do: 'show-settings' });
-    // An open profile keeps its opener; the Account tab reads the session either way.
-    out.push({ do: 'show-account-tab' });
+    out.push({ do: 'show-account' });
     return false;
   }
   if (e.source === 'initial' && f.initialReplay) { out.push({ do: 'open-replay-link', from: 'initial' }, { do: 'cancel-leave' }); return false; }
@@ -242,7 +241,7 @@ function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts,
       s.pendingSession = url.href; return false;
     }
   }
-  // Without a profile every destination, the Account tab included, waits for the onboarding.
+  // Without a profile every destination, the Account window included, waits for the onboarding.
   if (!f.hasProfile && url.hash !== '#/onboarding') s.pendingDestination = { url: url.href, source: e.source };
   return true;
 }
@@ -289,9 +288,9 @@ function applyDestination(s: Draft, e: Extract<NavEvent, { kind: 'apply' }>, f: 
 }
 
 function back(s: Draft, button: string, f: NavFacts, out: NavEffect[]): void {
-  if (button === 'pf-back' && s.pendingDestination) {
+  if ((button === 'pf-back' || button === 'ac-back') && s.pendingDestination) {
     // A consumed same-tab token added an entry over the existing origin.
-    // Return through that entry instead of replacing the Account tab with a duplicate Settings URL.
+    // Return through that entry instead of replacing the Account window with a duplicate Settings URL.
     if (s.pendingDestination.returnToOrigin) { s.pendingDestination = null; out.push({ do: 'history-back', fallback: 'close-profile' }); }
     else closeProfile(s, f, out);
     return;

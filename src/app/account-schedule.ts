@@ -27,6 +27,8 @@ export interface ScheduleState {
   /** Last id handed out. It only goes up, so a replaced timer that is still pending never matches a later live id. */
   lastTimerId: number;
   failures: number; backoffUntil: number;
+  /** End of the last wait the server asked for (429). The browser coming online ends every other wait, never this one. */
+  askedUntil: number;
   /** The idle poll stopped because the tab is hidden; `resume` restarts it. */
   idlePaused: boolean;
   /** A deferred reload already has its follow poll scheduled. */
@@ -34,7 +36,7 @@ export interface ScheduleState {
   /** When the last timer-driven refresh was due; the next one waits `AUTO_REFRESH_GAP_MS` after it. */
   lastFiredAt: number;
 }
-export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, lastTimerId: 0, failures: 0, backoffUntil: 0, idlePaused: false, followPolling: false, lastFiredAt: Number.NEGATIVE_INFINITY });
+export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, lastTimerId: 0, failures: 0, backoffUntil: 0, askedUntil: 0, idlePaused: false, followPolling: false, lastFiredAt: Number.NEGATIVE_INFINITY });
 
 export interface ScheduleEffect { k: 'schedule'; id: number; delayMs: number }
 
@@ -61,10 +63,17 @@ export function resume(s: ScheduleState): { state: ScheduleState; armNow: boolea
 }
 /** A refresh ended. A failure opens a backoff window and drops any earlier timer; a success clears it. */
 export function settle(s: ScheduleState, r: { failed: boolean; retryAfterMs: number | null; now: number }): ScheduleState {
-  if (!r.failed) return { ...s, failures: 0, backoffUntil: 0 };
+  if (!r.failed) return { ...s, failures: 0, backoffUntil: 0, askedUntil: 0 };
   const failures = s.failures + 1;
   const wait = r.retryAfterMs ?? Math.min(IDLE_MS * 2 ** failures, MAX_BACKOFF_MS);
-  return { ...s, failures, backoffUntil: r.now + wait, timerId: 0 };
+  const until = r.now + wait, askedUntil = r.retryAfterMs === null ? s.askedUntil : until;
+  // A refresh the player started can fail inside a wait the server asked for: that wait still counts.
+  return { ...s, failures, backoffUntil: Math.max(until, askedUntil), askedUntil, timerId: 0 };
+}
+/** The browser is online again: a wait that came from failures is over (`refresh`), except for what is left of one the server asked for (`arm`). */
+export function online(s: ScheduleState, now: number): { state: ScheduleState; next: 'refresh' | 'arm' | null } {
+  if (!s.failures) return { state: s, next: null };
+  return { state: { ...s, backoffUntil: s.askedUntil }, next: s.askedUntil > now ? 'arm' : 'refresh' };
 }
 /** A foreign scope change waits for the tab to be idle: poll until a reload is allowed. */
 export function followWait(s: ScheduleState, canReloadNow: boolean): { state: ScheduleState; reload: boolean; pollInMs: number | null } {

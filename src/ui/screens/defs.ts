@@ -43,3 +43,4 @@ export const PLAYER_DEF: ScreenDef = screenDef('m-player');
 export const FRIENDS_DEF: ScreenDef = screenDef('m-friends');
 export const NEWS_DEF: ScreenDef = screenDef('m-news');
 export const OWN_PROFILE_DEF: ScreenDef = screenDef('m-me');
+export const NEW_PROFILE_DEF: ScreenDef = screenDef('m-newprofile');

@@ -2,7 +2,7 @@ import type { OnlineReach, OnlineView } from '../../config/online-view';
 import { t, type TextKey } from '../../i18n';
 import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
-import { rankLabel } from '../screens/profile';
+import { rankLabel } from './profile-rank';
 import { modeScene } from './mode-icons';
 
 /** One card action: hidden actions are not rendered, disabled ones stay visible. */

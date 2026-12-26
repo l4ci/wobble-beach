@@ -17,7 +17,7 @@ import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
-import { profileRank } from './profile';
+import { profileRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';

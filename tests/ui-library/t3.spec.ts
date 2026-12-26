@@ -29,61 +29,23 @@ test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page 
 });
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 
-const hideHelpSurfaces = [
-  { id: 'profile-board', row: '#pf-board-visrow', below: '#m-profile > .actions', text: () => t('screens.profile.visibilityHint') },
-];
-for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
-  test(`profile visibility help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
+for (const locale of LANGS) {
+  test(`account visibility: the choice translates, fits a phone and says what it means (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, surface.id, { query: `&locale=${locale}&viewport=390x844&verify=off` });
-    const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
-    await expect(help).toHaveCount(1);
-    await expect(help).toHaveAccessibleName(t('screens.profile.visibility'));
-    await expect(frame.locator('#pf-board-hintrow')).toHaveCount(0);
-    await expect(panel).toBeHidden();
-    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label, help control and visibility chips fit the phone row').toBe(true);
-    const before = { row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() };
-    await help.hover();
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveText(surface.text());
-    await expect(help).toHaveAttribute('aria-describedby', await panel.getAttribute('id') as string);
-    expect({ row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() }).toEqual(before);
-    await page.mouse.move(0, 0);
-    await expect(panel).toBeHidden();
-    await help.click();
-    await page.mouse.move(0, 0);
-    await expect(panel).toBeVisible();
-    await help.click();
-    await expect(panel).toBeHidden();
-    await help.focus();
-    await help.press('Enter');
-    await expect(panel).toBeVisible();
-    await help.press('Escape');
-    await expect(panel).toBeHidden();
-    await expect(help).toBeFocused();
-    await help.press('Space');
-    await expect(panel).toBeVisible();
-    await row.locator('.rl').click();
-    await expect(panel).toBeHidden();
-    await expect(row.locator('.chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPublic'));
+    let frame = await openCase(page, 'profile-board', { query: `&locale=${locale}&viewport=390x844&verify=off` });
+    const group = frame.locator('#account-vis'), note = frame.locator('#account-vis-note');
+    await expect(group).toHaveAccessibleName(t('account.visibility.title'));
+    await expect(frame.locator('#account-shown .helpbtn')).toHaveCount(0);
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth), 'the visibility chips fit the phone card').toBe(true);
+    await expect(group.locator('.chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPublic'));
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText(t('account.visibility.listed'));
+    frame = await openCase(page, 'profile-board-hidden', { query: `&locale=${locale}&viewport=390x844&verify=off` });
+    await expect(frame.locator('#account-vis .chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPrivate'));
+    await expect(frame.locator('#account-vis-note')).toHaveText(t('account.visibility.unlisted'));
   });
 }
-
-test.describe('profile visibility help on touch', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-  for (const surface of hideHelpSurfaces) test(`profile visibility help: ${surface.id} opens and closes by tap`, async ({ page }) => {
-    await openCase(page, surface.id, { frame: true, query: '&verify=off' });
-    const row = page.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
-    await help.tap();
-    await expect(panel).toBeVisible();
-    await help.tap();
-    await expect(panel).toBeHidden();
-    await help.tap();
-    await row.locator('.rl').tap();
-    await expect(panel).toBeHidden();
-  });
-});
 
 test('registry selectors enumerate every live member', async ({ page }) => {
   const counts: Record<string, string> = {
@@ -174,7 +136,7 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
   await page.keyboard.press('x');
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   const signedIn = await openCase(page, 'home-account-signed-in');
-  await expect(signedIn.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  await expect(signedIn.locator('#m-profile1')).toHaveClass(/account-synced/);
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
@@ -412,42 +374,28 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('profile: leaderboard group shows the picker and the visibility choice, emits board events, and is absent signed out', async ({ page }) => {
+test('account: visibility group shows the picker and the visibility choice, emits board events, and is absent signed out', async ({ page }) => {
   await loadLang('de'); setLang('de');   // the case runs in German; an earlier test of this worker may have left another language
   let frame = await openCase(page, 'profile-board');   // verification on: board-visible and board-picker are checked against the DOM
-  await expect(frame.locator('#pf-board-profile option')).toHaveCount(2);
-  const chip = (name: string) => frame.locator('#pf-board-vis').getByRole('button', { name });
+  await expect(frame.locator('#account-profile option')).toHaveCount(2);
+  const chip = (name: string) => frame.locator('#account-vis').getByRole('button', { name });
   await expect(chip(t('screens.profile.visibilityPublic'))).toHaveAttribute('aria-pressed', 'true');
   await chip(t('screens.profile.visibilityPublic')).click();
   await expect(page.locator('#events')).not.toContainText('board.setVisibility');
   await chip(t('screens.profile.visibilityPrivate')).click();
   await expect(page.locator('#events')).toContainText('board.setVisibility');
   await expect(page.locator('#events')).toContainText('private');
-  await frame.locator('#pf-board-profile').selectOption('p-bo');
+  await frame.locator('#account-profile').selectOption('p-bo');
   await expect(page.locator('#events')).toContainText('board.choose');
   frame = await openCase(page, 'profile-board-signed-out');
-  await expect(frame.locator('#pf-board-visrow')).toBeHidden();
+  await expect(frame.locator('#account-shown')).toBeHidden();
 });
 
-test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
-  let frame = await openCase(page, 'profile-tabs', { query: '&verify=off' });
-  await expect(frame.locator('#pf-tabs')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="account"]')).toBeHidden();
-  await frame.locator('#pf-tab-account').click();
-  await expect(frame.locator('.sect[data-sec="account"]')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="settings"]')).toBeHidden();
-  await expect(frame.locator('#pf-delgrp')).toBeHidden();
-  await frame.locator('#pf-tab-settings').click();
-  await expect(frame.locator('#pf-delgrp')).toBeVisible();
-  await expect(frame.locator('#pf-stats-open')).toHaveCount(0);
-  frame = await openCase(page, 'profile-settings');
-  await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
+test('profile: only the editor, no tabs and no stats button; delete confirmation arms, cancels and releases', async ({ page }) => {
+  let frame = await openCase(page, 'profile-settings');
   await expect(frame.locator('#pf-name')).toBeVisible();
-  await expect(frame.locator('#pf-tabs')).toBeHidden();
   await expect(frame.locator('#pf-delgrp')).toBeVisible();
-  frame = await openCase(page, 'profile-purist');
-  await expect(frame.locator('#pf-head')).toBeHidden();
+  await expect(frame.locator('#m-profile [role="tab"]')).toHaveCount(0);
   await expect(frame.locator('#pf-stats-open')).toHaveCount(0);
   frame = await openCase(page, 'profile-delete-confirm', { query: '&verify=off' });
   await frame.locator('#pf-del').click();
@@ -920,19 +868,26 @@ test('settings: Purist Display state verifies directly for review', async ({ pag
   await page.screenshot({ path: info.outputPath('display-purist.png') });
 });
 
-// #1699 (relay round 29): the inactive rank in the profile header wrapped over several lines in the narrow column. The short
-// label must keep one line in every language, on the narrowest phone too; the full reason stays in its title.
+// #1699: the short label of an inactive rank keeps one line in every language, on the narrowest phone too; the full reason stays in its title.
 for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
-  test(`profile header inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
+  test(`own profile inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
-    const frame = await openCase(page, 'profile-rank-inactive', { query: `&locale=${locale}&viewport=${width}x700&verify=off` });
-    const rank = frame.locator('#pf-rank');
+    await page.setViewportSize({ width, height: 700 });
+    await openVerifiedFrame(page, 'own-profile', 'inactive', 'noon', { locale });
+    const rank = page.locator('#m-me .me-rank');
     await expect(rank).toBeVisible();
+    await expect(rank).toHaveText(t('screens.profile.rankInactive'));
     // One client rect per line box of the label text.
     const lines = await rank.evaluate(el => { const r = el.ownerDocument.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
-    expect(lines, 'line count of the header rank').toBe(1);
+    expect(lines, 'line count of the rank').toBe(1);
   });
 }
+
+test('own profile: Purist shows no level, rank or XP', async ({ page }) => {
+  await openVerifiedFrame(page, 'own-profile', 'purist');
+  await expect(page.locator('#m-me .me-name')).toBeVisible();
+  await expect(page.locator('#m-me :is(.me-tag, .me-xp)')).toHaveCount(0);
+});
 
 for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid']) {
   test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {

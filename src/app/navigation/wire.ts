@@ -38,7 +38,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
@@ -81,7 +81,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   const { S } = h.core.host;
   const { router, menu } = h;
   return createScreenRoutes({
-    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
+    session: S, router, menu, profile: h.profileScreen, newProfile: { open: () => { h.newProfileScreen.open(); } }, account: h.accountScreen, stats: h.statsScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     openMatchHeld: () => h.openMatches.view() !== null,
     screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
@@ -101,7 +101,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
     player: { current: () => h.playerScreen.current(), open: id => { h.playerScreen.open(id); } },
     ownProfile: { open: () => { h.ownProfileScreen.open(); } },
-    friends: { open: () => { h.friendsScreen.open(); } }, signedIn: () => !!h.identity.view.session,
+    friends: { open: tab => { h.friendsScreen.open(tab); } }, signedIn: () => !!h.identity.view.session,
   });
 }
 
@@ -141,11 +141,7 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
       if (fx.links.deletion) h.identity.receiveDeletionToken(fx.links.deletion);
       return;
     case 'show-settings': h.settingsUi.showSettings(); return;
-    case 'show-account-tab':
-      h.menu.showContainer();
-      // Read after Settings may have opened: only a profile still on show is reopened.
-      if (h.router.visible() === 'm-profile') h.profileScreen.reopen('account'); else h.profileScreen.show('step1', 'account');
-      return;
+    case 'show-account': h.menu.showContainer(); h.profileScreen.leave(); h.accountScreen.show(); return;
     case 'join-room': joinRoomLink({ onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, fx.code); return;
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;
@@ -155,10 +151,10 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'notice': toast(t(fx.key)); return;
     case 'drop-first-match': S.firstMatch = null; return;
     case 'show-start': h.menu.openMenu('start'); h.session.announce(); return;
-    case 'leave-profile': h.profileScreen.leave(); return;
+    case 'leave-profile': h.profileScreen.leave(); h.uiCtx.home.title(); return;
     case 'show-onboarding': h.router.show('m-onboard'); h.onboarding.render(); return;
     case 'settings-back': h.settingsUi.backFromPlayer(); return;
-    case 'close-profile': h.profileScreen.close(); return;
+    case 'close-profile': (h.router.visible() === 'm-account' ? h.accountScreen : h.profileScreen).close(); return;
     case 'history-back':
       h.navigation.back(fx.fallback === 'close-profile' ? () => h.closePlayer() : () => { h.dest.dispatch({ kind: 'back-fallback' }); button?.click(); }, fx.parent);
       return;
@@ -169,7 +165,6 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
 /** Browser events that feed the URL navigation, plus the shared replay links. */
 export function bindNavigationEvents(h: NavigationContext): void {
   const { dest, navigation } = h;
-  h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
   // Browser back or forward drops a live start that waits for its ticket (#1540): the screen it leads to is the one that stays.
   // A history step or a typed address is the player's choice too: it drops a held session-gated entry before its own intake.

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { newProfileStats } from '../../../src/profile/model';
+import { t } from '../../../src/i18n';
 import { NEWS } from '../../../src/data/news';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
+import type { AccountSaveView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -14,12 +16,12 @@ function dom() {
 }
 
 const showSettings = vi.fn();
-function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; purist?: boolean; }) {
+function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; purist?: boolean; save?: AccountSaveView['status'] }) {
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = fakePorts<MainMenuPorts>({
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
-    cloud: { account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() } },
+    cloud: { account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn(), ...(opts.save ? { saves: { view: { scope: 'a', status: opts.save } } } : {}) } },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: !opts.purist, accountNudges: opts.nudges ?? true } },
     actions: { showSettings: showSettings }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
   });
@@ -46,21 +48,30 @@ describe('523 account state on the profile pill', () => {
   it('has no account dock button', () => {
     expect(mount({ enabled: true }).d.html()).not.toContain('m-account1');
   });
-  it('signed in: check class, name with state suffix', () => {
-    const { pill } = mount({ enabled: true, signedIn: true });
-    expect(pill.classes.has('account-signed-in')).toBe(true);
-    expect(pill.classes.has('account-signed-out')).toBe(false);
-    expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1 · angemeldet');
+  it('signed in with the save in sync: check class, name with state suffix', () => {
+    const { pill } = mount({ enabled: true, signedIn: true, save: 'ready' });
+    expect([...pill.classes]).toEqual(['account-synced']);
+    expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1 · Spielstand gesichert');
+  });
+  it('signed in with a save that needs the player: warning class instead of the check', () => {
+    const { pill } = mount({ enabled: true, signedIn: true, save: 'conflict' });
+    expect([...pill.classes]).toEqual(['account-warn']);
+    expect(pill.attrs.get('aria-label')).toBe(`Volker · Level 1 · ${t('account.status.conflict')}`);
+  });
+  it('signed in with a save on its way: no mark, the suffix says Saving', () => {
+    const { pill } = mount({ enabled: true, signedIn: true, save: 'pending' });
+    expect(pill.classes.size).toBe(0);
+    expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1 · Wird gesichert …');
   });
   it('signed out with nudges on: dot class and suffix', () => {
     const { pill } = mount({ enabled: true });
     expect(pill.classes.has('account-signed-out')).toBe(true);
-    expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1 · nicht angemeldet');
+    expect(pill.attrs.get('aria-label')).toBe('Volker · Level 1 · Nur auf diesem Gerät');
   });
   it('purist signed out: no class, suffix stays', () => {
     const { pill } = mount({ enabled: true, nudges: false, label: 'Volker' });
     expect(pill.classes.size).toBe(0);
-    expect(pill.attrs.get('aria-label')).toBe('Volker · nicht angemeldet');
+    expect(pill.attrs.get('aria-label')).toBe('Volker · Nur auf diesem Gerät');
   });
   it('service disabled: no class, name equals data-label', () => {
     const { pill } = mount({ enabled: false });

@@ -5,8 +5,8 @@ for (const locale of ['en', 'de']) for (const width of [320, 360, 390]) {
   for (const surface of ['achievements', 'profile']) {
     test(`progress line wrapping: ${surface} ${locale} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await openVerifiedFrame(page, surface === 'profile' ? 'profile-settings' : 'stats-achievements', surface === 'profile' ? 'next-milestone' : 'achievements', 'noon', { locale });
-      const facts = await page.locator(surface === 'profile' ? '.xpline.milestone' : '.achr small').evaluateAll(elements => elements.map(el => {
+      await openVerifiedFrame(page, surface === 'profile' ? 'own-profile' : 'stats-achievements', surface === 'profile' ? 'public' : 'achievements', 'noon', { locale });
+      const facts = await page.locator(surface === 'profile' ? '.me-xp span' : '.achr small').evaluateAll(elements => elements.map(el => {
         const chars: { text: string; top: number; index: number }[] = [];
         let text = '', clippedText = false;
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);

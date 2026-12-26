@@ -78,6 +78,7 @@ for (const entry of ['#m-inv1', '#m-profile1', '[data-quick=bot]']) {
     await settleHome(page);
     await page.locator(entry).tap();
     expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
+    if (entry === '#m-profile1') await expect(page.locator('#m-profiles')).toBeVisible();   // its menu opens over the home screen
+    else await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
   });
 }

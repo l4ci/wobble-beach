@@ -10,8 +10,7 @@ import { $, esc } from '../dom';
 import { getLang, t } from '../../i18n';
 
 /**
- * Content of "Invite friends" (#1703): the profile's invite tab, and the empty Friends tab (#2524) mounts it again. The host owns the
- * pane (and in the profile its tab and Close button); `p` prefixes every id so two mounts never share one.
+ * Content of "Invite friends" (#1703): the Friends screen mounts it under the list (#2888). The host owns the pane; `p` prefixes every id.
  * The code is only a label: a new player takes it through the link alone, so there is no field to enter one.
  */
 const inviteHtml = (p: string): string => `
@@ -50,7 +49,7 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
   return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
 }
 
-/** The reward toast at the next visit (`unseen` paid invitations); a tap opens the invite tab. `show` hides it in Purist. */
+/** The reward toast at the next visit (`unseen` paid invitations); a tap opens the Friends screen. `show` hides it in Purist. */
 export function referralRewardToast(unseen: number, open: () => void, show: () => boolean): GainToast {
   return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), action: { label: t('screens.common.noticeView'), run: open }, show };
 }
@@ -64,16 +63,14 @@ export interface InviteGatePorts extends ReferralPorts {
 }
 /**
  * Whether "Invite friends" is offered (#1703): a signed-in account with a profile, the referral service and the progression feature
- * (off in Purist). The profile's invite tab, the own profile's button and the empty Friends tab (#2524) share it.
+ * (off in Purist).
  */
 export const inviteOffered = (c: InviteGatePorts): boolean =>
   c.cloud?.referrals.offered !== false && !!c.cloud?.account.view.enabled && !!c.cloud.account.view.session && !!c.session.profile && c.query.features.progression;
 export interface ReferralTabHandle {
   render(): void;
-  /** The tab became visible: render and read the invitations again. */
-  activate(): void;
   /**
-   * Shown by the empty Friends tab (#2524), which can appear on every tab switch: render the loaded view at once, then let the service
+   * Shown by the Friends tab, which can appear on every tab switch: render the loaded view at once, then let the service
    * freshen it (a read only when nothing is loaded, the reply is old or a pause after a failure has passed), after the caller's render pass.
    */
   show(): void;
@@ -120,7 +117,6 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
   });
   return {
     render,
-    activate() { preloadQr(); render(); void ctx.cloud?.referrals.refresh(); },
     show() {
       preloadQr();
       render();

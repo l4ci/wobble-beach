@@ -21,7 +21,7 @@ function leaderboard(enabled: boolean | null) {
 }
 
 describe('leaderboard opener (#1388)', () => {
-  it.each(['profile', 'menu', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
+  it.each(['menu', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
     const s = leaderboard(true);
     s.handle.show(from);
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
@@ -33,7 +33,7 @@ describe('leaderboard opener (#1388)', () => {
   it('reads the board again on every open, so a settled match shows on the next visit', () => {
     const s = leaderboard(true);
     s.handle.show('menu');
-    s.handle.show('profile');
+    s.handle.show('direct');
     expect(s.open).toHaveBeenCalledTimes(2);
   });
   it('defaults to a direct opening', () => {

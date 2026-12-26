@@ -168,7 +168,7 @@ for (const locale of ['de-DE', 'en-US']) {
 
       test(`${width}x${height} profile editor has no colour row ${tag}`, async ({ page }) => {
         await open(page, 130);
-        await act(page, '#m-profile1'); await act(page, '#me-edit');
+        await act(page, '#m-profile1'); await act(page, '#pm-me'); await act(page, '#me-edit');
         await expect(page.locator('#pf-name')).toBeVisible();
         await expect(page.locator('#pf-color')).toHaveCount(0);
       });

@@ -3,7 +3,7 @@ import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
 import { $ } from '../dom';
 
-/** "Sign out other devices" (#2649) in the Account tab: a link that expands to a box with a code request, then the code, the warning and the final button. */
+/** "Sign out other devices" (#2649) in the Account window: a link that expands to a box with a code request, then the code, the warning and the final button. */
 export const signOutOthersHtml = (id: string): string => `<div id="${id}-row" class="actions" hidden><span class="left"><button class="dz" id="${id}" type="button" data-i18n="account.others.link"></button>
       <div class="dzbox" id="${id}-box" role="group" aria-labelledby="${id}" hidden>
         <p id="${id}-problem" role="status" aria-live="polite" hidden></p>

@@ -79,5 +79,7 @@ export interface AccountUi {
   readonly ready: boolean;
   /** Opens the popup for the pending save conflict. */
   openConflict?(): void;
-  readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void;
+  readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions };
+  /** Opens the Account window (#2888); `visibility` brings the choice who sees the profile into view. */
+  open(section?: 'visibility'): void;
 }

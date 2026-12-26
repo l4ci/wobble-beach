@@ -11,6 +11,7 @@ import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats, Side } from '../sim/types';
+import type { NewProfile } from '../ui/contracts/actions';
 import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../profile/model';
 import { mutateWithUnlocks } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
@@ -109,8 +110,12 @@ export function createProfileService(d: ProfileServiceDeps) {
   function refreshProfileButton(): void {
     feedback.profileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
   }
-  function newProfile(): Profile {
-    const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color), FREE_COLORS), ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: (S.profile as Profile).country });
+  /** What "New profile" suggests (#2888); nothing exists until `newProfile` gets it back. */
+  function profileDraft(): NewProfile {
+    return { name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color), FREE_COLORS), country: (S.profile as Profile).country };
+  }
+  function newProfile(d: NewProfile = profileDraft()): Profile {
+    const np = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: d.country });
     S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
   }
   function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -482,7 +487,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** The profile operations the UI reaches through the context (UiContext.profileActions). */
   const profileActions = {
     setInputs, setName: setProfileName, setCountry: setProfileCountry,
-    create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
+    draft: profileDraft, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
     equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItems, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
     claimAchievement,
   };
