@@ -60,7 +60,7 @@ export interface OnlineSession {
 }
 
 export function createOnlineSession(ports: OnlineSessionPorts): OnlineSession {
-  const signalLife = createSignalLifecycle({ connect: ports.connect, isHost: ports.isHost, running: ports.running });
+  const signalLife = createSignalLifecycle(ports);
   const attempts = createAttempts<OnlineAttemptState>({
     fresh: () => ({ ...ports.freshParts(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null }),
     release(r) {

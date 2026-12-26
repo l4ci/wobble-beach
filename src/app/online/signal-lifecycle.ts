@@ -11,6 +11,10 @@ export interface SignalLifecyclePorts {
   isHost(): boolean;
   /** A match runs right now. */
   running(): boolean;
+  /** The other side said `ready`: during a match it looks for a new link, whether or not this side has noticed a loss. */
+  peerAsks?(): void;
+  /** The socket in use ended by itself, not through `close()`. */
+  socketLost?(): void;
 }
 
 export interface SignalLifecycle {
@@ -19,6 +23,12 @@ export interface SignalLifecycle {
   /** A new socket: nothing was announced on it yet, and the match flag is watched while it is open. */
   open(): Signaling;
   close(): void;
+  /**
+   * Tries a new socket beside `old`, which may be dead, and changes to it only when it opens (`replaced` runs first). Until then
+   * the old one stays: a close that reaches the server would tell the other player that this one left. Changes nothing once
+   * `old` is no longer the socket in use. `failed` runs when the new one ends without opening. Returns the cancel.
+   */
+  renew(old: Signaling, on: { replaced(): void; failed(): void }): () => void;
   /** The host says whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
   announce(): void;
 }
@@ -36,18 +46,37 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
     announced = running;
     sig.send({ t: 'match', running });
   }
+  let closing = false;
   /** A match ends in several places (result, forfeit, AFK, lost link): while a signaling socket is open, look at the phase once a second instead of hooking each one. */
   let flagTimer: ReturnType<typeof setInterval> | undefined;
+  function use(connect: () => Signaling): Signaling {
+    const s = signal.open(connect);
+    announced = undefined;
+    s.onMessage(m => { if (signal.current() === s && m.t === 'signal' && m.data.kind === 'ready') ports.peerAsks?.(); });
+    s.onClose(() => { if (signal.current() === s && !closing) ports.socketLost?.(); });
+    flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
+    return s;
+  }
   return {
     session: signal,
-    open() {
-      const s = signal.open(ports.connect);
-      announced = undefined;
-      flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
-      return s;
+    open: () => use(ports.connect),
+    renew(old, { replaced, failed }) {
+      const next = ports.connect();
+      let settled = false;
+      next.onOpen(() => {
+        if (settled) return;
+        settled = true;
+        if (signal.current() !== old) { next.close(); return; }
+        replaced();
+        use(() => next);
+        old.close();
+      });
+      next.onClose(() => { if (!settled) { settled = true; failed(); } });
+      return () => { if (!settled) { settled = true; next.close(); } };
     },
     close() {
-      signal.close();
+      closing = true;
+      try { signal.close(); } finally { closing = false; }
       if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
     },
     announce,

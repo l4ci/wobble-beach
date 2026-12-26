@@ -54,6 +54,28 @@ After the first confirmed point, storage provisionally resets the streak so clos
 
 Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. Local results are not server-certified. Ranked results are: the server verifies them and rates them for the leaderboard ([Accounts](accounts.md#leaderboard-1333)).
 
+### When the network path goes (#2931)
+
+The match keeps its link until another one works. A second connection is prepared, beside the old one, when
+
+- ICE says `disconnected` for 1 second (`ICE_WEAK_MS`). Chromium says so about 5.5 seconds after the path died on one side and 7.5 seconds on the other;
+- the other player asks for it (`ready` on the signalling socket), so the first side that notices starts it on both, as long as both signalling sockets work;
+- the signalling socket dies during play and nothing arrives from the other player for 1 second, as when a phone leaves its Wi-Fi.
+
+The match changes over when the new connection is open; both sides then `sync`. If the old path comes back first, a side that had seen the loss ends its attempt and stays on the old link. A side that was only asked listens on until its attempt runs out (15 seconds at most), and the match changes over if a new connection opens in that time. After 4 seconds of `disconnected` a side gives the old link up: it closes it, the 60 seconds start, and the same attempt goes on. The other side cannot go back to a closed link, so both meet on the new one, also when the old path returns just then. A path that is away for 1 to 3 seconds starts no connection. The match can still stand longer than the gap, because the browser waits longer before each resend (3 seconds away: about 5.7 seconds).
+
+A player who joins with the token of its own seat gets that seat at once, also while the server still holds the dead socket (up to 20 seconds, two pings). This holds only for a room with both players. If a socket looks open but the server does not answer within 3 seconds, the client opens another one beside it, one at a time, and changes over when that one opens.
+
+Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, standstill before and after the change:
+
+| Case | Before | After |
+| --- | ---: | ---: |
+| Path away for 1 / 2 / 3 s | 1.1 / 2.8 / 5.7 s | 1.1 / 2.8 / 5.7 s |
+| Path gone, both signalling sockets alive | 10.5 s | 7.3 s |
+| One player left the network, the server still holds the old socket | 17.8 to 18.0 s | 1.7 s |
+
+A real change of networks can only be measured on a phone.
+
 <a id="turn-relay-und-gemeinsame-adressen"></a>
 ## Live watching (#2895)
 
