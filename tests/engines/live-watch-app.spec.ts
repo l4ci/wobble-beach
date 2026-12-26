@@ -26,8 +26,6 @@ test('a guest watches a running quick match of two others, from the strip to its
   const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
   const v = viewer.page;
-  // The harness serves the app from another port than the server; players have both on one origin.
-  await v.route('**/watch/matches?*', async route => { const response = await route.fetch(); await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': '*' } }); });
   await v.click('#m-playbig');
   await expect(v.locator('#live-strip small')).toHaveText('Gerade läuft kein Match');
   await v.click('#live-strip');

@@ -1931,7 +1931,8 @@ const drawnQr = (page: Page) => page.locator('#os-qr svg').evaluate(svg => {
 test('a host waiting in a code room shows the QR code of exactly the room link, and nothing leaves the page host for it', async ({ browser }) => {
   const host = await openApp(browser, 'QR Host', 0);
   const hosts = new Set<string>();
-  host.page.on('request', request => { if (/^https?:/.test(request.url())) hosts.add(new URL(request.url()).hostname); });
+  // The number of running matches (#2895) comes from the game's own server, which has another address only in this harness.
+  host.page.on('request', request => { const url = new URL(request.url()); if (/^https?:/.test(url.protocol) && url.pathname !== '/watch/matches') hosts.add(url.hostname); });
   await openLobby(host.page);
   await host.page.click('#ol-create');
   await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);

@@ -24,6 +24,8 @@ export const test = base.extend<{ signalingServer: void }>({
       connectFailures: { perMinutePerIp: 10 },
       trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     });
+    // The app comes from the static server's port, so its reads of the running matches (#2895) cross origins; players have one origin.
+    app.server.prependListener('request', (_request, response) => { response.setHeader('access-control-allow-origin', '*'); });
     try {
       await app.listen({ host: '127.0.0.1', port: ports.workerPort(info.parallelIndex) });
       await use();
