@@ -65,7 +65,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(43);   // Random + 29 colours + 13 permanent pattern skins; seasonal colours are hidden until owned (#1045, #1236, #1273)
         await expect(page.locator('#inv-grid .inv-color')).toHaveCount(43);
-        await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(36);
+        await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(37);
         await expect(page.locator('#inv-grid .inv-main').first()).toHaveAttribute('data-part', 'random');
         await expect(page.locator('#inv-grid .inv-main').first().locator('b')).toHaveText(locale === 'de-DE' ? 'Zufall' : 'Random');
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
