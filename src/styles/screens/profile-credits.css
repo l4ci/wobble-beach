@@ -61,7 +61,7 @@
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      The sheet touches the bottom and (landscape) the right screen edge, so the layer has no padding there: the sheet grows by the inset and keeps
      that room inside (#2933). Its shares are of the room inside the safe area, so its top and left edge stay where they are. The item bar holds the
-     bottom room; without the bar the item grid does.
+     bottom room; without the bar the scroll area ends above it, so no tile stops under the home bar.
      --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) 0 0 var(--safe-area-left);pointer-events:none}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-chip-row:0px;--inv-w:calc((100% - var(--safe-area-right)) * min(.6,.43 * var(--ui-scale,1)) + var(--safe-area-right));--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 var(--inv-w);width:var(--inv-w);align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);--inv-pad-right:calc(var(--inv-pad) + var(--safe-area-right));padding:calc(34px + var(--inv-row)) var(--inv-pad-right) 0 var(--inv-pad);box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
@@ -85,6 +85,7 @@
      The grid keeps 180px; a viewport too low for that scrolls the sheet instead of squeezing the tiles. */
   #m-inventory{--inv-body-min:calc(180px + var(--ctl-h) + 19px)}   /* grid minimum plus the chip row (4 + 9 padding, 6 margin) */
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #m-inventory:has(> .inv-foot[hidden]){margin-bottom:var(--safe-area-bottom)}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
   /* Level 1 in a narrow row (#2813): first the tabs get narrower (close), then only the selected tab shows its name (icons); the others
@@ -96,7 +97,6 @@
   #m-inventory.inv-two-rows{--inv-body-min:calc(180px + 2 * (var(--ctl-h) + 19px))}   /* the second chip row (#2608) */
   /* Showcase and category tabs share one scrolling row at every size (#2296). */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
-  #m-inventory:has(> .inv-foot[hidden]) .inv-grid{padding-bottom:calc(8px + var(--safe-area-bottom))}
   @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }
   .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}
   .inv-tile.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}

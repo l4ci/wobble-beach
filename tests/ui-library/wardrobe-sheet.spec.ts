@@ -187,6 +187,7 @@ for (const { state, width, height, bottom, side } of [
     await pickTab(page, 'ball');   // a new tab has nothing picked, so no footer
     await expect(page.locator('#inv-foot')).toBeHidden();
     expect(await edges(), 'without the footer').toEqual(flush);
+    expect((await box(page, '#m-inventory')).bottom, 'the items scroll above the home bar').toBeLessThanOrEqual(height - bottom);
     const last = await page.locator('#inv-grid').evaluate(grid => {
       for (const el of [grid, document.querySelector('#m-inventory')!]) el.scrollTop = el.scrollHeight;
       const main = [...grid.querySelectorAll('.inv-main')].at(-1)!, r = main.getBoundingClientRect();
