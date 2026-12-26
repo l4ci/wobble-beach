@@ -4,8 +4,9 @@ import type { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { buildAccount, startAccount } from './wire/account';
 import { buildMatch } from './wire/match';
 import { buildVisits } from './wire/visits';
+import { buildLiveWatch } from './wire/live-watch';
 import { buildOnline } from './wire/online';
-import { buildRouting } from './wire/routing';
+import { buildRouting, type RoutingGroup } from './wire/routing';
 import { buildUiContext } from './wire/ui-context';
 import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
 import { buildMenu } from './wire/menu';
@@ -79,13 +80,14 @@ export function wire(core: AppCore): Wired {
   });
   const dest = createDestinations(account.accountLinks);
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref });
+  const live = buildLiveWatch({ core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const online = onlineSlot.bind(buildOnline({
-    core, match, input: inputSlot.ref, menu: menuSlot.ref,
+    core, match, live, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     navigation: navigationCallbacksSlot.ref, destination: { dest }, account,
   }));
-  const routing = buildRouting({
-    core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
+  const routing: RoutingGroup = buildRouting({
+    core, match, live, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
   let challengePrompt: ReturnType<typeof mountFriendChallenge> | undefined;
   const challenges = createChallenges({
@@ -109,7 +111,7 @@ export function wire(core: AppCore): Wired {
   account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
   resetChallengeIdentity = challenges.reset;
   const context = buildUiContext({
-    challenges,
+    challenges, live,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     input: inputSlot.ref,

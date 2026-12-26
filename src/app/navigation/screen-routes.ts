@@ -54,6 +54,8 @@ interface RouteDeps {
   openWardrobe(options: WardrobeOpenOptions): void;
   wardrobeStartTab(): ShopTabId;
   openReplays(): void;
+  /** A match of others is on show (#2895). */
+  watching(): boolean;
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
   /** Opener of the leaderboard card: Back from a player profile reopens the leaderboard with it. */
@@ -183,11 +185,14 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('m-replays') || path === screenPath('m-replay-viewer')) {
       if (!visibleFeatures(s).replays) { unavailable(); return; }
-      if (path === screenPath('m-replay-viewer') && s.replayPlayer) { show('m-replay-viewer'); return; }
+      if (path === screenPath('m-replay-viewer') && s.replayPlayer && !s.replayPlayer.live) { show('m-replay-viewer'); return; }
       d.menu.showContainer(); d.openReplays();
       if (path.endsWith('/view')) d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
+    if (path === screenPath('m-watch')) { show('m-watch'); return; }
+    // A reload or an old address has no match any more: the list is where the next one is.
+    if (path === screenPath('m-watch-view')) { show(d.watching() ? 'm-watch-view' : 'm-watch'); return; }
     if (path === screenPath('m-credits')) { show('m-credits'); return; }
     // Purist hides the career (#1725): its address leads to the play screen, where its entry would be.
     if (path === screenPath('m-career')) { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }

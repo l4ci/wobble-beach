@@ -49,6 +49,8 @@ export interface UiActions {
   /** The friends list (#2326) through its address; only a signed-in player reaches it. */
   openFriends(): void;
   openReplays(): void;
+  /** The running matches a player may watch (#2895). */
+  openWatchList(): void;
   /** Opens the inventory; in purist mode back to the main menu. */
   openInventory(): void;
   openWardrobe(options?: WardrobeOpenOptions): void;

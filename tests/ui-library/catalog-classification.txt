@@ -139,6 +139,7 @@ modal-popup composition
 mode-select composition
 mode-select-career-complete composition
 mode-select-event-long-name composition
+mode-select-live composition
 mode-select-purist composition
 mode-select-two-player-locked composition
 native-dialog per-state-atom
@@ -370,6 +371,14 @@ wardrobe-tile-states composition
 wardrobe-title-row-few composition
 wardrobe-title-row-many composition
 wardrobe-variant-bar composition
+watch-list composition
+watch-list-empty composition
+watch-list-failed composition
+watch-list-loading composition
+watch-view composition
+watch-view-end composition
+watch-view-lost composition
+watch-view-unavailable composition
 weekend-bonus-home-active composition
 weekend-bonus-home-inactive composition
 weekend-bonus-home-open composition

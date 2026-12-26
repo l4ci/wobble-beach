@@ -92,7 +92,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     focusQuests: from => $(from === 'pause' ? 'p-quests' : 'm-quests').focus(),
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
-    openReplays: h.screenNav.openReplays,
+    openReplays: h.screenNav.openReplays, watching: () => h.uiCtx.live?.match != null,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),

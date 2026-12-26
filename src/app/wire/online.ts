@@ -28,6 +28,8 @@ export interface OnlineGroup {
 }
 
 interface OnlineInputs {
+  /** A match of this player ends watching another one (#2895). */
+  live: { close(): void };
   core: AppCore;
   match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
@@ -75,6 +77,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     rated: step => h.account.rating.handOver(step),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
+      h.live.close();
       h.match.lifecycle.started('online', 'new');   // once per handshake: a rematch opens a new match as well
       // Build-time gate as in installDebug: a production build drops the debug fixtures with this branch.
       if (__WB_DEBUG_HOOK__ || import.meta.env.DEV) {

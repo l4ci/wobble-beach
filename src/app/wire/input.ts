@@ -35,7 +35,7 @@ interface InputInputs {
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera' | 'sceneryView'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup' | 'pauseMenu'>;
-  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
+  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'watchView' | 'zoomBar' | 'onboarding' | 'inventory'>;
   /** Player input that supersedes a held session-gated address (#2521); pointer and keys report it in navigation. */
   userActed(): void;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
@@ -137,7 +137,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,
     cancelZoomBar: () => h.profileScreens.zoomBar.cancel(),
     pollReplayMenu: inputApi.pad.pollMenu,
-    renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
+    renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick(); },
     menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
     attract: h.routing.attract,

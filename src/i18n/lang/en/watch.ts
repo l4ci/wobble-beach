@@ -1,0 +1,25 @@
+import type { deWatch } from '../de/watch';
+import type { Msg } from '../../types';
+export const enWatch = {
+  'watch.title': 'Watch live',
+  'watch.running': '{n} {n|match|matches} running',
+  'watch.none': 'No match is running',
+  'watch.loading': 'Looking for matches …',
+  'watch.failed': 'Not available right now',
+  'watch.noneText': 'Start one yourself. Others can then watch you play.',
+  'watch.failedText': 'The running matches could not be loaded.',
+  'watch.full': 'Full',
+  'watch.fullText': 'All places for this match are taken. Pick another one.',
+  'watch.viewers': '{n} {n|person is|people are} watching',
+  'watch.open': 'Watch',
+  'watch.live': 'Live',
+  'watch.connecting': 'Connecting to the match …',
+  'watch.waiting': 'Waiting for the players …',
+  'watch.ended': 'Match ended',
+  'watch.endedText': 'The match ended early.',
+  'watch.unavailable': 'No longer live',
+  'watch.unavailableText': 'You can no longer watch this match.',
+  'watch.lost': 'Connection lost',
+  'watch.lostText': 'Check your internet connection.',
+  'watch.others': 'Other matches',
+} as const satisfies Record<keyof typeof deWatch, Msg>;

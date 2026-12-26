@@ -39,7 +39,7 @@ export function wireAudio(doc: Document, session: Session): AudioWiring {
   const watchCrowd = createCrowdWatch(session, crowd), watchAmbience = backgroundsWanted() ? createAmbienceWatch(session, ambience) : null;
   return { music, frame(): void {
     const liveness = matchLiveness(session);
-    watchCrowd(liveness); watchAmbience?.(liveness); music.want(liveness.present ? null : MENU_TRACK);
+    watchCrowd(liveness); watchAmbience?.(liveness); music.want(liveness.present || session.replayPlayer?.live ? null : MENU_TRACK);
   } };
 }
 
