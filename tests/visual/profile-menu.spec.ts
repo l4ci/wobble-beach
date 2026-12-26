@@ -6,6 +6,7 @@ import { PRESETS, twoKontoDocs } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
 import { sessionJson, stubApi, type StubApi } from '../support/cloud-api';
+import { installMenuPad } from '../support/menu-pad';
 
 test.use({ locale: 'en-US' });
 
@@ -117,6 +118,41 @@ test('keyboard only: the button opens the menu, a row switches, Escape closes an
   await page.keyboard.press('Escape');
   await home(page);
   await expect(button).toBeFocused();
+});
+
+test('pad only: A opens the menu and switches, B goes one step back from the menu, My profile and Edit @desktop', async ({ page }) => {
+  const pad = await installMenuPad(page);
+  await boot(page);
+  const button = page.locator('#m-profile1'), menu = page.locator('#pm-board');
+  await button.focus();
+  await pad.tap(0);
+  await expect(menu).toBeVisible();
+  await expect(page.locator('#pm-me')).toBeFocused();
+  await pad.tap(1);
+  await expect(menu).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await pad.tap(0);
+  await expect(page.locator('#pm-me')).toBeFocused();
+  await pad.tap(0);
+  await expect(page.locator('#me-edit')).toBeVisible();
+  await page.locator('#me-edit').focus();
+  await pad.tap(0);
+  await expect(page.locator('#pf-back')).toBeVisible();
+  await pad.tap(1);
+  await expect(page.locator('#me-edit')).toBeVisible();
+  await pad.tap(1);
+  await home(page);
+
+  await button.focus();
+  await pad.tap(0);
+  await expect(page.locator('#pm-me')).toBeFocused();
+  await pad.tap(13);
+  await expect(menu.locator('[data-pick]').filter({ hasText: 'Gast' })).toBeFocused();
+  await pad.tap(0);
+  await expect(menu).toBeHidden();
+  await home(page);
+  expect((await saved(page)).active).not.toBe(BEFORE.active);
 });
 
 test('leaderboard: Change opens Account at the visibility and Back returns to the leaderboard @desktop @mobile', async ({ page }) => {
