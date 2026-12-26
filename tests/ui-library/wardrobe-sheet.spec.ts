@@ -132,6 +132,7 @@ const SIZES = [
   { state: 'size-386x534', width: 386, height: 534, inset: 0 }, { state: 'size-382x678-inset', width: 382, height: 678, inset: 34 },
   { state: 'size-320x568', width: 320, height: 568, inset: 0 }, { state: 'size-390x844', width: 390, height: 844, inset: 0 },
   { state: 'size-844x390', width: 844, height: 390, inset: 0 },
+  { state: 'size-390x844-inset', width: 390, height: 844, inset: 34 }, { state: 'size-844x390-inset', width: 844, height: 390, inset: 21 },
 ] as const;
 for (const size of SIZES) {
   test(`${size.state}: one full row of items (portrait), the strip and both buttons show`, async ({ page }) => {
@@ -156,12 +157,43 @@ for (const size of SIZES) {
     else expect(facts.scrolls, 'a two-row category scrolls the sheet').toBe(true);
     expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     if (portrait) {
-      // AC-4 and #2608: 60 % of the room inside the safe area up to 700 px of height, 52 % above, plus one chip row.
-      expect((facts.sheet - 32 - await chipRow(page)) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
+      // AC-4 and #2608: 60 % of the room inside the safe area up to 700 px of height, 52 % above, plus one chip row and the room for the home bar (#2933).
+      expect((facts.sheet - size.inset - 32 - await chipRow(page)) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
     }
     // #2607: the title row hangs on the sheet.
     expect(facts.headTop, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetTop - 20);
     expect(facts.headLeft, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetLeft);
+  });
+}
+
+// #2933: the sheet reaches the screen edge on a phone with a home bar; the room for the bar is inside it.
+for (const { state, width, height, bottom, side } of [
+  { state: 'size-390x844-inset', width: 390, height: 844, bottom: 34, side: 0 }, { state: 'size-844x390-inset', width: 844, height: 390, bottom: 21, side: 59 },
+  { state: 'size-382x678-inset', width: 382, height: 678, bottom: 34, side: 0 },
+]) {
+  test(`${state}: the sheet touches the screen edges, its controls and last items clear the device insets`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openVerifiedFrame(page, 'wardrobe-sizes', state);
+    const edges = () => page.locator('.cardwrap').evaluate(el => {
+      const r = el.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+      const inside = (px: number, py: number) => el.contains(document.elementFromPoint(px, py));
+      return { bottom: r.bottom, right: r.right, coversBottom: inside(x, innerHeight - 1), coversRight: inside(innerWidth - 1, y) };
+    });
+    const flush = { bottom: height, right: width, coversBottom: true, coversRight: true };
+    expect(await edges(), 'with the footer').toEqual(flush);
+    for (const selector of ['#inv-buy', '#inv-no', '#inv-vbar .inv-sw.on']) expect((await box(page, selector)).bottom, `${selector} is above the home bar`).toBeLessThanOrEqual(height - bottom);
+    for (const selector of ['#inv-no', '#inv-back', '#inv-rarity-help', '#inv-cats', '#inv-grid']) expect((await box(page, selector)).right, `${selector} clears the right inset`).toBeLessThanOrEqual(width - side);
+
+    await pickTab(page, 'ball');   // a new tab has nothing picked, so no footer
+    await expect(page.locator('#inv-foot')).toBeHidden();
+    expect(await edges(), 'without the footer').toEqual(flush);
+    const last = await page.locator('#inv-grid').evaluate(grid => {
+      for (const el of [grid, document.querySelector('#m-inventory')!]) el.scrollTop = el.scrollHeight;
+      const main = [...grid.querySelectorAll('.inv-main')].at(-1)!, r = main.getBoundingClientRect();
+      return { bottom: r.bottom, hit: main.contains(document.elementFromPoint((r.left + r.right) / 2, r.bottom - 4)) };
+    });
+    expect(last.bottom, 'the last item is above the home bar').toBeLessThanOrEqual(height - bottom);
+    expect(last.hit, 'the last item takes a tap').toBe(true);
   });
 }
 

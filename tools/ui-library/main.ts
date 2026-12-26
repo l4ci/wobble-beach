@@ -169,7 +169,7 @@ function render(): void {
     preview.replaceChildren(...cellsOfRender.map(cell => {
       const figure = document.createElement('figure'), caption = document.createElement('figcaption');
       const size = selected.viewports?.[cell.state!];
-      figure.dataset.state = cell.state!; caption.textContent = size ? `${cell.state!} · ${size.width}×${size.height}${size.insetBottom ? ` · bottom inset ${size.insetBottom}px` : ''}` : cell.state!;
+      figure.dataset.state = cell.state!; caption.textContent = size ? `${cell.state!} · ${size.width}×${size.height}${size.insetBottom ? ` · bottom inset ${size.insetBottom}px` : ''}${size.insetSides ? ` · side insets ${size.insetSides}px` : ''}` : cell.state!;
       figure.append(caption, wrapFrame(cell.frame)); return figure;
     }));
   } else preview.replaceChildren(wrapFrame(cellsOfRender[0].frame));
