@@ -29,11 +29,11 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Counts what the page sends, and plays: a change of direction about twice a second and a jump now and then. */
 const count = async (page: Page) => { await page.addInitScript(() => {
-  const sent = { signal: 0, signalBytes: 0, peer: 0, peerBytes: 0, heard: 0, heardBytes: 0 };
+  const sent = { signal: 0, signalBytes: 0, peer: 0, peerBytes: 0, heard: 0, heardBytes: 0, numbers: 0, numberBytes: 0 };
   Reflect.set(window, '__sent', sent);
   const signals: WebSocket[] = [];
   Reflect.set(window, '__signals', signals);
-  window.WebSocket = class extends WebSocket { constructor(url: string | URL, protocols?: string | string[]) { super(url, protocols); if (String(url).endsWith('/signal')) { signals.push(this); this.addEventListener('message', e => { sent.heard++; sent.heardBytes += (e.data as string).length; }); } } };
+  window.WebSocket = class extends WebSocket { constructor(url: string | URL, protocols?: string | string[]) { super(url, protocols); if (String(url).endsWith('/signal')) { signals.push(this); this.addEventListener('message', e => { const text = e.data as string; sent.heard++; sent.heardBytes += text.length; if (text.startsWith('{"t":"viewers"')) { sent.numbers++; sent.numberBytes += text.length; } }); } } };
   const ws = WebSocket.prototype.send, dc = RTCDataChannel.prototype.send;
   WebSocket.prototype.send = function (data) { sent.signal++; sent.signalBytes += (data as string).length; ws.call(this, data); };
   RTCDataChannel.prototype.send = function (data: never) { sent.peer++; sent.peerBytes += (data as string).length; dc.call(this, data); };
@@ -82,6 +82,8 @@ async function duel(browser: Browser, rate: number) {
       return { ...metrics, ...await sender.evaluate(() => ({ ...(Reflect.get(window, '__sent') as object), ticks: window.__wbDebug!.online.ticks() })) } as Record<string, number>;
     };
     await wait(3000);
+    // Over the whole run: the number changes in the rhythm of the windows, so a window alone can miss every one.
+    const begin = await read(), started = Date.now();
     const side = await sender.evaluate(() => window.__wbDebug!.session().online.side);
     const windows: { on: boolean; cpu: number; script: number; perTick: number; signal: number; signalBytes: number; peer: number; peerBytes: number; heard: number; heardBytes: number; ticks: number }[] = [];
     let viewer: WebSocket | null = null, parts = 0, churn: ReturnType<typeof setInterval> | undefined;
@@ -110,8 +112,9 @@ async function duel(browser: Browser, rate: number) {
       const b = await read(), d = (k: string) => b[k]! - a[k]!, s = d('Timestamp');
       windows.push({ on, cpu: 100 * d('TaskDuration') / s, script: 100 * d('ScriptDuration') / s, perTick: 1000 * d('TaskDuration') / d('ticks'), signal: d('signal') / s, signalBytes: d('signalBytes') / s, peer: d('peer') / s, peerBytes: d('peerBytes') / s, heard: d('heard') / s, heardBytes: d('heardBytes') / s, ticks: d('ticks') / s });
     }
+    const finish = await read(), minutes = (Date.now() - started) / 60_000, told = { minutes, numbers: finish.numbers! - begin.numbers!, bytes: finish.numberBytes! - begin.numberBytes!, heard: finish.heard! - begin.heard! };
     calm(); viewer?.close();
-    return { side, windows: windows.slice(0, windows.length - windows.length % 4), parts };
+    return { side, told, windows: windows.slice(0, windows.length - windows.length % 4), parts };
   } finally {
     await closeOpenedPages();
     await app.close();
@@ -121,7 +124,7 @@ async function duel(browser: Browser, rate: number) {
 for (const rate of [4, 6]) {
   test(`the sending player with and without a spectator, processor ${rate} times slower`, async ({ browser }) => {
     test.setTimeout(PAIRS * 2 * (SETTLE_MS + WINDOW_MS) + 120_000);
-    const { side, windows, parts } = await duel(browser, rate);
+    const { side, told, windows, parts } = await duel(browser, rate);
     const pairs = windows.length / 2;
     const row = (k: Exclude<keyof typeof windows[number], 'on'>) => {
       const off = windows.filter(w => !w.on).map(w => w[k]), on = windows.filter(w => w.on).map(w => w[k]);
@@ -131,10 +134,12 @@ for (const rate of [4, 6]) {
       const same = windows.flatMap((w, i) => (i % 4 === 0 ? [windows[i + 3]![k] - w[k], windows[i + 2]![k] - windows[i + 1]![k]] : []));
       return { off: f(mean(off)), offSpread: f(sd(off)), on: f(mean(on)), onSpread: f(sd(on)), diff: f(mean(diffs)), plusMinus95: f(2.2 * sd(diffs) / Math.sqrt(pairs)), sameStateDiff: f(mean(same)), sameStateSpread: f(sd(same)) };
     };
-    console.info(`[#2895] rate ${rate}, side ${side}, ${pairs} pairs, ${parts} parts seen\n` + (['cpu', 'script', 'perTick', 'signal', 'signalBytes', 'peer', 'peerBytes', 'heard', 'heardBytes', 'ticks'] as const).map(k => `  ${k}: ${JSON.stringify(row(k))}`).join('\n'));
+    console.info(`[#2895] rate ${rate}, side ${side}, ${pairs} pairs, ${parts} parts seen, the player heard ${told.numbers} numbers (${told.bytes} bytes) and ${told.heard} messages in all in ${told.minutes.toFixed(1)} minutes\n` + (['cpu', 'script', 'perTick', 'signal', 'signalBytes', 'peer', 'peerBytes', 'heard', 'heardBytes', 'ticks'] as const).map(k => `  ${k}: ${JSON.stringify(row(k))}`).join('\n'));
     expect(side).toBe(TAKEN_OVER ? 1 : 0);
     expect(pairs).toBeGreaterThanOrEqual(Math.min(PAIRS, 6));
     expect(parts).toBeGreaterThan(0);
+    expect(told.numbers).toBeGreaterThan(0);
+    expect(told.numbers, 'at most two in 5 seconds: the first spectator counts at once').toBeLessThanOrEqual(24 * told.minutes + 2);
     expect(row('signal').off).toBeLessThan(0.5);   // without a spectator only the score, once per point
   });
 }

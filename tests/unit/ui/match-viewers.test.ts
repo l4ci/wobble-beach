@@ -3,7 +3,7 @@ import { uiScale } from '../../../src/config/ui-scale';
 import { hudSize } from '../../../src/render/hud-layout';
 import { scoreBlockBox, scoreBlockRows } from '../../../src/render/hud';
 import { fitView, setFit } from '../../../src/render/view';
-import { viewersTop, type Box } from '../../../src/ui/components/match-viewers';
+import { mountMatchViewers, viewersTop, type Box } from '../../../src/ui/components/match-viewers';
 
 const hit = (a: Box, b: Box): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 /** The widest eye ("100") at a window size, and where it goes; the button is 32 px and grows with the menu's factor. */
@@ -32,5 +32,33 @@ describe('the place of the eye in a match (#2895)', () => {
       if (rows.some(row => hit(eye, row)) || eye.left < 0) covered.push(`${w}x${h}/${sets}`);
     }
     expect(covered).toEqual([]);
+  });
+});
+
+/** A DOM double that counts what the component asks for. */
+function mounted() {
+  const attrs = new Map<string, string>(), number = { textContent: '0' }, asked = { score: 0 };
+  const count = { querySelector: () => number, getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => { attrs.set(k, v); } };
+  const el = { hidden: true, querySelector: () => count, style: { setProperty: (k: string, v: string) => { attrs.set(k, v); } } };
+  let controls = { x: 346, y: 12, right: 378, bottom: 48 };
+  const eye = mountMatchViewers({ insertAdjacentHTML() {}, lastElementChild: el } as unknown as HTMLElement, { controls: () => controls, score: () => { asked.score++; return []; } });
+  return { eye, el, number, attrs, asked, resize: (x: number) => { controls = { ...controls, x }; } };
+}
+
+describe('the eye while the match runs (#2895)', () => {
+  it('works only when the number or the window changed, not on every tick', () => {
+    const m = mounted();
+    for (let i = 0; i < 600; i++) m.eye.render(3);
+    expect(m.el.hidden).toBe(false); expect(m.number.textContent).toBe('3');
+    expect(m.asked.score).toBe(1);
+    m.resize(300); m.eye.render(3);
+    expect([m.asked.score, m.attrs.get('--mv-right')]).toEqual([2, '292px']);
+    m.eye.render(4); expect(m.number.textContent).toBe('4');
+    m.eye.render(0); expect(m.el.hidden).toBe(true);
+  });
+  it('looks at the score again in the next match', () => {
+    const m = mounted();
+    m.eye.render(3); m.eye.render(0); m.eye.render(3);
+    expect(m.asked.score).toBe(2);
   });
 });

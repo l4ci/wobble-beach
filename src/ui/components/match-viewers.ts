@@ -1,3 +1,4 @@
+import { getLang, type Lang } from '../../i18n';
 import { liveCount, setLiveCount } from './live-count';
 
 /** App-local CSS pixels. */
@@ -23,20 +24,21 @@ export function viewersTop(controls: Controls, width: number, score: readonly Bo
 export function mountMatchViewers(root: HTMLElement, ports: { controls(): Controls | undefined; score(): readonly Box[] | null }): { el: HTMLElement; render(viewers: number): void } {
   root.insertAdjacentHTML('beforeend', `<div id="match-viewers" hidden>${liveCount(0)}</div>`);
   const el = root.lastElementChild as HTMLElement, count = el.querySelector<HTMLElement>('.live-count')!;
-  let place = '';
+  /** What the eye was last drawn for. The toolbar hands out a new object when it or the window changed; without the HUD's code there is no score yet. */
+  let shown: { viewers: number; controls: Controls; lang: Lang; score: boolean } | null = null;
   return {
     el,
     render(viewers) {
       const controls = viewers > 0 ? ports.controls() : undefined;
       if (el.hidden !== !controls) el.hidden = !controls;
-      if (!controls) return;
+      if (!controls) { shown = null; return; }
+      const lang = getLang();
+      if (shown?.score && shown.viewers === viewers && shown.controls === controls && shown.lang === lang) return;
+      const score = ports.score(), top = viewersTop(controls, WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, score ?? []);
+      shown = { viewers, controls, lang, score: score !== null };
       setLiveCount(count, viewers);
-      const top = viewersTop(controls, WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, ports.score() ?? []);
-      const next = `${top === null ? controls.x - GAP : controls.right}px ${Math.round(top ?? controls.y)}px`;
-      if (next === place) return;
-      place = next;
-      const [right = '', y = ''] = next.split(' ');
-      el.style.setProperty('--mv-right', right); el.style.setProperty('--mv-top', y);
+      el.style.setProperty('--mv-right', `${top === null ? controls.x - GAP : controls.right}px`);
+      el.style.setProperty('--mv-top', `${Math.round(top ?? controls.y)}px`);
     },
   };
 }
