@@ -96,6 +96,7 @@ const alone = ({ seats, sender }: Stream): boolean => { const s = seats[other(se
 /** How far spectators may see the inputs. */
 const trusted = (s: Stream): number => (alone(s) ? s.logged : s.verified);
 
+const report = (e: unknown): void => { console.error(JSON.stringify({ event: 'watch-failed', error: e instanceof Error ? e.name : typeof e })); };
 const say = (viewer: Viewer, msg: WatchServerMsg): void => viewer.send(JSON.stringify(msg));
 
 /** Matches as spectators see them: a growing input log per watched match, released after the delay and, while both players are connected, only when both sent the same. In memory; a restart ends watching, not the match. */
@@ -253,8 +254,10 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       const s = byRoom.get(code), next = s && listed(s) && streams.has(s) ? s : null;
       if (!next && paired.has(code) && at < until) continue;
       waiting.delete(viewer);
-      if (next && !full(next)) admit(next, viewer);
-      else { say(viewer, { t: 'end', reason: 'over' }); viewer.close(); }
+      try {
+        if (next && !full(next)) admit(next, viewer);
+        else { say(viewer, { t: 'end', reason: 'over' }); viewer.close(); }
+      } catch (e) { report(e); viewer.close(); }   // the others still wait
     }
   }
 
@@ -317,7 +320,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       for (const s of streams) {
         try { pumpOne(s, at); } catch (e) {
           // This match cannot be shown; the others can.
-          console.error(JSON.stringify({ event: 'watch-failed', error: e instanceof Error ? e.name : typeof e }));
+          report(e);
           const viewers = [...s.viewers.keys()];
           s.viewers.clear(); turn(s, false); drop(s, 'unavailable');
           for (const viewer of viewers) viewer.close();

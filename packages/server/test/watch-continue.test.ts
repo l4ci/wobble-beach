@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { table, viewer } from './watch-table';
 
 const inputsAsk = (from: number) => expect.objectContaining({ on: true, as: 'inputs', from });
@@ -90,6 +90,13 @@ describe('a player whose connection is away (#2895)', () => {
     expect(s.ticks()).toBe(300);
   });
 
+  it('hands over to nobody who sends what no player can make', () => {
+    const { t, s } = watched();
+    lose(t, 'host'); t.say(t.guest, { t: 'watch-inputs', from: 240, n: 60, body: 'Azzzz*60' }); t.pass(250);
+    expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'unavailable' });
+    expect(t.running()).toBe(0);
+  });
+
   it('is not replaced when it left the match', () => {
     const { t, s } = watched(), before = t.asked.guest.length;
     t.room({ host: null });
@@ -162,6 +169,17 @@ describe('a rematch (#2895)', () => {
     t.room({ running: false }); t.room(); t.heads({ seed: 8 });
     expect(t.hub.open(t.id(), other.v)).toBe('ok'); t.pass(250);
     expect(s.got.slice(heard)).toEqual([{ t: 'end', reason: 'over' }]);
+  });
+
+  it('reaches the others when one waiting spectator cannot be served', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), t = table(), good = viewer(), bad = viewer();
+    t.hub.open(t.id(), { ...bad.v, send: raw => { if (bad.got.push(JSON.parse(raw) as never) > 2) throw new Error('gone'); } });
+    t.hub.open(t.id(), good.v);
+    for (const m of [t.host, t.guest]) t.say(m, { t: 'watch-end', ticks: 0 });
+    t.pass(250);
+    expect(() => { t.room({ guest: null }); t.pass(500); }).not.toThrow();
+    expect(good.got.at(-1)).toEqual({ t: 'end', reason: 'over' });
+    log.mockRestore();
   });
 
   it('is nothing to a spectator who went while waiting', () => {
