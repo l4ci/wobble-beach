@@ -58,7 +58,7 @@ test('onboarding cannot be dismissed by an outside tap @desktop', async ({ page 
 test('a screen with unsaved changes behaves as its X: the profile saves the edit and closes @desktop', async ({ page }) => {
   await boot(page, PRESETS.player);
   await settleHome(page);
-  await page.click('#m-profile1'); await page.click('#me-edit');
+  await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-edit');
   await screenShown(page, 'm-profile');
   await page.fill('#pf-name', 'Outside Tap');
   await outside(page);

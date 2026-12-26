@@ -36,6 +36,7 @@ const byClick = (selector: string) => (page: Page) => page.evaluate(s => documen
 const CARDS: Card[] = [
   { id: 'm-settings', open: byHash('#/settings'), x: 'm-settings-back', outside: true },
   { id: 'm-profile', open: byHash('#/profile'), x: 'pf-back', outside: true },
+  { id: 'm-newprofile', open: byHash('#/profile/new'), x: 'np-back', outside: true },
   { id: 'm-stats', open: byHash('#/profile/stats'), x: 'st-back', outside: true },
   { id: 'm-me', open: byHash('#/me'), x: 'me-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
@@ -64,7 +65,7 @@ for (const card of CARDS) {
       await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: `${card.id} via ${path} plays no close` }).toBeGreaterThan(0);
       const during = (await closed(page))[0]!;
       console.log(`EXIT ${card.id} via ${path}: closes; ribbon ${before.ribbon}->${during.ribbon}, padding ${before.pad}->${during.pad}, title "${before.title}"->"${during.title}"`);
-      if (card.id === 'm-profile') expect(before.ribbon, 'with progression on the profile card has no ribbon').toBe('none');
+      if (card.id === 'm-profile') expect(during.title, 'the editor keeps its title').toBe('Edit profile');
       if (card.id === 'm-stats') expect(during.title, 'Stats keeps its title').toBe('Stats');
       expect(during.ribbon, 'ribbon').toBe(before.ribbon);
       expect(during.pad, 'padding-top').toBe(before.pad);

@@ -374,7 +374,7 @@ test('the welcome toast closes on the next screen @desktop @mobile', async ({ pa
   const welcome = page.locator('#toast .toast-item');
   await expect(welcome).toHaveCount(1);
   await settleHome(page);
-  await page.locator('#m-profile1').click();
+  await page.locator('#m-profile1').click(); await page.locator('#pm-me').click();
   await expect(page.locator('#m-step1')).toBeHidden();
   await expect(welcome).toHaveCount(0);
 });

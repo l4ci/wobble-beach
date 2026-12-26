@@ -36,7 +36,7 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), lang }) });
   // #2325 T4: the statistics open from the own card, the achievements from the home entry.
   await settleHome(page);
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#pm-me');
   await page.click('#me-stats');
   await expect(page.locator('#pf-stats .beach')).toBeVisible();
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
@@ -66,10 +66,10 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
     version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: { 'profile:prof0001': ['arrows'] }, deleted: [],
   } };
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, cloud);
-  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.prof0001'))).not.toBeNull();
   await settleHome(page);
-  await page.click('#m-profile1'); await page.click('#me-edit');
+  await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-edit');
   await expect(page.locator('#pf-del')).toBeVisible();
   await page.click('#pf-del');
   await expect(page.locator('#pf-del-box')).toHaveAttribute('role', 'group');
@@ -104,13 +104,13 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  await clickHomeEntry(page, '#m-profile1');
+  await clickHomeEntry(page, '#m-profile1'); await page.click('#pm-me');
   await page.click('#me-stats');
   await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet: the empty screen (#2881)
   await expect(page.locator('#pf-stats [data-stat]')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
   expect(accountMutations).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -118,12 +118,12 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
 test('deleting one of several profiles keeps the first remaining profile and toast @desktop @mobile', async ({ page }) => {
   await boot(page, PRESETS.twoProfiles);
   await settleHome(page);
-  await page.click('#m-profile1'); await page.click('#me-edit');
+  await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-edit');
   await confirmDeletion(page);
-  await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#pf-name')).toHaveValue('Gast');
+  // The editor closes; "My profile" behind it shows the profile that is active now.
+  await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#m-me .me-name')).toContainText('Gast');
   await expect(page.locator('#toast')).toContainText('Profile “Volker” deleted.');
-  await expect(page.locator('#pf-del')).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.activeProfile'))).toBe('prof0002');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Gast');

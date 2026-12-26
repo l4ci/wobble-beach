@@ -51,7 +51,7 @@ test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden p
 
 test('profile card: dialog name, name input and dice button are named (#836 #839) @desktop', async ({ page }) => {
   await home(page);
-  await page.click('#m-profile1'); await page.click('#me-edit');
+  await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-edit');
   await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile')).toHaveAccessibleName(/\S/);
   await expect(page.locator('#pf-name')).toHaveAccessibleName('Name');
@@ -167,8 +167,8 @@ async function unmarked(page: Page): Promise<string[]> {
 
 // Every focusable control keeps a visible focus mark: a bordered one its magenta border, any other an outline (#2321 AC-5).
 for (const [name, open] of [
-  ['home', []], ['settings', ['#settings-button']], ['credits', ['#settings-button', '#settings-credits']], ['own profile', ['#m-profile1']], ['profile editor', ['#m-profile1', '#me-edit']],
-  ['stats', ['#m-profile1', '#me-stats']], ['wardrobe', ['#m-inv1']], ['replays', ['#m-replays1']], ['play', ['#m-playbig']],
+  ['home', []], ['settings', ['#settings-button']], ['credits', ['#settings-button', '#settings-credits']], ['own profile', ['#m-profile1', '#pm-me']], ['profile editor', ['#m-profile1', '#pm-me', '#me-edit']],
+  ['stats', ['#m-profile1', '#pm-me', '#me-stats']], ['wardrobe', ['#m-inv1']], ['replays', ['#m-replays1']], ['play', ['#m-playbig']],
   ['quests', ['#m-quests']], ['achievements', ['#m-ach1']],
 ] as const) {
   test(`${name}: every focusable control shows a focus mark (#2321) @desktop`, async ({ page }) => {

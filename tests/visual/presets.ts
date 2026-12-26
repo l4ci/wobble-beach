@@ -71,10 +71,18 @@ export const kontoDocs = (name: string, games: number, wins: number, xp: number)
   { key: 'profile:p1', body: { id: 'p1', name, color: 'Orange', ball: 0, country: 'DE', device: 'tilt', inventory: ['plain'], skin: { id: 'plain', parts: [] } }, updatedAt: 1 },
   { key: 'stats:p1', body: { games, wins, xp }, updatedAt: 1 },
 ];
+/** The same account with a second profile. */
+export const twoKontoDocs = [...kontoDocs('Volker', 80, 41, 900),
+  { key: 'profile:p2', body: { id: 'p2', name: 'Gast', color: 'Blau', ball: 0, country: 'FR', device: 'auto', inventory: ['plain'], skin: { id: 'plain', parts: [] } }, updatedAt: 1 },
+  { key: 'stats:p2', body: { games: 12, wins: 5, xp: 150 }, updatedAt: 1 },
+];
 const accountRoot = JSON.stringify({
   version: 1, scope: 'acc1', epoch: 1, holdGuest: true, guestLinked: true, disabled: false,
   accounts: { acc1: { collection: kontoDocs('Volker', 80, 41, 900), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: false, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
 });
+
+const twoAccountRoot = JSON.parse(accountRoot);
+Object.assign(twoAccountRoot.accounts.acc1, { collection: twoKontoDocs, base: twoKontoDocs });
 
 /** A signed-in device whose local progress moved on while the account save moved on elsewhere: the two saves differ. */
 export const achievementRewardDocs = kontoDocs('Volker', 80, 20, 900).map(d => d.key === 'stats:p1' ? { ...d, body: { ...d.body, longestRally: 20, goldEarned: 600 } } : d);
@@ -138,12 +146,13 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
   /** Purist mode on, profile with skin, gold and XP: none of it may be visible (#81). */
   /** A device that already has a cloud device token: signed-in Konto states reach the save endpoints. */
   playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
-  /** Already linked to the account acc1: the Konto tab opens in the synced state. */
+  /** Already linked to the account acc1: the Account window opens in the synced state. */
   // The account-conflict references show two achievement claims and no quest badge behind the dialog. Pin a live
   // economy before boot, then kontoApi serves the backing reward tiers; unknown reads must not race capture (#1871).
   playerConflict: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': conflictRoot,
     'bv.economy.v1': JSON.stringify({ version: 1, accounts: { acc1: { p1: { gold: 0, xp: 950, owned: [], revision: 1, quests: null } } } }) },
   playerAchievementRewards: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': JSON.stringify(achievementRewardRoot) },
+  twoProfilesAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': JSON.stringify(twoAccountRoot) },
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */
   playerSignedOut: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': signedOutRoot },

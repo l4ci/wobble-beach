@@ -4,11 +4,11 @@ import { PRESETS } from './presets';
 import { expectBooted, waitForRealFrames } from './wait-for-state';
 import { finishAnimations } from './scenarios';
 
-const MENUS = [
+const MENUS: { name: string; button: string; row?: string; id: string; path: string; back: string }[] = [
   { name: 'Play', button: '#m-playbig', id: 'm-sub', path: '/play', back: '#m-sub-back' },
   { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
   { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
-  { name: 'Profile', button: '#m-profile1', id: 'm-me', path: '/me', back: '#me-back' },   // the pill opens the own card (#2325 T4)
+  { name: 'Profile', button: '#m-profile1', row: '#pm-me', id: 'm-me', path: '/me', back: '#me-back' },   // through the first row of the profile menu
   { name: 'Replays', button: '#m-replays1', id: 'm-replays', path: '/replays', back: '#m-replays-back' },
   { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
   { name: 'Settings', button: '#settings-button', id: 'm-settings', path: '/settings', back: '#m-settings-back' },
@@ -43,6 +43,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   const home = (await camera(page)).cur;
   await page.locator(menu.button).focus();
   await page.keyboard.press('Enter');
+  if (menu.row) { await expect(page.locator(menu.row)).toBeFocused(); await page.keyboard.press('Enter'); }
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   expect((await camera(page)).to, 'opening target').toEqual(home);
   await settle(page);
@@ -54,6 +55,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await settle(page);
   expect((await camera(page)).cur, 'in-app Back').toEqual(home);
   await page.locator(menu.button).focus(); await padTap(page, 0);
+  if (menu.row) { await expect(page.locator(menu.row)).toBeFocused(); await padTap(page, 0); }
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   expect((await camera(page)).to, 'pad entry').toEqual(home);
   await padTap(page, 1);
@@ -62,6 +64,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await settle(page);
   expect((await camera(page)).cur, 'pad Back').toEqual(home);
   await page.click(menu.button);
+  if (menu.row) await page.click(menu.row);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   await page.reload();
   await expectBooted(page, `#${menu.id}`); await settle(page);

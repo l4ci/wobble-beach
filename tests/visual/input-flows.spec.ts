@@ -59,16 +59,14 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await expect(page.locator('#settings-tilt')).toBeVisible();
       await touch(settings).tap();
     }
-    await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#me-edit');
+    await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-edit');
     await shown(page, '#m-profile');
     await expect(page.locator('#m-profile').getByRole('button', { name: /Gamepad/ })).toHaveCount(0);
-    await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
-    await page.click('#pf-back'); await page.click('#me-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
+    await page.click('#pf-back'); await page.click('#me-back'); await page.click('#m-profile1'); await page.click('#pm-new'); await page.click('#np-create'); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
     await sensitivity(page, 'settings-tilt', false);
-    await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#me-edit');
-    await page.locator('#pf-switch').getByRole('button', { name: 'Flow profile', exact: true }).click();
-    await page.click('#pf-back'); await page.click('#me-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
+    await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.locator('#pm-board [data-pick]').filter({ hasText: 'Flow profile' }).click();
+    await page.click('#settings-button'); await page.click('#settings-tab-input');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true'); await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await openPlay(page);
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');

@@ -6,7 +6,8 @@ import { NEWS } from '../../src/data/news';
 import type { SeasonId } from '../../src/data/seasons';
 import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
-import { PRESETS, kontoDocs, achievementRewardDocs, conflictRewardTiers } from './presets';
+import { linkedSaves } from './account-saves';
+import { PRESETS, kontoDocs, achievementRewardDocs, conflictRewardTiers, twoKontoDocs } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 import { stubApi } from '../support/cloud-api';
 
@@ -212,30 +213,42 @@ const startMatch = async (page: Page, mode: string) => {
   }
   await click(page, '#m-play');
 };
-const openProfileTab = async (page: Page) => {
+/** The editor of the active profile: menu of the profile button, "My profile", Edit. */
+const openProfileEditor = async (page: Page) => {
   await click(page, '#m-profile1');
+  await click(page, '#pm-me');
   await click(page, '#me-edit');
   await tick(page, 2);
 };
-/** The Konto tab of the player overlay, opened from the profile tab row. */
-const openAccountTab = async (page: Page) => {
+/** The menu of the profile button, after its wobbles are drawn. */
+const openProfileMenu = async (page: Page) => {
+  // The harness has no device cloud; its failure toast is not the subject of these scenarios.
+  await page.addStyleTag({ content: '#toast{visibility:hidden}' });
   await click(page, '#m-profile1');
-  await click(page, '#me-edit');
-  await click(page, '#pf-tab-account');
   await tick(page, 2);
-  await expect(page.locator('#pf-account')).toBeVisible();
-  // The tab reads the session on entry; capture after the guest reply, not the busy state.
+  await expect(page.locator('#pm-board .beach-figure canvas').first()).toBeAttached();
+  await expect(page.locator('#pm-board canvas:not([data-ready])')).toHaveCount(0);
+};
+/** The Account window, opened from the account line of the profile menu. */
+const openAccount = async (page: Page) => {
+  await click(page, '#m-profile1');
+  await click(page, '#pm-account');
+  await tick(page, 2);
+  await expect(page.locator('#m-account')).toBeVisible();
+  // The window reads the session on entry; capture after the guest reply, not the busy state.
   await expect(page.locator('#account-email')).toBeEnabled();
   // The harness has no device cloud; its failure toast is not the subject of these scenarios.
   await page.addStyleTag({ content: '#toast{visibility:hidden}' });
   await tick(page, 1);
 };
-/** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
-type KontoApi = 'conflict' | 'conflict-live' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
+/** Account states behind a signed-in session; each answers the account API the way the state needs. */
+type KontoApi = 'conflict' | 'conflict-live' | 'ready' | 'two-profiles' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
+  const linked = linkedSaves(state === 'two-profiles' ? twoKontoDocs : kontoDocs('Volker', 80, 41, 900));
   await stubApi(context, { session: KONTO_SESSION, answer: (route, path, request) => {
     if (path === '/api/account/achievements/p1' && (state === 'conflict' || state === 'conflict-live')) return route.fulfill({ json: conflictRewardTiers });
+    if (state === 'two-profiles' || state === 'ready' || state === 'delete-unavailable' || state === 'delete-sent') { const save = linked(route, path, request); if (save) return save; }
     if (path === '/api/v4/account/saves' && request.method() === 'GET') {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
       // The account moved on to revision 4 while this device kept playing from revision 3.
@@ -244,15 +257,16 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
       if (state === 'conflict-live') return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 85, 41, 900), revision: 4 }, economy: 'live' } });
       return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
     }
+    if (path === '/api/v4/account/saves/poll') return route.fulfill({ json: { unchanged: true } });
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
     if (path === '/api/account/delete-link' && state === 'delete-sent') return route.fulfill({ status: 202, json: { status: 'sent' } });
     if (path === '/api/v4/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
     return undefined;
   } });
 };
-/** The Konto tab after the status line settled on the text of the state. */
+/** The Account window after the status line settled on the text of the state. */
 const openKonto = (text: RegExp, then?: (page: Page) => Promise<void>) => async (page: Page) => {
-  await openAccountTab(page);
+  await openAccount(page);
   await expect(page.locator('#account-status')).toContainText(text);
   await then?.(page);
   await tick(page, 1);
@@ -270,16 +284,16 @@ const showDeletionBox = async (page: Page) => {
   }).toBe(true);
 };
 const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi; run: (page: Page) => Promise<void> }[] = [
-  // An email link arriving in the URL fragment opens the Konto tab and waits for the user's confirmation.
+  // An email link arriving in the URL fragment opens the Account window and waits for the user's confirmation.
   { name: 'pending', preset: 'player', run: async (page) => {
     await page.evaluate(() => { location.hash = 'account-token=link-token'; });
     await tick(page, 2);
-    await expect(page.locator('#pf-account')).toBeVisible();
+    await expect(page.locator('#m-account')).toBeVisible();
     await expect(page.locator('#account-status')).toContainText('Anmeldelink empfangen');
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 1);
   } },
-  { name: 'ready', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/) },
+  { name: 'ready', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand gesichert/) },
   // The two saves differ: the popup opens on its own in the menu; Decide later puts it away and the status line keeps the choice.
   { name: 'conflict', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-act="later"]');
@@ -331,18 +345,18 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   // The sync request fails: the line turns red and offers the one retry.
   { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
   // The deletion box in its request stage (e-mail proof still to ask for) and after the link was sent.
-  { name: 'delete-request', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+  { name: 'delete-request', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand gesichert/, async (page) => {
     await click(page, '#account-del');
     await expect(page.locator('#account-del-go')).toBeVisible();
   }) },
-  { name: 'delete-sent', preset: 'playerAccount', api: 'delete-sent', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+  { name: 'delete-sent', preset: 'playerAccount', api: 'delete-sent', run: openKonto(/Spielstand gesichert/, async (page) => {
     await click(page, '#account-del');
     await click(page, '#account-del-go');
     await expect(page.locator('#account-del-cancel')).toHaveText('Ausblenden');
     await expect(page.locator('#account-del-go')).toBeHidden();
   }) },
   // The deletion request fails: the box opens on its own with the failure text, a retry and Ausblenden (#534).
-  { name: 'delete-error', preset: 'playerAccount', api: 'delete-unavailable', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+  { name: 'delete-error', preset: 'playerAccount', api: 'delete-unavailable', run: openKonto(/Spielstand gesichert/, async (page) => {
     await click(page, '#account-del');
     await click(page, '#account-del-go');
     await expect(page.locator('#account-del-text')).toContainText('nicht verfügbar');
@@ -357,7 +371,7 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
 const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'address' = 'menu') => {
   if (via === 'address') await page.evaluate(path => { location.hash = path; }, tab === 'ach' ? '#/profile/achievements' : '#/profile/stats');
   else if (tab === 'ach') await click(page, '#m-ach1');
-  else { await click(page, '#m-profile1'); await tick(page, 2); await click(page, '#me-stats'); }
+  else { await click(page, '#m-profile1'); await click(page, '#pm-me'); await tick(page, 2); await click(page, '#me-stats'); }
   await tick(page, 2);
   // The beach and the wobble load after the screen (#2881).
   if (tab === 'stats') await expect(page.locator('#pf-stats .beach canvas:not([data-ready])')).toHaveCount(0);
@@ -621,8 +635,8 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
-  { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
-  { name: 'profile-account-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
+  { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileEditor(page) },
+  { name: 'profile-account-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccount },
   { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
   // English (#150): browser language en-US, against its own reference images
@@ -739,14 +753,14 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
-  { name: 'profile-settings', preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-settings', preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openProfileEditor(page) },
   { name: 'profile-delete-open', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => {
-    await openProfileTab(page);
+    await openProfileEditor(page);
     await click(page, '#pf-del');
     await tick(page, 1);
   } },
-  { name: 'profile-account', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
-  { name: 'profile-account-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, run: openAccountTab },
+  { name: 'profile-account', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccount },
+  { name: 'profile-account-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, run: openAccount },
   ...KONTO_STATES.flatMap((k): Scenario[] => (['desktop', 'mobile'] as const).map((viewport) => ({
     name: `profile-account-${k.name}${viewport === 'mobile' ? '-mobile' : ''}`, preset: k.preset, viewport, compare: 'ref', cloud: true,
     ...(k.api ? { routes: kontoApi(k.api) } : {}), run: k.run,
@@ -761,10 +775,38 @@ export const SCENARIOS: Scenario[] = [
       if (k.name.startsWith('delete-')) await showDeletionBox(page);
     },
   })),
-  // A device with several profiles shows the profile switch row in the Profil tab.
-  { name: 'profile-settings-multi', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
-  { name: 'profile-settings-multi-compact', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, 'compact'); } },
-  { name: 'profile-settings-multi-mobile', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page) },
+  // The editor shows only the active profile, also on a device with several.
+  { name: 'profile-settings-multi', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: (page) => openProfileEditor(page) },
+  { name: 'profile-settings-multi-compact', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileEditor(page); await resizeTo(page, 'compact'); } },
+  { name: 'profile-settings-multi-mobile', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', run: (page) => openProfileEditor(page) },
+  // The profile menu of the home screen (#2888) and the two windows that open from its first and its "New profile" row.
+  ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
+    const size = viewport === 'mobile' ? '-mobile' : '';
+    return [
+      { name: `profile-menu${size}`, preset: 'twoProfilesAccount', viewport, compare: 'ref', cloud: true, routes: kontoApi('two-profiles'), run: async (page) => {
+        await expect(page.locator('#m-profile1')).toHaveClass(/account-synced/);
+        await openProfileMenu(page);
+      } },
+      { name: `profile-menu-guest${size}`, preset: 'player', viewport, compare: 'ref', cloud: true, run: async (page) => {
+        await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-out/);
+        await openProfileMenu(page);
+      } },
+      { name: `own-profile${size}`, preset: 'playerPlayed', viewport, compare: 'ref', run: async (page) => {
+        await openProfileMenu(page);
+        await click(page, '#pm-me');
+        await tick(page, 2);
+        await expect(page.locator('#me-body canvas').first()).toBeAttached();
+        await expect(page.locator('#me-body canvas:not([data-ready])')).toHaveCount(0);
+      } },
+      { name: `new-profile${size}`, preset: 'player', viewport, compare: 'ref', run: async (page) => {
+        await openProfileMenu(page);
+        await click(page, '#pm-new');
+        await tick(page, 2);
+        await expect(page.locator('#m-newprofile canvas').first()).toBeAttached();
+        await expect(page.locator('#m-newprofile canvas:not([data-ready])')).toHaveCount(0);
+      } },
+    ];
+  }),
   // The account badge of the profile pill in the main menu: a guest's dot and a session's tick, at all three sizes.
   ...([false, true] as const).flatMap((signedIn): Scenario[] => (['desktop', 'compact', 'portrait'] as const).map((layout): Scenario => ({
     name: `main-menu-pill-${signedIn ? 'signed-in' : 'guest'}-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn,
@@ -778,8 +820,8 @@ export const SCENARIOS: Scenario[] = [
   ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: tab === 'stats' ? 'playerPlayed' : 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
   // The player overlay and the stats screen at the compact landscape and portrait sizes of the header scenarios.
   ...(['compact', 'portrait'] as const).flatMap((layout): Scenario[] => [
-    { name: `profile-settings-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, layout); } },
-    { name: `profile-account-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: async (page) => { await openAccountTab(page); await resizeTo(page, layout); } },
+    { name: `profile-settings-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileEditor(page); await resizeTo(page, layout); } },
+    { name: `profile-account-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: async (page) => { await openAccount(page); await resizeTo(page, layout); } },
     { name: `stats-stats-${layout}`, preset: 'playerPlayed', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'stats'); await resizeTo(page, layout); } },
     { name: `stats-ach-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'ach'); await resizeTo(page, layout); } },
   ]),

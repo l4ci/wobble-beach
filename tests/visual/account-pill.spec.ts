@@ -11,12 +11,10 @@ async function boot(page: Page, cloud: boolean) {
   await settleHome(page);
 }
 
-/** The pill opens the Settings tab; Back from the Konto tab first returns to it, the second Back closes the profile. */
-async function closeProfile(page: Page) {
-  await page.click('#pf-back');
-  await expect(page.locator('#pf-account')).toBeHidden();
-  if (await page.locator('#m-profile').isVisible()) await page.click('#pf-back');
-  if (await page.locator('#m-me').isVisible()) await page.click('#me-back');   // opened through the own card (#2325 T4)
+/** Account opens from the profile menu of the home screen; its X returns there. */
+async function closeAccount(page: Page) {
+  await page.click('#ac-back');
+  await expect(page.locator('#m-account')).toBeHidden();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 }
 
@@ -42,9 +40,10 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       } });
       await boot(page, true);
       const button = page.locator('#m-profile1');
-      const guestSuffix = locale === 'de-DE' ? 'nicht angemeldet' : 'not logged in';
-      const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
-      const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
+      const guestSuffix = locale === 'de-DE' ? 'Nur auf diesem Gerät' : 'Only on this device';
+      // Every save request of this stub fails, so a signed-in player sees the warning.
+      const saveFailedSuffix = locale === 'de-DE' ? 'Synchronisation fehlgeschlagen' : 'Sync failed';
+      const guestLabel = new RegExp(` · ${guestSuffix}$`), saveFailedLabel = new RegExp(` · ${saveFailedSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
       // The Friends tile sits after the wardrobe for a signed-out player too (#2542), at the signed-in place; Replays sits in the top-right rail.
       await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1:not([hidden]):last-child')).toBeVisible();
@@ -58,10 +57,9 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveClass(/account-signed-out/);
       await page.screenshot({ path: info.outputPath('account-pill-guest.png') });
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
-      await page.click('#me-edit');
-      await page.click('#pf-tab-account');
-      await expect(page.locator('#pf-account')).toBeVisible();
-      await closeProfile(page);
+      await page.click('#pm-account');
+      await expect(page.locator('#m-account')).toBeVisible();
+      await closeAccount(page);
       await page.click('#settings-button');
       await expect(page.locator('#m-settings-account')).toHaveCount(0);
       await page.locator('#c-purist .swt').click();
@@ -78,18 +76,17 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('[data-action="confirm"]')).toBeVisible();
       await page.click('[data-action="confirm"]');
       // Assert while Account is still open, before Back can trigger a menu render.
-      await expect(button).toHaveClass(/account-signed-in/);
-      await expect(button).toHaveAttribute('aria-label', loggedInLabel);
+      await expect(button).toHaveClass(/account-warn/);
+      await expect(button).toHaveAttribute('aria-label', saveFailedLabel);
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
-      await closeProfile(page);
+      await closeAccount(page);
       await page.screenshot({ path: info.outputPath('account-pill-signed-in-purist.png') });
       await button.click();
-      await page.click('#me-edit');
-      await page.click('#pf-tab-account');
+      await page.click('#pm-account');
       await page.click('#account-logout');
-      await expect(button).not.toHaveClass(/account-signed-in|account-signed-out/);
+      await expect(button).not.toHaveClass(/account-synced|account-warn|account-signed-out/);
       await expect(button).toHaveAttribute('aria-label', guestLabel);
-      await closeProfile(page);
+      await closeAccount(page);
       await page.click('#settings-button');
       await page.locator('#c-purist .swt').click();
       await page.click('#m-settings-back');
@@ -101,7 +98,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 test('trophy opens the stats screen and disabled accounts leave the pill plain @desktop @mobile', async ({ page }) => {
   await boot(page, false);
   const pill = page.locator('#m-profile1');
-  await expect(pill).not.toHaveClass(/account-signed-/);
+  await expect(pill).not.toHaveClass(/account-(signed-out|synced|warn)/);
   await expect(pill).toHaveAttribute('aria-label', /^[^·]+( · [^·]+)?$/);
   expect(await pill.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
   await page.click('#m-ach1');

@@ -85,18 +85,14 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
-  await page.click('#m-profile1'); await page.click('#me-edit');
-  await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
-  await page.click('#pf-back'); await page.click('#me-back');
+  await page.click('#m-profile1'); await page.click('#pm-new'); await page.click('#np-create');
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   await expect(picker.locator('.chip.on')).toHaveCount(1);
   await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // a new profile gets the default, not the other profile's choice
   await picker.getByRole('button', { name: /← ↑ →/ }).click();
   await page.click('#m-settings-back');
-  await page.click('#m-profile1'); await page.click('#me-edit');
-  await page.locator('#pf-switch').getByRole('button', { name: 'Inputs', exact: true }).click();
-  await page.click('#pf-back'); await page.click('#me-back');
+  await page.click('#m-profile1'); await page.locator('#pm-board [data-pick]').filter({ hasText: 'Inputs' }).click();
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
@@ -414,13 +410,13 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> profile pill -> own card -> all statistics: no finished game yet
+    // give up -> main menu -> profile menu -> own card -> all statistics: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await settleHome(page);
-    await page.click('#m-profile1');
-    await shown(page, '#m-me');   // the pill opens the own card (#2325 T4)
+    await page.click('#m-profile1'); await page.click('#pm-me');
+    await shown(page, '#m-me');   // the first row of the profile menu opens the own card
     await page.click('#me-edit');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
@@ -633,10 +629,8 @@ for (const available of [true, false]) {
     }
     await page.click('#m-settings-back');
     // Creating and switching profiles must preserve the shared device preference.
-    await page.click('#m-profile1'); await page.click('#me-edit');
-    await page.locator('#pf-switch .chip', { hasText: '+ Neu' }).click();
-    await page.locator('#pf-switch .chip', { hasText: 'Tilt' }).click();
-    await page.click('#pf-back'); await page.click('#me-back');
+    await page.click('#m-profile1'); await page.click('#pm-new'); await page.click('#np-create');
+    await page.click('#m-profile1'); await page.locator('#pm-board [data-pick]').filter({ hasText: 'Tilt' }).click();
     await page.reload();
     await dismissDueFullscreenOffer(page);   // no match played yet, so the reload brings the offer (#2160)
     await page.click('#settings-button');

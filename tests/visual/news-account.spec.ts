@@ -66,7 +66,7 @@ test('account news waits for the session, excludes older posts on a fresh device
   }
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([...PRESET_NEWS_READ, ...unread.map(post => post.id)]);
   await page.reload();
-  await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
   await expectCount(page, 0);
 });
 
@@ -76,7 +76,7 @@ test('unopened posts seen on the home stop counting on a later visit @desktop', 
   await expectCount(page, unreadCount(NEWS, PRESET_NEWS_READ, NEWS_CLOCK, previousVisit));
   previousVisit = new Date(NEWS_CLOCK).toISOString();
   await page.reload();
-  await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
   await expectCount(page, 0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead ?? [])).toEqual(PRESET_NEWS_READ);   // only the preset's own read ids
 });

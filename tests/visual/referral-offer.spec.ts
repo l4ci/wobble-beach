@@ -77,7 +77,7 @@ test.describe('referral offer', () => {
 
   test('a signed-in player is not asked and nothing is read or stored @desktop', async ({ page }) => {
     const { reads, puts } = await boot(page, { signedIn: true });
-    await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+    await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);
     await expect(page.locator('#referral-offer')).not.toBeVisible();
     expect(reads).toEqual([]);
     expect(await kept(page)).toBeNull();
