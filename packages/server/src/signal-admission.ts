@@ -3,7 +3,7 @@ import { SIGNAL_SOCKET_HIGH_WATER_RATIO, SIGNAL_SOCKET_PRESSURE_PER_IP, type Lim
 /**
  * Admission for `/signal` sockets: a total cap on upgraded sockets, and a per-owner cap (IPv4 address or IPv6 /56,
  * see `signalSocketKey`) on upgraded sockets plus pending upgrades. At the high-water mark the per-owner cap drops to
- * the pressure cap. The route checks before the upgrade, reserves the owner slot without an await in between, counts
+ * the pressure cap (`pressure`; null: the cap stays). The route checks before the upgrade, reserves the owner slot without an await in between, counts
  * the socket once it is upgraded and releases both on close.
  */
 export interface SignalAdmission {
@@ -15,7 +15,7 @@ export interface SignalAdmission {
   upgraded(): () => void;
 }
 
-export function createSignalAdmission(limits: Pick<Limits, 'signalSocketsPerIp' | 'signalSocketsTotal'>): SignalAdmission {
+export function createSignalAdmission(limits: Pick<Limits, 'signalSocketsPerIp' | 'signalSocketsTotal'>, pressure: { from: number; perIp: number } | null = { from: SIGNAL_SOCKET_HIGH_WATER_RATIO, perIp: SIGNAL_SOCKET_PRESSURE_PER_IP }): SignalAdmission {
   /** Upgraded sockets and pending upgrades per owner. */
   const held = new Map<string, number>();
   /** Upgraded sockets only. */
@@ -23,8 +23,8 @@ export function createSignalAdmission(limits: Pick<Limits, 'signalSocketsPerIp' 
   const once = (f: () => void) => { let done = false; return () => { if (!done) { done = true; f(); } }; };
   return {
     allows(owner) {
-      const perOwner = total >= limits.signalSocketsTotal * SIGNAL_SOCKET_HIGH_WATER_RATIO
-        ? Math.min(limits.signalSocketsPerIp, SIGNAL_SOCKET_PRESSURE_PER_IP) : limits.signalSocketsPerIp;
+      const perOwner = pressure && total >= limits.signalSocketsTotal * pressure.from
+        ? Math.min(limits.signalSocketsPerIp, pressure.perIp) : limits.signalSocketsPerIp;
       return total < limits.signalSocketsTotal && (held.get(owner) ?? 0) < perOwner;
     },
     reserve(owner) {

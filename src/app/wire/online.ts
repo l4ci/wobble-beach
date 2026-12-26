@@ -39,7 +39,7 @@ interface OnlineInputs {
   profileScreens: Pick<ProfileScreens, 'leaderboardScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
-  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating' | 'board' | 'presence'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'board' | 'presence'>;
 }
 
 /** Play Ranked in the leaderboard's bar follows the search and the reach of the server, as the Ranked tile does (#2882). */
@@ -69,6 +69,8 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,
+    // A read that is not done or failed is not the same as nobody: a player who hides the status must not be listed.
+    watchedAccount: () => { const { view } = h.account.identity; return view.session?.accountId ?? (view.enabled && (!h.account.account.ready || h.account.identity.sessionRead().failed) ? undefined : null); },
     unsent: e => h.account.resultQueue?.enqueue(e),
     ticketPlayed: t => h.match.tickets.onlinePlayed(t),
     serverEconomy: id => h.account.economy?.view(id) ?? null,

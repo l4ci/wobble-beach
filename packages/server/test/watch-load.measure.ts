@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { WATCH_CHECK_TICKS, WATCH_PART_TICKS, WATCH_SEND_TICKS } from '@wobble/shared';
+import { CUSTOM_DEFAULT, WATCH_CHECK_TICKS, WATCH_PART_TICKS, WATCH_SEND_TICKS } from '@wobble/shared';
 import { encodeInputBody } from '@wobble/shared/match';
 import type { FramePair, InputFrame } from '@wobble/shared/match';
 import type { WebSocket as Socket } from 'ws';
@@ -33,7 +33,7 @@ if (process.argv[2] === 'server') {
   const rooms = Array.from({ length: MATCHES }, (_, i) => {
     const seats = [{ send() {} }, { send() {} }];
     hub.room(`R${i}`, { host: seats[0]!, guest: seats[1]!, running: true, kind: 'quick', seats: { host: 'h', guest: 'g' } });
-    for (const seat of seats) hub.receive(`R${i}`, seat, { t: 'watch-head', signedIn: false, head: { seed: i + 1, sim: 7, rules: {}, daytime: 'noon', seasons: [], looks: [look, look] } });
+    for (const seat of seats) hub.receive(`R${i}`, seat, { t: 'watch-head', signedIn: false, head: { seed: i + 1, sim: 7, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, ballR: 22, maxTouches: 3 }, daytime: 'noon', seasons: [], looks: [look, look] } });
     return { code: `R${i}`, seats };
   });
   const digest = (frames: FramePair[]) => {

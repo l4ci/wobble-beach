@@ -1,9 +1,10 @@
-import { bool, exact, int, isObj, lit, loose, opt, pair, pattern, str, type Check } from './check';
+import { CUSTOM_KEYS, pickCustomRules, type CustomRules } from '../custom-rules';
+import { bool, exact, int, isObj, lit, num, opt, pair, pattern, str, type Check } from './check';
 import { playerName } from './player-name';
 
 /** Live watching of an online match (#2895): what the two players send, the list of running matches, and what a spectator gets. */
 
-/** How old a tick is when a spectator gets it. The server holds it back, so no client can see it earlier. */
+/** How old a tick is at least when a spectator gets it. The server holds it back, so no client can see it earlier. */
 export const WATCH_DELAY_MS = 5_000;
 /** Ticks per message of the player who sends the inputs (one second at normal speed), and per checksum of the other player. */
 export const WATCH_SEND_TICKS = 60, WATCH_CHECK_TICKS = 120;
@@ -11,15 +12,21 @@ export const WATCH_SEND_TICKS = 60, WATCH_CHECK_TICKS = 120;
 export const WATCH_PART_TICKS = 600;
 
 export interface WatchLook { name: string; country: string; color: string; ball: string; skin: { id: string; parts: string[] } }
+/** The rules of an online match as a replay stores them. */
+export interface WatchRules { mode: 'online'; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; level: number; ballR: number; maxTouches: number }
 /** Everything a match is built from besides its inputs. `sim`: the simulation version that plays it. */
-export interface WatchHead { seed: number; sim: number; rules: object; daytime: string; seasons: string[]; looks: [WatchLook, WatchLook] }
+export interface WatchHead { seed: number; sim: number; rules: WatchRules; daytime: string; seasons: string[]; looks: [WatchLook, WatchLook] }
 
 /** The confirmed inputs of both sides for the ticks `from` to `from + n`, in the replay body grammar, readable without the parts before. `sum`: the state checksum after the last of them. */
 export interface WatchInputs { from: number; n: number; body: string; sum?: number }
-/** Player to server, only after the server said `watch`. Head and score come once per match and per point; the rest only while somebody watches. */
+/** Player to server, only after the server said `watch`. Head and end come once per match, the score once per point; inputs and checks only while somebody watches. */
 export type WatchPlayerMsg =
-  /** `signedIn`: the server lists the match only once this seat's account said so too (`watch-seat` on its presence socket). */
+  /** `signedIn`: the server lists the match only once this seat's account said so too (`watch-seat` on its presence socket). True as well while the client cannot tell. */
   | { t: 'watch-head'; signedIn: boolean; head: WatchHead }
+  /** The same word again, when it changed during the match. */
+  | { t: 'watch-account'; signedIn: boolean }
+  /** From either side: the match ended after `ticks` ticks. The rest of its inputs may still follow. */
+  | { t: 'watch-end'; ticks: number }
   /** From the host, for the list. */
   | { t: 'watch-score'; score: [number, number] }
   /** From the host. */
@@ -48,7 +55,11 @@ export type WatchServerMsg =
 const TICKS = int(0, 648_000), SUM = opt(int(0, 0xffffffff)), short = str(0, 64);
 const N = int(1, WATCH_PART_TICKS);
 const shortList = (v: unknown, max: number): v is string[] => Array.isArray(v) && v.length <= max && v.every(short);
-const rules: Check<object> = loose();
+/** Exactly the fields and values an online match can have: what passes is flat and small. */
+const RULES = exact<WatchRules>({
+  mode: lit('online'), turbo: bool, setsMode: lit(1, 3, 5), level: int(0, 1000), ballR: num(1, 500), maxTouches: int(1, 99),
+  custom: (v): v is CustomRules => isObj(v) && Object.keys(v).length === CUSTOM_KEYS.length + 1 && pickCustomRules(v, false) !== null,
+});
 
 const kind: Check<WatchKind> = lit('quick', 'ranked', 'event');
 const points = pair(int(0, 9999));
@@ -66,7 +77,7 @@ function cleanLooks(v: unknown): [WatchLook, WatchLook] | null {
 function cleanHead(v: unknown): WatchHead | null {
   if (!isObj(v)) return null;
   const { seed, sim, daytime, seasons } = v, looks = cleanLooks(v.looks);
-  if (!looks || !int(0)(seed) || !int(0)(sim) || !short(daytime) || !shortList(seasons, 16) || !rules(v.rules)) return null;
+  if (!looks || !int(0, 0xffffffff)(seed) || !int(0, 999_999)(sim) || !short(daytime) || !shortList(seasons, 16) || !RULES(v.rules)) return null;
   return { seed, sim, rules: v.rules, daytime, seasons, looks };
 }
 
@@ -74,11 +85,13 @@ const inputs = exact<Extract<WatchPlayerMsg, { t: 'watch-inputs' }>>({ t: lit('w
 const check = exact<Extract<WatchPlayerMsg, { t: 'watch-check' }>>({ t: lit('watch-check'), from: TICKS, n: N, digest: pattern(/^[0-9a-f]{64}$/), sum: SUM });
 
 const score = exact<Extract<WatchPlayerMsg, { t: 'watch-score' }>>({ t: lit('watch-score'), score: points });
+const account = exact<Extract<WatchPlayerMsg, { t: 'watch-account' }>>({ t: lit('watch-account'), signedIn: bool });
+const end = exact<Extract<WatchPlayerMsg, { t: 'watch-end' }>>({ t: lit('watch-end'), ticks: TICKS });
 
 /** A decoded client message as one of a player's watch messages, or null. */
 export function parseWatchPlayerMsg(v: Record<string, unknown>): WatchPlayerMsg | null {
   if (v.t === 'watch-head') { const head = cleanHead(v.head); return head && bool(v.signedIn) ? { t: 'watch-head', signedIn: v.signedIn, head } : null; }
-  return inputs(v) || check(v) || score(v) ? v : null;
+  return inputs(v) || check(v) || score(v) || account(v) || end(v) ? v : null;
 }
 
 const open = exact<WatchClientMsg>({ t: lit('open'), id: str(1, 64) });

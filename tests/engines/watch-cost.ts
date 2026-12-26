@@ -1,5 +1,5 @@
 import type { ClientMsg } from '@wobble/shared/protocol';
-import { createWatchStream } from '../../src/app/online/watch-stream';
+import { createWatchBudget, createWatchStream } from '../../src/app/online/watch-stream';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import type { WatchLog } from '../../src/game/online-match';
 import { replayCursor, type FramePair } from '../../src/sim/replay';
@@ -24,8 +24,8 @@ export async function watchCost(seconds: number, touch: boolean) {
     const sent: string[] = [];
     let ticks = 0, now = 0;
     const asked = { t: 'watch', key: 'k', on: true, from: 0 } as const;
-    const stream = createWatchStream({ side, force: null, asked: () => asked, now: () => now, signedIn: () => false, claim: () => {}, send: (m: ClientMsg) => { sent.push(JSON.stringify(m)); },
-      head: () => ({ seed: 1, sim: 7, rules: {}, daytime: 'noon', seasons: [], looks: [] as never }) });
+    const stream = createWatchStream({ side, force: null, asked: () => asked, now: () => now, account: () => null, budget: createWatchBudget(() => now), later: () => {}, claim: () => {}, send: (m: ClientMsg) => { sent.push(JSON.stringify(m)); },
+      head: () => ({ seed: 1, sim: 7, rules: {} as never, daytime: 'noon', seasons: [], looks: [] as never }) });
     const state: WatchLog = { get ticks() { return ticks; }, ended: false, score: [0, 0], frames: (from, to) => frames.slice(from, to), sum: () => 1 };
     const from = performance.now();
     for (; ticks < frames.length; now += 1000 / 60) { ticks++; stream.step(state); }

@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROUTES, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, ROUTES, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryWorld } from '../src/memory-world';
@@ -17,7 +17,7 @@ const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
 const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } });
-const head: WatchHead = { seed: 7, sim: 7, rules: { mode: 'online' }, daytime: 'noon', seasons: [], looks: [look('Anna'), look('Ben')] };
+const head: WatchHead = { seed: 7, sim: 7, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, ballR: 22, maxTouches: 3 }, daytime: 'noon', seasons: [], looks: [look('Anna'), look('Ben')] };
 
 async function until(check: () => boolean | Promise<boolean>, why = ''): Promise<void> {
   for (let i = 0; i < 300 && !(await check()); i++) await new Promise(r => setTimeout(r, 5));

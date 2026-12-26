@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WatchList } from '@wobble/shared';
+import { CUSTOM_DEFAULT, type WatchList } from '@wobble/shared';
 import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, writeFrameRecord, type FramePair } from '@wobble/shared/match';
 import type { AppDeps } from '../src/app';
 import { loadLiveWatch } from '../src/config';
@@ -45,11 +45,12 @@ const digest = (part: readonly FramePair[]): string => {
 const inputs = (from: number, n: number, extra = {}) => ({ t: 'watch-inputs', from, n, body: encodeInputBody(frames.slice(from, from + n)), ...extra });
 const check = (from: number, n: number, extra = {}) => ({ t: 'watch-check', from, n, digest: digest(frames.slice(from, from + n)), ...extra });
 const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: ['hat:1'] } });
-const head = { seed: 7, sim: 7, rules: { mode: 'online', turbo: false, setsMode: 1 }, daytime: 'noon', seasons: ['xmas'], looks: [look('Anna'), look('Ben')] };
+const head = { seed: 7, sim: 7, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, ballR: 22, maxTouches: 3 }, daytime: 'noon', seasons: ['xmas'], looks: [look('Anna'), look('Ben')] };
 
 const BUILD = 'abcdef012345';
 /** Lets the server read what was sent, before the test moves the clock. */
-const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const settle = () => wait(50);
 /** What a new viewer hears first, once the log is up to the present. */
 const match = (to: number, viewers = 1) => ({ t: 'match', kind: 'quick', head, to, viewers });
 const list = async (a: FastifyInstance, sim = 7) => { const res = await a.inject({ method: 'GET', url: `/watch/matches?sim=${sim}` }); return { status: res.statusCode, body: res.json<WatchList>(), headers: res.headers }; };
@@ -85,14 +86,16 @@ describe('live watching: the players (#2895)', () => {
     expect(m.announced[0]!.key).not.toBe(m.announced[1]!.key);
   });
 
-  it('asks both seats for the match from its first tick when the first spectator comes, and to stop when the last one goes', async () => {
+  it('asks both seats for the match from its first tick when the first spectator comes, and to stop 30 seconds after the last one went', async () => {
     const m = await watching(await start());
     expect(m.asked).toMatchObject([{ t: 'watch', on: true, from: 0 }, { t: 'watch', on: true, from: 0 }]);
     const second = await connect(app!, '/watch');
     second.send({ t: 'open', id: m.id });
     second.ws.terminate(); await second.closed;
     expect(await m.host.next(150), 'a second spectator costs the players nothing').toBeNull();
-    m.viewer.ws.terminate();
+    m.viewer.ws.terminate(); await m.viewer.closed; await settle();
+    await wait(300); now += 29_000; expect(await m.host.next(300)).toBeNull();
+    now += 1000;
     expect(await m.host.next()).toMatchObject({ t: 'watch', on: false });
     expect(await m.guest.next()).toMatchObject({ t: 'watch', on: false });
   });
@@ -100,14 +103,14 @@ describe('live watching: the players (#2895)', () => {
   it('asks only for the rest when somebody watches again', async () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 120)); m.host.send(inputs(120, 60)); m.guest.send(check(0, 120));
-    await settle(); now += 4000; expect(await m.viewer.next()).toEqual(match(120)); await m.viewer.next();
-    m.viewer.ws.terminate(); await m.host.next(); await m.guest.next();
+    await settle(); now += 5000; expect(await m.viewer.next()).toEqual(match(120)); await m.viewer.next();
+    m.viewer.ws.terminate(); await m.viewer.closed; await wait(300); now += 30_000; await m.host.next(); await m.guest.next();
     const again = await connect(app!, '/watch');
     again.send({ t: 'open', id: m.id });
     expect(await m.host.next()).toMatchObject({ t: 'watch', on: true, from: 180 });
     expect(await m.guest.next()).toMatchObject({ t: 'watch', on: true, from: 120 });
     expect(await again.next(300), 'waits until the log is up to the present, so nobody sees an old scene first').toBeNull();
-    m.host.send(inputs(180, 60)); m.guest.send(check(120, 120)); await settle(); now += 4000;
+    m.host.send(inputs(180, 60)); m.guest.send(check(120, 120)); await settle(); now += 5000;
     expect(await again.next()).toEqual(match(240));
     expect(await again.next(), 'the log the server already has').toMatchObject({ t: 'inputs', from: 0, n: 120 });
   });
@@ -125,7 +128,7 @@ describe('live watching: the players (#2895)', () => {
 });
 
 describe('live watching: the spectator (#2895)', () => {
-  it('hears the match and its inputs 5 seconds after the first of them was played, once both players agree', async () => {
+  it('hears the match and its inputs 5 seconds after the last of them was played, once both players agree', async () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 60)); m.host.send(inputs(60, 60, { sum: 99 }));
     await settle(); now += 60_000;
@@ -136,7 +139,7 @@ describe('live watching: the spectator (#2895)', () => {
     expect(parts.flatMap(p => [...inputFrames(p.body, p.n)])).toEqual(frames.slice(0, 120));
     expect(parts[1]!.sum).toBe(99);
     m.host.send(inputs(120, 60)); m.host.send(inputs(180, 60)); m.guest.send(check(120, 120));
-    await settle(); now += 3999;   // the part covers one second of play, so its first tick is 4999 ms old
+    await settle(); now += 4999;   // since its last tick was played
     expect(await m.viewer.next()).toBeNull();
     now += 1;
     expect(await m.viewer.next()).toMatchObject({ t: 'inputs', from: 120, n: 60 });
@@ -145,9 +148,9 @@ describe('live watching: the spectator (#2895)', () => {
   it('joins at the present: a long log comes first, and the first picture waits for its end', async () => {
     const m = await watching(await start());
     m.host.send(inputs(0, 600)); m.host.send(inputs(600, 600)); m.guest.send(check(0, 600)); m.guest.send(check(600, 600));
-    await settle(); now += 4000;
+    await settle(); now += 5000;
     expect(await m.viewer.next(), 'full parts: the player is still catching up').toBeNull();
-    m.host.send(inputs(1200, 120)); m.guest.send(check(1200, 120)); await settle(); now += 4000;
+    m.host.send(inputs(1200, 120)); m.guest.send(check(1200, 120)); await settle(); now += 5000;
     expect(await m.viewer.next()).toEqual(match(1320));
     const second = await connect(app!, '/watch');
     second.send({ t: 'open', id: m.id });
@@ -156,7 +159,7 @@ describe('live watching: the spectator (#2895)', () => {
 
   it('hears how many watch', async () => {
     const m = await watching(await start());
-    m.host.send(inputs(0, 120)); m.guest.send(check(0, 120)); await settle(); now += 4000;
+    m.host.send(inputs(0, 120)); m.guest.send(check(0, 120)); await settle(); now += 5000;
     expect(await m.viewer.next()).toEqual(match(120)); await m.viewer.next();
     const second = await connect(app!, '/watch');
     second.send({ t: 'open', id: m.id }); await settle(); now += 1000;
@@ -196,7 +199,7 @@ describe('live watching: the spectator (#2895)', () => {
     expect(body).toEqual({ running: 1, matches: [{ id, kind: 'quick', score: [0, 0], viewers: 0, full: false, looks: head.looks }] });
     const viewer = await connect(app!, '/watch');
     viewer.send({ t: 'open', id }); await m.host.next(); await m.guest.next();
-    m.host.send(inputs(0, 120)); m.guest.send(check(0, 120)); await settle(); now += 4000;
+    m.host.send(inputs(0, 120)); m.guest.send(check(0, 120)); await settle(); now += 5000;
     expect(await viewer.next()).toEqual(match(120));
     expect(id).not.toContain(m.code);
   });
@@ -209,7 +212,7 @@ describe('live watching: the spectator (#2895)', () => {
     expect((await list(app!)).body.running, 'an ended match is not in the list').toBe(0);
     // The rest of the match comes after the flag.
     m.host.send(inputs(120, 7)); m.guest.send(check(120, 7));
-    await settle(); now += 4000;
+    await settle(); now += 5000;
     expect([await m.viewer.next(), await m.viewer.next(), await m.viewer.next(), await m.viewer.next()]).toEqual([
       match(127),       expect.objectContaining({ from: 0, n: 120 }), expect.objectContaining({ from: 120, n: 7 }), { t: 'end', reason: 'over' }]);
   });

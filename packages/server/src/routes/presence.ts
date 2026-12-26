@@ -8,6 +8,7 @@ import { clientKey } from '../client-ip';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { createPresence, createPresencePasses, type Presence, type PresenceConnection } from '../presence';
 import { createBudget, sendBounded } from '../signal-budget';
+import { guarded, socketFailed } from '../socket-guard';
 
 /** Per-account budgets: passes (a reconnect with backoff takes one each time) and the switch. */
 export const PRESENCE_PASSES_PER_MINUTE = 10, PRESENCE_PASSES_PER_HOUR = 300;
@@ -99,7 +100,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     const hello = setTimeout(() => { if (account === null || account === 'pending') socket.close(4401, 'no-hello'); }, PRESENCE_HELLO_MS);
     const heard = (): void => { live.alive = true; live.heard = clock.now(); };
     socket.on('pong', heard);
-    socket.on('message', (raw: Buffer, isBinary: boolean) => {
+    socket.on('message', guarded('presence', socket, (raw: Buffer, isBinary: boolean) => {
       // `ws` still delivers messages after our own close() until the peer answers it.
       if (socket.readyState !== socket.OPEN) return;
       heard();
@@ -124,7 +125,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           presence.connect({ accountId, ...found }, conn);
           if (early) presence.report(accountId, conn, early);
           if (earlySeat) watch?.claim(earlySeat, accountId);
-        }, () => { if (!closed) socket.close(1011, 'unavailable'); });
+        }, () => { if (!closed) socket.close(1011, 'unavailable'); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
         return;
       }
       if (account === 'pending') { if (msg.t === 'state') early = msg.state; else if (msg.t === 'watch-seat') earlySeat = msg.key; return; }
@@ -139,9 +140,9 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
         void Promise.all(check.accounts.map(id => store.presence(id))).then(([a, b]) => {
           check.complete(Boolean(a?.showStatus && b?.showStatus && a.friends.includes(check.accounts[1]) && b.friends.includes(check.accounts[0])));
-        }, () => { check.complete(false); });
+        }, () => { check.complete(false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
-    });
+    }));
     socket.on('close', () => {
       closed = true;
       clearTimeout(hello);

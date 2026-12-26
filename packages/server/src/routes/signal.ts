@@ -8,6 +8,7 @@ import type { Ranked, RankedEntry } from '../ranked';
 import { createBudget, sendBounded } from '../signal-budget';
 import { createSignalAdmission } from '../signal-admission';
 import type { WatchHub } from '../watch';
+import { guarded, socketFailed } from '../socket-guard';
 
 const SWEEP_EVERY_MS = 10_000;
 
@@ -64,7 +65,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       // Both hear it before either leaves, so neither reads the other's `peer-left` first.
       for (const m of inRoom) m.send({ t: 'error', code: 'ranked-failed' });
       for (const m of inRoom) rooms.leave(m);
-    });
+    }).catch((e: unknown) => { for (const m of pair) { const live = sockets.get(m); if (live) socketFailed('signal', live.socket, e); } });
   }
 
   const timer = setInterval(() => {
@@ -115,7 +116,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     socket.on('pong', () => { live.alive = true; });
     const fail = (code: Extract<ServerMsg, { t: 'error' }>['code']) => member.send({ t: 'error', code });
 
-    socket.on('message', (raw: Buffer, isBinary: boolean) => {
+    socket.on('message', guarded('signal', socket, (raw: Buffer, isBinary: boolean) => {
       live.alive = true;
       live.lastMessage = clock.now();
       // Both budgets are charged for every message, parsed or not, so garbage and failed joins cost as much as real traffic.
@@ -176,7 +177,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (error) fail(error);
           break;
         }
-        case 'watch-head': case 'watch-score': case 'watch-inputs': case 'watch-check':
+        case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check':
           watch?.receive(rooms.codeOf(member), member, msg);
           break;
         case 'leave':
@@ -184,7 +185,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           rooms.leave(member);
           break;
       }
-    });
+    }));
     socket.on('close', () => {
       // The socket went without a `leave`: the seat waits for its player, who may be on a new connection.
       waitingRanked.delete(member); rooms.leave(member, true); sockets.delete(member); perConnection.release(id);

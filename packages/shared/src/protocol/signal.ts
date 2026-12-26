@@ -126,6 +126,8 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   signal: exact({ t: any, data: any }),
   'watch-head': exact({ t: any, signedIn: any, head: any }),
   'watch-score': exact({ t: any, score: any }),
+  'watch-account': exact({ t: any, signedIn: any }),
+  'watch-end': exact({ t: any, ticks: any }),
   'watch-inputs': exact({ t: any, from: any, n: any, body: any, sum: any }),
   'watch-check': exact({ t: any, from: any, n: any, digest: any, sum: any }),
 };
@@ -162,7 +164,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
         ? { t: 'ranked', build: v.build, pass: v.pass, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
-    case 'watch-head': case 'watch-score': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
+    case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
     default: return null;
   }
 }
