@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { wireAudio } from '../../../src/app/audio-wiring';
 import { createCrowdWatch, createMatchAudio } from '../../../src/app/match-audio';
-import type { Crowd } from '../../../src/audio/crowd';
+import { crowd as matchCrowd, type Crowd } from '../../../src/audio/crowd';
 import type { gameSounds } from '../../../src/audio/game-sounds';
 import { createFxState } from '../../../src/fx/state';
 import { ReplayPlayer } from '../../../src/game/replay-player';
 import { createAppState } from '../../../src/game/state';
+import type { GameMode } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { replayFixture } from '../../support/replay-fixture';
 
@@ -14,6 +16,12 @@ function setup() {
   const sounds = { hitSound: vi.fn(), pointSound: vi.fn(), matchEndSound: vi.fn() };
   S.mode = 'bot'; S.match.phase = 'play'; S.matchIdentity = 1;
   return { S, crowd, sounds, audio: createMatchAudio(app, sounds as unknown as typeof gameSounds, crowd) };
+}
+
+/** A replay of a match in `mode` whose stored own side is `ownSide`. */
+function replayOf(mode: GameMode, ownSide: 0 | 1): ReplayPlayer {
+  const { doc } = replayFixture(300);
+  return Object.assign(new ReplayPlayer(), { doc: { ...doc, ownSide, rules: { ...doc.rules, mode } } });
 }
 
 describe('match sounds with a crowd (#2878)', () => {
@@ -37,9 +45,18 @@ describe('match sounds with a crowd (#2878)', () => {
 
   it('a replay takes its own side, not the mode that is set behind it', () => {
     const { S, crowd, sounds, audio } = setup();
-    S.mode = '2p'; S.replayPlayer = Object.assign(new ReplayPlayer(), { doc: { ...replayFixture(300).doc, ownSide: 1 as const } });
+    S.mode = '2p'; S.replayPlayer = replayOf('online', 1);
     audio.matchEndSound(0, 'game');
     expect(sounds.matchEndSound).toHaveBeenCalledWith(S.pointSound, 'lost'); expect(crowd.end).toHaveBeenCalledWith(0, 'lost');
+  });
+
+  it('a replay ends like its live match in every mode, also a tournament that knows the player\'s side', () => {
+    for (const mode of ['bot', '2p', 'bots', 'tournament', 'online'] as const) for (const winner of [0, 1] as const) {
+      const live = setup(), replay = setup();
+      live.S.mode = mode; live.S.online.side = 0; live.audio.matchEndSound(winner, 'game');
+      replay.S.replayPlayer = replayOf(mode, 0); replay.audio.matchEndSound(winner, 'game');
+      expect(replay.crowd.end.mock.calls, `${mode}, side ${winner} wins`).toEqual(live.crowd.end.mock.calls);
+    }
   });
 
   it('the attract match plays its ball and whistle, but has no crowd', () => {
@@ -74,5 +91,17 @@ describe('the crowd stays with its match (#2878)', () => {
     player.advance(); watch(); expect(player.playing).toBe(false);
     expect(crowd.stop).not.toHaveBeenCalled(); expect(crowd.reset).not.toHaveBeenCalled();
     S.replayPlayer = null; watch(); expect(crowd.reset).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a hidden tab (#2878)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  it('stops the crowd when the tab is hidden, not when it comes back', () => {
+    vi.stubGlobal('MutationObserver', class { observe(): void {} });
+    const doc = Object.assign(new EventTarget(), { hidden: false, documentElement: {} }), stop = vi.spyOn(matchCrowd, 'stop');
+    wireAudio(doc as unknown as Document, setup().S);
+    doc.dispatchEvent(new Event('visibilitychange')); expect(stop).not.toHaveBeenCalled();
+    doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
+    doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
   });
 });

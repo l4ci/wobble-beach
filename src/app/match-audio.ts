@@ -17,8 +17,9 @@ export function createMatchAudio(app: AppState, sounds: typeof gameSounds, crowd
   function lost(winner: Side): boolean {
     const doc = S.replayPlayer?.doc;
     if (!doc) return deviceLost(app, winner);
-    const own = replayOwnSide(doc);
-    return own !== null && own !== winner;
+    // As in the live match (`deviceLost`): two people at one device always cheer the winner, also when a tournament replay knows the player's side.
+    const { mode } = doc.rules, own = replayOwnSide(doc);
+    return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
   }
   return {
     hitSound(idx, smash, speed) { crowd.hit(idx, smash); sounds.hitSound(idx, smash, speed); },
