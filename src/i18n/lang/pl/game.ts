@@ -84,6 +84,7 @@ export const plGame = {
   'ball.snowball': 'Śnieżka',
   'ball.citrus': 'Cytrusowa zagrywka',
   'ball.compass': 'Róża wiatrów',
+  'ball.golf': 'Piłka golfowa',
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",

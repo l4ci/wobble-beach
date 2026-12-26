@@ -34,7 +34,7 @@ async function connect(t: ReturnType<typeof setup>, pairType: () => Promise<Pair
   t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(waitMs);
   t.attempts[0].opts.onNegotiating?.(); await vi.advanceTimersByTimeAsync(afterMs);
   const channel = handChannel();
-  t.attempts[0].resolve({ channel, pairType, remoteFingerprint: null, onClose: () => () => {}, close() {} });
+  t.attempts[0].resolve({ channel, pairType, onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: null, onClose: () => () => {}, close() {} });
   await flush(); deliverHello(channel); await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
 }
 const sent = () => vi.mocked(fetch).mock.calls.filter(c => String(c[0]).endsWith('/connect-successes'));
@@ -148,7 +148,7 @@ describe('2581 the time to link is the negotiation, not the waiting around it', 
     t.attempts[0].opts.onNegotiating?.();      // the guest arrives
     await vi.advanceTimersByTimeAsync(800);
     const channel = handChannel();
-    t.attempts[0].resolve({ channel, pairType: async () => 'srflx', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    t.attempts[0].resolve({ channel, pairType: async () => 'srflx', onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: null, onClose: () => () => {}, close() {} });
     await flush(); await handshake(channel);
     t.svc.start(); await flush();
     expect(t.app.session.online.phase).toBe('playing');
@@ -161,7 +161,7 @@ describe('2581 the time to link is the negotiation, not the waiting around it', 
     t.attempts[0].opts.quick!.onSeat('host', 'ABCD'); t.attempts[0].opts.onNegotiating?.();
     await vi.advanceTimersByTimeAsync(1200);
     const channel = handChannel();
-    t.attempts[0].resolve({ channel, pairType: async () => 'relay', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    t.attempts[0].resolve({ channel, pairType: async () => 'relay', onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: null, onClose: () => () => {}, close() {} });
     await flush(); await handshake(channel);
     await vi.advanceTimersByTimeAsync(12_000);   // the countdown and the player's accept decision
     channel.deliver({ t: 'accept' }); await vi.advanceTimersByTimeAsync(5_000);
@@ -172,7 +172,7 @@ describe('2581 the time to link is the negotiation, not the waiting around it', 
   it('a failed negotiation start (no onNegotiating call) sends no report rather than an inflated one', async () => {
     const t = setup(); t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(3000);
     const channel = handChannel();
-    t.attempts[0].resolve({ channel, pairType: async () => 'host', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    t.attempts[0].resolve({ channel, pairType: async () => 'host', onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: null, onClose: () => () => {}, close() {} });
     await flush(); deliverHello(channel); await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
     expect(t.app.session.online.phase).toBe('playing');
     expect(sent()).toHaveLength(0);

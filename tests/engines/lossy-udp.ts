@@ -15,6 +15,8 @@ export interface LossyForwarder {
   /** One-way delay in ms added to every datagram; a pair gives the delay of what `pages[0]` and what `pages[1]` sends. A constant delay keeps the order. */
   delayMs: number | readonly [number, number];
   stats: { relayed: number; dropped: number };
+  /** The paths made so far carry nothing from now on, as after a change of the network; connections made later work. */
+  cut(): void;
   close(): void;
 }
 
@@ -52,9 +54,10 @@ export async function lossyForwarder(pages: Page[], seed = 1): Promise<LossyForw
   let state = seed >>> 0 || 1;
   const random = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const sockets: Socket[] = [];
+  let paths: { dead: boolean }[] = [];
   let closed = false;
-  const forwarder: LossyForwarder = { loss: 0, delayMs: 0, stats: { relayed: 0, dropped: 0 }, close: () => { closed = true; sockets.forEach(s => s.close()); } };
-  const pass = () => { if (random() < forwarder.loss) { forwarder.stats.dropped++; return false; } forwarder.stats.relayed++; return true; };
+  const forwarder: LossyForwarder = { loss: 0, delayMs: 0, stats: { relayed: 0, dropped: 0 }, cut: () => { for (const p of paths) p.dead = true; paths = []; }, close: () => { closed = true; sockets.forEach(s => s.close()); } };
+  const pass = (path: { dead: boolean }) => { if (path.dead || random() < forwarder.loss) { forwarder.stats.dropped++; return false; } forwarder.stats.relayed++; return true; };
   const later = (from: number, send: () => void) => {
     const go = () => { if (!closed) send(); }, ms = typeof forwarder.delayMs === 'number' ? forwarder.delayMs : forwarder.delayMs[from]!;
     if (ms > 0) setTimeout(go, ms); else go();
@@ -69,9 +72,11 @@ export async function lossyForwarder(pages: Page[], seed = 1): Promise<LossyForw
       let p = ports.get(key);
       if (!p) {
         // `listen`: the local browser sends here, thinking it is the remote one. `out`: the datagrams go on from here to the real remote.
+        const path = { dead: false };
+        paths.push(path);
         let local: { address: string; port: number } | undefined;
-        const listen: Socket = createSocket('udp4', (msg, rinfo) => { local = rinfo; if (pass()) later(side, () => out.send(msg, port, ip)); });
-        const out: Socket = createSocket('udp4', msg => { if (local && pass()) later(1 - side, () => listen.send(msg, local!.port, local!.address)); });
+        const listen: Socket = createSocket('udp4', (msg, rinfo) => { local = rinfo; if (pass(path)) later(side, () => out.send(msg, port, ip)); });
+        const out: Socket = createSocket('udp4', msg => { if (local && pass(path)) later(1 - side, () => listen.send(msg, local!.port, local!.address)); });
         sockets.push(listen, out);
         p = Promise.all([bind(out), bind(listen)]).then(([, l]) => l);
         ports.set(key, p);

@@ -143,12 +143,16 @@ window.__wbNetPlay = async (delay, ticks) => {
   if (!link) throw new ConnectError('not-found');
   const l = await link;
   const p = peer(netSide, l.channel, delay);
+  // Read halfway: neither side can finish without the inputs the other one still has to send, so both links are open. After the
+  // play the other side may have closed already, and a closed connection has no pair any more.
+  let pair: PairType | undefined;
   while (p.runner.ticks < ticks && p.lockstep.state !== 'desync') {
+    if (pair === undefined && p.runner.ticks >= ticks / 2) pair = await l.pairType();
     p.runner.tick();
     await pause(TICK_MS);
   }
   await pause(300);   // the last checksums are still on their way
-  const result = { sum: checksumMatch(p.match), state: p.lockstep.state, ticks: p.runner.ticks, pair: await l.pairType() };
+  const result = { sum: checksumMatch(p.match), state: p.lockstep.state, ticks: p.runner.ticks, pair: pair ?? 'unknown' };
   p.runner.dispose();
   l.close();
   return result;

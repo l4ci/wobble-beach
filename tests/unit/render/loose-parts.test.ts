@@ -14,6 +14,7 @@ const LOOSE = [
   'longhair', 'santabeard', 'fumanchu',
   'boardshorts', 'bucketspadebelt', 'checkedcoat', 'chickenbody',
   'mummybody', 'samuraiarmor', 'tongue', 'ninjasuit',
+  'avengercape', 'musketeerhat', 'dogtags',
 ] as const;
 
 /** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */

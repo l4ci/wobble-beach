@@ -37,7 +37,7 @@ describe('a row of online matches (#2889)', () => {
   const MATCH = 4 * 60_000;
   // Per match both players connect, one connection drops and each page reloads once; every event makes both sides ask again.
   const events = [30_000, 160_000, 200_000];
-  function evening(addressA: string, addressB: string, rematch: boolean) {
+  function evening(addressA: string, addressB: string, rematch: boolean, deadSocketHeld = false) {
     const { rooms, request, refused, advance } = setup(MATCH * 2);
     const usernames = new Set<string>();
     let asks = 0, served = 0;
@@ -57,7 +57,7 @@ describe('a row of online matches (#2889)', () => {
       let played = 0;
       for (const at of events) {
         advance(at - played); played = at;
-        rooms.leave(guest, true);
+        if (!deadSocketHeld) rooms.leave(guest, true);
         guest = member(addressB);   // a new socket has no reuse hint after a reload
         const back = rooms.join(code, guest, seat);
         if ('error' in back) throw new Error(back.error);
@@ -68,6 +68,11 @@ describe('a row of online matches (#2889)', () => {
     }
     return { asks, served, refused, usernames };
   }
+  it.each(['home', 'away'])('needs no more credentials when the player comes back while the server still holds the dead socket (#2931, other side at %s)', other => {
+    const count = (held: boolean) => { const { asks, served, usernames, refused } = evening('home', other, true, held); return { asks, served, usernames: usernames.size, refused: refused.mock.calls.length }; };
+    expect(count(true)).toEqual(count(false));
+    expect(count(true).refused).toBe(0);
+  });
   it.each([
     ['two addresses, new rooms', 'home', 'away', false],
     ['two addresses, rematches', 'home', 'away', true],
