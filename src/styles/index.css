@@ -40,6 +40,7 @@
 
 @import './app-controls.css';
 @import './link-status.css';
+@import './match-viewers.css';
 
 @import './components/control-bar.css';
 @import './components/chart.css';

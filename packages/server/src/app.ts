@@ -79,6 +79,8 @@ export interface AppDeps {
   watch?: Partial<WatchLimits> & { enabled?: boolean };
   /** Tournaments between devices (#2892): the bounds of their sockets; tests lower them. */
   tournamentRooms?: Partial<TourSocketLimits>;
+  /** Clients keep both sides of a match in step (#2925); false tells them not to. Absent: on. */
+  clockAlign?: boolean;
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
@@ -223,7 +225,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, async account => (await deps.store.friends.presence(account))?.showStatus === true, deps.watch);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds }, metrics.observe, deps.turn, ranked, watch);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign }, metrics.observe, deps.turn, ranked, watch);
   tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);

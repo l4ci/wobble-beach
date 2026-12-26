@@ -140,6 +140,7 @@ legal-page single-sheet-atom
 level-ring per-state-atom
 line-chart per-state-atom
 board-hosts per-state-atom
+match-viewers composition
 menu-brand per-state-atom
 menu-button per-state-atom
 modal-popup composition

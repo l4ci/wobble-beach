@@ -1,5 +1,6 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
+import { mountMatchViewers } from '../../ui/components/match-viewers';
 import { mountLinkStatus } from '../../ui/components/link-status';
 import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
@@ -169,6 +170,8 @@ export interface MatchScreens {
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
+  /** The eye with the number of spectators, for the two players (#2895). */
+  matchViewers: ReturnType<typeof mountMatchViewers>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
   appControls: ReturnType<typeof mountAppControls>;
   /** Cached HUD size and safe area, shared by the frame and the online overlays (#1873). */
@@ -309,16 +312,18 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
   const { app } = h.core.host;
   const hud = createHudPresentation();
-  const scoreBox = () => {
+  const scoreArgs = () => {
     const phase = app.session.match.phase;
     const flags = ruleFlags(G.ruleInputs(app.session));
-    const scoreBlockBox = gameView.current()?.scoreBlockBox;   // the HUD's code: there once a match or replay started (#2088)
-    return phase === 'menu' || phase === 'tourney' || !scoreBlockBox ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp);
+    const code = gameView.current();   // the HUD's code: there once a match or replay started (#2088)
+    return phase === 'menu' || phase === 'tourney' || !code ? null : { code, args: [fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp] as const };
   };
+  const scoreBox = () => { const s = scoreArgs(); return s && s.code.scoreBlockBox(...s.args); };
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
+  const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); } });
   const rotateHint = mountRotateHint(document.body);
-  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, matchViewers, onlinePause, appControls, hud, showControlHint };
 }

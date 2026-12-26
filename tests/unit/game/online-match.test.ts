@@ -292,6 +292,15 @@ describe('OnlineMatch', () => {
     expect(h.m.view()).toMatchObject({ phase: 'playing', departureEnd: null });
   });
 
+  it('2925 a new link that replaces a running one at once drops what the clock alignment measured on the old one', () => {
+    const { m, app, clock } = host();
+    let relinked = 0;
+    const runner = app.session.online.runner!, original = runner.relinked;
+    runner.relinked = () => { relinked++; original(); };
+    clock.ms = 1_000; m.linkLost(); m.linkRestored(handChannel());   // no tick between the two: the runner never sees the match held
+    expect(relinked).toBe(1);
+  });
+
   it('1410 AC-2 after the ranked 0:0 window both seats agree with the server: no result before tick 120, a result from it', () => {
     const departures = (verified: number) => {
       const stayer = rankedHost(verified, () => true, () => true), leaver = rankedHost(verified, () => false);
