@@ -2,7 +2,7 @@ import { inputKey, normalizeInputs, type InputCapabilities, type InputSelection 
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
-import type { SaveRepository, SaveResult } from './repository';
+import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 
 export interface ChoiceEnv {
   kv: KeyValueStore;
@@ -28,7 +28,7 @@ export class ChoiceJournal implements SaveRepository {
   private active: string | null | undefined;
   private count = 0;
 
-  constructor(private readonly inner: SaveRepository, private readonly env: ChoiceEnv) {}
+  constructor(private readonly inner: SaveRepository & Partial<Pick<LockableSaveRepository, 'withWriteLock'>>, private readonly env: ChoiceEnv) {}
 
   /** The first storage step of a start, before anything is loaded: also applies the choices the last page could not write. */
   async initializeInputs(caps: InputCapabilities): Promise<SaveResult> {
@@ -50,7 +50,10 @@ export class ChoiceJournal implements SaveRepository {
     return loaded;
   }
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
-    if (activeId !== this.active) { this.active = activeId; this.record(KEYS.choiceActive, { id: activeId }); }
+    // Deleting the active profile activates another one too, but that is no choice: without the deletion it must not stay.
+    const deleted = !!this.active && !profiles.some(p => p.id === this.active);
+    if (activeId !== this.active && !deleted) this.record(KEYS.choiceActive, { id: activeId });
+    this.active = activeId;
     return this.landing(KEYS.choiceActive, () => this.inner.saveProfiles(profiles, activeId));
   }
 
@@ -82,13 +85,18 @@ export class ChoiceJournal implements SaveRepository {
     let keys: string[] = [];
     try { keys = (this.env.kv.keys?.() ?? []).filter(k => k.startsWith(KEYS.choicePrefix)); } catch { /* unreadable: nothing to apply */ }
     if (keys.length === 0) return;
-    const { profiles, activeId } = await this.inner.loadProfiles();
+    // `AccountRepository` has no such lock: its saves put only the changed profiles onto the stored list.
+    if (this.inner.withWriteLock) await this.inner.withWriteLock(writer => this.apply(keys, writer));
+    else await this.apply(keys, this.inner);
+  }
+  private async apply(keys: string[], repo: SaveRepository): Promise<void> {
+    const { profiles, activeId } = await repo.loadProfiles();
     for (const key of keys.sort()) {   // the switch first: its list is the one just loaded
-      // Read again right before the save asks for the lock: a choice another tab makes after this waits behind it and wins.
+      // Read again right before the save: a choice another tab makes after this waits for the lock behind it and wins.
       const raw = this.read(key), choice = parse(raw);
       const known = choice?.scope === this.env.scope() && (choice.id === null || profiles.some(p => p.id === choice.id));
-      if (choice && known && choice.inputs) await this.landing(key, () => this.inner.setInputSelection(choice.id, choice.inputs!));
-      else if (choice && known && choice.id !== null && choice.id !== activeId) await this.landing(key, () => this.inner.saveProfiles(profiles, choice.id));
+      if (choice && known && choice.inputs) await this.landing(key, () => repo.setInputSelection(choice.id, choice.inputs!));
+      else if (choice && known && choice.id !== null && choice.id !== activeId) await this.landing(key, () => repo.saveProfiles(profiles, choice.id));
       else this.remove(key, raw);   // of another account, of a deleted profile, already stored or damaged
     }
   }

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../../../src/config/types';
+import { newProfileStats } from '../../../src/profile/model';
 import { AccountRepository } from '../../../src/storage/account-repository';
 import { ChoiceJournal } from '../../../src/storage/choice-journal';
 import { KvRepository, type KeyValueStore } from '../../../src/storage/kv-repository';
@@ -123,6 +124,33 @@ describe.each<Kind>(['local', 'guest', 'account'])('a choice whose write waits f
     expect((await b.boot(kind)).activeId).toBe('p');
   });
 
+  it('records no switch when the active profile is deleted', async () => {
+    const b = browser(); await b.seeded(kind);
+    const page = await b.boot(kind), release = b.hold();
+    void page.repo.saveProfiles(page.profiles.filter(p => p.id !== 'p'), 'q'); page.close();
+    expect(b.records()).toEqual([]);
+    release();
+    const next = await b.boot(kind);
+    expect(next.profiles.map(p => p.id)).toEqual(['p', 'q', 'r']);
+    expect(next.activeId).toBe('p');
+  });
+
+  it('keeps a rename that another tab requests while a start applies the choice', async () => {
+    const b = browser(); await b.seeded(kind);
+    const page = await b.boot(kind), other = await b.boot(kind); let release = b.hold();
+    void page.repo.saveProfiles(page.profiles, 'q'); page.close(); release();
+    // The rename is requested at the first read of the profile list by the start that applies the record.
+    const get = b.kv.get; let renamed: Promise<unknown> | undefined;
+    release = b.hold(); const next = b.boot(kind); await tasks();
+    b.kv.get = key => {
+      if (key === 'bv.choice.active' && !renamed) { other.profiles[0]!.name = 'Renamed'; renamed = other.repo.saveProfiles(other.profiles, 'q'); }
+      return get(key);
+    };
+    release(); await next; await renamed;
+    expect(renamed).toBeDefined();
+    expect((await b.boot(kind)).profiles.map(p => p.name)).toEqual(['Renamed', 'q', 'r']);
+  });
+
   it('drops a choice for a profile that is gone', async () => {
     const b = browser(); await b.seeded(kind);
     const page = await b.boot(kind), other = await b.boot(kind), release = b.hold();
@@ -134,6 +162,16 @@ describe.each<Kind>(['local', 'guest', 'account'])('a choice whose write waits f
     expect(next.choices).not.toHaveProperty('profile:q');
     expect(b.records()).toEqual([]);
   });
+});
+
+const accept = async () => ({ ok: true }) as const, refuse = async () => ({ ok: false, reason: 'local' }) as const;
+const stub = { saveProfiles: accept, setInputSelection: accept, deleteInputSelection: accept } as unknown as SaveRepository;
+
+it('hands statistics to the wrapped repository', async () => {
+  const saveStats = vi.fn(accept), stats = newProfileStats();
+  const repo = new ChoiceJournal({ ...stub, saveStats }, { kv: browser().kv, scope: () => null, pageId: 'x' });
+  expect(await repo.saveStats('p', stats)).toEqual({ ok: true });
+  expect(saveStats).toHaveBeenCalledExactlyOnceWith('p', stats);
 });
 
 describe('the record of a choice', () => {
@@ -160,6 +198,29 @@ describe('the record of a choice', () => {
     for (const key of b.records()) c.kv.set(key, b.kv.get(key)!);
     expect((await c.boot('account')).activeId).toBe('p');
     expect(c.records()).toEqual([]);
+  });
+
+  it('stays when the save fails', async () => {
+    const b = browser(), repo = new ChoiceJournal({ ...stub, saveProfiles: refuse, setInputSelection: refuse }, { kv: b.kv, scope: () => null, pageId: 'x' });
+    expect(await repo.saveProfiles([profile('p')], 'p')).toEqual({ ok: false, reason: 'local' });
+    expect(await repo.setInputSelection('p', ['wasd'])).toEqual({ ok: false, reason: 'local' });
+    expect(b.records().sort()).toEqual(['bv.choice.active', 'bv.choice.input.profile:p']);
+  });
+
+  it('goes with the deleted input choice', async () => {
+    const b = browser(), repo = new ChoiceJournal({ ...stub, setInputSelection: refuse }, { kv: b.kv, scope: () => null, pageId: 'x' });
+    await repo.setInputSelection('p', ['wasd']);
+    expect(b.records()).toHaveLength(1);
+    expect(await repo.deleteInputSelection('p')).toEqual({ ok: true });
+    expect(b.records()).toEqual([]);
+  });
+
+  it.each(['get', 'set', 'remove'] as const)('never fails the click or the save when localStorage throws on %s', async method => {
+    const b = browser(), kv = { ...b.kv, [method]: () => { throw new Error('blocked'); } };
+    const repo = new ChoiceJournal(stub, { kv, scope: () => null, pageId: 'x' });
+    let saves: Promise<unknown>[] = [];
+    expect(() => { saves = [repo.saveProfiles([profile('p')], 'p'), repo.setInputSelection('p', ['wasd'])]; }).not.toThrow();
+    expect(await Promise.all(saves)).toEqual([{ ok: true }, { ok: true }]);
   });
 
   it('ignores a damaged record', async () => {
