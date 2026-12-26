@@ -92,14 +92,13 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
-  let profileTab = 'settings', statsTab = 'stats', statsFrom = 'menu';
+  let statsTab = 'stats', statsFrom = 'menu';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
   const profileHandle = {
     from: vi.fn(() => 'step1'),
-    show: vi.fn((_from: string, tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
-    reopen: vi.fn((tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
-    setTab: vi.fn((tab: string) => { profileTab = tab; }), tab: () => profileTab, leave: vi.fn(),
+    show: vi.fn((_from: string) => { visible = 'm-profile'; }), leave: vi.fn(),
   };
+  const account = { show: vi.fn(() => { visible = 'm-account'; }) }, newProfile = { open: vi.fn(() => { visible = 'm-newprofile'; }) };
   const statsHandle = {
     show: vi.fn((from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; statsFrom = from; }),
     setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(), from: () => statsFrom,
@@ -116,9 +115,9 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const player = { current: () => (visible === 'm-player' ? playerId : null), open: vi.fn((id: string) => { visible = 'm-player'; playerId = id; }) };
   const ownProfile = { open: vi.fn(() => { visible = 'm-me'; }) };
   let signedIn = true;
-  const friends = { open: vi.fn(() => { visible = 'm-friends'; }) };
+  const friends = { open: vi.fn((_tab?: string) => { visible = 'm-friends'; }) };
   const routes = createScreenRoutes({
-    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
+    session: app.session, router, menu, profile: profileHandle, account, newProfile, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
@@ -126,7 +125,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
     friends, signedIn: () => signedIn,
     openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { friends, signOut: () => { signedIn = false; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { account, newProfile, friends, signOut: () => { signedIn = false; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -209,28 +208,11 @@ describe('stats screen routes', () => {
     expect(g.openLeaderboard).not.toHaveBeenCalled();
     expect(g.notice).toHaveBeenCalledTimes(1);
   });
-  it.each([['m-step1', 'menu'], ['m-online', 'direct'], ['m-sub', 'direct'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388, #1426)', (previous, from) => {
+  it.each([['m-step1', 'menu'], ['m-online', 'direct'], ['m-sub', 'direct']] as const)('from %s, /leaderboard opens with the opener %s (#1388, #1426)', (previous, from) => {
     const f = routeFixture();
     f.setVisible(previous);
     f.routes.apply(at('/leaderboard'), 'history');
     expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith(from);
-  });
-  it('keeps the profile open under the leaderboard and returns to it as it was (#1388)', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/profile'), 'initial');
-    f.routes.apply(at('/leaderboard'), 'history');
-    expect(f.profile.leave).not.toHaveBeenCalled();
-    f.routes.apply(at('/profile'), 'history');
-    expect(f.profile.show).toHaveBeenCalledTimes(1);
-    expect(f.profile.reopen).toHaveBeenCalledExactlyOnceWith('settings');
-    expect(f.profile.leave).not.toHaveBeenCalled();
-  });
-  it('leaves the profile when the leaderboard opened from it goes elsewhere (#1388)', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/profile'), 'initial');
-    f.routes.apply(at('/leaderboard'), 'history');
-    f.routes.apply(at(''), 'history');
-    expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
   it('Back from a player profile reopens the leaderboard with its own opener (#2325)', () => {
     const f = routeFixture();
@@ -238,23 +220,11 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/leaderboard'), 'history');
     expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
   });
-  it('Back from the profile editor that Change opened keeps the leaderboard\'s own opener (#2882)', () => {
+  it('Back from the Account panel that Change opened keeps the leaderboard\'s own opener (#2882)', () => {
     const f = routeFixture();
-    f.routes.apply(at('/profile'), 'initial');
-    f.setLeaderboardFrom('menu'); f.profile.from.mockReturnValue('leaderboard');
+    f.setLeaderboardFrom('menu'); f.setVisible('m-account');
     f.routes.apply(at('/leaderboard'), 'history');
     expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
-  });
-  it('keeps the profile open under leaderboard and player profile, and leaves it on the way elsewhere (#2325)', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/profile'), 'initial');
-    f.routes.apply(at('/leaderboard'), 'history');
-    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'history');
-    f.routes.apply(at('/leaderboard'), 'history');
-    expect(f.profile.leave).not.toHaveBeenCalled();
-    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'history');
-    f.routes.apply(at(''), 'history');
-    expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
   it('opens stats from the profile by address without the own card opener; the profile has no stats entry', () => {
     const f = routeFixture();
@@ -262,7 +232,6 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/profile/stats'), 'history');
     expect(f.stats.show).toHaveBeenCalledWith('menu', 'stats');
     f.routes.apply(at('/profile'), 'history');
-    expect(f.profile.reopen).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-profile');
   });
 });
@@ -275,11 +244,11 @@ describe('own profile card route (#2325 T4)', () => {
     expect(f.visibleScreen()).toBe('m-me');
     expect(f.routes.route()).toBe('/me');
   });
-  it('a step back from the profile tabs or the statistics returns to the card and closes them', () => {
+  it('a step back from the editor or the statistics returns to the card and closes them', () => {
     const f = routeFixture();
     f.routes.apply(at('/me'), 'initial');
     f.routes.apply(at('/profile'), 'history');
-    expect(f.profile.show).toHaveBeenLastCalledWith('card', 'settings');
+    expect(f.profile.show).toHaveBeenLastCalledWith('card');
     f.routes.apply(at('/me'), 'history');
     expect(f.profile.leave).toHaveBeenCalledOnce();
     f.routes.apply(at('/profile/stats'), 'history');
@@ -321,43 +290,41 @@ describe('stats opened from the pause list', () => {
   });
 });
 
-describe('account tab routes', () => {
-  it.each(['/account', '/profile/account'])('opens %s on the Konto tab of the profile', path => {
+describe('account, invite and new profile routes (#2888)', () => {
+  it.each(['/account', '/profile/account'])('opens %s on the Account panel and reports /profile/account', path => {
     const f = routeFixture();
     f.routes.apply(at(path), 'initial');
-    expect(f.visibleScreen()).toBe('m-profile');
-    expect(f.profile.tab(), `expected tab 'account', got '${f.profile.tab()}'`).toBe('account');
-  });
-  it('canonicalises /account to /profile/account and reports it while the Konto tab is visible', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/account'), 'initial');
+    expect(f.account.show).toHaveBeenCalledExactlyOnceWith();
+    expect(f.visibleScreen()).toBe('m-account');
     expect(f.routes.route()).toBe('/profile/account');
-    f.profile.setTab('settings');
-    expect(f.routes.route()).toBe('/profile');
   });
-  it('switches the tab in place when the profile is already visible', () => {
+  it('reports the account as unavailable on a build without the account service', () => {
     const f = routeFixture();
-    f.routes.apply(at('/profile'), 'initial');
-    f.routes.apply(at('/profile/account'), 'history');
-    expect(f.profile.show).toHaveBeenCalledTimes(1);
-    expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
+    f.disableAccount();
+    f.routes.apply(at('/profile/account'), 'initial');
+    expect(f.account.show).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.notice).toHaveBeenCalledOnce();
   });
-  it('opens /profile/invite on the invite tab and reports it while that tab is visible (#1703)', () => {
+  it('opens /profile/invite of an old link on the Friends tab and reports the address of Friends (#1703)', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile/invite'), 'initial');
-    expect(f.profile.show).toHaveBeenCalledWith('step1', 'invite');
-    expect(f.routes.route()).toBe('/profile/invite');
-    f.routes.apply(at('/profile/account'), 'history');
-    expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
-    f.routes.apply(at('/profile/invite'), 'history');
-    expect(f.profile.setTab).toHaveBeenLastCalledWith('invite');
+    expect(f.friends.open).toHaveBeenCalledExactlyOnceWith('friends');
+    expect(f.visibleScreen()).toBe('m-friends');
+    expect(f.routes.route()).toBe('/friends');
     expect(f.notice).not.toHaveBeenCalled();
+  });
+  it('opens /profile/new on the new profile panel', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile/new'), 'initial');
+    expect(f.newProfile.open).toHaveBeenCalledOnce();
+    expect(f.routes.route()).toBe('/profile/new');
   });
   it('sends /account without a profile to onboarding first', () => {
     const f = routeFixture(null);
     f.routes.apply(at('/account'), 'initial');
     expect(f.menu.openMenu).toHaveBeenCalledWith('start');
-    expect(f.profile.show).not.toHaveBeenCalled();
+    expect(f.account.show).not.toHaveBeenCalled();
   });
   it('restores the online status board as `address` or `history`, never as a new search (#1666)', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) });

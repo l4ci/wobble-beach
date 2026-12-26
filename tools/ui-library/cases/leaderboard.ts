@@ -60,7 +60,7 @@ async function mount(fixture: FixtureContext, visibility: 'public' | 'private', 
   const handle = mountLeaderboard(cardRoot(), {
     ...model.ctx,
     query: { features: model.ctx.query.features, phase: 'menu', online },
-    actions: { showProfile: from => fixture.emit({ name: 'leaderboard.change', value: from }), online: { ranked: () => fixture.emit({ name: 'leaderboard.ranked' }) } },
+    actions: { online: { ranked: () => fixture.emit({ name: 'leaderboard.ranked' }) } },
     screens: { onlineStatus: { open: from => fixture.emit({ name: 'leaderboard.search', value: from }) } } as LeaderboardPorts['screens'],
   }, () => fixture.emit({ name: 'leaderboard.back' }));
   model.ctx.router.register(handle.def, handle.el);

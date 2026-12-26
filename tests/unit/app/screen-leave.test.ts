@@ -28,17 +28,18 @@ const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/onli
  * The route intake's leave rules as `apply` wrote them before the table (screen-routes.ts at fd3ae606a), plus #2325: a player
  * profile (`/p/<id>`) opened from the leaderboard keeps the profile under it, like the leaderboard does; and #2373: a player
  * profile opened from a name in the replay viewer keeps the replay under it until the way leads elsewhere.
+ * #2888: no panel keeps the profile editor or the statistics under it any more, the Account panel belongs to the Settings transaction
+ * like the editor, and `/profile/invite` leads to Friends.
  */
 function routeBefore(previous: ScreenId | null, path: string, settingsTarget: boolean): { calls: Call[]; returned: boolean } {
-  const player = path.startsWith('/profile') || path === '/account' || path === '/leaderboard' || path.startsWith('/p/');
-  const editor = ['/settings', '/account', '/profile', '/profile/account', '/profile/invite'].includes(path);
+  const editor = ['/settings', '/account', '/profile', '/profile/account'].includes(path);
   const calls: Call[] = [];
   if ((previous === 'm-replay-viewer' || previous === 'm-player') && path !== '/replays/view' && !path.startsWith('/p/')) calls.push('replay');
   if (previous === 'm-quests-screen') calls.push('quests');
-  if (previous === 'm-stats' && !player) calls.push('stats');
-  if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard' || previous === 'm-player') && !player) calls.push('profile');
+  if (previous === 'm-stats' && path !== '/profile/stats' && path !== '/profile/achievements') calls.push('stats');
+  if (previous === 'm-profile' && path !== '/profile') calls.push('profile');
   if (previous === 'm-inventory' && path !== '/inventory') calls.push('inventory');
-  const settings = (previous === 'm-settings' || previous === 'm-profile') && !editor && settingsTarget;
+  const settings = (previous === 'm-settings' || previous === 'm-profile' || previous === 'm-account') && !editor && settingsTarget;
   if (settings) calls.push('settings');
   return { calls, returned: settings };
 }

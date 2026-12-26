@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, nextMilestone, shownEconomy, thresholdFor, tournamentAward } from '../../../src/profile/economy';
+import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, shownEconomy, thresholdFor, tournamentAward } from '../../../src/profile/economy';
 import { tournamentAwards } from '../../../src/profile/tournament-awards';
 import { itemById } from '../../../src/data/items';
 import { seededRng } from '../../../src/sim/rng';
@@ -273,19 +273,6 @@ describe('levelRewards milestones', () => {
       expect(levelRewards(l - 1, l).items).toEqual([id]);
       expect(milestoneItemsUpTo(l - 1)).not.toContain(id);
     }
-  });
-});
-
-describe('nextMilestone', () => {
-  it('names the next milestone level with its item', () => {
-    expect(nextMilestone(1)).toEqual({ level: 5, item: 'headband:gold', gold: 100 });
-    expect(nextMilestone(5)).toEqual({ level: 15, item: 'cap:gold', gold: 300 });
-    expect(nextMilestone(19)).toEqual({ level: 25, item: 'wizard:gold', gold: 500 });
-  });
-  it('past level 35 it is the next level ending in 5 with double gold', () => {
-    expect(nextMilestone(25)).toEqual({ level: 35, item: 'crown:gold', gold: 700 });
-    expect(nextMilestone(35)).toEqual({ level: 45, item: null, gold: 1800 });
-    expect(nextMilestone(45)).toEqual({ level: 55, item: null, gold: 2200 });
   });
 });
 
