@@ -15,7 +15,7 @@ const HTML = `<button type="button" class="live-strip" id="live-strip"><span cla
 
 /**
  * The wide entry under the Online tiles of the play screen (#2895). It opens the list in every state: an empty list offers a match, a
- * failed one a retry. A server without live watching has no entry.
+ * failed one a retry. Whether it is there is decided when the play screen opens (`offered`): a server without live watching has no entry.
  */
 export function mountLiveStrip(container: HTMLElement, live: Pick<LiveWatchUi, 'list'>, open: () => void): { render(): void } {
   container.insertAdjacentHTML('beforeend', HTML);
@@ -24,7 +24,7 @@ export function mountLiveStrip(container: HTMLElement, live: Pick<LiveWatchUi, '
   applyI18n(el);
   const render = (): void => {
     const text = liveStripText(live.list);
-    el.hidden = live.list.state === 'off';
+    el.hidden = !live.list.offered;
     if (line.textContent !== text) line.textContent = text;
   };
   render();

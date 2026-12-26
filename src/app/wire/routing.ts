@@ -159,7 +159,7 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id === 'm-step2') assignSkins(app, profileAt);
-  h.live.want(id === 'm-watch' ? 'list' : id === 'm-sub' ? 'strip' : null);
+  h.live.want(id === 'm-watch' ? 'list' : id === 'm-sub' ? 'strip' : id === 'm-step1' ? 'home' : null);
   h.menuBrandSlot.ref.show(id);
   h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();

@@ -1,10 +1,10 @@
 import { t } from '../../i18n';
 import { beachPart, beachPicture } from '../components/beach-picture';
 import { closeButton } from '../components/close-button';
-import { liveCount, setLiveCount } from '../components/live-count';
+import { liveCount, liveScore, setLiveCount } from '../components/live-count';
 import type { SessionQuery } from '../context';
 import type { LiveMatchView, LiveWatchUi } from '../contracts/live-watch';
-import { closestTarget, esc } from '../dom';
+import { closestTarget } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn } from '../router';
 import { WATCH_VIEW_DEF } from './defs';
@@ -71,7 +71,7 @@ export function mountWatchView(root: HTMLElement, ctx: WatchViewPorts): WatchVie
     text.textContent = end.text; text.hidden = !end.text;
     // Nobody is named for a match that may not be watched.
     const looks = m.phase === 'over' ? m.looks : null;
-    picture(looks ? beachPicture({ frame: 'card', sky: 'online', figures: 2, className: `rp-pic live-end-pic${m.winner === null ? '' : ` won-${m.winner}`}`, content: `<span class="rp-score">${esc(m.score.join(':'))}</span>` }) : '',
+    picture(looks ? beachPicture({ frame: 'card', sky: 'online', figures: 2, className: `rp-pic live-end-pic${m.winner === null ? '' : ` won-${m.winner}`}`, content: `<span class="rp-score">${liveScore(m.score)}</span>` }) : '',
       looks ? watchFigures(looks, ctx.query.features.skins, m.winner) : []);
     $('wv-retry').hidden = !end.retry;
     $('wv-list').classList.toggle('primary', !end.retry);

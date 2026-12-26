@@ -6,7 +6,7 @@ import type { Obligation } from '../types.ts';
 export const order = 37;
 export const caseDecls = [
   kase('mode-select-live', 'running', 'running-one', 'none', 'loading', 'failed', 'off'),
-  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed'),
+  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed', 'single'),
   kase('watch-list-empty', 'empty', 'empty-searching'),
   kase('watch-list-loading', 'loading'),
   kase('watch-list-failed', 'failed'),

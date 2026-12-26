@@ -4,7 +4,7 @@ import { setLang } from '../../../src/i18n';
 import { liveStripText } from '../../../src/ui/components/live-strip';
 import { watchEnd } from '../../../src/ui/screens/watch-view';
 
-const list = { state: 'ready', running: 0, matches: [], full: false } as const;
+const list = { state: 'ready', running: 0, matches: [], full: false, offered: true } as const;
 const look = (name: string): WatchLook => ({ name, country: 'DE', color: 'Rot', ball: 'classic', skin: { id: 'bumps', parts: [] } });
 const looks = [look('Mia'), look('Ben')] as const;
 

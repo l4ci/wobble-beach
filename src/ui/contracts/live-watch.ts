@@ -1,9 +1,11 @@
 import type { WatchKind, WatchLook, WatchMatch } from '@wobble/shared/protocol';
 import type { Side } from '../../sim/types';
 
-/** The running matches a player may watch (#2895). `off`: this server has no live watching, so its entry is hidden. */
+/** The running matches a player may watch (#2895). `off`: this server has no live watching. */
 export interface LiveMatchesView {
   readonly state: 'loading' | 'ready' | 'failed' | 'off';
+  /** Whether the play screen has the entry. Decided each time that screen opens, so nothing on it moves while a player looks at it. */
+  readonly offered: boolean;
   /** All of them; `matches` may hold fewer. */
   readonly running: number;
   readonly matches: readonly WatchMatch[];
@@ -31,8 +33,10 @@ export interface LiveMatchView {
 export interface LiveWatchUi {
   readonly list: LiveMatchesView;
   readonly match: LiveMatchView | null;
-  /** Which screen shows the list or its number now; it stays fresh only while one does. */
-  want(screen: 'list' | 'strip' | null): void;
+  /** Which screen shows the list or its number now; it stays fresh only while one does. The main menu asks once, for the play screen. */
+  want(screen: 'home' | 'list' | 'strip' | null): void;
+  /** The page shows again: an old list loads at once. */
+  refresh(): void;
   retry(): void;
   open(id: string): void;
   /** The player tapped a match without a free place. */

@@ -44,6 +44,10 @@
 .live-pic{cursor:pointer}
 .live-pic .live-count{position:absolute;top:7px;left:50%;transform:translateX(-50%);padding:3px 10px;border:2px solid var(--ink);border-radius:99px;background:#fff}
 .live-pic .rp-score{bottom:10px}
+/* The outline of the digits would touch the dots. */
+.live-colon{margin:0 .16em;font-style:normal}
+/* One match alone stands in the middle. */
+@media (min-width:641px){#wl-grid:has(> :only-child){grid-template-columns:minmax(0,calc(50% - 7px));justify-content:center}}
 .rp-card[data-full] .rp-pic{filter:grayscale(1);opacity:.6}
 .rp-card [data-live-full]{opacity:.6}
 .wl-act{margin:14px 0 0;text-align:center}

@@ -75,5 +75,19 @@ describe('the match a spectator sees (#2895)', () => {
     expect(p.append({ from: 120, n: 60, body: 'nonsense' })).toBe(false);
   });
 
-  it('names the winner only when the match was played to its end', () => { expect(joined(600).winner).toBeNull(); });
+  it('names no winner while the match runs or when it ended early', () => { const p = joined(600); p.finish(); for (let i = 0; i < 300; i++) p.advance(); expect([p.status, p.winner]).toEqual(['over', null]); });
+  it.each([0, 1] as const)('names side %i as the winner of a match played to its last point', winner => {
+    // The other side never moves, so every rally ends the same way.
+    const still = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }, rules = replayFixture(1, { mode: 'online', setsMode: 1 }).log.rules;
+    const full = { seed: 3, rules, frames: [] as (typeof log.frames)[number][] };
+    let end = replayMatch(full);
+    const busy = (t: number) => ({ ...still, left: t % 90 >= 45, right: t % 90 < 45, axis: t % 90 < 45 ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 });
+    for (let t = 0; end.phase !== 'over'; t++) { full.frames.push(winner ? [still, busy(t)] : [busy(t), still]); if (t % 600 === 599) end = replayMatch(full); }
+    const p = new LivePlayer({ ...doc, rules, seed: 3, body: '', length: 0 }, 60);
+    for (let from = 0; from < full.frames.length; from += 600) { const frames = full.frames.slice(from, from + 600); expect(p.append({ from, n: frames.length, body: encodeInputBody(frames) })).toBe(true); }
+    p.finish();
+    for (let i = 0; i < full.frames.length + 10 && p.status !== 'over'; i++) p.advance();
+    expect([p.status, p.winner]).toEqual(['over', end.sets[0] > end.sets[1] ? 0 : 1]);
+    expect(p.winner).toBe(winner);
+  });
 });

@@ -7,7 +7,7 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { DEFAULT_SKIN_REF } from '../../render/skins/registry';
 import { beachPart, beachPicture, paintBeachPictures, profileFigure } from '../components/beach-picture';
 import { closeButton } from '../components/close-button';
-import { liveCount, setLiveCount } from '../components/live-count';
+import { liveCount, liveScore, setLiveCount } from '../components/live-count';
 import { onlineCardModel } from '../components/online-card';
 import { flagIcon } from '../components/participant-mark';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
@@ -81,7 +81,7 @@ export function mountWatchList(root: HTMLElement, ctx: WatchListPorts): ScreenHa
       if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
       setLiveCount(node.querySelector<HTMLElement>('.live-count')!, m.viewers);
       const points = node.querySelector<HTMLElement>('.rp-score')!;
-      if (points.textContent !== score) points.textContent = score;
+      if (points.textContent !== score) points.innerHTML = liveScore(m.score);
       node.toggleAttribute('data-full', m.full);
       node.querySelector<HTMLElement>('[data-live-open]')!.hidden = m.full;
       node.querySelector<HTMLElement>('[data-live-full]')!.hidden = !m.full;

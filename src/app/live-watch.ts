@@ -8,7 +8,9 @@ import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchesView, LiveMatchPhase, LiveMatchView, LiveWatchUi } from '../ui/contracts/live-watch';
 
 /** How old the list may get while it, or only the number of matches, is on screen. */
-const REFRESH_MS = { list: 10_000, strip: 30_000 } as const;
+const REFRESH_MS = { home: Infinity, list: 10_000, strip: 30_000 } as const;
+/** How often a list that nobody sees is looked at, so that it loads soon after an own match. */
+const HIDDEN_MS = 1_000;
 /** A shorter stop is a slow connection that nobody has to read about. */
 const WAIT_MS = 2_000;
 
@@ -47,16 +49,26 @@ interface Watched { id: string; socket: WatchSocket | null; player: LivePlayer |
  * so nothing of it reaches this player's statistics, quests, rewards, replays or status.
  */
 export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
-  let list: LiveMatchesView = { state: 'loading', running: 0, matches: [], full: false };
-  let wanted: 'list' | 'strip' | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
+  let list: LiveMatchesView = { state: 'loading', offered: false, running: 0, matches: [], full: false };
+  /** Whether the server has live watching, as far as it answered. */
+  let there = false;
+  let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
   let watched: Watched | null = null;
 
   const setList = (next: Partial<LiveMatchesView>): void => { list = { ...list, ...next }; d.changed(); };
   function schedule(): void {
     if (timer !== null) d.clearTimeout(timer);
     timer = null;
-    if (!wanted) return;
-    timer = d.setTimeout(() => { timer = null; if (d.visible()) void load(); else { loadedAt = d.now(); schedule(); } }, Math.max(0, REFRESH_MS[wanted] - (d.now() - loadedAt)));
+    if (!wanted || wanted === 'home') return;
+    timer = d.setTimeout(due, Math.max(0, REFRESH_MS[wanted] - (d.now() - loadedAt)));
+  }
+  function due(): void { timer = null; if (d.visible()) void load(); else timer = d.setTimeout(due, HIDDEN_MS); }
+  function refresh(): void {
+    if (!wanted || (loadedAt !== -Infinity && d.now() - loadedAt < REFRESH_MS[wanted])) { if (timer === null) schedule(); return; }
+    if (timer !== null) d.clearTimeout(timer);
+    timer = null;
+    // The first reader does not wait, a list from before is due.
+    if (loadedAt === -Infinity || d.visible()) void load(); else schedule();
   }
   async function load(): Promise<void> {
     const mine = ++request;
@@ -65,6 +77,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
     if (mine !== request) return;
     const parsed = reply?.status === 200 ? parseWatchList(reply.body) : null;
     failures = parsed ? 0 : failures + 1;
+    there = reply?.status !== 404;
     schedule();
     if (parsed) setList({ state: 'ready', running: parsed.running, matches: parsed.matches.map(m => ({ ...m, looks: inCourtColors(m.looks) })) });
     else if (reply?.status === 404) setList({ state: 'off', running: 0, matches: [] });
@@ -132,12 +145,16 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
       return { phase: phase(w), looks: w.looks, kind: w.kind, viewers: w.viewers, score: score ?? [0, 0], winner: w.player?.winner ?? null };
     },
     want(screen) {
-      if (screen === wanted) return;
-      wanted = screen;
-      if (screen !== 'list') list = { ...list, full: false };
-      // The first reader does not wait for a timer.
-      if (screen && d.now() - loadedAt >= REFRESH_MS[screen]) { schedule(); void load(); } else schedule();
+      if (screen !== wanted) {
+        wanted = screen;
+        if (timer !== null) d.clearTimeout(timer);
+        timer = null;
+        if (screen !== 'list') list = { ...list, full: false };
+        if (screen === 'strip' && list.offered !== there) setList({ offered: there });
+      }
+      refresh();
     },
+    refresh,
     retry() { setList({ state: 'loading' }); void load(); },
     open(id) { list = { ...list, full: false }; d.showMatch(() => { start(id); }); },
     noPlace() { setList({ full: true }); },

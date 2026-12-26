@@ -7,6 +7,9 @@ export const EYE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 /** The eye with the number of spectators; the number has its own element, so a new one replaces the text alone. */
 export const liveCount = (viewers: number): string => `<span class="live-count" role="img" aria-label="${esc(t('watch.viewers', { n: viewers }))}">${EYE_ICON}<b>${viewers}</b></span>`;
 
+/** The score on a picture. The colon has its own element, so it can keep off the digits as it does on the court. */
+export const liveScore = ([a, b]: readonly [number, number]): string => `${a}<i class="live-colon">:</i>${b}`;
+
 /** Writes a new number into a `liveCount`. */
 export function setLiveCount(el: HTMLElement, viewers: number): void {
   const label = t('watch.viewers', { n: viewers }), number = el.querySelector('b')!;

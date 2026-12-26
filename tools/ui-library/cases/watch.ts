@@ -22,8 +22,8 @@ const matches = (): WatchMatch[] => [
   match('m3', 'event', [3, 1], 100, [look('Sunny', 'IT', 'Gelb'), look('Pebble', 'PL', 'Lila')], true),
   match('m4', 'quick', [0, 0], 0, [look('Wilhelmina Sandburg', 'AT', 'Türkis'), look('Bartholomew Wave', 'GB', 'Rot')]),
 ];
-const READY: LiveMatchesView = { state: 'ready', running: 4, matches: matches(), full: false };
-const EMPTY: LiveMatchesView = { state: 'ready', running: 0, matches: [], full: false };
+const READY: LiveMatchesView = { state: 'ready', offered: true, running: 4, matches: matches(), full: false };
+const EMPTY: LiveMatchesView = { state: 'ready', offered: true, running: 0, matches: [], full: false };
 
 let patch: { list(next: Partial<LiveMatchesView>): void; match(next: Partial<LiveMatchView>): void } | null = null;
 const act = () => { if (!patch) throw new Error('No live fixture is mounted'); return patch; };
@@ -32,7 +32,7 @@ const act = () => { if (!patch) throw new Error('No live fixture is mounted'); r
 function livePort(fixture: FixtureContext, list: LiveMatchesView, watched: LiveMatchView | null, render: () => void): LiveWatchUi {
   const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
   const port = {
-    list, match: watched, want: () => {}, retry: () => emit('watch.retry'), open: (id: string) => emit('watch.open', id),
+    list, match: watched, want: () => {}, refresh: () => {}, retry: () => emit('watch.retry'), open: (id: string) => emit('watch.open', id),
     noPlace: () => { port.list = { ...port.list, full: true }; emit('watch.noPlace'); }, again: () => emit('watch.again'), close: () => emit('watch.close'),
   };
   patch = {
@@ -93,7 +93,7 @@ const stripCase: LibraryCase = {
     stripText('none', key('watch.none'), EMPTY),
     stripText('loading', key('watch.loading'), { state: 'loading' }),
     stripText('failed', key('watch.failed'), { state: 'failed' }),
-    { state: 'off', selector: '#mg-online #oc-quick', absent: '#live-strip:not([hidden])', act: () => act().list({ state: 'off' }) },
+    { state: 'off', selector: '#mg-online #oc-quick', absent: '#live-strip:not([hidden])', act: () => act().list({ state: 'off', offered: false }) },
   ],
   mount: mountStrip,
 };
@@ -105,7 +105,7 @@ const listCase = (id: string, title: string, description: string, list: LiveMatc
 });
 const card = (id: string, inside = ''): string => `#wl-grid:not([hidden]) > [data-live="${id}"] ${inside}`;
 const listCases: LibraryCase[] = [
-  listCase('watch-list', 'matches', 'Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place.', READY, [
+  listCase('watch-list', 'matches', 'Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. A match alone stands in the middle.', READY, [
     { state: 'matches', selector: card('m1', '[data-live-open]:not([hidden])') },
     { state: 'matches', selector: card('m1', '.live-count b'), text: '23' },
     { state: 'matches', selector: card('m2', '.rp-score'), text: '18:20' },
@@ -114,6 +114,7 @@ const listCases: LibraryCase[] = [
     { state: 'full-match', selector: '[data-live="m3"][data-full] [data-live-full]:not([hidden])', text: key('watch.full'), absent: '[data-live="m3"] [data-live-open]:not([hidden]), #wl-full:not([hidden])' },
     { state: 'full-notice', selector: '#wl-full:not([hidden])', text: key('watch.fullText'), act: () => click('[data-live="m3"] [data-live-full]') },
     { state: 'refreshed', selector: card('m1', '.rp-score'), text: '13:9', act: () => act().list({ full: false, matches: matches().map(m => m.id === 'm1' ? { ...m, score: [13, 9], viewers: 24 } : m) }) },
+    { state: 'single', selector: '#wl-grid > [data-live="m1"]:only-child', act: () => act().list({ full: false, running: 1, matches: matches().slice(0, 1) }) },
   ]),
   listCase('watch-list-empty', 'no match', 'Nobody plays: the own wobble alone on the beach, and Quick-Match (emits online.quick). While a search runs already the button is disabled.', EMPTY, [
     { state: 'empty', selector: '#wl-none:not([hidden]) .st-none', text: key('watch.none') },
