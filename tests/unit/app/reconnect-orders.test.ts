@@ -109,7 +109,7 @@ function netPeerConnection(net: Net) {
   };
 }
 
-interface NetSocket extends Signaling { member: Member; side: Side; ended: boolean }
+interface NetSocket extends Signaling { member: Member; side: Side; ended: boolean; /** Looks open, but nothing gets through. */ mute: boolean }
 
 class Net {
   nextPc = 1;
@@ -120,6 +120,8 @@ class Net {
   sockets: NetSocket[] = [];
   /** The `running` of every `match` message the host sent, in order. */
   matchSent: boolean[] = [];
+  /** Sides whose device reaches no server: their sockets carry nothing and new ones do not open. */
+  offline = new Set<Side>();
   connectSignaling(side: Side): Signaling {
     const messageCbs = new Set<(m: ServerMsg) => void>();
     const closeCbs = new Set<() => void>();
@@ -131,18 +133,18 @@ class Net {
     const member: Member = {
       send: msg => {
         const raw = JSON.stringify(msg);
-        setTimeout(() => { if (!s.ended) { const m = parseServerMsg(raw)!; for (const cb of [...messageCbs]) cb(m); } }, LATENCY);
+        setTimeout(() => { if (!s.ended && !s.mute) { const m = parseServerMsg(raw)!; for (const cb of [...messageCbs]) cb(m); } }, LATENCY);
       },
     };
     const s: NetSocket = {
-      member, side, ended: false,
+      member, side, ended: false, mute: this.offline.has(side),
       send: msg => {
         const raw = JSON.stringify(msg);
-        setTimeout(() => this.serverGot(s, raw), LATENCY);
+        if (!s.mute) setTimeout(() => this.serverGot(s, raw), LATENCY);
       },
       onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
       onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
-      onOpen(cb) { cb(); return () => {}; },
+      onOpen(cb) { if (!s.mute) cb(); return () => {}; },
       close: () => { if (s.ended) return; end(); setTimeout(() => this.rooms.leave(member, true), LATENCY); },   // a dead socket tells the server nothing
     };
     (s as NetSocket & { end(): void }).end = end;
@@ -530,6 +532,28 @@ describe('how long the match stands still (issue 2931)', () => {
     await rig.advance(21_000);
     clearInterval(talk);
     expect(rig.phases()).toEqual(['playing', 'playing']);
+  });
+
+  it('replaces a socket that looks open but is dead, once a new one opens', async () => {
+    const { net, advance, phases } = await match();
+    net.sockets.filter(s => s.side === 'guest').at(-1)!.mute = true;
+    net.cut('host'); net.cut('guest');
+    await advance(4500);
+    expect(phases()).toEqual(['playing', 'playing']);
+  });
+
+  it('keeps the socket of a device that reaches no server: the other side hears no departure and nobody gets a result', async () => {
+    const { net, advance, phases, host, guest } = await match();
+    const seated = net.sockets.filter(s => s.side === 'guest').at(-1)!;
+    net.offline.add('guest');
+    seated.mute = true;
+    net.cut('host'); net.cut('guest');
+    await advance(59_000, 500);
+    expect(net.rooms.has(seated.member)).toBe(true);
+    await advance(1500);
+    expect(phases()).toEqual(['ended', 'ended']);
+    expect([host.o.endReason, guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
+    expect([host.o.departureEnd, guest.o.departureEnd]).toEqual([null, null]);
   });
 
   it.each([1000, 2000, 3000, 6000])('keeps the link through a gap of %i ms and opens no other connection', async gap => {

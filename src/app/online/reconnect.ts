@@ -10,7 +10,7 @@ const RELINK_RETRY_MS = 500;
 const RELINK_FULL_MAX_MS = 4000;
 /** How long another link is looked for while the old one is still in use. */
 const PREPARE_MS = 15_000;
-/** A socket that leaves a question to the server unanswered this long is dead without knowing it (the phone left its network): the next try opens a new one. */
+/** A socket that leaves a question to the server unanswered this long may be dead without knowing it (the phone left its network): a new one is tried beside it, as often as this. */
 const SIGNAL_SILENT_MS = 3000;
 
 /**
@@ -27,7 +27,7 @@ export interface RelinkState {
 }
 
 /** The signaling socket the loop rejoins on: what it heard, and a new socket when the old one is dead. */
-export type RelinkSignal = Pick<SignalLifecycle, 'open' | 'close' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
+export type RelinkSignal = Pick<SignalLifecycle, 'open' | 'close' | 'renew' | 'announce'> & { session: Pick<SignalLifecycle['session'], 'current' | 'state' | 'heardReady' | 'seat'> };
 
 export interface ReconnectPorts<S extends RelinkState> {
   /** The match runs, or its result may still need the link. */
@@ -93,8 +93,10 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       const c = ports.conn();
       const reuse = signal.session.state === 'member', give = new AbortController(), giveUp = () => give.abort();
       stop.addEventListener('abort', giveUp);
-      const silent = reuse ? setTimeout(() => { if (g.isCurrent() && signal.session.current() === mine) signal.close(); giveUp(); }, SIGNAL_SILENT_MS) : undefined;
-      const unhear = mine.onMessage(() => clearTimeout(silent));
+      let dropTrial = (): void => {};
+      const silent = reuse ? setInterval(() => { dropTrial(); dropTrial = signal.renew(giveUp); }, SIGNAL_SILENT_MS) : undefined;
+      const heard = (): void => { clearInterval(silent); dropTrial(); };
+      const unhear = mine.onMessage(heard);
       if (reuse) mine.send({ t: 'event-info' });   // the server always answers it; the other player may have nothing to say
       return ports.connectPeer({
         role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: remaining, keepSignaling: true,
@@ -102,7 +104,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
         onTurnUnavailable: reason => { if (canRelink()) ports.onTurnUnavailable?.(reason); },   // the match still runs on the old link: no news for the player
         playlist: ports.playlist?.(), onPlaylist: (event, time) => { if (g.isCurrent()) ports.onPlaylist?.(g, event, time); },
         rejoin: { reuse, peerReady: c.role === 'host' ? signal.session.heardReady : undefined, seat: signal.session.seat },
-      }).finally(() => { clearTimeout(silent); unhear(); stop.removeEventListener('abort', giveUp); if (!g.isCurrent()) mine.close(); });
+      }).finally(() => { heard(); unhear(); stop.removeEventListener('abort', giveUp); if (!g.isCurrent()) mine.close(); });
     });
   }
   /** A committed result may need replay after loss; the match stays ended during that bounded recovery. */

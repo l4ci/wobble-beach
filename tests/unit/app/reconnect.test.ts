@@ -22,6 +22,7 @@ function setup(allowTurn = true) {
   const linkLost = vi.fn(() => { st.phase = 'reconnecting'; });
   const heard = new Set<() => void>();
   const mine = { close: vi.fn(), send: vi.fn(), onMessage: (cb: () => void) => { heard.add(cb); return () => { heard.delete(cb); }; } };
+  const cancelTrial = vi.fn(), renew = vi.fn((_replaced: () => void) => cancelTrial);
   const signalClose = vi.fn(), turnUnavailable = vi.fn();
   const turn: NonNullable<ConnectOptions['turn']> = { ice: [{ urls: 'turn:relay.test', username: 'cached', credential: 'secret' }] };
   const onPlaylist = vi.fn();
@@ -32,7 +33,7 @@ function setup(allowTurn = true) {
     connectPeer: connectPeer as never,
     signal: {
       session: { state: 'member', current: () => mine, heardReady: false, seat: null } as never,
-      open: vi.fn(() => mine) as never, close: signalClose, announce: vi.fn(),
+      open: vi.fn(() => mine) as never, close: signalClose, renew, announce: vi.fn(),
     },
     conn: () => ({ role: 'guest', code: 'ABCD' }),
     match: {
@@ -42,7 +43,7 @@ function setup(allowTurn = true) {
     reconnectSince: () => null,
     adopt, changed: vi.fn(), now: () => st.now,
   });
-  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkLost, linkRestored, r, turn, onPlaylist, signalClose, turnUnavailable, mine, hear: () => { for (const cb of [...heard]) cb(); } };
+  return { attempts, g: attempts.current(), calls, connectPeer, st, adopt, linkLost, linkRestored, r, turn, onPlaylist, signalClose, renew, cancelTrial, turnUnavailable, mine, hear: () => { for (const cb of [...heard]) cb(); } };
 }
 
 describe('createReconnect', () => {
@@ -290,15 +291,31 @@ describe('createReconnect', () => {
     });
   });
 
-  it.each([[true, 0], [false, 1]])('asks the server on the open socket and replaces a socket that stays silent for 3 s (heard: %s)', async (heardOne, closed) => {
-    const { r, g, connectPeer, signalClose, mine, hear } = setup();
+  it.each([[true, 0], [false, 1]])('asks the server on the open socket and tries a new one beside it after 3 s of silence (heard: %s)', async (heardOne, tries) => {
+    const { r, g, connectPeer, signalClose, renew, mine, hear } = setup();
     void r.reconnect(g);
     expect(mine.send.mock.calls).toEqual([[{ t: 'event-info' }]]);
     if (heardOne) hear();
     await vi.advanceTimersByTimeAsync(2999);
-    expect(signalClose).not.toHaveBeenCalled();
+    expect(renew).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(signalClose).toHaveBeenCalledTimes(closed);
-    expect(connectPeer.mock.calls[0]![0].abort?.aborted).toBe(!heardOne);
+    expect(renew).toHaveBeenCalledTimes(tries);
+    expect(signalClose).not.toHaveBeenCalled();
+    const { abort } = connectPeer.mock.calls[0]![0];
+    expect(abort?.aborted).toBe(false);   // the old socket stays in use until the new one opens
+    renew.mock.calls[0]?.[0]();
+    expect(abort?.aborted).toBe(!heardOne);
+  });
+
+  it('tries again every 3 s and drops the trial when the old socket answers after all', async () => {
+    const { r, g, renew, cancelTrial, hear } = setup();
+    void r.reconnect(g);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(renew).toHaveBeenCalledTimes(2);
+    expect(cancelTrial).toHaveBeenCalledTimes(1);
+    hear();
+    expect(cancelTrial).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(renew).toHaveBeenCalledTimes(2);
   });
 });
