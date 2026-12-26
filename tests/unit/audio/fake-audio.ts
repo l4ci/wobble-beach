@@ -1,10 +1,12 @@
 /** A recording stand-in for the Web Audio graph: every node keeps the values and times the code scheduled. */
 export class FakeParam {
   value = 0;
-  readonly events: { kind: string; value: number; at: number }[] = [];
+  readonly events: { kind: string; value: number; at: number; from?: number; curve?: Float32Array }[] = [];
   setValueAtTime(value: number, at: number) { this.events.push({ kind: 'set', value, at }); this.value = value; return this; }
   exponentialRampToValueAtTime(value: number, at: number) { this.events.push({ kind: 'exp', value, at }); return this; }
   linearRampToValueAtTime(value: number, at: number) { this.events.push({ kind: 'lin', value, at }); return this; }
+  /** `value` is where the curve ends, `at` when it ends, `from` when it starts. */
+  setValueCurveAtTime(curve: Float32Array, from: number, seconds: number) { this.events.push({ kind: 'curve', value: curve.at(-1)!, at: from + seconds, from, curve }); return this; }
   cancelScheduledValues(at: number) { this.events.push({ kind: 'cancel', value: NaN, at }); return this; }
   /** The loudest value any event aims for. */
   peak(): number { return Math.max(0, ...this.events.filter(e => e.kind !== 'cancel').map(e => e.value)); }
