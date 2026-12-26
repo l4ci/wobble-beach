@@ -54,5 +54,7 @@ export function buildBracket(tour: Tournament, rng: Rng): void {
 /** Propagates finished matches into dependent slots, auto-finishes byes and names what is new. */
 export function resolveBracket(tour: Tournament): void {
   resolveTree(tour);
-  relabel(tour);
+  for (const m of tour.order) if (m.done && !m.score && m.winner !== null && (m.a === null || m.b === null)) m.score = t('tour.bye');
+  const decider = tour.gf[1];
+  if (decider && !decider.label) decider.label = t('tour.round.decider');
 }
