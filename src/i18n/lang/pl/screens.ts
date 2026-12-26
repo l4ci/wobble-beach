@@ -776,6 +776,10 @@ export const plScreens = {
   'screens.credits.dev': "Autorem gry jest {volker}, który korzystał z pomocy {rota} i AI.",
   'screens.credits.musicTitle': 'Muzyka',
   'screens.credits.music': 'Muzyka: {author}, źródło: {source}',
+  'screens.credits.soundsTitle': 'Dźwięki',
+  'screens.credits.sounds': 'Publiczność stadionu: {work}, autor: {author}, {licence}, przycięte i przefiltrowane',
+  'screens.credits.linkCrowd': 'Nagranie piłkarskie w Wikimedia Commons (otwiera nową kartę)',
+  'screens.credits.linkCcBy': 'Creative Commons Uznanie autorstwa 4.0 (otwiera nową kartę)',
 
   // ----- game over -----
   'screens.go.plan': "Do drabinki",

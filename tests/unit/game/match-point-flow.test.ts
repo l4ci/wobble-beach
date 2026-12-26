@@ -12,21 +12,25 @@ import { IDLE, config, fresh } from '../sim/modifier-support';
 
 const cfgTo = (targetScore: number): MatchConfig => ({ ...config(), targetScore, sets: 1, deuce: false, timeLimit: 0 });
 const noop = () => {};
+/** MATCHPOINT reactions of the crowd, in the order of the ticks. */
+let reactions = 0;
 const sinksFor = (hud: HudState, m: MatchState, cfg: MatchConfig): EffectSinks => ({
-  hud, faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], mode: () => '2p', rand: () => 0,
+  matchPointSound: () => { reactions++; },
+  hud, faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], mode: () => '2p', rand: () => 0, lost: () => false,
   nameOf: i => ['A', 'B'][i]!, blobColor: () => '#fff', matchPoint: () => matchPointSides(m, cfg).length > 0,
   hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
   buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop, onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop,
 });
-interface Seen { phase: string; matchPoint: boolean; reason: boolean; zoom: boolean }
+interface Seen { phase: string; reactions: number; matchPoint: boolean; reason: boolean; zoom: boolean }
 /** Runs the match up to the first live tick, `steps` sim ticks per HUD tick, in the order of `tickGame`. */
 function untilLive(m: MatchState, cfg: MatchConfig, hud: HudState, sinks: EffectSinks, steps = 1): Seen[] {
   const rng = seededRng(3), seen: Seen[] = [];
+  reactions = 0;
   for (let guard = 0; guard < 400; guard++) {
-    tickHud(hud);
+    if (tickHud(hud)) sinks.matchPointSound?.();
     for (let i = 0; i < steps; i++) handleSimEvents(stepMatch(m, cfg, [IDLE, IDLE], rng), sinks);
     syncPendingZoom(hud, m.phase, m.timer);
-    seen.push({ phase: m.phase, matchPoint: hud.zoomFx?.text === t('hud.matchPoint'), reason: hud.reasonTimer > 0, zoom: !!hud.zoomFx });
+    seen.push({ phase: m.phase, reactions, matchPoint: hud.zoomFx?.text === t('hud.matchPoint'), reason: hud.reasonTimer > 0, zoom: !!hud.zoomFx });
     if (m.phase === 'play') return seen;
   }
   throw new Error('the ball never went live');
@@ -48,6 +52,16 @@ describe('match point flow', () => {
     expect(pause.filter(s => s.reason).length, 'ticks with the reason').toBe(49);
     expect(seen.filter(s => s.matchPoint && s.reason), 'never together').toEqual([]);
     expect(seen.filter(s => s.phase !== 'point' && (s.zoom || s.reason)), 'court free from the serve on').toEqual([]);
+  });
+  it('the crowd reacts once, in the tick that shows MATCHPOINT (#2878)', () => {
+    for (const steps of [1, 2, 3, 7]) {
+      const seen = afterPoint(0, steps);
+      expect(seen.map(s => s.reactions), `${steps} steps`).toEqual(seen.map((_, i) => (i >= seen.findIndex(s => s.matchPoint) ? 1 : 0)));
+    }
+    const cfg = cfgTo(1), m = fresh(), hud = createHud();
+    m.phase = 'countdown'; m.timer = 0; m.countdownN = 1;
+    const golden = untilLive(m, cfg, hud, sinksFor(hud, m, cfg));
+    expect(golden.map(s => s.reactions)).toEqual(golden.map((_, i) => (i >= golden.findIndex(s => s.matchPoint) ? 1 : 0)));
   });
   it('catch-up ticks of the sim neither join the two texts nor carry MATCHPOINT into the rally', () => {
     for (const steps of [2, 3, 7]) {

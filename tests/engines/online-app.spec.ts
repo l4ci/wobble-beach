@@ -10,6 +10,7 @@ import { expect, type Browser, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { encodeQr } from '../../src/ui/components/qr-encode';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
+import { deData } from '../../src/i18n/lang/de/data';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { submitOnboarding } from '../support/onboarding';
 import { signalingUrl, test } from './signaling';
@@ -21,6 +22,9 @@ import {
 
 // The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
+
+/** The point callouts a winner and a loser can read online (#2887), a touch fault included. */
+const CHEERS: string[] = [...deData['quip.player'], ...deData['quip.gift2p']], LOSSES: string[] = [...deData['quip.bot'], ...deData['quip.botGreedy']];
 
 const stirring: ReturnType<typeof setInterval>[] = [];
 test.afterEach(async () => {
@@ -682,6 +686,40 @@ test.describe('online duel in the app', () => {
     await b.page.keyboard.down('q'); await b.page.keyboard.down('w'); await b.page.keyboard.down('d');
     await b.page.keyboard.up('q'); await b.page.keyboard.up('d'); await b.page.keyboard.up('w');
     for (const p of [a.page, b.page]) await expect.poll(() => shownOn(p)).toEqual(['thumbs', 'laugh']);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('2887 after a point the winner reads a cheer and the loser a losing text, on the host and the guest', async ({ browser }) => {
+    // The callout exists only on the canvas: note each one the page draws, once per point, with the score at that moment.
+    const watchCallouts = async (page: Page) => { await page.addInitScript(texts => {
+      const seen: { text: string; score: number[] }[] = [];
+      Object.assign(window, { __callouts: seen });
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function(...args: Parameters<typeof draw>) {
+        const score = texts.includes(args[0]) ? window.__wbDebug?.online.world().confirmedScore : undefined;
+        if (score && String(seen.at(-1)?.score) !== String(score)) seen.push({ text: args[0], score });
+        Reflect.apply(draw, this, args);
+      };
+    }, [...CHEERS, ...LOSSES]); };
+    const callouts = (page: Page) => page.evaluate(() => (window as unknown as { __callouts: { text: string; score: number[] }[] }).__callouts);
+    const a = await openApp(browser, 'Anna', 0, {}, 'dist', watchCallouts), b = await openApp(browser, 'Ben', 3, {}, 'dist', watchCallouts);
+    await pair(a, b, turboBo3);
+    for (const p of [a.page, b.page]) await p.evaluate(() => { (window as unknown as { __callouts: unknown[] }).__callouts.length = 0; });   // the first match after onboarding was against a bot
+    await a.page.click('#os-start');
+    keepActive([a.page, b.page]);
+    // Real points, until each side has won one and lost one.
+    await expect.poll(async () => { const last = (await callouts(a.page)).at(-1); return !!last && Math.min(...last.score) > 0; }, { timeout: 90_000 }).toBe(true);
+    const points = (await callouts(a.page)).length;
+    await expect.poll(async () => (await callouts(b.page)).length).toBeGreaterThanOrEqual(points);
+    for (const [side, peer] of [a, b].entries()) {
+      let before = [0, 0];
+      for (const { text, score } of (await callouts(peer.page)).slice(0, points)) {
+        if (score.some((n, i) => n < before[i]!)) before = [0, 0];   // a new set
+        const winner = score[0]! > before[0]! ? 0 : 1;
+        expect(winner === side ? CHEERS : LOSSES, `side ${side} at ${score.join(':')}, won by side ${winner}`).toContain(text);
+        before = score;
+      }
+    }
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 

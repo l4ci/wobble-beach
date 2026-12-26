@@ -129,7 +129,7 @@ function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ createFxState, rng: seededRng(side + 1) });
     const sinks = {
-      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: () => false,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
       onGameOver() {}, onMatchEnd() {},
       hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},

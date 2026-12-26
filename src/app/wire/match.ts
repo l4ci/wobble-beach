@@ -22,6 +22,7 @@ import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
 import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
 import { unsentResult } from '../unsent-result';
+import { createMatchAudio } from '../match-audio';
 import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
@@ -41,6 +42,7 @@ import { reactToLanding, spawnGimmick } from '../../fx/gimmicks';
 import { view } from '../../render/view';
 import { pendingAllSkinParts, pendingSkinParts } from '../skin-parts';
 import { isNight } from '../../data/daytime';
+import { crowd } from '../../audio/crowd';
 import { gameSounds } from '../../audio/game-sounds';
 import { BUILD_ID } from '../../config/build';
 import { deviceEnv, localInputCapabilities } from '../../ui/device';
@@ -225,10 +227,9 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
   return {
-    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
+    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: () => G.matchConfig(app).maxTouches, blobColor: i => blobs[i].color, nameOf,
     matchPoint: () => matchPointSides(S.match, G.matchConfig(app)).length > 0,   // the post-tick (online: confirmed) match
-    ...gameSounds, buzz,
-    pointSound: () => gameSounds.pointSound(S.pointSound), matchEndSound: () => gameSounds.matchEndSound(S.pointSound),   // style device-wide from the settings
+    ...gameSounds, ...createMatchAudio(app, gameSounds, crowd), buzz,
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),

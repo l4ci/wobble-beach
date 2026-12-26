@@ -157,7 +157,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     const app = createAppState({ createFxState, rng: seededRng(side + 1) });
     const scored: AfkOutcome[] = [], over: Side[] = [];
     const sinks = {
-      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: () => false,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
       onGameOver: (w: Side) => over.push(w), onMatchEnd: (e: OnlineEvent) => { if (e.kind === 'afk') scored.push(e.outcome); },
       hitSound() {}, wallSound() {}, netSound() {}, jumpSound() {}, landSound() {}, sandSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},

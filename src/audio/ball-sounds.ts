@@ -1,40 +1,12 @@
 import type { Side } from '../sim/types';
 import type { HitVoice } from './hit-voice';
-import { recording, type Recording, type RecordingName } from './recordings';
+import { db, shot, type Stage } from './recorded';
+import { recording, type Recording } from './recordings';
 
-/** Where and when a sound plays; the game passes its context and effects bus, a measurement an offline one. */
-export interface Stage { ctx: BaseAudioContext; out: AudioNode; at: number }
+type BallRecording = 'hit' | 'smash' | 'net' | 'wall' | 'sand' | 'jump' | 'land';
 
 /** One correction per moment in dB, measured against the synthetic sounds and approved by ear (#2875). */
-const LEVEL: Record<RecordingName, number> = { hit: -3.1, smash: -0.2, net: -12.8, wall: -7.7, sand: -17.5, jump: -20.3, land: -20.9 };
-
-interface Shot {
-  /** Decibels. */
-  gain?: number;
-  /** Speed and pitch; 2 is an octave up. */
-  rate?: number;
-  /** Cartoon bend: the pitch starts at `rate * bend` and settles at `rate` within `bendTime` seconds. */
-  bend?: number;
-  bendTime?: number;
-  lowpass?: number;
-}
-
-const db = (value: number): number => 10 ** (value / 20);
-
-function shot({ ctx, out, at }: Stage, { buffer, start }: Recording, { gain = 0, rate = 1, bend = 1, bendTime = 0.06, lowpass }: Shot): void {
-  const source = ctx.createBufferSource(), level = ctx.createGain();
-  source.buffer = buffer;
-  source.playbackRate.setValueAtTime(rate * bend, at);
-  if (bend !== 1) source.playbackRate.exponentialRampToValueAtTime(rate, at + bendTime);
-  level.gain.setValueAtTime(db(gain), at);
-  if (lowpass) {
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass'; filter.frequency.value = lowpass; filter.Q.value = 0.5;
-    source.connect(filter).connect(level);
-  } else source.connect(level);
-  level.connect(out);
-  source.start(at, start);
-}
+const LEVEL: Record<BallRecording, number> = { hit: -3.1, smash: -0.2, net: -12.8, wall: -7.7, sand: -17.5, jump: -20.3, land: -20.9 };
 
 /** The cartoon layer under a recording: a soft tone that bends through `notes` like rubber. */
 function rubber({ ctx, out }: Stage, at: number, notes: readonly number[], length: number, gain: number): void {
@@ -54,9 +26,9 @@ function rubber({ ctx, out }: Stage, at: number, notes: readonly number[], lengt
  * only when its `recording` is loaded. `rand` is audio-local, never the match Rng.
  */
 export function createBallSounds(rand: () => number = () => Math.random()) {
-  const last = new Map<RecordingName, number>();
+  const last = new Map<BallRecording, number>();
   /** Never the same take twice in a row. */
-  const pick = (name: RecordingName): Recording => {
+  const pick = (name: BallRecording): Recording => {
     const takes = recording(name)!;
     const before = last.get(name), step = Math.floor(rand() * (takes.length - 1));
     const next = before === undefined ? step : (before + 1 + step) % takes.length;

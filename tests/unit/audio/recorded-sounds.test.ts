@@ -9,7 +9,7 @@ const decoded = (file: string) => {
 };
 
 /** The game sounds with their recordings (#2877), on a recording stand-in for Web Audio. */
-describe('recorded ball and player sounds', () => {
+describe('recorded sounds', () => {
   let broken: (file: string) => boolean;
   let fetched: string[];
 
@@ -60,6 +60,36 @@ describe('recorded ball and player sounds', () => {
       expect(heard.filter((f, i) => f === heard[i - 1]), name).toEqual([]);
       expect(new Set(heard).size, name).toBe(RECORDINGS[name as keyof typeof RECORDINGS]);
     }
+  });
+
+  it('countdown, serve, point and ends play the recordings of the preview, and the last countdown step is higher (#2878)', async () => {
+    const { gameSounds, sources, takes } = await load();
+    const heard = (play: () => void): string[] => { const before = takes().length; play(); return takes().slice(before).map(f => f.replace('-1.mp3', '')); };
+    expect(heard(() => { gameSounds.countdownSound(2); gameSounds.countdownSound(1); })).toEqual(['tick', 'tick']);
+    expect(sources().map(s => s.playbackRate.value)).toEqual([1, 1.12]);
+    expect(heard(() => gameSounds.serveSound())).toEqual(['xylo-c6', 'marimba-c5']);
+    expect(heard(() => gameSounds.pointSound('whistle'))).toEqual(['whistle-short']);
+    expect(heard(() => gameSounds.matchEndSound('whistle', 'set'))).toEqual(['whistle-short', 'whistle-long', 'marimba-c5', 'marimba-c5', 'marimba-c5']);
+    expect(heard(() => gameSounds.matchEndSound('whistle', 'won')).at(-1)).toBe('belltree');
+    expect(heard(() => gameSounds.matchEndSound('whistle', 'lost'))).toEqual(['whistle-short', 'whistle-short', 'whistle-long', ...Array(4).fill('marimba-c4')]);
+  });
+
+  it('bell and bu-bup play no recording, at a point and at every end (#2878)', async () => {
+    const { gameSounds, sources, takes } = await load();
+    for (const style of ['bell', 'bubup'] as const) {
+      gameSounds.pointSound(style);
+      for (const end of ['set', 'won', 'lost'] as const) gameSounds.matchEndSound(style, end);
+    }
+    expect(takes()).toEqual([]); expect(sources().length).toBeGreaterThan(0);
+  });
+
+  it('a missing recording leaves its moments on the old sound (#2878)', async () => {
+    broken = f => /^(tick|xylo|whistle-short|belltree)/.test(f);
+    const { gameSounds, sources, takes } = await load();
+    for (const play of [() => gameSounds.countdownSound(1), () => gameSounds.serveSound(), () => gameSounds.pointSound(), () => gameSounds.matchEndSound('whistle', 'won')]) {
+      const before = sources().length; play(); expect(sources().length).toBeGreaterThan(before);
+    }
+    expect(takes()).toEqual([]);
   });
 
   it('plays the sound of before while a recording is missing, and stays silent where the game was silent', async () => {

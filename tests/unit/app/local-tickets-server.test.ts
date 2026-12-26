@@ -70,7 +70,7 @@ describe('a signed-in bot match on a server ticket', () => {
       // The match took its length on the wall clock: a local log is bounded by the time since its ticket (#1497).
       ticketEnded: end => { now += Math.ceil(end.frames.length / 60 * 1000) + 1_000; ended.push(end); tickets.ended(end); },
     };
-    const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0,
+    const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, lost: () => false,
       blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
       hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
