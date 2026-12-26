@@ -19,10 +19,16 @@ describe('what live watching says (#2895)', () => {
   });
   it('the end names a winner only for a match played to its last point, and offers a retry only for a lost connection', () => {
     setLang('de');
-    expect(watchEnd({ phase: 'over', looks, winner: 1 })).toEqual({ title: 'Ben gewinnt!', text: '', retry: false });
-    expect(watchEnd({ phase: 'over', looks, winner: null })).toEqual({ title: 'Match beendet', text: 'Das Match endete vorzeitig.', retry: false });
-    expect(watchEnd({ phase: 'unavailable', looks, winner: null })).toMatchObject({ title: 'Nicht mehr live', retry: false });
-    expect(watchEnd({ phase: 'lost', looks: null, winner: null })).toMatchObject({ title: 'Verbindung verloren', retry: true });
-    for (const phase of ['connecting', 'live', 'waiting'] as const) expect(watchEnd({ phase, looks, winner: null }), phase).toBeNull();
+    expect(watchEnd({ phase: 'over', looks, rematch: false, winner: 1 })).toEqual({ title: 'Ben gewinnt!', text: '', retry: false });
+    expect(watchEnd({ phase: 'over', looks, rematch: false, winner: null })).toEqual({ title: 'Match beendet', text: 'Das Match endete vorzeitig.', retry: false });
+    expect(watchEnd({ phase: 'unavailable', looks, rematch: false, winner: null })).toMatchObject({ title: 'Nicht mehr live', retry: false });
+    expect(watchEnd({ phase: 'lost', looks: null, rematch: false, winner: null })).toMatchObject({ title: 'Verbindung verloren', retry: true });
+    for (const phase of ['connecting', 'live', 'waiting'] as const) expect(watchEnd({ phase, looks, rematch: false, winner: null }), phase).toBeNull();
+  });
+  it('the end says that a rematch shows too, as long as the players are together', () => {
+    setLang('de');
+    const again = 'Spielen die beiden noch einmal, siehst du auch das.';
+    expect(watchEnd({ phase: 'over', looks, rematch: true, winner: 1 })).toMatchObject({ title: 'Ben gewinnt!', text: again });
+    expect(watchEnd({ phase: 'over', looks, rematch: true, winner: null })).toMatchObject({ title: 'Match beendet', text: `Das Match endete vorzeitig. ${again}` });
   });
 });

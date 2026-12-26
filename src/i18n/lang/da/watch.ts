@@ -17,6 +17,7 @@ export const daWatch = {
   'watch.waiting': 'Venter på spillerne …',
   'watch.ended': 'Kampen er slut',
   'watch.endedText': 'Kampen sluttede før tid.',
+  'watch.rematchText': 'Spiller de igen, ser du også den kamp.',
   'watch.unavailable': 'Ikke længere live',
   'watch.unavailableText': 'Du kan ikke længere se denne kamp.',
   'watch.lost': 'Forbindelsen er tabt',

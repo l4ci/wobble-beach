@@ -17,6 +17,7 @@ export const frWatch = {
   'watch.waiting': 'En attente des joueurs …',
   'watch.ended': 'Match terminé',
   'watch.endedText': 'Le match s’est terminé plus tôt que prévu.',
+  'watch.rematchText': 'S’ils rejouent, tu verras aussi ce match.',
   'watch.unavailable': 'Plus en direct',
   'watch.unavailableText': 'Vous ne pouvez plus regarder ce match.',
   'watch.lost': 'Connexion perdue',

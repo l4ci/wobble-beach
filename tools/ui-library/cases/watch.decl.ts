@@ -11,7 +11,7 @@ export const caseDecls = [
   kase('watch-list-loading', 'loading'),
   kase('watch-list-failed', 'failed'),
   kase('watch-view', 'live', 'connecting', 'waiting'),
-  kase('watch-view-end', 'winner', 'ended-early'),
+  kase('watch-view-end', 'winner', 'rematch', 'ended-early', 'ended-rematch'),
   kase('watch-view-unavailable', 'unavailable'),
   kase('watch-view-lost', 'lost'),
 ];
@@ -27,7 +27,7 @@ export const obligations: readonly Obligation[] = [
   at(T, 'state:LiveMatchesView.state.failed', 'list state', ['failed'], ['mode-select-live', 'watch-list-failed']),
   at(T, 'state:LiveMatchesView.state.off', 'list state', ['off'], ['mode-select-live']),
   ...(['connecting', 'live', 'waiting'] as const).map(phase => at(T, `state:LiveMatchPhase.${phase}`, 'phase of the watched match', [phase], ['watch-view'])),
-  at(T, 'state:LiveMatchPhase.over', 'phase of the watched match', ['winner', 'ended-early'], ['watch-view-end']),
+  at(T, 'state:LiveMatchPhase.over', 'phase of the watched match', ['winner', 'rematch', 'ended-early', 'ended-rematch'], ['watch-view-end']),
   ...(['unavailable', 'lost'] as const).map(phase => at(T, `state:LiveMatchPhase.${phase}`, 'phase of the watched match', [phase], [`watch-view-${phase}`])),
   ...([['ui-module', L], ['screen:m-watch', D]] as const).map(([id, file]) => at(file, id, 'list of running matches', ['matches', 'empty', 'loading', 'failed'], ['watch-list', 'watch-list-empty', 'watch-list-loading', 'watch-list-failed'])),
   ...(['quick', 'ranked', 'event'] as const).map(kind => at(L, `registry:WATCH_KINDS.${kind}`, 'kind of match on a card', ['matches'], ['watch-list'])),

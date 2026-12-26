@@ -16,6 +16,7 @@ export const deWatch = {
   'watch.waiting': 'Warte auf die Spieler …',
   'watch.ended': 'Match beendet',
   'watch.endedText': 'Das Match endete vorzeitig.',
+  'watch.rematchText': 'Spielen die beiden noch einmal, siehst du auch das.',
   'watch.unavailable': 'Nicht mehr live',
   'watch.unavailableText': 'Dieses Match kannst du nicht mehr ansehen.',
   'watch.lost': 'Verbindung verloren',
