@@ -19,7 +19,7 @@ function stage(arena: Arena) {
   const front = (seconds: number, actors: { id: ArenaActorId; t: number }[] = []) => {
     art.paintBack(seconds, false, 0);
     const from = target.raw.length;
-    art.paintFront(0, 600, actors);
+    art.paintFront(600, actors);
     return target.raw.slice(from);
   };
   return { art, front };

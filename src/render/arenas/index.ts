@@ -9,6 +9,7 @@ import { drawKiteBoats } from '../gimmicks';
 import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';
+import { artTop } from './height';
 import { createIllustration } from './illustration';
 import { labelFontReady } from './lettering';
 import { visitorPainter } from './visitors';
@@ -30,7 +31,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
   const { id, owner, identity } = scene;
   const bottle = { spent: () => openedBottle.get(owner) === identity, spend: () => openedBottle.set(owner, identity) };
   const scale = (env.view.x1 - env.view.x0) / 1000;
-  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle);
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle, artTop(env.view.y0));
   const visitors = visitorPainter(ctx);
   // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
   let left = 0;
@@ -87,7 +88,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
       ctx.restore();
       this.layer(env, false, (g) => !behindRocks(g));
       fitted();
-      art.paintFront(view.y0, view.y1, env.actors);
+      art.paintFront(view.y1, env.actors);
       if (env.sunFlash > 0 && art.sun) {
         ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;
         ctx.beginPath();
@@ -114,7 +115,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   const width = ctx.canvas.width > 1250 ? 1500 : 1000;
   // The stadium boards carry lettering in the cached art: when the font arrives late, the art is built once more.
   const lettering = id !== 'stadium' || labelFontReady();
-  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks, lettering].join('/');
+  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, artTop(env.view.y0), fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks, lettering].join('/');
   let stage = active.get(owner);
   if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
     stage = makeStage(ctx, scene, env, signature, width);
@@ -135,6 +136,6 @@ export function paintArenaPicture(canvas: HTMLCanvasElement, id: Arena, daytime:
   const art = createIllustration(ctx, id, daytime, PICTURE_FX, canvas.width);
   art.paintBack(0, true, 0);
   art.paintHeadlands();
-  art.paintFront(0, 600, []);
+  art.paintFront(600, []);
   ctx.restore();
 }

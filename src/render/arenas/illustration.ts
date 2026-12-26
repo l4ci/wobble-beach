@@ -7,6 +7,7 @@ import { brushes, type Paint } from './brushes';
 import { ACTOR_TICKS_PER_SECOND, WAVE_BREAK_SECONDS, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
 import { discoveries, type Bottle } from './discoveries';
 import { fadeMask } from './fade';
+import { RISE, SKY_FADE, SKY_TOP } from './height';
 import { visitorPainter } from './visitors';
 
 interface Spot {
@@ -24,23 +25,26 @@ interface Pulse extends Spot {
   from?: number;
   hidden?: boolean;
 }
+/** One cached pass: 1000 art units wide, from `top` units above y = 0 down to y = 600. */
+interface Pass { canvas: HTMLCanvasElement; top: number }
 interface Layers {
-  sky?: HTMLCanvasElement;
-  water?: HTMLCanvasElement;
-  basin?: HTMLCanvasElement;
+  sky?: Pass;
+  water?: Pass;
+  basin?: Pass;
   /** Middle scenery of arenas without water (skyline, stands, ridges): behind the gimmicks like the sky, unlike the beach and foreground. */
-  mid?: HTMLCanvasElement;
+  mid?: Pass;
   clouds: number[][];
   lamps: [number, number, number, number, boolean][];
   panes: (Spot & { id: string; w: number; h: number })[];
 }
 const { sin, cos, PI, floor, abs, sqrt } = Math,
   TAU = 2 * PI;
-/** How much further the sky above and the ground below reach past the 1000 x 600 art, in art units. They fade out into the page. */
-const EXTEND_TOP = 248,
-  EXTEND_BOTTOM = 208;
+/** How much further the ground below reaches past the 1000 x 600 art, in art units. It fades out into the page. */
+const EXTEND_BOTTOM = 208;
 /** Water motion: every swell, ripple and foam edge moves this much more than the art drawn for the first look. */
 const SWELL = 1.65;
+/** A wide, faint cloud drifts at every so many units above y = 0. */
+const HIGH_CLOUDS = 130;
 /** Clouds drift this much faster than in v0.32.0. */
 const CLOUD_SPEED = 1.6;
 /** The rover against its drawing, so that it fits the domes and the dish of the station (#2942), and the line it drives on. */
@@ -48,15 +52,15 @@ const ROVER_SIZE = 0.58,
   ROVER_GROUND = 559;
 const skyIds: Daytime[] = ['noon', 'dusk', 'night', 'dawn', 'afternoon', 'deepnight'];
 const settings: Arena[] = ['city', 'stadium', 'jungle', 'snow', 'canyon', 'lake', 'moon', 'cove', 'beach'];
-function surface(w: number) {
+function surface(w: number, top = 0) {
   const c = document.createElement('canvas');
   c.width = w;
-  c.height = Math.round(w * 0.6);
+  c.height = Math.round((w * (600 + top)) / 1000);
   return c;
 }
 
-/** One bounded set of cached passes per active court. Coordinates are in a 1000 × 600 illustration. */
-export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }) {
+/** One bounded set of cached passes per active court. Coordinates are in a 1000 × 600 illustration, which goes on `top` units above y = 0. */
+export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }, top = 0) {
   const selected = settings.indexOf(key),
     timeId = skyIds.indexOf(daytime),
     light = [0, 1, 2, 1, 0, 2][timeId];
@@ -65,9 +69,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   const layers: Layers = { clouds: [], lamps: [], panes: [] };
   let collecting: Layers | null = layers;
   let sun: { x: number; y: number; r: number } | undefined;
-  const front = surface(width);
-  let ctx = front.getContext('2d')!;
-  ctx.scale(width / 1000, front.height / 600);
+  const unit = width / 1000,
+    rise = Math.min(top, RISE[key] ?? 0);
+  const work = surface(width, top);
+  let ctx = work.getContext('2d')!;
+  ctx.scale(unit, work.height / (600 + top));
+  if (top) ctx.translate(0, top);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   let { local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star } = brushes(ctx);
@@ -451,6 +458,41 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       alpha(range(0.22, 0.9), () => (i % 13 === 0 ? star(x, y, range(1.7, 4.4), '#fffce7') : dot(x, y, range(0.35, 1.35), '#e8ffff')));
     }
   }
+  /** The sky above y = 0: a little deeper with the height, with the stars of the sky below at the same density. */
+  function skyAbove(count: number) {
+    if (!top) return;
+    rect(0, -top, 1000, top, grad(-SKY_TOP, 0, '#07123f80', '#07123f00'));
+    const before = seed;
+    for (let i = 0; i < (count * top) / 420; i++) {
+      const x = rand() * 1000,
+        y = -rand() * top;
+      alpha(range(0.22, 0.9), () => (i % 13 === 0 ? star(x, y, range(1.7, 4.4), '#fffce7') : dot(x, y, range(0.35, 1.35), '#e8ffff')));
+    }
+    seed = before;
+  }
+  /** Light over the whole picture, in the front pass. Above that pass it goes straight onto the sky. */
+  function wash(paintIn: (b: ReturnType<typeof brushes>) => void) {
+    paintIn({ local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star });
+    if (top === rise) return;
+    const g = layers.sky!.canvas.getContext('2d')!;
+    g.save();
+    g.scale(unit, unit);
+    g.translate(0, top);
+    g.beginPath();
+    g.rect(0, -top, 1000, top - rise);
+    g.clip();
+    paintIn(brushes(g));
+    g.restore();
+  }
+  const tint = (...colors: string[]) => wash((b) => b.rect(0, -top, 1000, 600 + top, colors.length > 1 ? b.grad(0, 600, ...colors) : colors[0]));
+  /** A ray of the sun. On a tall screen its far end shows, so there it fades out. */
+  const ray = (color: string, x: number, y: number, length: number) => {
+    if (!top) return color;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, length);
+    g.addColorStop(0.45, color);
+    g.addColorStop(1, color.slice(0, 7) + '00');
+    return g;
+  };
   function cloud(x: number, y: number, s: number, wide = 1) {
     if (collecting) {
       collecting.clouds.push([x, y, s, wide, ctx.globalAlpha]);
@@ -492,7 +534,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         : deep
           ? ['#030626', '#0d1750', '#2c367f', '#55467e']
           : tone(day, ['#5646ad', '#dc71b0', '#ff977b', '#ffe79d'], ['#111441', '#303b88', '#836dc4', '#fb96a4']);
-    rect(0, 0, 1000, 470, grad(0, 425, ...cols));
+    rect(0, -top, 1000, 470 + top, grad(0, 425, ...cols));
+    skyAbove(light ? (deep ? 352 : light === 2 ? 150 : 31) : 0);
     const geometrySeed = seed;
     if (light) stars(deep ? 352 : light === 2 ? 150 : 31);
     seed = geometrySeed;
@@ -505,7 +548,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       roundSkyObject(sx);
       glow(sx, sy, light === 2 ? 130 : 285, tone('#fffccf95', '#ffcf748f', '#bac4ff64'));
       if (light !== 2) {
-        for (let i = 0; i < 14; i++) local(sx, sy, 1, () => poly('#fff4c10a', 0, 0, -13, -395, 50, -395), (i * TAU) / 14);
+        for (let i = 0; i < 14; i++) local(sx, sy, 1, () => poly(ray('#fff4c10a', 0, 0, 395), 0, 0, -13, -395, 50, -395), (i * TAU) / 14);
       }
       dot(sx, sy, size * 1.14, '#fffada22');
       dot(sx, sy, size, light === 2 ? '#fff5cd' : grad(sy - size, sy + size, '#fffde4', '#ffe179'));
@@ -615,13 +658,13 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
     [city, arena, jungle, snow, canyon, lake, moon, cove][index]();
     if (time === 3) {
-      rect(0, 0, 1000, 600, grad(0, 600, '#718ef51f', '#ffaab42c', '#b2acff39'));
-      glow(305, 240, 337, '#ffecaa46');
+      tint('#718ef51f', '#ffaab42c', '#b2acff39');
+      wash((b) => b.glow(305, 240, 337, '#ffecaa46'));
     } else if (time === 4) {
-      rect(0, 0, 1000, 600, grad(0, 600, '#ffd68006', '#ffac4f38', '#ffd07029'));
-      glow(780, 231, 354, '#ffed9c52');
+      tint('#ffd68006', '#ffac4f38', '#ffd07029');
+      wash((b) => b.glow(780, 231, 354, '#ffed9c52'));
     } else if (time === 5) {
-      rect(0, 0, 1000, 600, grad(0, 600, '#08092917', '#07073963', '#090c4048'));
+      tint('#08092917', '#07073963', '#090c4048');
       if (key === 'moon') stars(213);
     }
     // Fine paper grain, baked only once when lighting or venue changes.
@@ -905,6 +948,15 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     ctx.bezierCurveTo(x + w * 0.6, y + 3, x + w * 0.63, b - 80, x + w, b);
     paint(col);
   }
+  /** The top of a jungle tree, which only a tall screen shows: leaves that stand out of the crown. */
+  function crownLeaves() {
+    const before = seed;
+    for (let i = 0; i < 64; i++) {
+      const x = -30 + i * 6.2;
+      blade(x, 26 - x * 0.28, range(92, 150), range(24, 44), (x - 165) / 230 + range(-0.5, 0.5), pick(moonlit(['#0d5647', '#16844b', '#1f9855'], ['#10294a', '#1a4461', '#24607a'])), moonlit('#0c604a', '#0f2242'));
+    }
+    seed = before;
+  }
   function jungle() {
     sky(612, 177, 45, ['#0d99ca', '#63dfe1', '#fffaa6']);
     for (let k = 0; k < 2; k++)
@@ -953,7 +1005,9 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
     for (const x of [198, 363, 584]) {
       const dx = -sunlight().sx * 140;
-      poly(light === 2 ? '#9eaaff17' : '#fffdd72b', x, 0, x + 60, 0, x + dx + 152, 430, x + dx, 430);
+      const beam = light === 2 ? '#9eaaff17' : '#fffdd72b',
+        up = rise / 430;
+      poly(rise ? grad(-rise, 0, beam.slice(0, 7) + '00', beam) : beam, x - dx * up, -rise, x + 60 - (dx + 92) * up, -rise, x + dx + 152, 430, x + dx, 430);
     }
     water(424, ['#36a995', '#48d4bc', '#7cdec1']);
     floorArt('sand');
@@ -978,6 +1032,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
             for (let j = 0; j < 4; j++) blade(x - 2, y - j * 26, range(20, 41), 11, 2 + (j % 2) * 2, moonlit('#349050', '#1f5372'), moonlit('#136349', '#10294a'));
           }
           path('M22 29 Q123 352 256 17 M131 -5 Q220 193 338 -13', null, moonlit('#135347', '#0f1d3b'), 5);
+          if (rise) crownLeaves();
           for (let i = 0; i < 32; i++) {
             const x = range(-40, 367),
               y = 97 - x * 0.28;
@@ -994,7 +1049,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         0,
         1
       );
-    if (light === 1) rect(0, 0, 1000, 600, '#bd485444');
+    if (light === 1) tint('#bd485444');
   }
 
   function mountain(x: number, y: number, w: number, h: number, base: string, snowcap = true) {
@@ -1490,6 +1545,16 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       glow(0, 14, 14, '#fff797ce');
     });
   }
+  /** One round tuft of the blossom trees: dark in its lower half, light where the sky meets it, never higher than `limit`. */
+  function blossoms(x: number, y: number, size: number, limit: number) {
+    for (let i = 0; i < 38; i++) {
+      const a = rand() * TAU,
+        d = sqrt(rand()) * size * 0.78,
+        r = range(0.14, 0.42) * size,
+        up = sin(a) * d < size * range(-0.3, 0.3);
+      dot(x + cos(a) * d, Math.max(limit + r, y + sin(a) * d), r, pick(up ? ['#ed5576', '#f07389', '#bd3861', '#f58ba0'] : ['#912857', '#7a2c5c', '#bd3861']));
+    }
+  }
   function lake() {
     sky(665, 202, 53, ['#78aade', '#a4e7ec', '#f5e1c4']);
     for (let k = 0; k < 2; k++)
@@ -1519,19 +1584,16 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         flip,
         () => {
           path('M-14 208 Q60 60 308 29 Q140 68 -5 222Z', '#412344');
-          for (let i = 0; i < 170; i++) {
-            const x = rand() * 352,
-              y = range(-72, 109) - x * 0.24;
-            dot(x, y, range(9, 43), pick(['#912857', '#bd3861', '#f07389', '#7a2c5c', '#ed5576']));
-          }
-          for (const [x, y] of [
+          const lanterns = [
             [60, 204],
             [163, 124],
             [277, 76],
-          ]) {
-            line(ink, 2, x, 0, x, y);
-            paper(x, y, x > 200 ? 0.76 : 1.04);
-          }
+          ];
+          for (const [x, y] of lanterns) line(ink, 2, x, 40, x, y);
+          // A tall screen shows more of the tree. The lower part keeps clear of the top edge, so that a wide screen shows a whole crown too.
+          if (rise) for (const [x, y, size] of [[-12, -18, 74], [66, -40, 72], [146, -22, 62], [216, 4, 44]]) blossoms(x, y, size, -Infinity);
+          for (const [x, y, size] of [[4, 78, 66], [84, 66, 60], [160, 56, 50], [226, 48, 40], [282, 42, 31], [328, 38, 20]]) blossoms(x, y, size, 7);
+          for (const [x, y] of lanterns) paper(x, y, x > 200 ? 0.76 : 1.04);
           for (let i = 0; i < 44; i++) oval(range(0, 320), range(54, 380), range(2, 5), 1.6, '#ffa0b2b9', range(-1, 1));
         },
         0,
@@ -1545,7 +1607,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   }
 
   function moon() {
-    rect(0, 0, 1000, 470, grad(0, 485, '#060931', '#171447', tone('#424b8d', '#8c436a', '#392875')));
+    rect(0, -top, 1000, 470 + top, grad(0, 485, '#060931', '#171447', tone('#424b8d', '#8c436a', '#392875')));
+    skyAbove(389);
     for (let i = 0; i < 45; i++) glow(rand() * 1000, 200 + sin(i) * 184, range(32, 159), pick(['#1a78ff13', '#8148ff16', '#8b51f11a']));
     stars(389);
     local(732, 165, 1, () => {
@@ -1739,7 +1802,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ['#377fd1', '#77c7eb', '#c0ece4', '#fff4ba'],
       ['#040824', '#0d2056', '#1e4885', '#6a83b1'],
     ][timeId];
-    rect(0, 0, 1000, 401, grad(0, 401, ...c));
+    rect(0, -top, 1000, 401 + top, grad(0, 401, ...c));
+    skyAbove(light ? (timeId === 5 ? 430 : light === 2 ? 180 : 30) : 0);
     const sx = tidalSun[timeId],
       sy = [98, 303, 145, 324, 199, 138][timeId],
       r = [39, 60, 35, 46, 43, 29][timeId];
@@ -1751,7 +1815,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.save();
       roundSkyObject(sx);
       if (light !== 2) {
-        for (let i = 0; i < 16; i++) local(sx, sy, 1, () => poly('#fff7b20d', 0, 0, -12, -460, 64, -460), (i * TAU) / 16);
+        for (let i = 0; i < 16; i++) local(sx, sy, 1, () => poly(ray('#fff7b20d', 0, 0, 460), 0, 0, -12, -460, 64, -460), (i * TAU) / 16);
       }
       glow(sx, sy, 320, tone('#ffffc69c', '#ffbe559f', '#8aebff47'));
       glow(sx, sy, 116, tone('#fffcccb3', '#ffd480ce', '#8de7ff4a'));
@@ -2201,15 +2265,25 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
   }
 
+  /** What was painted since the last pass, from `up` units above y = 0. */
+  function keepPass(up: number): Pass {
+    const c = surface(width, up);
+    c.getContext('2d')!.drawImage(work, 0, (up - top) * unit);
+    return { canvas: c, top: up };
+  }
   function cachePass(name: 'sky' | 'basin' | 'water' | 'mid') {
     if (!collecting) return;
-    const c = surface(ctx.canvas.width);
-    c.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
-    collecting[name] = c;
+    collecting[name] = keepPass(name === 'sky' ? top : rise);
     ctx.save();
     ctx.resetTransform();
-    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.clearRect(0, 0, work.width, work.height);
     ctx.restore();
+  }
+  /** Paints the part of a pass that the view shows. */
+  function drawPass({ canvas, top: up }: Pass) {
+    const from = Math.max(-up, 2 * floor(viewTop / 2));
+    if (from >= 0) ctx.drawImage(canvas, 0, up * unit, canvas.width, canvas.height - up * unit, 0, 0, 1000, 600);
+    else ctx.drawImage(canvas, 0, (up + from) * unit, canvas.width, (600 - from) * unit, 0, from, 1000, 600 - from);
   }
   function movingClouds(t: number) {
     if (key === 'moon') {
@@ -2287,24 +2361,27 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   }
   /** Sky, clouds and water: everything a gimmick may pass in front of. */
   function drawBack(t: number) {
-    ctx.drawImage(layers.sky!, 0, 0, 1000, 600);
+    drawPass(layers.sky!);
     if (fx.clouds) movingClouds(t);
+    if (fx.clouds && key !== 'moon')
+      for (let y = -HIGH_CLOUDS; y > Math.max(viewTop, -SKY_FADE); y -= HIGH_CLOUDS)
+        alpha(0.24 * (1 + y / SKY_TOP), () => cloud(((-3.7 * y + t * 5 * CLOUD_SPEED) % 1320) - 160, y, 1.4, 1.45));
     if (layers.basin) {
-      ctx.drawImage(layers.basin, 0, 0, 1000, 600);
+      drawPass(layers.basin);
       desertPlants.forEach(desertCactus);
     }
     if (layers.water) {
-      ctx.drawImage(layers.water, 0, 0, 1000, 600);
+      drawPass(layers.water);
       if (fx.sea) wavelets(t);
     }
     if (key !== 'cove') drawMid();
   }
   function drawMid() {
-    if (layers.mid) ctx.drawImage(layers.mid, 0, 0, 1000, 600);
+    if (layers.mid) drawPass(layers.mid);
   }
   /** The beach and the foreground, painted over the gimmicks of the sky and the sea. */
-  function drawFront(t: number, front: HTMLCanvasElement) {
-    ctx.drawImage(front, 0, 0, 1000, 600);
+  function drawFront(t: number) {
+    drawPass(front);
     if (fx.sea && layers.water) seashore(t);
     if (key === 'city') cityLights(t);
   }
@@ -2586,20 +2663,23 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
 
   backdrop(selected, timeId);
   collecting = null;
+  const front = keepPass(rise);
+  if (top > SKY_FADE) {
+    const at = (y: number) => Math.max(0, Math.min(1, (y + top) / (600 + top)));
+    fadeMask(layers.sky!.canvas.getContext('2d')!, [[0, Math.max(0, (SKY_TOP - top) / (SKY_TOP - SKY_FADE))], [at(-0.6 * SKY_TOP - 0.4 * SKY_FADE), 0.42], [at(-SKY_FADE), 1], [1, 1]]);
+  }
   ctx = target;
   ({ local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star } = brushes(ctx));
-  let clock = 0,
+  let viewTop = 0,
+    clock = 0,
     lastWave = -Infinity,
     still = false;
   const extras = discoveries(ctx, key, light === 2, groundCast, bottle);
-  const upper = surface(8),
-    lower = surface(8);
-  // Blend the edges into an extended sky and ground on portrait screens. Downsampling removes
-  // the streaks that stretching a single full-resolution row of stars and sand grains would create.
-  // The colour field of the extension comes from the sky layer alone: a palm or canopy that touches the edge must not smear into it.
-  upper.getContext('2d')!.drawImage(layers.sky!, 0, 0, width, 4, 0, 0, 8, upper.height);
+  const lower = surface(8);
+  // Blend the lower edge into an extended ground on portrait screens. Downsampling removes the streaks that stretching a single
+  // full-resolution row of sand grains would create.
   const flat = surface(width);
-  for (const layer of [layers.sky, layers.basin, layers.water, front]) if (layer) flat.getContext('2d')!.drawImage(layer, 0, 0, width, flat.height);
+  for (const layer of [layers.sky, layers.basin, layers.water, front]) if (layer) flat.getContext('2d')!.drawImage(layer.canvas, 0, -layer.top * unit);
   lower.getContext('2d')!.drawImage(flat, 0, flat.height - 6, width, 6, 0, 0, 8, lower.height);
   const below =
     key === 'moon'
@@ -2611,11 +2691,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
           : key === 'canyon'
             ? '#b95132'
             : tone('#e39f4f', '#c46d56', '#8a5871');
-  // The extra sky and ground are painted once and fade to nothing at their far edge, so the page behind the canvas
-  // shows through there and the scene has no edge. Each also laps BLEND units over the art, fully opaque at the art's edge and
-  // fading inward: whatever the art ends in (a cloud, a palm top, a mountain) melts into the extension instead of being cut.
-  const BLEND = 64,
-    unit = width / 1000;
+  // The extra ground is painted once and fades to nothing at its far edge, so the page behind the canvas shows through there and the
+  // scene has no edge. It also laps BLEND units over the art, fully opaque at the art's edge and fading inward: whatever the art ends
+  // in melts into the extension instead of being cut. The sky needs none of this: it is painted as high as the screen shows it.
+  const BLEND = 64;
   /** Paints into a canvas that holds `height` art units, with the art's units scaled to its pixels. */
   function extension(height: number, paintIn: (c: CanvasRenderingContext2D) => void) {
     const c = document.createElement('canvas');
@@ -2627,24 +2706,6 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     g.setTransform(1, 0, 0, 1, 0, 0);
     return c;
   }
-  const skyHeight = EXTEND_TOP + BLEND;
-  const skyAbove = extension(skyHeight, (g) => {
-    g.save();
-    g.translate(0, EXTEND_TOP);
-    g.scale(1, -1);
-    g.drawImage(upper, 0, 0, 1000, EXTEND_TOP);
-    g.restore();
-    g.drawImage(upper, 0, EXTEND_TOP, 1000, BLEND);
-    if (light === 2 || key === 'moon')
-      for (let j = 0; j < EXTEND_TOP * 0.34; j++) {
-        g.fillStyle = '#feffefa8';
-        g.beginPath();
-        g.arc((j * 377) % 1000, (j * 97) % EXTEND_TOP, 0.55 + (j % 4) * 0.25, 0, TAU);
-        g.fill();
-      }
-    const a = EXTEND_TOP / skyHeight;
-    fadeMask(g, [[0, 0], [a * 0.3, 0.32], [a * 0.65, 0.82], [a, 1], [a + (1 - a) * 0.4, 0.62], [a + (1 - a) * 0.75, 0.2], [1, 0]]);
-  });
   const groundHeight = BLEND + EXTEND_BOTTOM;
   const groundBelow = extension(groundHeight, (g) => {
     g.drawImage(lower, 0, 0, 1000, BLEND);
@@ -2706,15 +2767,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       still = reduced;
       agePulses(Math.max(0, seconds - clock));
       clock = seconds;
-      // The sky above the art belongs to the back: satellites and meteors enter in it, under whatever comes in front.
-      if (y0 < 0) {
-        const rows = Math.round((EXTEND_TOP * skyAbove.height) / skyHeight);
-        ctx.drawImage(skyAbove, 0, 0, skyAbove.width, rows, 0, -EXTEND_TOP, 1000, EXTEND_TOP);
-        if (fx.clouds && key !== 'moon') {
-          for (let j = 1; j * 90 < Math.min(-y0, EXTEND_TOP); j++)
-            alpha(0.24 * (1 - (j * 90) / EXTEND_TOP), () => cloud(((j * 331 + (still ? 0 : clock * 5 * CLOUD_SPEED)) % 1320) - 160, -j * 90, 1.4, 1.45));
-        }
-      }
+      viewTop = Math.min(0, y0);
       drawBack(reduced ? 0 : clock);
     },
     /** The rocks on both sides of the cove, over the water and over what floats behind them. The other arenas have them in the back. */
@@ -2722,15 +2775,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       if (key === 'cove') drawMid();
     },
     /** The beach and foreground, then the actors that cross the scene and the taps. */
-    paintFront(y0: number, y1: number, actors: readonly ArenaActor[]) {
+    paintFront(y1: number, actors: readonly ArenaActor[]) {
       const t = still ? 0 : clock;
-      drawFront(t, front);
-      // The extra ground below, and the blend over the art's top edge, go over the foreground so that nothing in the art ends in a
-      // cut at the top or the bottom. The sky above the art was painted with the back.
-      if (y0 < 0) {
-        const rows = Math.round((EXTEND_TOP * skyAbove.height) / skyHeight);
-        ctx.drawImage(skyAbove, 0, rows, skyAbove.width, skyAbove.height - rows, 0, 0, 1000, BLEND);
-      }
+      drawFront(t);
+      // The extra ground below goes over the foreground, so that nothing in the art ends in a cut at the bottom.
       if (y1 > 600) ctx.drawImage(groundBelow, 0, 600 - BLEND, 1000, groundHeight);
       if (fx.gimmicks && !still) {
         extras.draw(t, fx.sea);
