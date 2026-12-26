@@ -212,4 +212,5 @@ export const deData = {
   'color.Raureif': "Raureif",
   'color.Brandung': 'Brandung',
   'color.Koi': 'Koiteich',
+  'color.Einhorn': 'Einhorn',
 } as const satisfies Record<string, Msg>;
