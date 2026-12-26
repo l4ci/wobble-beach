@@ -469,6 +469,7 @@ export const enScreens = {
   'screens.inv.seasons': "Seasons",
   'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Subcategories",
+  'screens.inv.largerList': 'Larger list',
   'screens.inv.cat.hair': 'Hair',
   'screens.inv.cat.head-top': 'Head',
   'screens.inv.cat.eyes': 'Eyes',

@@ -42,6 +42,7 @@ export const caseDecls = [
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-390x844-inset', 'size-844x390-inset', 'size-768x1024', 'size-1280x800'),
+  kase('wardrobe-upright', 'row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons', 'sheet-raised', 'sheet-lowered', 'list-returns'),
   kase('wardrobe-foot-line', ...['worn', 'owned', 'lock-price', 'level-lock', 'purchase'].flatMap(kind => [`${kind}-386x534`, `${kind}-382x678`])),
   kase('item-bar', ...ITEM_BAR_STATES),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
@@ -74,6 +75,10 @@ export const obligations: readonly Obligation[] = [
   at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   ...([['inventory', 'wardrobe-owned', 'owned'], ['inventory-model', 'wardrobe-owned', 'owned']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   at(`${C}gold-chip.ts`, 'ui-module', 'component module', ['sheet-gold'], ['wardrobe-sheet']),
+  // #2934: the one category row and the two heights of the upright wardrobe.
+  at(`${C}category-nav.ts`, 'ui-module', 'component module', ['row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons'], ['wardrobe-upright']),
+  at(`${C}pull-sheet.ts`, 'ui-module', 'component module', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
+  at(`${U}inventory.ts`, 'control:button#inv-pull', 'arrow on the upper edge of the upright wardrobe', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
   at('src/ui/screens/defs.ts', 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.buy', 'footer primary action', ['footer-affordable'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),

@@ -457,6 +457,7 @@ export const trScreens = {
   "screens.inv.seasons": "Sezonlar",
   "screens.inv.wobble": "Wobble",
   "screens.inv.subcategories": "Alt kategoriler",
+  "screens.inv.largerList": "Daha büyük liste",
   "screens.inv.cat.hair": "Saç",
   "screens.inv.cat.head-top": "Kafa",
   "screens.inv.cat.eyes": "Gözler",

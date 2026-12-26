@@ -200,7 +200,7 @@ The wrong-icon ratios below were measured when these crops were introduced. The 
 
 | Surface | Crop | Base | Wrong icon (desktop ratio) |
 |---|---|---|---|
-| Wardrobe category row (second row, #2608) | `#inv-subcats` | `inventory` | 0.005118 (second row, hair icon swapped for the clock) |
+| Wardrobe category row (second row, #2608; upright the one row `#inv-cats`, #2934) | `#inv-subcats` | `inventory` | 0.005118 (second row, hair icon swapped for the clock) |
 | Lock mark | `.inv-lock` | `inventory-hats` | 0.096552 |
 | Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
 | Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |

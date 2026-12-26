@@ -468,6 +468,7 @@ export const deScreens = {
   'screens.inv.seasons': "Saisons",
   'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Unterkategorien",
+  'screens.inv.largerList': 'Größere Liste',
   'screens.inv.cat.hair': 'Haar',
   'screens.inv.cat.head-top': 'Kopf',
   'screens.inv.cat.eyes': 'Augen',

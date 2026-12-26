@@ -457,6 +457,7 @@ export const frScreens = {
   "screens.inv.seasons": "Saisons",
   "screens.inv.wobble": "Wobble",
   "screens.inv.subcategories": "Sous-catégories",
+  "screens.inv.largerList": "Liste plus grande",
   "screens.inv.cat.hair": "Cheveux",
   "screens.inv.cat.head-top": "Tête",
   "screens.inv.cat.eyes": "Yeux",

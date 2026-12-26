@@ -19,7 +19,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, groupOf, tabOfGroup, wardrobeLevels, WARDROBE_GROUPS, type WardrobeGroup } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, groupOf, tabOfGroup, wardrobeLevels, categoryEntryOf, wardrobeCategories, WARDROBE_GROUPS, type WardrobeCategory, type WardrobeGroup } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -27,6 +27,9 @@ import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { fitNames } from '../components/text-fit';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
+import { bindCategoryNav, centreCategory, renderCategoryNav } from '../components/category-nav';
+import { bindPullSheet } from '../components/pull-sheet';
+import { menuZoom } from '../zoom';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
@@ -38,10 +41,11 @@ import { runPurchase } from '../purchase-flow';
 
 /** The wardrobe's element ids in the shared selected-item bar (#1683). */
 const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
+const PULL = `<button type="button" class="inv-pull" id="inv-pull" aria-expanded="false" aria-controls="inv-grid" data-i18n-aria-label="screens.inv.largerList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7"/></svg></button>`;
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      ${overlayHeadHtml('inv')}
+      ${overlayHeadHtml('inv', PULL)}
+      <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
       <div class="inv-body">
-        <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
         <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
@@ -104,7 +108,7 @@ export interface InventoryPorts {
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
-  query: Pick<SessionQuery, 'blobColor' | 'itemSeasons' | 'itemSeasonRemaining'>;
+  query: Pick<SessionQuery, 'blobColor' | 'itemSeasons' | 'itemSeasonRemaining' | 'figureCategoryAt'>;
   /** Pin the release ceiling for deterministic fixtures. */
   newUpTo?: string;
   session: SessionView;
@@ -148,6 +152,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     choices++; dropPreview(); picked = null; selectedSet = null; render();
   } });
   let selectedSet: string | null = null;
+  // An upright screen has the sheet with one category row and two heights (#2934); every other shape keeps the panel with two chip rows.
+  const portrait = typeof matchMedia === 'undefined' ? null : matchMedia('(orientation:portrait)');
+  const upright = (): boolean => portrait?.matches ?? false;
+  let tall = false;
+  let browsing: { tall: boolean; scroll: number } | null = null;   // where the list was when the item bar opened
+  let barFor: string | null = null;   // the choice the item bar is open for
   let visit = 0;   // counts wardrobe visits: a purchase answer belongs to the visit that started it (#2576)
   let choices = 0;   // counts the player's own selection changes; a render that drops a bought set is none (#2714)
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
@@ -203,14 +213,25 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
     return { id, icon: season ? 'achievement:clock' : category!.ic, label: season ? t(seasonNameKey(season)) : t(inventoryCategoryKey(category!.slot)) };
   };
+  /** The worn item of a category, as the picture on its button; none for New, Seasons, Sets and an empty slot. */
+  function wornArt(id: WardrobeCategory): string | undefined {
+    const p = s.profile; if (!p || id === 'featured' || id === 'seasons' || id === 'sets') return undefined;
+    const worn = tilesFor(id, { ...p, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo }).find(tile => tile.worn);
+    if (!worn || worn.part === 'bumps') return undefined;
+    const item = worn.part === RANDOM_PART ? id === 'ball' ? p.ball ?? DEFAULT_BALL : null : worn.swatches.find(w => w.on)?.id ?? worn.id;
+    const color = item ? colorOfItem(item) : p.color, ball = item ? ballById(item) : undefined;
+    return color ? `<span class="cat-art cat-color" style="background:${colorBackground(color)}"></span>`
+      : ball ? `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas class="cat-art" width="54" height="54" data-thumb="${esc(item!)}"></canvas>`;
+  }
+  const categorySpec = (id: WardrobeCategory): ChipSpec => ({ ...id === 'featured' || id === 'seasons' || id === 'sets' || id === 'ball' ? groupChip(id) : tabChip(id), art: wornArt(id) });
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
-  const revealChips = (): void => { revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
+  const revealChips = (): void => { if (upright()) centreCategory($('inv-cats')); else revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
   /** Level 1 shows icon and name on every tab while they fit the row, if need be with less room inside each tab. Otherwise only the selected tab keeps
    * its name (#2813); the others show their icon and are named for the reader and as a tooltip (#2608). */
   function fitLevelOne(): void {
     const row = $('inv-cats');
-    if (!row.clientWidth) return;   // the screen is hidden
+    if (!row.clientWidth || upright()) return;   // the screen is hidden, or the row scrolls
     const tooWide = () => row.scrollWidth > row.clientWidth;
     row.classList.remove('close', 'icons', 'name-only');
     for (const step of ['close', 'icons', 'name-only']) if (tooWide()) row.classList.add(step);
@@ -223,12 +244,20 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function renderChips(): void {
     const rows = [$('inv-cats'), $('inv-subcats')];
     const kept = rows.map(row => ({ row, scrollLeft: row.scrollLeft, focused: row.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined }));
-    const { first, second } = wardrobeLevels(s.profile ? shownTabs : [], cat);
-    renderChipRow(rows[0], first.map(groupChip), groupOf(cat), 'inv-grid');
+    const tabs = s.profile ? shownTabs : [], levels = wardrobeLevels(tabs, cat), oneRow = upright();
+    const second = oneRow && groupOf(cat) === 'wobble' ? [] : levels.second;
+    if (oneRow) {
+      rows[0].classList.remove('close', 'icons', 'name-only');
+      renderCategoryNav(rows[0], wardrobeCategories(tabs).map(categorySpec), categoryEntryOf(cat), 'inv-grid');
+      paintItemThumbs(rows[0], ctx.query.blobColor(0), 27);
+    } else {
+      rows[0].classList.remove('cat-nav');
+      renderChipRow(rows[0], levels.first.map(groupChip), groupOf(cat), 'inv-grid');
+    }
     rows[1].hidden = !second.length;
     el.classList.toggle('inv-two-rows', second.length > 0);
     renderChipRow(rows[1], second.map(tabChip), cat, 'inv-grid', 'inv-sub');
-    $('inv-grid').setAttribute('aria-labelledby', second.length ? chipId('inv-sub', cat) : chipId('inv-grid', groupOf(cat)));
+    $('inv-grid').setAttribute('aria-labelledby', second.length ? chipId('inv-sub', cat) : chipId('inv-grid', oneRow ? categoryEntryOf(cat) : groupOf(cat)));
     for (const { row, scrollLeft, focused } of kept) {
       if (focused) row.querySelector<HTMLButtonElement>(`[data-chip="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       row.scrollLeft = scrollLeft;
@@ -280,8 +309,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
-  function render(): void {
+  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
+  function render(): void { draw(); followBar(); }
+  function draw(): void {
     const active = document.activeElement;
     const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
     const barButton = (active as HTMLElement | null)?.id, restoreOrigin = barButton === 'inv-buy' || barButton === 'inv-no';
@@ -356,6 +386,42 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (changedTab) { revealChips(); activeChip()?.focus({ preventScroll: true }); }
     sizeGrid(); syncCountdown();
   }
+  function setTall(on: boolean): void {
+    tall = on;
+    el.classList.toggle('inv-tall', on);
+    $('inv-pull').setAttribute('aria-expanded', String(on));
+  }
+  /** The tile of the current choice, or of the last one after its bar closed. */
+  function chosenTile(): HTMLElement | null {
+    const part = selectedSet ? `set:${selectedSet}` : ownAct ? `own:${ownAct.kind === 'choose' ? 0 : ownAct.slot}` : picked ?? previewOrigin?.part;
+    return part ? $('inv-grid').querySelector(`[data-part="${CSS.escape(part)}"]`)?.closest<HTMLElement>('.inv-tile') ?? null : null;
+  }
+  /** Keeps the chosen tile whole: clear of the item bar and of the fade at both edges. */
+  function showChosen(): void {
+    const tile = chosenTile(), grid = $('inv-grid'); if (!tile) return;
+    const zoom = menuZoom(grid), g = grid.getBoundingClientRect(), r = tile.getBoundingClientRect();
+    const room = Math.max(0, Math.min(24 * zoom, (g.height - r.height) / 2));
+    if (r.bottom > g.bottom - room) grid.scrollTop += (r.bottom - g.bottom + room) / zoom;
+    else if (r.top < g.top + room) grid.scrollTop -= (g.top + room - r.top) / zoom;
+  }
+  /** Upright (#2934): a pulled-up list lowers for a new choice, so the figure can be judged; when the item bar closes, the list goes back to its place. */
+  function followBar(): void {
+    if (el.hidden || !upright()) { browsing = null; barFor = null; return; }
+    const open = $('inv-foot').hidden ? null : selection() ?? picked ?? 'bar';
+    if (open === barFor) return;
+    barFor = open;
+    if (open) {
+      if (!browsing?.tall) browsing = { tall, scroll: $('inv-grid').scrollTop };
+      setTall(false);
+    } else if (browsing) {
+      setTall(browsing.tall); $('inv-grid').scrollTop = browsing.scroll; browsing = null;
+    }
+    showChosen();
+  }
+  /** A pulled-up list comes back only with the item bar closed, so the end of a trial also closes the colours of its part. */
+  const endTrial = (): void => { if (browsing?.tall) picked = null; };
+  /** The screen turned: the other shape has its own rows and one height. */
+  function turned(): void { setTall(false); browsing = null; barFor = null; if (el.hidden) return; render(); revealChips(); }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
   function revealPickedSwatch(strip: HTMLElement): void {
     const on = strip.querySelector('.inv-sw.on');
@@ -404,7 +470,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       }
     }
   }
-  const resizeObserver = new ResizeObserver(sizeGrid);
+  let sizedFor = '';
+  /** Tiles depend on the width only: a sheet that changes its height keeps them and only keeps the chosen one in view. */
+  const resizeObserver = new ResizeObserver(() => {
+    const size = `${$('inv-grid').clientWidth} ${matchMedia('(min-width:600px) and (min-height:600px)').matches}`;
+    if (size !== sizedFor) { sizedFor = size; sizeGrid(); }
+    if (upright() && !$('inv-foot').hidden) showChosen();
+  });
   resizeObserver.observe($('inv-grid'));
   // Tabs and names measured with a fallback font are wrong once the web font arrives.
   document.fonts?.addEventListener('loadingdone', sizeGrid);
@@ -445,6 +517,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   function show(options?: WardrobeOpenOptions): void {
     visit++;
+    setTall(false); browsing = null; barFor = null;
     legend.close();
     const p = s.profile;
     filterLevel = levelFor(p ? shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).xp : 0);
@@ -459,12 +532,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   function selectTab(next: InventoryTab): void {
-    choices++;
+    choices++; browsing = null;
     dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
+    if (upright()) centreCategory($('inv-cats'));
     a.focusMenuFigure(true);
   }
-  bindChipRow($('inv-cats'), id => { const group = WARDROBE_GROUPS.find(g => g === id), next = group && tabOfGroup(shownTabs, group, lastIn[group]); if (next) selectTab(next); });
+  bindCategoryNav($('inv-cats'), id => { const group = WARDROBE_GROUPS.find(g => g === id), next = group ? tabOfGroup(shownTabs, group, lastIn[group]) : tabOf(id); if (next) selectTab(next); });
   bindChipRow($('inv-subcats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
   let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
@@ -528,7 +602,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-foot').addEventListener('click', e => {
     const id = closestTarget(e, 'button')?.id;
     if (id === 'inv-buy') onFoot();
-    else if (id === 'inv-no') { choices++; dropPreview(); render(); focusTile(previewOrigin); }
+    else if (id === 'inv-no') { choices++; endTrial(); dropPreview(); render(); focusTile(previewOrigin); }
     else if (closestTarget(e, '.item-bar-strip button')) onPick(e);
   });
   function onFoot(): void {
@@ -555,12 +629,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const act = footAction; if (!act) return;
     if (act.action === 'equip') {
       // The only place an owned item is worn: selecting it before only previewed it (#1237).
-      preview = null; ctx.profileActions.equip(act.id); render(); focusTile(previewOrigin);
+      endTrial(); preview = null; ctx.profileActions.equip(act.id); render(); focusTile(previewOrigin);
       return;
     }
     const id = preview; if (!id || act.action !== 'buy') return;
     // `buyItem` wears what was bought on the profile that bought it (or leaves it unworn); the screen only drops its trial.
-    purchase(() => a.buyItem(id), () => { dropPreview(); render(); focusTile(previewOrigin); });
+    purchase(() => a.buyItem(id), () => { endTrial(); dropPreview(); render(); focusTile(previewOrigin); });
   }
   const selection = (): string | null => ownAct ? `own:${JSON.stringify(ownAct)}` : selectedSet ? `set:${selectedSet}` : preview;
   /**
@@ -580,8 +654,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     choices++; dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
-  // The drawer owns gestures that start in it. Close only after an outside tap
-  // finishes, so a scroll/drag cannot dismiss it on release over the beach.
+  bindPullSheet({ edge: el.querySelector<HTMLElement>('.ov-head') ?? el, button: $('inv-pull'), sheet: root, enabled: upright, tall: () => tall,
+    set(on) { browsing = null; setTall(on); } });   // a height the player chose stays
+  portrait?.addEventListener('change', turned);
+  /** A tap beside the panel closes the wardrobe. Upright (#2934) it lowers a pulled-up list, and on the figure it opens the category of that part. */
+  function tapOutside(x: number, y: number): void {
+    if (!upright()) { $('inv-back').click(); return; }
+    if (tall) { browsing = null; setTall(false); return; }
+    const part = ctx.query.figureCategoryAt?.(x, y);
+    if (part && part !== cat) selectTab(part);
+  }
+  // The drawer owns gestures that start in it. Act only after an outside tap
+  // finishes, so a scroll/drag cannot count as one on release over the beach.
   let outsideTap: { id: number; x: number; y: number } | null = null;
   const outside = (x: number, y: number): boolean => {
     const target = document.elementFromPoint(x, y);
@@ -599,7 +683,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const tap = outsideTap; outsideTap = null;
     // Touch implicitly captures the pointer: test the release position, not e.target.
     if (tap?.id === e.pointerId && !el.hidden && e.button === 0 &&
-      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) $('inv-back').click();
+      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) tapOutside(e.clientX, e.clientY);
   }, true);
   applyI18n(el);
   const trialLoadout = (): { color?: ColorName; ball?: BallId } | null => trialOutfit() ?? (trialSet && setLoadoutIds(trialSet));

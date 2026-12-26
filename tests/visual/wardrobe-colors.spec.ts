@@ -56,11 +56,12 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 43 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        // Level 1: New, winter, Sets, Ball and Wobble; Wobble's eight categories are the second row (#2608).
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(5);
-        await expect(page.locator('#inv-subcats .chip')).toHaveCount(8);
+        // Level 1: New, winter, Sets, Ball and Wobble; Wobble's eight categories are the second row (#2608). Upright one row holds all (#2934).
+        const upright = height > width;
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(upright ? 12 : 5);
+        await expect(page.locator('#inv-subcats .chip')).toHaveCount(upright ? 0 : 8);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
-        const cats = page.locator('#inv-subcats');
+        const cats = page.locator(upright ? '#inv-cats' : '#inv-subcats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(43);   // Random + 29 colours + 13 permanent pattern skins; seasonal colours are hidden until owned (#1045, #1236, #1273)

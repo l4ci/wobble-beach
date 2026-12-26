@@ -457,6 +457,7 @@ export const esScreens = {
   'screens.inv.seasons': "Temporadas",
   'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Subcategorías",
+  'screens.inv.largerList': 'Lista más grande',
   'screens.inv.cat.hair': 'Pelo',
   'screens.inv.cat.head-top': 'Cabeza',
   'screens.inv.cat.eyes': 'Ojos',

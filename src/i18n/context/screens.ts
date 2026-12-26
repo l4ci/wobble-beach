@@ -699,6 +699,7 @@ export const ctxScreens = {
   'screens.inv.seasons': 'Wardrobe level-1 tab that groups the running seasons (Christmas, Winter and so on). Shown only while a season runs. Max ~10 characters.',
   'screens.inv.wobble': 'Wardrobe level-1 tab for the character\'s own categories (colour, hair, head and so on). "Wobble" is the name of the character and stays untranslated. Max ~10 characters.',
   'screens.inv.subcategories': 'Accessible name of the second wardrobe tab row (the categories under Wobble, or the running seasons). Max ~16 characters.',
+  'screens.inv.largerList': 'Accessible name of the arrow button on the upper edge of the wardrobe on a phone held upright. It is on while the item list is pulled up. Max ~24 characters.',
   'screens.inv.cat.hair': CAT + ' Slot: hair.',
   'screens.inv.cat.head-top': CAT + ' Slot: headgear on top of the head (hats, helmets).',
   'screens.inv.cat.eyes': CAT + ' Slot: eyes.',

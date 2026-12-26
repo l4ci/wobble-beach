@@ -43,6 +43,20 @@ export function wardrobeLevels(tabs: readonly InventoryTab[], current: Inventory
   return { first: WARDROBE_GROUPS.filter(g => tabs.some(tab => groupOf(tab) === g)), second: group === 'wobble' || group === 'seasons' && inGroup.length > 1 ? inGroup : [] };
 }
 
+/** Upright (#2934) the wardrobe has one level: Wobble's categories stand beside New, Seasons, Sets and Ball. */
+export type WardrobeCategory = Exclude<WardrobeGroup, 'wobble'> | CosmeticCategory;
+
+/** The button of the one-level row that a tab belongs to; all running seasons share one. */
+export function categoryEntryOf(tab: InventoryTab): WardrobeCategory {
+  const group = groupOf(tab);
+  return group === 'wobble' ? tab as CosmeticCategory : group;
+}
+
+/** Every category once, in the order of the two levels. */
+export function wardrobeCategories(tabs: readonly InventoryTab[]): WardrobeCategory[] {
+  return [...new Set([...tabs].sort((a, b) => WARDROBE_GROUPS.indexOf(groupOf(a)) - WARDROBE_GROUPS.indexOf(groupOf(b))).map(categoryEntryOf))];
+}
+
 /** The tab a level-1 entry opens: the one last shown in that group while it still exists, else the group's first. */
 export function tabOfGroup(tabs: readonly InventoryTab[], group: WardrobeGroup, remembered?: InventoryTab): InventoryTab | undefined {
   return remembered && tabs.includes(remembered) && groupOf(remembered) === group ? remembered : tabs.find(tab => groupOf(tab) === group);

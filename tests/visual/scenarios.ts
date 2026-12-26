@@ -130,8 +130,9 @@ const click = async (page: Page, sel: string) => {
   await finishAnimations(page);
   await page.locator(sel).click();
 };
-/** Selects a wardrobe tab through its two levels (#2608): its level 1 entry, then its tab on the second row (Wobble categories, or the seasons while two run). */
+/** Selects a wardrobe tab through its two levels (#2608): its level 1 entry, then its tab on the second row (Wobble categories, or the seasons while two run). Upright (#2934) the one row holds every category. */
 const pickTab = async (page: Page, tab: string) => {
+  if (await page.locator(`#inv-cats [data-chip="${tab}"]`).count()) return click(page, `#inv-cats [data-chip="${tab}"]`);
   const group = ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(tab) ? tab : tab.startsWith('seasonal:') ? 'seasons' : 'wobble';
   const second = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
   if (tab !== group && !await page.locator(second).count()) await click(page, `#inv-cats [data-chip="${group}"]`);
@@ -1650,7 +1651,7 @@ SCENARIOS.push(
   cropOf('wardrobe-new-desktop', 'crop-wardrobe-showcase-tabs', '#inv-cats'),
   cropOf('wardrobe-new-mobile', 'crop-wardrobe-showcase-tabs-mobile', '#inv-cats'),
   cropOf('inventory', 'crop-wardrobe-categories', '#inv-subcats'),
-  cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-subcats'),
+  cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-cats'),
   cropOf('inventory-hats', 'crop-wardrobe-lock', '.inv-lock'),
   cropOf('inventory-hats-mobile', 'crop-wardrobe-lock-mobile', '.inv-lock'),
   cropOf('gold-wardrobe-desktop', 'crop-wardrobe-dice', '.inv-tile:has(.inv-dice)'),

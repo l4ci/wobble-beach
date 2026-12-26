@@ -3,7 +3,8 @@ import { expect, test, type FrameLocator } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
 
 // #2608: the wardrobe has two chip rows. Level 1: New, Seasons (while one runs), Sets, Ball, Wobble. Wobble opens a second row.
-const open = (page: Parameters<typeof openCase>[0], id: string, viewport = '390x844', locale = '') =>
+// Upright (#2934) one row holds every category (wardrobe-upright case, tests/visual/wardrobe-upright.spec.ts), so these phones are held sideways.
+const open = (page: Parameters<typeof openCase>[0], id: string, viewport = '844x390', locale = '') =>
   openCase(page, id, { query: `&verify=off&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
 const selected = (frame: FrameLocator, row: 'inv-cats' | 'inv-subcats') => frame.locator(`#${row} [aria-selected="true"]`);
 
@@ -67,9 +68,9 @@ test('a second row tab of Wobble is reached by keyboard in visual order', async 
   await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'hair');
 });
 
-// AC-4: on a 320 px phone level 1 fits without scrolling and no chip overlaps another, in every language. Seasons shows, so five chips.
-for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lang}`, async ({ page }) => {
-  const frame = await open(page, 'wardrobe-seasonal', '320x568', lang);
+// AC-4: in the narrow side panel of a small phone level 1 fits without scrolling and no chip overlaps another, in every language. Seasons shows, so five chips.
+for (const lang of LANGS) test(`568x320: level 1 fits without scrolling in ${lang}`, async ({ page }) => {
+  const frame = await open(page, 'wardrobe-seasonal', '568x320', lang);
   const facts = await frame.locator('#inv-cats').evaluate(row => {
     const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
     const rects = chips.map(chip => chip.getBoundingClientRect()), box = row.getBoundingClientRect();
@@ -86,7 +87,7 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
       gap: Math.min(...rects.slice(1).map((r, i) => r.left - rects[i]!.right)), narrowest: Math.min(...rects.map(r => r.width)),
     };
   });
-  console.log(`level 1 at 320 px, ${lang}: content ${facts.width} px of ${facts.have} px`);
+  console.log(`level 1 at 568x320, ${lang}: content ${facts.width} px of ${facts.have} px`);
   expect(facts.ids).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble']);
   expect(facts.need, 'level 1 does not scroll').toBeLessThanOrEqual(facts.have);
   expect(facts.overlap, 'chips do not overlap').toBe(false);
@@ -99,7 +100,7 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
 });
 
 test('level 1 keeps the names while they fit and names the icons when they do not', async ({ page }) => {
-  for (const viewport of ['320x568', '390x844', '1280x800']) {
+  for (const viewport of ['568x320', '844x390', '1280x800']) {
     const frame = await open(page, 'wardrobe-new', viewport, 'en');
     const facts = await frame.locator('#inv-cats').evaluate(row => {
       const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
@@ -112,7 +113,7 @@ test('level 1 keeps the names while they fit and names the icons when they do no
 
 // #2813: the selected tab always shows its name. When every name fits the row, every tab shows its own.
 for (const lang of LANGS) test(`the selected level 1 tab shows its name at every size in ${lang}`, async ({ page }) => {
-  for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
+  for (const viewport of ['1280x800', '844x390', '667x375', '568x320']) {
     const [width, height] = viewport.split('x').map(Number) as [number, number];
     await page.setViewportSize({ width, height });
     await openCase(page, 'wardrobe-seasonal', { frame: true, query: `&verify=off&locale=${lang}` });
@@ -158,7 +159,7 @@ for (const lang of LANGS) test(`the selected level 1 tab shows its name at every
 });
 
 test('the icon of the selected level 1 chip keeps its ink: the drawing shows on the selected fill', async ({ page }) => {
-  const frame = await open(page, 'wardrobe-season-overlap', '320x568', 'en');
+  const frame = await open(page, 'wardrobe-season-overlap', '568x320', 'en');
   await expect(frame.locator('#inv-cats')).toHaveClass(/icons/);
   for (const chip of ['seasons', 'ball', 'sets']) {
     await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
