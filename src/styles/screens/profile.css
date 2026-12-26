@@ -36,7 +36,7 @@
 .me-who,.ac-pitch{position:absolute;left:31%;right:96px;top:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .me-name,.ac-pitch h3{margin:0;font:700 25px/1.15 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);overflow-wrap:anywhere}
 .me-tags{display:flex;flex-wrap:wrap;gap:6px}
-.me-tag{padding:2px 11px;border:2px solid var(--ink);border-radius:99px;background:var(--panel-light);font-weight:700;font-size:14px;line-height:1.4}
+.me-tag{padding:2px 11px;border:2px solid var(--ink);border-radius:99px;background:var(--panel-light);font-weight:700;font-size:14px;line-height:1.4;white-space:nowrap}
 .me-xp{position:relative;align-self:stretch;height:28px;box-sizing:border-box;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-variant-numeric:tabular-nums}
 .me-xp i{display:block;height:100%;background:color-mix(in srgb,var(--p) 78%,#fff)}
 .me-xp span{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:14px;line-height:1;white-space:nowrap}
@@ -90,7 +90,8 @@
 #m-account :is(.ac-form,.lc-form .prow) label{flex:1 0 100%}
 #m-account :is(.ac-form input,.lc-form input){flex:1 1 200px;min-width:0;max-width:none;height:46px}
 .ac-head{align-self:flex-start;display:table;margin:16px 0 9px;padding:5px 12px 0;border:2px solid var(--ink);border-radius:99px;background:#1673c4;color:#fff;font:400 16px/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-transform:none;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}
-#m-account .ac-vis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;overflow:hidden;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink)}
+/* The three choices touch, so no choice reaches over its neighbour (touch-hit.css). */
+#m-account .ac-vis{--hit-half-x:0px;--hit-b:0px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;overflow:hidden;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink)}
 #m-account .ac-vis .chip{height:auto;min-height:44px;margin:0;padding:0 4px;border:0;border-left:2px solid var(--ink);border-radius:0;box-shadow:none;white-space:normal;line-height:1.1}
 #m-account .ac-vis .chip:first-child{border-left:0}
 #menu #m-account .ac-vis .chip[aria-pressed="true"]{background:var(--sun);color:var(--ink)}
@@ -123,6 +124,18 @@
   .ac-hero{height:178px;--fig:124px}
   .ac-row{padding-inline:12px}
   .ac-foot .legal-links{flex:1 0 100%}
+}
+/* The longest rank and XP lines stay on one line: beside the wobble, on the narrowest phones above it. */
+@media (max-width:400px){
+  .me-who{left:35%}
+  .me-tag{padding-inline:8px;font-size:13px}
+}
+@media (max-width:360px){
+  .me-hero{height:256px;--fig:104px}
+  .me-hero .beach-figure{left:50%;transform:translateX(-50%)}
+  .me-who{left:10px;right:10px;top:12px;align-items:center;text-align:center}
+  .me-tags{justify-content:center}
+  .me-actions button{padding-inline:2px;font-size:13px}
 }
 @media (max-height:450px){
   .modal-pop.pm-pop{padding-top:calc(var(--home-top) + var(--ctl-h) + 6px);padding-bottom:8px}

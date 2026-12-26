@@ -121,7 +121,9 @@ const menuCase = (id: string, title: string, description: string, options: Scree
     const [{ updateProfileButton }, model] = await Promise.all([import('../../../src/ui/screens/profile'), screenModel(fixture, { profile: true, ...options })]);
     const { ctx } = model, home = mountHomeMenu(ctx);
     const pill = (): void => updateProfileButton(ctx.session.profile, options.purist ? null : 1450);
-    ctx.profileActions.refreshButton = pill;
+    // The app repaints the button on a switch (profile-service.ts `setActiveProfile`).
+    const switchTo = ctx.profileActions.switchTo;
+    Object.assign(ctx.profileActions, { refreshButton: pill, switchTo: (id: string) => { switchTo(id); pill(); } });
     ctx.router.show('m-step1'); pill(); home.render(); click('#m-profile1');
   },
 });
@@ -197,7 +199,7 @@ async function mountInvite(fixture: FixtureContext, view: ReferralView, options:
   return friends;
 }
 const inviteMount = (view: ReferralView, options: ScreenOptions = {}) => async (fixture: FixtureContext): Promise<void> => { await mountInvite(fixture, view, options); };
-const inviteRow = (state: typeof INVITE_ROW_STATES[number]): string => `#pf-invite .ref-list .ref-row:nth-child(${INVITE_ROW_STATES.indexOf(state) + 1})`;
+const inviteRow = (state: typeof INVITE_ROW_STATES[number]): string => `#fr-invite .ref-list .ref-row:nth-child(${INVITE_ROW_STATES.indexOf(state) + 1})`;
 const inviteCases: LibraryCase[] = [
   inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist sees the invite under the friends list. It shows the own link with Copy and Share; the bare code is only a label, there is no field to enter one. Nobody has joined yet.', [
     { state: 'shown', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: () => t('referral.intro') },
