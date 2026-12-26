@@ -43,7 +43,7 @@ const { sin, cos, PI, floor, abs, sqrt } = Math,
 const EXTEND_BOTTOM = 208;
 /** Water motion: every swell, ripple and foam edge moves this much more than the art drawn for the first look. */
 const SWELL = 1.65;
-/** A wide, faint cloud drifts at every so many units above y = 0. */
+/** A wide, faint cloud at every so many units above y = 0. The lowest one drifts. */
 const HIGH_CLOUDS = 130;
 /** Clouds drift this much faster than in v0.32.0. */
 const CLOUD_SPEED = 1.6;
@@ -70,7 +70,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   let collecting: Layers | null = layers;
   let sun: { x: number; y: number; r: number } | undefined;
   const unit = width / 1000,
-    rise = Math.min(top, RISE[key] ?? 0);
+    rise = Math.min(top, RISE[key]?.front ?? 0),
+    midRise = Math.min(top, RISE[key]?.mid ?? 0);
   const work = surface(width, top);
   let ctx = work.getContext('2d')!;
   ctx.scale(unit, work.height / (600 + top));
@@ -470,19 +471,22 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
     seed = before;
   }
-  /** Light over the whole picture, in the front pass. Above that pass it goes straight onto the sky. */
+  /** Light over the whole picture, in the front pass. Above that pass it goes straight onto the sky and onto what stands before it. */
   function wash(paintIn: (b: ReturnType<typeof brushes>) => void) {
     paintIn({ local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star });
-    if (top === rise) return;
-    const g = layers.sky!.canvas.getContext('2d')!;
-    g.save();
-    g.scale(unit, unit);
-    g.translate(0, top);
-    g.beginPath();
-    g.rect(0, -top, 1000, top - rise);
-    g.clip();
-    paintIn(brushes(g));
-    g.restore();
+    for (const pass of [layers.sky, layers.mid]) {
+      if (!pass || pass.top <= rise) continue;
+      const g = pass.canvas.getContext('2d')!;
+      g.save();
+      g.scale(unit, unit);
+      g.translate(0, pass.top);
+      g.beginPath();
+      g.rect(0, -pass.top, 1000, pass.top - rise);
+      g.clip();
+      if (pass === layers.mid) g.globalCompositeOperation = 'source-atop';
+      paintIn(brushes(g));
+      g.restore();
+    }
   }
   const tint = (...colors: string[]) => wash((b) => b.rect(0, -top, 1000, 600 + top, colors.length > 1 ? b.grad(0, 600, ...colors) : colors[0]));
   /** A ray of the sun. On a tall screen its far end shows, so there it fades out. */
@@ -879,7 +883,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         s,
         () => {
           path('M0 0H330 Q255 43 0 96Z', frame);
-          if (rise) {
+          if (midRise) {
             // The upper side of the roof with its ribs, which only a tall screen shows.
             path('M0 1V-104 Q214 -92 330 1Z', frame);
             for (let i = 0; i < 6; i++) line(tone('#56619a', '#6d4c7c', '#24214f'), 3, 26 + i * 48, -98 + i * i * 2.9, 30 + i * 44, 82 - i * 13);
@@ -2276,19 +2280,22 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
   }
 
-  /** What was painted since the last pass, from `up` units above y = 0. */
-  function keepPass(up: number): Pass {
+  /** What was painted since the last pass, from `up` units above y = 0. An opaque pass (the sky without a fade) paints faster. */
+  function keepPass(up: number, opaque = false): Pass {
     const c = surface(width, up);
-    c.getContext('2d')!.drawImage(work, 0, (up - top) * unit);
+    c.getContext('2d', { alpha: !opaque })!.drawImage(work, 0, (up - top) * unit);
     return { canvas: c, top: up };
   }
-  function cachePass(name: 'sky' | 'basin' | 'water' | 'mid') {
-    if (!collecting) return;
-    collecting[name] = keepPass(name === 'sky' ? top : rise);
+  function clearWork() {
     ctx.save();
     ctx.resetTransform();
     ctx.clearRect(0, 0, work.width, work.height);
     ctx.restore();
+  }
+  function cachePass(name: 'sky' | 'basin' | 'water' | 'mid') {
+    if (!collecting) return;
+    collecting[name] = name === 'sky' ? keepPass(top, top <= SKY_FADE) : keepPass(name === 'mid' ? midRise : 0);
+    clearWork();
   }
   /** Paints the part of a pass that the view shows. */
   function drawPass({ canvas, top: up }: Pass) {
@@ -2370,13 +2377,14 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.restore();
     }
   }
+  function highCloud(y: number, drift = 0) {
+    if (fx.clouds && key !== 'moon') alpha(0.24 * (1 + y / SKY_TOP), () => cloud(((-3.7 * y + drift) % 1320) - 160, y, 1.4, 1.45));
+  }
   /** Sky, clouds and water: everything a gimmick may pass in front of. */
   function drawBack(t: number) {
     drawPass(layers.sky!);
     if (fx.clouds) movingClouds(t);
-    if (fx.clouds && key !== 'moon')
-      for (let y = -HIGH_CLOUDS; y > Math.max(viewTop, -SKY_FADE); y -= HIGH_CLOUDS)
-        alpha(0.24 * (1 + y / SKY_TOP), () => cloud(((-3.7 * y + t * 5 * CLOUD_SPEED) % 1320) - 160, y, 1.4, 1.45));
+    if (viewTop < -HIGH_CLOUDS) highCloud(-HIGH_CLOUDS, t * 5 * CLOUD_SPEED);
     if (layers.basin) {
       drawPass(layers.basin);
       desertPlants.forEach(desertCactus);
@@ -2675,6 +2683,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   backdrop(selected, timeId);
   collecting = null;
   const front = keepPass(rise);
+  if (top > 2 * HIGH_CLOUDS) {
+    // The clouds further up stand still in the cached sky: that costs nothing per frame.
+    clearWork();
+    for (let y = -2 * HIGH_CLOUDS; y > -SKY_FADE; y -= HIGH_CLOUDS) highCloud(y);
+    layers.sky!.canvas.getContext('2d')!.drawImage(work, 0, 0);
+  }
   if (top > SKY_FADE) {
     const at = (y: number) => Math.max(0, Math.min(1, (y + top) / (600 + top)));
     fadeMask(layers.sky!.canvas.getContext('2d')!, [[0, Math.max(0, (SKY_TOP - top) / (SKY_TOP - SKY_FADE))], [at(-0.6 * SKY_TOP - 0.4 * SKY_FADE), 0.42], [at(-SKY_FADE), 1], [1, 1]]);
