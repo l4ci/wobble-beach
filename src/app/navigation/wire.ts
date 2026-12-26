@@ -150,7 +150,7 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;
     case 'main-menu': h.session.toMainMenu(); return;
-    case 'open-replay': h.openReplay(fx.doc); return;
+    case 'open-replay': h.openReplay(fx.doc, true); return;   // only a shared link ends here
     case 'fill-room-code': ($('ol-code') as HTMLInputElement).value = fx.code; h.onlineLobby.render(); return;
     case 'notice': toast(t(fx.key)); return;
     case 'drop-first-match': S.firstMatch = null; return;

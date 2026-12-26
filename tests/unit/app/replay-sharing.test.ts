@@ -29,9 +29,9 @@ it('opens a verified public replay without login or saving it to the device', as
   expect(await f.service.openShared('secret')).toEqual(doc);
   expect(f.store.list()).toEqual([]);
 });
-it('a shared replay has no own side: the viewer is not the player who shared it (#2887)', async () => {
+it('a shared replay keeps its own side for the end sound; only the callouts ignore it (#2887)', async () => {
   const f = setup({ ...doc, ownSide: 1 });
-  expect(await f.service.openShared('secret')).toEqual(doc);
+  expect(await f.service.openShared('secret')).toEqual({ ...doc, ownSide: 1 });
 });
 it.each(['unknown', 'checksum', 'invalid'] as const)('returns gone for %s shares', async kind => {
   const f = setup(kind === 'checksum' ? { ...doc, finalChecksum: doc.finalChecksum ^ 1 } : kind === 'invalid' ? {} : null, kind === 'unknown' ? 404 : 200);

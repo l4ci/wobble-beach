@@ -6,10 +6,10 @@ import type { Side } from '../../../src/sim/types';
 import { replayFixture } from '../../support/replay-fixture';
 
 /** Plays a replay and lists, per point without a fault, who won and which text list the callout came from. */
-async function callouts(mode: GameMode, ownSide?: Side): Promise<Set<string>> {
+async function callouts(mode: GameMode, ownSide?: Side, shared = false): Promise<Set<string>> {
   const { doc } = replayFixture(6000, { mode });
   const player = new ReplayPlayer(), seen = new Set<string>();
-  await player.load(ownSide === undefined ? doc : { ...doc, ownSide });
+  await player.load(ownSide === undefined ? doc : { ...doc, ownSide }, shared);
   player.play();
   while (player.playing) player.advance(events => {
     for (const e of events) if (e.kind === 'point' && !e.greedy) {
@@ -27,6 +27,12 @@ describe('point callouts of a replay (#2887)', () => {
   });
   it('an online replay without an own side cheers for the winner', async () => {
     expect(await callouts('online')).toEqual(new Set(['0 cheer', '1 cheer']));
+  });
+  it('a shared online replay cheers for the winner: its own side is the player who shared it', async () => {
+    for (const own of [0, 1] as const) expect(await callouts('online', own, true)).toEqual(new Set(['0 cheer', '1 cheer']));
+  });
+  it('a shared bot replay keeps its callouts: the player is always on the left', async () => {
+    expect(await callouts('bot', undefined, true)).toEqual(new Set(['0 cheer', '1 lost']));
   });
   it('the other modes keep their callouts, also a tournament that knows the player\'s side', async () => {
     expect(await callouts('bot')).toEqual(new Set(['0 cheer', '1 lost']));

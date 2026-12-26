@@ -130,7 +130,8 @@ export interface ProfileScreens {
   playerScreen: ReturnType<typeof mountPlayer>;
   friendsScreen: ReturnType<typeof mountFriends>;
   ownProfileScreen: ReturnType<typeof mountOwnProfile>;
-  openReplay(doc: ReplayDoc): void;
+  /** `shared`: opened through a shared link, so the own side of the document is not the viewer's. */
+  openReplay(doc: ReplayDoc, shared: boolean): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
   lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
 }
@@ -228,10 +229,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
-  const openReplay: ProfileScreens['openReplay'] = doc => {
-    lazy.when(REPLAY_VIEWER_DEF.id, () => { void playReplay({ ...h, replays: replays.handle, replayViewer: replayViewer.handle }, doc); });
+  const openReplay: ProfileScreens['openReplay'] = (doc, shared) => {
+    lazy.when(REPLAY_VIEWER_DEF.id, () => { void playReplay({ ...h, replays: replays.handle, replayViewer: replayViewer.handle }, doc, shared); });
   };
-  replayService.setOpener(openReplay);
+  replayService.setOpener(doc => openReplay(doc, false));
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
@@ -251,14 +252,14 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openReplay, lazy };
 }
 
-async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {
+async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc, shared: boolean): Promise<void> {
   const { S } = h.core.host;
   const { secret } = h.core.profiles;
   const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
   S.replayPlayer = player; h.context.replayState.loading = true;
   h.routing.router.show('m-replay-viewer');
   // load() decodes and initializes before its first yield; draw never sees an empty match.
-  const loading = player.load(doc);
+  const loading = player.load(doc, shared);
   h.replayViewer.render();
   try {
     await loading;

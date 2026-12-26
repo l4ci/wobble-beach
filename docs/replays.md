@@ -18,6 +18,8 @@ Normally completed online duels save on both devices after final checksums agree
 
 **Play** opens court, players and scoreboard. The timeline seeks and marks points. Back/forward buttons jump five seconds; holding scrubs continuously. Space toggles playback, arrows seek, Home/End jump to start/end. Playback changes no stats, streaks, XP or achievements.
 
+In a replay of your own online match, the callout after each point fits your side: a cheer for a won point, a losing text for a lost one. A replay without an own side, or an online replay opened through a shared link, cheers for the winner of each point.
+
 **Hide controls** or **H** hides the bar, leaving only the small film icon at bottom right; touch, mouse, Enter or gamepad on it shows the controls again, as does **H**. Playback and keyboard controls keep running. The bar is back on the next open.
 
 Before playback, the client resimulates and checks the final checksum. Mismatched/corrupt recordings show **Unplayable** but remain deletable. Build-version differences alone do not block playback.
