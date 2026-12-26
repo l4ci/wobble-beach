@@ -21,7 +21,7 @@ import { memoryBracketBook, memoryTournamentStore } from './tournaments';
 import { liveEconomy, memoryEconomyCutover } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
-import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
+import { carryOutfits, normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota } from './account-save-store';
 import { planPush } from './doc-push';
 import { DeletionPendingError } from './deletion-store';
@@ -218,7 +218,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
           const revision=account?.revision??0;
           assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
           if(memberships.has(device)&&selection.choice==='local')throw new AccountSaveError('invalid-choice');
-          const picked=selection.choice==='local'?selection.local:account?.collection;
+          const picked=selection.choice==='local'?carryOutfits(selection.local,account?.collection??[]):account?.collection;
           if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
           const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
           const result={collection:clone(chosen),revision:revision+1};
@@ -235,7 +235,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       async write(proof,device,sent,revision,limits,fence) {
         return guard(proof,device,()=>{
           const account=saved(proof.accountId);
-          if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const collection=fence?fence(sent):sent;
+          if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);const known=carryOutfits(sent,account.collection),collection=fence?fence(known):known;
           if(fencedNoChange(fence,collection,account.collection))return clone(account);
           checkCollectionQuota(collection,limits);
           const bases=nextAccountBases(growthBases.get(proof.accountId)??{},collection,proof.now());

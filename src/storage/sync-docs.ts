@@ -8,9 +8,9 @@ import { dropLockedItems, statsViolations } from './save-sanity';
 import type { SyncDoc } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
-/** The single list of synced profile fields. `device` belongs to the device settings; a future runtime field stays local until it is listed here. The random flags appear only when set (byte-identical to before the allow-list). */
-const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
-const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom']);
+/** The single list of synced profile fields. `device` belongs to the device settings; a future runtime field stays local until it is listed here. The random flags and the outfit slots appear only when set (byte-identical to before the allow-list). */
+const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory', 'outfits'] as const satisfies readonly (keyof Profile)[];
+const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom', 'outfits']);
 export type SyncedProfile = Pick<Profile, typeof SYNCED_PROFILE_FIELDS[number]>;
 export const projectProfile = (p: Profile): SyncedProfile =>
   Object.fromEntries(SYNCED_PROFILE_FIELDS.filter(k => !OPTIONAL_PROFILE_FIELDS.has(k) || p[k]).map(k => [k, p[k]])) as SyncedProfile;
@@ -60,6 +60,18 @@ export function gateLevelItems(docs: SyncDoc[], knownXp: ReadonlyMap<string, num
     const profile = decodeProfiles(JSON.stringify([{ ...body, inventory }]), null, () => '').profiles[0];
     return profile ? { ...d, body: projectProfile(profile) } : d;
   });
+}
+
+/**
+ * `next` with the outfit slots (#2687) of `held` in every profile document that has none. A version from before the slots drops
+ * them on read and writes the whole profile back, and no player action empties a slot: a missing field always means "not known", never "cleared".
+ */
+export function carryOutfits<T extends Pick<SyncDoc, 'key' | 'body'>>(next: readonly T[], held: readonly Pick<SyncDoc, 'key' | 'body'>[]): T[] {
+  const slots = new Map(held.flatMap(d => {
+    const outfits = parseDocKey(d.key)?.kind === 'profile' && isRecord(d.body) ? d.body.outfits : undefined;
+    return outfits ? [[d.key, outfits] as const] : [];
+  }));
+  return next.map(d => isRecord(d.body) && !d.body.outfits && slots.has(d.key) ? { ...d, body: { ...d.body, outfits: slots.get(d.key) } } : d);
 }
 
 /** Apply winning documents to a copy of a local snapshot. The caller resolves LWW first. */

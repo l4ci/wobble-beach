@@ -5,7 +5,7 @@ import { normalizeCollection } from './account-protocol';
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, forgetDeletedProfile, reduceInputPreferences, type InputCapabilities, type InputPreferences, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
-import { fromDocs, toDocs, projectProfile } from './sync-docs';
+import { carryOutfits, fromDocs, toDocs, projectProfile } from './sync-docs';
 import { rebase } from './sync-core';
 import { KEYS } from './keys';
 import { parseDocKey, parseLocalKey } from './doc-keys';
@@ -192,6 +192,8 @@ export class AccountRepository implements SaveRepository {
       if (!acknowledgePush(this.d.kv, this.at(), collection, revision, live)) return false;
       const after = this.state();
       if (before && after && !collectionsEqual(before, after.collection)) this.followOwnChange(before, after.collection, after.generation);
+      // The menu does not hold these slots yet, so the baseline stays: `unreadChanges` then asks for a reload.
+      adoptOutfits(this.d.kv, this.at(), collection);
       return true;
     }, false);
   }
@@ -462,6 +464,17 @@ function acknowledgePush(kv: KeyValueStore, at: AccountPosition, collection: Acc
       if (!collectionsEqual(adopted, e.collection)) { e.collection = adopted; e.generation++; }
     }
     e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); return true;
+  });
+}
+/**
+ * Outfit slots (#2687) the server kept for a push that did not know them: a save last loaded by a version before the slots
+ * lacks them. Without this the outbox would never get clean.
+ */
+function adoptOutfits(kv: KeyValueStore, at: AccountPosition, reply: AccountCollection): boolean {
+  return changeScope(kv, at, (_r, e) => {
+    const adopted = normalizeCollection(carryOutfits(e.collection, reply));
+    if (!adopted || collectionsEqual(adopted, e.collection)) return false;
+    e.collection = adopted; e.generation++; e.dirty = !collectionsEqual(adopted, e.base); return true;
   });
 }
 /** Replaces a clean save with a newer account save from another device; the epoch moves so readers reload. */

@@ -34,6 +34,46 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
   expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
 });
 
+describe('2687 outfit slots across devices', () => {
+  const outfit = (color: string) => ({ skin: { id: 'bumps', parts: [] }, color, ball: 'ball:logo' });
+  const slotsOf = (docs: readonly { key: string; body: unknown }[]) => (docs.find(d => d.key === 'profile:p')!.body as { outfits?: unknown }).outfits;
+  const withSlots = (docs: AccountCollection, outfits: unknown) => docs.map(d => d.key === 'profile:p' ? { ...d, body: { ...(d.body as object), outfits } } : d);
+
+  it('a set saved on one device is there on the second device after sync', async () => {
+    const s = server(), a = await linked(s);
+    const b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.resolve('other'); b.reboot(); await b.cloud.connect(identity);
+    await a.cloud.refresh();
+    const { profiles } = await a.cloud.repo.loadProfiles();
+    profiles[0]!.outfits = [null, outfit('Blau') as never];
+    expect((await a.cloud.repo.saveProfiles(profiles, 'p')).ok).toBe(true);
+    await a.cloud.refresh();
+    expect(slotsOf(s.account!.collection)).toEqual([null, outfit('Blau')]);
+    await b.cloud.refresh();
+    expect((await b.cloud.repo.loadProfiles()).profiles[0]!.outfits).toEqual([null, outfit('Blau')]);
+  });
+
+  it('a device that updates with an unsent edit takes the slots the server kept, loads them and stops pushing', async () => {
+    const s = server(), c = await linked(s);
+    const { profiles } = await c.cloud.repo.loadProfiles(); profiles[0]!.name = 'Edited';
+    await c.cloud.repo.saveProfiles(profiles, 'p');
+    // As the real store: the push does not know the slots, the reply holds them.
+    const answer = s.answer.getMockImplementation()!;
+    s.answer.mockImplementation(async req => {
+      if (req.method === 'PUT') req = { ...req, body: { ...req.body, collection: withSlots(req.body!.collection as AccountCollection, [outfit('Gelb')]) } };
+      return answer(req);
+    });
+    c.onCollectionChanged.mockClear();
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('ready');
+    expect(c.onCollectionChanged).toHaveBeenCalledWith('incoming');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0]).toMatchObject({ name: 'Edited', outfits: [outfit('Gelb')] });
+    const puts = () => s.log.filter(r => r.method === 'PUT').length, before = puts();
+    await c.cloud.refresh();
+    expect(puts()).toBe(before);
+  });
+});
+
 describe('223 account collection controller', () => {
   it('1865 keeps a linked device local conflict choice through the normal write when local select is refused', async () => {
     const s = server(), c = await linked(s);

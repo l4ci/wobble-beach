@@ -69,6 +69,25 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
     expect((await app.inject({url:'/account/economy/p',headers})).statusCode).toBe(200);
    } finally {await app.close();}
   });
+  it('2687 keeps the outfit slots of a profile when a device with a version before them writes the save',async()=>{
+   const {store,proof,device}=await make();
+   const outfit=(color:string)=>({skin:{id:'bumps',parts:[]},color,ball:'ball:logo'});
+   const save=(name:string,outfits?:unknown):AccountCollection=>normalizeCollection([{key:'profile:p',body:{id:'p',name,color:'Orange',ball:'ball:logo',ballEquipmentVersion:2,country:'DE',skin:{id:'bumps',parts:[]},inventory:['bumps'],...(outfits?{outfits}:{})}}])!;
+   const slots=[outfit('Blau'),null,outfit('Orange')];
+   await store.accounts.select(proof,device,{local:save('Ada',slots),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   // The old version read the save without the slots and writes the whole profile back.
+   expect(await store.accounts.write(proof,device,save('Bea'),1,limits)).toEqual({collection:save('Bea',slots),revision:2});
+   const kept=(await store.accounts.read(proof,device)).account!;
+   expect(kept).toEqual({collection:save('Bea',slots),revision:2});
+   expect(kept.collection[0]!.body).toMatchObject({name:'Bea',outfits:slots});
+   // A version that knows the slots sends them; what it sends counts.
+   const next=[outfit('Orange')];
+   expect(await store.accounts.write(proof,device,save('Bea',next),2,limits)).toEqual({collection:save('Bea',next),revision:3});
+   // The quota sees the slots it keeps.
+   await expect(store.accounts.write(proof,device,save('Cleo'),3,{...limits,maxBytes:JSON.stringify(save('Cleo')).length})).rejects.toThrow('quota');
+   // A deleted profile takes its slots along.
+   expect(await store.accounts.write(proof,device,[{key:'profile:p',body:null,updatedAt:0}],3,limits)).toEqual({collection:[{key:'profile:p',body:null,updatedAt:0}],revision:4});
+  });
   it('limits stats growth by the server write time and caps the first write',async()=>{
    const {store,proof,device,advance}=await make();
    const stats=(o:object):AccountCollection=>[{key:'stats:p1',body:{...newProfileStats(),...o},updatedAt:0}];

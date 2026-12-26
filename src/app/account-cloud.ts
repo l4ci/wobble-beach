@@ -322,6 +322,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
         // While live the server kept its own protected fields (#1347 T9): take them, else the outbox never gets clean.
         if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation, guestImportNoteOf(reply) ? { sent: state.collection } : undefined))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';
+        // The reply brought outfit slots this save did not know (#2687): the menu loads them before the player can save over them.
+        if (repo.unreadChanges() && !repo.state()?.conflicts.length && d.canApplyIncoming()) { repo.fenceWrites(); await notify('incoming'); }
       } else if (!collectionsEqual(state.collection, remote.account.collection)) {
         if (!d.canApplyIncoming()) { status = 'pending'; return; }
         if (await repo.adoptIncoming(remote.account.collection, remote.account.revision, state.generation)) { status = 'ready'; await notify('incoming'); }

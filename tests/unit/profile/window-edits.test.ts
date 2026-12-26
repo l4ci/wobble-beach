@@ -22,6 +22,19 @@ function merge(edit: (mine: HeldSave) => void, theirs: HeldSave, start: HeldSave
 }
 
 describe('carryEdits (#2660)', () => {
+  it('2687 moves an outfit saved in the window into its slot and keeps the other slots of the incoming save', () => {
+    const outfit = (color: Profile['color'], parts: string[] = []) => ({ skin: { id: 'bumps', parts }, color, ball: DEFAULT_BALL });
+    const incoming = () => save([profile({ outfits: [outfit('Rot'), outfit('Gelb')] })]);
+    const start = () => save([profile({ outfits: [outfit('Rot')] })]);
+    // An older copy in the menu moves nothing.
+    expect(merge(() => {}, incoming(), start()).me.outfits).toEqual([outfit('Rot'), outfit('Gelb')]);
+    const { edits, me } = merge(mine => { mine.profiles[0]!.outfits = [outfit('Rot'), null, outfit('Blau', ['cap', 'sunglasses'])]; }, incoming(), start());
+    // The incoming inventory has no sunglasses.
+    expect(me.outfits).toEqual([outfit('Rot'), outfit('Gelb'), outfit('Blau', ['cap'])]);
+    expect(edits.profiles).toBe(true);
+    // The first outfit ever, saved in the window.
+    expect(merge(mine => { mine.profiles[0]!.outfits = [outfit('Blau')]; }, save([profile()])).me.outfits).toEqual([outfit('Blau')]);
+  });
   it('changes nothing when the player made no edit, whatever the menu held before', () => {
     // The menu state is older than the incoming save in every field; none of it may reach the result.
     const incoming = profile({ name: 'Newer', color: 'Raureif', country: 'DE', ball: OTHER_BALL, skin: { id: 'bumps', parts: ['cap'] }, inventory: ['bumps', DEFAULT_BALL, 'cap', 'color:Raureif', OTHER_BALL, 'sunglasses'] });

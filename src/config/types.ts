@@ -132,6 +132,9 @@ export interface ProfileStats {
   quests?: unknown;
 }
 
+/** A whole saved look: head shape and parts, colour and ball. A place without a part was empty when it was saved. */
+export interface Outfit { skin: SkinRef; color: ColorName; ball: BallId }
+
 export interface Profile {
   id: string;
   name: string;
@@ -147,4 +150,6 @@ export interface Profile {
   skin: SkinRef;
   /** Owned item ids; only the catalogue filters out unknown ids. */
   inventory: string[];
+  /** The player's own outfit sets by slot (#2687), an empty slot in between as null; absent until the first one is saved. */
+  outfits?: (Outfit | null)[];
 }
