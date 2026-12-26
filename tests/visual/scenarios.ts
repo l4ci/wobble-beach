@@ -1,5 +1,5 @@
 import { pickSetupInput } from './menu-entry';
-import { openReplayFixture, openReplayListFixture } from './replay-viewer-helpers';
+import { openReplayFixture, openReplayListFixture, finishedReplays } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
 import { NEWS } from '../../src/data/news';
@@ -548,15 +548,15 @@ export const SCENARIOS: Scenario[] = [
   ...(['desktop', 'mobile'] as const).flatMap(viewport => ([false, true].map((confirm): Scenario => ({
     name: `replay-list${confirm ? '-confirm' : ''}-${viewport}`, preset: 'player', viewport, compare: 'ref',
     async run(page) {
-      await openReplayListFixture(page);
+      await openReplayListFixture(page, finishedReplays().slice(0, 1));
       await tick(page, 2);
-      if (confirm) await click(page, '#rp-del-0');
+      if (confirm) { await click(page, '#rp-more-0'); await click(page, '#rp-del-0'); }
     },
   })))),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: `replay-rows-${viewport}`, preset: 'player', viewport, compare: 'ref',
     async run(page) {
-      await openReplayListFixture(page, 2);
+      await openReplayListFixture(page, finishedReplays());
       await tick(page, 2);
     },
   })),

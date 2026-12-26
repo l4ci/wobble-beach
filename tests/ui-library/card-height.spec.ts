@@ -51,14 +51,14 @@ test(`keyboard focus reaches the last replay of a card held at ${LIMIT}px`, asyn
   const frame = await open(page, 'replays-long', '2560x1440');
   const cv = frame.locator('#m-replays');
   expect(await cv.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-  const lastDelete = frame.locator('#replays-list article').last().locator('.replay-delete');
-  await expect(lastDelete).not.toBeInViewport({ ratio: 1 });
+  const lastMore = frame.locator('#replays-list article').last().locator('[data-replay-more]');
+  await expect(lastMore).not.toBeInViewport({ ratio: 1 });
   await frame.locator('#replays-list article').first().locator('button').first().focus();
-  const isFocused = () => lastDelete.evaluate(el => el === document.activeElement);
-  // Each entry has three stops (the row, Share, Delete) and the list holds twenty entries.
-  for (let i = 0; i < 80 && !(await isFocused()); i++) await page.keyboard.press('Tab');
-  expect(await isFocused(), 'Tab reaches the last delete button').toBe(true);
-  await expect(lastDelete).toBeInViewport({ ratio: 1 });
+  const isFocused = () => lastMore.evaluate(el => el === document.activeElement);
+  // Each entry has two stops (Play and "…") and the list holds twenty entries.
+  for (let i = 0; i < 60 && !(await isFocused()); i++) await page.keyboard.press('Tab');
+  expect(await isFocused(), 'Tab reaches the last button').toBe(true);
+  await expect(lastMore).toBeInViewport({ ratio: 1 });
 });
 
 test('a card with little content keeps its content height on a tall desktop window', async ({ page }) => {

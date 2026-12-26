@@ -98,21 +98,26 @@ test('admin: refresh emits, loading is busy, denied locks refresh', async ({ pag
   await expect(frame.locator('#admin-figures')).toHaveAttribute('aria-busy', /true|false/);
 });
 
-test('replays: unplayable entries disable open and share, playable open emits, delete arms and cancels', async ({ page }) => {
+test('replays: unplayable entries offer only Delete, the picture and Play open the replay, delete arms and cancels', async ({ page }) => {
   let frame = await openCase(page, 'replays-verdict', { query: pristine });
   await expect(frame.locator('#replays-list article')).toHaveCount(3);
   await expect(frame.locator('#replays-list article:not([data-unplayable])')).toHaveCount(1);
-  // #2612: the replays that cannot play come last, as a group of their own.
-  await expect(frame.locator('#replays-list section:last-child article[data-unplayable]')).toHaveCount(2);
-  await expect(frame.locator('#replays-list article[data-unplayable] [data-replay-open]').first()).toBeDisabled();
-  await expect(frame.locator('#replays-list article[data-unplayable] [data-replay-share]').last()).toBeDisabled();
+  // #2612: the replays that cannot play come last.
+  await expect(frame.locator('#replays-list article:first-child ~ article[data-unplayable]')).toHaveCount(2);
+  await expect(frame.locator('#replays-list article[data-unplayable] button:visible')).toHaveText(['Löschen', 'Löschen']);
   frame = await openCase(page, 'replays-list', { query: pristine });
   await frame.locator('[data-replay-open]').first().click();
   await event(page, 'replays.open');
+  // #2883: the whole picture plays too.
+  const opened = page.locator('#events li', { hasText: 'replays.open' }), before = await opened.count();
+  await frame.locator('.rp-pic').first().click();
+  await expect(opened).toHaveCount(before + 1);
+  await frame.locator('#rp-more-0').click();
   await frame.locator('#rp-del-0').click();
   await expect(frame.locator('#rp-del-0-go')).toBeDisabled();
   await frame.locator('#rp-del-0-cancel').click();
-  await expect(frame.locator('#rp-del-0')).toBeVisible();
+  await expect(frame.locator('#rp-more-0')).toBeFocused();
+  await expect(frame.locator('#rp-del-0')).toBeHidden();
   await expect(page.locator('#events li', { hasText: 'replays.remove' })).toHaveCount(0);
   frame = await openCase(page, 'replays-empty', { query: pristine });
   await expect(frame.locator('#replays-list p')).toBeVisible();
@@ -124,16 +129,16 @@ test('replays: share asks first, a server refusal is a toast, a denied clipboard
   const shares = page.locator('#events li', { hasText: 'replays.share' });
   // #2644: Share opens the panel and publishes nothing; Cancel returns to the list.
   let frame = await openCase(page, 'replays-share-denied', { query: pristine });
-  await frame.locator('[data-replay-share]').first().click();
+  await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
   await expect(frame.locator('#rp-share-text')).toBeVisible();
   await expect(frame.locator('#replays-list')).toBeHidden();
   await frame.locator('#rp-share-cancel').click();
   await expect(frame.locator('#rp-share')).toBeHidden();
-  await expect(frame.locator('[data-replay-share]').first()).toBeVisible();
+  await expect(frame.locator('#rp-more-0')).toBeFocused();
   await expect(shares).toHaveCount(0);
   for (const id of ['replays-share-too-large', 'replays-share-try-later']) {
     frame = await openCase(page, id, { query: pristine });
-    await frame.locator('[data-replay-share]').first().click();
+    await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
     await frame.locator('#rp-share-go').click();
     await expect(frame.locator('#toast.show'), id).toBeVisible();
     await expect(frame.locator('#rp-share'), id).toBeHidden();
@@ -145,7 +150,7 @@ test('replays: share asks first, a server refusal is a toast, a denied clipboard
   // Counted from here: the event list may still hold the cases before.
   const denied = page.locator('#events li', { hasText: 'denied: "clipboard.writeText"' });
   const sharesBefore = await shares.count(), deniedBefore = await denied.count();
-  await frame.locator('[data-replay-share]').first().click();
+  await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
   await frame.locator('#rp-share-go').click();
   await expect(denied).toHaveCount(deniedBefore + 1);
   await expect(frame.locator('#rp-share-status')).toBeVisible();
