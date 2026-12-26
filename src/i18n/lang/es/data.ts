@@ -93,4 +93,5 @@ export const esData = {
   'color.Raureif': "Escarcha",
   'color.Brandung': 'Rompiente',
   'color.Koi': 'Estanque de kois',
+  'color.Einhorn': 'Unicornio',
 } as const satisfies Record<keyof typeof deData, Msg>;

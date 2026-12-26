@@ -80,6 +80,11 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'referee', category: 'sport', items: ['signalwhistle', 'refereeshirt'] },
   { id: 'sunsetdj', category: 'style', items: ['headphones', 'equaliser'] },
   { id: 'harbourkeeper', category: 'beach', items: ['lighthouse', 'raincoat'] },
+  // #2924, first group; permanent. The bodybuilder's lifting belt is drawn on the shirt, because both need the body slot.
+  { id: 'unicorn', category: 'animals', items: ['unicornhorn', 'unicornmane', 'unicornbody', 'color:Einhorn'] },
+  { id: 'bodybuilder', category: 'sport', items: ['sweatband', 'muscleshirt'] },
+  { id: 'astronaut', category: 'jobs', items: ['glasshelmet', 'spacesuit', 'ball:moon'] },
+  { id: 'jetpilot', category: 'jobs', items: ['jethelmet', 'oxygenmask', 'flightsuit'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

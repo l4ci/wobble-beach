@@ -70,7 +70,7 @@ it('uses the player palette and draws no ball for wearable-only sets', () => {
 // Pins which set cards show the game body pattern; every other set card keeps its flat body.
 it('patterns exactly the set cards whose colour has a body pattern', () => {
   expect(COSMETIC_SETS.filter(set => setCardBodyPatterned(set.items)).map(set => set.id).sort())
-    .toEqual(['easterbunny', 'frog', 'gingerbread', 'giraffe', 'leprechaun']);
+    .toEqual(['easterbunny', 'frog', 'gingerbread', 'giraffe', 'leprechaun', 'unicorn']);
 });
 
 // These inks belong to the body pattern, rather than the set's wearable artwork.
