@@ -140,10 +140,13 @@ describe.each<Kind>(['local', 'guest', 'account'])('a choice whose write waits f
     const page = await b.boot(kind), other = await b.boot(kind); let release = b.hold();
     void page.repo.saveProfiles(page.profiles, 'q'); page.close(); release();
     // The rename is requested at the first read of the profile list by the start that applies the record.
-    const get = b.kv.get; let renamed: Promise<unknown> | undefined;
+    const get = b.kv.get; let asked = false, renamed: Promise<unknown> | undefined;
     release = b.hold(); const next = b.boot(kind); await tasks();
     b.kv.get = key => {
-      if (key === 'bv.choice.active' && !renamed) { other.profiles[0]!.name = 'Renamed'; renamed = other.repo.saveProfiles(other.profiles, 'q'); }
+      if (key === 'bv.choice.active' && !asked) {
+        asked = true;   // first: the save below reads the same key
+        other.profiles[0]!.name = 'Renamed'; renamed = other.repo.saveProfiles(other.profiles, 'q');
+      }
       return get(key);
     };
     release(); await next; await renamed;
