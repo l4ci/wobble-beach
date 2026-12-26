@@ -2,7 +2,7 @@ import type { OnlineReach, OnlineView } from '../../config/online-view';
 import { t, type TextKey } from '../../i18n';
 import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
-import { rankLabel } from './profile-rank';
+import { rankLabel, type ModeRank } from './profile-rank';
 import { modeScene } from './mode-icons';
 
 /** One card action: hidden actions are not rendered, disabled ones stay visible. */
@@ -23,7 +23,7 @@ export interface OnlineCardModel {
   readonly friend: OnlineCardAction;
   readonly retry: OnlineCardAction;
   /** The signed-in player's leaderboard place, shown under the Ranked name; null shows the name alone (signed out, no place). */
-  readonly rank: number | null;
+  readonly rank: ModeRank | null;
 }
 
 const ENABLED: OnlineCardAction = { shown: true, disabled: false };
@@ -49,7 +49,7 @@ export function rankedStart(reach: OnlineReach, account: OnlineCardAccount | nul
 }
 
 /** Pure: the card state from the online view (search phase and server reach) and the account port. */
-export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null, rank: number | null = null): OnlineCardModel {
+export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null, rank: ModeRank | null = null): OnlineCardModel {
   const ranked = rankedStart(online.reach, account);
   const off = ranked === 'hidden';
   const signIn = ranked === 'sign-in';
@@ -67,8 +67,8 @@ export function onlineCardModel(online: OnlineView, account: OnlineCardAccount |
 export interface OnlineCardInput {
   readonly online: OnlineView;
   readonly account: OnlineCardAccount | null;
-  /** The leaderboard place of the signed-in player, the profile header's number (`profileRank`); null without one. */
-  readonly rank: number | null;
+  /** The leaderboard place of the signed-in player, one of the profile header's ranks (`onePlace`); null without one. */
+  readonly rank: ModeRank | null;
 }
 
 export interface OnlineCardPorts {

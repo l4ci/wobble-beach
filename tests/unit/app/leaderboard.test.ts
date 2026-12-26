@@ -23,7 +23,7 @@ function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; re
   }, () => !!st.session && !!st.device);
   let changes = 0;
   const svc = createLeaderboard({
-    api: opts.api === false ? null : api, changed: () => { changes++; }, country: () => opts.country ?? 'DE',
+    api: opts.api === false ? null : api, changed: () => { changes++; }, lastMode: () => null, country: () => opts.country ?? 'DE',
     now: () => st.clock, online: () => st.online,
     pageHidden: () => st.pageHidden, onVisibilityChange: fn => { visibility.push(fn); },
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => { clearInterval(id); },

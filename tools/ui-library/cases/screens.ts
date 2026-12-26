@@ -355,6 +355,18 @@ const modeCases: LibraryCase[] = [
     } } }),
   },
   {
+    ...decl('online-card-rank-turbo'), title: 'Online card · Ranked with the Turbo place', group: 'Screens', description: `A player with places in Classic and Turbo (#2926): Ranked shows the one of the mode played last, with its name. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture signed-in account, a leaderboard view with both modes, and Turbo as the mode played last.',
+    expectations: [{ state: 'ranked-place-turbo', selector: '.online-card #oc-ranked:enabled > .mode-name + #oc-ranked-place.mode-sub:not([hidden])', text: () => t('screens.profile.rankIn', { mode: t('menu.online.rankedTurbo'), rank: 5 }) }],
+    mount: fixture => {
+      const place = (rank: number) => ({ state: 'listed' as const, row: { rank, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } });
+      return mountModes(fixture, { account: 'signed-in', profile: true, board: { status: 'ready' }, lastRankedMode: 'turbo', leaderboard: { status: 'ready', reply: {
+        top: [], asOf: 0, activeDays: 30, regional: [], me: place(3), mode: 'classic', modes: { classic: place(3), turbo: place(5) },
+      } } });
+    },
+  },
+  {
     ...decl('online-card-signed-out'), title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view and signed-out account.',

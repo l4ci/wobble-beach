@@ -20,7 +20,7 @@ import type { EconomyPorts } from '../../src/ui/contracts/economy';
 import type { WeeklyEventPorts } from '../../src/ui/contracts/weekly-event';
 import type { CareerPorts } from '../../src/ui/screens/career-model';
 import type { SessionView } from '../../src/ui/context';
-import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { RankedMode, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { adminPorts, idleAdminView, settingsFixture } from './fixtures';
 import type { FixtureContext, Mutable } from './types';
 
@@ -46,6 +46,8 @@ export interface ScreenOptions {
   leaderboard?: LeaderboardView;
   /** The board selected on the leaderboard screen (#1699); Global when the view carries no such board. */
   leaderboardScope?: LeaderboardScope;
+  /** The ranked mode played last on this device (#2926). */
+  lastRankedMode?: RankedMode;
   /** The friends port (#2326): `view()` returns this object, so a case may mutate it and re-render; reads and actions emit `friends.*` events and change nothing (a request answers `sent`). */
   friends?: FriendsView;
   /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh`, `freshen()` (#2524) `referrals.freshen`; neither changes it. */
@@ -246,12 +248,14 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.leaderboard) {
     const view = options.leaderboard;
-    let scope: LeaderboardScope = options.leaderboardScope ?? 'global';
+    let scope: LeaderboardScope = options.leaderboardScope ?? 'global', mode: RankedMode | null = null;
     const carries = (s: LeaderboardScope) => s === 'global' || !!view.reply?.regional.some(b => b.scope === s);
     cloudOf(ctx).leaderboard = {
       view: () => view, refreshPlace: () => emit('leaderboard.refreshPlace'), rankedEnded: () => emit('leaderboard.rankedEnded'), refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
       scope: () => carries(scope) ? scope : 'global',
       select: s => { emit('leaderboard.select', s); scope = carries(s) ? s : 'global'; },
+      // A case sets the reply of the mode itself (#2926); the port only follows it, so a chosen mode without its board stays on loading.
+      mode: () => mode ?? view.reply?.mode ?? 'classic', selectMode: async m => { emit('leaderboard.mode', m); mode = m; }, lastMode: () => options.lastRankedMode ?? null,
     };
   }
   if (options.friends) {

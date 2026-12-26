@@ -107,6 +107,8 @@ const card = (id: string, inside = ''): string => `#wl-grid:not([hidden]) > [dat
 const listCases: LibraryCase[] = [
   listCase('watch-list', 'matches', 'Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. A match alone stands in the middle.', READY, [
     { state: 'matches', selector: card('m1', '[data-live-open]:not([hidden])') },
+    // A ranked match of the Turbo mode (#2926) in place of the Classic one.
+    { state: 'ranked-turbo', selector: card('m2', '.rp-sub'), text: key('menu.online.rankedTurboMatch'), act: () => act().list({ matches: matches().map(m => m.id === 'm2' ? { ...m, turbo: true as const, score: [8, 6] as [number, number] } : m) }) },
     { state: 'matches', selector: card('m1', '.live-count b'), text: '23' },
     { state: 'matches', selector: card('m2', '.rp-score'), text: '18:20' },
     { state: 'matches', selector: card('m2', '.rp-sub'), text: key('menu.online.ranked') },

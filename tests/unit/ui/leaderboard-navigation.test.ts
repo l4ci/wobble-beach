@@ -12,7 +12,7 @@ function leaderboard(enabled: boolean | null) {
   const open = vi.fn(), back = vi.fn();
   const ctx = {
     router: { show },
-    cloud: { leaderboard: { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}), open, close: vi.fn(), scope: () => 'global', select: vi.fn() },
+    cloud: { leaderboard: { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}), open, close: vi.fn(), scope: () => 'global', select: vi.fn(), mode: () => 'classic' },
       ...(enabled === null ? {} : { account: { view: { enabled } } }) },
     session: { profile: null, profiles: [] }, query: { features: { skins: true }, phase: 'menu' },
   } as unknown as LeaderboardPorts;

@@ -31,6 +31,7 @@ export const caseDecls = [
   kase('mode-select-event-long-name', 'banner-long-name'),
   kase('online-card', 'default'),
   kase('online-card-rank', 'ranked-place'),
+  kase('online-card-rank-turbo', 'ranked-place-turbo'),
   kase('online-card-lookup', 'lookup-pending'),
   kase('online-card-signed-out', 'signed-out'),
   kase('online-card-accounts-off', 'accounts-off'),

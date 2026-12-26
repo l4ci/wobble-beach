@@ -260,10 +260,15 @@ describe('online card: the three big buttons and the Ranked place (#2588)', () =
     expect(place(t).hidden).toBe(false);
     expect(t.$('oc-friend').disabled).toBe(true);
   });
+  it('2926 with a Turbo rating the tile names the mode played last; before that it reads as today', () => {
+    const listed = (rank: number) => ({ state: 'listed', row: { rank } }), modes = (turbo: unknown) => ({ classic: listed(3), turbo });
+    const shown = (turbo: unknown, lastMode?: 'classic' | 'turbo') => place(setup(SIGNED_IN, { board: { me: listed(3), modes: modes(turbo) }, ...(lastMode ? { lastMode } : {}) })).textContent;
+    expect([shown(listed(5), 'turbo'), shown(listed(5), 'classic'), shown({ state: 'unrated' }, 'classic')]).toEqual(['Turbo #5', 'Classic #3', t$('screens.profile.rank', { rank: 3 })]);
+  });
   it('the model gives the place to a signed-in player only', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_IN), 42).rank).toBe(42);
-    expect(onlineCardModel(online(), acct(SIGNED_OUT), 42).rank).toBeNull();
-    expect(onlineCardModel(online(), acct(null), 42).rank).toBeNull();
-    expect(onlineCardModel(online(), acct(SIGNED_IN, false), 42).rank).toBeNull();
+    expect(onlineCardModel(online(), acct(SIGNED_IN), { mode: null, rank: 42 }).rank).toEqual({ mode: null, rank: 42 });
+    expect(onlineCardModel(online(), acct(SIGNED_OUT), { mode: null, rank: 42 }).rank).toBeNull();
+    expect(onlineCardModel(online(), acct(null), { mode: null, rank: 42 }).rank).toBeNull();
+    expect(onlineCardModel(online(), acct(SIGNED_IN, false), { mode: null, rank: 42 }).rank).toBeNull();
   });
 });

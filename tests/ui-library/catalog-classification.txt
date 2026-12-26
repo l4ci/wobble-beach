@@ -128,6 +128,7 @@ interaction-wardrobe composition
 item-bar composition
 leaderboard composition
 leaderboard-hidden composition
+leaderboard-modes composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
@@ -157,6 +158,7 @@ online-card-accounts-off composition
 online-card-lookup composition
 online-card-offline composition
 online-card-rank composition
+online-card-rank-turbo composition
 online-card-search-running composition
 online-card-signed-out composition
 online-card-unreachable composition
@@ -186,6 +188,7 @@ online-status-ranked composition
 online-status-views composition
 online-turn-unavailable composition
 own-profile composition
+own-profile-modes composition
 panel-fade composition
 panel-long composition
 panel-no-title composition
@@ -200,6 +203,7 @@ pause-who composition
 pie-chart per-state-atom
 player composition
 player-friends composition
+player-modes composition
 player-own composition
 player-row per-state-atom
 profile-board composition

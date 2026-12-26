@@ -52,7 +52,7 @@ function fakeLink() {
 }
 
 /** `opens` false: signalling sockets never open, as against a server that is down. */
-function setup(tickets: TicketClient | undefined, opens = true) {
+function setup(tickets: TicketClient | undefined, opens = true, rankedStarted?: (mode: string) => void) {
   const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
@@ -60,7 +60,7 @@ function setup(tickets: TicketClient | undefined, opens = true) {
   const changed = vi.fn();
   const svc = createOnlineService({
     app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
-    openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log,
+    openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log, ...(rankedStarted ? { rankedStarted } : {}),
     net: {
       connectSignaling: () => { const s = (opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -266,6 +266,19 @@ describe('ranked host: the server ticket replaces issue', () => {
       expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
       expect(helloOf(link)).toBeUndefined();
     }
+  });
+});
+
+describe('2926 the mode played last', () => {
+  it('is told once, when a ranked match starts on its ticket', async () => {
+    const started = vi.fn(), t = setup(fakeTickets(), true, started);
+    const link = await paired(t, 'host');
+    expect(started).not.toHaveBeenCalled();
+    link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
+    for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
+    link.channel.deliver({ t: 'accept' });
+    await vi.advanceTimersByTimeAsync(QUICK_START_MS);
+    expect(started.mock.calls).toEqual([['classic']]);
   });
 });
 

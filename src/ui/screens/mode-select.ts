@@ -19,7 +19,7 @@ import { applyI18n } from '../i18n-dom';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountLiveStrip } from '../components/live-strip';
 import { mountOnlineCard } from '../components/online-card';
-import { profileRank } from '../components/profile-rank';
+import { onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
@@ -112,11 +112,9 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search or the lobby lands on it.
   // The card sits under the Online group's heading `#oc-title`, which names the group (and only the group, #1663).
-  /** The place the profile header shows (`profileRank`, the same board read); the inactive standing has no place, so the button shows its name alone. */
-  const ownRank = (): number | null => {
-    const place = s.profile && ctx.cloud ? profileRank(ctx.cloud.leaderboard.view(), ctx.cloud.board.view().boardProfileId, s.profile.id) : null;
-    return typeof place === 'number' ? place : null;
-  };
+  /** The place the profile header shows (`profileRanks`, the same board read), of two that of the mode played last (#2926); without a place the button shows its name alone. */
+  const ownRank = (): ModeRank | null => s.profile && ctx.cloud
+    ? onePlace(profileRanks(ctx.cloud.leaderboard.view(), ctx.cloud.board.view().boardProfileId, s.profile.id), ctx.cloud.leaderboard.lastMode()) : null;
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
     view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null, rank: ownRank() }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
