@@ -33,7 +33,7 @@ const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited',
 const SAVE_STATUSES = ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
 /** The status line the account model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
 const SAVE_TEXT: Record<(typeof SAVE_STATUSES)[number], TextKey> = {
-  disabled: 'account.status.disabled', 'signed-out': 'account.status.synced', conflict: 'account.status.conflict', ready: 'account.status.synced',
+  disabled: 'account.status.disabled', 'signed-out': 'account.line.saving', conflict: 'account.status.conflict', ready: 'account.status.synced',
   pending: 'account.line.saving', paused: 'account.status.paused', 'device-bound': 'account.status.device-bound', 'rate-limited': 'account.status.saveRateLimited',
   error: 'account.status.saveError', 'local-error': 'account.status.local-error',
 };
