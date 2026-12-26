@@ -8,7 +8,7 @@ import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
-import { RANKED } from '../config/match-policy';
+import { BRACKET, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
@@ -142,7 +142,9 @@ const LEAVE_GRACE_MS = 300;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
-  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs }): void;
+  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: boolean }): void;
+  /** How this player looks to others: the look a tournament between devices shows (#2892). */
+  look(): WatchLook;
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -154,6 +156,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
+
+const lookOf = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
 
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online-match.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
@@ -418,8 +422,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); return stream = createWatchStream({
     side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
-      const look = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
-      return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [look(o.cosmetics[0]), look(o.cosmetics[1])] };
+      return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
     },
   }); };
   /** Decide once before sending start. The admitted guest follows this decision,
@@ -608,6 +611,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
     peerPublicId: () => peerPublicId.confirmed(),
+    look: () => lookOf(own()),
     retry() { lastStart?.(); },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);
@@ -624,16 +628,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;
-      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } };
+      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = reserved.bracket ? BRACKET : UNRATED;
       // A reservation is single-use: neither automatic retries nor the status action may replay it.
       lastStart = null;
       reset();
       const g = attempts.current();
       g.run(r => { r.challengeRules = rules; });
       if (reserved.role === 'host') {
-        match.conn.apply({ type: 'hosting', privateRoom: true });
+        match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
-      } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true });
+      } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true, policy });
       match.preview({ rules, cosmetics: [own(), own()], playlist: null });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)

@@ -93,6 +93,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
     openReplays: h.screenNav.openReplays, watching: () => h.uiCtx.live?.match != null,
+    cup: { room: () => h.uiCtx.cup?.view().token ?? null, join: room => { h.uiCtx.cup?.join(room); } },
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
@@ -110,7 +111,7 @@ function facts(h: NavigationContext): NavFacts {
   const { S } = h.core.host;
   return {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
-    conn: onlineView(S).conn, runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
+    conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
     from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from() },
     initialReplay: h.replayLinksSlot.ref.waiting(),

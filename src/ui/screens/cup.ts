@@ -1,0 +1,254 @@
+import { TOUR_PLACES, type TourPlaces, type WatchLook } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT } from '../../config/rules';
+import { formatSeconds } from '../../config/display-format';
+import { COLORS, DEFAULT_COLOR, type ColorName } from '../../data/colors';
+import { normSkinRef } from '../../data/items';
+import { t, type TextKey } from '../../i18n';
+import { podium } from '../../tournament/tree';
+import type { Match } from '../../tournament/model';
+import type { ResultFigure } from '../../render/skins/item-image';
+import { beachFigure, beachPart, beachPicture } from '../components/beach-picture';
+import { bracketHtml } from '../components/bracket';
+import { chips, keepControlFocus } from '../components/chips';
+import { closeButton } from '../components/close-button';
+import { createPodium } from '../components/podium';
+import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
+import { matchLengthLabel } from '../components/rule-icons';
+import { customRulePills, rulePills } from '../components/rule-pills';
+import { toast } from '../components/toast';
+import type { SessionQuery } from '../context';
+import type { CupSettings, CupUi, CupView } from '../contracts/online-tournament';
+import { closestTarget, esc } from '../dom';
+import { entryLink } from '../entry-link';
+import { applyI18n } from '../i18n-dom';
+import type { HomeReturn, ScreenRouter } from '../router';
+import { canStart, cupMaxSets, cupMinutes, cupRules, cupTable, cupTurn, type CupTurn } from './cup-model';
+import { CUP_DEF } from './defs';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
+
+export { CUP_DEF } from './defs';
+
+const HTML = `<div id="m-cup" class="cv" hidden>
+  ${closeButton('cup-back', 'screens.common.close')}
+  <div id="cup-new" hidden>
+    <div class="row"><span class="rl" data-i18n="cup.places"></span><span class="chips" id="cup-places"></span></div>
+    <p class="hint" id="cup-length"></p>
+    ${ruleControlsHtml('cup-', 'cupcu-')}
+  </div>
+  <p id="cup-link" class="cup-note" role="status" hidden data-i18n="cup.reconnect"></p>
+  <div id="cup-top"></div>
+  <div id="cup-podium"></div>
+  <div id="cup-main"></div>
+  <div class="actions" id="cup-foot"></div>
+</div>`;
+
+/** The address friends open to join the room. */
+export const cupLink = (loc: Pick<Location, 'origin' | 'pathname'>, token: string): string => `${entryLink(loc)}#/t/${token}`;
+
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface CupPorts {
+  cup?: CupUi;
+  router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
+  query: Pick<SessionQuery, 'features'>;
+}
+type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' | 'kick' | 'ban' | 'ready' | 'ask' | 'stay' | 'menu' | 'new' | 'retry';
+
+const button = (act: Act, key: TextKey, className = '', params = {}, disabled = false): string =>
+  `<button type="button" class="btn${className && ` ${className}`}" data-act="${act}"${disabled ? ' disabled' : ''}>${esc(t(key, params))}</button>`;
+/** Where a countdown stands in a text; its digits change without the text around them. */
+const TIME = '\u0001', withTime = (text: string): string => esc(text).replace(TIME, '<span class="cup-time"></span>');
+const REASONS: Record<NonNullable<CupView['reason']>, TextKey> = {
+  kicked: 'cup.kicked', banned: 'cup.banned', closed: 'cup.closed', 'not-found': 'cup.notFound', full: 'cup.full', started: 'cup.started', limit: 'cup.limit', moved: 'cup.moved',
+  'bad-request': 'cup.offline', pass: 'cup.offline', left: 'cup.closed', offline: 'cup.offline',
+};
+const NO_RETRY: readonly CupView['reason'][] = ['banned', 'closed', 'not-found', 'started', 'left'];
+
+/** A tournament between devices (#2892): the form that opens a room, the room, the bracket while it runs, and the end. */
+export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void } {
+  const el = insertCard(root, CUP_DEF.id, HTML), cup = ctx.cup!;
+  const $ = (id: string): HTMLElement => el.querySelector<HTMLElement>(`#${id}`)!;
+  const form = $('cup-new'), top = $('cup-top'), main = $('cup-main'), foot = $('cup-foot');
+  const writeTop = beachPart(top), writeMain = beachPart(main), showPodium = createPodium($('cup-podium'));
+  const draft: { places: TourPlaces; rules: CupSettings['rules'] } = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
+  /** The host changes the open room; the host's chosen player; the question before giving up. */
+  let editing = false, picked: number | null = null, asking = false, shownFoot = '', shownTurn = '', until: number | null = null;
+  const drawRules = mountRuleControls('cup-', 'cupcu-', draft.rules, () => { render(); }, () => cupMaxSets(draft.places));
+
+  const figure = (look: WatchLook, face: ResultFigure['face'] = 'neutral', side: 0 | 1 = 0): ResultFigure =>
+    ({ skin: normSkinRef(look.skin), fill: (COLORS[look.color as ColorName] ?? COLORS[DEFAULT_COLOR])[0], face, side, colorEffects: ctx.query.features.skins });
+
+  function drawForm(): void {
+    chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
+    Object.assign(draft.rules, { setsMode: cupRules(draft.places, draft.rules).setsMode });
+    draft.rules.custom.sets = Math.min(draft.rules.custom.sets, cupMaxSets(draft.places));
+    const min = cupMinutes(draft.places, draft.rules);
+    $('cup-length').textContent = min === null ? '' : t('cup.length', { n: draft.places, min });
+    drawRules();
+  }
+  function pills({ rules }: CupSettings): string {
+    return rulePills(rules.custom.on ? customRulePills(rules.custom) : [{ label: matchLengthLabel(rules.setsMode) }, { label: t(rules.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal') }]);
+  }
+
+  function drawRoom(v: CupView): void {
+    const host = v.players.some(p => p.me && p.host), chosen = host ? v.players.find(p => p.id === picked && !p.me) : undefined;
+    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${pills(v.settings)}</span>${host ? button('change', 'cup.edit') : ''}</div>`, []);
+    const place = (p: CupView['players'][number]): string => {
+      const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
+      const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic', content: badge })}<b>${esc(p.look.name)}</b>`;
+      return host && !p.me ? `<button type="button" class="cup-place" data-player="${p.id}">${body}</button>` : `<div class="cup-place">${body}</div>`;
+    };
+    const held = focusKey(main);
+    writeMain(`<div class="cup-grid">${v.players.map(place).join('')}${`<div class="cup-place free"><b>${esc(t('cup.free'))}</b></div>`.repeat(v.settings.places - v.players.length)}</div><div class="cup-pick" hidden><b></b><span>${button('kick', 'cup.kick')}${button('ban', 'cup.ban', 'danger')}</span></div><p class="cup-note"></p>`, v.players.map(p => figure(p.look)));
+    for (const b of main.querySelectorAll<HTMLElement>('[data-player]')) b.setAttribute('aria-pressed', String(Number(b.dataset.player) === chosen?.id));
+    const bar = main.querySelector<HTMLElement>('.cup-pick')!;
+    bar.hidden = !chosen; bar.querySelector('b')!.textContent = chosen?.look.name ?? '';
+    main.querySelector('.cup-note')!.textContent = !host ? t('cup.waitHost', { name: v.players.find(p => p.host)?.look.name ?? '' }) : canStart(v) ? '' : t('cup.needMore');
+    refocus(main, held);
+    writeFoot(`<span class="left">${button('leave', 'cup.leave')}</span>${button('share', 'cup.share')}${host ? button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : ''}`);
+  }
+
+  function turnBox(v: CupView, turn: CupTurn): { html: string; looks: ResultFigure[]; gone?: boolean } {
+    const text = (title: string, line: string): string => `<h3>${esc(title)}</h3><p>${line}</p>`;
+    if (turn.kind === 'out') return { html: text(t('cup.out'), esc(t('cup.outText'))), looks: [] };
+    if (turn.kind === 'stranded') return { html: text(t('cup.cannot'), esc(t('cup.cannotText'))), looks: [] };
+    if (turn.kind === 'wait') {
+      const from = turn.after && v.matches[turn.after.index];
+      const line = turn.after ? [t('cup.waitText', { n: turn.after.n }), from?.st === 'live' ? t('cup.waitScore', { score: from.score.join(':') }) : ''].filter(Boolean).join(' ') : '';
+      return { html: text(t('cup.wait', { round: turn.round }), esc(line)), looks: [] };
+    }
+    const own = v.matches[turn.index]!, me = v.players.find(p => p.me)!, other = v.players[turn.opponent]!, name = other.look.name;
+    const mine = own.ready[turn.side], theirs = own.ready[turn.side === 0 ? 1 : 0], gone = turn.kind === 'ready' && !other.on && !theirs;
+    const state = (ready: boolean, lost: boolean): string => `<small class="${lost ? 'lost' : ready ? 'ready' : ''}">${esc(t(lost ? 'cup.lost' : ready ? 'cup.ready' : 'cup.notReady'))}</small>`;
+    const face = (look: WatchLook, note: string, lost = false): string => `<div class="cup-face${lost ? ' lost' : ''}"><span class="cup-disc">${beachFigure()}</span><span><b>${esc(look.name)}</b>${note}</span></div>`;
+    const live = turn.kind === 'live';
+    const line = live ? '' : gone ? withTime(t('cup.goneText', { name, time: TIME })) : withTime(mine ? t('cup.readyDone', { name, time: TIME }) : t('cup.readyText', { time: TIME }));
+    return {
+      html: `<h3>${esc(live ? t('cup.starting') : gone ? t('cup.goneTitle', { name }) : t('cup.next', { round: turn.round }))}</h3>
+        <div class="cup-vs">${face(me.look, live ? '' : state(mine, false))}<span class="vsbig">VS</span>${face(other.look, live ? '' : state(theirs, gone), gone)}</div>
+        ${own.again && !live ? `<p>${esc(t('cup.again'))}</p>` : ''}${line && `<p>${line}</p>`}`,
+      looks: [figure(me.look), figure(other.look, gone ? 'lost' : 'neutral', 1)], gone,
+    };
+  }
+  function drawBracket(v: CupView, own: Match | null): void {
+    const tour = v.tour!, scroller = main.querySelector('.bracket'), left = scroller?.scrollLeft ?? 0;
+    const result = (m: Match): string => {
+      const r = v.matches[tour.order.indexOf(m)];
+      if (!r || r.st === 'wait' || r.st === 'ready') return '';
+      const score = (v.settings.rules.custom.on ? v.settings.rules.custom.sets : v.settings.rules.setsMode) > 1 && r.st === 'done' ? r.sets.join(':') : r.score.join(':');
+      if (r.st === 'live') return `<span class="cup-live">${esc(t('watch.live'))} ${score}</span>`;
+      return m.winner === null ? '' : `<span class="match-score">${r.how === 'gone' ? esc(t('cup.byAbsence')) : r.how === 'drawn' ? esc(t('cup.byLot')) : score}</span>`;
+    };
+    if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result })}</div>`, [])) return;
+    const next = main.querySelector('.bracket')!;
+    if (scroller) next.scrollLeft = left;
+  }
+  function drawRun(v: CupView): void {
+    const tour = v.tour!, turn = cupTurn(v, t('tour.round.third')), box = turnBox(v, turn), own = turn.kind === 'out' ? null : tour.order[turn.index]!;
+    writeTop(`<section class="cup-turn${box.gone ? ' gone' : ''}">${box.html}</section>`, box.looks);
+    until = turn.kind === 'ready' ? v.matches[turn.index]!.until : null;
+    drawBracket(v, own);
+    const key = turn.kind === 'out' ? '' : String(turn.index);
+    if (key !== shownTurn) {
+      shownTurn = key;
+      // The own match stands in view, once: afterwards the player scrolls.
+      const at = main.querySelector<HTMLElement>('.match.next'), scroller = main.querySelector<HTMLElement>('.bracket');
+      if (at && scroller) scroller.scrollLeft = at.offsetLeft - (scroller.clientWidth - at.offsetWidth) / 2;
+    }
+    const waits = turn.kind === 'ready' && !v.matches[turn.index]!.ready[turn.side];
+    writeFoot(asking ? `<p>${esc(t('cup.giveUpAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.giveUpGo', 'danger')}`
+      : `<span class="left">${turn.kind === 'out' ? button('menu', 'cup.menu') : button('ask', 'cup.giveUp')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
+  }
+  function drawEnd(v: CupView): void {
+    const tour = v.tour!, { first, second, third } = podium(tour), sets = v.settings.rules.custom.on ? v.settings.rules.custom.sets : v.settings.rules.setsMode;
+    showPodium([first, second, third].flatMap(p => (p === null ? [] : [{ name: v.players[p]!.look.name, fill: figure(v.players[p]!.look).fill, skin: normSkinRef(v.players[p]!.look.skin) }])), ctx.query.features.skins);
+    writeTop('', []);
+    const cell = (n: number): string => `<td>${n}</td>`;
+    // A match of more sets tells only its last set, so its points would mislead.
+    const rows = cupTable(tour, v.matches).map(r => `<tr><td><i class="dot" style="background:${COLORS[tour.players[r.player]!.color][0]}"></i>${esc(tour.players[r.player]!.name)}</td>${cell(r.games)}${cell(r.wins)}${sets === 1 ? cell(r.points) : ''}</tr>`);
+    const head = (['menu.tour.col.player', 'menu.tour.col.games', 'menu.tour.col.wins', ...(sets === 1 ? ['menu.tour.col.points' as const] : [])] as const).map(k => `<th>${esc(t(k))}</th>`).join('');
+    writeMain(`<div class="label">${esc(t('menu.tour.stats'))}</div><div class="statscroll"><table class="stats"><tr>${head}</tr>${rows.join('')}</table></div><div class="cup-bracket">${bracketHtml(tour, { next: null, foot: m => { const r = v.matches[tour.order.indexOf(m)]; return r?.how === 'played' ? `<span class="match-score">${(sets > 1 ? r.sets : r.score).join(':')}</span>` : ''; } })}</div>`, []);
+    writeFoot(`<span class="left">${button('menu', 'cup.menu')}</span>${button('new', 'cup.new', 'primary')}`);
+  }
+
+  /** The key of the focused control under `host`, so that new markup hands the focus on. */
+  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : '') : null; };
+  function refocus(host: HTMLElement, key: string | null): void {
+    if (key === null || host.contains(document.activeElement)) return;
+    ((key && host.querySelector<HTMLElement>(key)) || $('cup-back')).focus({ preventScroll: true });
+  }
+  function writeFoot(html: string): void {
+    if (html === shownFoot) return;
+    const held = focusKey(foot);
+    shownFoot = html; foot.innerHTML = html;
+    refocus(foot, held);
+  }
+  function title(v: CupView): string {
+    if (v.phase === 'new') return t('cup.create');
+    if (editing) return t('cup.change');
+    if (v.phase === 'over') { const { first } = podium(v.tour!); return first === null ? t('cup.over') : t('cup.wins', { name: v.players[first]!.look.name }); }
+    return (v.phase === 'room' || v.phase === 'running') && v.owner ? v.owner.me ? t('cup.mine') : t('cup.of', { name: v.owner.look.name }) : t('cup.title');
+  }
+  function tick(): void {
+    const node = top.querySelector('.cup-time');
+    if (node && until !== null) node.textContent = formatSeconds(Math.max(0, Math.ceil((until - cup.now()) / 1000)));
+  }
+  function draw(): void {
+    const v = cup.view();
+    if (v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
+    if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
+    const making = v.phase === 'new' || editing;
+    el.dataset.phase = making ? 'new' : v.phase;
+    applyI18n(el);
+    if (!el.hidden) setCardTitle(title(v));
+    form.hidden = !making; top.hidden = making; main.hidden = making;
+    $('cup-link').hidden = making || v.linked || (v.phase !== 'room' && v.phase !== 'running');
+    if (v.phase !== 'over') showPodium([], false);
+    if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
+    switch (v.phase) {
+      case 'room': drawRoom(v); break;
+      case 'running': if (v.tour) drawRun(v); break;
+      case 'over': drawEnd(v); break;
+      case 'connecting': writeTop('', []); writeMain(`<p class="cup-note" role="status">${esc(t('cup.connecting'))}</p>`, []); writeFoot(button('leave', 'screens.common.cancel')); break;
+      case 'ended':
+        writeTop('', []);
+        writeMain(`<div class="cup-ended"><h3>${esc(t('cup.endTitle'))}</h3><p>${esc(t(REASONS[v.reason ?? 'offline']))}</p></div>`, []);
+        writeFoot(`<span class="left">${button('menu', 'cup.menu')}</span>${NO_RETRY.includes(v.reason) ? button('new', 'cup.create', 'primary') : button('retry', 'cup.rejoin', 'primary')}`);
+    }
+    tick();
+  }
+  function render(): void { keepControlFocus(form, draw); }
+
+  async function share(): Promise<void> {
+    const { token } = cup.view();
+    if (!token) return;
+    const url = cupLink(location, token);
+    if (navigator.share) { try { await navigator.share({ title: t('cup.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); } catch { toast(url); }
+  }
+  const settings = (): CupSettings => ({ places: draft.places, rules: cupRules(draft.places, draft.rules) });
+  const acts: Record<Act, () => void> = {
+    open: () => { cup.create(settings()); },
+    save: () => { cup.change(settings()); editing = false; },
+    cancel: () => { editing = false; },
+    change: () => { const now = cup.view().settings; editing = true; draft.places = now.places; Object.assign(draft.rules, { turbo: now.rules.turbo, setsMode: now.rules.setsMode }); Object.assign(draft.rules.custom, now.rules.custom); },
+    share: () => { void share(); },
+    start: () => { cup.start(); },
+    leave: () => { cup.leave(); ctx.home.to('m-sub'); },
+    kick: () => { if (picked !== null) cup.kick(picked); picked = null; },
+    ban: () => { if (picked !== null) cup.ban(picked); picked = null; },
+    ready: () => { const turn = cupTurn(cup.view(), ''); if (turn.kind === 'ready') cup.ready(turn.index); },
+    ask: () => { asking = true; }, stay: () => { asking = false; },
+    menu: () => { if (cup.view().phase !== 'running') cup.leave(); ctx.home.to('m-sub'); },
+    new: () => { cup.leave(); },
+    retry: () => { cup.retry(); },
+  };
+  el.addEventListener('click', e => {
+    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player;
+    if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
+    if (!el.hidden) render();
+  });
+  $('cup-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  setInterval(() => { if (!el.hidden) tick(); }, 250);
+  return { el, def: CUP_DEF, render, open: () => { ctx.router.show(CUP_DEF.id); render(); } };
+}

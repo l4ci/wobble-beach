@@ -19,7 +19,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'friend' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
+export type ModeSceneId = 'online' | 'ranked' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -100,6 +100,16 @@ const UP_RIGHT = -0.9, UP_LEFT = Math.PI + 0.9;
 
 interface Scene { readonly accent: BeachSky; readonly skins?: readonly SkinRef[]; paint(c: Ctx, look?: SceneLook): void }
 
+/** The cup between its players: the tournament of one device and the one between devices tell the same story in their group's colour. */
+function paintTournament(c: Ctx): void {
+  for (const x of [-78, -42, 42, 78]) footShadow(c, x, 17);
+  wobble(c, { x: -78, size: 0.52, side: 0, color: 'Gelb' });
+  wobble(c, { x: 78, size: 0.52, side: 1, color: 'Lila' });
+  wobble(c, { x: -42, size: 0.6, side: 0, color: 'Rot', gaze: -0.4 });
+  wobble(c, { x: 42, size: 0.6, side: 1, color: 'Blau', gaze: Math.PI + 0.4 });
+  trophy(c, 0, FEET + 4, 1.2);
+}
+
 export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   // Two players from anywhere: the globe between them is their net.
   online: { accent: 'online', paint(c) {
@@ -125,6 +135,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     wobble(c, { x: -34, size: 0.74, side: 0, color: 'Gelb', face: 'cheer', sway: 5 });
     plus(c, 80, 30, 15);
   } },
+  cup: { accent: 'online', paint: paintTournament },
   bot: { accent: 'solo', paint(c) {
     footShadow(c, -54, 24); footShadow(c, 54, 24); net(c);
     wobble(c, { x: -54, size: 0.74, side: 0, color: 'Orange', gaze: UP_RIGHT });
@@ -151,14 +162,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     wobble(c, { x: 54, y: 82, size: 0.74, side: 1, color: 'Blau', face: 'jump', wob: -0.1, gaze: UP_LEFT });
     ball(c, 4, 19, 13);
   } },
-  tournament: { accent: 'local', paint(c) {
-    for (const x of [-78, -42, 42, 78]) footShadow(c, x, 17);
-    wobble(c, { x: -78, size: 0.52, side: 0, color: 'Gelb' });
-    wobble(c, { x: 78, size: 0.52, side: 1, color: 'Lila' });
-    wobble(c, { x: -42, size: 0.6, side: 0, color: 'Rot', gaze: -0.4 });
-    wobble(c, { x: 42, size: 0.6, side: 1, color: 'Blau', gaze: Math.PI + 0.4 });
-    trophy(c, 0, FEET + 4, 1.2);
-  } },
+  tournament: { accent: 'local', paint: paintTournament },
 };
 
 function skinOf(look: SceneLook): SkinRef {

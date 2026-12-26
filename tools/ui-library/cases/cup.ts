@@ -1,0 +1,126 @@
+import type { WatchLook } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { t, type TextKey } from '../../../src/i18n';
+import { treeOf } from '../../../src/app/online-tournament';
+import type { CupMatch, CupPlayer, CupUi, CupView } from '../../../src/ui/contracts/online-tournament';
+import { click } from '../acts';
+import { cardRoot, screenSrc as src } from '../case-setup';
+import { serviceModel } from '../net-fixture';
+import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
+import { decl } from './cup.decl';
+export { order } from './cup.decl';
+
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const NOTE = 'View fixture: a controlled port gives the room and the results, nothing is connected and no match is simulated.';
+
+const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ name, country: 'DE', color, ball: 'classic', skin: { id: 'bumps', parts } });
+const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
+const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
+const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
+const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false };
+const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
+
+const LEFT = 24_000;
+const WAIT: CupMatch = { st: 'wait', ready: [false, false], left: 0, until: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false } as CupMatch;
+const done = (winner: number, score: [number, number], how: CupMatch['how'] = 'played'): CupMatch => ({ ...WAIT, st: 'done', winner, score, sets: score[0] > score[1] ? [1, 0] : [0, 1], how } as CupMatch);
+const ready = (mine = false, theirs = false, again = false): CupMatch => ({ ...WAIT, st: 'ready', ready: [mine, theirs], left: LEFT, until: LEFT, again });
+const live = (score: [number, number]): CupMatch => ({ ...WAIT, st: 'live', score });
+/** A tournament of eight with these results, in the order of the matches: four quarter-finals, two semi-finals, third place, final. */
+function running(matches: CupMatch[], me = 0, patch: Partial<CupView> = {}): CupView {
+  const players = people(8, me), all = [...matches, ...Array.from({ length: 8 - matches.length }, () => WAIT)];
+  const tour = treeOf(players, [0, 1, 2, 3, 4, 5, 6, 7], all as never);
+  return { ...BASE, phase: 'running', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]!, tour, matches: all, ...patch };
+}
+const winners = (): number[] => { const tour = running([]).tour!; return tour.order.slice(0, 4).map(m => m.a as number); };
+const quarters = (): CupMatch[] => winners().map((w, i) => (i === 1 ? done(w, [0, 0], 'gone') : done(w, [15, 9 + i])));
+const all = (): CupView => {
+  const [a, , c] = winners() as [number, number, number, number], matches = [...quarters(), done(a, [15, 12]), done(c, [15, 13]), done(winners()[1]!, [15, 8]), done(a, [18, 16])];
+  return running(matches, 0, { phase: 'over' });
+};
+
+let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
+
+/** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
+async function mount(fixture: FixtureContext, view: CupView): Promise<void> {
+  const [{ mountCup }, svc] = await Promise.all([import('../../../src/ui/screens/cup'), serviceModel(fixture, { profile: true })]);
+  const emit = (name: string) => (value?: unknown): void => fixture.emit({ name: `cup.${name}`, value });
+  let shown = view;
+  const port: CupUi = {
+    view: () => shown, now: () => 0, create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
+    ready: emit('ready'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
+  };
+  svc.ctx.cup = port;
+  const handle = mountCup(cardRoot(), svc.ctx);
+  show = next => { shown = next; handle.render(); };
+  svc.ctx.router.register(handle.def, handle.el); handle.open();
+  document.getElementById('menubtn')!.classList.add('hidden');
+}
+const cupCase = (id: string, title: string, description: string, view: () => CupView, expectations: StateExpectation[]): LibraryCase => ({
+  ...decl(id), title: `Online tournament · ${title}`, group: 'Screens', description: `${description} ${NOTE}`, sources: [src('cup.ts', 'mountCup', '#m-cup')], owners: ['m-cup'],
+  obligations: ['The connection, the return after a lost connection and a whole tournament of real matches are covered by unit, server and engine tests.'], capabilities: 'Real tournament screen factory; controlled tournament port.',
+  expectations, mount: fixture => mount(fixture, view()),
+});
+const TITLE = '#m-title';
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases: LibraryCase[] = [
+  cupCase('cup-new', 'new room', 'The form behind the Tournament tile: places, about how long it takes, and the rules. Open the room emits cup.create. A tournament of 16 plays one set.', () => BASE, [
+    { state: 'form', selector: TITLE, text: key('cup.create') },
+    { state: 'form', selector: '#cup-length', text: key('cup.length', { n: 8, min: 20 }) },
+    { state: 'form', selector: '#cup-foot [data-act="open"].primary', text: key('cup.openRoom') },
+    { state: 'full-size', selector: '#cup-length', text: key('cup.length', { n: 16, min: 30 }), act: () => click('#cup-places > :nth-child(3)') },
+    { state: 'custom', selector: '#cup-custom:not([hidden])', act: () => click('#cup-rules > :nth-child(2)') },
+  ]),
+  cupCase('cup-room-host', 'room of the host', 'The host sees every place, changes the rules, shares the link and starts with the players who are there. A tap on a player shows Remove and Ban (emit cup.kick and cup.ban).', () => room(5), [
+    { state: 'room', selector: TITLE, text: key('cup.mine') },
+    { state: 'room', selector: '.cup-head b', text: key('cup.filled', { n: 5, m: 8 }) },
+    { state: 'room', selector: '.cup-grid > .cup-place.free:nth-child(8)' },
+    { state: 'room', selector: '.cup-place .beach-figure > canvas[data-ready]' },
+    { state: 'start-early', selector: '#cup-foot [data-act="start"].primary:enabled', text: key('cup.start', { n: 5 }) },
+    { state: 'picked', selector: '.cup-pick:not([hidden]) b', text: 'Skipper', act: () => click('[data-player="2"]') },
+    { state: 'picked', selector: '.cup-pick [data-act="ban"].danger', text: key('cup.ban') },
+    { state: 'away', selector: '[data-player="4"] .cup-badge', text: key('cup.away'), act: () => { const v = room(5); show({ ...v, players: v.players.map(p => (p.id === 4 ? { ...p, on: false } : p)) }); } },
+    { state: 'too-few', selector: '#cup-foot [data-act="start"]:disabled', text: key('cup.start', { n: 2 }), act: () => show(room(2)) },
+    { state: 'too-few', selector: '#cup-main > .cup-note', text: key('cup.needMore') },
+    { state: 'reconnecting', selector: '#cup-link:not([hidden])', text: key('cup.reconnect'), act: () => show({ ...room(5), linked: false }) },
+    { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
+  ]),
+  cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [
+    { state: 'guest', selector: TITLE, text: key('cup.of', { name: 'Marlin' }) },
+    { state: 'guest', selector: '#cup-main > .cup-note', text: key('cup.waitHost', { name: 'Marlin' }), absent: '#m-cup :is([data-act="start"],[data-act="change"],[data-player])' },
+    { state: 'guest', selector: '#cup-foot [data-act="leave"]', text: key('cup.leave') },
+  ]),
+  cupCase('cup-run-ready', 'next match', 'The own next match on top with both players and the time that is left, the bracket below with the running matches. Ready emits cup.ready. After a lost connection of the opponent the box turns red and says what happens then.', () => running([ready(), live([4, 2]), done(winners()[2]!, [15, 11])]), [
+    { state: 'ready', selector: '.cup-turn h3', text: () => t('cup.next', { round: t('tour.round.quarter') }) },
+    { state: 'ready', selector: '.cup-turn .cup-time', text: '0:24' },
+    { state: 'ready', selector: '.bracket .match.next' },
+    { state: 'ready', selector: '.bracket .cup-live' },
+    { state: 'ready', selector: '#cup-foot [data-act="ready"].primary:enabled', text: key('cup.ready') },
+    { state: 'pressed', selector: '.cup-face small.ready', text: key('cup.ready'), absent: '#cup-foot [data-act="ready"]', act: () => show(running([ready(true), live([4, 2])])) },
+    { state: 'again', selector: '.cup-turn > p', text: key('cup.again'), act: () => show(running([ready(false, false, true)])) },
+    { state: 'opponent-gone', selector: '.cup-turn.gone .cup-face.lost small.lost', text: key('cup.lost'), act: () => { const v = running([ready(true)]), other = v.tour!.order[0]!.b; show({ ...v, players: v.players.map((p, i) => (i === other ? { ...p, on: false } : p)) }); } },
+    { state: 'starting', selector: '.cup-turn h3', text: key('cup.starting'), act: () => show(running([live([0, 0])], 0, { playing: true })) },
+    { state: 'stranded', selector: '.cup-turn h3', text: key('cup.cannot'), act: () => show(running([live([3, 5])])) },
+    { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger', text: key('cup.giveUpGo'), act: () => { show(running([ready()])); click('[data-act="ask"]'); } },
+  ]),
+  cupCase('cup-run-wait', 'between matches', 'After a win the box names the match that decides the next opponent, with its score. After a loss the player can follow the bracket and leave for the menu.', () => running([...quarters().slice(0, 1), live([9, 11])]), [
+    { state: 'wait', selector: '.cup-turn h3', text: () => t('cup.wait', { round: t('tour.round.semi') }) },
+    { state: 'wait', selector: '.cup-turn p', text: () => `${t('cup.waitText', { n: 2 })} ${t('cup.waitScore', { score: '9:11' })}` },
+    { state: 'out', selector: '.cup-turn h3', text: key('cup.out'), act: () => { const v = running(quarters()), loser = v.tour!.order[0]!.b as number; show(running(quarters(), loser)); } },
+    { state: 'out', selector: '#cup-foot [data-act="menu"]', text: key('cup.menu') },
+  ]),
+  cupCase('cup-end', 'end', 'The winner in the ribbon, the podium, the numbers of every player and the whole bracket. New tournament opens the form again.', all, [
+    { state: 'podium', selector: TITLE, text: key('cup.wins', { name: 'Marlin' }) },
+    { state: 'podium', selector: '#cup-podium canvas' },
+    { state: 'podium', selector: '#m-cup .stats tr:nth-child(2) td', text: 'Marlin' },
+    { state: 'podium', selector: '#cup-foot [data-act="new"].primary', text: key('cup.new') },
+    { state: 'no-winner', selector: TITLE, text: key('cup.over'), act: () => { const v = all(), last = { ...v.matches[7]!, winner: null, how: 'gone' } as CupMatch; show({ ...running([...v.matches.slice(0, 7), last]), phase: 'over' }); } },
+  ]),
+  cupCase('cup-ended', 'not in the room', 'While the way into a room is open, and why it closed. A player who was removed may try again (emits cup.retry); after a ban, a start or a closed room the button leads to an own tournament.', () => ({ ...BASE, phase: 'connecting' }), [
+    { state: 'connecting', selector: '#cup-main [role="status"]', text: key('cup.connecting') },
+    { state: 'kicked', selector: '.cup-ended p', text: key('cup.kicked'), act: () => show({ ...BASE, phase: 'ended', reason: 'kicked', token: 'FixtureRoomToken000000' }) },
+    { state: 'kicked', selector: '#cup-foot [data-act="retry"].primary', text: key('cup.rejoin') },
+    { state: 'banned', selector: '.cup-ended p', text: key('cup.banned'), absent: '[data-act="retry"]', act: () => show({ ...BASE, phase: 'ended', reason: 'banned' }) },
+    { state: 'offline', selector: '.cup-ended p', text: key('cup.offline'), act: () => show({ ...BASE, phase: 'ended', reason: 'offline' }) },
+  ]),
+];

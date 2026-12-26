@@ -25,14 +25,19 @@ export interface MatchPolicy {
   readonly scorelessDepartureCounts: boolean;
   /** The match changes a rating: the search shows its clock and the own rating, the end screen the rating step and Nochmal Ranked. */
   readonly rated: boolean;
+  /** A match of a tournament between devices (#2892): one try to connect, and its end leads back to the bracket. */
+  readonly bracket: boolean;
 }
 
 /** Rooms and quick match. */
 export const UNRATED: MatchPolicy = Object.freeze({
-  ticket: 'issued', retry: true, failure: 'kept', alternatives: true, rematch: true, scorelessDepartureCounts: false, rated: false,
+  ticket: 'issued', retry: true, failure: 'kept', alternatives: true, rematch: true, scorelessDepartureCounts: false, rated: false, bracket: false,
 });
 
 /** Ranked (#1330): the server's ticket, one pairing, no rematch, a counted 0:0 departure, a rating. */
 export const RANKED: MatchPolicy = Object.freeze({
-  ticket: 'paired', retry: false, failure: 'ranked', alternatives: false, rematch: false, scorelessDepartureCounts: true, rated: true,
+  ticket: 'paired', retry: false, failure: 'ranked', alternatives: false, rematch: false, scorelessDepartureCounts: true, rated: true, bracket: false,
 });
+
+/** A tournament between devices (#2892): an ordinary match for both players, but the bracket decides who plays next. */
+export const BRACKET: MatchPolicy = Object.freeze({ ...UNRATED, retry: false, alternatives: false, rematch: false, bracket: true });
