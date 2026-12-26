@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
+import * as effects from '../../../src/game/effects-bridge';
 import { ReplayPlayer } from '../../../src/game/replay-player';
 import type { Side } from '../../../src/sim/types';
 import { replayFixture } from '../../support/replay-fixture';
@@ -33,6 +34,13 @@ describe('point callouts of a replay (#2887)', () => {
   });
   it('a shared bot replay keeps its callouts: the player is always on the left', async () => {
     expect(await callouts('bot', undefined, true)).toEqual(new Set(['0 cheer', '1 lost']));
+  });
+  it('uses the touch limit of the recorded rules', async () => {
+    const { doc } = replayFixture(300, { mode: 'online' }), limits: (number | undefined)[] = [];
+    const bridge = vi.spyOn(effects, 'handleSimEvents').mockImplementation((_, s) => { limits.push(s.maxTouches?.()); });
+    await new ReplayPlayer().load({ ...doc, rules: { ...doc.rules, maxTouches: 5 } });
+    bridge.mockRestore();
+    expect(new Set(limits)).toEqual(new Set([5]));
   });
   it('the other modes keep their callouts, also a tournament that knows the player\'s side', async () => {
     expect(await callouts('bot')).toEqual(new Set(['0 cheer', '1 lost']));

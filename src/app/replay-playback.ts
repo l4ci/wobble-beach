@@ -1,4 +1,6 @@
+import { ReplayPlayer } from '../game/replay-player';
 import type { Session } from '../game/state';
+import type { ReplayDoc } from '../storage/replay-codec';
 import type { ReplayViewerUi } from '../ui/contracts/replay';
 
 /**
@@ -14,4 +16,39 @@ export function createReplayPlayback(session: Pick<Session, 'replayPlayer'>, sta
     pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
     close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; state.loading = false; },
   };
+}
+
+interface OpenerDeps {
+  service: { setOpener(open: (doc: ReplayDoc) => void): void };
+  /** Runs `run` once the viewer is mounted, in the same turn when it already is. */
+  whenMounted(run: () => void): void;
+  session: Pick<Session, 'replayPlayer'>;
+  state: { loading: boolean };
+  yieldFrame(): Promise<void>;
+  show(): void;
+  render(): void;
+  started(): void;
+  failed(): void;
+}
+/** Gives the replay service its opener and returns the one for shared links, whose own side is not the viewer's (#2887). */
+export function bindReplayOpener(d: OpenerDeps): (doc: ReplayDoc) => void {
+  const open = (doc: ReplayDoc, shared: boolean): void => { d.whenMounted(() => { void play(d, doc, shared); }); };
+  d.service.setOpener(doc => { open(doc, false); });
+  return doc => { open(doc, true); };
+}
+async function play({ session: S, state, ...d }: OpenerDeps, doc: ReplayDoc, shared: boolean): Promise<void> {
+  const player = new ReplayPlayer(d.yieldFrame);
+  S.replayPlayer = player; state.loading = true;
+  d.show();
+  // load() decodes and initializes before its first yield; draw never sees an empty match.
+  const loading = player.load(doc, shared);
+  d.render();
+  try {
+    await loading;
+    if (S.replayPlayer === player) { player.play(); d.started(); }
+  } catch {
+    if (S.replayPlayer === player) { S.replayPlayer = null; d.failed(); }
+  } finally {
+    if (S.replayPlayer === player) { state.loading = false; d.render(); }
+  }
 }

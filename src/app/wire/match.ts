@@ -227,7 +227,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
   return {
-    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), blobColor: i => blobs[i].color, nameOf,
+    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: () => G.matchConfig(app).maxTouches, blobColor: i => blobs[i].color, nameOf,
     matchPoint: () => matchPointSides(S.match, G.matchConfig(app)).length > 0,   // the post-tick (online: confirmed) match
     ...gameSounds, ...createMatchAudio(app, gameSounds, crowd), buzz,
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),

@@ -1,5 +1,6 @@
 import type { GameMode } from '../config/rules';
-import { QUIPS, quip } from '../data/quips';
+import { DEFAULT_MAX_TOUCHES } from '../config/constants';
+import { QUIPS, quip, touchQuips } from '../data/quips';
 import { t } from '../i18n';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
@@ -31,6 +32,8 @@ export interface EffectSinks {
   rand(): number;
   /** The one person this match is shown to lost to `winner` (#2887). False for two people on one device, bots only and a viewer without a side. */
   lost(winner: Side): boolean;
+  /** The touch limit of the match. Absent: the standard limit. */
+  maxTouches?(): number;
   blobColor(i: number): string;
   nameOf(i: number): string;
   /** The post-tick match leaves a side one point from winning the match (#2527, `matchPointSides`). Absent: never. */
@@ -97,8 +100,8 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         s.spawnParticles(e.x, e.y, '#fff', 14);
         showScoreFx(hud, idx);
         // Only the gift against a bot has its own texts: they name the bot.
-        const gift = s.mode() === 'bot' ? QUIPS.playerGift : QUIPS.gift2p;
-        const list = s.lost(idx) ? (greedy ? QUIPS.botGreedy : QUIPS.bot) : (greedy ? gift : QUIPS.player);
+        const lost = s.lost(idx), gift = s.mode() === 'bot' ? 'playerGift' : 'gift2p';
+        const list = greedy ? touchQuips(lost ? 'botGreedy' : gift, s.maxTouches?.() ?? DEFAULT_MAX_TOUCHES) : lost ? QUIPS.bot : QUIPS.player;
         const callout = quip(list, s.rand), reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf);
         if (!e.ends && s.matchPoint?.()) {
           // #2685: both texts share the point pause, one after the other, and the court is free when the serve starts.

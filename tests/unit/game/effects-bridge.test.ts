@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handleSimEvents, type EffectSinks } from '../../../src/game/effects-bridge';
 import { clearZoom, createHud, showZoom, syncPendingZoom, tickHud } from '../../../src/game/hud-state';
 import { loadLang, setLang, t } from '../../../src/i18n';
@@ -116,6 +116,24 @@ describe('handleSimEvents', () => {
         expect(callouts(own, other, true)).toEqual(QUIPS.botGreedy);
       });
     }
+    it.each(['online', 'bot', '2p'] as const)('%s: a touch limit other than 3 leaves out the texts that name it, with one draw per callout', async mode => {
+      const texts = (own: 0 | 1 | null, winner: 0 | 1, limit: number): (string | undefined)[] => [...new Set(Array.from({ length: 40 }, (_, i) => {
+        const rand = vi.fn(() => i / 40), { hud, sinks } = setup(mode, rand, own);
+        handleSimEvents([{ ...point, winner }], { ...sinks, maxTouches: () => limit });
+        expect(rand).toHaveBeenCalledOnce();
+        return hud.zoomFx?.text;
+      }))];
+      for (const lang of LANGS) {
+        await loadLang(lang); setLang(lang);
+        const gift = mode === 'bot' ? QUIPS.playerGift : QUIPS.gift2p, noFour = mode === 'bot' ? gift : gift.slice(0, 3);
+        expect(texts(0, 0, 3), lang).toEqual(gift); expect(texts(0, 0, 5), lang).toEqual(noFour);
+        if (mode === '2p') continue;   // two people on one device: nobody reads a losing text
+        expect(texts(0, 1, 3), lang).toEqual(QUIPS.botGreedy);
+        expect(texts(0, 1, 5), lang).toEqual([0, 1, 3].map(i => QUIPS.botGreedy[i]));
+        expect(QUIPS.botGreedy[4], lang).toMatch(/3/);
+      }
+      setLang('de');
+    });
     it('both sides see the winner\'s colour and the same reason', () => {
       for (const winner of [0, 1] as const) {
         const [host, guest] = ([0, 1] as const).map(own => {

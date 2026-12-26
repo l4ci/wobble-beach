@@ -44,7 +44,7 @@ import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
-import { ReplayPlayer } from '../../game/replay-player';
+import { bindReplayOpener } from '../replay-playback';
 import { t } from '../../i18n';
 import { $ } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
@@ -130,8 +130,8 @@ export interface ProfileScreens {
   playerScreen: ReturnType<typeof mountPlayer>;
   friendsScreen: ReturnType<typeof mountFriends>;
   ownProfileScreen: ReturnType<typeof mountOwnProfile>;
-  /** `shared`: opened through a shared link, so the own side of the document is not the viewer's. */
-  openReplay(doc: ReplayDoc, shared: boolean): void;
+  /** For a shared link. The replay list opens its replays through `replayService`. */
+  openSharedReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
   lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
 }
@@ -229,10 +229,12 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
-  const openReplay: ProfileScreens['openReplay'] = (doc, shared) => {
-    lazy.when(REPLAY_VIEWER_DEF.id, () => { void playReplay({ ...h, replays: replays.handle, replayViewer: replayViewer.handle }, doc, shared); });
-  };
-  replayService.setOpener(doc => openReplay(doc, false));
+  const openSharedReplay = bindReplayOpener({
+    service: replayService, whenMounted: run => { lazy.when(REPLAY_VIEWER_DEF.id, run); }, session: h.core.host.S, state: h.context.replayState,
+    yieldFrame: () => new Promise(resolve => requestAnimationFrame(() => resolve())),
+    show: () => { h.routing.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
+    failed: () => { replays.handle.open(); toast(t('screens.replayViewer.failed')); },
+  });
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
@@ -249,26 +251,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openReplay, lazy };
-}
-
-async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc, shared: boolean): Promise<void> {
-  const { S } = h.core.host;
-  const { secret } = h.core.profiles;
-  const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
-  S.replayPlayer = player; h.context.replayState.loading = true;
-  h.routing.router.show('m-replay-viewer');
-  // load() decodes and initializes before its first yield; draw never sees an empty match.
-  const loading = player.load(doc, shared);
-  h.replayViewer.render();
-  try {
-    await loading;
-    if (S.replayPlayer === player) { player.play(); secret('replays'); }
-  } catch {
-    if (S.replayPlayer === player) { S.replayPlayer = null; h.replays.open(); toast(t('screens.replayViewer.failed')); }
-  } finally {
-    if (S.replayPlayer === player) { h.context.replayState.loading = false; h.replayViewer.render(); }
-  }
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

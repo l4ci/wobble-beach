@@ -714,6 +714,7 @@ test.describe('online duel in the app', () => {
     for (const [side, peer] of [a, b].entries()) {
       let before = [0, 0];
       for (const { text, score } of (await callouts(peer.page)).slice(0, points)) {
+        if (score.some((n, i) => n < before[i]!)) before = [0, 0];   // a new set
         const winner = score[0]! > before[0]! ? 0 : 1;
         expect(winner === side ? CHEERS : LOSSES, `side ${side} at ${score.join(':')}, won by side ${winner}`).toContain(text);
         before = score;
