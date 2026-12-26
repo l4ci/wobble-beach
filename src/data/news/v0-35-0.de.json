@@ -1,0 +1,30 @@
+{
+  "headline": "Version 0.35.0: Echte Sounds mit Publikum, Profilmenü, neue Bestenliste",
+  "extract": "Hör in jedem Spiel echte Aufnahmen und ein Publikum, wechsle dein Profil in einem kleinen Menü und bekomm dein Gold und deine XP für Online-Spiele.",
+  "body": [
+    "## Neu",
+    "",
+    "- Ball, Spieler, Pfiffe und Spielmomente klingen jetzt nach echten Aufnahmen",
+    "- Ein kleines Publikum reagiert auf Punkte, Matchball und Spielende. Manche Punkte durch einen Schmetterball bekommen großen Jubel",
+    "- Der Profil-Knopf öffnet ein kleines Menü. Wechsle dein Profil mit zwei Klicks und sieh, ob dein Spielstand gesichert ist",
+    "- Jedes Replay ist eine Karte mit beiden Wobbles in den Outfits des Matches, dem Ergebnis und dem Sieger",
+    "- Die Bestenliste hat ein Podium am Strand und eine Leiste für deinen eigenen Rang",
+    "- Die Statistik zeigt deine Siege zuerst, auf einem Strandbild",
+    "",
+    "## Verbessert",
+    "",
+    "- Nach einem Punkt in einem Online-Spiel liest der Gewinner einen Jubeltext und der Verlierer einen Verlierertext. Vorher lasen beide einen Jubeltext",
+    "- Konto, Profil bearbeiten und Neues Profil sind eigene Fenster",
+    "- Einladungen haben einen Platz: den Freunde-Bildschirm",
+    "- Spiele brauchen weniger Rechenleistung",
+    "",
+    "## Behoben",
+    "",
+    "- Angemeldete Spieler bekommen für Online-Spiele wieder Gold, XP und Fortschritt bei Quests und Erfolgen",
+    "- Die Ergebniskarte zeigt das Gold für jedes Level, das du erreichst",
+    "- Mehrere Online-Spiele hintereinander enden nicht mehr mit der Meldung „Relay belegt“",
+    "- Die Bedienelemente in der Lobby verdecken die Hilfe-Knöpfe nicht mehr",
+    "- Texte wie „MAXIMAL 3!“ erscheinen im eigenen Modus nicht mehr bei einem anderen Berührungslimit",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
