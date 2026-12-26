@@ -145,13 +145,13 @@ describe('OnlineMatch.conn', () => {
     conn.apply({ type: 'alternatives', on: true }); conn.apply({ type: 'background', on: true });
     conn.apply({ type: 'seated', role: 'guest', code: 'Q' }); conn.apply({ type: 'found' });
     conn.apply({ type: 'acceptLeft', seconds: 9 }); conn.apply({ type: 'rematchAsked', asked: true });
-    conn.apply({ type: 'turnUnavailable' }); conn.apply({ type: 'pairType', value: 'relay' });
+    conn.apply({ type: 'turnUnavailable', reason: 'address' }); conn.apply({ type: 'pairType', value: 'relay' });
     conn.apply({ type: 'failed', error: 'no-direct' });
-    expect(c).toMatchObject({ quick: true, background: true, alternatives: true, acceptLeft: 9, rematch: { mine: true }, turnUnavailable: true, pairType: 'relay' });
+    expect(c).toMatchObject({ quick: true, background: true, alternatives: true, acceptLeft: 9, rematch: { mine: true }, turnUnavailable: 'address', pairType: 'relay' });
     let changes = 0;
     conn.subscribe(() => { changes++; expect(c.phase).toBe('idle'); expect(c.error).toBeNull(); });
     conn.apply({ type: 'reset' });
     expect(changes).toBe(1);
-    expect(c).toEqual({ phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 });
+    expect(c).toEqual({ phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 });
   });
 });

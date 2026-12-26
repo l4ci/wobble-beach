@@ -85,7 +85,10 @@ const status = (id: string, title: string, description: string, expectations: St
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], expectations, obligations,
   capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),
 });
-const relayCase = status('online-turn-unavailable', 'Online status · relay full', 'The relay credential pool is full; a direct STUN connection is still attempted.', [{ state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') }], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: true } } });
+const relayCase = status('online-turn-unavailable', 'Online status · no relay', 'The relay is full, or this network used up its share of requests (#2889); a direct connection is still attempted.', [
+  { state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') },
+  { state: 'relay-limited', selector: '#os-detail', text: key('online.turn.limited'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'address' }) },
+], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });
 const statusCases: LibraryCase[] = [
   status('online-status-phases', 'Online status · every connection phase', 'The board "Online" with its X (#1623): Ranked search with the ball spinner and clock, room with code, waiting, connecting, found with the rule pills, and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },

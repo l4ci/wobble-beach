@@ -13,6 +13,8 @@ export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'fai
 /** Whether the online server can be reached: `offline` is the browser, `unreachable` the signalling server of the last attempt. Client-only. */
 export type OnlineReach = 'ok' | 'offline' | 'unreachable';
 /** `unreachable` = the signalling server closed or could not be reached, `no-direct` = no link could be made: a connect timeout, an ICE failure, or the peer that left or changed during a reconnect (`failureOf` in `app/online-service.ts` folds all of these), `version` = the builds differ, `closed` = the other side left, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else, `signin` = Ranked needs a signed-in account, `ranked` = Ranked could not start (pass, pairing or ticket failed). */
+/** Why an attempt got no relay: this address used its share, or the relay itself is full. */
+export type TurnRefusal = 'address' | 'global';
 export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable' | 'signin' | 'ranked' | 'unreachable';
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
@@ -82,7 +84,7 @@ export interface OnlineView {
     /** A single-use friend-challenge room: never publish its code or offer a manual Start. */
     readonly privateRoom?: boolean;
     readonly error: OnlineFailure | null;
-    readonly turnUnavailable?: boolean;
+    readonly turnUnavailable?: TurnRefusal | null;
     readonly pairType: string | null;
     readonly rematch: { readonly mine: boolean };
     readonly quick: boolean;

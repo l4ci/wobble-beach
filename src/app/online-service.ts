@@ -7,9 +7,10 @@ import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import type { OnlineRating } from '../config/online-view';
+import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { RANKED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
+import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';
@@ -350,9 +351,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     showPair(g, l);
     return true;
   }
-  function turnUnavailable(): void {
-    match.conn.apply({ type: 'turnUnavailable' });
-    d.notify(t('online.turn.unavailable'));
+  function turnUnavailable(reason: TurnRefusal): void {
+    match.conn.apply({ type: 'turnUnavailable', reason });
+    d.notify(t(turnRefusalKey(reason)));
   }
   const reconnector = createReconnect<OnlineAttemptState>({
     playlist: () => o.playlist ?? undefined,

@@ -24,6 +24,7 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { matchLengthLabel } from '../components/rule-icons';
 import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
+import { turnRefusalKey } from '../text-keys';
 
 /** What a failed connection says; follows the active language. */
 export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`);
@@ -106,7 +107,7 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
     model.rules = ruleChanges(eventRuleInputs(v.playlist, 'online'));
   }
   model.spinning = model.busy || (v.conn.phase === 'waiting' && !model.showLink);
-  if (v.conn.turnUnavailable) model.detail = [model.detail, t('online.turn.unavailable')].filter(Boolean).join(' · ');
+  if (v.conn.turnUnavailable) model.detail = [model.detail, t(turnRefusalKey(v.conn.turnUnavailable))].filter(Boolean).join(' · ');
   return model;
 }
 
