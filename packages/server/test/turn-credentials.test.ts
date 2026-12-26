@@ -34,7 +34,7 @@ describe('TURN abuse budgets', () => {
       now += 14_000;
     }
     expect(pool.issue('same')).toBeUndefined();
-    expect(refused).toHaveBeenLastCalledWith('address', 1);
+    expect(refused).toHaveBeenLastCalledWith('address', 1, 'requests');
     now += 3_600_000;
     expect(pool.issue('same')).toHaveLength(1);
   });
@@ -92,8 +92,9 @@ describe('TURN abuse budgets', () => {
     const pool = createTurnCredentials(config, () => now, refused);
     const v6 = (subnet: number, site = 0x1200) => clientKey(`2001:db8:1:${(site + subnet).toString(16)}::7`);
     for (let n = 0; n < TURN_ADDRESSES_PER_NETWORK; n++) expect(pool.issue(v6(n))).toHaveLength(1);
+    expect(TURN_ADDRESSES_PER_NETWORK).toBe(20);
     expect(pool.issue(v6(0xff))).toBeUndefined();
-    expect(refused).toHaveBeenLastCalledWith('address', 1);
+    expect(refused).toHaveBeenLastCalledWith('address', 1, 'network');
     now += TURN_TTL_SECONDS * 500 + 1000;
     expect(pool.issue(v6(0))).toHaveLength(1);   // a live address still renews its own credential
     expect(pool.issue(v6(0, 0x1300))).toHaveLength(1);

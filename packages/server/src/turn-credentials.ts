@@ -4,6 +4,8 @@ import { TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_PER_NETWORK, T
 import { signalSocketKey } from './client-ip';
 
 export type TurnRefusal = 'address' | 'global';
+/** Which limit refused an `address`; for the server log only, the client gets the reason alone. */
+export type TurnLimit = 'requests' | 'network';
 interface Issued { address: string; expiresAt: number }
 
 /** Requests per address within the rolling window. One queue in time order holds all of them, so dropping the old ones reads only those and the oldest one that stays. */
@@ -27,7 +29,7 @@ function requestLedger() {
 const networkOf = (address: string): string => signalSocketKey(address.replace(/::\/64$/, '::'));
 
 /** Live coturn usernames survive room/seat deletion: leaving must never refund an allocation budget. */
-export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number) => void, occupancy?: () => number | undefined) {
+export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number, limit?: TurnLimit) => void, occupancy?: () => number | undefined) {
   const live = new Map<string, Issued>();
   const requests = requestLedger();
   let refusals = 0;
@@ -42,8 +44,8 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
       if (!address || !config?.secret || !config.urls.length) return undefined;
       prune();
       const time = now();
-      const refuse = (reason: TurnRefusal) => { onRefused?.(reason, ++refusals); return undefined; };
-      if (requests.count(address) >= TURN_REQUESTS_PER_ADDRESS) return refuse('address');
+      const refuse = (reason: TurnRefusal, ...limit: TurnLimit[]) => { onRefused?.(reason, ++refusals, ...limit); return undefined; };
+      if (requests.count(address) >= TURN_REQUESTS_PER_ADDRESS) return refuse('address', 'requests');
       let username: string | undefined;
       // A live seat keeps its own credential in preference to a client hint; a reload or the other player behind the address has neither.
       for (const candidate of [cached, requested, ...[...live].filter(([, i]) => i.address === address).map(([name]) => name)]) {
@@ -52,7 +54,7 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
       }
       if (!username) {
         const addresses = new Set([...live.values()].map(i => i.address)), network = networkOf(address);
-        if (!addresses.has(address) && [...addresses].filter(a => networkOf(a) === network).length >= TURN_ADDRESSES_PER_NETWORK) return refuse('address');
+        if (!addresses.has(address) && [...addresses].filter(a => networkOf(a) === network).length >= TURN_ADDRESSES_PER_NETWORK) return refuse('address', 'network');
         // coturn lets allocations refresh past credential expiry, so the ledger undercounts; trust the relay's own count when known.
         const relayFull = (occupancy?.() ?? 0) >= TURN_RELAY_ALLOCATIONS_MAX;
         if (!addresses.has(address) && (relayFull || addresses.size >= TURN_ADDRESSES_TOTAL)) return refuse('global');
