@@ -8,7 +8,7 @@ function fakePage() {
   const page = { on: (event: string, listener: (payload: unknown) => void) => { listeners[event] = listener; } };
   return {
     page: page as unknown as Page,
-    log: (type: string, text: string) => listeners.console({ type: () => type, text: () => text }),
+    log: (type: string, text: string, url = '') => listeners.console({ type: () => type, text: () => text, location: () => ({ url }) }),
     crash: (message: string) => listeners.pageerror({ message }),
   };
 }
@@ -19,6 +19,15 @@ describe('collectErrors', () => {
     const errors = collectErrors(page);
     log('error', 'Failed to load resource: net::ERR_NETWORK_CHANGED');
     expect(errors).toEqual([]);
+  });
+
+  it('drops the missing list of running matches of a server without live watching, and no other failed read of it (#2895)', () => {
+    const { page, log } = fakePage(), errors = collectErrors(page), missing = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
+    log('error', missing, 'http://localhost:4173/api/watch/matches?sim=7');
+    expect(errors).toEqual([]);
+    log('error', missing, 'http://localhost:4173/api/other');
+    log('error', 'Failed to load resource: the server responded with a status of 500 ()', 'http://localhost:4173/api/watch/matches?sim=7');
+    expect(errors).toHaveLength(2);
   });
 
   it('keeps every other console error, other failed loads and all page errors', () => {
