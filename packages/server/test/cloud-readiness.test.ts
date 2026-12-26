@@ -25,7 +25,7 @@ const encodeOne = (path: string): string => path.replace(/[a-z]/i, c => '%' + c.
 
 it('705 percent-encoded spellings of every cloud route stay closed while the cloud is not ready', async () => {
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
-  const routes = Object.values(ROUTES).filter(r => r.path !== ROUTES.connectFailure.path && r.path !== ROUTES.connectSuccess.path && r.path !== ROUTES.visit.path && r.path !== ROUTES.replayShared.path); // visit and shared-replay reads are not cloud paths
+  const routes = Object.values(ROUTES).filter(r => r.path !== ROUTES.connectFailure.path && r.path !== ROUTES.connectSuccess.path && r.path !== ROUTES.visit.path && r.path !== ROUTES.replayShared.path && r.path !== ROUTES.watchMatches.path); // visit, shared-replay reads and the matches in memory are not cloud paths
   for (const { method, path } of routes) {
     const concrete = routePath(path, { id: 'abc', shareId: 'abc', code: 'ABCD2345' });
     for (const url of [concrete, encodeOne(concrete), encodeLetters(concrete)]) {

@@ -8,7 +8,32 @@
 .live-strip-go{flex:none;width:8px;height:8px;border:solid currentColor;border-width:3px 3px 0 0;border-radius:1px;transform:rotate(45deg)}
 @media (hover:hover){.live-strip:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
 .live-strip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+/* The strip is a row more on the play screen. The zoomed menu is only 667 px high in its own lengths at 1280x800 and 643 at 1280x720: the tiles
+   give their height back first, then the room above the heading, so the last row stays whole. Without the strip nothing changes. */
+#m-sub:has(#live-strip:not([hidden])){--strip-h:var(--app-height,calc(100 * var(--vh)))}
+#m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(71px,calc(var(--strip-h) - 620px),84px)}
+@media (min-width:701px) and (min-height:521px){
+  #m-sub:has(#live-strip:not([hidden])):not([hidden]){gap:clamp(8px,calc(var(--strip-h) - 635px),16px);padding-top:max(calc(9 * var(--vh)),calc(clamp(94px,calc(var(--strip-h) - 549px),116px) + var(--safe-area-top)))}
+}
+@media (max-height:600px) and (max-width:639px){#m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career){height:68px}.live-strip{height:40px}}
+/* Short landscape: the strip takes the two free columns beside the online tiles and is as high as they are. The status line and Retry stand
+   there while the server cannot be reached; nothing can be watched then. */
+@media (max-height:520px) and (min-width:640px){
+  #m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career),.live-strip{height:67px}
+  .live-strip{grid-column:4 / -1;grid-row:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:2px var(--space-2);padding-inline:var(--space-2)}
+  .live-strip-eye{grid-row:1 / 3;align-self:center}
+  .live-strip strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .live-strip small{grid-column:2;white-space:normal;font-size:12px;line-height:1.1}
+  .live-strip-go{display:none}
+  .online-card:has(.oc-acts > :not([hidden])) .live-strip{display:none}
+}
 @media (max-width:360px){.live-strip{gap:var(--space-2);padding-inline:var(--space-2)}.live-strip small{font-size:12px}}
+
+/* 812x375 and 667x375 */
+@media (max-height:385px) and (min-width:640px){
+  #m-sub:has(#live-strip:not([hidden])):not([hidden]){padding-top:calc(72px + var(--safe-area-top))}
+  #m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career),.live-strip{height:65px}
+}
 
 /* The eye with the number of spectators. */
 .live-count{display:inline-flex;align-items:center;gap:6px;font-size:15px;line-height:1;font-variant-numeric:tabular-nums}
@@ -34,6 +59,9 @@
 .live-badge::before{content:"";width:8px;height:8px;margin-top:-3px;border-radius:50%;background:#fff}
 .live-status{position:absolute;left:50%;bottom:max(24px,calc(var(--safe-area-bottom) + 12px));transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);margin:0;padding:8px 18px;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink);font-weight:700;font-size:16px;line-height:1.25;text-align:center}
 .live-end{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(36px + var(--safe-area-top)) calc(12px + var(--safe-area-right)) calc(12px + var(--safe-area-bottom)) calc(12px + var(--safe-area-left));background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:dim-in var(--motion-panel) ease}
+/* No X on this board's corner, so the ribbon can be wider. */
+.live-end .ptitle{max-width:calc(100% - 44px)}
+@media (max-width:520px){.live-end .ptitle{font-size:20px}}
 .live-end-pic{height:124px;border:3px solid var(--ink);border-radius:16px}
 .live-end .st-none-text:not(:first-child){margin:14px 0 4px}
 @media (prefers-reduced-motion:reduce){.live-strip{transition:none}.live-end{animation:none}}

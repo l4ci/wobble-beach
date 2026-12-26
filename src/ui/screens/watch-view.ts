@@ -21,7 +21,7 @@ const HTML = `<section id="m-watch-view" class="xhost" hidden data-i18n-aria-lab
     <section class="board narrow" role="dialog" aria-labelledby="wv-end-title">
       <div class="ptitle"><h1 id="wv-end-title"></h1></div>
       <div class="board-body"><div id="wv-end-pic"></div><p id="wv-end-text" class="st-none-text"></p></div>
-      <div class="actions board-foot"><button type="button" class="btn" id="wv-menu" data-i18n="online.pause.menu"></button><button type="button" class="btn" id="wv-list" data-i18n="watch.others"></button><button type="button" class="btn primary" id="wv-retry" data-i18n="menu.online.retry"></button></div>
+      <div class="actions board-foot"><button type="button" class="btn" id="wv-menu" data-i18n="menu.tour.toMenu"></button><button type="button" class="btn" id="wv-list" data-i18n="watch.others"></button><button type="button" class="btn primary" id="wv-retry" data-i18n="menu.online.retry"></button></div>
     </section>
   </div>
 </section>`;

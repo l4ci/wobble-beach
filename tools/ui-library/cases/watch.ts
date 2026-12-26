@@ -45,6 +45,8 @@ const actionsFor = (fixture: FixtureContext, svc: Awaited<ReturnType<typeof serv
   (svc.ctx.actions as { openWatchList(): void }).openWatchList = () => fixture.emit({ name: 'watch.list' });
 };
 
+/** As in the game: no match to return to, so its menu button is away. */
+const noMatchBehind = (): void => { document.getElementById('menubtn')!.classList.add('hidden'); };
 async function mountStrip(fixture: FixtureContext): Promise<void> {
   const [{ mountModeSelect }, svc] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, { account: 'signed-in' })]);
   let renderLive = (): void => {};
@@ -54,7 +56,7 @@ async function mountStrip(fixture: FixtureContext): Promise<void> {
   const modes = mountModeSelect(menuRoot(), svc.ctx);
   renderLive = modes.renderLive;
   svc.ctx.router.register(modes.def, modes.el); svc.ctx.router.show('m-sub'); modes.render();
-  document.getElementById('menubtn')!.classList.add('hidden');
+  noMatchBehind();
 }
 async function mountList(fixture: FixtureContext, list: LiveMatchesView, options: ServiceOptions = {}): Promise<void> {
   const [{ mountWatchList }, svc] = await Promise.all([import('../../../src/ui/screens/watch-list'), serviceModel(fixture, { profile: true, ...options })]);
@@ -65,7 +67,7 @@ async function mountList(fixture: FixtureContext, list: LiveMatchesView, options
   // The disabled Quick-Match belongs to a search that starts while the empty list shows.
   searching = () => { svc.online.conn.phase = 'waiting'; svc.online.conn.quick = true; render(); };
   render = () => handle.render();
-  svc.ctx.router.register(handle.def, handle.el); handle.open();
+  svc.ctx.router.register(handle.def, handle.el); handle.open(); noMatchBehind();
 }
 let searching = (): void => {};
 const LIVE: LiveMatchView = { phase: 'live', looks: matches()[0]!.looks, kind: 'quick', viewers: 23, score: [12, 9], winner: null };
@@ -75,7 +77,7 @@ async function mountView(fixture: FixtureContext, watched: LiveMatchView): Promi
   svc.ctx.live = livePort(fixture, READY, watched, () => render()); actionsFor(fixture, svc);
   const handle = mountWatchView(menuRoot(), svc.ctx);
   render = () => handle.tick();
-  svc.ctx.router.register(handle.def, handle.el); svc.ctx.router.show('m-watch-view'); handle.render();
+  svc.ctx.router.register(handle.def, handle.el); svc.ctx.router.show('m-watch-view'); handle.render(); noMatchBehind();
 }
 
 const stripText = (state: string, text: () => string, next?: Partial<LiveMatchesView>): StateExpectation => ({ state, selector: '#mg-online > .online-card > #live-strip:not([hidden]) small', text, ...(next && { act: () => act().list(next) }) });
@@ -143,7 +145,7 @@ const viewCases: LibraryCase[] = [
     { state: 'winner', selector: `${ENDED} #wv-end-title`, text: key('screens.go.winner', { name: 'Marlin' }), absent: '.live-pill:not([hidden]), #wv-retry:not([hidden])' },
     { state: 'winner', selector: '.live-end-pic.won-0 .rp-score', text: '15:11' },
     { state: 'winner', selector: '#wv-list.primary', text: key('watch.others') },
-    { state: 'winner', selector: '#wv-menu', text: key('online.pause.menu') },
+    { state: 'winner', selector: '#wv-menu', text: key('menu.tour.toMenu') },
     { state: 'ended-early', selector: `${ENDED} #wv-end-text:not([hidden])`, text: key('watch.endedText'), act: () => act().match({ winner: null, score: [7, 5] }) },
     { state: 'ended-early', selector: '#wv-end-title', text: key('watch.ended') },
   ]),
