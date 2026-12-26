@@ -84,9 +84,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const boardEntries=memoryBoardEntryStore(guard,id=>ratings.ranked(id));
   const ratings=memoryRatingStore(guard);
   const endings=memoryEndingCounts();
-  const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
+  const leaderboard=memoryLeaderboardStore(guard,{ratings:mode=>ratings.all(mode),entries:()=>boardEntries.entries(),fenced});
   // `progress` is declared below; the source reads it only when a profile is read.
-  const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:()=>ratings.all(),balance:(a,p)=>ledger.balance(a,p),progress:(a,p)=>progress.read(a,p),fenced});
+  const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:mode=>ratings.all(mode),balance:(a,p)=>ledger.balance(a,p),progress:(a,p)=>progress.read(a,p),fenced});
   // `matches` is declared below; the source reads it only when a list or relation is read.
   const friends=memoryFriendsStore({entries:()=>boardEntries.entries(),balance:(a,p)=>ledger.balance(a,p),fenced,headToHead:(a,others)=>matches.headToHead(a,others)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);

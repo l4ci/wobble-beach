@@ -78,6 +78,8 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   for (const [id, profile] of [[accountId, pa], [bystanderId, pb]] as const) {
     await db.query('INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,5,10,5,1,1,2)', [id, profile]);
     await db.query('INSERT INTO ratings(account_id,rating,games,updated_at) VALUES($1,1020,1,2)', [id]);
+    // Ranked Turbo (056, #2926): its own rating row, and the mode in the step's row.
+    await db.query('INSERT INTO turbo_ratings(account_id,rating,games,updated_at) VALUES($1,1040,2,2)', [id]);
     await db.query('INSERT INTO rating_changes(ticket_id,account_id,rating_before,rating_after,games,created_at) VALUES($1,$2,1000,1020,1,2)', [seat, id]);
     await db.query('INSERT INTO account_endings(account_id,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,ranked_suspect,updated_at) VALUES($1,2,0,0,0,0,0,1,0,2)', [id]);
     await db.query(`INSERT INTO economy_report_baselines(account_id,profile_id,gold,xp,inventory,gold_earned,reward_level,quest_receipts,ach_claims,ledger_through,taken_at)

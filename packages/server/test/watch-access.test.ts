@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CUSTOM_DEFAULT, ROUTES, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, ROUTES, parseWatchList, type WatchAsk, type WatchHead, type WatchList, type WatchServerMsg } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryWorld } from '../src/memory-world';
@@ -134,6 +134,19 @@ describe('who may be watched (#2895)', () => {
     expect(hub.open(hub.list(7).matches[0]!.id, { send: raw => { heard.push(JSON.parse(raw) as WatchServerMsg); }, buffered: 0, close: () => {} })).toBe('ok');
     hub.showStatus('a', false); hub.pump();
     expect(heard).toEqual([{ t: 'end', reason: 'unavailable' }]);
+  });
+
+  it('2926 marks a ranked Turbo match in the list; a Classic one and an unranked Turbo match carry no mark', async () => {
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const start = (code: string, kind: 'ranked' | 'quick', turbo: boolean) => {
+      const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
+      hub.room(code, { host, guest, running: true, kind, seats: { host: `${code}1`, guest: `${code}2` }, accounts: { host: `${code}a`, guest: `${code}b` } });
+      for (const m of [host, guest]) hub.receive(code, m, { t: 'watch-head', signedIn: false, head: { ...head, rules: { ...head.rules, turbo } } });
+    };
+    start('T', 'ranked', true); start('C', 'ranked', false); start('Q', 'quick', true);
+    await pause();
+    const sent = JSON.parse(JSON.stringify(hub.list(7))) as unknown;
+    for (const got of [sent, parseWatchList(sent)]) expect((got as WatchList).matches.map(m => [m.kind, 'turbo' in m ? m.turbo : null]).sort()).toEqual([['quick', null], ['ranked', null], ['ranked', true]]);
   });
 
   it('forgets the account of a seat when another person takes it, not when the same one comes back', async () => {

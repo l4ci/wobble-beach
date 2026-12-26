@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type WatchKind } from '@wobble/shared';
+import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type RankedMode, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type WatchKind } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
 import { createTurnCredentials, type TurnLimit, type TurnRefusal } from './turn-credentials';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
@@ -66,11 +66,11 @@ export interface Rooms {
    */
   quick(member: Member, build: string, owner: string, turnUser?: string, playlist?: EventPlaylist): QuickResult;
   /**
-   * Ranked queue (#1330), a queue of its own beside `quick` (build -> waiting room). `accountId` is the account that redeemed a pass for this
-   * socket: one account holds at most one ranked listing across all builds and never pairs with itself (`queue-full` both times). A paired
+   * Ranked queue (#1330), a queue of its own beside `quick` (build and mode, #2926 -> waiting room). `accountId` is the account that redeemed a pass for this
+   * socket: one account holds at most one ranked listing across all builds and modes and never pairs with itself (`queue-full` both times). A paired
    * ranked room is flagged: `join` by code is refused unless it reconnects a held seat.
    */
-  ranked(member: Member, build: string, accountId: string, turnUser?: string): RankedResult;
+  ranked(member: Member, build: string, accountId: string, turnUser?: string, mode?: RankedMode): RankedResult;
   /** The code of the room `member` is in, if any. */
   codeOf(member: Member): string | undefined;
   /** Issues or reuses TURN only for a current seat in a paired live room. */
@@ -92,7 +92,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 const challengeToken = (): string => randomBytes(24).toString('base64url');
@@ -125,7 +125,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const queue = new Map<string, string>();
   /** Owner -> number of listings it holds. */
   const listings = new Map<string, number>();
-  /** Build -> code of its one ranked room waiting for a partner. */
+  /** Build/mode key -> code of its one ranked room waiting for a partner. */
   const rankedQueue = new Map<string, string>();
   /** Account -> code of the ranked room it waits in. */
   const rankedAccounts = new Map<string, string>();
@@ -267,11 +267,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       queue.set(key, code);
       return { code, role: 'host', waiting: true, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
-    ranked(member, build, accountId, turnUser) {
+    ranked(member, build, accountId, turnUser, mode = 'classic') {
+      const key = `${build}:${mode}`;
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       if (rankedAccounts.has(accountId)) return { error: 'queue-full' };
-      const listed = rankedQueue.get(build);
+      const listed = rankedQueue.get(key);
       if (listed !== undefined) {
         const room = rooms.get(listed)!;
         const host = room.host!;
@@ -284,8 +285,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: build, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
-      rankedQueue.set(build, code);
+      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: key, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rankedQueue.set(key, code);
       rankedAccounts.set(accountId, code);
       roomOf.set(member, code);
       return { code, role: 'host', waiting: true, seat, host: member };

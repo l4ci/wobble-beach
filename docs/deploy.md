@@ -123,6 +123,25 @@ The `api` variable `MATCH_VERIFY` controls the routes `/account/matches/…` (ti
 
 `ECONOMY_LIVE` (#1346) belongs here too: only the value `1` opens the server economy at start and makes `GET /account/economy/:profileId` return numbers, and only while an epoch is open; otherwise the route answers `{ "live": false }`. If opening fails, the API starts closed and logs the reason. Do not unset it while an epoch is open: there is no rollback (#2156), so the API then refuses to start, logs `economy switch missing: …` and exits; the restart policy retries until `ECONOMY_LIVE=1` is back. **Production: `ECONOMY_LIVE=1` (with `MATCH_VERIFY=1`), set on Eve since 2026-11-26.** Check: `curl -s https://wobble-beach.gg/api/healthz` shows `"economy":"live"` (open epoch) or `"economy":"closed"` (opening failed or postponed; reason in the API log). Code default: off. A change goes into `deploy/.env`, then recreate the `api` container. Description: `docs/accounts.md`, section on reading the economy. With an open epoch it also fences the saves and sends `/v3` clients `426` (save fence, also in `docs/accounts.md`).
 
+### Ranked Turbo (`RANKED_TURBO`, #2926)
+
+The `api` variable `RANKED_TURBO` opens Ranked Turbo: only `1` turns it on, any other value or none leaves it off (the default). It needs `MATCH_VERIFY=1`. Off, every ranked pass is Classic and no reply names a mode, so ranked works as before migration 056, for old and new clients. The switch does not decide how a match is rated: the server reads the mode from the stored ticket, so a Turbo ticket that is still open when the switch goes off is booked as Turbo. A change goes into `deploy/.env`, then recreate the `api` container. Check with `curl -s https://wobble-beach.gg/api/leaderboard`: the reply has the field `mode` only while the switch is on.
+
+Migration `056_turbo_ratings.sql` adds the table `turbo_ratings` and the column `rating_changes.mode` (default `classic`). It changes no row of `ratings`, and an older API image runs on the new schema.
+
+Rollback to an API image from before 056. An older image does not know the mode and would book an open Turbo ticket into the Classic rating, so keep this order:
+
+1. Remove `RANKED_TURBO` from `deploy/.env` and recreate the `api` container. No new Turbo ticket can start now.
+2. Wait until no Turbo ticket is open, at most 24 h (the life of a ticket). This query must return 0:
+
+   ```sql
+   SELECT count(*) FROM match_tickets WHERE ranked AND status = 'open' AND (rules->>'turbo')::boolean;
+   ```
+
+3. Run `deploy/deploy.sh rollback`.
+
+If Turbo was never on, only step 3 is needed. After the rollback the Turbo ratings stay in the database and are used again by the next image that knows them; deleting an account still removes them (FK cascade). One side effect: the older image does not read `rating_changes.mode`, so a Turbo duel counts as activity for the Classic leaderboard while it runs, and an account whose Classic rank was inactive can be listed again.
+
 ## Scripted deployment
 
 `deploy/deploy.sh` runs on Eve in the repository (`/srv/wobble-beach/repo`), never in CI. The maintainer starts it by hand; there is deliberately no automatic deployment on merge. It prints no environment values and no expanded Compose config, and it does not touch `db`, the deletion journal volume or Caddy.

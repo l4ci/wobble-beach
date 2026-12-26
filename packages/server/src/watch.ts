@@ -269,7 +269,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       }
     },
     list(sim) {
-      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, score: scoreOf(s), viewers: s.viewers.size, full: full(s), looks: agreed(s)!.looks }));
+      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, ...(s.kind === 'ranked' && agreed(s)!.rules.turbo ? { turbo: true as const } : {}), score: scoreOf(s), viewers: s.viewers.size, full: full(s), looks: agreed(s)!.looks }));
       // Free ones first, then what most people watch, then the newest: `streams` is in the order of their start.
       const matches = all.reverse().sort((a, b) => Number(a.full) - Number(b.full) || b.viewers - a.viewers).slice(0, WATCH_LIST_MAX);
       return { running: all.length, matches };
