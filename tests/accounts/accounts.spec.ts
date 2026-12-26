@@ -1343,7 +1343,7 @@ test('2687 an own set saved on one device is worn on a second device; without an
     await Promise.all([second.waitForNavigation({ waitUntil: 'load' }), second.locator('[data-action="confirm"]').click()]);
     await expect(second.locator('#m-profile1')).toContainText('Own Sets');
     await second.goto('/');
-    await second.getByRole('button', { name: 'No thanks' }).click();   // the fullscreen question of a new device
+    await dismissFullscreenOffer(second);
     await openSets(second);
     await expect(second.locator('.own-empty')).toHaveCount(4);
     await expect(slot(second, 3)).not.toHaveClass(/own-empty|\bon\b/);
