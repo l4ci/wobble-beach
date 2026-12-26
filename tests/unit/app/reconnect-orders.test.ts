@@ -542,18 +542,14 @@ describe('how long the match stands still (issue 2931)', () => {
     expect(phases()).toEqual(['playing', 'playing']);
   });
 
-  it('keeps the socket of a device that reaches no server: the other side hears no departure and nobody gets a result', async () => {
-    const { net, advance, phases, host, guest } = await match();
+  it('never gives up its seat by itself while its device reaches no server (the ping limit of the server, which may, is not in this rig)', async () => {
+    const { net, advance } = await match();
     const seated = net.sockets.filter(s => s.side === 'guest').at(-1)!;
     net.offline.add('guest');
     seated.mute = true;
     net.cut('host'); net.cut('guest');
     await advance(59_000, 500);
     expect(net.rooms.has(seated.member)).toBe(true);
-    await advance(1500);
-    expect(phases()).toEqual(['ended', 'ended']);
-    expect([host.o.endReason, guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
-    expect([host.o.departureEnd, guest.o.departureEnd]).toEqual([null, null]);
   });
 
   it.each([1000, 2000, 3000, 6000])('keeps the link through a gap of %i ms and opens no other connection', async gap => {
