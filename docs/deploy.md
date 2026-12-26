@@ -344,7 +344,7 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 
 ### Tournaments between devices (#2892)
 
-- A restart of `api` ends every running tournament, because the rooms live in its memory. `GET /healthz` says how many run (`"tournaments":2`), and `deploy.sh` logs a warning with that number before it restarts the API. It does not wait: deploy at a time when none runs.
+- A restart of `api` ends every running tournament, because the rooms live in its memory. Deploy at a time when none runs.
 - `/api/tournament` is a WebSocket like `/api/signal` and needs no proxy change. Limits are fixed: 50 rooms, 1000 sockets in total and 40 per client address.
 
 ## Language entry documents

@@ -124,7 +124,6 @@ describe('a started tournament', () => {
     await until(() => host.last('room')!.players.length === 4);
     host.send({ t: 'start' });
     await until(() => all.every(p => !!p.last('bracket')));
-    expect((await app.inject('/healthz')).json()).toMatchObject({ tournaments: 1 });
     for (const p of all) p.send({ t: 'ready', match: 0 });
     await until(() => all.filter(p => p.last('pair')).length === 2);
     const pair = all.filter(p => p.last('pair')).map(p => p.last('pair')!);

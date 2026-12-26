@@ -8,8 +8,9 @@ export interface MatchPolicy {
   /**
    * Where the match ticket comes from. `issued`: the host asks the ticket route and the guest joins it; no ticket only
    * leaves the match unverified. `paired`: the server sends it on the socket at pairing; the match never runs without it.
+   * `none`: nobody asks for one, so none stays open on the server and counts there as a gap in a streak.
    */
-  readonly ticket: 'issued' | 'paired';
+  readonly ticket: 'issued' | 'paired' | 'none';
   /** A failed pairing tries again (within `QUICK_TRIES`); false: the first failure ends the search. */
   readonly retry: boolean;
   /** `ranked`: whatever failed, the player sees one failure (`ranked`) and taps again; only an unreachable server keeps its own. */
@@ -44,4 +45,4 @@ export const RANKED: MatchPolicy = Object.freeze({
 /** A tournament between devices (#2892): an ordinary match for both players, but the bracket decides who plays next. */
 export const BRACKET: MatchPolicy = Object.freeze({ ...UNRATED, retry: false, alternatives: false, rematch: false, bracket: true });
 /** The same with a guest in the pair: such matches pay nothing for now. */
-export const BRACKET_UNPAID: MatchPolicy = Object.freeze({ ...BRACKET, pays: false });
+export const BRACKET_UNPAID: MatchPolicy = Object.freeze({ ...BRACKET, ticket: 'none', pays: false });

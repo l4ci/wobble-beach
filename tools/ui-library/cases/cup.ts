@@ -82,7 +82,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'start-early', selector: '#cup-foot [data-act="start"].primary:enabled', text: key('cup.start', { n: 5 }) },
     { state: 'picked', selector: '.cup-pick:not([hidden]) b', text: 'Skipper', act: () => click('[data-player="2"]') },
     { state: 'picked', selector: '.cup-pick [data-act="ban"].danger', text: key('cup.ban') },
-    { state: 'away', selector: '[data-player="4"] .cup-badge', text: key('cup.away'), act: () => { const v = room(5); show({ ...v, players: v.players.map(p => (p.id === 4 ? { ...p, on: false } : p)) }); } },
+    { state: 'away', selector: '[data-player="4"] > .cup-badge', text: key('cup.away'), act: () => { const v = room(5); show({ ...v, players: v.players.map(p => (p.id === 4 ? { ...p, on: false } : p)) }); } },
     { state: 'too-few', selector: '#cup-foot [data-act="start"]:disabled', text: key('cup.start', { n: 2 }), act: () => show(room(2)) },
     { state: 'too-few', selector: '#cup-main > .cup-note', text: key('cup.needMore') },
     { state: 'reconnecting', selector: '#cup-link:not([hidden])', text: key('cup.reconnect'), act: () => show({ ...room(5), linked: false }) },

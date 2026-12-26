@@ -95,7 +95,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${pills(v.settings)}</span>${host ? button('change', 'cup.edit') : ''}</div>`, []);
     const place = (p: CupView['players'][number]): string => {
       const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
-      const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic', content: badge })}<b>${esc(p.look.name)}</b>`;
+      const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic' })}<b>${esc(p.look.name)}</b>${badge}`;
       return host && !p.me ? `<button type="button" class="cup-place" data-player="${p.id}">${body}</button>` : `<div class="cup-place">${body}</div>`;
     };
     const held = focusKey(main);
@@ -120,7 +120,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       return { html: text(t('cup.wait', { round: turn.round }), esc(line)), looks: [] };
     }
     const own = v.matches[turn.index]!, me = v.players.find(p => p.me)!, other = v.players[turn.opponent]!, name = other.look.name;
-    const mine = own.ready[turn.side], theirs = own.ready[turn.side === 0 ? 1 : 0], gone = turn.kind === 'ready' && !other.on && !theirs;
+    const mine = own.ready[turn.side], theirs = own.ready[turn.side === 0 ? 1 : 0], gone = turn.kind === 'ready' && !other.on;
     const state = (ready: boolean, lost: boolean): string => `<small class="${lost ? 'lost' : ready ? 'ready' : ''}">${esc(t(lost ? 'cup.lost' : ready ? 'cup.ready' : 'cup.notReady'))}</small>`;
     const face = (look: WatchLook, note: string, lost = false): string => `<div class="cup-face${lost ? ' lost' : ''}"><span class="cup-disc">${beachFigure()}</span><span><b>${esc(look.name)}</b>${note}</span></div>`;
     const live = turn.kind === 'live';

@@ -127,13 +127,6 @@ wait_healthy() {
   log "$svc healthy"
 }
 
-# A restart of the API ends every running tournament between devices (docs/deploy.md). A warning only: the deployment goes on.
-warn_tournaments() {
-  local n
-  n="$(curl -s -m 5 "http://127.0.0.1:$(env_value API_PORT 8093)/healthz" | sed -nE 's/.*"tournaments":([0-9]+).*/\1/p' || true)"
-  if [ -n "$n" ]; then log "WARNING: $n running tournament(s) end when the API restarts"; fi
-}
-
 # --- Rollback images ---------------------------------------------------------
 latest_rollback_tag() { # <image-name>
   docker images --format '{{.Tag}}' "$1" | grep -E '^rollback-' | sort | tail -n 1 || true
@@ -165,7 +158,6 @@ cmd_edge_diff() {
 cmd_rollback() {
   local svc cid name tag
   [ -r "$ENV_FILE" ] || die "$ENV_FILE is missing"
-  warn_tournaments
   # First the build ID of the web image being rolled back to (before recreating `api`).
   cid="$(container_of web)"
   [ -n "$cid" ] || die "no container for web"
@@ -204,7 +196,6 @@ cmd_deploy() {
 
   # `db` must be running; the script never starts or changes it.
   [ -n "$(dc ps -q --status running db)" ] || die "container db is not running"
-  warn_tournaments
 
   local stamp branch
   stamp="$(date -u +%Y%m%d-%H%M%S)"

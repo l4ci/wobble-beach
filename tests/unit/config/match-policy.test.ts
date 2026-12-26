@@ -15,7 +15,7 @@ describe('match policy', () => {
 
   it('a match of a tournament between devices (#2892) is an ordinary match that nobody repeats: the bracket decides what comes next', () => {
     expect(BRACKET).toEqual({ ...UNRATED, retry: false, alternatives: false, rematch: false, bracket: true });
-    expect(BRACKET_UNPAID).toEqual({ ...BRACKET, pays: false });
+    expect(BRACKET_UNPAID).toEqual({ ...BRACKET, ticket: 'none', pays: false });
   });
 
   it('both values are frozen: no caller can turn one policy into the other', () => {

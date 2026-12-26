@@ -17,7 +17,8 @@ button.cup-place{cursor:pointer}
 .cup-place.free{min-height:112px;background:rgba(255,255,255,.35);border-style:dashed;box-shadow:none}
 .cup-pic{--fig:62px;width:100%;height:76px;border-bottom:3px solid var(--ink)}
 .cup-pic .beach-figure{left:50%;bottom:5px;transform:translateX(-50%)}
-.cup-badge{position:absolute;top:4px;left:4px;padding:1px 7px;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:12px;line-height:1.3}
+/* Under the name, so it never covers a face, in any language. */
+.cup-badge{align-self:center;box-sizing:border-box;max-width:calc(100% - 8px);margin:0 4px 6px;padding:1px 7px;text-align:center;border:2px solid var(--ink);border-radius:12px;background:#fff;font-weight:700;font-size:12px;line-height:1.3}
 .cup-badge.host{background:var(--sun)}
 .cup-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-3);padding:var(--space-2) var(--space-3);background:#fff4cc;border:3px solid var(--ink);border-radius:14px}
 .cup-pick > span{display:flex;gap:var(--ctl-gap)}

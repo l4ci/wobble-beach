@@ -20,8 +20,8 @@ export const LOBBY_IDLE_MS = 15 * 60_000;
 export const LOBBY_RETURN_MS = 3 * 60_000;
 /** How long the server waits for the second device's word on a match, and then for the log it asked for. */
 export const SILENT_MS = 15_000;
-/** A match about which nobody said anything for this long is drawn, so no tournament hangs. */
-const STALLED_MS = 10 * 60_000;
+/** A match about which nobody said anything for this long is drawn, so no tournament hangs; the pages are asked before. No match takes longer than the second one. */
+const STALLED_MS = 10 * 60_000, LONGEST_MS = 90 * 60_000;
 /** The finished bracket stays for players who come back. */
 const DONE_MS = 10 * 60_000;
 
@@ -45,15 +45,13 @@ export interface TournamentRooms {
   /** Judges every deadline; call it about once a second. */
   sweep(): void;
   readonly size: number;
-  /** Tournaments that started and are not over. */
-  readonly running: number;
 }
 
 interface Player { id: number; who: TourWho; seat: string; look: WatchLook; conn: TourConn | null; /** When the connection broke; null while it stands. */ goneAt: number | null; /** Gave up. */ out: boolean }
 /** A match both of whose players are known. */
 interface Duel {
   st: 'ready' | 'live'; ready: [boolean, boolean]; until: number; again: boolean;
-  run: number; score: [number, number]; sets: [number, number]; heard: number;
+  run: number; score: [number, number]; sets: [number, number]; began: number; heard: number; /** When both pages were last asked whether they still play. */ checked: number;
   reports: [Told | null, Told | null];
   /** The seed each device named for this match; a log counts only for the seed both named. */ seeds: [number | null, number | null];
   /** The page of this side does not have the match any more. */ lost: [boolean, boolean];
@@ -134,7 +132,12 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     show(room);
     // A page that comes back during its own match learns the bracket too: without a match of its own it knows nothing else.
     const d = room.tour && duelOf(room, p);
-    if (d) { conn.send(roomMsg(room)); conn.send(bracketMsg(room)); conn.send({ t: 'ask', run: d.run }); }
+    if (d) {
+      // What this side sent of its log went to the old connection: the next judgement asks again.
+      if (d.log && !d.log.checking && d.log.side === sideOf(room, room.tour!.order.find(m => room.duels.get(m) === d)!, p)) d.log = null;
+      conn.send(roomMsg(room)); conn.send(bracketMsg(room)); conn.send({ t: 'ask', run: d.run });
+    }
+    for (const [m, waiting] of [...room.duels]) if (sideOf(room, m, p) !== null) begin(room, m, waiting);
   }
   function enter(room: Room, who: TourWho, look: WatchLook, conn: TourConn): Player {
     const p: Player = { id: room.nextId++, who, seat: secret(), look: { ...look, name: freeName(look.name, room.players.map(q => q.look.name)) }, conn: null, goneAt: null, out: false };
@@ -145,14 +148,14 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
   }
   /** One room per player: a place in another room that did not start is given up; a running tournament is left only by a player who has no match in it any more. */
   function free(who: TourWho, except?: Room): boolean {
-    for (const room of [...rooms.values()]) {
-      if (room === except || room.doneAt !== null) continue;
-      const p = room.players.find(q => samePlayer(q.who, who));
-      if (!p || p.out) continue;
+    const held = [...rooms.values()].flatMap(room => {
+      const p = room === except || room.doneAt !== null ? undefined : room.players.find(q => samePlayer(q.who, who));
+      return p && !p.out ? [{ room, p, i: room.players.indexOf(p) }] : [];
+    });
+    if (held.some(({ room, i }) => room.tour?.order.some(m => !m.done && (m.a === i || m.b === i)))) return false;
+    for (const { room, p } of held) {
       const conn = p.conn;
       if (room.tour) {
-        const i = room.players.indexOf(p);
-        if (room.tour.order.some(m => !m.done && (m.a === i || m.b === i))) return false;
         p.out = true; p.conn = null; p.goneAt ??= now();
         end(conn, 'left'); show(room);
         continue;
@@ -165,15 +168,24 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
 
   const sideOf = (room: Room, m: TourTreeMatch, p: Player): 0 | 1 | null => { const i = room.players.indexOf(p); return m.a === i ? 0 : m.b === i ? 1 : null; };
   const pairOf = (room: Room, m: TourTreeMatch): [Player, Player] => [room.players[m.a!]!, room.players[m.b!]!];
-  /** When a match that waits for Ready is decided: the common time, sooner when a player stays away. Of two absent players the later one still has the full time to come back. */
+  /**
+   * When a match that waits for Ready is decided: the common time, sooner when a player stays away. Of two absent players the later one still has
+   * the full time to come back; so has a player who had pressed Ready, even past the common time.
+   */
   function deadline(room: Room, m: TourTreeMatch, d: Duel): number {
-    const back = pairOf(room, m).flatMap(p => (p.goneAt === null ? [] : [p.goneAt + TOUR_RETURN_MS]));
-    return back.length ? Math.min(d.until, Math.max(...back)) : d.until;
+    const back = pairOf(room, m).map(p => (p.goneAt === null ? -Infinity : p.goneAt + TOUR_RETURN_MS)), last = Math.max(...back);
+    return last === -Infinity ? d.until : Math.min(last, Math.max(d.until, ...back.filter((_, i) => d.ready[i])));
   }
-  /** Who advances at that moment: the only player who is ready, else the only one who is there. */
+  /** Who advances at that moment: the only player who is there, else the only one of two who is ready. */
   function present(room: Room, m: TourTreeMatch, d: Duel): 0 | 1 | null {
     const [a, b] = pairOf(room, m).map(p => p.goneAt === null) as [boolean, boolean];
-    return d.ready[0] !== d.ready[1] ? (d.ready[0] ? 0 : 1) : a !== b ? (a ? 0 : 1) : null;
+    return a !== b ? (a ? 0 : 1) : a && d.ready[0] !== d.ready[1] ? (d.ready[0] ? 0 : 1) : null;
+  }
+  /** A pair starts only with two players who are ready and there. */
+  function begin(room: Room, m: TourTreeMatch, d: Duel): boolean {
+    if (d.st !== 'ready' || !d.ready[0] || !d.ready[1] || pairOf(room, m).some(p => !p.conn)) return false;
+    pair(room, m, d);
+    return true;
   }
 
   function settle(room: Room, m: TourTreeMatch, side: 0 | 1 | null, how: TourHow, of?: Pick<TourReport, 'score' | 'sets'>): void {
@@ -199,7 +211,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     if (tour.order.every(m => m.done)) room.doneAt ??= now();
     show(room);
   }
-  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], heard: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
+  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
   /** No result both devices stand for: one repeat, then the lot decides. */
   function repeat(room: Room, m: TourTreeMatch, d: Duel): void {
     if (d.again) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
@@ -210,7 +222,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     const players = pairOf(room, m), run = ++runs;
     const got = reserve([`tour:${run}:0`, `tour:${run}:1`]);
     if ('error' in got) { d.ready = [false, false]; show(room); return; }   // no free match room now: both press again
-    d.st = 'live'; d.run = run; d.heard = now(); d.score = [0, 0]; d.sets = [0, 0];
+    d.st = 'live'; d.run = run; d.began = d.heard = d.checked = now(); d.score = [0, 0]; d.sets = [0, 0];
     const match = room.tour!.order.indexOf(m);
     players[0].conn?.send({ t: 'pair', match, run, code: got.code, seat: got.hostSeat, role: 'host' });
     players[1].conn?.send({ t: 'pair', match, run, code: got.code, seat: got.guestSeat, role: 'guest' });
@@ -233,8 +245,11 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
       if (gone(0) && gone(1)) settle(room, m, null, 'gone');
       else if (d.lost[0] && gone(1)) settle(room, m, 0, 'gone');
       else if (d.lost[1] && gone(0)) settle(room, m, 1, 'gone');
-      else if (t - d.heard >= STALLED_MS) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
-      else return;
+      else if (t - d.heard >= STALLED_MS || t - d.began >= LONGEST_MS) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
+      else {
+        if (t - Math.max(d.heard, d.checked) >= STALLED_MS / 4) { d.checked = t; for (const p of players) p.conn?.send({ t: 'ask', run: d.run }); }
+        return;
+      }
       advance(room); return;
     }
     // Nobody claims a loss that did not happen: it counts without the other word.
@@ -254,7 +269,10 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
     }
     if (t - told.at < SILENT_MS) return;
     // A win only one device reports needs its log.
-    if (!d.log) { d.log = { side, asked: t, parts: [], checking: false }; players[side].conn?.send({ t: 'log', run: d.run }); }
+    const there = players[side].conn;
+    if (!there && !d.log?.checking) { if (gone(side)) repeat(room, m, d); }   // a winner who is away is asked once back
+    else if (t - told.at >= STALLED_MS) repeat(room, m, d);
+    else if (!d.log) { d.log = { side, asked: t, parts: [], checking: false }; there?.send({ t: 'log', run: d.run }); }
     else if (!d.log.checking && t - d.log.asked >= SILENT_MS) repeat(room, m, d);
   }
   function takeLog(room: Room, m: TourTreeMatch, d: Duel, side: 0 | 1, msg: Extract<TourClientMsg, { t: 'log' }>): void {
@@ -286,10 +304,13 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
 
   return {
     get size() { return rooms.size; },
-    get running() { return [...rooms.values()].filter(r => r.tour && r.doneAt === null).length; },
     create(conn, who, look, settings) {
       if (seats.has(conn)) return;
-      if (!free(who) || rooms.size >= TOUR_ROOMS_MAX || [...rooms.values()].filter(r => r.owner === who.address && r.doneAt === null).length >= TOUR_ROOMS_PER_ADDRESS) { end(conn, 'limit'); return; }
+      // The limits come first, so a refused player keeps the old place. A room that this player leaves empty does not count.
+      const stay = [...rooms.values()].filter(r => r.tour || r.players.some(p => !samePlayer(p.who, who)));
+      const finished = stay.filter(r => r.doneAt !== null && r.players.every(p => !p.conn)).sort((a, b) => a.doneAt! - b.doneAt!)[0];
+      if ((stay.length >= TOUR_ROOMS_MAX && !finished) || stay.filter(r => r.owner === who.address && r.doneAt === null).length >= TOUR_ROOMS_PER_ADDRESS || !free(who)) { end(conn, 'limit'); return; }
+      if (rooms.size >= TOUR_ROOMS_MAX && finished) close(finished, 'closed');
       const newCode = (): string => Array.from(randomBytes(TOUR_CODE_LENGTH), b => ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]!).join('');
       let code = newCode();
       while ([...rooms.values()].some(r => r.code === code)) code = newCode();
@@ -302,7 +323,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
       const room = rooms.get(name) ?? [...rooms.values()].find(r => r.code === name);
       if (!room) { end(conn, 'not-found'); return; }
       const mine = room.players.find(p => p.seat === token) ?? room.players.find(p => samePlayer(p.who, who));
-      if (mine) { if (mine.out) end(conn, 'started'); else seat(room, mine, conn); return; }
+      if (mine) { if (mine.out && room.doneAt === null) end(conn, 'started'); else seat(room, mine, conn); return; }
       const refused = mayJoin(room, who) ?? (free(who, room) ? null : 'limit');
       if (refused) end(conn, refused); else enter(room, who, look, conn);
     },
@@ -334,7 +355,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
         const m = tour.order[msg.match], d = m && room.duels.get(m), side = m ? sideOf(room, m, player) : null;
         if (!m || !d || d.st !== 'ready' || side === null || d.ready[side]) return;
         d.ready[side] = true;
-        if (d.ready[0] && d.ready[1]) pair(room, m, d); else show(room);
+        if (!begin(room, m, d)) show(room);
         return;
       }
       if (msg.t !== 'score' && msg.t !== 'result' && msg.t !== 'log' && msg.t !== 'here') return;
@@ -345,7 +366,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
       if (msg.t === 'log') { takeLog(room, m, d, side, msg); return; }
       if (msg.t === 'here') {
         d.lost[side] = msg.seed === null;
-        if (msg.seed !== null) { d.seeds[side] ??= msg.seed; d.plays[side] = now(); }
+        if (msg.seed !== null) { d.seeds[side] ??= msg.seed; d.plays[side] = d.heard = now(); }
         judge(room, m, d); return;
       }
       d.heard = now();
@@ -360,8 +381,6 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
       seats.delete(conn);
       const { room, player } = at;
       player.conn = null; player.goneAt = now();
-      // Who is not there is not ready: a pair starts only with two players who are.
-      for (const [m, d] of room.duels) { const side = sideOf(room, m, player); if (side !== null && d.st === 'ready') d.ready[side] = false; }
       show(room);
     },
     sweep() {
@@ -373,7 +392,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify }: Tourn
           continue;
         }
         if (room.doneAt !== null) {
-          if (t - room.doneAt >= DONE_MS || room.players.every(p => !p.conn && t - (p.goneAt ?? t) >= TOUR_RETURN_MS)) close(room, 'closed');
+          if (t - room.doneAt >= DONE_MS) close(room, 'closed');
           continue;
         }
         for (const [m, d] of [...room.duels]) {

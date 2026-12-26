@@ -780,4 +780,15 @@ describe('a tournament match with a guest (#2892)', () => {
     expect((f.S.stats[f.mine.id]!.gold ?? 0) > 0).toBe(pays);
     expect(f.afterPlayed.mock.calls.length > 0).toBe(pays);
   });
+  it.each([['a win', 0], ['a loss', 1]] as const)('leaves the saved win streak alone after %s without pay', async (_, winner) => {
+    const f = fixture();
+    f.S.stats[f.mine.id]!.rewardStreak = 7; await f.repo.saveStats(f.mine.id, f.S.stats[f.mine.id]!);
+    f.S.online.conn.policy = BRACKET_UNPAID; f.S.online.phase = 'playing'; f.S.match.score = [1, 0];
+    await f.settlement.observe();
+    expect((await f.repo.loadStats(f.mine.id))!.rewardStreak).toBe(7);
+    f.S.match.phase = 'over';
+    await f.settlement.end({ kind: 'played', winner, stats: f.S.match.stats });
+    expect((await f.repo.loadStats(f.mine.id))!.rewardStreak).toBe(7);
+    expect(f.S.stats[f.mine.id]!.rewardStreak).toBe(7);
+  });
 });

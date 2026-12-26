@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg } from '@wobble/shared';
 import { buildTree, newTournament } from '@wobble/shared/match';
-import { createTournamentRooms, LOBBY_IDLE_MS, LOBBY_RETURN_MS, SILENT_MS, type TourConn, type TourLog, type TourWho } from '../src/tournament-rooms';
+import { createTournamentRooms, LOBBY_IDLE_MS, LOBBY_RETURN_MS, SILENT_MS, TOUR_ROOMS_MAX, type TourConn, type TourLog, type TourWho } from '../src/tournament-rooms';
 
 // The room of an online tournament (#2892): lobby, host, removal and ban, the draw, results of two devices, and who is gone.
 const RULES = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 })!;
@@ -408,5 +408,96 @@ describe('what the review of #2892 found', () => {
     expect(w.join(name(m.guest), next).end).toBeUndefined();
     expect(m.guest.end).toBe('left');
     expect(w.join(name(m.host), next).end).toBe('limit');
+  });
+});
+
+describe('what the second review of #2892 found', () => {
+  const four = (options?: Parameters<typeof world>[0]) => { const w = world(options), l = w.started(['A', 'B', 'C', 'D']); return { w, ...l }; };
+  const nameOf = (pages: Page[], p: Page): string => 'ABCD'[pages.indexOf(p)]!;
+  const seatOf = (p: Page): string => p.last('joined')!.seat;
+  /** The two players of the first match, found by who may press Ready there; the first one has pressed. */
+  const firstPair = (w: ReturnType<typeof world>, pages: Page[]): { a: Page; b: Page; i: number; watcher: Page } => {
+    const tour = newTournament();
+    tour.players = pages.map((_, i) => ({ name: String(i) }) as (typeof tour.players)[number]);
+    buildTree(tour, pages[0]!.last('bracket')!.seeds);
+    const m = tour.order[0]!, a = pages[m.a!]!, b = pages[m.b!]!;
+    w.say(a, { t: 'ready', match: 0 });
+    return { a, b, i: m.a!, watcher: pages.find(p => p !== a && p !== b)! };
+  };
+  const over = (w: ReturnType<typeof world>, pages: Page[]): void => { for (const i of [0, 1, 2, 3]) { const m = w.play(pages, i); w.report(m.host, m.run); w.report(m.guest, m.run); } };
+
+  it('keeps the finished bracket for ten minutes, also when every page has closed its connection', () => {
+    const { w, token, pages } = four(); over(w, pages);
+    for (const p of pages) w.rooms.lost(p);
+    w.pass(2 * 60_000);
+    const back = w.join('A', token, guest('A'), seatOf(pages[0]!));
+    expect(back.end).toBeUndefined();
+    expect(w.matches(back)[3]).toMatchObject({ st: 'done', how: 'played' });
+    w.pass(8 * 60_000);
+    expect(w.rooms.size).toBe(0);
+  });
+  it('gives a finished room away when a new one needs the space', () => {
+    const { w, pages } = four(); over(w, pages);
+    for (const p of pages) w.rooms.lost(p);
+    for (let i = 0; i < TOUR_ROOMS_MAX; i++) expect(w.create(`n${i}`).end).toBeUndefined();
+    expect(w.rooms.size).toBe(TOUR_ROOMS_MAX);
+    expect(w.create('late').end).toBe('limit');
+  });
+
+  it('keeps a pressed Ready over a lost connection, with the full time to come back', () => {
+    const { w, token, pages } = four(), { a, i, watcher } = firstPair(w, pages);
+    w.pass(TOUR_READY_MS + TOUR_NO_SHOW_MS - 3000);
+    w.rooms.lost(a); w.pass(TOUR_RETURN_MS - 5000);
+    expect(w.matches(watcher)[0]!.st).toBe('ready');
+    w.join('X', token, guest('X'), seatOf(a)); w.pass(2000);
+    expect(w.matches(watcher)[0]).toMatchObject({ st: 'done', winner: i, how: 'gone' });
+  });
+  it('lets the present player advance when the one who was ready does not come back', () => {
+    const { w, pages } = four(), { a, b, watcher } = firstPair(w, pages);
+    w.pass(TOUR_READY_MS + TOUR_NO_SHOW_MS - 3000);
+    w.rooms.lost(a); w.pass(TOUR_RETURN_MS + 2000);
+    expect(w.matches(watcher)[0]).toMatchObject({ st: 'done', winner: pages.indexOf(b), how: 'gone' });
+  });
+  it('starts the match when the ready player is back and the other has pressed meanwhile', () => {
+    const { w, token, pages } = four(), { a, b, watcher } = firstPair(w, pages);
+    w.rooms.lost(a); w.say(b, { t: 'ready', match: 0 });
+    expect(b.last('pair')).toBeUndefined();
+    const back = w.join('X', token, guest('X'), seatOf(a));
+    expect(back.last('pair')!.run).toBe(b.last('pair')!.run);
+    expect(w.matches(watcher)[0]!.st).toBe('live');
+  });
+
+  it('asks a winner who was away again for the log', async () => {
+    const { w, token, pages } = four({ verify: async () => 0 }), m = w.play(pages, 0), watcher = pages.find(p => p !== m.host && p !== m.guest)!;
+    for (const p of [m.host, m.guest]) w.say(p, { t: 'here', run: m.run, seed: 5 });
+    w.report(m.host, m.run); w.rooms.lost(m.host);
+    w.pass(2 * SILENT_MS + 5000);
+    expect(w.matches(watcher)[0]!.st).toBe('live');
+    const back = w.join(nameOf(pages, m.host), token, guest('X'), seatOf(m.host)); w.pass(1000);
+    expect(back.last('log')).toEqual({ t: 'log', run: m.run });
+    w.say(back, { t: 'log', run: m.run, seed: 5, length: 100, sum: 7, part: 0, of: 1, body: 'ab' });
+    await Promise.resolve(); await Promise.resolve();
+    expect(w.matches(watcher)[0]).toMatchObject({ st: 'done', how: 'played' });
+  });
+
+  it('keeps the old place when a new room is refused', () => {
+    const w = world(), one = guest('A', 'home');
+    w.create('A', 4, one); w.create('B', 4, guest('B', 'home'));
+    const c = w.lobby(['C']), mine = w.join('D', c.token, guest('D', 'home'));
+    expect(w.create('D', 4, guest('D', 'home')).end).toBe('limit');
+    expect(mine.end).toBeUndefined(); expect(c.host.names).toEqual(['C', 'D']);
+    expect(w.create('A', 4, one).end).toBeUndefined();   // it replaces the own room
+  });
+
+  it('does not draw a long match while its players say that they play', () => {
+    const { w, pages } = four(), m = w.play(pages, 0), watcher = pages.find(p => p !== m.host && p !== m.guest)!;
+    for (let min = 0; min < 20; min++) {
+      const asked = m.host.got.filter(x => x.t === 'ask').length;
+      w.pass(60_000);
+      if (m.host.got.filter(x => x.t === 'ask').length > asked) w.say(m.host, { t: 'here', run: m.run, seed: 5 });
+    }
+    expect(w.matches(watcher)[0]!.st).toBe('live');
+    for (let min = 0; min < 90; min++) { w.pass(60_000); w.say(m.host, { t: 'here', run: m.run, seed: 5 }); }
+    expect(w.matches(watcher)[0]).toMatchObject({ st: 'done', how: 'drawn' });
   });
 });
