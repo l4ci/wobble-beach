@@ -189,7 +189,10 @@ const playersCase: LibraryCase = {
     viewers = n => { current = n; eye.render(n); };
     // The game renders it with every frame.
     window.addEventListener('resize', () => { requestAnimationFrame(() => eye.render(current)); });
-    window.__matchViewersFixture = { set: viewers, score };
+    // A running match has no gear; the spec shows it too, for the corner of an online pause.
+    const gear = (visible: boolean): void => { backdrop.toolbar.update({ visible }); };
+    gear(false);
+    window.__matchViewersFixture = { set: viewers, score, gear };
     viewers(1);
   },
 };

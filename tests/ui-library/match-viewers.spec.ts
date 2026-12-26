@@ -8,10 +8,11 @@ test('spectators for the players: every declared state is executable', async ({ 
 
 const SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]] as const;
 // #2895 slice 3: the eye covers neither the score, the names nor a control, and nothing else moves when it comes.
-for (const [width, height] of SIZES) {
-  test(`spectators for the players: clear of score and controls at ${width}x${height}`, async ({ page }, info) => {
+for (const [width, height] of SIZES) for (const gear of [false, true]) {
+  test(`spectators for the players: clear of score and controls at ${width}x${height}${gear ? ' with the gear' : ''}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, 'match-viewers', 'none');
+    await page.evaluate(on => new Promise(done => { window.__matchViewersFixture!.gear(on); requestAnimationFrame(() => requestAnimationFrame(done)); }), gear);
     const seen = (viewers: number) => page.evaluate(n => {
       const box = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
       window.__matchViewersFixture!.set(n);
@@ -36,7 +37,8 @@ for (const [width, height] of SIZES) {
       expect(controls.length).toBeGreaterThan(0);
       for (const b of controls) expect(apart(b), 'clear of the controls').toBe(true);
     }
+    if (!gear && width >= 390) expect(shown[0]!.eye.top, 'beside the menu button, as in the approved picture').toBe(12);
     await seen(12);
-    await page.screenshot({ path: info.outputPath(`match-viewers-${width}.png`) });
+    await page.screenshot({ path: info.outputPath(`match-viewers-${width}${gear ? '-gear' : ''}.png`) });
   });
 }
