@@ -191,10 +191,11 @@ const wardrobeLive = (id: string, state: string, title: string, what: string, la
     click('#inv-grid .inv-main[data-part="cap"]');
   },
 });
-/** Target sizes of the wardrobe (#1556): the iPhone Duo front display in a browser tab and from the home screen (34 px bottom inset), a narrow and a tall phone, phone landscape, tablet and desktop. */
+/** Target sizes of the wardrobe (#1556): the iPhone Duo front display in a browser tab and from the home screen (34 px bottom inset), a narrow and a tall phone, phone landscape, both with the insets of an iPhone (#2933), tablet and desktop. */
 const WARDROBE_SIZES = {
   'size-386x534': { width: 386, height: 534 }, 'size-382x678-inset': { width: 382, height: 678, insetBottom: 34 },
   'size-320x568': { width: 320, height: 568 }, 'size-390x844': { width: 390, height: 844 }, 'size-844x390': { width: 844, height: 390 },
+  'size-390x844-inset': { width: 390, height: 844, insetBottom: 34 }, 'size-844x390-inset': { width: 844, height: 390, insetBottom: 21, insetSides: 59 },
   'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
 } as const;
 /** The footer (#1556, shared item bar) in each of its states, on both front-display sizes. */
@@ -220,7 +221,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
 const wardrobeSizeCases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-sizes'), title: 'Wardrobe · target screen sizes',
-    description: `One frame per target size (#1556), each with an owned cap colour picked: the name, rarity and "Owned" as a caption above one row of colour strip, Equip and Cancel (#1683), one full row of items above it, gold and "Rarity" above the figure. 382×678 carries the home-screen bottom inset of 34 px. ${NOTE}`,
+    description: `One frame per target size (#1556), each with an owned cap colour picked: the name, rarity and "Owned" as a caption above one row of colour strip, Equip and Cancel (#1683), one full row of items above it, gold and "Rarity" above the figure. 382×678 carries the home-screen bottom inset of 34 px. 390×844 and 844×390 also show with the insets of an iPhone (#2933): the sheet reaches the screen edge and keeps the room for the home bar inside. ${NOTE}`,
     obligations: ['Row visibility, footer height and sheet share are measured in tests/ui-library/wardrobe-sheet.spec.ts at every size.', 'The figure and its camera are not in this frame.'],
     viewports: WARDROBE_SIZES,
     expectations: Object.keys(WARDROBE_SIZES).map(state => ({ state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on', act: () => footState('owned') })),
