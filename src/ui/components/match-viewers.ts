@@ -2,7 +2,7 @@ import { liveCount, setLiveCount } from './live-count';
 
 /** App-local CSS pixels. */
 export interface Box { left: number; right: number; top: number; bottom: number }
-/** The menu button as the toolbar reports it, with its shadow. */
+/** The toolbar with the menu button, and the gear while that shows, with the shadow. */
 interface Controls { x: number; y: number; right: number; bottom: number }
 
 /** The eye with three digits (a match takes 100 spectators) and the menu button, both before the menu's factor; the shadow under the button does not grow. */
@@ -17,7 +17,7 @@ export function viewersTop(controls: Controls, width: number, score: readonly Bo
 }
 
 /**
- * The number of spectators for the two players of an online match (#2895), as an eye beside the menu button; nothing while nobody watches.
+ * The number of spectators for the two players of an online match (#2895), as an eye beside the toolbar; nothing while nobody watches.
  * It has its own layer and takes no taps, so nothing else moves when it comes or goes. Its place follows the window, never the number.
  */
 export function mountMatchViewers(root: HTMLElement, ports: { controls(): Controls | undefined; score(): readonly Box[] | null }): { el: HTMLElement; render(viewers: number): void } {
@@ -27,16 +27,16 @@ export function mountMatchViewers(root: HTMLElement, ports: { controls(): Contro
   return {
     el,
     render(viewers) {
-      if (el.hidden !== viewers <= 0) el.hidden = viewers <= 0;
-      if (viewers <= 0) return;
+      const controls = viewers > 0 ? ports.controls() : undefined;
+      if (el.hidden !== !controls) el.hidden = !controls;
+      if (!controls) return;
       setLiveCount(count, viewers);
-      const controls = ports.controls();
-      const top = controls ? viewersTop(controls, WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, ports.score() ?? []) : null;
-      const next = top === null ? '' : `${Math.round(top)}px`;
+      const top = viewersTop(controls, WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, ports.score() ?? []);
+      const next = `${top === null ? controls.x - GAP : controls.right}px ${Math.round(top ?? controls.y)}px`;
       if (next === place) return;
       place = next;
-      el.classList.toggle('under', next !== '');
-      if (next) el.style.setProperty('--mv-top', next); else el.style.removeProperty('--mv-top');
+      const [right = '', y = ''] = next.split(' ');
+      el.style.setProperty('--mv-right', right); el.style.setProperty('--mv-top', y);
     },
   };
 }

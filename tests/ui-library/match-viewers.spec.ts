@@ -17,7 +17,7 @@ for (const [width, height] of SIZES) {
       window.__matchViewersFixture!.set(n);
       const eye = document.querySelector('#match-viewers .live-count')!, inside = eye.querySelector('b')!;
       return {
-        eye: box(eye), number: box(inside), score: window.__matchViewersFixture!.score(), under: document.getElementById('match-viewers')!.classList.contains('under'),
+        eye: box(eye), number: box(inside), score: window.__matchViewersFixture!.score(),
         others: [...document.querySelectorAll('#app-controls button, #c, #link-status')].map(e => [e.id, box(e)]),
         tap: document.elementFromPoint((box(eye).left + box(eye).right) / 2, (box(eye).top + box(eye).bottom) / 2)?.id,
       };
@@ -26,14 +26,15 @@ for (const [width, height] of SIZES) {
     for (const at of shown) {
       expect(at.others, 'nothing else moves').toEqual(none.others);
       expect(at.score).toEqual(none.score);
-      expect(at.under, 'one place for every number').toBe(shown[0]!.under);
+      expect([at.eye.top, Math.round(at.eye.right)], 'one place for every number').toEqual([shown[0]!.eye.top, Math.round(shown[0]!.eye.right)]);
       expect(at.tap, 'a tap goes to the court').toBe('c');
       expect(at.eye.left).toBeGreaterThanOrEqual(0); expect(at.eye.right).toBeLessThanOrEqual(width - 12 + 0.5);
       expect(at.number.left).toBeGreaterThan(at.eye.left); expect(at.number.right).toBeLessThan(at.eye.right);
       const apart = (b: { left: number; right: number; top: number; bottom: number }) => at.eye.right <= b.left || at.eye.left >= b.right || at.eye.bottom + 4 <= b.top || at.eye.top >= b.bottom;
       for (const row of at.score) expect(apart(row), 'clear of the score').toBe(true);
-      const button = (await page.locator('#menubtn').boundingBox())!;
-      expect(apart({ left: button.x, right: button.x + button.width, top: button.y, bottom: button.y + button.height }), 'clear of the menu button').toBe(true);
+      const controls = at.others.filter(([id]) => id !== 'c').map(([, b]) => b as typeof at.eye).filter(b => b.right > b.left);
+      expect(controls.length).toBeGreaterThan(0);
+      for (const b of controls) expect(apart(b), 'clear of the controls').toBe(true);
     }
     await seen(12);
     await page.screenshot({ path: info.outputPath(`match-viewers-${width}.png`) });
