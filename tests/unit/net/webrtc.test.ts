@@ -351,10 +351,10 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     expect(offers).toEqual([{ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp', listener: 2 } }]);
     expect(r.state).toBe('pending');
   });
-  it('a host on its open socket offers only once it heard a ready', async () => {
+  it('a host on its open socket offers only once it heard a ready, and tells the guest that it looks for it', async () => {
     const { sig } = hostIn({ reuse: true });
     await flush();
-    expect(sig.sent).toEqual([]);
+    expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready', listener: 0 } }]);
     expect(FakePeerConnection.all).toHaveLength(0);
   });
   it('a first connect keeps its plain offer, without a listener', async () => {

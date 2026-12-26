@@ -1,4 +1,5 @@
 import { createFxState } from '../../../src/fx/state';
+import { weeklyEventAt } from '@wobble/shared/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRooms, type Member } from '../../../packages/server/src/rooms';
 import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
@@ -16,6 +17,8 @@ import { seededRng } from '../../../src/sim/rng';
  * Each test pins one order of events of the reconnect.
  */
 const LATENCY = 10;
+/** Measured in Chromium: how long after the path died each side says `disconnected`. */
+const DISCONNECTED_AFTER = { host: 5500, guest: 7450 } as const;
 type Side = 'host' | 'guest';
 
 class NetChannel extends EventTarget {
@@ -23,9 +26,13 @@ class NetChannel extends EventTarget {
   peer: NetChannel | null = null;
   /** The network between the two is gone: nothing gets through, not even the close. */
   severed = false;
+  /** A gap in the path: the reliable channel keeps the messages and sends them once the path is back. */
+  held: string[] | null = null;
+  heal(): void { const held = this.held ?? []; this.held = null; for (const data of held) this.send(data); }
   send(data: string): void {
     const to = this.peer;
     if (!to || this.severed) return;
+    if (this.held) { this.held.push(data); return; }
     setTimeout(() => { if (!this.severed && to.readyState === 'open') to.dispatchEvent(Object.assign(new Event('message'), { data })); }, LATENCY);
   }
   close(): void {
@@ -33,7 +40,7 @@ class NetChannel extends EventTarget {
     this.readyState = 'closed';
     this.dispatchEvent(new Event('close'));
     const to = this.peer;
-    if (to && !this.severed) setTimeout(() => to.close(), LATENCY);
+    if (to && !this.severed && !this.held) setTimeout(() => to.close(), LATENCY);
   }
   open(): void { this.readyState = 'open'; this.dispatchEvent(new Event('open')); }
 }
@@ -92,9 +99,11 @@ function netPeerConnection(net: Net) {
       this.dc.peer = incoming; incoming.peer = this.dc;
       other.dc = incoming;
       net.pair = { host: this.dc, guest: incoming };
+      net.ends = { host: this, guest: other };
       other.dispatchEvent(Object.assign(new Event('datachannel'), { channel: incoming }));
       this.dc.open(); incoming.open();
     }
+    setIce(state: RTCIceConnectionState): void { if (this.closed) return; this.iceConnectionState = state; this.dispatchEvent(new Event('iceconnectionstatechange')); }
     async getStats() { return new Map(); }
     close(): void { this.closed = true; this.iceConnectionState = 'closed'; this.dc?.close(); }
   };
@@ -106,6 +115,7 @@ class Net {
   nextPc = 1;
   iceOpen = true;
   pair: Record<Side, NetChannel> | null = null;
+  ends: Record<Side, { setIce(state: RTCIceConnectionState): void }> | null = null;
   rooms = createRooms({ now: () => Date.now(), idleMs: 5 * 60_000 });
   sockets: NetSocket[] = [];
   /** The `running` of every `match` message the host sent, in order. */
@@ -151,6 +161,7 @@ class Net {
       case 'match': this.rooms.setMatch(s.member, msg.running); if (s.side === 'host') this.matchSent.push(msg.running); break;
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;
       case 'leave': this.rooms.leave(s.member); break;
+      case 'event-info': s.member.send({ t: 'event-info', playlist: weeklyEventAt(Date.now()), serverTime: Date.now() }); break;
     }
   }
   /** The signaling socket of `side` dies. The server hears of it at once, or (`zombie`) only when the returned call runs. */
@@ -160,6 +171,20 @@ class Net {
     const release = () => this.rooms.leave(s.member, true);
     if (!opts.zombie) release();
     return release;
+  }
+  /**
+   * The path of the running link dies without a word: nothing arrives, and ICE says `disconnected` as late as Chromium does
+   * (`tests/engines/network-gap.spec.ts`). The returned call brings the same path back.
+   */
+  losePath(): () => void {
+    const p = this.pair!, ends = this.ends!;
+    p.host.held = []; p.guest.held = [];
+    const timers = (['host', 'guest'] as const).map(side => setTimeout(() => ends[side].setIce('disconnected'), DISCONNECTED_AFTER[side]));
+    return () => {
+      timers.forEach(clearTimeout);
+      p.host.heal(); p.guest.heal();
+      ends.host.setIce('connected'); ends.guest.setIce('connected');
+    };
   }
   /** The network under the link goes: `side` notices its channel closed; the other side notices when it is cut too. */
   cut(side: Side): void {
@@ -287,14 +312,14 @@ describe('reconnect inside the window, the host socket dies', () => {
     expect(phases()).toEqual(['playing', 'playing']);
     expect(host.o.reconnectSince).toBeNull();
   });
-  it('and the server still holds it: `full`, then the same socket joins once the slot is free', async () => {
+  it('and the server still holds it: the host gets its seat on the new socket at once (#2931)', async () => {
     const { net, advance, phases } = await match();
     const release = net.killSocket('host', { zombie: true });
     net.cut('guest'); net.cut('host');
-    await advance(12_000);
-    expect(phases()).toEqual(['reconnecting', 'reconnecting']);
+    await advance(1000);
+    expect(phases()).toEqual(['playing', 'playing']);
     release();
-    await advance(4500);
+    await advance(1000);
     expect(phases()).toEqual(['playing', 'playing']);
   });
 });
@@ -307,14 +332,14 @@ describe('reconnect inside the window, the guest socket dies', () => {
     await advance(1000);
     expect(phases()).toEqual(['playing', 'playing']);
   });
-  it('the server still holds it: `full` until the slot is free', async () => {
+  it('the server still holds it: the guest gets its seat on the new socket at once (#2931)', async () => {
     const { net, advance, phases } = await match();
     const release = net.killSocket('guest', { zombie: true });
     net.cut('host'); net.cut('guest');
-    await advance(12_000);
-    expect(phases()).toEqual(['reconnecting', 'reconnecting']);
+    await advance(1000);
+    expect(phases()).toEqual(['playing', 'playing']);
     release();
-    await advance(4500);
+    await advance(1000);
     expect(phases()).toEqual(['playing', 'playing']);
   });
 });
@@ -469,5 +494,88 @@ describe('one side still in its reconnect window after the other expired', () =>
     expect([t.host.o.endReason, t.guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
     expect([t.host.c.rematch.mine, t.guest.c.rematch.mine]).toEqual([false, false]);
     expect([t.host.o.connectionAlive, t.guest.o.connectionAlive]).toEqual([false, false]);
+  });
+});
+
+describe('how long the match stands still (issue 2931)', () => {
+  type Rig = Awaited<ReturnType<typeof match>>;
+  /** Time from now until both sides play over a link that carries messages. */
+  async function standstill({ net, advance, phases }: Rig, limit = 40_000): Promise<number> {
+    for (let ms = 0; ms < limit; ms += 50) {
+      const p = net.pair!;
+      const live = !p.host.held && !p.host.severed && p.host.readyState === 'open' && p.guest.readyState === 'open';
+      if (live && phases().every(x => x === 'playing')) return ms;
+      await advance(50);
+    }
+    return limit;
+  }
+
+  it('changes to a new link about 1 s after the first side sees the loss', async () => {
+    const rig = await match();
+    rig.net.losePath();
+    const ms = await standstill(rig);
+    expect(ms).toBeGreaterThan(6400);
+    expect(ms).toBeLessThan(7000);
+  });
+
+  it.each(['host', 'guest'] as const)('changes within 2 s when the %s left its network: its socket dies at once, the server still holds the old one', async side => {
+    const rig = await match();
+    rig.net.losePath();
+    const release = rig.net.killSocket(side, { zombie: true });
+    setTimeout(release, 20_000);   // the server gives the dead socket up after two pings
+    expect(await standstill(rig)).toBeLessThan(2000);
+    await rig.advance(21_000);
+    expect(rig.phases()).toEqual(['playing', 'playing']);
+  });
+
+  it.each([1000, 2000, 3000, 6000])('keeps the link through a gap of %i ms and opens no other connection', async gap => {
+    const rig = await match();
+    const { net, advance, phases } = rig, connections = net.nextPc, sockets = net.sockets.length, pair = net.pair;
+    const heal = net.losePath();
+    await advance(gap);
+    expect(phases()).toEqual(['playing', 'playing']);
+    heal();
+    await advance(5000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect([net.nextPc, net.sockets.length]).toEqual([connections, sockets]);
+    expect(net.pair).toBe(pair);
+  });
+
+  it('drops the prepared connection when the old path comes back first', async () => {
+    const { net, advance, phases } = await match();
+    const pair = net.pair;
+    net.iceOpen = false;   // the new path does not open
+    const heal = net.losePath();
+    await advance(7500);
+    expect(phases()).toEqual(['playing', 'playing']);
+    const tried = net.nextPc;
+    heal();
+    net.iceOpen = true;
+    await advance(20_000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.pair).toBe(pair);
+    expect(net.nextPc).toBe(tried);
+  });
+
+  it('comes together again when one side has changed over and the other one went back to the old path', async () => {
+    const { net, advance, phases } = await match();
+    const heal = net.losePath();
+    await advance(6550);
+    heal();
+    await advance(3000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.pair!.host.readyState).toBe('open');
+    expect(net.pair!.guest.readyState).toBe('open');
+  });
+
+  it('keeps the link when only the signaling sockets die (a server restart)', async () => {
+    const { net, advance, phases } = await match();
+    const connections = net.nextPc;
+    const talk = setInterval(() => { net.pair!.host.send('{}'); net.pair!.guest.send('{}'); }, 100);   // the ticks of a running match
+    net.killSocket('host'); net.killSocket('guest');
+    await advance(5000);
+    clearInterval(talk);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.nextPc).toBe(connections);
   });
 });
