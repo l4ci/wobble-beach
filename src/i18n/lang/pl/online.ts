@@ -23,7 +23,7 @@ export const plOnline = {
   'online.status.shareCode': "Udostępnij ten kod:",
   'online.status.creating': "Tworzenie pokoju …",
   'online.turn.unavailable': "Serwer pośredniczący jest pełny. Próbujemy połączyć bezpośrednio.",
-  'online.turn.limited': "Zbyt wiele prób z twojej sieci. Próbujemy połączyć bezpośrednio.",
+  'online.turn.limited': "Brak wolnego relay dla twojej sieci. Próbujemy połączyć bezpośrednio.",
   'online.status.connecting': "Łączenie …",
   'online.status.room': "Pokój {code}",
   'online.status.found': "Znaleziono mecz",

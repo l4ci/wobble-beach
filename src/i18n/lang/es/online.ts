@@ -21,7 +21,7 @@ export const esOnline = {
   'online.status.shareCode': 'Comparte este código:',
   'online.status.creating': 'Creando sala …',
   'online.turn.unavailable': 'Relay ocupado. Intentando conexión directa.',
-  'online.turn.limited': 'Demasiadas solicitudes desde tu red. Intentando conexión directa.',
+  'online.turn.limited': 'No hay relay libre para tu red. Intentando conexión directa.',
   'online.status.connecting': 'Conectando …',
   'online.status.room': 'Sala {code}',
   'online.status.found': 'Partido encontrado',

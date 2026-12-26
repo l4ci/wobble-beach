@@ -34,7 +34,8 @@ describe('relay refusal messages (#2889)', () => {
   it('says "Relay full" only when the relay is full', () => {
     setLang('en');
     expect(t('online.turn.unavailable')).toMatch(/^Relay full\./);
-    expect(t('online.turn.limited')).not.toMatch(/full/i);
+    // Also shown for coturn's 486 (both allocations of the address in use), so it must not claim too many requests.
+    expect(t('online.turn.limited')).toBe('No relay free for your network. Trying a direct connection.');
     expect(statusModel(view({ phase: 'connecting' }), true).detail).not.toMatch(/relay/i);
   });
 });

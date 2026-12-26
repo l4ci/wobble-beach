@@ -20,7 +20,7 @@ export const itOnline = {
   'online.status.shareCode': 'Condividi questo codice:',
   'online.status.creating': 'Creazione stanza …',
   'online.turn.unavailable': 'Relay occupato. Provo una connessione diretta.',
-  'online.turn.limited': 'Troppe richieste dalla tua rete. Provo una connessione diretta.',
+  'online.turn.limited': 'Nessun relay libero per la tua rete. Provo una connessione diretta.',
   'online.status.connecting': 'Connessione …',
   'online.status.room': 'Stanza {code}',
   'online.status.found': 'Partita trovata',

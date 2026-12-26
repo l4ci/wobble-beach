@@ -21,7 +21,7 @@ export const daOnline = {
   'online.status.shareCode': "Del denne kode:",
   'online.status.creating': "Opretter rum …",
   'online.turn.unavailable': "Relay er optaget. Prøver direkte forbindelse.",
-  'online.turn.limited': "For mange relay-forsøg fra dit netværk. Prøver direkte forbindelse.",
+  'online.turn.limited': "Ingen relay ledig til dit netværk. Prøver direkte forbindelse.",
   'online.status.connecting': "Forbinder …",
   'online.status.room': "Rum {code}",
   'online.status.found': "Kamp fundet",

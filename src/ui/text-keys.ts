@@ -118,5 +118,5 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('questModifier', () => unique(QUEST_MODIFIERS.map(([rule, value]) => questModifier({ rule, value }))), questModifierKey),
 ];
 
-/** "Relay full" only when it is; otherwise this network used up its share. */
+/** "Relay full" only when it is; otherwise the relay has no place for this network. */
 export const turnRefusalKey = (reason: TurnRefusal): TextKey => reason === 'global' ? 'online.turn.unavailable' : 'online.turn.limited';

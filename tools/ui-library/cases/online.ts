@@ -85,7 +85,7 @@ const status = (id: string, title: string, description: string, expectations: St
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], expectations, obligations,
   capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),
 });
-const relayCase = status('online-turn-unavailable', 'Online status · no relay', 'The relay is full, or this network used up its share of requests (#2889); a direct connection is still attempted.', [
+const relayCase = status('online-turn-unavailable', 'Online status · no relay', 'The relay is full, or it has no place for this network: its two allocations are in use, or it asked too often (#2889); a direct connection is still attempted.', [
   { state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') },
   { state: 'relay-limited', selector: '#os-detail', text: key('online.turn.limited'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'address' }) },
 ], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });

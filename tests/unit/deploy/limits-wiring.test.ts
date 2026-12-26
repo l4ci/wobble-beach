@@ -75,6 +75,7 @@ describe('relay limits (#708)', () => {
     const docs = read('docs/deploy.md');
     expect(docs).toContain(`**${TURN_REQUESTS_PER_ADDRESS} credential requests per address per rolling hour**`);
     expect(docs).toContain(`| \`TURN_REQUESTS_PER_ADDRESS\` | ${TURN_REQUESTS_PER_ADDRESS} credential requests per address per hour`);
+    expect(read('deploy/.env.example')).toContain(`${TURN_REQUESTS_PER_ADDRESS} credential requests/address/hour`);
     expect(read('docs/online.md')).toContain(`at most ${TURN_REQUESTS_PER_ADDRESS} credential requests/hour`);
   });
 

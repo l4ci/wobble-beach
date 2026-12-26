@@ -21,7 +21,7 @@ export const trOnline = {
   "online.status.shareCode": "Bu kodu paylaş:",
   "online.status.creating": "Oda kuruluyor …",
   "online.turn.unavailable": "Röle dolu. Doğrudan bağlantı deneniyor.",
-  "online.turn.limited": "Ağından çok fazla istek geldi. Doğrudan bağlantı deneniyor.",
+  "online.turn.limited": "Ağın için boş röle yok. Doğrudan bağlantı deneniyor.",
   "online.status.connecting": "Bağlanılıyor …",
   "online.status.room": "Oda {code}",
   "online.status.found": "Maç bulundu",

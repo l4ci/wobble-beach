@@ -21,7 +21,7 @@ export const frOnline = {
   "online.status.shareCode": "Partage ce code :",
   "online.status.creating": "Création du salon …",
   "online.turn.unavailable": "Relais plein. Tentative de connexion directe.",
-  "online.turn.limited": "Trop de demandes depuis ton réseau. Tentative de connexion directe.",
+  "online.turn.limited": "Aucun relais libre pour ton réseau. Tentative de connexion directe.",
   "online.status.connecting": "Connexion …",
   "online.status.room": "Salon {code}",
   "online.status.found": "Match trouvé",

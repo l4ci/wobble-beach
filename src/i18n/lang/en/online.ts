@@ -23,7 +23,7 @@ export const enOnline = {
   'online.status.shareCode': 'Share this code:',
   'online.status.creating': 'Creating room …',
   'online.turn.unavailable': 'Relay full. Trying a direct connection.',
-  'online.turn.limited': 'Too many relay requests from your network. Trying a direct connection.',
+  'online.turn.limited': 'No relay free for your network. Trying a direct connection.',
   'online.status.connecting': 'Connecting …',
   'online.status.room': 'Room {code}',
   'online.status.found': 'Match found',

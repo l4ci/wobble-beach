@@ -22,7 +22,7 @@ export const deOnline = {
   'online.status.shareCode': 'Gib diesen Code weiter:',
   'online.status.creating': 'Raum wird erstellt …',
   'online.turn.unavailable': 'Relay belegt. Direkte Verbindung wird versucht.',
-  'online.turn.limited': 'Zu viele Anfragen aus deinem Netz. Direkte Verbindung wird versucht.',
+  'online.turn.limited': 'Kein Relay für dein Netz frei. Direkte Verbindung wird versucht.',
   'online.status.connecting': 'Verbinde …',
   'online.status.room': 'Raum {code}',
   'online.status.found': 'Match gefunden',
