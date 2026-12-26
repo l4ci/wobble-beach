@@ -3,8 +3,10 @@
  * `sounds/README.md`). A new sound needs its files and one entry here; the loader stays as it is.
  */
 export const RECORDINGS = {
+  // The menu sounds, gold and level-up come first: the player hears them before a match.
+  tap: 1, tab: 1, cloth: 2, coins: 2, 'marimba-c4': 1, 'glock-c6': 1, 'marimba-c5': 1, belltree: 1,
   hit: 4, smash: 3, net: 3, wall: 3, sand: 3, jump: 4, land: 4,
-  tick: 1, 'xylo-c6': 1, 'marimba-c5': 1, 'whistle-short': 1, 'whistle-long': 1, 'marimba-c4': 1, 'glock-c6': 1, belltree: 1,
+  tick: 1, 'xylo-c6': 1, 'whistle-short': 1, 'whistle-long': 1,
   'cheer-small': 1, clap: 1, ooh: 1, aah: 1, 'cheer-big': 1,
 } as const;
 export type RecordingName = keyof typeof RECORDINGS;

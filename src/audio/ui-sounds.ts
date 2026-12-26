@@ -1,4 +1,5 @@
 import { audio, audioCtx, busOut, gestureSeen, knock, tone } from './context';
+import { playMenuSound } from './menu-sounds';
 
 /** Menu feedback sounds (#2299). Rewards, level-ups and match sounds are not UI sounds. */
 export type UiSound = 'tap' | 'tab' | 'open' | 'close' | 'equip' | 'purchase' | 'error';
@@ -11,7 +12,7 @@ export const UI_SOUNDS: readonly UiSound[] = ['tap', 'tab', 'open', 'close', 'eq
 const PRIORITY: Record<UiSound, number> = { tap: 0, tab: 1, open: 2, close: 2, equip: 3, purchase: 4, error: 5 };
 
 /**
- * Recipes. Every UI sound stays well under a ball hit (peak 0.04 against the hit's 0.13 at serve speed) and short:
+ * Synthetic recipes, for a press before the recordings (`menu-sounds.ts`) are loaded. Every UI sound stays well under a ball hit (peak 0.04 against the hit's 0.13 at serve speed) and short:
  * taps under 150 ms, confirmations under 250 ms. Open and close are one rising and one falling sweep over the same
  * notes, timed to the panel's 200 ms opening and 150 ms closing.
  */
@@ -34,7 +35,8 @@ const HOLD_MAX_MS = 250;
 /** Plays one UI sound at once on the UI bus, without merging; the UI library's sound page uses it. */
 export function playUiSound(kind: UiSound): void {
   const ac = audioCtx(); if (!ac) return;
-  UI_RECIPES[kind](ac, ac.currentTime, busOut(ac, 'ui'));
+  const stage = { ctx: ac, out: busOut(ac, 'ui'), at: ac.currentTime };
+  if (!playMenuSound(kind, stage)) UI_RECIPES[kind](ac, stage.at, stage.out);
 }
 
 function flush(): void {

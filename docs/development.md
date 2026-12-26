@@ -17,7 +17,7 @@ src/tournament/            model, bracket, records
 src/profile/               model, achievements, stats, quests, shop, economy rules
 src/net/                   lockstep, signalling and WebRTC client, handshake
 src/game/                  app state, session, loop, effect bridge
-src/audio/                 AudioContext, buses, SFX, menu sounds, menu music (music/: the track and its licence), recordings of the ball, the players, the whistle, the crowd and the arena backgrounds (sounds/: files and their licences)
+src/audio/                 AudioContext, buses, SFX, menu sounds, menu music (music/: the track and its licence), recordings of the ball, the players, the whistle, the crowd, the arena backgrounds, the menus, gold and level-up (sounds/: files and their licences)
 src/fx/                    particles, confetti, clouds, gimmicks
 src/render/                Canvas: view, background, net, blob, ball, HUD, text, skins
 src/input/                 keyboard, pointer, touch sticks, devices
