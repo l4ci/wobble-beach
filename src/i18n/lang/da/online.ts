@@ -2,6 +2,15 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const daOnline = {
+  'cup.title': "Turnering",
+  'cup.toBracket': "Til turneringen",
+  'cup.waits': "Din næste turneringskamp er klar.",
+  'watch.title': 'Se live',
+  'watch.running': '{n} {n|kamp|kampe} i gang',
+  'watch.none': 'Ingen kampe i gang',
+  'watch.loading': 'Leder efter kampe …',
+  'watch.failed': 'Ikke tilgængelig lige nu',
+  'watch.viewers': '{n} {n|person|personer} ser med',
   'online.title': "Online",
   'online.create.title': "Opret rum",
   'online.create.go': "OPRET RUM",

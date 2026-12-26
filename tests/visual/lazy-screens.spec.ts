@@ -96,7 +96,7 @@ test('a game view that fails to load says so, and the retry button of the notice
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
 });
 
-// #2089: the Settings card and its tab row are in the first load; the Input tab's bindings panel is fetched when the player first opens it (#2589).
+// #2089: the Settings card draws its tab row at once; the Input tab's bindings panel is fetched when the player first opens it (#2589).
 test('the Settings Input tab fetches its bindings panel when the button first opens it, the card and tab row draw at once @desktop', async ({ page }) => {
   await boot(page);
   let requested = false;
@@ -165,6 +165,75 @@ for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the mat
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+});
+
+// #2951: Settings, Account and the match setup are fetched after the start, and so are the texts of all late screens.
+const LATE_TEXTS = '**/assets/lang-*-late-*.js';
+/** Holds every request for `url` until the returned function runs. */
+async function hold(page: Page, url: string): Promise<{ asked(): boolean; release(): void }> {
+  let release!: () => void, asked = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url, async route => { asked = true; await held; await route.continue(); });
+  return { asked: () => asked, release };
+}
+for (const [name, url] of [['card', '**/assets/settings-????????.js'], ['texts', LATE_TEXTS]] as const) {
+  test(`Settings keeps the menu on show until its ${name} are there, then opens in the page language @desktop`, async ({ page }) => {
+    await boot(page);
+    const part = await hold(page, url);
+    await page.locator('#settings-button').click();
+    await expect.poll(part.asked).toBe(true);
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#m-settings')).toHaveCount(0);
+    part.release();
+    await expect(page.locator('#m-settings')).toBeVisible();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
+    await expect(page.locator('#settings-tab-general')).toBeFocused();
+    expect(await page.locator('#m-settings').innerText()).not.toMatch(/\b(screens|menu|account)\.[a-zA-Z]+/);
+  });
+}
+
+test('the play list stays on show until the match setup is there @desktop', async ({ page }) => {
+  await boot(page);
+  const part = await hold(page, '**/assets/match-setup-????????.js');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await expect.poll(part.asked).toBe(true);
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  part.release();
+  await expect(page.locator('#m-step2')).toBeVisible();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+});
+
+test('late texts that fail to load say so in the page language, and the retry opens the screen @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await boot(page);
+  await page.route(LATE_TEXTS, route => route.abort('internetdisconnected'));
+  await page.locator('#settings-button').click();
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.unroute(LATE_TEXTS);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-settings')).toBeVisible();
+});
+
+test('an address of a late card opens it before the menu shows @desktop', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.playerGold });
+  const part = await hold(page, '**/assets/settings-????????.js');
+  await page.goto('/dist/index.html?wblazy=1#/settings');
+  await expect.poll(part.asked).toBe(true);
+  await expect(page.locator('#boot-loading')).toBeVisible();
+  part.release();
+  await expectBooted(page, '#m-settings');
+});
+
+test('a language chosen after a late screen opened brings its late texts along @desktop', async ({ page }) => {
+  await boot(page);
+  await page.locator('#settings-button').click();
+  await page.locator('#c-lang [aria-haspopup]').click();
+  await page.locator('#c-lang [role=option]', { hasText: 'Français' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  expect(await page.locator('#m-settings').innerText()).not.toMatch(/\b(screens|menu|account)\.[a-zA-Z]+/);
 });
 
 /**

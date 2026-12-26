@@ -132,3 +132,27 @@ it('Settings yields to the search in progress: the board opens as `resume`, so t
   expect(token).toBeNull();
   expect(open).toHaveBeenCalledExactlyOnceWith('resume');
 });
+
+// #2951: the card is fetched after the start. A tap before that must not pause, hide or move anything until it is there.
+it('changes nothing before the Settings card is there, then opens it from the same place', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.match.phase = 'tourney';
+  const router = new ScreenRouter();
+  const tour = { hidden: false };
+  router.register({ id: 'tour', group: 'overlay' }, tour);
+  const show = vi.fn(), waiting: (() => void)[] = [];
+  const screen = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
+  const ui = createSettingsUi({ app, router, home: { title() {} },
+    settings: { ...screen, target: () => null, clear() {}, retarget() {}, show }, whenSettings: then => { waiting.push(then); },
+    menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
+    menuEl: { classList: { contains: () => true } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
+    tournament: { ...screen, host: tour, show() {} }, onlinePause: screen,
+    controls: { update() {} }, pauseGame() {}, releaseInputs() {},
+    doc: { getElementById: () => null, body: { classList: { toggle() {} }, style: { setProperty() {}, removeProperty() {} } } } as unknown as Document,
+  });
+  ui.showSettings();
+  expect([tour.hidden, show.mock.calls.length]).toEqual([false, 0]);
+  waiting[0]();
+  expect(tour.hidden).toBe(true);
+  expect(show).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'tournament' }));
+});

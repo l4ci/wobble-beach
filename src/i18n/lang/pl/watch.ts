@@ -1,16 +1,10 @@
 import type { deWatch } from '../de/watch';
 import type { Msg } from '../../types';
 export const plWatch = {
-  'watch.title': 'Oglądaj na żywo',
-  'watch.running': '{n} {n|mecz trwa|mecze trwają|meczów trwa}',
-  'watch.none': 'Żaden mecz teraz nie trwa',
-  'watch.loading': 'Szukam meczów …',
-  'watch.failed': 'Teraz niedostępne',
   'watch.noneText': 'Zacznij własny. Inni będą mogli cię oglądać.',
   'watch.failedText': 'Nie udało się wczytać trwających meczów.',
   'watch.full': 'Pełno',
   'watch.fullText': 'Wszystkie miejsca przy tym meczu są zajęte. Wybierz inny.',
-  'watch.viewers': '{n} {n|osoba ogląda|osoby oglądają|osób ogląda}',
   'watch.open': 'Oglądaj',
   'watch.live': 'Na żywo',
   'watch.connecting': 'Łączenie z meczem …',

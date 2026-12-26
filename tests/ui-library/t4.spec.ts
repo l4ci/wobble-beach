@@ -1,14 +1,14 @@
 import { openCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
-import { deAccount } from '../../src/i18n/lang/de/account';
-import { enAccount } from '../../src/i18n/lang/en/account';
-import { esAccount } from '../../src/i18n/lang/es/account';
-import { itAccount } from '../../src/i18n/lang/it/account';
-import { plAccount } from '../../src/i18n/lang/pl/account';
-import { frAccount } from '../../src/i18n/lang/fr/account';
-import { trAccount } from '../../src/i18n/lang/tr/account';
-import { daAccount } from '../../src/i18n/lang/da/account';
+import { de as deAccount } from '../../src/i18n/lang/de';
+import { en as enAccount } from '../../src/i18n/lang/en';
+import { es as esAccount } from '../../src/i18n/lang/es';
+import { it as itAccount } from '../../src/i18n/lang/it';
+import { pl as plAccount } from '../../src/i18n/lang/pl';
+import { fr as frAccount } from '../../src/i18n/lang/fr';
+import { tr as trAccount } from '../../src/i18n/lang/tr';
+import { da as daAccount } from '../../src/i18n/lang/da';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 const pristine = '&verify=off';

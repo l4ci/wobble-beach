@@ -2,6 +2,15 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const enOnline = {
+  'cup.title': "Tournament",
+  'cup.toBracket': "To the tournament",
+  'cup.waits': "Your next tournament match is ready.",
+  'watch.title': 'Watch live',
+  'watch.running': '{n} {n|match|matches} running',
+  'watch.none': 'No match is running',
+  'watch.loading': 'Looking for matches …',
+  'watch.failed': 'Not available right now',
+  'watch.viewers': '{n} {n|person is|people are} watching',
   // ----- lobby -----
   'online.title': 'Online',
   'online.create.title': 'Create room',

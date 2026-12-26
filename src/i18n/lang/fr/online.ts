@@ -2,6 +2,15 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const frOnline = {
+  'cup.title': "Tournoi",
+  'cup.toBracket': "Vers le tournoi",
+  'cup.waits': "Ton prochain match de tournoi est prêt.",
+  'watch.title': 'Voir en direct',
+  'watch.running': '{n} {n|match|matchs} en cours',
+  'watch.none': 'Aucun match en cours',
+  'watch.loading': 'Recherche de matchs …',
+  'watch.failed': 'Indisponible pour le moment',
+  'watch.viewers': '{n} {n|personne regarde|personnes regardent}',
   "online.title": "En ligne",
   "online.create.title": "Créer un salon",
   "online.create.go": "CRÉER UN SALON",

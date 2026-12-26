@@ -38,7 +38,7 @@ interface InputInputs {
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera' | 'sceneryView'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup' | 'pauseMenu'>;
-  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'watchView' | 'zoomBar' | 'onboarding' | 'inventory'>;
+  profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'lazy' | 'replayViewer' | 'watchView' | 'zoomBar' | 'onboarding' | 'inventory'>;
   /** Player input that supersedes a held session-gated address (#2521); pointer and keys report it in navigation. */
   userActed(): void;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'matchViewers' | 'tiltHud' | 'hud'>;
@@ -90,7 +90,7 @@ export function buildInput(h: InputInputs): InputGroup {
     sceneClick: h.routing.scene.sceneClick,
   });
   const settingsUi = createSettingsUi({
-    app, router: h.routing.router, home: h.routing.home, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,
+    app, router: h.routing.router, home: h.routing.home, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, whenSettings: then => { h.profileScreens.lazy.when('m-settings', then); }, mainMenu: h.menuScreens.mainMenu,
     onlineStatus: h.menuScreens.onlineStatus, screens: h.routing.screenHandles, tournament: h.matchScreens.tournamentOverlay, onlinePause: h.matchScreens.onlinePause, controls: h.matchScreens.appControls, pauseGame: session.pauseGame,
     releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
   });

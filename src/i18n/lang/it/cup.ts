@@ -1,7 +1,6 @@
 import type { deCup } from '../de/cup';
 import type { Msg } from '../../types';
 export const itCup = {
-  'cup.title': "Torneo",
   'cup.create': "Crea un torneo",
   'cup.change': "Modifica il torneo",
   'cup.places': "Posti",
@@ -55,7 +54,6 @@ export const itCup = {
   'cup.over': "Torneo finito",
   'cup.menu': "Menu",
   'cup.new': "Nuovo torneo",
-  'cup.toBracket': "Al torneo",
   'cup.endTitle': "Non sei nel torneo",
   'cup.kicked': "L'host ti ha rimosso dalla stanza.",
   'cup.banned': "L'host ti ha bloccato in questa stanza.",
@@ -67,6 +65,5 @@ export const itCup = {
   'cup.moved': "Stai giocando su un'altra pagina.",
   'cup.offline': "Il torneo non è raggiungibile al momento.",
   'cup.rejoin': "Riprova",
-  'cup.waits': "La tua prossima partita del torneo è pronta.",
   'cup.edit': "Modifica",
 } as const satisfies Record<keyof typeof deCup, Msg>;

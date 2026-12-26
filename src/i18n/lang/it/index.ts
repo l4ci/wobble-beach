@@ -1,17 +1,7 @@
-import { itQuests } from './quests';
-import { itCareer } from './career';
-import { itWeeklyEvent } from './weekly-event';
-import { itWatch } from './watch';
-import { itCup } from './cup';
-import { itAdmin } from './admin';
-import { itLegal } from './legal';
-import { itAccount } from './account';
 import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
-import { itMenu } from './menu';
-import { itScreens } from './screens';
-import { itGame } from './game';
-import { itData } from './data';
-import { itMeta } from './meta';
-import { itOnline } from './online';
-export const it = { ...itQuests, ...itCareer, ...itWeeklyEvent, ...itWatch, ...itCup, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal } satisfies Record<MsgKey, Msg>;
+import { itLate } from './late';
+import { itStart } from './start';
+
+/** The complete table, for the key types, tools and tests; the game loads the two parts (`src/i18n/index.ts`). */
+export const it = { ...itStart, ...itLate } satisfies Record<MsgKey, Msg>;

@@ -2,6 +2,15 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const trOnline = {
+  'cup.title': "Turnuva",
+  'cup.toBracket': "Turnuvaya dön",
+  'cup.waits': "Sıradaki turnuva maçın hazır.",
+  'watch.title': 'Canlı izle',
+  'watch.running': '{n}{n||} maç oynanıyor',
+  'watch.none': 'Şu an oynanan maç yok',
+  'watch.loading': 'Maçlar aranıyor …',
+  'watch.failed': 'Şu an kullanılamıyor',
+  'watch.viewers': '{n}{n||} kişi izliyor',
   "online.title": "Online",
   "online.create.title": "Oda kur",
   "online.create.go": "ODA KUR",

@@ -15,9 +15,9 @@ import { closeButton } from '../components/close-button';
 import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
 import { mountProfileVisibility, profileVisibilityHtml, type ProfileVisibilityPorts } from '../components/profile-visibility';
 import type { SessionQuery, SessionView } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
-import { screenDef } from './defs';
+import { ACCOUNT_DEF } from './defs';
 
 export { collectionSummary } from '../components/collection-summary';
 
@@ -43,7 +43,7 @@ const HTML = `<div id="m-account" class="cv" hidden>
     ${closeButton('ac-back', 'screens.common.close')}
   </div>`;
 
-export const ACCOUNT_DEF: ScreenDef = screenDef('m-account');
+export { ACCOUNT_DEF } from './defs';
 
 export interface AccountHandle extends ScreenHandle {
   /** Shows the window and reads the session; `visibility` (Change on the leaderboard) brings that choice into view. */

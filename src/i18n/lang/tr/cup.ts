@@ -1,7 +1,6 @@
 import type { deCup } from '../de/cup';
 import type { Msg } from '../../types';
 export const trCup = {
-  'cup.title': "Turnuva",
   'cup.create': "Turnuva oluştur",
   'cup.change': "Turnuvayı değiştir",
   'cup.places': "Yerler",
@@ -55,7 +54,6 @@ export const trCup = {
   'cup.over': "Turnuva bitti",
   'cup.menu': "Menü",
   'cup.new': "Yeni turnuva",
-  'cup.toBracket': "Turnuvaya dön",
   'cup.endTitle': "Turnuvada değilsin",
   'cup.kicked': "Kurucu seni odadan çıkardı.",
   'cup.banned': "Kurucu seni bu odadan engelledi.",
@@ -67,6 +65,5 @@ export const trCup = {
   'cup.moved': "Başka bir sayfada oynuyorsun.",
   'cup.offline': "Turnuvaya şu an ulaşılamıyor.",
   'cup.rejoin': "Tekrar dene",
-  'cup.waits': "Sıradaki turnuva maçın hazır.",
   'cup.edit': "Değiştir",
 } as const satisfies Record<keyof typeof deCup, Msg>;
