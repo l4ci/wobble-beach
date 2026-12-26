@@ -1,5 +1,5 @@
 import { createFxState } from '../../../src/fx/state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
@@ -456,13 +456,18 @@ describe('afkStep: the settlement without links (#2096)', () => {
   const EV: AfkEvidence = { sets: [0, 1], score: [3, 7], setScores: [[15, 9]] };
   const OTHER: AfkEvidence = { ...EV, score: [4, 7] };
 
+  /** A step that writes into the state it was given throws. */
+  function deepFreeze<T>(value: T): T {
+    if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(deepFreeze); }
+    return value;
+  }
   /** One side's machine with a real terminal; `seed` shapes the fresh state, then only `step` moves it, running the terminal effects as `online-match.ts` does. */
   function side(s: Side, seed: (p: AfkProtocol) => void = () => {}) {
     const term = createOnlineTerminal();
     let state = createAfkProtocol();
     seed(state);
     const step = (ev: AfkEvent): AfkEffect[] => {
-      const r = afkStep(state, ev, { side: s, match: M, delay: DELAY, terminal: term });
+      const r = afkStep(deepFreeze(state), ev, { side: s, match: M, delay: DELAY, terminal: term });
       state = r.state;
       for (const fx of r.effects) {
         if (fx.k === 'begin') term.beginAfk(fx.epoch);
@@ -528,7 +533,7 @@ describe('afkStep: the settlement without links (#2096)', () => {
 
   it('guest refusal: a claim its own clock does not support opens nothing', () => {
     const playedOn = side(1, p => Object.assign(p.own, { elapsed: [AFK_EXPIRE_MS, 0], cross: [100, null], lastActive: [120, null] }));   // moved after its crossing
-    const early = side(1, p => { p.own.elapsed[0] = AFK_EXPIRE_MS - 3_001; });   // outside the peers' clock slack
+    const early = side(1, p => { p.own.elapsed = [AFK_EXPIRE_MS - 3_001, 0]; });   // outside the peers' clock slack
     const nobody = idleGuest();
     expect(playedOn.step(wire(prepare(1, 210)))).toEqual([]);
     expect(early.step(wire(prepare(1, 210)))).toEqual([]);
@@ -592,5 +597,15 @@ describe('afkStep: the settlement without links (#2096)', () => {
     afkStep(given, tick(5_000, 300, 299), env);
     afkStep(given, { t: 'inputs', tick: 300, pair: [RIGHT, RIGHT] }, env);
     expect(given).toEqual(before);
+  });
+
+  it('makes no deep copy on a tick or on confirmed inputs (#2896)', () => {
+    const { h } = proposingHost();
+    const clone = vi.spyOn(globalThis, 'structuredClone');
+    try {
+      h.step(tick(5_000, 300, 299));
+      h.step({ t: 'inputs', tick: 300, pair: [RIGHT, RIGHT] });
+      expect(clone).not.toHaveBeenCalled();
+    } finally { clone.mockRestore(); }
   });
 });

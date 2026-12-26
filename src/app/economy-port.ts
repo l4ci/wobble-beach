@@ -1,6 +1,7 @@
 import { ACH, ownedCounts } from '../data/achievements';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import { achTier, achTierGold, claimAchievement as payAchievement, claimGoldBetween, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
+import { levelFor } from '../profile/economy';
 import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import type { Profile, ProfileStats } from '../config/types';
 import type { QuestState } from '../config/quests';
@@ -51,7 +52,9 @@ export interface EconomyPort {
   /**
    * The award guard (#1346, #1997): every settlement that pays gold, XP or items (game, tournament, AFK) runs through here.
    * Unless the profile awards locally, `run` still counts games, wins, points and achievement progress, but gold, XP and the
-   * inventory stay as they were: the server's ledger is the only writer of those numbers.
+   * inventory stay as they were: the server's ledger is the only writer of those numbers. `run` starts from the server's XP, with
+   * every level up to it paid, so the card shows the levels and the level gold the server books (#2900). While that XP stays the same,
+   * a level a card has listed counts as paid too.
    */
   settle<T>(p: Profile, st: ProfileStats, run: () => T): T;
   /**
@@ -84,7 +87,7 @@ export interface EconomyPortDeps {
 }
 
 /** The server's side the port needs. */
-export type ServerEconomy = Pick<EconomyService, 'mode' | 'view' | 'command' | 'visit' | 'quests' | 'signedIn'>;
+export type ServerEconomy = Pick<EconomyService, 'mode' | 'view' | 'command' | 'visit' | 'quests' | 'signedIn' | 'account'>;
 
 type Adapter = Pick<EconomyPort, 'buyItem' | 'buySet' | 'claimTier'> & {
   claimQuest(profileId: string, instanceId: string): Maybe<QuestOutcome>;
@@ -215,17 +218,31 @@ export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; conn
     const m = mode(profileId);
     return m === 'local' || !server ? local : m === 'live' ? server.adapter : offlineAdapter;
   };
+  /** Per profile: the level its last card reached, and the account and XP that card started from. Another account or XP makes it void. */
+  const listed = new Map<string, { account: string | null; from: number; level: number }>();
   const port: EconomyPort = {
     mode,
     awardsLocally: profileId => mode(profileId) === 'local',
     settle(p, st, run) {
       if (port.awardsLocally(p.id)) return run();
-      const { gold, xp } = st, inventory = [...p.inventory];
-      const out = run();
-      // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
-      const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
-      st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
-      return out;
+      const { gold, xp, rewardLevel } = st, inventory = [...p.inventory], booked = port.view(p.id);
+      // The stored XP misses every match the server booked, as it is set back below. Without a read yet, it is all there is.
+      const account = server?.svc.account() ?? null, from = booked?.xp ?? xp, last = listed.get(p.id);
+      const paid = booked ? levelFor(from) : rewardLevel ?? 1;
+      try {
+        st.xp = from;
+        // The next match can end before a read brings the last one: from the same XP, its card must not list the same level again.
+        st.rewardLevel = last && last.account === account && last.from === from ? Math.max(paid, last.level) : paid;
+        const out = run();
+        listed.set(p.id, { account, from, level: st.rewardLevel });
+        return out;
+      } finally {
+        // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
+        const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
+        st.gold = gold; st.xp = xp;
+        if (rewardLevel === undefined) delete st.rewardLevel; else st.rewardLevel = rewardLevel;
+        p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
+      }
     },
     careerGoldOnServer: () => server?.svc.signedIn() ?? false,
     view(profileId) {

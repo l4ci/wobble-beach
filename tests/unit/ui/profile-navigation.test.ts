@@ -23,7 +23,7 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
 }
 
 function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts['statsPreview']; openLeaderboard?: () => void } = {}) {
-  const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
+  const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {}, scrollIntoView() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[], skin: { id: 'bumps', parts: [] as string[] } };
@@ -51,6 +51,26 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts
   stats = mountStats(document.createElement() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
   return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
+
+describe('the editor opened by Change on the leaderboard (#2882)', () => {
+  it('Close goes back to the leaderboard', () => {
+    const openLeaderboard = vi.fn(), s = setup({ openLeaderboard });
+    s.screen.show('leaderboard');
+    expect(s.screen.from()).toBe('leaderboard');
+    expect(s.screen.tab()).toBe('settings');
+    s.get('pf-back').fire('click');
+    expect(openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
+  });
+  it('a profile still open under the leaderboard keeps its own opener, so Close does not circle between the two', () => {
+    const openLeaderboard = vi.fn(), s = setup({ openLeaderboard });
+    s.screen.show('step1');
+    s.screen.show('leaderboard');
+    expect(s.screen.from()).toBe('step1');
+    s.get('pf-back').fire('click');
+    expect(openLeaderboard).not.toHaveBeenCalled();
+    expect(s.homeReturn.to).toHaveBeenCalledWith('m-step1');
+  });
+});
 
 describe('stats preview', () => {
   const previewed = () => { const st = newProfileStats(); st.smashes = 77; st.touches = 80; return st; };

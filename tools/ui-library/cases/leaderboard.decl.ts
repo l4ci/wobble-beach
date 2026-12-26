@@ -5,8 +5,8 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 14;
 export const caseDecls = [
-  kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'medals', 'reloading', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'rules-help'),
-  kase('leaderboard-hidden', 'hidden', 'hide-help'),
+  kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'provisional', 'no-entry', 'unrated', 'searching', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'reloading', 'reload-error', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'scopes-long'),
+  kase('leaderboard-hidden', 'hidden'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
   kase('own-profile', 'public', 'private', 'friends', 'guest', 'no-matches', 'purist'),
   kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friend-unplayed', 'friends-only', 'friends-only-add', 'self'),
@@ -20,14 +20,13 @@ const PLAYER_STATES = ['public', 'private', 'not-found', 'loading', 'offline'];
 export const obligations: readonly Obligation[] = [
   at(`${U}leaderboard.ts`, 'ui-module', 'screen module', ['ready'], ['leaderboard']),
   // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
-  at('src/ui/screens/defs.ts', 'screen:m-leaderboard', 'leaderboard screen', ['off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
-  at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
+  at('src/ui/screens/defs.ts', 'screen:m-leaderboard', 'leaderboard screen', ['off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'provisional', 'unrated', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
   // The shared empty state (#2614) with the trophy: no account server, and an empty board.
   at(`${C}empty-state.ts`, 'state:EmptyStateIconId.achievement:trophy', 'empty state icon', ['off', 'empty'], ['leaderboard']),
-  // A guest's Sign in (#2322), in place of the own line.
-  at(LB, 'control:button#lb-signin', 'sign-in button', ['guest'], ['leaderboard']),
+  // One button builder: Retry, and the one button of the bar (#2882): Sign in for a guest (#2322), Play Ranked without a rank, Change for a private profile.
+  at(LB, 'control:button.btn', 'message and bar button', ['error', 'off', 'guest', 'unrated', 'inactive', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
   // Regional boards (#1699): the selected scope, with the fallback to Global when the selected board is gone.
-  at(XL, 'state:LeaderboardScope.global', 'leaderboard scope', ['scopes', 'scope-fallback'], ['leaderboard']),
+  at(XL, 'state:LeaderboardScope.global', 'leaderboard scope', ['scopes', 'scope-fallback', 'scopes-long'], ['leaderboard']),
   at(XL, 'state:LeaderboardScope.continent', 'leaderboard scope', ['scopes'], ['leaderboard']),
   at(XL, 'state:LeaderboardScope.country', 'leaderboard scope', ['scope-country'], ['leaderboard']),
   ...same(XL, 'LeaderboardView.status', ['off', 'loading', 'ready', 'error'], 'leaderboard status', 'leaderboard'),

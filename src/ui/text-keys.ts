@@ -10,6 +10,7 @@ import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
+import type { TurnRefusal } from '../config/online-view';
 import type { FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
 import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
@@ -116,3 +117,6 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('questHelp', () => QUEST_CATALOGUE.map(q => q.id), questHelpKey),
   family('questModifier', () => unique(QUEST_MODIFIERS.map(([rule, value]) => questModifier({ rule, value }))), questModifierKey),
 ];
+
+/** "Relay full" only when it is; otherwise the relay has no place for this network. */
+export const turnRefusalKey = (reason: TurnRefusal): TextKey => reason === 'global' ? 'online.turn.unavailable' : 'online.turn.limited';

@@ -1,9 +1,10 @@
-import type { OnlineConnPhase, OnlineFailure } from '../config/online-view';
+import type { OnlineConnPhase, OnlineFailure, TurnRefusal } from '../config/online-view';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
 export type OnlineConnEvent =
-  | { type: 'reset' | 'searching' | 'connecting' | 'found' | 'turnUnavailable' }
+  | { type: 'reset' | 'searching' | 'connecting' | 'found' }
+  | { type: 'turnUnavailable'; reason: TurnRefusal }
   | { type: 'hosting'; privateRoom?: boolean }
   | { type: 'joining'; code: string; privateRoom?: boolean }
   | { type: 'roomCode'; code: string }
@@ -68,7 +69,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'roomCode': c.code = e.code; break;
         case 'connecting': c.phase = 'connecting'; break;
         case 'found': c.phase = 'found'; break;
-        case 'turnUnavailable': c.turnUnavailable = true; break;
+        case 'turnUnavailable': c.turnUnavailable = e.reason; break;
         case 'pairType': c.pairType = e.value; break;
         case 'failed': c.phase = 'failed'; c.error = e.error; break;
         case 'rematchFailed': c.error = e.error; break;

@@ -1,5 +1,5 @@
 import type { AfkEvidence } from '../net/protocol';
-import { intentional } from '../sim/input-intent';
+import { intentional, type IntentState } from '../sim/input-intent';
 import type { InputFrame } from '../sim/types';
 
 /** Inactivity before the warning, and the whole span until the (T2) expiry: 15 s warning + 15 s countdown. */
@@ -34,7 +34,9 @@ export const AFK_MAX_STEP_MS = 1_000;
 const RESEND_MS = 250;
 export const afkResendDue = (r: AfkRun, now: number): boolean => now - r.sentAt >= RESEND_MS;
 
-type Pair<T> = [T, T];
+/** Never written in place: `afkStep` copies a state shallowly, so an old and a new state share their pairs. */
+type Pair<T> = readonly [T, T];
+const withSide = <T>(p: Pair<T>, side: 0 | 1, value: T): Pair<T> => side === 0 ? [value, p[1]] : [p[0], value];
 export interface AfkSideView { warning: boolean; left: number }
 export interface AfkSnapshot { serial: number; elapsed: [number, number] }
 /** Pure state: every time is passed in, nothing reads a clock. `elapsed` is eligible inactivity per side in ms. */
@@ -68,18 +70,20 @@ export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1]
 /** Feeds one actual (confirmed) frame. Preview or predicted frames must never come here. */
 export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: InputFrame): void {
   if (tick <= s.watermark[side]) return;
-  s.watermark[side] = tick;
-  const active = intentional(s, side, frame);
+  s.watermark = withSide(s.watermark, side, tick);
+  const intent: IntentState = { axisOn: [...s.axisOn], drag: [...s.drag] };   // `intentional` writes into what it is given
+  const active = intentional(intent, side, frame);
+  s.axisOn = intent.axisOn; s.drag = intent.drag;
   if (!active) return;
-  s.lastActive[side] = tick;
-  if (s.elapsed[side] < AFK_EXPIRE_MS) { s.elapsed[side] = 0; return; }
+  s.lastActive = withSide(s.lastActive, side, tick);
+  if (s.elapsed[side] < AFK_EXPIRE_MS) { s.elapsed = withSide(s.elapsed, side, 0); return; }
   const c = s.cross[side];
-  if (c === null) s.late[side] = Math.min(s.late[side] ?? tick, tick);   // too early to judge: the crossing tick decides
+  if (c === null) s.late = withSide(s.late, side, Math.min(s.late[side] ?? tick, tick));   // too early to judge: the crossing tick decides
   else if (tick < c) resetSide(s, side);
 }
 
 function resetSide(s: AfkState, side: 0 | 1): void {
-  s.elapsed[side] = 0; s.deadline[side] = null; s.cross[side] = null; s.late[side] = null;
+  s.elapsed = withSide(s.elapsed, side, 0); s.deadline = withSide(s.deadline, side, null); s.cross = withSide(s.cross, side, null); s.late = withSide(s.late, side, null);
 }
 
 /** True when `side` showed intentional activity at or after its latched crossing: it played on after running out. */
@@ -107,7 +111,7 @@ export function noteCross(s: AfkState, side: 0 | 1, tick: number): boolean {
   if (s.cross[side] !== null) return true;
   const early = s.late[side];
   if (early !== null && early < tick) { resetSide(s, side); return true; }
-  s.cross[side] = tick; s.late[side] = null;
+  s.cross = withSide(s.cross, side, tick); s.late = withSide(s.late, side, null);
   return true;
 }
 
@@ -116,7 +120,7 @@ export function advanceAfk(s: AfkState, now: number, eligible: boolean): void {
   if (eligible && s.lastNow !== null && now > s.lastNow) {
     const dt = now - s.lastNow;
     for (const i of [0, 1] as const) {
-      if (s.deadline[i] === null && s.elapsed[i] + dt >= AFK_EXPIRE_MS) s.deadline[i] = s.eligible + (AFK_EXPIRE_MS - s.elapsed[i]);
+      if (s.deadline[i] === null && s.elapsed[i] + dt >= AFK_EXPIRE_MS) s.deadline = withSide(s.deadline, i, s.eligible + (AFK_EXPIRE_MS - s.elapsed[i]));
     }
     s.eligible += dt;
     s.elapsed = [Math.min(AFK_EXPIRE_MS, s.elapsed[0] + dt), Math.min(AFK_EXPIRE_MS, s.elapsed[1] + dt)];
@@ -142,7 +146,7 @@ export function takeSnapshot(s: AfkState, now: number): AfkSnapshot | null {
 export function adoptAfk(s: AfkState, snap: AfkSnapshot, now: number): boolean {
   if (snap.serial <= s.serial) return false;
   s.serial = snap.serial; s.elapsed = [snap.elapsed[0], snap.elapsed[1]]; s.lastNow = now;
-  for (const i of [0, 1] as const) if (s.elapsed[i] < AFK_EXPIRE_MS) s.cross[i] = null;
+  for (const i of [0, 1] as const) if (s.elapsed[i] < AFK_EXPIRE_MS) s.cross = withSide(s.cross, i, null);
   return true;
 }
 

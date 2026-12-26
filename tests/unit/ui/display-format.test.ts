@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '../../../src/i18n';
 import { ratingLine, statusModel } from '../../../src/ui/screens/online-status';
-import { leaderboardMe, leaderboardRow } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBar, leaderboardRow } from '../../../src/ui/screens/leaderboard';
 import { ratingRowModel } from '../../../src/ui/components/rating-change';
 import { formatTicks as replayTime } from '../../../src/config/display-format';
 import { timeLeftText } from '../../../src/render/hud';
@@ -24,8 +24,8 @@ describe('rating display across screens', () => {
       .toBe(t('online.rating.provisional', { rating: '1500' }));
     expect(leaderboardRow({ rank: 1, name: 'Ada', country: 'DE', rating: 1499.6, games: 30, provisional: false, you: false }))
       .toContain('<span class="lb-rating">1500</span>');
-    expect(leaderboardMe({ state: 'hidden', rating: 1499.6, games: 30, provisional: false }, 30))
-      .toContain(t('screens.leaderboard.meHidden', { rating: '1500' }));
+    expect(leaderboardBar({ me: { state: 'listed', row: { rank: 1, name: 'Ada', country: 'DE', rating: 1499.6, games: 30, provisional: false, you: true } }, activeDays: 30 }, 'on'))
+      .toContain('<b>1500</b>');
     expect(ratingRowModel(true, { kind: 'rated', before: 1512.4, after: 1499.6, provisional: false }))
       .toMatchObject({ before: '1512', after: '1500', delta: { text: '−12', tone: 'loss' } });
   });

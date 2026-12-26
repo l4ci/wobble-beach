@@ -185,12 +185,12 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
 
   it('clears the guest own expiry when its activity predates the latched crossing tick', () => {
     const own = createAfk();
-    own.elapsed[1] = AFK_EXPIRE_MS;
+    own.elapsed = [0, AFK_EXPIRE_MS];
     expect(noteCross(own, 1, 100)).toBe(true);
     observeActivity(own, 1, 90, RIGHT);   // a frame numbered before the crossing: the side was not idle yet
     expect(own.elapsed[1]).toBe(0);
     const late = createAfk();
-    late.elapsed[1] = AFK_EXPIRE_MS; noteCross(late, 1, 100);
+    late.elapsed = [0, AFK_EXPIRE_MS]; noteCross(late, 1, 100);
     observeActivity(late, 1, 120, RIGHT);   // after it: too late
     expect(late.elapsed[1]).toBe(AFK_EXPIRE_MS);
   });

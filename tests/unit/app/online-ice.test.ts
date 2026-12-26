@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService } from '../../../src/app/online-service';
 import { createAppState } from '../../../src/game/state';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { t as text } from '../../../src/i18n';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import { ICE_SERVERS } from '../../../src/config/net';
 import { fakeSignaling } from '../net/fake-webrtc';
 
 const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '3600:random', credential: 'derived' }];
-function setup({ waitCertificate = false, allowTurn = true, skinParts = undefined as (() => Promise<void> | null) | undefined } = {}) {
+function setup({ waitCertificate = false, allowTurn = true, skinParts = undefined as (() => Promise<void> | null) | undefined, notify = (_text: string) => {} } = {}) {
   let resolve!: (certificate: RTCCertificate | null) => void;
   const certificate = vi.fn(() => new Promise<RTCCertificate | null>(r => { resolve = r; }));
   const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
@@ -17,7 +18,7 @@ function setup({ waitCertificate = false, allowTurn = true, skinParts = undefine
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers: ICE_SERVERS, allowTurn,
     build: () => 'test', now: Date.now, rng: seededRng(2),
-    openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
+    openMatch() {}, changed() {}, startBot() {}, notify, download() {},
     ...(skinParts ? { skinParts } : {}),
     net: { connectSignaling, connectPeer, ...(waitCertificate ? { certificate } : {}) } });
   return { svc, app, certificate, connectPeer, connectSignaling, resolve: (cert: RTCCertificate | null = null) => resolve(cert) };
@@ -95,6 +96,15 @@ describe('signaling ICE configuration', () => {
     expect(u.connectPeer.mock.calls[2][0].turn).toBe(retryFirst.turn);
     expect(u.connectPeer.mock.calls[2][0].iceServers).toBe(ICE_SERVERS);
     u.svc.leave();
+  });
+
+  it.each([['address', 'online.turn.limited'], ['global', 'online.turn.unavailable']] as const)('a relay refusal for the %s limit shows its own message', (reason, key) => {
+    const notify = vi.fn();
+    const t = setup({ notify }); start(t, 'guest');
+    t.connectPeer.mock.calls[0][0].onTurnUnavailable?.(reason);
+    expect(notify.mock.calls).toEqual([[text(key)]]);
+    expect(t.app.session.online.conn.turnUnavailable).toBe(reason);
+    t.svc.leave();
   });
 
   it.each(['host', 'guest', 'quick'] as const)('%s preserves the debug STUN-only setting', role => {

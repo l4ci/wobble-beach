@@ -7,9 +7,10 @@ import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import type { OnlineRating } from '../config/online-view';
+import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { RANKED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
+import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';
@@ -342,7 +343,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {
     const held = g.run(r => {
+      const replaced = r.link;
       r.link = l; watch(g, l);
+      if (replaced && replaced !== l) replaced.close();   // after a reconnect; its close is no news: `r.link` is the new one
       if (c.role === 'guest') { r.inbox?.dispose(); r.inbox = bufferHello(l.channel); }
       return true;
     });
@@ -350,9 +353,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     showPair(g, l);
     return true;
   }
-  function turnUnavailable(): void {
-    match.conn.apply({ type: 'turnUnavailable' });
-    d.notify(t('online.turn.unavailable'));
+  function turnUnavailable(reason: TurnRefusal): void {
+    match.conn.apply({ type: 'turnUnavailable', reason });
+    d.notify(t(turnRefusalKey(reason)));
   }
   const reconnector = createReconnect<OnlineAttemptState>({
     playlist: () => o.playlist ?? undefined,

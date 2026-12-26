@@ -1,162 +1,151 @@
 import { describe, expect, it } from 'vitest';
-import { leaderboardBody, leaderboardHelp, leaderboardRow, leaderboardScopeTabs } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBar, leaderboardBody, leaderboardRow, leaderboardScopeTabs, leaderboardWhen } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
 
 const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
   ({ rank, name, country: 'DE', rating: 1600 - rank, games: 30, provisional: false, you: false, ...extra });
-const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisional: true })];
+const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy'), row(4, 'Di'), row(5, 'Ed', { provisional: true })];
 /** The same top when the own account is not part of it (the server marks `you` only on the own row). */
 const others = top.map(r => ({ ...r, you: false }));
 const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30, regional: [] } });
+const board = (rows: LeaderboardRow[]): string => leaderboardBody(ready({ state: 'unrated' }, rows));
+const bar = (me: LeaderboardMe, play: Parameters<typeof leaderboardBar>[1] = 'on'): string => leaderboardBar({ me, activeDays: 30 }, play);
 
-const messages: Record<string, string> = {
-  off: t('screens.leaderboard.signin'),
-  guest: t('screens.leaderboard.meGuest'),
-  loading: t('screens.leaderboard.loading'),
-  error: t('screens.leaderboard.error'),
-  empty: t('screens.leaderboard.empty'),
-  hidden: t('screens.leaderboard.meHidden', { rating: 1234 }),
-  noEntry: t('screens.leaderboard.meNoEntry', { rating: 1100 }),
-  unrated: t('screens.leaderboard.meUnrated'),
-  inactive: t('screens.leaderboard.meInactive', { days: 30 }),
-};
+/** The podium places in document order: class of the place, the number on the step, and what the plate says. */
+const steps = (html: string) => [...html.matchAll(/<li class="(lb-at-[^"]*)"[^>]*>(.*?)<\/li>/gs)].map(m => ({
+  cls: m[1]!, number: /<b class="lb-block">(\d+)<\/b>/.exec(m[2]!)?.[1], figure: m[2]!.includes('beach-figure'), flag: m[2]!.includes('class="lb-pole"'),
+  name: /<span class="lb-plate-name">(.*?)<\/span>/s.exec(m[2]!)?.[1], rating: /<b class="lb-plate-rating">(.*?)<\/b>/.exec(m[2]!)?.[1], html: m[2]!,
+}));
+const listed = (html: string) => [...html.matchAll(/<li class="(lb-row[^"]*)"[^>]*><span class="lb-rank">(\d+)<\/span>.*?class="lb-name"[^>]*>(.*?)<\/(?:a|span)>/gs)].map(m => [m[1], m[2], m[3]]);
 
-describe('leaderboard screen body (#1334 AC-2)', () => {
-  // Each state renders its own message and none of the other states' messages.
-  const rendered: Record<string, () => string> = {
-    off: () => leaderboardBody({ status: 'off', reply: null }),
-    guest: () => leaderboardBody(ready({ state: 'guest' }, others)),
-    loading: () => leaderboardBody({ status: 'loading', reply: null }),
-    error: () => leaderboardBody({ status: 'error', reply: null }),
-    empty: () => leaderboardBody(ready({ state: 'listed', row: row(1, 'X') }, [])),
-    hidden: () => leaderboardBody(ready({ state: 'hidden', rating: 1234, games: 12, provisional: false }, others)),
-    noEntry: () => leaderboardBody(ready({ state: 'no-entry', rating: 1100, games: 12, provisional: false }, others)),
-    unrated: () => leaderboardBody(ready({ state: 'unrated' }, others)),
-    inactive: () => leaderboardBody(ready({ state: 'inactive', rating: 1100, games: 12, provisional: false, hidden: false }, others)),
-  };
-  it.each(Object.keys(rendered))('the %s state renders its message and no other', state => {
-    const html = rendered[state]();
-    expect(html).toContain(messages[state]);
-    for (const [other, text] of Object.entries(messages)) if (other !== state) expect(html, `${state} shows the ${other} message`).not.toContain(text);
+describe('leaderboard podium (#2882 AC-1, AC-2, AC-7)', () => {
+  it('the first three stand on it with name, flag and rating; the list starts below them', () => {
+    const html = board(others);
+    expect(steps(html).map(s => [s.cls, s.number, s.name, s.rating, s.flag, s.figure])).toEqual([
+      ['lb-at-1 place-1', '1', 'Ada', '1599', true, false], ['lb-at-2 place-2', '2', 'Bo', '1598', true, false], ['lb-at-3 place-3', '3', 'Cy', '1597', true, false],
+    ]);
+    expect(listed(html).map(r => r[2])).toEqual(['Di', 'Ed']);
   });
-  it('off (no account server) keeps the sign-in hint and no list', () => {
-    const html = leaderboardBody({ status: 'off', reply: null });
-    expect(html).toContain(messages.off);
+  it('your wobble stands on your step in place of the flag', () => {
+    const own = steps(board(top));
+    expect(own.map(s => [s.figure, s.flag])).toEqual([[false, true], [true, false], [false, true]]);
+    expect(own[1]!.cls).toBe('lb-at-2 place-2 you');
+    expect(board(top)).toMatch(/<li class="lb-at-2 place-2 you" aria-current="true">/);
+  });
+  it('tied players get the step of their shared rank, wherever they stand', () => {
+    const places = (ranks: number[]) => steps(board(ranks.map((r, i) => row(r, `P${i}`)))).map(s => [s.cls, s.number]);
+    expect(places([1, 2, 2, 4])).toEqual([['lb-at-1 place-1', '1'], ['lb-at-2 place-2', '2'], ['lb-at-3 place-2', '2']]);
+    expect(places([1, 1, 3])).toEqual([['lb-at-1 place-1', '1'], ['lb-at-2 place-1', '1'], ['lb-at-3 place-3', '3']]);
+    expect(places([1, 1, 1])).toEqual([['lb-at-1 place-1', '1'], ['lb-at-2 place-1', '1'], ['lb-at-3 place-1', '1']]);
+  });
+  it('tied players without a step lead the list with the same rank and medal', () => {
+    expect(listed(board([row(1, 'A'), row(1, 'B'), row(1, 'C'), row(1, 'D'), row(1, 'E', { you: true }), row(6, 'F')])))
+      .toEqual([['lb-row place-1', '1', 'D'], ['lb-row you place-1', '1', 'E'], ['lb-row', '6', 'F']]);
+    expect(listed(board([row(1, 'A'), row(2, 'B'), row(3, 'C'), row(3, 'D'), row(5, 'E')]))).toEqual([['lb-row place-3', '3', 'D'], ['lb-row', '5', 'E']]);
+  });
+  it('fewer than three players leave steps out and have no list', () => {
+    const html = board([row(1, 'Ada'), row(2, 'Bo')]);
+    expect(steps(html).map(s => s.name)).toEqual(['Ada', 'Bo']);
     expect(html).not.toContain('lb-row');
+    expect(steps(board([row(1, 'Ada')]))).toHaveLength(1);
   });
-  it('#2322 a guest sees the list and, in place of the own line, the invitation with a Sign in button', () => {
-    const html = leaderboardBody(ready({ state: 'guest' }, others));
-    expect(html).toContain('<ol class="lb-list"');
-    expect(html).not.toContain('aria-current');
-    expect(html).toMatch(new RegExp(`<p class="lb-me">${messages.guest}</p><button class="btn" id="lb-signin" type="button">${t('screens.leaderboard.signIn')}</button>`));
+  it('a plate with a public id links to the profile; without one it is plain', () => {
+    const ID = 'AbCdEfGhIjKlMnOpQrSt-_', html = board([row(1, 'Ada', { publicId: ID }), row(2, 'Bo', { publicId: 'short' })]);
+    expect(html).toContain(`<a class="lb-plate" href="#/p/${ID}">`);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(steps(html).map(s => s.name)).toEqual(['Ada', 'Bo']);
   });
-  it('#2322 a guest on an empty board still gets the invitation', () => {
-    const html = leaderboardBody(ready({ state: 'guest' }, []));
-    expect(html).toContain(messages.empty);
-    expect(html).toContain('id="lb-signin"');
-  });
-  it('loading shows the loading message', () => {
-    expect(leaderboardBody({ status: 'loading', reply: null })).toContain(messages.loading);
-  });
-  it('error shows the message and a Retry button', () => {
-    const html = leaderboardBody({ status: 'error', reply: null });
-    expect(html).toContain(messages.error);
-    expect(html).toContain('id="lb-retry"');
-  });
-  it('an empty board says so and still shows the own line', () => {
-    const html = leaderboardBody(ready({ state: 'unrated' }, []));
-    expect(html).toContain(messages.empty);
-    expect(html).toContain(messages.unrated);
-    expect(html).not.toContain('lb-row');
-  });
-});
-
-describe('leaderboard list (#1334 AC-1)', () => {
-  it('lists rank, flag, name and rating in tabular rows', () => {
-    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
-    expect(html.match(/class="lb-row[ "]/g)).toHaveLength(3);
-    for (const r of top) { expect(html).toContain(r.name); expect(html).toContain(String(r.rating)); }
-    expect(html).toContain('lb-flag');
-  });
-  it('highlights the own row inside the top and adds no gap', () => {
-    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
-    expect(html).toMatch(/<li class="lb-row you place-2"[^>]*>(?:(?!<\/li>).)*Bo/s);
-    expect(html.match(/class="lb-row you[ "]/g)).toHaveLength(1);
-    expect(html).not.toContain('lb-gap');
-  });
-  it('marks provisional ratings', () => {
-    const html = leaderboardBody(ready({ state: 'listed', row: top[1] }));
-    expect(html).toMatch(/<li class="lb-row[^"]*"[^>]*>(?:(?!<\/li>).)*Cy(?:(?!<\/li>).)*lb-prov/s);
-    expect(html.match(/lb-prov/g)).toHaveLength(1);
-  });
-  it('shows an own row outside the top after a gap', () => {
-    const me = row(140, 'Zed', { you: true, rating: 1012 });
-    const html = leaderboardBody(ready({ state: 'listed', row: me }, others));
-    const gap = html.indexOf('lb-gap'), own = html.indexOf('Zed');
-    expect(gap).toBeGreaterThan(html.indexOf('Cy'));
-    expect(own).toBeGreaterThan(gap);
-    expect(html).toContain('140');
-    expect(html).toMatch(/<li class="lb-row you"[^>]*>(?:(?!<\/li>).)*Zed/s);
-  });
-  it('hidden shows the rating', () => {
-    const html = leaderboardBody(ready({ state: 'hidden', rating: 1234, games: 12, provisional: false }, others));
-    expect(html).toContain(messages.hidden);
-    expect(html).toContain('1234');
-    expect(html).not.toContain('lb-row you');
-  });
-  it('no-entry shows the rating', () => {
-    const html = leaderboardBody(ready({ state: 'no-entry', rating: 1100, games: 3, provisional: true }, others));
-    expect(html).toContain(messages.noEntry);
-    expect(html).toContain('1100');
-  });
-  it('unrated asks to play Ranked', () => {
-    expect(leaderboardBody(ready({ state: 'unrated' }, others))).toContain(messages.unrated);
-  });
-  it('keeps tied server ranks in order', () => {
-    const tied = [row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')];
-    const html = leaderboardBody(ready({ state: 'unrated' }, tied));
-    expect([...html.matchAll(/<span class="lb-rank">(\d+)<\/span>/g)].map(m => m[1])).toEqual(['1', '2', '2', '4']);
-  });
-  // Medals (#2818) follow the rank, not the position: two players on rank 2 both get silver and rank 4 gets none.
-  it('marks the places 1 to 3 for a medal, also with ties and on the own row', () => {
-    const classes = (rows: LeaderboardRow[]): string[] => [...leaderboardBody(ready({ state: 'unrated' }, rows)).matchAll(/<li class="([^"]*)"/g)].map(m => m[1]!);
-    expect(classes([row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy'), row(4, 'Di'), row(12, 'Ed')]))
-      .toEqual(['lb-row place-1', 'lb-row you place-2', 'lb-row place-3', 'lb-row', 'lb-row']);
-    expect(classes([row(1, 'Ada'), row(2, 'Bo'), row(2, 'Cy'), row(4, 'Di')])).toEqual(['lb-row place-1', 'lb-row place-2', 'lb-row place-2', 'lb-row']);
-  });
-  // A second opening keeps the last board while it reads (#1414); a line above it would push the rows down and up again (#2818 AC-4).
-  it('draws a kept board the same while it reloads', () => {
-    const board = ready({ state: 'unrated' }, others);
-    expect(leaderboardBody({ ...board, status: 'loading' })).toBe(leaderboardBody(board));
-  });
-  // The server decides (#1438): the mark follows `provisional`, whatever the game count says.
-  it.each([['hidden', 'meHidden'], ['no-entry', 'meNoEntry']] as const)('%s marks the rating the server calls provisional', (state, text) => {
-    const line = (games: number, provisional: boolean) =>
-      leaderboardBody(ready({ state, rating: 1100, games, provisional }, others)).match(/<p class="lb-me">.*?<\/p>/s)?.[0] ?? '';
-    expect(line(30, true)).toContain(t(`screens.leaderboard.${text}`, { rating: 1100 }));
-    expect(line(30, true)).toContain('class="lb-prov"');
-    expect(line(3, false)).not.toContain('lb-prov');
-  });
-  it('escapes names', () => {
-    const html = leaderboardBody(ready({ state: 'unrated' }, [row(1, '<img src=x>')]));
-    expect(html).toContain('&lt;img src=x&gt;');
+  it('escapes names on the podium and in the list', () => {
+    const html = board([1, 2, 3, 4].map(r => row(r, '<img src=x>')));
+    expect(html.match(/&lt;img src=x&gt;/g)).toHaveLength(4);
     expect(html).not.toContain('<img src=x>');
   });
 });
 
-describe('inactive own line and the 30-day rule (#1699 AC-9, AC-11)', () => {
-  it('says there is no rank, why, and how to return', () => {
-    const html = leaderboardBody(ready({ state: 'inactive', rating: 1100, games: 3, provisional: true, hidden: false }, others));
-    expect(html).toContain('Kein Rang');
-    expect(html).toContain('30 Tagen');
-    expect(html).toMatch(/Spiel[e]? ein Ranked-Match/);
-    expect(html).not.toContain('lb-row you');
+describe('a provisional rating says so in words (#2882 AC-5)', () => {
+  const words = t('screens.leaderboard.provisional');
+  it('under the name in the list and on the podium, never with a "?"', () => {
+    const html = board([row(1, 'Ada', { provisional: true }), row(2, 'Bo'), row(3, 'Cy'), row(4, 'Di'), row(5, 'Ed', { provisional: true })]);
+    expect(steps(html).map(s => s.html.includes(`<small>${words}</small>`))).toEqual([true, false, false]);
+    expect(html).toContain(`<span class="lb-who"><span class="lb-name">Ed</span><small>${words}</small></span>`);
+    expect(html.split(words)).toHaveLength(3);
+    expect(html).not.toContain('lb-prov');
   });
-  it('the rules tip names the activity rule with the window of the reply and the regional boards, not the visibility hint', () => {
-    expect(leaderboardHelp(14)).toBe(`${t('screens.leaderboard.activeHint', { days: 14 })} ${t('screens.leaderboard.regionHint')}`);
-    expect(leaderboardHelp(14)).not.toContain(t('screens.profile.visibilityHint'));
+  it('in the bar as the label of the rating', () => {
+    expect(bar({ state: 'listed', row: row(7, 'Ada', { provisional: true }) })).toContain(`<span>${words}</span>`);
+    expect(bar({ state: 'listed', row: row(7, 'Ada') })).toContain(`<span>${t('online.rating.label')}</span>`);
+  });
+});
+
+describe('the bar shows the own state (#2882 AC-3)', () => {
+  const hidden: LeaderboardMe = { state: 'hidden', rating: 1234, games: 12, provisional: false };
+  const cases: Record<string, [LeaderboardMe, string, string | null]> = {
+    guest: [{ state: 'guest' }, t('screens.leaderboard.meGuest'), 'lb-signin'],
+    unrated: [{ state: 'unrated' }, t('screens.leaderboard.meUnrated'), 'lb-play'],
+    inactive: [{ state: 'inactive', rating: 1234, games: 12, provisional: false, hidden: false }, t('screens.leaderboard.meIdle', { days: 30 }), 'lb-play'],
+    hidden: [hidden, t('screens.leaderboard.meHidden'), 'lb-change'],
+    'inactive and hidden': [{ state: 'inactive', rating: 1234, games: 12, provisional: false, hidden: true }, t('screens.leaderboard.meHidden'), 'lb-change'],
+    'no entry': [{ state: 'no-entry', rating: 1234, games: 12, provisional: true }, t('screens.leaderboard.meNoEntry'), null],
+  };
+  it.each(Object.entries(cases))('%s: one sentence and at most one button, without a rating', (_name, [me, text, button]) => {
+    const html = bar(me);
+    expect(html).toContain(`<p class="lb-say">${text}</p>`);
+    expect([...html.matchAll(/<button[^>]* id="([^"]+)"/g)].map(m => m[1])).toEqual(button ? [button] : []);
+    expect(html).not.toContain('1234');
+    expect(html).not.toContain('lb-place');
+  });
+  it('listed: rank and rating, also outside the shown rows; no extra row for you', () => {
+    const me = row(140, 'Zed', { you: true, rating: 1011.6 });
+    const html = bar({ state: 'listed', row: me });
+    expect(html).toContain('<b>140</b>');
+    expect(html).toContain('<b>1012</b>');
+    expect(html).not.toContain('<button');
+    expect(leaderboardBody(ready({ state: 'listed', row: me }, others))).not.toMatch(/Zed|lb-gap/);
+  });
+  it('over a match no search starts from here: the sentence stays, the button goes', () => {
+    expect(bar({ state: 'unrated' }, 'none')).toContain(t('screens.leaderboard.meUnrated'));
+    expect(bar({ state: 'unrated' }, 'none')).not.toContain('<button');
+    expect(bar(hidden, 'none')).toContain('id="lb-change"');
+  });
+  it('always has your wobble', () => {
+    for (const [me] of Object.values(cases)) expect(bar(me).match(/beach-figure/g)).toHaveLength(1);
+  });
+});
+
+describe('leaderboard messages (#1334 AC-2, #2882 AC-6)', () => {
+  const messages = {
+    off: t('screens.leaderboard.signin'), loading: t('screens.leaderboard.loading'), error: t('screens.leaderboard.error'), empty: t('screens.leaderboard.empty'),
+  };
+  const rendered: Record<keyof typeof messages, string> = {
+    off: leaderboardBody({ status: 'off', reply: null }), loading: leaderboardBody({ status: 'loading', reply: null }),
+    error: leaderboardBody({ status: 'error', reply: null }), empty: board([]),
+  };
+  it.each(Object.keys(messages) as (keyof typeof messages)[])('%s renders its message and no other, without a podium', state => {
+    for (const [other, text] of Object.entries(messages)) expect(rendered[state].includes(text), `${state}: ${other}`).toBe(other === state);
+    expect(rendered[state]).not.toMatch(/lb-stage|lb-row/);
+  });
+  it('no account server offers the sign-in, an error the retry', () => {
+    expect(rendered.off).toContain('id="lb-signin"');
+    expect(rendered.error).toContain('id="lb-retry"');
+    expect(rendered.loading + rendered.empty).not.toContain('<button');
+  });
+  // A second opening keeps the last board while it reads (#1414); a line above it would push the rows down and up again (#2818 AC-4).
+  it('draws a kept board the same while it reloads', () => {
+    const kept = ready({ state: 'unrated' }, others);
+    expect(leaderboardBody({ ...kept, status: 'loading' })).toBe(leaderboardBody(kept));
+  });
+  it('a kept board stays under the error with its retry', () => {
+    const html = leaderboardBody({ ...ready({ state: 'unrated' }, others), status: 'error' });
+    expect(html).toContain(messages.error);
+    expect(html).toContain('id="lb-retry"');
+    expect(steps(html)).toHaveLength(3);
+  });
+  it('the window beside the tabs is the one the server reports', () => {
+    expect(leaderboardWhen(ready({ state: 'unrated' }).reply)).toBe(t('screens.leaderboard.when', { days: 30 }));
+    expect(leaderboardWhen({ ...ready({ state: 'unrated' }).reply!, activeDays: 14 })).toContain('14');
+    expect(leaderboardWhen(null)).toBe(t('screens.leaderboard.when', { days: 30 }));
   });
 });
 
@@ -170,10 +159,9 @@ describe('regional boards and scope tabs (#1699 S2)', () => {
     return { ...v, reply: { ...v.reply!, regional } };
   };
 
-  it('#2313 a reply without a regional board, and the time before any reply, have the Global tab alone', () => {
-    const global = [{ id: 'global', label: t('screens.leaderboard.scopeGlobal'), controls: 'lb-body', elId: 'lb-scope-global' }];
-    expect(leaderboardScopeTabs(ready({ state: 'unrated' }).reply)).toEqual(global);
-    expect(leaderboardScopeTabs(null)).toEqual(global);
+  it('#2882 AC-4 Global alone is no choice: no tabs without a regional board and before a reply', () => {
+    expect(leaderboardScopeTabs(ready({ state: 'unrated' }).reply)).toEqual([]);
+    expect(leaderboardScopeTabs(null)).toEqual([]);
   });
 
   it('a reply with regional boards gets Global, the continent name and the country name, in that order', () => {
@@ -195,10 +183,6 @@ describe('regional boards and scope tabs (#1699 S2)', () => {
   it('a scope the reply does not carry shows Global', () => {
     expect(leaderboardBody(ready({ state: 'unrated' }), 'country')).toContain('Ada');
   });
-
-  it('the help tip names the regional boards', () => {
-    expect(leaderboardHelp(30)).toContain(t('screens.leaderboard.regionHint'));
-  });
 });
 
 describe('leaderboard name links to the public profile (#2325)', () => {
@@ -214,5 +198,15 @@ describe('leaderboard name links to the public profile (#2325)', () => {
       expect(html).toContain('<span class="lb-name">Ada</span>');
       expect(html).not.toContain('<a ');
     }
+  });
+});
+
+// The server says "unrated" before it looks at the visibility: a first ranked match alone would not list this player.
+describe('the bar of a private profile without a rank (#2882 AC-3)', () => {
+  it.each([{ state: 'unrated' }, { state: 'no-entry', rating: 1180, games: 9, provisional: true }] as LeaderboardMe[])('$state leads to the visibility', me => {
+    const html = leaderboardBar({ me, activeDays: 30 }, 'on', true);
+    expect(html).toContain(t('screens.leaderboard.meHidden'));
+    expect(html).toContain('id="lb-change"');
+    expect(html).not.toContain('id="lb-play"');
   });
 });
