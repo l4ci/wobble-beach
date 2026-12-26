@@ -74,9 +74,12 @@ export interface PresenceObserver {
  */
 export function createPresence(deps: PresenceDeps): PresenceService {
   let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
-  let seat: string | null = null;
+  /** The seat of a match that may be watched. The server keeps it once it has it; one that does not know the message ends the connection. */
+  let seat: { key: string; tries: number; heard: boolean } | null = null;
   let opened = false;
   const observers = new Set<PresenceObserver>();
+  /** Twice at most, so such a server cannot keep this player from their friends for a whole match. */
+  const nameSeat = (): void => { if (socket && opened && seat && !seat.heard && seat.tries < 2) { seat.tries++; socket.send({ t: 'watch-seat', key: seat.key }); } };
   const connection = (next: boolean): void => {
     if (opened === next) return;
     opened = next;
@@ -156,11 +159,12 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       deps.friends.clearPresence();
       s.send({ t: 'hello', pass });
       if (inMatch) s.send({ t: 'state', state: 'match' });
-      if (seat) s.send({ t: 'watch-seat', key: seat });
       connection(true);
+      nameSeat();
     });
     s.onMessage(msg => {
       if (gen !== generation || socket !== s) return;
+      if (seat?.tries) seat.heard = true;
       if (msg.t === 'self-state') deps.friends.setOwnPresence(msg);
       else if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
       else if (msg.t === 'request' || msg.t === 'friends-changed') void deps.friends.refresh({ background: true });
@@ -189,7 +193,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       refused = null;
       if (wanted()) void connect();
     },
-    watchSeat(key) { seat = key; socket?.send({ t: 'watch-seat', key }); },
+    watchSeat(key) { seat = { key, tries: 0, heard: false }; nameSeat(); },
     match(next) {
       if (next === inMatch) return;
       inMatch = next;

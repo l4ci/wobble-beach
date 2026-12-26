@@ -78,7 +78,21 @@ describe('2327 presence service', () => {
     expect(s.m.requests).toHaveLength(3); // Existing pass path only: initial, dropped socket, explicit identity reset.
   });
 
-  it('names the seat of a watched match on every connection, until the match ends', async () => {
+  it('names the seat of a watched match at most twice to a server that ends the connection over it', async () => {
+    const s = setup();
+    s.svc.update(); await s.flush(); s.svc.match(true); s.svc.watchSeat('seat-1');
+    for (let i = 0; i < 5; i++) { s.sockets[i]!.open(); s.sockets[i]!.drop(); while (s.sockets.length === i + 1) { s.fire(); await s.flush(); } }
+    expect(s.sockets.flatMap(x => x.sent).filter(m => m.t === 'watch-seat')).toHaveLength(2);
+    s.svc.watchSeat('seat-2'); s.sockets[5]!.open();
+    expect(s.sockets[5]!.sent).toContainEqual({ t: 'watch-seat', key: 'seat-2' });
+  });
+  it('names the seat of a watched match once to a server that answers, which keeps it over a reconnect', async () => {
+    const s = setup();
+    s.svc.update(); await s.flush(); s.svc.match(true); s.svc.watchSeat('seat-1');
+    s.sockets[0]!.open(); s.sockets[0]!.server({ t: 'friends-changed' }); s.sockets[0]!.drop(); s.fire(); await s.flush(); s.sockets[1]!.open();
+    expect(s.sockets.map(x => x.sent.filter(m => m.t === 'watch-seat').length)).toEqual([1, 0]);
+  });
+  it('names the seat of a watched match on the next connection when the first one gave no answer, until the match ends', async () => {
     const s = setup();
     s.svc.update(); await s.flush();
     s.svc.match(true); s.svc.watchSeat('seat-1');
