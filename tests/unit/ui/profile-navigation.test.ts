@@ -5,12 +5,11 @@ import { newProfileStats } from '../../../src/profile/model';
 import { toast } from '../../../src/ui/components/toast';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
+import type { BoardView } from '../../../src/ui/contracts/board';
 import type { ProfilePorts } from '../../../src/ui/screens/profile';
 import type { StatsPorts } from '../../../src/ui/screens/stats';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
-vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
-vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 const tabRowMock = vi.hoisted(() => vi.fn());
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: tabRowMock }));
@@ -22,53 +21,47 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
   return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
 }
 
-function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts['statsPreview']; openLeaderboard?: () => void } = {}) {
-  const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {}, scrollIntoView() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
+function setup(opts: { purist?: boolean; preview?: StatsPorts['statsPreview']; phase?: 'menu' | 'paused'; board?: BoardView } = {}) {
+  const { get, document } = fakeDom({ hidden: true, absent: [/^pf-tab/, /^pf-board/, 'pf-head', 'pf-list', 'pf-new', 'pf-account', 'pf-invite'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[], skin: { id: 'bumps', parts: [] as string[] } };
   // Like the router: the shown card is visible, the other cards are hidden.
-  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
+  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats', 'm-me']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
+  const showOwnProfile = vi.fn();
   const homeReturn = { to: vi.fn(), title: vi.fn() };
   const ctx = fakePorts<ProfilePorts & StatsPorts>({ session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     statsPreview: opts.preview,
-    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show }, home: homeReturn,
+    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: opts.phase ?? 'menu' }, router: { show }, home: homeReturn,
     recentUnlocks: { ids: () => ['wins'] },
-    cloud: opts.account ? {
-      account: { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } },
-      board: { view: () => ({ status: 'off', visibility: 'public', boardProfileId: null, saving: false, countryChangeAt: null }), publicIdOf: () => null },
-      leaderboard: { view: () => ({ status: 'off', reply: null }), refresh: vi.fn(async () => {}) },
-      friends: { view: () => ({ status: 'off', reply: null, pending: [] }) }, referrals: { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}) },
-    } : null,
-    actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard }, profileActions: { refreshButton, setName },
+    cloud: opts.board ? { account: { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false } }, board: { view: () => opts.board! } } : null,
+    actions: { applyProfileToPlayer1, applyColors, showOwnProfile }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   });
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(document.createElement() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
   stats = mountStats(document.createElement() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
-  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, showOwnProfile, profile };
 }
 
-describe('the editor opened by Change on the leaderboard (#2882)', () => {
-  it('Close goes back to the leaderboard', () => {
-    const openLeaderboard = vi.fn(), s = setup({ openLeaderboard });
-    s.screen.show('leaderboard');
-    expect(s.screen.from()).toBe('leaderboard');
-    expect(s.screen.tab()).toBe('settings');
-    s.get('pf-back').fire('click');
-    expect(openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
+describe('closing the editor', () => {
+  it.each(['pf-back', 'pf-done'])('%s goes back to My profile when Edit opened it', id => {
+    const s = setup();
+    s.screen.show('card');
+    expect(s.screen.from()).toBe('card');
+    s.get(id).click();
+    expect(s.showOwnProfile).toHaveBeenCalledOnce();
+    expect(s.homeReturn.to).not.toHaveBeenCalled();
   });
-  it('a profile still open under the leaderboard keeps its own opener, so Close does not circle between the two', () => {
-    const openLeaderboard = vi.fn(), s = setup({ openLeaderboard });
+  it.each(['pf-back', 'pf-done'])('%s goes home from a direct address', id => {
+    const s = setup();
     s.screen.show('step1');
-    s.screen.show('leaderboard');
-    expect(s.screen.from()).toBe('step1');
-    s.get('pf-back').fire('click');
-    expect(openLeaderboard).not.toHaveBeenCalled();
-    expect(s.homeReturn.to).toHaveBeenCalledWith('m-step1');
+    s.get(id).click();
+    expect(s.homeReturn.to).toHaveBeenCalledExactlyOnceWith('m-step1');
+    expect(s.showOwnProfile).not.toHaveBeenCalled();
   });
 });
 
@@ -97,22 +90,6 @@ describe('stats preview', () => {
 });
 
 describe('profile navigation lifecycle', () => {
-  it('updates the visible account tag when a delayed board read selects another profile', () => {
-    const s = setup({ account: true });
-    Object.assign(s.ctx.cloud!.account.view, { session: { accountId: 'a', isAdmin: false, csrfToken: 'c', tag: 4821 } });
-    s.ctx.session.profiles.push({ ...s.ctx.session.profile!, id: 'p2', name: 'Bo' });
-    const view = { status: 'ready' as const, visibility: 'public' as const, boardProfileId: 'p1', saving: false, countryChangeAt: null };
-    s.screen.show('step1', 'account');
-    expect(s.get('account-tag-value').textContent).toBe('Valid#4821');
-    s.ctx.cloud!.board = { view: () => view, setVisibility: async () => {}, choose: async () => {}, publicIdOf: () => null };
-    view.boardProfileId = 'p2';
-    s.screen.renderBoard();
-    expect(s.get('account-tag-value').textContent).toBe('Bo#4821');
-    s.get('m-profile').hidden = true;
-    view.boardProfileId = 'p1'; s.screen.renderBoard();
-    expect(s.get('account-tag-value').textContent).toBe('Bo#4821');
-  });
-
   it('restores the saved valid name on fresh entry even when the input retained focus', () => {
     const s = setup(); s.screen.show('step1');
     s.get('pf-name').value = ''; s.document.activeElement = s.get('pf-name');
@@ -127,16 +104,19 @@ describe('profile navigation lifecycle', () => {
     s.get('pf-name').fire('input', { target: { value: '\u0000 ' } });
     expect(s.setName).toHaveBeenCalledTimes(1);
   });
-  it('publishes actual tab changes and preserves valid edits through tab history', () => {
-    const s = setup(); s.screen.show('step2');
-    expect(s.screen).toHaveProperty('tab', expect.any(Function));
-    const changed = vi.fn(); s.screen.onTabChange = changed;
-    s.get('pf-name').fire('input', { target: { value: 'Edited' } });
-    s.screen.setTab('settings'); s.screen.setTab('settings');
-    expect(s.screen.tab()).toBe('settings');
-    expect(s.profile.name).toBe('Edited');
-    expect(s.get('pf-back').textContent).toContain('Schließen');
-    expect(changed).not.toHaveBeenCalled();
+  it('repaints the country lock when a delayed board read names this profile, only while the editor is visible (#1699)', () => {
+    const board: BoardView = { status: 'ready', visibility: 'public', boardProfileId: 'p2', saving: false, countryChangeAt: Date.now() + 86_400_000 };
+    const s = setup({ board });
+    s.screen.show('step1');
+    expect(s.get('pf-country').disabled).toBe(false);
+    expect(s.get('pf-country-lock').hidden).toBe(true);
+    Object.assign(board, { boardProfileId: 'p1' }); s.screen.renderBoard();
+    expect(s.get('pf-country').disabled).toBe(true);
+    expect(s.get('pf-country-lock').hidden).toBe(false);
+    expect(s.get('pf-country').getAttribute('aria-describedby')).toBe('pf-country-lock');
+    s.get('m-profile').hidden = true;
+    Object.assign(board, { boardProfileId: 'p2' }); s.screen.renderBoard();
+    expect(s.get('pf-country').disabled).toBe(true);
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
     const s = setup(); s.screen.show(from);
@@ -158,6 +138,19 @@ describe('profile navigation lifecycle', () => {
 });
 
 describe('profile deletion box', () => {
+  it('is offered in the menu but not mid-game, where deleting would change the active player', () => {
+    vi.useFakeTimers();
+    try {
+      for (const phase of ['menu', 'paused'] as const) {
+        const s = setup({ phase }), deleteActive = vi.fn(() => s.profile as never);
+        s.ctx.profileActions.deleteActive = deleteActive;
+        s.screen.show('step1');
+        expect(s.get('pf-delgrp').style.display, phase).toBe(phase === 'menu' ? '' : 'none');
+        s.get('pf-del').click(); vi.advanceTimersByTime(5000); s.get('pf-del-go').click();
+        expect(deleteActive, phase).toHaveBeenCalledTimes(phase === 'menu' ? 1 : 0);
+      }
+    } finally { vi.useRealTimers(); }
+  });
   it('forgets the unsaved edit when the last profile goes: a later leave says nothing (#2785)', () => {
     vi.useFakeTimers();
     try {
@@ -176,34 +169,10 @@ describe('profile deletion box', () => {
     const s = setup(); s.screen.show('step1');
     s.get('pf-del').fire('click');
     expect(s.get('pf-del-box').hidden).toBe(false); expect(s.get('pf-del-text').textContent).toContain('Valid');
-    s.profile.name = 'Mia'; s.screen.reopen('settings');
+    s.profile.name = 'Mia'; s.screen.show('step1');
     expect(s.get('pf-del-box').hidden).toBe(true); expect(s.get('pf-del-go').disabled).toBe(true);
     s.get('pf-del').fire('click');
     expect(s.get('pf-del-text').textContent, 'expected #pf-del-text to contain Mia').toContain('Mia');
-  });
-});
-
-describe('player overlay in purist mode', () => {
-  it('keeps the Konto chip with the account service, drops the pill and titles the overlay "Spieler"', () => {
-    const s = setup({ purist: true, account: true });
-    s.screen.show('step1');
-    s.get('pf-head').hidden = false;
-    expect(tabsOf(s.get('pf-tabs')).ids).toEqual(['settings', 'account']);
-    expect(s.get('pf-tabs').hidden).toBe(false);
-    expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
-    expect(s.get('m-title').textContent).toBe('Spieler');
-    s.screen.setTab('account');
-    expect(s.screen.tab()).toBe('account');
-    expect(s.get('m-title').textContent).toBe('Spieler');
-  });
-  it('hides the whole tab row without the account service', () => {
-    const s = setup({ purist: true });
-    s.get('pf-tabs').hidden = false;
-    s.screen.show('step1');
-    expect(tabsOf(s.get('pf-tabs')).ids).toEqual(['settings']);
-    expect(s.get('pf-tabs').hidden, 'a lone Profil tab is no tab row').toBe(true);
-    s.screen.setTab('account');
-    expect(s.screen.tab()).toBe('settings');
   });
 });
 
@@ -262,24 +231,5 @@ describe('stats screen opened from the pause list', () => {
     expect(s.pauseList).toHaveBeenCalledOnce();
     expect(s.home).not.toHaveBeenCalled();
     expect(s.stats.from()).toBe('menu');
-  });
-});
-
-describe('header rank (#1388)', () => {
-  /** A click whose target sits inside the element matching `selector`. */
-  const inside = (selector: string) => ({ closest: (sel: string) => (sel === selector ? {} : null) });
-  it('a click on the rank button opens the leaderboard with the profile as opener', () => {
-    const openLeaderboard = vi.fn();
-    const s = setup({ openLeaderboard });
-    s.screen.show('step1');
-    s.get('pf-head').fire('click', { target: inside('#pf-rank') });
-    expect(openLeaderboard).toHaveBeenCalledExactlyOnceWith('profile');
-  });
-  it('a click elsewhere in the header opens nothing', () => {
-    const openLeaderboard = vi.fn();
-    const s = setup({ openLeaderboard });
-    s.screen.show('step1');
-    s.get('pf-head').fire('click', { target: inside('.lvring') });
-    expect(openLeaderboard).not.toHaveBeenCalled();
   });
 });

@@ -30,9 +30,9 @@ function ports(account?: NonNullable<OnboardingPorts['cloud']>['account']) {
   return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title, saveSettings };
 }
 
-/** The shared language select takes options through `add`, which the generic double lacks. */
+/** The shared language select reads its options back, which the generic double lacks. */
 function withLanguageSelect(d: ReturnType<typeof fakeDom>) {
-  for (const id of ['ob-lang']) Object.assign(d.get(id), { add: vi.fn(), options: [] });
+  for (const id of ['ob-lang']) Object.assign(d.get(id), { options: [] });
 }
 
 // A mount's wait ticks (real timers, up to a minute) look elements up through the global `document`. One that outlives its test

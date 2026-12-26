@@ -1,14 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
 import { fakeDom } from './fake-dom';
-import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
-import { fakePorts } from './fake-ports';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/components/profile-card', () => ({ ownCardModel: vi.fn(() => ({})), profileCard: vi.fn(() => '<section></section>') }));
-vi.mock('../../../src/render/skins/item-image', () => ({ drawProfileWobble: vi.fn(() => Promise.resolve()) }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** A DOM double that keeps every element's click listeners, so a test can press a button. */
@@ -17,33 +12,16 @@ function dom() {
   return fakeDom({ hidden: true, listenerList: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 
-describe('home profile pill (#2325 T4)', () => {
-  it('pill opens the own profile card', () => {
-    const d = dom();
-    const actions = { showOwnProfile: vi.fn(), showProfile: vi.fn(), showSettings: vi.fn() };
-    const ctx = fakePorts<OwnProfilePorts & MainMenuPorts>({
-      cloud: null, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
-      query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
-      actions, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
-    });
-    mountMainMenu(d.root, ctx).render();
-    d.get('m-profile1').click();
-    expect(actions.showOwnProfile).toHaveBeenCalledTimes(1);
-    expect(actions.showProfile).not.toHaveBeenCalled();
-  });
-});
-
-describe('own profile card leaderboard read (#2325 T4)', () => {
-  const ports = (signedIn: boolean, boardProfileId: string | null, options: { purist?: boolean; accountOff?: boolean; noCloud?: boolean } = {}) => {
+describe('My profile (#2325 T4, #2888)', () => {
+  const ports = (signedIn: boolean, boardProfileId: string | null, options: { noCloud?: boolean } = {}) => {
     const refresh = vi.fn(() => Promise.resolve());
     const ctx = {
       router: { show: vi.fn() }, home: { to: vi.fn() },
-      session: { profile: { id: 'p', name: 'Ada', skin: { id: 'blob', parts: [] }, color: 'orange', ball: 'beach' }, stats: { p: newProfileStats() } },
-      query: { features: { progression: !options.purist } }, actions: { showProfile: vi.fn(), showStats: vi.fn() },
+      session: { profile: { id: 'p', name: 'Ada', country: 'DE', skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'beach' }, stats: { p: newProfileStats() } },
+      query: { features: { progression: true, skins: true } }, actions: { showProfile: vi.fn(), showStats: vi.fn(), openPlayer: vi.fn() },
       cloud: options.noCloud ? null : {
-        account: { view: { enabled: !options.accountOff, session: signedIn ? { email: 'a@b.c' } : null } },
-        referrals: { view: () => ({ status: 'loading', reply: null }), refresh: async () => {} },
-        board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: () => null },
+        account: { view: { enabled: true, session: signedIn ? { email: 'a@b.c' } : null } },
+        board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: (id: string) => `public-${id}` },
         leaderboard: { view: () => ({ status: 'idle', reply: null }), refresh },
       },
     } as unknown as OwnProfilePorts;
@@ -64,34 +42,43 @@ describe('own profile card leaderboard read (#2325 T4)', () => {
     mountOwnProfile(d.root, ctx).open();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
-  it('offers signed-in players Invite friends and requests the invite tab with the card as opener', () => {
+  it('Edit, Statistics and the X lead to the editor, the statistics and home', () => {
     const d = dom(), { ctx } = ports(true, 'p');
     mountOwnProfile(d.root, ctx).open();
-    expect(d.get('me-invite').hidden).toBe(false);
-    d.get('me-invite').click();
-    expect(ctx.actions.showProfile).toHaveBeenCalledWith('card', 'invite');
+    d.get('me-edit').click();
+    expect(ctx.actions.showProfile).toHaveBeenCalledExactlyOnceWith('card');
+    d.get('me-stats').click();
+    expect(ctx.actions.showStats).toHaveBeenCalledExactlyOnceWith('card', 'stats');
+    d.get('me-back').click();
+    expect(ctx.home.to).toHaveBeenCalledExactlyOnceWith('m-step1');
+  });
+  it('offers the public profile for the profile the account shows and opens it by its public id', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    mountOwnProfile(d.root, ctx).open();
+    expect(d.get('me-public').hidden).toBe(false);
+    d.get('me-public').click();
+    expect(ctx.actions.openPlayer).toHaveBeenCalledExactlyOnceWith('public-p');
   });
   it.each([
-    ['guest', false, {}],
-    ['Purist', true, { purist: true }],
-    ['account service off', true, { accountOff: true }],
-    ['no cloud ports', true, { noCloud: true }],
-  ] as const)('hides Invite friends for %s and ignores activation', (_name, signedIn, options) => {
-    const d = dom(), { ctx } = ports(signedIn, 'p', options);
+    ['guest', false, 'p', {}],
+    ['another local profile', true, 'q', {}],
+    ['no cloud ports', true, 'p', { noCloud: true }],
+  ] as const)('hides the public profile for %s and ignores activation', (_name, signedIn, boardProfileId, options) => {
+    const d = dom(), { ctx } = ports(signedIn, boardProfileId, options);
     mountOwnProfile(d.root, ctx).open();
-    expect(d.get('me-invite').hidden).toBe(true);
-    d.get('me-invite').click();
-    expect(ctx.actions.showProfile).not.toHaveBeenCalled();
+    expect(d.get('me-public').hidden).toBe(true);
+    d.get('me-public').click();
+    expect(ctx.actions.openPlayer).not.toHaveBeenCalled();
   });
-  it('rejects a stale invite click after sign-out and hides the action on render', () => {
+  it('rejects a stale click after sign-out and hides the action on render', () => {
     const d = dom(), { ctx } = ports(true, 'p');
     const screen = mountOwnProfile(d.root, ctx);
     screen.open();
-    expect(d.get('me-invite').hidden).toBe(false);
+    expect(d.get('me-public').hidden).toBe(false);
     Object.assign(ctx.cloud!.account.view, { session: null });
-    d.get('me-invite').click();
-    expect(ctx.actions.showProfile).not.toHaveBeenCalled();
+    d.get('me-public').click();
+    expect(ctx.actions.openPlayer).not.toHaveBeenCalled();
     screen.render();
-    expect(d.get('me-invite').hidden).toBe(true);
+    expect(d.get('me-public').hidden).toBe(true);
   });
 });

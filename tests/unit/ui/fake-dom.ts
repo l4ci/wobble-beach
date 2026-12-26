@@ -47,6 +47,7 @@ export function fakeDom<X extends object = Record<never, never>>(opts: FakeDomOp
       },
       setAttribute: (k: string, v: string) => { attrs.set(k, String(v)); }, getAttribute: (k: string) => attrs.get(k) ?? null,
       removeAttribute: (k: string) => { attrs.delete(k); }, hasAttribute: (k: string) => attrs.has(k),
+      children: [] as HTMLElement[], add() {},
       focus() {}, blur() {}, select() {}, remove() {}, after() {}, append() {}, prepend() {}, replaceChildren() {},
       appendChild<T>(child: T) { return child; },
       contains: () => false, closest: () => null,

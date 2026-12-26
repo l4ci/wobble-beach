@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowRequestsState, showStatusState } from '../../../src/ui/screens/profile';
+import { allowRequestsState, showStatusState } from '../../../src/ui/components/profile-visibility';
 
 const reply = (allowRequests: boolean) => ({ friends: [], incoming: [], outgoing: [], allowRequests });
 
