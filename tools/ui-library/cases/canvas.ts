@@ -1,6 +1,6 @@
 import { artworkGroup } from './registry';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, decl, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -221,7 +221,7 @@ const canvasArenas: LibraryCase = {
 
 const canvasArenaEdges: LibraryCase = {
   ...decl('canvas-arena-edges'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena top and bottom edges', group: artworkGroup,
-  description: 'Each arena on a tall screen, on the dark page behind the canvas. The sky above and the ground below extend past the art and fade into the page, with no straight line where the art ends.',
+  description: 'Each arena on a tall screen, on the dark page behind the canvas. The sky goes up to the top edge of the screen. The ground below fades into the page, with no straight line where the art ends.',
   sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }],
   owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers on a portrait view, drawn over the page colour.',
   expectations: [...ARENAS,'beach-wide'].map(state=>({state,selector:`canvas[data-arena-edge="${state}"][data-drawn="true"]`})),
@@ -243,6 +243,27 @@ const canvasArenaEdges: LibraryCase = {
     paint.setTransform(s,0,0,s,325,-y0*s);
     drawArena(paint,{id:'beach',owner,identity:1,reduced:false},{view:{s,ox:325,oy:-y0*s,x0:-500,x1:1500,y0,y1:y0+vh,dpr:1},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
     drawn(canvas);
+    forgetArena(owner);
+  },
+};
+
+const canvasArenaScreens: LibraryCase = {
+  ...decl('canvas-arena-screens'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arenas on a wide, an upright and a tall screen', group: artworkGroup,
+  description: 'Each arena as a phone in landscape, an upright tablet and a tall upright phone show it, at a third of the size. Trees, roofs and mountains end inside the picture and the sky reaches the top edge.',
+  sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }, { file: 'src/render/arenas/height.ts', symbol: 'artTop' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers in the letterbox fit of each screen.',
+  expectations: ARENA_SCREEN_STATES.map(state=>({state,selector:`canvas[data-arena-screen="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
+    const grid=sheet('Arena screens'),owner=createFxState();
+    for(const id of ARENAS)for(const [screen,[w,h]] of Object.entries(ARENA_SCREENS)){
+      const vw=Math.round(w/3),vh=Math.round(h/3),s=Math.min(vw/W,vh/H),ox=(vw-W*s)/2,oy=(vh-H*s)/2;
+      const {canvas,paint}=figure(grid,'arenaScreen',`${id}-${screen}`,vw,vh);
+      canvas.style.background='#0b1a2a';
+      paint.setTransform(s,0,0,s,ox,oy);
+      drawArena(paint,{id,owner,identity:0,reduced:false},{view:{s,ox,oy,dpr:1,x0:-ox/s,x1:(vw-ox)/s,y0:-oy/s,y1:(vh-oy)/s},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+      drawn(canvas);
+    }
     forgetArena(owner);
   },
 };
@@ -875,7 +896,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

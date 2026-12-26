@@ -14,6 +14,9 @@ export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket',
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
+/** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
+export const ARENA_SCREENS = { wide: [844, 390], upright: [768, 1024], tall: [390, 844] } as const;
+export const ARENA_SCREEN_STATES = ARENAS.flatMap(arena => Object.keys(ARENA_SCREENS).map(screen => `${arena}-${screen}`));
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
@@ -25,6 +28,7 @@ export const caseDecls = [
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-edges', ...ARENAS, 'beach-wide'),
+  kase('canvas-arena-screens', ...ARENA_SCREEN_STATES),
   kase('canvas-visitors', ...VISITORS),
   kase('canvas-sea-distances', ...SEA_DISTANCE_STATES),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
