@@ -18,7 +18,7 @@ import { EYE_ICON } from '../components/live-count';
 import { createPopupMenu } from '../components/popup-menu';
 import { inviteOffered, mountReferralTab, type InviteGatePorts } from './referral';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
-import { $, $opt, esc } from '../dom';
+import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { FRIENDS_DEF, PLAYER_DEF } from './defs';
@@ -202,7 +202,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     const name = dots.closest('.fr-row')?.querySelector('.lb-name'), href = name?.getAttribute('href');
     menu.open(dots, name?.textContent ?? '', [
       ...(href ? [{ id: 'profile', label: t('screens.friends.visit'), href }] : []),
-      { id: 'remove', label: t('screens.friends.remove'), danger: true, run: () => { confirming = id; render(); $opt(`fr-remove-cancel-${id}`)?.focus(); } },
+      { id: 'remove', label: t('screens.friends.remove'), danger: true, run: () => { confirming = id; render(); listEl.querySelector<HTMLElement>(`#fr-remove-cancel-${id}`)?.focus(); } },
     ]);
   }
   function drawLooks(v: FriendsView): void {
@@ -237,7 +237,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
         render(); return;
       case 'watch': { const match = view().watch?.[id]; if (match) ctx.live?.open(match); return; }
       case 'menu': openMenu(button, id); return;
-      case 'remove-cancel': confirming = null; render(); $opt(`fr-menu-${id}`)?.focus(); return;
+      case 'remove-cancel': confirming = null; render(); listEl.querySelector<HTMLElement>(`#fr-menu-${id}`)?.focus(); return;
       case 'remove-go': confirming = null; void run(id, friends.remove); return;
       case 'accept': void run(id, async x => { const r = await friends.accept(x); if (r.ok) toast(t('screens.friends.toastAccepted')); return r; }); return;
       case 'decline': void run(id, friends.decline); return;
