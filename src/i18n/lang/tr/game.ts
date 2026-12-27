@@ -83,6 +83,7 @@ export const trGame = {
   "ball.snowball": "Kar Topu",
   'ball.citrus': 'Narenciye servisi',
   'ball.compass': 'Pusula gülü',
+  'ball.golf': 'Golf Topu',
   "hud.time.nextPoint": "Sonraki sayı kazanır",
   "hud.catchup": "Hız −%{n}",
   "hud.speedup": "Top +%{n}",

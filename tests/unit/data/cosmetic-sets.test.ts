@@ -59,6 +59,8 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   giraffe: ['color:Giraffe'],
   unicorn: ['color:Einhorn'],
   astronaut: ['ball:moon'],
+  golfer: ['ball:golf'],
+  soldier: ['color:Tarnfarbe'],
 };
 
 it('gives the approved sets their matching colour and ball, after the wearable parts, and no other set either (#1944)', () => {
@@ -137,6 +139,11 @@ const COSTUMES: Record<string, string[]> = {
   bodybuilder: ['sweatband', 'muscleshirt'],
   astronaut: ['glasshelmet', 'spacesuit'],
   jetpilot: ['jethelmet', 'oxygenmask', 'flightsuit'],
+  // Second group. Vest and polo shirt, cape and sash, beard and moustache each need one slot, so each pair is one item.
+  golfer: ['flatcap', 'argylevest'],
+  maskedavenger: ['avengerhat', 'avengermask', 'avengercape'],
+  musketeer: ['musketeerhat', 'musketeerbeard', 'musketeertabard'],
+  soldier: ['soldierhelmet', 'camouniform', 'dogtags'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -228,6 +235,15 @@ it('ships the eight permanent animal sets of an existing head and a new body', (
 });
 
 // #2924: every part is permanent and sells alone too; nine new items (one a colour), the space suit and the moon ball are reused.
+it('ships the golfer, masked avenger, musketeer and soldier sets in their categories, one item per slot', () => {
+  expect(['golfer', 'maskedavenger', 'musketeer', 'soldier'].map(id => cosmeticSetById(id)?.category)).toEqual(['sport', 'heroes', 'heroes', 'jobs']);
+  const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
+  expect(slots('golfer')).toEqual(['head-top', 'body']);
+  expect(slots('maskedavenger')).toEqual(['head-top', 'eye-line', 'body']);
+  expect(slots('musketeer')).toEqual(['head-top', 'mouth', 'body']);
+  expect(slots('soldier')).toEqual(['head-top', 'body', 'neck']);
+});
+
 it('ships the unicorn, bodybuilder, astronaut and fighter pilot sets as permanent items, one per slot', () => {
   expect(['unicorn', 'bodybuilder', 'astronaut', 'jetpilot'].map(id => cosmeticSetById(id)?.category)).toEqual(['animals', 'sport', 'jobs', 'jobs']);
   const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);

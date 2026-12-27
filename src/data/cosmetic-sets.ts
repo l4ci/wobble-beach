@@ -85,6 +85,11 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'bodybuilder', category: 'sport', items: ['sweatband', 'muscleshirt'] },
   { id: 'astronaut', category: 'jobs', items: ['glasshelmet', 'spacesuit', 'ball:moon'] },
   { id: 'jetpilot', category: 'jobs', items: ['jethelmet', 'oxygenmask', 'flightsuit'] },
+  // #2924, second group; permanent. Vest and polo shirt, cape and sash, beard and moustache each share a slot, so each pair is one item.
+  { id: 'golfer', category: 'sport', items: ['flatcap', 'argylevest', 'ball:golf'] },
+  { id: 'maskedavenger', category: 'heroes', items: ['avengerhat', 'avengermask', 'avengercape'] },
+  { id: 'musketeer', category: 'heroes', items: ['musketeerhat', 'musketeerbeard', 'musketeertabard'] },
+  { id: 'soldier', category: 'jobs', items: ['soldierhelmet', 'camouniform', 'dogtags', 'color:Tarnfarbe'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
