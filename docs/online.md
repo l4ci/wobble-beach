@@ -39,6 +39,17 @@ Running matches retain rules across changeover, including reconnection. Already-
 
 Quests retain their profile timezone. `eventRulePredicates` supplies deviations in speed, gravity, ball size, net height, bounce, Wobble size, Golden Point, time limit, catch-up help, rally speed and jump strength. Quest rules freeze on assignment and remain achievable in ordinary Custom mode after changeover. Quest-candidate integration is separate (#1038).
 
+## Online playtest (#2982)
+
+A playtest between two players carries `moves: 1` in the rules both sides agree on. Everything else about the match is an unrated match with the standard rules.
+
+- Queue: the `quick` message carries `playtest: true`. The server pairs such players only with each other, under the same limits as any other search. `GET /playtest` answers `online: true`; the game offers the online playtest only then, so it never sends the field to an older server.
+- Room for friends: the host's rules carry the moves. A guest who joins by code sees the "Playtest" label in the rules.
+- Frames: crouch and dive travel as two flags of an input frame. A side whose match has no moves drops a frame that carries one, like any malformed message.
+- Loading: the moves load before the link is made, or, for a guest who joins by code, before the guest accepts. A page that returns to a closed match loads them first. When they do not load, the attempt fails and no match starts.
+- Nobody watches: the room has no public kind, a room for friends says `none`, and no stream is made. The game keeps no replay of it.
+- It pays the gold and XP of an unrated match. Rating, records, quests, achievements, streaks, statistics and the score between friends leave it out. A ranked ticket always has the standard rules.
+
 ## Shared scenery
 
 Peers see identical gimmick types at identical ticks under the same sky. The host sends the opening `daytime` and active `seasons` in `hello`. Both peers use the match seed to pick the same arena and shuffle the remaining times of day. The arena lasts the whole match. Each new set gets a different light unless Custom fixes it. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
