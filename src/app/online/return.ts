@@ -3,7 +3,7 @@ import type { MatchTicket } from '@wobble/shared/protocol';
 import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
 import { departureCounts, isLive } from '../../game/online-match';
 import { createHistoryReader } from '../../game/online-history';
-import { dropOnlineReturn, readOnlineReturn, returnLeft, returnWaitMs, writeOnlineReturn, RETURN_NEWS_MS, type OnlineReturnRecord, type OnlineReturnRoom } from '../../game/online-return';
+import { dropOnlineReturn, readOnlineReturn, returnLeft, returnWaitMs, writeOnlineReturn, RETURN_NEWS_MS, type CupPlace, type OnlineReturnRecord, type OnlineReturnRoom } from '../../game/online-return';
 import { pauseMemory } from '../../game/online-resume';
 import type { HandshakeResult } from '../../net/handshake';
 import type { LockstepPast } from '../../net/lockstep';
@@ -37,6 +37,19 @@ export interface ReturnOrder {
   /** Asks the other side for the inputs; rejects when the link ends, no answer comes, or they are not the ones of this match. */
   past(l: PeerLink): Promise<LockstepPast>;
 }
+/** How a server settled a match, the host's numbers first; `winner` null: no result. */
+export interface SettledMatch { winner: 0 | 1 | null; sets?: readonly [number, number]; score?: readonly [number, number] }
+/** The tournament between devices (#2892) on this page. */
+export interface CupReturn {
+  /** The match of the bracket that runs here. */
+  place(): CupPlace | null;
+  /** Goes back to the place in the room, unless this page is in a room already. */
+  rejoin(p: CupPlace): void;
+  /** The match of the closed page runs here again. */
+  resumed(p: CupPlace, side: 0 | 1, seed: number): void;
+  /** Its result in the bracket; null while there is none. */
+  settled(p: CupPlace): SettledMatch | null;
+}
 export interface OnlineReturnsDeps {
   app: AppState;
   kv: KeyValueStore;
@@ -52,9 +65,14 @@ export interface OnlineReturnsDeps {
   /** The win streak that the running match holds back; null while none. */
   heldStreak(): number | null;
   comeBack(run: ReturnSearch): Promise<boolean>;
+  /** Ends the search that `comeBack` began. */
+  cancel(): void;
   /** The page is about to go. */
   onHide(run: () => void): void;
   changed(): void;
+  cup?(): CupReturn | null;
+  /** What the server decided about a ticket; null while it is open or cannot be read. */
+  result?(ticket: string): Promise<SettledMatch | null>;
 }
 export interface OnlineReturns {
   /** A match runs on this page: from now on the record follows it. */
@@ -65,11 +83,21 @@ export interface OnlineReturns {
   go(): void;
   /** Gives the match up, or puts the notice of an ended one away. */
   dismiss(): void;
+  /** The player gave the tournament up: no way back into its match. */
+  cupLeft(): void;
   /** Looks for a match of a closed page. */
   look(): Promise<void>;
 }
 
 const WRITE_MS = 2_000, POLL_MS = 500, ANSWER_MS = 8_000;
+/**
+ * When the server is asked how a match ended, counted from the last sign of the closed page. A read counts as a sign of life of this
+ * seat, so the first one comes when the other player has outlasted it, the second one when the server must have decided
+ * (`DEFAULT_ENDINGS`: 90 seconds of silence, 10 minutes at most).
+ */
+const ASK_MS = 120_000, ASK_AGAIN_MS = 12 * 60_000;
+/** A bracket goes on after the match; later than this its room is not looked for any more. */
+const CUP_MS = 60 * 60_000;
 class OtherMatch extends Error { override name = 'OtherMatch'; }
 const chainOf = (seed: number): MatchChain => createMatchChain(`return/${seed}`);
 
@@ -107,10 +135,10 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   const S = d.app.session, o = S.online;
   let release: (() => void) | null = null;
   /** The match that is recorded now. */
-  let run: { m: ReturnMatch; chain: MatchChain; pushed: number; check: OnlineReturnRoom['check']; timer: ReturnType<typeof setInterval>; wroteAt: number } | null = null;
+  let run: { m: ReturnMatch; cup: CupPlace | null; chain: MatchChain; pushed: number; check: OnlineReturnRoom['check']; timer: ReturnType<typeof setInterval>; wroteAt: number } | null = null;
   /** Orders the starts: a lock or a store that answers late belongs to a match that is over. */
   let turn = 0;
-  let offer: OnlineReturnRecord | null = null, going = false, poll: ReturnType<typeof setInterval> | undefined;
+  let offer: OnlineReturnRecord | null = null, going = false, asked = 0, asking = false, rejoined = false, shown = '', poll: ReturnType<typeof setInterval> | undefined;
 
   const clear = (): void => { dropOnlineReturn(d.kv); d.keys.drop(); };
   /** The stored match is not wanted any more, unless another page plays it. */
@@ -123,12 +151,14 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     if (!run) return null;
     const { m } = run, seat = m.seat(), c = o.conn, pause = o.control && pauseMemory(o.control);
     if (!seat || !m.peer || !pause) return null;
+    const { policy } = c;
     return {
       build: d.build(), sim: SIM_VERSION, at: d.wallNow(), profileId: S.profile?.id ?? null, account: d.account(), side: m.side, opponent: o.cosmetics[1 - m.side]!.name,
       score: [...S.match.score], sets: [...S.match.sets], counts: departureCounts(o, S.match, 'silent'),
+      cup: run.cup, ticket: m.ticket?.id ?? null, end: 'unknown', told: false,
       room: {
-        code: c.code, seat, peer: m.peer, quick: c.quick, privateRoom: !!c.privateRoom, ranked: c.policy.rated, rankedMode: c.rankedMode, challenge: m.challenge, result: m.result,
-        weekendFactor: m.weekendFactor, ticket: m.ticket, streak: d.heldStreak(), waitMs: returnWaitMs(!!o.control?.confirmedScoreless, c.policy.scorelessDepartureCounts),
+        code: c.code, seat, peer: m.peer, quick: c.quick, privateRoom: !!c.privateRoom, ranked: policy.rated, bracket: !policy.bracket ? null : policy.pays ? 'paid' : 'unpaid', rankedMode: c.rankedMode, challenge: m.challenge, result: m.result,
+        weekendFactor: m.weekendFactor, ticket: m.ticket, streak: d.heldStreak(), waitMs: returnWaitMs(!!o.control?.confirmedScoreless, policy.scorelessDepartureCounts),
         away: [...o.away], ticks: o.runner?.ticks ?? 0, pause, check: run.check,
       },
     };
@@ -158,11 +188,36 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   }
   d.onHide(() => { if (run) write(); });
 
-  /** No way back any more. How the match ended is not known here: the other player may have left as well, or first. */
+  const keep = (r: OnlineReturnRecord): void => { offer = r; if (!writeOnlineReturn(d.kv, r)) dropOnlineReturn(d.kv); };
+  /**
+   * No way back any more. A player whose time ran out has lost by the rules, or the match does not count. With time left nothing is
+   * known here: the other player may have ended the match.
+   */
   function settle(r: OnlineReturnRecord): void {
     d.keys.drop();
-    offer = { ...r, room: null };
-    if (!writeOnlineReturn(d.kv, offer)) dropOnlineReturn(d.kv);
+    keep({ ...r, room: null, end: !r.room || returnLeft(r, r.room, d.wallNow()) > 0 ? 'unknown' : r.counts ? 'lost' : 'void' });
+  }
+  /** A server may still say how the match ended. */
+  const open = (r: OnlineReturnRecord): boolean => !r.told && (r.cup ? d.wallNow() - r.at < CUP_MS : !!r.ticket && !!d.result && asked < 2);
+  async function learn(r: OnlineReturnRecord): Promise<void> {
+    let got = r.cup ? d.cup?.()?.settled(r.cup) ?? null : null;
+    const age = d.wallNow() - r.at;
+    if (!r.cup && r.ticket && !asking && r.account === d.account() && age >= (asked ? ASK_AGAIN_MS : ASK_MS)) {
+      const mine = turn;
+      asked = age >= ASK_AGAIN_MS ? 2 : 1; asking = true;
+      got = await d.result!(r.ticket).catch(() => null);
+      asking = false;
+      if (mine !== turn || offer?.at !== r.at) return;   // put away, or another match meanwhile
+    }
+    if (got) keep({ ...r, told: true, end: got.winner === null ? 'void' : got.winner === r.side ? 'won' : 'lost', sets: [...got.sets ?? r.sets], score: [...got.score ?? r.score] });
+  }
+  function view(): OnlineReturnState | null {
+    const r = offer;
+    if (!r || r.profileId !== (S.profile?.id ?? null)) return null;
+    const base = { opponent: r.opponent, sets: [r.sets[r.side], r.sets[1 - r.side]!] as const, score: [r.score[r.side], r.score[1 - r.side]!] as const, ...(r.cup ? { cup: true } : {}) };
+    if (!r.room) return { ...base, state: 'over', end: r.end };
+    if (going) return { ...base, state: 'joining' };
+    return r.account === d.account() ? { ...base, state: 'away', seconds: Math.ceil(returnLeft(r, r.room, d.wallNow()) / 1000), counts: r.counts } : null;
   }
   function unpoll(): void { clearInterval(poll); poll = undefined; }
   /** One look at the record; false when there is nothing (more) to offer. */
@@ -174,10 +229,18 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     const r = readOnlineReturn(d.kv);
     if (!r || d.wallNow() - r.at >= RETURN_NEWS_MS) { offer = null; clear(); return false; }
     offer = r;
+    const own = r.profileId === (S.profile?.id ?? null);
+    if (own && r.cup && !rejoined && d.wallNow() - r.at < CUP_MS) { rejoined = true; d.cup?.()?.rejoin(r.cup); }
     if (r.room && (returnLeft(r, r.room, d.wallNow()) === 0 || r.build !== d.build() || r.sim !== SIM_VERSION)) settle(r);
-    return offer.room !== null;
+    if (offer.room) return true;
+    if (own && open(offer)) await learn(offer);
+    return !!offer && open(offer);
   }
-  async function step(): Promise<void> { if (!await check()) unpoll(); d.changed(); }
+  async function step(): Promise<void> {
+    if (!await check()) unpoll();
+    const now = JSON.stringify(view());
+    if (now !== shown) { shown = now; d.changed(); }
+  }
 
   async function go(): Promise<void> {
     const r = offer, room = r?.room;
@@ -199,8 +262,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     if (back) { offer = null; unpoll(); return; }
     unlock();
     if (mine !== turn) return;
-    settle(r);
-    unpoll(); d.changed();
+    settle(r); d.changed();   // the looks go on: a server may say how it ended
   }
 
   return {
@@ -209,9 +271,12 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       if (streak !== null && stats) stats.rewardStreak = streak;   // the settlement takes it into its hold again with the first tick
       if (run) { clearInterval(run.timer); run = null; dropOnlineReturn(d.kv); }
       const mine = ++turn;
-      if (m.result.playlist || o.conn.policy.bracket || !m.peer || !m.seat()) { if (release) { clear(); unlock(); } return; }   // the event and the tournament have their own way back
+      const again = going ? offer?.cup : null;
+      if (again) d.cup?.()?.resumed(again, m.side, m.result.seed);
+      const { bracket } = o.conn.policy, cup = bracket ? d.cup?.()?.place() ?? null : null;
+      if ((bracket && !cup) || !m.peer || !m.seat()) { if (release) { clear(); unlock(); } return; }
       const start = (): void => {
-        run = { m, chain: chainOf(m.result.seed), pushed: 0, check: before?.check ?? null, wroteAt: 0, timer: setInterval(() => { digest(); if (!running() || Math.abs(d.wallNow() - run!.wroteAt) >= WRITE_MS) write(); }, POLL_MS) };   // what the closed page had checked holds until there is more
+        run = { m, cup, chain: chainOf(m.result.seed), pushed: 0, check: before?.check ?? null, wroteAt: 0, timer: setInterval(() => { digest(); if (!running() || Math.abs(d.wallNow() - run!.wroteAt) >= WRITE_MS) write(); }, POLL_MS) };   // what the closed page had checked holds until there is more
         o.onEnd = stop;
         write();
       };
@@ -227,16 +292,10 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     left() {
       if (run) stop(); else forget();
     },
-    view() {
-      const r = offer;
-      if (!r || r.profileId !== (S.profile?.id ?? null)) return null;
-      const base = { opponent: r.opponent, sets: [r.sets[r.side], r.sets[1 - r.side]!] as const, score: [r.score[r.side], r.score[1 - r.side]!] as const };
-      if (!r.room) return { ...base, state: 'over' };
-      if (going) return { ...base, state: 'joining' };
-      return r.account === d.account() ? { ...base, state: 'away', seconds: Math.ceil(returnLeft(r, r.room, d.wallNow()) / 1000), counts: r.counts } : null;
-    },
+    view,
     go: () => { void go(); },
     dismiss() { if (!going) forget(); },
+    cupLeft() { if (!offer?.cup) return; if (going) d.cancel(); forget(); },
     async look() {
       if (poll !== undefined || run) return;
       poll = setInterval(() => { void step(); }, 1_000);

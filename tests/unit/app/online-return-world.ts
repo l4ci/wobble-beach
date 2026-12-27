@@ -48,7 +48,7 @@ function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | n
     kv: { get: k => dev.kv.get(k) ?? null, set: (k, v) => { if (page.alive) dev.kv.set(k, v); }, remove: k => { if (page.alive) dev.kv.delete(k); } },
     keys: { put: c => { if (dev.storeWorks) dev.key = c; return Promise.resolve(dev.storeWorks); }, get: () => Promise.resolve(dev.key), drop: () => { if (page.alive) dev.key = null; } },
     lock: { take: () => { if (dev.locked) return Promise.resolve(null); dev.locked = page; return Promise.resolve(() => { if (dev.locked === page) dev.locked = null; }); }, free: () => Promise.resolve(!dev.locked) },
-    certificate: () => Promise.resolve(own), adopt: c => { own = c; }, comeBack: x => page.svc.comeBack(x), cup: () => page.cup, result: dev.ticketEnd,
+    certificate: () => Promise.resolve(own), adopt: c => { own = c; }, comeBack: x => page.svc.comeBack(x), cancel: () => { page.svc.leave(); }, cup: () => page.cup, result: dev.ticketEnd,
   });
   page.svc = createOnlineService({
     app, signalUrl: 'ws://x', build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,

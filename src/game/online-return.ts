@@ -1,5 +1,5 @@
 import type { MatchTicket, RankedMode } from '@wobble/shared/protocol';
-import { isMatchTicket } from '@wobble/shared/protocol';
+import { isEventPlaylist, isMatchTicket } from '@wobble/shared/protocol';
 import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import { parseCosmetics, parseRules, type HandshakeResult } from '../net/handshake';
 import type { KeyValueStore } from '../storage/kv-repository';
@@ -21,6 +21,8 @@ export interface OnlineReturnRoom {
   privateRoom: boolean;
   ranked: boolean;
   rankedMode: RankedMode | null;
+  /** A match of a tournament between devices, and whether it pays. */
+  bracket: 'paid' | 'unpaid' | null;
   /** The match began as an accepted challenge: its rematch keeps those rules. */
   challenge: boolean;
   result: HandshakeResult;
@@ -37,6 +39,10 @@ export interface OnlineReturnRoom {
   /** The confirmed inputs up to `tick` as one digest: the inputs that come back must be these. */
   check: { tick: number; digest: string } | null;
 }
+/** The place in a tournament between devices (#2892) that a match belongs to: the room and seat there, the match of the bracket and its run. */
+export interface CupPlace { room: string; seat: string; run: number; match: number }
+/** How a match ended for this player; `unknown`: nobody can say it here. */
+export type ReturnEnd = 'lost' | 'won' | 'void' | 'unknown';
 export interface OnlineReturnRecord {
   build: string;
   sim: number;
@@ -52,6 +58,12 @@ export interface OnlineReturnRecord {
   /** Leaving now counts as a loss. */
   counts: boolean;
   room: OnlineReturnRoom | null;
+  cup: CupPlace | null;
+  /** The match ticket's id: its server knows the result. */
+  ticket: string | null;
+  /** Once there is no way back; `told`: a server said it, so it is final. */
+  end: ReturnEnd;
+  told: boolean;
 }
 
 /** How long the notice of an ended match waits for the player. */
@@ -69,13 +81,16 @@ function pauseOf(v: unknown): PauseMemory | null {
   return isObj(v) && natural(v.rev) && natural(v.serial) && natural(v.seq) && pair(v.used) && flag(v.point)
     ? { rev: v.rev, serial: v.serial, seq: v.seq, used: [v.used[0], v.used[1]], point: v.point } : null;
 }
-/** The agreed start of the match; events are not taken up again, so a playlist makes the record unusable. */
+/** The agreed start of the match. An event that does not read makes the record unusable: it must never become an ordinary match. */
 function resultOf(v: unknown): HandshakeResult | null {
-  if (!isObj(v) || !Array.isArray(v.cosmetics) || v.cosmetics.length !== 2 || v.playlist !== undefined) return null;
+  if (!isObj(v) || !Array.isArray(v.cosmetics) || v.cosmetics.length !== 2 || (v.playlist !== undefined && !isEventPlaylist(v.playlist))) return null;
   const rules = parseRules(v.rules), host = parseCosmetics(v.cosmetics[0]), guest = parseCosmetics(v.cosmetics[1]);
   if (!rules || !host || !guest || typeof v.seed !== 'number' || !Number.isInteger(v.seed) || !text(v.daytime) || !Array.isArray(v.seasons)
     || !v.seasons.every(text) || !natural(v.delay) || !natural(v.maxPredictionTicks)) return null;
-  return { rules, seed: v.seed, daytime: v.daytime as HandshakeResult['daytime'], seasons: v.seasons as HandshakeResult['seasons'], delay: v.delay, maxPredictionTicks: v.maxPredictionTicks, cosmetics: [host, guest] };
+  return { rules, seed: v.seed, daytime: v.daytime as HandshakeResult['daytime'], seasons: v.seasons as HandshakeResult['seasons'], delay: v.delay, maxPredictionTicks: v.maxPredictionTicks, cosmetics: [host, guest], ...(v.playlist ? { playlist: v.playlist } : {}) };
+}
+function cupOf(v: unknown): CupPlace | null {
+  return isObj(v) && text(v.room) && text(v.seat) && natural(v.run) && natural(v.match) ? { room: v.room, seat: v.seat, run: v.run, match: v.match } : null;
 }
 function roomOf(v: unknown): OnlineReturnRoom | null {
   if (!isObj(v)) return null;
@@ -84,7 +99,7 @@ function roomOf(v: unknown): OnlineReturnRoom | null {
     || !(v.rankedMode === null || v.rankedMode === 'classic' || v.rankedMode === 'turbo') || !amount(v.weekendFactor) || !orNull(isMatchTicket)(v.ticket)
     || !orNull(natural)(v.streak) || !amount(v.waitMs) || !pair(v.away) || !natural(v.ticks) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
   return {
-    code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, challenge: v.challenge, result,
+    code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, bracket: v.bracket === 'paid' || v.bracket === 'unpaid' ? v.bracket : null, challenge: v.challenge, result,
     weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, waitMs: Math.min(v.waitMs, RECONNECT_MS), away: [v.away[0], v.away[1]], ticks: v.ticks, pause,
     check: c === null ? null : { tick: c.tick as number, digest: c.digest as string },
   };
@@ -96,7 +111,8 @@ export function readOnlineReturn(kv: KeyValueStore): OnlineReturnRecord | null {
     const v: unknown = JSON.parse(kv.get(KEYS.onlineReturn) ?? 'null');
     if (!isObj(v) || !text(v.build) || !natural(v.sim) || !amount(v.at) || !orNull(text)(v.profileId) || !orNull(text)(v.account) || (v.side !== 0 && v.side !== 1)
       || typeof v.opponent !== 'string' || !pair(v.score) || !pair(v.sets) || !flag(v.counts)) return null;
-    return { build: v.build, sim: v.sim, at: v.at, profileId: v.profileId, account: v.account, side: v.side, opponent: v.opponent, score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], counts: v.counts, room: roomOf(v.room) };
+    return { build: v.build, sim: v.sim, at: v.at, profileId: v.profileId, account: v.account, side: v.side, opponent: v.opponent, score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], counts: v.counts, room: roomOf(v.room),
+      cup: cupOf(v.cup), ticket: text(v.ticket) ? v.ticket : null, end: v.end === 'lost' || v.end === 'won' || v.end === 'void' ? v.end : 'unknown', told: v.told === true };
   } catch { return null; }
 }
 /** False when the store refused the write. */

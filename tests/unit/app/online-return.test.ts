@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import { adoptPageCertificate, pageCertificate } from '../../../src/app/online/page-certificate';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';

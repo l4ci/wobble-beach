@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { eventAdmissionEndsAt, weeklyEventAt } from '@wobble/shared/protocol';
 import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-return';
 import { checksumMatch } from '../../../src/sim/checksum';
+import { settledTicket } from '../../../src/app/online/return-app';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import { world, type Device } from './online-return-world';
 
@@ -121,6 +122,33 @@ describe('a match of a tournament between devices (#2964)', () => {
     expect(p.returns.view()).toBeNull();
     expect([w.devs.guest.kv.size, w.devs.guest.key]).toEqual([0, null]);
   });
+  it('nor when the way back is being looked for', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    w.close('guest', 'crash'); await w.run(1_000);
+    const p = await w.reopen('guest');
+    p.returns.go();
+    expect(p.returns.view()).toMatchObject({ state: 'joining' });
+    p.cup!.leave(); p.returns.cupLeft();
+    await w.run(5_000);
+    expect(p.opened).toEqual([]);
+    expect(p.returns.view()).toBeNull();
+    expect(p.app.session.online.conn.phase).toBe('idle');
+  });
+  it('of two new tabs, the one that plays holds the place in the tournament', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    w.close('guest', 'crash'); await w.run(1_000);
+    const a = await w.reopen('guest'); await w.run(100);
+    const b = await w.reopen('guest'); await w.run(100);
+    expect([a.cup!.view().reason, b.cup!.view().linked]).toEqual(['moved', true]);
+    w.pages.guest = a;
+    a.returns.go();
+    await w.until(w.playing, 10_000);
+    await w.run(200);
+    expect(a.cup!.view()).toMatchObject({ phase: 'running', linked: true, playing: true });
+    expect(b.cup!.view()).toMatchObject({ phase: 'ended', reason: 'moved' });
+  });
 });
 
 describe('how the match ended for a player who comes back too late (#2964)', () => {
@@ -176,4 +204,13 @@ describe('how the match ended for a player who comes back too late (#2964)', () 
     await w.run(11 * 60_000, 500);
     expect(ask).toHaveBeenCalledTimes(2);
   });
+});
+
+it('reads the end of a match from the status of its ticket (#2964)', () => {
+  const ok = (body: unknown) => settledTicket({ ok: true, status: 200, body } as never), result = { winner: 1, sets: [0, 1], score: [9, 15] };
+  expect(settledTicket(undefined)).toBeNull();
+  expect(settledTicket({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null })).toBeNull();
+  expect(ok({ status: 'open', verdict: { status: 'pending' } })).toBeNull();
+  expect(ok({ status: 'settled', verdict: { status: 'accepted', result } })).toEqual(result);
+  for (const body of [{ status: 'void', reason: 'interrupted' }, { status: 'expired' }, { status: 'rejected', verdict: { status: 'rejected', reason: 'x' } }]) expect(ok(body)).toEqual({ winner: null });
 });
