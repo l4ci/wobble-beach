@@ -9,3 +9,5 @@ export const SPIKE_WINDOW = 8, SPIKE_COOLDOWN = 180, SPIKE_MIN_AIR = 8;
 export const DIVE_LENGTH = 200, DIVE_TICKS = 20, DIVE_RECOVERY = 30;
 /** Chance per ball that a bot of the level (Easy, Medium, Hard) uses a spike, a crouch or a dive. */
 export const BOT_SPIKE = [0, 0.5, 0.9], BOT_CROUCH = [0, 0.5, 0.9], BOT_DIVE = [0, 0.5, 0.9];
+/** Px a bot dives before it would really miss the ball: it shows the move more often and keeps the bots as strong as without the moves. */
+export const BOT_DIVE_EARLY = 44;

@@ -1,5 +1,6 @@
-import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, HIT_SPEED, NET_X, RALLY_MAX } from '../config/constants';
-import { BOT_CROUCH, BOT_SPIKE, CROUCH_BALL, CROUCH_RUN, DIVE_LENGTH, DIVE_RECOVERY, DIVE_TICKS, SPIKE_COOLDOWN, SPIKE_MIN_AIR, SPIKE_POWER, SPIKE_WEAK, SPIKE_WINDOW } from '../config/moves';
+import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_SPEED, BLOB_UP_Y, GROUND, HIT_SPEED, NET_X, RALLY_MAX, W } from '../config/constants';
+import { BOT_CROUCH, BOT_DIVE, BOT_DIVE_EARLY, BOT_SPIKE, CROUCH_BALL, CROUCH_RUN, DIVE_LENGTH, DIVE_RECOVERY, DIVE_TICKS, SPIKE_COOLDOWN, SPIKE_MIN_AIR, SPIKE_POWER, SPIKE_WEAK, SPIKE_WINDOW } from '../config/moves';
+import { ballG } from './ball';
 import type { SimEvent } from './events';
 import { hypot } from './math';
 import { STAND, type MovesSim, type Shape } from './moves-port';
@@ -22,7 +23,7 @@ const SEPARATE = 2.5;
 /** Share of the usual hit speed of a dive save, and of a ball that falls on a lying wobble. */
 const DIVE_SAVE = 0.95, LYING_BALL = 0.7;
 
-const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0 });
+const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0, botSave: 0 });
 
 function reset(b: BlobState): void {
   b.mv = mkMoves();
@@ -132,14 +133,28 @@ function meets(ball: BallState, b: BlobState, cy: number, r: number, max: number
   for (let t = 1; t <= max; t++) if (hypot(ball.x + ball.vx * t - b.x - b.vx * t, ball.y + ball.vy * t - (b.y + b.vy * t - cy)) < r) return t;
   return -1;
 }
-/** Bots spike high balls and crouch under fast ones. Fills `ask` and returns the control. */
+/** Direction of the slide that still reaches a falling ball the bot cannot run to any more, else 0. */
+function slideTo(ball: BallState, b: BlobState, cfg: MatchConfig, speed: number): number {
+  const g = ballG(cfg), drop = GROUND - BLOB_LOW_Y - ball.y;
+  if (drop < 0) return 0;
+  const t = (Math.sqrt(ball.vy * ball.vy + 2 * g * drop) - ball.vy) / g, x = ball.x + ball.vx * t, d = x - b.x, far = Math.abs(d);
+  const touch = (BLOB_R_LOW - 6) * cfg.blobK + cfg.ballR;
+  if (t > DIVE_TICKS || x < cfg.ballR || x > W - cfg.ballR || (x - NET_X) * (b.x - NET_X) < 0) return 0;
+  return far > touch + speed * t - BOT_DIVE_EARLY && far < touch + DIVE_LENGTH * t / DIVE_TICKS ? (d < 0 ? -1 : 1) : 0;
+}
+/** Bots spike high balls, crouch under fast ones and dive for lost ones. Fills `ask` and returns the control. */
 function botAsk(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control, rng: Rng, s: MoveState, ask: Ask): Control {
   const b = m.blobs[idx], ball = m.ball, lv = Math.min(cfg.level, 2);
   ask.crouch = ask.press = ask.dive = false;
   if (BOT_SPIKE[lv] === 0 || m.phase !== 'play') return ctl;
   if (s.botLow > 0) { s.botLow--; ask.crouch = true; return { ...ctl, jump: false }; }
   const sg = idx === 0 ? 1 : -1, k = cfg.blobK;
-  if ((ball.x - NET_X) * sg > 0 || s.botRoll) return ctl;
+  if ((ball.x - NET_X) * sg > 0) { s.botSave = 0; return ctl; }
+  if (b.onGround && !s.botSave) {
+    const dir = slideTo(ball, b, cfg, ctl.speed * BLOB_SPEED);
+    if (dir !== 0) { s.botSave = 1; if (rng.next() < BOT_DIVE[lv]!) { ask.dive = true; return { ...ctl, axis: dir, jump: false }; } }
+  }
+  if (s.botRoll) return ctl;
   if (!b.onGround) {
     const t = canSpike(b, s) && b.cd === 0 ? meets(ball, b, BLOB_UP_Y * k, BLOB_R_UP * k + cfg.ballR, SPIKE_WINDOW - 1) : -1;
     if (t > 0 && ball.y + ball.vy * t < cfg.netTop - 25 && (ball.x - b.x) * sg > -45) { s.botRoll = 1; ask.press = rng.next() < BOT_SPIKE[lv]!; }
