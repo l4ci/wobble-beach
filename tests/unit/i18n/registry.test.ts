@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANGS, LANGUAGES, detectLang, isLang, languageFromPath, loadLang } from '../../../src/i18n';
 import { findBrowserLanguage, fallbackValue } from '../../../src/i18n/registry';
-import { de } from '../../../src/i18n/lang/de';
+import { TABLES } from './tables';
 
 describe('language registry', () => {
   it('registers exactly the eight agreed languages and publishes only approved catalogues', async () => {
@@ -17,9 +17,7 @@ describe('language registry', () => {
     expect(LANGUAGES.filter(entry => entry.complete).map(entry => entry.code)).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']);
     for (const code of LANGUAGES.filter(entry => entry.complete).map(entry => entry.code)) {
       await loadLang(code);
-      const module = await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, unknown>>;
-      const catalogue = module[code];
-      expect(Object.keys(catalogue).sort(), code).toEqual(Object.keys(de).sort());
+      expect(Object.keys(TABLES[code]).sort(), code).toEqual(Object.keys(TABLES.de).sort());
     }
   });
   it('takes the first public browser match by primary subtag', () => {

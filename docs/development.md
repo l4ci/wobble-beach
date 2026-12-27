@@ -67,6 +67,8 @@ The build writes `.vite/first-load.json` from the import graph. The check splits
 
 Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
 
+Texts that only one lazy screen shows can load with it: put them in `src/i18n/lang/<code>/<name>.ts` for every language, add the keys to `Texts` in `src/i18n/keys.ts`, and call `addTexts` in the screen's module. `board.ts` does this for the leaderboard. A text that another screen also shows stays in the start table, because `t()` does not know a late text before its screen has loaded.
+
 Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 1,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). Current limits: `build/first-load-budget.json`.
 
 <a id="zeichenrate-und-feste-ticks"></a>
