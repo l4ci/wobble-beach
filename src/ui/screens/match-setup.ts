@@ -77,7 +77,7 @@ export interface MatchSetupPorts extends DevicePorts, Pick<UiContext, 'padClaim'
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'saveSettings' | 'showProfile' | 'startMatch'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
-  query: Pick<SessionQuery, 'blobColor' | 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'tiltDenied' | 'twoHumans'>;
+  query: Pick<SessionQuery, 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'sideColor' | 'tiltDenied' | 'twoHumans'>;
   session: SessionView;
   /** The server's XP while a profile's economy is live (#1983): the plates show its level. */
   cloud?: { economy?: Pick<EconomyPorts, 'shown'> } | null;
@@ -131,7 +131,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     const view = setupView({
       mode: s.mode, twoHumans: two, bracketMatch: !!tn, customOn: s.custom.on, runCustom: !!runRules, profile: s.profile,
       paused: locked, purist: s.purist, sides: [side0, side1],
-      colors: tn ? ['', ''] : [ctx.query.blobColor(0), ctx.query.blobColor(1)],
+      colors: tn ? ['', ''] : [ctx.query.sideColor(0), ctx.query.sideColor(1)],
       bracketColors: tn ? [COLORS[tn.a.color][0], COLORS[tn.b.color][0]] : null,
     });
     const { layout, policy } = view;
