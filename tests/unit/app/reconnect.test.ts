@@ -9,7 +9,7 @@ const PINNED = 'sha-256 PEER';
 
 function link(remoteFingerprint: string): PeerLink & { close: ReturnType<typeof vi.fn> } {
   return {
-    channel: {} as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint,
+    channel: { send: vi.fn() } as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint,
   } as never;
 }
 
@@ -240,6 +240,63 @@ describe('createReconnect', () => {
       expect(late.close).toHaveBeenCalledTimes(1);
       expect([linkLost, adopt].map(f => f.mock.calls.length)).toEqual([0, 0]);
       expect(connectPeer).toHaveBeenCalledTimes(1);
+    });
+
+    /** A link that is open here and has not carried anything yet. */
+    function quiet() {
+      let hear = (): void => {}, end = (): void => {};
+      const send = vi.fn(), l = { ...link(PINNED), channel: { send }, heard: new Promise<void>(r => { hear = r; }), onClose: (cb: () => void) => { end = cb; return () => {}; } } as never as ReturnType<typeof link>;
+      return { l, send, hear: () => hear(), end: () => end() };
+    }
+
+    it('keeps the old link until the new one has carried a message, also when play goes on meanwhile (#2970)', async () => {
+      const { r, g, calls, adopt, linkLost, connectPeer } = playing(), { l, send, hear } = quiet();
+      const p = r.prepare(g);
+      calls[0]!.resolve(l);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(send.mock.calls).toEqual([[{ t: 'netPing', n: 0 }]]);
+      r.recovered(g);   // too late: the other side may have changed over already
+      expect([linkLost, adopt, l.close].map(f => f.mock.calls.length)).toEqual([0, 0, 0]);
+      hear();
+      await p;
+      expect([linkLost, adopt].map(f => f.mock.calls.length)).toEqual([1, 1]);
+      expect(connectPeer).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[true, 1], [false, 2]])('stays on the old link when the new one ends without a message (play went on: %s)', async (wentOn, tries) => {
+      const { r, g, calls, adopt, linkLost, connectPeer } = playing(), { l, end } = quiet();
+      void r.prepare(g);
+      calls[0]!.resolve(l);
+      await vi.advanceTimersByTimeAsync(100);
+      if (wentOn) r.recovered(g);
+      end();
+      await vi.advanceTimersByTimeAsync(600);
+      expect([linkLost, adopt, l.close].map(f => f.mock.calls.length)).toEqual([0, 0, 1]);
+      expect(connectPeer).toHaveBeenCalledTimes(tries);
+      expect(g.run(s => s.linkState)).toBe('up');
+    });
+
+    it('takes the open link at once when the old one ends', async () => {
+      const { r, g, st, calls, adopt } = playing(), { l } = quiet();
+      const p = r.prepare(g);
+      calls[0]!.resolve(l);
+      await vi.advanceTimersByTimeAsync(100);
+      st.phase = 'reconnecting';
+      await r.reconnect(g);
+      await p;
+      expect(adopt).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes an open link that never carried anything once the session is over', async () => {
+      const { r, g, attempts, calls, adopt } = playing(), { l } = quiet();
+      const p = r.prepare(g);
+      calls[0]!.resolve(l);
+      await vi.advanceTimersByTimeAsync(100);
+      attempts.supersede();
+      await vi.advanceTimersByTimeAsync(600);
+      await p;
+      expect(l.close).toHaveBeenCalledTimes(1);
+      expect(adopt).not.toHaveBeenCalled();
     });
 
     it('goes on with the same try when the old link ends first, and ignores its late recovery', async () => {

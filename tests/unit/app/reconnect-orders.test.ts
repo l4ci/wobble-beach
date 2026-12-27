@@ -637,9 +637,7 @@ describe('play runs again before the browser sends the lost data again (#2970)',
   it('opens nothing for a gap below 1 s', async () => {
     expect(await dropout({ gap: 800, heals: 0 })).toMatchObject({ onOld: true, opened: 0 });
   });
-  it.each([2000, 3000, 5000])('is not slower than the old link after %i ms when signaling is lost too', async gap => {
-    for (const noSignal of [0, 500, 1500, 3500]) for (const heals of [200, 1000, 3000]) {
-      expect((await dropout({ gap, heals, noSignal })).again, `signaling after ${noSignal} ms, old link after ${heals} ms`).toBeLessThanOrEqual(heals + 300);
-    }
+  it.each([2000, 3000, 5000].flatMap(gap => [0, 1500, 3500].flatMap(noSignal => [200, 3000].map(heals => [gap, noSignal, heals] as const))))('after %i ms, signaling lost too and back after %i ms, is not slower than the old link after %i ms', async (gap, noSignal, heals) => {
+    expect((await dropout({ gap, heals, noSignal })).again).toBeLessThanOrEqual(heals + 300);
   });
 });

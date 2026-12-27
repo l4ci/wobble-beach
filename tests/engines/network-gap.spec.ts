@@ -13,7 +13,7 @@ import { signalingUrl, test } from './signaling';
  *
  *   WB_NETWORK_GAP=1 PW_WORKERS=1 pnpm exec playwright test -c tests/engines/playwright.config.ts network-gap --project chromium
  */
-interface Case { name: string; gapMs?: number; left?: 'host' | 'guest'; loss?: LossyForwarder['loss'] }
+interface Case { name: string; /** The host's signaling socket carries nothing in the gap either, and after it as late as TCP sends again. */ noSignal?: boolean; gapMs?: number; left?: 'host' | 'guest'; loss?: LossyForwarder['loss'] }
 const GAPS: readonly Case[] = [1000, 2000, 3000].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
 /** Nothing gets through, no new connection either, until one side has given the old one up and the other one has not or only just has. */
 const LONG_GAPS: readonly Case[] = [9800, 10_500, 11_300].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
@@ -26,6 +26,8 @@ const DROPOUTS: readonly Case[] = [
 /** #2970: how long the match still stands once the path carries again, by length and direction of the dropout. The 3 and 6 s fall between two resends of the browser. */
 const RETURNS: readonly (readonly Case[])[] = [2000, 3000, 5000, 6000, 15_000, 28_000].map(gapMs => ([['both ways', 1], ['from the host', [1, 0]], ['from the guest', [0, 1]]] as const)
   .map(([way, loss]) => ({ name: `nothing ${way} for ${gapMs / 1000} s`, gapMs, loss })));
+
+const NO_NETWORK: readonly Case[] = [2000, 3000, 5000, 6000].map(gapMs => ({ name: `the host without any network for ${gapMs / 1000} s`, gapMs, loss: 1, noSignal: true }));
 
 /** A way to the signaling server whose client end can die alone: the server gets no close and no pong any more. */
 async function tcpProxy(target: number) {
@@ -41,6 +43,8 @@ async function tcpProxy(target: number) {
   return {
     port: (proxy.address() as { port: number }).port,
     die() { for (const { client, server } of pairs) { client.unpipe(server); server.unpipe(client); server.resume(); client.destroy(); } },
+    /** Holds everything back in both directions. */
+    hold(on: boolean) { for (const { client, server } of pairs) { if (on) { client.unpipe(server); server.unpipe(client); client.pause(); server.pause(); } else { client.pipe(server); server.pipe(client); } } },
     close() { for (const { client, server } of pairs) { client.destroy(); server.destroy(); } proxy.close(); },
   };
 }
@@ -84,7 +88,7 @@ function recovery(traces: readonly Trace[], from: number, back: number): string 
   return `runs again after ${stands.join(' / ')} ms, standstills by end (length) ${all.join(' / ')}, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[1, 2, 3, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
 }
 
-async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Promise<string> {
+async function measure(browser: Browser, { name, gapMs, left, loss, noSignal }: Case): Promise<string> {
   const from = new URL(signalingUrl()).host, proxies = await Promise.all([0, 1].map(() => tcpProxy(Number(from.split(':')[1]))));
   let forwarder: Awaited<ReturnType<typeof lossyForwarder>> | undefined;
   try {
@@ -113,8 +117,10 @@ async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Pro
       for (const [i, page] of pages.entries()) { await move(page, i); await trace(page); }
       await pages[0]!.waitForTimeout(4000);
       const from = Date.now();
-      forwarder.loss = loss; await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0;
+      forwarder.loss = loss; if (noSignal) proxies[0]!.hold(true);
+      await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0;
       const back = Date.now();
+      if (noSignal) { let next = 250; while (next < gapMs) next = next * 2 + 250; setTimeout(() => proxies[0]!.hold(false), next - gapMs); }   // TCP doubles its wait too, from about 250 ms
       await pages[0]!.waitForTimeout(13_000);
       const traces = await Promise.all(pages.map(page => page.evaluate(() => Reflect.get(window, '__trace') as Trace)));
       after2968 = `; ${recovery(traces, from, back)}`;
@@ -135,7 +141,7 @@ async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Pro
 
 test.afterEach(closeOpenedPages);
 for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES], ['few packets for seconds', DROPOUTS.slice(0, 2)], ['no packets for seconds', DROPOUTS.slice(2)],
-  ...RETURNS.map(cases => [`${cases[0]!.gapMs! / 1000} s without packets`, cases] as const)] as const) {
+  ...RETURNS.map(cases => [`${cases[0]!.gapMs! / 1000} s without packets`, cases] as const), ['no network at all', NO_NETWORK]] as const) {
   test(`standstill after ${title}`, async ({ browser }) => {
     test.setTimeout(150_000);
     // Three matches side by side: the times are network times, not processor times.

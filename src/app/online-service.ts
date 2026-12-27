@@ -35,6 +35,7 @@ import { pageCertificate } from './online/page-certificate';
 import { startGate } from './start-gate';
 import { createQuickMatch, QuickUnanswered, RankedFailed, RankedTurboRefused, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
+import { watchEarlyLink, type EarlyLink } from './online/early-link';
 import { createReconnect, type ReconnectPorts } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
@@ -366,13 +367,30 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     d.notify(text);
   }
 
+  /** ICE says that the link in use is `disconnected`. */
+  let iceWeak = false;
+  let early: EarlyLink | undefined;
+  /** Prepares a link as soon as the running match stands still (#2970), on top of what ICE and the signaling socket say. */
+  function watchPlay(g: OnlineAttempt): void {
+    const { runner } = o;
+    early = watchEarlyLink({
+      running: () => g.isCurrent() && o.runner === runner && isLive(o.phase),
+      waiting: () => o.phase === 'playing' && !!runner?.netStats().waiting,
+      prepare: () => prepareLink(g),
+      recovered: () => { if (!iceWeak) reconnector.recovered(g); },
+      now: d.now, timers,
+    });
+  }
+
   /** `l` is the attempt's link now; call only while `g` is current. */
   function watch(g: OnlineAttempt, l: PeerLink): void {
     g.run(r => { r.linkState = 'up'; });
     match.setLink(true); signal.forgetReady();
+    iceWeak = false;
     l.onWeak(weak => {
       if (g.run(r => r.link) !== l) return;
-      if (weak) prepareLink(g); else reconnector.recovered(g);
+      iceWeak = weak;
+      if (weak) prepareLink(g); else if (!early?.active) reconnector.recovered(g);
     });
     l.onClose(() => g.run(r => {
       if (l !== r.link) return;
@@ -473,6 +491,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : resumed ? from.weekendFactor : weekendBonusAt(events.now()).factor;
     (resumed ? from.start : match.start)({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
+    watchPlay(g);
     announceMatch();   // running: the server holds a lost seat from now on
     d.returns?.()?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
     d.openMatch(resumed);
