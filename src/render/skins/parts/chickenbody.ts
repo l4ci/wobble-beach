@@ -9,8 +9,8 @@ const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c
 
 /**
  * Chicken costume: white feather suit with scaled rows of feathers; a red wattle in comb red sits at the front of the
- * neckline (`facing`, +x = front). A fan of tail feathers rises at the back, one wing lies on the side, the other one
- * stands off at the front, and two orange feet with three toes stand on the ground. The neckline stays below the face.
+ * neckline (`facing`, +x = front). A fan of tail feathers rises at the back, one wing stands off at the front, the
+ * other one hangs along the back edge, and two orange feet with three toes stand on the ground. The neckline stays below the face.
  */
 export const chickenbody: SkinPart = {
   id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
@@ -52,18 +52,15 @@ export const chickenbody: SkinPart = {
       for (const x of [-9, 12]) { ctx.moveTo(x - 6.5, 40.3); ctx.lineTo(x, 35); ctx.lineTo(x + 6.5, 40.3); ctx.moveTo(x, 35); ctx.lineTo(x, 40.8); }
       ctx.stroke();
     }
-    ctx.lineWidth = 1.8;
-    // Wing on the side: root at the shoulder, feather tips pointing back and down
-    ctx.beginPath(); ctx.moveTo(3, 9); ctx.bezierCurveTo(-8, 4, -25, 10, -31, 27); ctx.quadraticCurveTo(-26, 29, -23.5, 26);
-    ctx.quadraticCurveTo(-23, 31, -20, 32.5); ctx.quadraticCurveTo(-16, 31, -15, 28); ctx.quadraticCurveTo(-13, 32, -10.5, 32.5); ctx.bezierCurveTo(-1, 28, 7, 19, 3, 9); ctx.closePath();
-    fillStroke(ctx, fill, edge);
-    // Front wing, spread from the shoulder
-    ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, 0, 40, 7, 41, 23); ctx.quadraticCurveTo(38, 25.5, 35.5, 22.5);
-    ctx.quadraticCurveTo(35.5, 27.5, 33, 29.5); ctx.quadraticCurveTo(29, 28.5, 28.5, 24.5); ctx.quadraticCurveTo(27, 27.5, 24.5, 27); ctx.bezierCurveTo(20, 20, 18, 12, 21, 6); ctx.closePath();
-    fillStroke(ctx, fill, edge);
-    ctx.lineWidth = 1.3; ctx.beginPath();
-    for (const [x0, y0, x1, y1] of [[-2, 15, -20, 24], [-1, 21, -12, 27], [30, 11, 34, 19], [26, 13, 28, 20]] as const) { ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, y0 + 1, x1, y1); }
-    ctx.stroke();
+    // Front wing, spread from the shoulder, and the same one mirrored and slimmer along the back edge of the body
+    for (const [x0, sx, sy] of [[1, -0.8, 0.95], [0, 1, 1]] as const) {
+      ctx.save(); ctx.translate(x0, 0); ctx.scale(sx, sy); ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, 0, 40, 7, 41, 23); ctx.quadraticCurveTo(38, 25.5, 35.5, 22.5);
+      ctx.quadraticCurveTo(35.5, 27.5, 33, 29.5); ctx.quadraticCurveTo(29, 28.5, 28.5, 24.5); ctx.quadraticCurveTo(27, 27.5, 24.5, 27); ctx.bezierCurveTo(20, 20, 18, 12, 21, 6); ctx.closePath();
+      fillStroke(ctx, fill, edge);
+      ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(30, 11); ctx.quadraticCurveTo(32, 12, 34, 19); ctx.moveTo(26, 13); ctx.quadraticCurveTo(27, 14, 28, 20); ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   },
 };

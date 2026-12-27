@@ -46,9 +46,8 @@ export const seagullbody: SkinPart = {
   drawOver(ctx, f) {
     beginBody(ctx, f);
     for (const x of [-9, 13]) webbedFoot(ctx, x, FEET, FEET_EDGE);
-    wing(ctx);
-    // Front wing: the same wing, a little nearer to the edge
-    ctx.translate(8, 0); ctx.scale(-0.8, 0.95); wing(ctx);
+    // Back wing, then the same wing mirrored for the front; both leave the belly free
+    for (const [x, sx, sy] of [[-6.2, 0.85, 1], [8, -0.8, 0.95]] as const) { ctx.save(); ctx.translate(x, 0); ctx.scale(sx, sy); wing(ctx); ctx.restore(); }
     ctx.restore();
   },
 };

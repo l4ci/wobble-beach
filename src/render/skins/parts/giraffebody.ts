@@ -58,7 +58,7 @@ export const giraffebody: SkinPart = {
     }
     arm(ctx, 'resting', fill, edge, HOOF); arm(ctx, 'front', fill, edge, HOOF);
     ctx.fillStyle = SPOT;
-    for (const [x, y, r] of [[-22.5, 9, 2.4], [-22.5, 17, 2.1], [29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    for (const [x, y, r] of [[-27, 9.5, 2.2], [-27.5, 16, 1.9], [29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   },
 };

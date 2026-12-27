@@ -29,15 +29,15 @@ export function tubes(ctx: CanvasRenderingContext2D, lines: readonly Tube[], fil
   ctx.lineWidth = 1.8;
 }
 
-/** Furry arms, open at the shoulder: two that hang beside the body, one that rests on it and leaves the back free for a tail. */
+/** Furry arms, open at the shoulder: two that hang beside the body, and a slim one along the back edge of it that leaves the tail free. */
 const ARMS = {
   back: [-21, 3, -30, 2, -37, 9, -40, 19, -42.5, 29, -31, 32, -28.5, 24, -27, 19, -25, 16, -20, 12.5],
   front: [22, 3, 31, 2, 37, 9, 40, 19, 42.5, 29, 31.5, 32, 29, 24, 27.5, 19, 26, 16, 21, 12.5],
-  resting: [-25, 4, -31, 12, -29, 21, -20, 24.5, -12, 28, -4.5, 22.5, -9.5, 17.5, -13.5, 15.5, -17, 13, -15, 6],
+  resting: [-25, 4, -31, 5, -33.5, 13, -32.5, 21, -31.5, 29, -23, 29, -22.5, 22, -22, 18, -21.5, 15, -20, 11],
 } as const;
-/** One arm of `ARMS`; `paw` colours its end, `toes` draws two toe lines there. */
+/** One arm of `ARMS`; `paw` colours its end, `toes` draws two toe lines there (not on the slim arm). */
 export function arm(ctx: CanvasRenderingContext2D, which: keyof typeof ARMS, fill: string, edge: string, paw?: string, toes = false): void {
-  const p = ARMS[which];
+  const p = ARMS[which], s = Math.sign(p[0]);
   const outline = (): void => {
     ctx.beginPath(); ctx.moveTo(p[0], p[1]);
     for (let i = 2; i < p.length; i += 6) ctx.bezierCurveTo(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, p[i + 4]!, p[i + 5]!);
@@ -45,15 +45,13 @@ export function arm(ctx: CanvasRenderingContext2D, which: keyof typeof ARMS, fil
   outline(); fillStroke(ctx, fill, edge);
   if (paw) {
     ctx.save(); ctx.clip(); ctx.beginPath();
-    if (which === 'resting') { ctx.moveTo(-19.5, 30); ctx.quadraticCurveTo(-13.5, 21, -14.5, 12); ctx.lineTo(0, 12); ctx.lineTo(0, 30); }
-    else { ctx.moveTo(-44, 22); ctx.quadraticCurveTo(0, 14, 44, 22); ctx.lineTo(44, 34); ctx.lineTo(-44, 34); }
+    ctx.moveTo(s * 44, 22); ctx.quadraticCurveTo(s * 32, 18.5, s * 20, 18.5); ctx.lineTo(s * 20, 34); ctx.lineTo(s * 44, 34);
     ctx.fillStyle = paw; ctx.fill(); ctx.restore();
     outline(); ctx.stroke();
   }
-  if (!toes) return;
+  if (!toes || which === 'resting') return;
   ctx.save(); ctx.lineWidth = 1.3; ctx.beginPath();
-  if (which === 'resting') { ctx.moveTo(-7.6, 20.8); ctx.lineTo(-10.8, 20.2); ctx.moveTo(-9.8, 24.2); ctx.lineTo(-12.4, 22.4); }
-  else { const s = which === 'back' ? -1 : 1; ctx.moveTo(s * 36.8, 28); ctx.lineTo(s * 36.2, 24.5); ctx.moveTo(s * 33, 28); ctx.lineTo(s * 33.2, 24.5); }
+  ctx.moveTo(s * 36.8, 28); ctx.lineTo(s * 36.2, 24.5); ctx.moveTo(s * 33, 28); ctx.lineTo(s * 33.2, 24.5);
   ctx.stroke(); ctx.restore();
 }
 
