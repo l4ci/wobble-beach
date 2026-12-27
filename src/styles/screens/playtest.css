@@ -1,0 +1,61 @@
+/* #2982: the playtest card and the question after a match. Loaded with src/ui/screens/playtest.ts. */
+.pt-lead{margin:0;font-weight:600;font-size:16px;line-height:1.3;text-align:center}
+.pt-moves,.pt-keys{list-style:none;margin:0;padding:0}
+.pt-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.pt-move{overflow:hidden;border:var(--edge-w) solid var(--ink);border-radius:16px;background:#fff}
+.pt-move .mode-scene{height:104px;border-bottom:var(--edge-w) solid var(--ink)}
+.pt-words{padding:8px 10px 10px}
+.pt-move h2{margin:0;font:400 19px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.pt-how{margin:3px 0 7px;font-weight:600;font-size:14px;line-height:1.25}
+.pt-keys{display:grid;gap:4px;font-size:14px;line-height:1.2;font-weight:700}
+.pt-keys li{display:grid;grid-template-columns:20px 1fr;gap:7px;align-items:center}
+.pt-start{align-items:center;justify-content:center;margin-top:0}
+/* In the sticky bar with the buttons: what counts and the way to the votes stay in sight while the moves scroll. */
+.pt-count{flex:1 0 100%;margin:0;font-size:14px;line-height:1.3;font-weight:600;text-align:center}
+/* By id: the bar styles every button in it. */
+#pt-rate{min-width:0;min-height:0;margin:0;padding:4px;border:0;border-radius:4px;background:none;box-shadow:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+@media (max-width:560px){
+  .pt-moves{grid-template-columns:1fr;gap:8px;margin:10px 0}
+  .pt-move{display:grid;grid-template-columns:108px 1fr;align-items:center}
+  .pt-move .mode-scene{box-sizing:border-box;width:98px;height:98px;margin-left:8px;border:2px solid var(--ink);border-radius:12px}
+  .pt-words{padding:6px 10px 8px}
+  .pt-how{margin:2px 0 5px}
+  .pt-start{display:grid;grid-template-columns:1fr 1fr}
+  .pt-count,.pt-start .chips,#pt-bot{grid-column:1 / -1;justify-content:center}
+}
+@media (max-height:520px) and (min-width:561px){
+  .pt-moves{gap:8px;margin:7px 0}
+  .pt-move .mode-scene{height:32px}
+  .pt-words{padding:4px 8px 6px}
+  .pt-how{margin:1px 0 4px;font-size:13px}
+  .pt-keys{font-size:13px;gap:2px}
+  .pt-lead{font-size:15px}
+  .pt-count{font-size:13px}
+  #m-playtest > .pt-start{row-gap:4px;padding-top:4px}
+}
+.pq-ask[hidden]{display:none!important}
+.pq-rows{display:grid;gap:8px}
+.pq-row{display:grid;grid-template-columns:76px 1fr auto auto;gap:10px;align-items:center}
+.pq-row .mode-scene{height:46px;border:2px solid var(--ink);border-radius:10px}
+.pq-row strong{font:400 18px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.pq-thumb{display:grid;place-items:center;width:48px;height:48px;padding:0;border:var(--edge-w) solid var(--ink);border-radius:50%;background:#fff;color:#fff;cursor:pointer}
+.pq-thumb svg{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.pq-thumb[aria-pressed=true] svg{fill:#fff}
+.pq-thumb.down svg{transform:rotate(180deg)}
+.pq-thumb[aria-pressed=true]{background:var(--ok-fill)}
+.pq-thumb.down[aria-pressed=true]{background:#ff8a7a}
+.pq-comment{display:grid;gap:4px;margin-top:12px;font-weight:700;font-size:15px}
+.pq-comment textarea{box-sizing:border-box;width:100%;resize:none;padding:8px 10px;border:var(--edge-w) solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:16px}
+.pq-note{margin:6px 0 0;font-size:13px;line-height:1.3;font-weight:600}
+.pq-error{margin:6px 0 0;font-weight:700;font-size:14px}
+.pq-thanks{margin:4px 0;font-weight:600;font-size:16px;text-align:center}
+@media (max-height:520px) and (min-width:561px){
+  .pq-ask{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+  .pq-row{grid-template-columns:1fr auto auto}
+  .pq-row .mode-scene{display:none}
+  .pq-comment{margin:0;align-content:start}
+  .pq-ask{grid-template-rows:auto 1fr}
+  .pq-rows{grid-row:1 / 3}
+  .pq-note{margin:2px 0 0}
+  .pq-error{grid-column:1 / -1}
+}

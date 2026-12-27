@@ -1,6 +1,7 @@
-import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, HIT_SPEED } from '../config/constants';
+import { HIT_SPEED } from '../config/constants';
 import { collideNet } from './ball';
 import { wobble } from './blob';
+import { STAND } from './moves-port';
 import { pickPlan } from './bot';
 import { rallyFactor } from './side';
 import type { SimEvent } from './events';
@@ -11,7 +12,8 @@ import type { BallState, BlobState, MatchConfig, MatchState, Side } from './type
 import { SIM_VERSION } from './version';
 
 /** Legacy `circleHit(cx, cy, r, b)`; `ball`/`ballR` were globals. */
-function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: number, cx: number, cy: number, r: number, b: BlobState): boolean {
+function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: number, cx: number, cy: number, r: number, b: BlobState, half: number, n: { x: number; y: number }): boolean {
+  if (half) cx = Math.max(cx - half, Math.min(cx + half, ball.x));   // the flat body of a playtest move is a capsule
   const dx = ball.x - cx, dy = ball.y - cy;
   const d = hypot(dx, dy), min = r + ballR;
   if (d < min && d > 0.001) {
@@ -19,6 +21,7 @@ function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: numb
     ball.x = cx + nx * min; ball.y = cy + ny * min;
     // hit control: the blob's movement feeds into the ball (running → direction, jump → force)
     ball.vx = (nx * HIT_SPEED + b.vx * 0.3) * bounceK * rallyK; ball.vy = (ny * HIT_SPEED + (b.vy < 0 ? b.vy * 0.25 : 0)) * bounceK * rallyK;
+    n.x = nx; n.y = ny;
     return true;
   }
   return false;
@@ -30,17 +33,21 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
   // legacy used bitwise `|`: both circles are always tested, upper first
   // Speed-up rally (#1697): this hit is touch `rally + 1`; while the cool-down runs it is the touch already counted. Capped, so the ball never outruns the walls' and the net's reach.
   const rallyK = cfg.speedUp ? rallyFactor(m.stats.rally + (b.cd === 0 ? 1 : 0)) : 1;
-  const hitUp = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - BLOB_UP_Y * k, BLOB_R_UP * k, b);
-  const hitLow = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k, b);
+  if (cfg.moves?.passes(m, idx, cfg, rallyK, out)) return;
+  const s = cfg.moves?.shape(b) ?? STAND, half = s.half * k, normal = { x: 0, y: -1 };
+  const hitUp = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - s.upY * k, s.upR * k, b, half, normal);
+  const hitLow = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - s.lowY * k, s.lowR * k, b, half, normal);
+  if (hitUp || hitLow) cfg.moves?.hit(m, idx, cfg, rallyK, normal.x, normal.y, out);
   if ((hitUp || hitLow) && (cfg.simVersion ?? SIM_VERSION) >= 7 && collideNet(m, cfg, out, fromX, fromY)) {
     // Keep the net correction from gifting the ball height. The pressing player
     // yields the smallest horizontal space that clears both collision circles.
     const priorX = b.x;
-    const circles = [[b.y - BLOB_UP_Y * k, BLOB_R_UP * k], [b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k]] as const;
+    const circles = [[b.y - s.upY * k, s.upR * k], [b.y - s.lowY * k, s.lowR * k]] as const;
     for (const [cy, r] of circles) {
       const dy = ball.y - cy, min = r + cfg.ballR;
+      if (half && hypot(Math.max(0, Math.abs(ball.x - b.x) - half), dy) > min - 0.01) continue;   // on top of the flat body, not squeezed
       if (Math.abs(dy) < min) {
-        const gap = Math.sqrt(min * min - dy * dy);
+        const gap = Math.sqrt(min * min - dy * dy) + half;
         b.x = idx === 0 ? Math.min(b.x, ball.x - gap) : Math.max(b.x, ball.x + gap);
       }
     }

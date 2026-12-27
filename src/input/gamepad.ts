@@ -70,6 +70,7 @@ export function createGamepad(
   getPads: PadList,
   onActive: (active: boolean) => void = () => {},
   onLost: () => void = () => {},
+  steered: (side: number, pad: Gamepad) => void = () => {},
 ): PadAdapter {
   const { host } = core;
   const inputs = sourceInputs(core, 'gamepad');
@@ -267,6 +268,7 @@ export function createGamepad(
         const jump = jumps(b.jump) || jumps(b.jump2);
         if (jump && !inp.jump) inp.jumpPressed = true;
         inp.jump = jump;
+        steered(i, p);
       }
     }
     setActive();

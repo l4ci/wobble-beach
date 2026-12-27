@@ -1,4 +1,6 @@
-import { inputFrames, startResimulation, type CanonicalOutcome, type ReplayHead } from '@wobble/shared/match';
+import { MOVES, inputFrames, installMoves, startResimulation, type CanonicalOutcome, type ReplayHead } from '@wobble/shared/match';
+
+installMoves(MOVES);   // a playtest ticket (#2982) plays with them
 
 /** Every bound of the match routes in one place; tests override single values through `AppDeps.matches.limits`. */
 export interface MatchLimits {

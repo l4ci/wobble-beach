@@ -5,7 +5,8 @@ import { CUSTOM_DEFAULT, type CustomRules, type TournamentFormat } from '@wobble
 // and defaults live once in `@wobble/shared` (#1948).
 export { CUSTOM_CHOICES, CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
-export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
+/** `moves`: version of the playtest moves (#2982); absent in every match that is no playtest. */
+export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: number }
 
 /** True when custom rules can end a set before the points target: golden point (#1694) or a time limit (#1695). Such a match is short. */
 export function endsSetsEarly(custom: Partial<Pick<CustomRules, 'on' | 'golden' | 'time'>>): boolean { return !!custom.on && (!!custom.golden || !!custom.time); }
@@ -52,13 +53,13 @@ export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);
 }
 /** The rule fields a match plays by, as rule inputs and the server's ticket rules both carry them. */
-export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode'>;
+export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode' | 'moves'>;
 /**
  * True when `a` and `b` play by the same rules: turbo, sets mode and every custom field (`Object.is`, so -0 and NaN count as
  * values; a field a stored ticket lacks counts as its default). The one rule comparison of tickets and the handshake (#1599): a new rule field is compared here or nowhere.
  */
 export function samePlayRules(a: PlayRules, b: PlayRules): boolean {
-  return a.turbo === b.turbo && a.setsMode === b.setsMode
+  return a.turbo === b.turbo && a.setsMode === b.setsMode && a.moves === b.moves
     && (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).every(k => Object.is(a.custom[k] ?? CUSTOM_DEFAULT[k], b.custom[k] ?? CUSTOM_DEFAULT[k]));
 }
 /** Quick match: normal speed, one set, no custom mode. */

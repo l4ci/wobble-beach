@@ -1,4 +1,5 @@
 import { newMatchState } from './match';
+import { clearMoves } from './moves-port';
 import type { MatchState } from './types';
 
 /** -0, NaN and ±Infinity, which JSON would turn into 0 or null. A wrapper and not a bare string: names are strings too. */
@@ -60,13 +61,21 @@ export function snapshotMatch(m: MatchState): MatchSnapshot {
   return encode(m) as MatchSnapshot;
 }
 
+/** A copy writes the fields `from` has; the moves (#2982) are the only ones a match may lack. */
+function dropOldMoves(to: MatchState, from: MatchState): void {
+  for (const i of [0, 1] as const) if (!from.blobs[i].mv) clearMoves(to.blobs[i]);
+}
+
 /** Puts `s` back into `m` in place: `blobs`, `ball` and `trail` stay the objects the live getters hold. */
 export function restoreMatch(m: MatchState, s: MatchSnapshot): void {
-  writeInto(m as unknown as Tree, decode(s) as Tree);
+  const from = decode(s) as unknown as MatchState;
+  dropOldMoves(m, from);
+  writeInto(m as unknown as Tree, from as unknown as Tree);
 }
 
 /** What `restoreMatch(to, snapshotMatch(from))` does, without the JSON-shaped intermediate: for the hot prediction path. */
 export function copyMatch(to: MatchState, from: MatchState): void {
+  dropOldMoves(to, from);
   copyInto(to as unknown as Tree, from as unknown as Tree);
 }
 

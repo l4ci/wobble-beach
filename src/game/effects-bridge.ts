@@ -89,6 +89,17 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         s.spawnParticles(e.x, e.y, s.blobColor(idx), e.smash ? 12 : 6);
         break;
       }
+      case 'move': {   // playtest moves (#2982): existing sounds and particles
+        const { idx, x, y } = e;
+        if (e.move === 'swing') { s.jumpSound(idx); s.spawnParticles(x, y - 70, '#ffffff', 5); }
+        else if (e.move === 'spike') s.spawnParticles(x, y, '#ffd21f', 18);
+        else if (e.move === 'weak') s.spawnParticles(x, y, '#9aa3b5', 5);
+        else if (e.move === 'dive') { s.landSound(idx); s.sandSpray(x, 18, true); setFace(s.faces, idx, 'smash', 20); }
+        else if (e.move === 'slide') s.sandSpray(x, 5, false);
+        else if (e.move === 'down') setFace(s.faces, idx, 'lost', 30);
+        else if (e.move === 'save') s.spawnParticles(x, y, '#ffd21f', 8);
+        break;
+      }
       case 'wall': s.wallSound(); break;
       case 'net': s.netSound(); break;
       case 'point': {

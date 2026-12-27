@@ -7,6 +7,8 @@ export type PointWhy = 'ground' | 'touches';
 export type SimEvent =
   | { kind: 'wall' }
   | { kind: 'net' }
+  /** Playtest moves (#2982): picture and sound cues only. */
+  | { kind: 'move'; move: 'swing' | 'spike' | 'weak' | 'soft' | 'dive' | 'slide' | 'down' | 'save'; idx: Side; x: number; y: number }
   | { kind: 'jump'; idx: Side; x: number }
   | { kind: 'land'; idx: Side; x: number }
   | { kind: 'hit'; idx: Side; smash: boolean; x: number; y: number }

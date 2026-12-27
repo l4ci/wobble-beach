@@ -1,3 +1,4 @@
+import { MOVES_VERSION } from '../../../src/sim/moves-port';
 import { expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, CATALOGUE_VERSION } from '@wobble/shared/match';
@@ -262,6 +263,23 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await s.claim(f.proof, f.device, claim({ id: 'streak' }))).toEqual({ kind: 'unreached' });
       expect(await s.claim(f.proof, f.device, claim({ id: 'streak', profileId: 'p2', requestId: 'r2' }))).toMatchObject({ kind: 'ok' });
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
+    });
+
+    it('keeps the streak over a playtest that never settled or was lost, and a normal loss still ends it (#2982)', async () => {
+      const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 430_000;
+      await withDocs(f);
+      const playtest = (id: string, at: number): NewTicket => { const t = ticketAt(id, 'p1', at); return { ...t, rules: { ...t.rules, moves: MOVES_VERSION } }; };
+      const counters = async () => (await s.progress(f.proof.accountId, 'p1')).progress?.counters;
+      await play(f, 'p1', true, base); await play(f, 'p1', true, base + 1);
+      expect(await m.issue(f.proof, f.device, playtest('pt-open', base + 2), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.markStarted(f.proof, f.device, 'pt-open', base + 2, CANONICAL_VERSION)).toMatchObject({ kind: 'ok' });
+      expect(await m.issue(f.proof, f.device, playtest('pt-lost', base + 3), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'pt-lost', input(251, { ok: true, result: result('pt-lost', false), end: null }, base + 103))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await counters()).toMatchObject({ games: 2, wins: 2, streak: 2 });
+      await play(f, 'p1', true, base + 4);
+      expect(await counters()).toMatchObject({ games: 3, wins: 3, streak: 3, bestStreak: 3 });
+      await play(f, 'p1', false, base + 5);
+      expect(await counters()).toMatchObject({ games: 4, wins: 3, streak: 0, bestStreak: 3 });
     });
 
     it('keeps the streak over an open local ticket never marked started (#2779): a spare lost with its tab; an open online ticket still breaks it', async () => {

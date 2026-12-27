@@ -10,7 +10,7 @@ export { TAP_MS, TAP_PX } from './pointer-model';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression.
  * Every dialog counts, wherever it is mounted, and so does the toast stack: the touch guards would otherwise swallow their taps (#1722, #1749). */
-const UI_AREAS = '#start-wait, dialog, #toast, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #rotate-hint, #react-btn, .reaction-wheel';
+const UI_AREAS = '#start-wait, dialog, #toast, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #rotate-hint, #react-btn, .reaction-wheel, .crouchbtn';
 
 export const look = { x: 400, y: 200 };
 

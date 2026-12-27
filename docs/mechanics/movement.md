@@ -34,3 +34,13 @@ Countdown holds both Wobbles at spawn. Held inputs apply from the first serve ti
 | Center x | 400 |
 | Width | 14 |
 | Top y | 318 |
+
+## Playtest moves
+
+Only in a match started from the Playtest card (#2982). Both players and the bots of Medium and Hard have them; the bot of Easy does not. Such a match pays the usual gold and XP and changes no record, streak, quest, achievement counter or career step.
+
+| Move | What it does | Keyboard | Touch | Gamepad |
+| --- | --- | --- | --- | --- |
+| Crouch | The Wobble gets flat and runs at 50 % speed; the ball keeps 50 % of the usual hit speed | hold S or ↓ | hold the crouch button; without a jump button pull the stick down | hold B, D-pad down or the stick down |
+| Spike | A second jump press in the air, at most 8 ticks before the contact: 160 % hit speed, 55 % when it came too early; next try after 180 ticks | jump twice | tap twice | A twice, or X |
+| Dive | A slide of 200 px in 20 ticks, then 30 ticks without control | direction and crouch twice | direction and crouch button twice; without a jump button push the stick into a lower corner | direction and B twice |
