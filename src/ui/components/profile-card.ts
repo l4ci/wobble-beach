@@ -1,8 +1,9 @@
-import type { HeadToHead, PublicProfile } from '@wobble/shared/protocol';
+import type { HeadToHead, PublicProfile, PublicProfileTurbo, RankedMode } from '@wobble/shared/protocol';
 import { formatRating } from '../../config/display-format';
 import { fmtTime } from '../../data/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
+import { modeName } from './profile-rank';
 import { flagOf } from './slot';
 import { statTile } from './stat-tile';
 
@@ -36,14 +37,25 @@ function tiles(s: PublicProfile['stats']): string {
   ].join('')}</div>`;
 }
 
+const rankText = (rank: number | null): string => rank === null ? t('screens.publicProfile.unranked') : t('screens.profile.rank', { rank });
+const levelPill = (p: PublicProfile): string => `<span class="pill pcard-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`;
+
 /** Name, level and rank pills and the rating of a shown profile. */
 function head(p: PublicProfile): string {
-  const rank = p.rank === null ? t('screens.publicProfile.unranked') : t('screens.profile.rank', { rank: p.rank });
   const rating = p.rating === null ? ''
     : `<p class="pcard-rating"><span class="pcard-rating-label">${esc(t('online.rating.label'))}</span> <b class="pcard-rating-value">${formatRating(p.rating)}</b>${p.provisional ? provMark() : ''}</p>`;
-  return name(p.name, p.country)
-    + `<div class="rule-pills pcard-pills"><span class="pill pcard-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`
-    + `<span class="pill pcard-rank">${esc(rank)}</span></div>${rating}`;
+  return `${name(p.name, p.country)}<div class="rule-pills pcard-pills">${levelPill(p)}<span class="pill pcard-rank">${esc(rankText(p.rank))}</span></div>${rating}`;
+}
+
+/** A player with a Turbo rating (#2926): one box per rated mode, in place of the rank pill and the rating line. */
+type TurboProfile = PublicProfile & { turbo: PublicProfileTurbo };
+const hasTurbo = (p: PublicProfile): p is TurboProfile => p.turbo !== undefined && p.turbo.rating !== null;
+const modeHead = (p: PublicProfile): string => `${name(p.name, p.country)}<div class="rule-pills pcard-pills">${levelPill(p)}</div>`;
+function modeBoxes(p: TurboProfile): string {
+  const box = (mode: RankedMode, { rating, provisional, rank }: PublicProfileTurbo): string => rating === null ? ''
+    : `<li class="pcard-mode" data-mode="${mode}"><b class="pcard-mode-name">${esc(modeName(mode))}</b> <b class="pcard-mode-rank">${esc(rankText(rank))}</b> `
+      + `<span class="pcard-mode-rating">${esc(t('online.rating.label'))} ${formatRating(rating)}${provisional ? ` \u00b7 ${esc(t('screens.publicProfile.provisional'))}` : ''}</span></li>`;
+  return `<ul class="pcard-modes">${box('classic', p)}${box('turbo', p.turbo)}</ul>`;
 }
 
 /** A head-to-head score (#2329) as `won : lost`, the reader's wins first; the friend row and the card write it alike. */
@@ -63,7 +75,7 @@ function headToHead(p: PublicProfile): string {
 
 function body(model: ProfileCardModel): string {
   switch (model.state) {
-    case 'public': return head(model.profile) + headToHead(model.profile);
+    case 'public': return (hasTurbo(model.profile) ? modeHead : head)(model.profile) + headToHead(model.profile);
     case 'private': return name(model.name) + status(t('screens.publicProfile.private'));
     case 'not-found': return status(t('screens.publicProfile.notFound'));
     case 'loading': return status(t('screens.publicProfile.loading'));
@@ -82,5 +94,5 @@ export function profileCard(model: ProfileCardModel): string {
   const look = !!shown?.look;
   return `<section class="pcard" data-state="${model.state}"${model.state === 'loading' ? ' aria-busy="true"' : ''}>`
     + `<div class="pcard-wobble${look ? ' drawn' : ''}" aria-hidden="true">${look ? '<canvas class="pcard-look"></canvas>' : ''}</div>`
-    + `<div class="pcard-meta">${body(model)}</div>${shown ? tiles(shown.stats) : ''}</section>`;
+    + `<div class="pcard-meta">${body(model)}</div>${shown && hasTurbo(shown) ? modeBoxes(shown) : ''}${shown ? tiles(shown.stats) : ''}</section>`;
 }

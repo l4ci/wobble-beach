@@ -95,6 +95,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
       scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
+      mode: () => h.account.leaderboard.mode(), selectMode: mode => h.account.leaderboard.selectMode(mode), lastMode: () => h.account.leaderboard.lastMode(),
     },
     publicProfiles: h.account.publicProfiles,
     friends: h.account.friends,

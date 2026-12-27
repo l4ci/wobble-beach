@@ -6,7 +6,7 @@ import { frCup } from './cup';
 import { frAdmin } from './admin';
 import { frLegal } from './legal';
 import { frAccount } from './account';
-import type { MsgKey } from '../../keys';
+import type { StartKey } from '../../keys';
 import type { Msg } from '../../types';
 import { frMenu } from './menu';
 import { frScreens } from './screens';
@@ -15,4 +15,4 @@ import { frData } from './data';
 import { frMeta } from './meta';
 import { frOnline } from './online';
 
-export const fr = { ...frQuests, ...frCareer, ...frWeeklyEvent, ...frWatch, ...frCup, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<MsgKey, Msg>;
+export const fr = { ...frQuests, ...frCareer, ...frWeeklyEvent, ...frWatch, ...frCup, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<StartKey, Msg>;
