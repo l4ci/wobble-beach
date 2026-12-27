@@ -107,8 +107,6 @@ const wardrobeShowcases: LibraryCase[] = [
     description: `Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
       { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasons"].on', absent: '#inv-subcats:not([hidden])' },
-      // #2813: the selected tab shows its name; a tab that shows only its icon has the name as a tooltip.
-      { state: 'selected-tab-named', selector: '#inv-cats [data-chip="seasons"].on:not([title])', text: () => t('screens.inv.seasons'), absent: '#inv-cats.icons [data-chip]:not(.on):not([title])' },
       { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="christmas"]', text: '3d 04:12:09' },
       { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
       { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
@@ -132,7 +130,7 @@ const wardrobeShowcases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-season-overlap'), title: 'Wardrobe · Christmas and Winter',
     description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's sets and items and one countdown. ${NOTE}`,
     expectations: [
-      { state: 'level-one', selector: '#inv-cats > [data-chip="featured"]:first-child + [data-chip="seasons"].on + [data-chip="sets"] + [data-chip="ball"]' },
+      { state: 'seasons-button', selector: '#inv-cats > [data-chip="featured"]:first-child + [data-chip="seasons"].on + [data-chip="sets"] + [data-chip="ball"]' },
       { state: 'season-tabs', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:christmas"]:first-child + [data-chip="seasonal:winter"]:last-child', act: () => pickTab('seasons') },
       { state: 'winter-isolated', selector: '#inv-grid [data-part="icingoutfit"]', absent: '#inv-grid [data-part="treestar"]', act: () => pickTab('seasonal:winter') },
       { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="icingoutfit"]', act: () => pickTab('seasonal:christmas') },
@@ -246,6 +244,23 @@ const wardrobeSizeCases: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }, false, undefined, ['christmas', 'winter']),
   },
   {
+    ...invMeta, ...decl('wardrobe-side'), title: 'Wardrobe · wider than high',
+    description: `The wardrobe on a desktop, a tablet or a phone held sideways (#2934). One column at the left of the panel holds every category: an icon, or the worn item, over the name, with the same room left and right of it. Where the screen is high enough all twelve show; on a low one the column scrolls and cuts a button in half, so the player sees that more follow. The item bar stands below the items only, and the chosen tile stays whole above it. ${NOTE}`,
+    obligations: ['Gutters, item counts, keys, the turn of a phone and the figure are measured in tests/visual/wardrobe-side.spec.ts in the running game.'],
+    viewports: { 'column-worn': { width: 1280, height: 800 }, 'column-chosen': { width: 1280, height: 800 }, 'column-bar': { width: 1280, height: 800 }, 'column-tablet': { width: 1024, height: 768 }, 'column-seasons': { width: 1024, height: 768 }, 'column-cut-off': { width: 844, height: 390 }, 'column-phone-bar': { width: 844, height: 390, insetBottom: 21, insetSides: 59 }, 'column-small-phone': { width: 568, height: 320 } },
+    expectations: [
+      { state: 'column-worn', selector: '#inv-cats.cat-nav[aria-orientation="vertical"] [data-chip="head-top"] canvas.cat-art[data-thumb="cap:rot"]', also: '#inv-cats [data-chip="color"] .cat-color' },
+      { state: 'column-chosen', selector: '#inv-cats [data-chip="hair"].on[aria-selected="true"]', absent: '#inv-subcats:not([hidden])', act: () => pickTab('hair') },
+      { state: 'column-bar', selector: '#inv-foot:not([hidden]) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
+      { state: 'column-tablet', selector: '#inv-cats [data-chip="body"]' },
+      { state: 'column-seasons', selector: '#inv-subcats:not([hidden]) [data-chip="seasonal:winter"]', also: '#inv-cats [data-chip="seasons"].on', act: () => pickTab('seasons') },
+      { state: 'column-cut-off', selector: '#inv-cats ~ .scroll-fade-edge[data-edge="b"]', act: () => pickTab('sets') },
+      { state: 'column-phone-bar', selector: '#inv-foot:not([hidden]) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
+      { state: 'column-small-phone', selector: '#inv-cats [data-chip="mouth"].on', act: () => pickTab('mouth') },
+    ],
+    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }, false, undefined, ['christmas', 'winter']),
+  },
+  {
     ...invMeta, ...decl('wardrobe-foot-line'), title: 'Wardrobe · footer at the front-display sizes',
     description: `The footer (#1556) on the two front-display sizes of the iPhone Duo: the worn colour (Equipped), an owned colour (Equip, Cancel), a colour with its price (Buy, Cancel), a colour behind a level, and a part without colours. The name, its rarity and the price (or "Owned") stand as a caption above the strip (when the part has colours) and the buttons, 82 px in every state (#1683); a name too long for one line wraps to a second caption line instead of being cut. The strip scrolls sideways and fades where more colours hide. ${NOTE}`,
     obligations: ['The previewed colour on the menu figure is outside this frame.'],
@@ -350,24 +365,19 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, ...decl('wardrobe-categories'), title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-categories'), title: 'Wardrobe · every category', description: `One button per category, once each: a column beside the items on a wide screen, a row above them on an upright one (#2934). ${NOTE}`,
      obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
       // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
       { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { pickTab('hair'); } },
-      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: slot === 'ball' ? '#inv-cats [data-chip="ball"]' : `#inv-subcats:not([hidden]) [data-chip="${slot}"]`, act: () => pickTab(slot) })),
+      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-chip="${slot}"].on`, act: () => pickTab(slot) })),
       // Single items are bought here since #1684: every category lists locked tiles with their price (the rarity bands of src/data/rarity.ts).
       ...(['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((cat): StateExpectation => ({
         state: `offer-${cat}`, selector: '#inv-grid .inv-tile.locked .inv-main .inv-lock', act: () => { pickTab(cat); },
       })),
       { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { pickTab('eyes'); } },
-      // #2296: New leads the row, before the existing category order.
-      // Upright (#2934) the one row holds both levels, without Wobble itself.
-      // #2608: level 1 is New, Sets, Ball and Wobble (Seasons only while one runs); Wobble opens a second row with the other categories, Ball and the rest open none.
-      { state: 'chip-order', selector: ['featured', 'sets', 'ball'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
-      { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `:is(#inv-subcats:not([hidden]), #inv-cats.cat-nav) > ${sel}`), '') + ':last-child', act: () => pickTab('hair') },
-      { state: 'wobble-selected', selector: '#inv-cats [data-chip="wobble"].on[aria-selected="true"]', act: () => pickTab('hair') },
-      { state: 'no-second-row', selector: '#inv-cats [data-chip="ball"].on', absent: '#inv-subcats:not([hidden])', act: () => pickTab('ball') },
+      // #2934: one list with every category once; Seasons only while one runs.
+      { state: 'chip-order', selector: ['featured', 'sets', 'ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') + ':last-child', absent: '#inv-subcats:not([hidden])' },
       // #2814: once the grid is sized, no name is still being measured and none has a style that cuts it.
       { state: 'whole-names', selector: '#inv-grid:not(.fit-words) .inv-main .cosmetic-name > b', act: () => pickTab('body') },
     ],

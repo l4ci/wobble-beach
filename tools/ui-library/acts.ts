@@ -1,15 +1,11 @@
 /** Native interactions shared by state acts. They dispatch real DOM events on the production elements. */
 export const click = (selector: string): void => { (document.querySelector(selector) as HTMLElement).click(); };
-/**
- * Selects a wardrobe tab by its two levels (#2608): level 1 is New, Seasons, Sets, Ball and Wobble, the second row holds the Wobble
- * categories and, with two seasons running, the seasons. A tab on the second row needs its level-1 entry first.
- */
+/** Selects a wardrobe tab (#2934): its category button, and for a season, while two or more run, its button in the row above the items. */
 export function pickTab(tab: string): void {
-  if (document.querySelector(`#inv-cats [data-chip="${tab}"]`)) { click(`#inv-cats [data-chip="${tab}"]`); return; }   // upright: one row (#2934)
-  const group = ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(tab) ? tab : tab.startsWith('seasonal:') ? 'seasons' : 'wobble';
-  const second = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
-  if (!document.querySelector(second)) click(`#inv-cats [data-chip="${group}"]`);
-  if (document.querySelector(second)) click(second);
+  const season = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
+  if (!tab.startsWith('seasonal:')) click(`#inv-cats [data-chip="${tab}"]`);
+  else if (!document.querySelector(season)) click('#inv-cats [data-chip="seasons"]');
+  if (document.querySelector(season)) click(season);
 }
 export const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 

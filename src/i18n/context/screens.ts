@@ -352,7 +352,7 @@ export const ctxScreens = {
   'screens.settings.fx.sea': FX + ' The sea (waves).',
   'screens.settings.fx.shadows': FX + ' Shadows under blobs and ball.',
   'screens.settings.fx.particles': FX + ' Sand and hit particles.',
-  'screens.settings.fx.fps': 'Label of the switch that shows a frames-per-second counter on screen. Keep "FPS" if common in the target language. Max ~16 characters.',
+  'screens.settings.fx.fps': 'Label of the switch that shows the frame rate and, in online matches, details of the connection on screen. Max ~20 characters.',
   'screens.settings.fx.screenShake': 'Label of the switch on the Settings Display tab that turns the view shake after a smash on or off. Short noun phrase, max ~20 characters.',
   'screens.settings.zoom': 'Label of the Settings Display row for the in-game zoom-out, also the heading of the zoom bar shown over the court. Max ~22 characters.',
   'screens.settings.zoomValue': 'Current court size as a percentage of the default size, {n} is a whole number 50..100. Use the local percent format (space before % where usual).',

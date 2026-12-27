@@ -115,7 +115,7 @@ export const trScreens = {
   "screens.settings.fx.sea": "Deniz",
   "screens.settings.fx.shadows": "Gölgeler",
   "screens.settings.fx.particles": "Parçacıklar",
-  "screens.settings.fx.fps": "FPS göstergesi",
+  "screens.settings.fx.fps": "Performans bilgisi",
   "screens.settings.fx.screenShake": "Ekran sarsıntısı",
   "screens.settings.zoom": "Yakınlaştırma düzeyi",
   "screens.settings.zoomValue": "%{n}",

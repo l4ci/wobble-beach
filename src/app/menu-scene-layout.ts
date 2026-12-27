@@ -124,7 +124,8 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
     // the scene is the free area beside or above it.
     const panel = element('#cardwrap')!, p = rect(panel, m);
-    if (m.height <= m.width) return wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8, right: p.left - 8, bottom: m.height - 8 } };
+    // A square window is upright, as for `orientation:portrait` in the styles (#2934). The camera keeps 8px of its own at each side.
+    if (m.height < m.width) return wardrobe = { width: m.width, height: m.height, scene: { left: 0, top: 8, right: p.left, bottom: m.height - 8 } };
     // Upright (#2934) the arrow stands on the sheet's edge, so the figure stands above the arrow. The camera keeps 8px of its own at each side,
     // which this free area does not need. A short phone's pulled-up sheet leaves no room for a figure: it covers the figure where it stood.
     const tall = !!element('#m-inventory')?.classList.contains('inv-tall'), pull = element('#inv-pull');

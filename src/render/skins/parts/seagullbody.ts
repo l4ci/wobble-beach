@@ -1,43 +1,53 @@
-import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
+import { fillStroke } from './hat';
+import { beginBody, webbedFoot } from './limbs';
 
-const FILL = '#f7f7f4', EDGE = '#9aa0a8', WING = '#b9bfc8', WING_EDGE = '#6a6e76', TIP = '#2b2a30', FEET = '#f5c21b', FEET_EDGE = '#a37a06';
+const FILL = '#f7f7f4', EDGE = '#6a6e76', WING = '#b9bfc8', TIP = '#2b2a30', FEET = '#f5c21b', FEET_EDGE = '#a37a06';
+
+function wingOutline(ctx: CanvasRenderingContext2D): void {
+  ctx.beginPath(); ctx.moveTo(-12, 5); ctx.bezierCurveTo(-24, -1, -38, 5, -41.5, 25);
+  ctx.quadraticCurveTo(-37, 26, -34.5, 22.5); ctx.quadraticCurveTo(-34.5, 28, -32.5, 30); ctx.quadraticCurveTo(-28, 28, -27, 23.5);
+  ctx.quadraticCurveTo(-26, 27, -23.5, 28); ctx.bezierCurveTo(-16, 23, -9, 15, -12, 5); ctx.closePath();
+}
+
+/** Wing pointing out and down from the shoulder, three black feather tips at the end; drawn for the back, the front mirrors it. */
+function wing(ctx: CanvasRenderingContext2D): void {
+  wingOutline(ctx); ctx.fillStyle = WING; ctx.fill();
+  ctx.save(); ctx.clip();
+  ctx.beginPath(); ctx.moveTo(-44, 15); ctx.quadraticCurveTo(-32, 17, -20, 27); ctx.lineTo(-20, 34); ctx.lineTo(-44, 34); ctx.closePath();
+  ctx.fillStyle = TIP; ctx.fill();
+  ctx.restore();
+  wingOutline(ctx); ctx.strokeStyle = EDGE; ctx.stroke();
+}
 
 /**
- * Seagull costume (#1733): white body with folded grey wings and black wing tips, the whole wing at the back,
- * its edge at the front (`facing`, +x = front), two yellow feet below. The neck edge stays below the face; the pattern follows
- * the facing so both sides are mirror images.
+ * Seagull costume (#1733): white body, grey wings with black feather tips that stand off on both sides, white tail
+ * feathers at the lower back and two yellow webbed feet (`facing`, +x = front). The neck edge stays below the face.
  */
 export const seagullbody: SkinPart = {
   id: 'seagullbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  drawBehind(ctx, f) {
+    beginBody(ctx, f);
+    for (const [x, y] of [[-34, 41], [-39, 36.5], [-41, 31]] as const) {
+      ctx.beginPath(); ctx.moveTo(-14, 26); ctx.lineTo(x + 3, y - 4); ctx.quadraticCurveTo(x - 2, y - 1, x + 2, y + 1.5); ctx.lineTo(-10, 38); ctx.closePath();
+      fillStroke(ctx, FILL, EDGE);
+    }
+    ctx.restore();
+  },
   draw(ctx, f) {
-    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    beginBody(ctx, f);
     ctx.fillStyle = FILL; ctx.fillRect(-42, -2, 84, 46);
-    // Rear wing: grey, pointed back and down, with a black tip and white dots
-    ctx.fillStyle = WING; ctx.strokeStyle = WING_EDGE; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(-6, 4);
-    ctx.quadraticCurveTo(-30, 2, -38, 30);
-    ctx.quadraticCurveTo(-22, 26, -8, 18); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = TIP;
-    ctx.beginPath(); ctx.moveTo(-31, 17);
-    ctx.quadraticCurveTo(-35, 23, -38, 30);
-    ctx.quadraticCurveTo(-30, 28.5, -24, 25); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = FILL;
-    ctx.beginPath(); ctx.arc(-32, 26, 1.3, 0, Math.PI * 2); ctx.fill();
-    // Front wing: narrow edge at the side
-    ctx.fillStyle = WING; ctx.strokeStyle = WING_EDGE;
-    ctx.beginPath(); ctx.moveTo(24, 5); ctx.quadraticCurveTo(36, 16, 34, 31); ctx.quadraticCurveTo(26, 22, 21, 8); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = TIP;
-    ctx.beginPath(); ctx.moveTo(35.2, 24); ctx.quadraticCurveTo(35, 28, 34, 31); ctx.quadraticCurveTo(31, 28, 29.5, 24.5); ctx.closePath(); ctx.fill();
-    // Feet
-    ctx.fillStyle = FEET; ctx.strokeStyle = FEET_EDGE; ctx.lineWidth = 1.2;
-    for (const x of [-8, 14]) { ctx.beginPath(); ctx.ellipse(x, 39.5, 8, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     // Neck edge
-    ctx.strokeStyle = EDGE; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = EDGE;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    beginBody(ctx, f);
+    for (const x of [-9, 13]) webbedFoot(ctx, x, FEET, FEET_EDGE);
+    wing(ctx);
+    // Front wing: the same wing, a little nearer to the edge
+    ctx.translate(8, 0); ctx.scale(-0.8, 0.95); wing(ctx);
     ctx.restore();
   },
 };

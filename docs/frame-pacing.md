@@ -2,7 +2,7 @@
 
 How to measure frame pacing in a match, and the measurement behind the decision not to share curve samples in the water drawing (#2651, 20 December 2026, main at `b01cfdcb3`).
 
-The FPS counter in the settings is not a pacing tool. Its milliseconds are all loop work of half a second divided by the painted frames, so it hides single slow frames, and in a paused match it also counts the callbacks that painted nothing.
+The performance overlay in the settings is not a pacing tool. Its frame milliseconds are all loop work of half a second divided by the painted frames, so it hides single slow frames, and in a paused match it also counts the callbacks that painted nothing.
 
 ## Method
 

@@ -251,7 +251,7 @@ test('the tournament body and horizontal bracket use the shared fade', async ({ 
 for (const [id, selector] of [
   ['stats-achievements', '#m-stats'], ['news', '#m-news'],
   ['settings-default', '#m-settings'], ['onboarding', '#m-onboard'],
-  ['wardrobe-owned', '#inv-cats'], ['wardrobe-owned', '#inv-subcats'],
+  ['wardrobe-owned', '#inv-cats'], ['wardrobe-season-overlap', '#inv-subcats'],   // the running seasons, the only second row left (#2934)
 ]) {
   test(`${id} ${selector}: the listed scrolling surface already uses the shared fade`, async ({ page }) => {
     const frame = await open(page, id!, '390x400', false);

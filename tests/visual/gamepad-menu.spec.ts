@@ -311,47 +311,50 @@ test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the
 
 for (const [date, seasons] of [
   ['2026-07-01', []], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
-] as const) test(`wardrobe level 1: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
+] as const) test(`wardrobe categories: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
   const pad = await boot(page);
   await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#m-inventory')).toBeVisible();
-  // #2608: New, Seasons (while one runs), Sets, Ball and Wobble. Only Wobble, and Seasons with two running, open a second row.
-  const expected = ['featured', ...seasons.length ? ['seasons'] : [], 'sets', 'ball', 'wobble'];
+  // #2934: one column with every category, Seasons while one runs. Only Seasons with two running opens a row above the items.
+  const expected = ['featured', ...seasons.length ? ['seasons'] : [], 'sets', 'ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
   await expect(page.locator('#inv-cats [data-chip]')).toHaveCount(expected.length);
   await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'featured');
   await page.locator('#inv-cats [data-chip="featured"]').focus();
   for (const id of expected.slice(1)) {
-    await pad.tap(15);   // D-pad right moves to the neighbouring tab.
+    const chosen = await page.locator('#inv-cats .on').getAttribute('data-chip');
+    await pad.tap(13);   // D-pad down moves to the next button and selects nothing yet.
     await expect(page.locator(`#inv-cats [data-chip="${id}"]`)).toBeFocused();
+    await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', chosen!);
     await pad.tap(0);    // A selects it, through the real menu input route.
     await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', id);
     await expect(page.locator('.inv-tile .inv-countdown')).toHaveCount(0);
     const countdown = page.locator('#inv-grid > .inv-countdown');
     await expect(countdown).toHaveCount(id === 'seasons' ? 1 : 0);
     if (id === 'seasons') await expect(countdown).toHaveAttribute('data-season', seasons[0]!);
-    await expect(page.locator('#inv-subcats .chip')).toHaveCount(id === 'wobble' ? 8 : id === 'seasons' && seasons.length > 1 ? seasons.length : 0);
+    await expect(page.locator('#inv-subcats .chip')).toHaveCount(id === 'seasons' && seasons.length > 1 ? seasons.length : 0);
   }
 });
 
-test('wardrobe second row: pad down reaches it, right moves within it, B leaves the wardrobe (#2608) @desktop', async ({ page }) => {
+test('wardrobe column: pad down stops at its end, right reaches the items, left returns to the chosen button, B leaves the wardrobe (#2934) @desktop', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-07-01T12:00:00Z'));
   const pad = await boot(page);
   await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#m-inventory')).toBeVisible();
-  await page.locator('#inv-cats [data-chip="wobble"]').focus();
+  await page.locator('#inv-cats [data-chip="body"]').focus();
+  await pad.tap(13);   // D-pad down on the last button: the focus stays
+  await expect(page.locator('#inv-cats [data-chip="body"]')).toBeFocused();
+  await page.locator('#inv-cats [data-chip="hair"]').focus();
   await pad.tap(0);
-  await expect(page.locator('#inv-subcats')).toBeVisible();
-  await pad.tap(13);   // D-pad down: from Wobble to the row below it, in visual order
-  expect(await page.evaluate(() => document.activeElement?.closest('#inv-subcats') !== null), 'focus is on the second row').toBe(true);
-  await pad.tap(15);
-  const focused = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.chip);
-  await pad.tap(0);
-  await expect(page.locator('#inv-subcats .on')).toHaveAttribute('data-chip', focused!);
-  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'wobble');
-  await pad.tap(12);   // D-pad up: back to level 1
-  expect(await page.evaluate(() => document.activeElement?.closest('#inv-cats') !== null), 'focus is back on level 1').toBe(true);
-  await pad.tap(1);    // B leaves the wardrobe from either row, as it does today
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'hair');
+  await pad.tap(12);   // D-pad up moves the focus only
+  await expect(page.locator('#inv-cats [data-chip="color"]')).toBeFocused();
+  await pad.tap(15);   // D-pad right: into the items
+  await expect(page.locator('#inv-grid :focus')).toHaveCount(1);
+  await pad.tap(14);   // D-pad left from the leftmost item: the chosen button, not the nearest one
+  await expect(page.locator('#inv-cats [data-chip="hair"]')).toBeFocused();
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'hair');
+  await pad.tap(1);    // B leaves the wardrobe from the column
   await expect(page.locator('#m-inventory')).toBeHidden();
 });
 
@@ -369,10 +372,10 @@ test('wardrobe season tab: pad focus reaches the set tiles before the items, in 
   const sets = order.filter(part => part.startsWith('set:'));
   expect(sets.length).toBeGreaterThan(0);
   expect(order.slice(0, sets.length)).toEqual(sets);
-  // D-pad down from the tab walks the set rows first, then the item rows; it never returns to a set.
+  // D-pad right enters the list at a set; down walks the set rows first, then the item rows, and never returns to a set.
   const seen: string[] = [];
   for (let i = 0; i < 6; i++) {
-    await pad.tap(13);
+    await pad.tap(i ? 13 : 15);
     seen.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.part ?? ''));
   }
   expect(seen[0]).toMatch(/^set:/);

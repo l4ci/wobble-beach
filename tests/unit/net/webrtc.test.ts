@@ -560,6 +560,50 @@ describe('PeerLink', () => {
     pc.stats = pairWith('srflx', 'host');
     expect(await link.pairType()).toBe('srflx');
   });
+
+  it.each([
+    ['host', 'host', { protocol: 'udp' }, { kind: 'direct', transport: 'udp' }],
+    ['prflx', 'host', { protocol: 'udp' }, { kind: 'direct', transport: 'udp' }],
+    // A public IPv6 address is a host candidate too: the other side was reached at its public address, so this is not one network.
+    ['host', 'srflx', { protocol: 'udp' }, { kind: 'net', transport: 'udp' }],
+    ['srflx', 'prflx', { protocol: 'tcp' }, { kind: 'net', transport: 'tcp' }],
+    ['relay', 'srflx', { protocol: 'udp', relayProtocol: 'tls' }, { kind: 'relay', transport: 'tcp' }],
+    ['relay', 'srflx', { protocol: 'udp', relayProtocol: 'udp' }, { kind: 'relay', transport: 'udp' }],
+    ['host', 'relay', {}, { kind: 'relay', transport: null }],
+    ['host', 'host', { protocol: 'quic', address: '192.0.2.7' }, { kind: 'direct', transport: null }],
+  ])('names the path of a %s to %s pair without an address (#2967)', async (local, remote, more, path) => {
+    const { pc, link } = await connected();
+    pc.stats = [
+      { type: 'local-candidate', id: 'L', candidateType: local, ...more },
+      { type: 'remote-candidate', id: 'R', candidateType: remote, address: '198.51.100.4' },
+      { type: 'transport', id: 'T', selectedCandidatePairId: 'P' },
+      { type: 'candidate-pair', id: 'P', localCandidateId: 'L', remoteCandidateId: 'R' },
+    ];
+    expect(await link.path()).toEqual(path);
+  });
+
+  it.each([
+    ['192.168.1.20', '192.168.1.31', 'lan'], ['10.0.0.4', '172.31.9.9', 'lan'], ['169.254.3.1', '169.254.8.2', 'lan'],
+    ['fe80::1c2a%en0', 'fe80::99', 'lan'], ['fd12:3456::1', 'fd12:3456::2', 'lan'],
+    ['172.32.0.1', '192.168.1.31', 'direct'], ['100.64.0.9', '100.64.0.10', 'direct'],   // public, and a provider's shared range
+    ['2001:db8::7', '2001:db8:1::9', 'direct'], ['192.168.1.20', '203.0.113.9', 'direct'],
+    ['7d0c1f7e-6a3b-4d57-8f6a-0b1c2d3e4f50.local', '192.168.1.31', 'direct'], ['192.168.1.20', undefined, 'direct'], ['10.example', '10.0.0.1', 'direct'],
+  ])('proves one network from both addresses only: %s to %s is %s (#2967)', async (near, far, kind) => {
+    const { pc, link } = await connected();
+    pc.stats = [
+      { type: 'local-candidate', id: 'L', candidateType: 'host', protocol: 'udp', address: near },
+      { type: 'remote-candidate', id: 'R', candidateType: 'prflx', address: far },
+      { type: 'transport', id: 'T', selectedCandidatePairId: 'P' },
+      { type: 'candidate-pair', id: 'P', localCandidateId: 'L', remoteCandidateId: 'R' },
+    ];
+    expect(await link.path()).toEqual({ kind, transport: 'udp' });
+  });
+
+  it('says unknown while the browser reports no pair', async () => {
+    const { pc, link } = await connected();
+    pc.stats = [];
+    expect(await link.path()).toEqual({ kind: 'unknown', transport: null });
+  });
 });
 
 describe('connectPeer: the other side finishes first', () => {

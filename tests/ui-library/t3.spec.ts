@@ -469,16 +469,15 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('wardrobe showcase New coexists with Seasons, Sets, Ball and Wobble', async ({ page }) => {
+test('wardrobe showcase New coexists with Seasons, Sets and the item categories', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-seasonal');
   await frame.locator('#inv-cats [data-chip="featured"]').click();
   await expect(frame.locator('#m-inventory')).toBeVisible();
   await expect(frame.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
   await expect(frame.locator('#inv-cats [data-chip="seasons"]')).toHaveCount(1);
-  await expect(frame.locator('#inv-cats [data-chip="wobble"]')).toHaveCount(1);
-  await frame.locator('#inv-cats [data-chip="wobble"]').click();
-  await expect(frame.locator('#inv-subcats [data-chip="color"]')).toHaveCount(1);
+  await frame.locator('#inv-cats [data-chip="color"]').click();
+  await expect(frame.locator('#inv-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {
@@ -842,10 +841,10 @@ test('settings: Display groups graphics and names both switches, with keyboard o
   await openVerifiedFrame(page, 'settings-default', 'tab-display');
   await page.screenshot({ path: info.outputPath('display-default.png') });
   await expect(page.locator('#c-fx button.chip')).toHaveCount(5);
-  await expect(page.locator('#s-display .row > .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'FPS-Anzeige', 'Bildschirmwackeln', 'Zoomstufe']);
+  await expect(page.locator('#s-display .row > .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'Leistungsanzeige', 'Bildschirmwackeln', 'Zoomstufe']);
   await expect(page.locator('[data-i18n="screens.settings.extras"]')).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'FPS-Anzeige' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Leistungsanzeige' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Bildschirmwackeln' })).toBeVisible();
   await page.locator('#c-fx button').first().focus();
   for (let index = 0; index < 5; index++) {
