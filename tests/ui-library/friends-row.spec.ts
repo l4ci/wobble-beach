@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
-/** #2987: one line per friend with an icon and three dots, and the small menu behind the dots. */
+/** #2987: a friend's main action with a coloured icon and its text, three dots, and the small menu behind the dots. */
 const LOCALES = ['en', 'de', 'es', 'fr', 'it', 'pl', 'tr', 'da'];
 const PHONES = [[390, 844], [320, 568]] as const, SCREENS = [...PHONES, [844, 390], [1280, 800]] as const;
 const dots = (page: Page) => page.locator('#fr-list [data-act="menu"]');
@@ -18,25 +18,33 @@ async function openLong(page: Page, [width, height]: readonly [number, number], 
   await openVerifiedFrame(page, 'friends', 'friends-long', 'noon', { locale });
 }
 type Box = { x: number; y: number; width: number; height: number };
+const inside = (a: Box, b: Box): boolean => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.width <= b.x + b.width + 0.5 && a.y + a.height <= b.y + b.height + 0.5;
 const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-for (const size of PHONES) test(`2987 each friend stands in one line in all languages (${size.join('x')})`, async ({ page }) => {
+for (const size of SCREENS) test(`2987 name, score, level and the text of each button are whole and apart in all languages (${size.join('x')})`, async ({ page }) => {
   for (const locale of LOCALES) {
     await openLong(page, size, locale);
     const rows = await page.locator('#fr-list .fr-row').evaluateAll(items => items.map(row => {
-      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-      return { row: box(row), parts: [...row.children].map(box), name: box(row.querySelector('.lb-name')!), line: parseFloat(getComputedStyle(row.querySelector('.lb-name')!).lineHeight), buttons: [...row.querySelectorAll('button')].map(box),
-        cut: [...row.querySelectorAll('.fr-level, .fr-score')].some(el => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') };
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+      const text = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); const r = range.getBoundingClientRect(); return { ...box(el), lines: range.getClientRects().length, over: r.width - el.getBoundingClientRect().width, what: el.textContent }; };
+      const name = row.querySelector('.lb-name')!, main = row.querySelector('.fr-main');
+      return { row: box(row), name: box(name), dots: box(row.querySelector('.fr-dots')!), texts: [...row.querySelectorAll('.fr-score, .fr-level')].map(text),
+        main: main && { ...box(main), icon: box(main.querySelector('svg')!), label: text(main.querySelector('span')!), size: parseFloat(getComputedStyle(main).fontSize) } };
     }));
     expect(rows).toHaveLength(12);
-    for (const { row, parts, name, line, buttons, cut } of rows) {
-      expect(row.height, locale).toBeLessThan(60);
-      expect(name.width, locale).toBeGreaterThan(40); expect(name.height, locale).toBeLessThan(line * 1.5); expect(cut, locale).toBe(false);
-      parts.forEach((part, i) => { if (i) expect(part.left, `${locale}: part ${i} is right of the one before`).toBeGreaterThanOrEqual(parts[i - 1]!.right - 0.5); });
-      expect(parts.at(-1)!.right, locale).toBeLessThanOrEqual(row.right + 0.5);
-      expect(buttons).toHaveLength(2);
-      for (const b of buttons) { expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44); }
-      expect(buttons[1]!.left).toBeGreaterThanOrEqual(buttons[0]!.right);
+    expect(rows.map(r => !!r.main), 'an offline friend has only the dots').toEqual(rows.map((_, i) => i < 3));
+    for (const { row, name, dots: more, texts, main } of rows) {
+      const parts: Box[] = [name, ...texts, more, ...(main ? [main] : [])];
+      parts.forEach((a, i) => { expect(inside(a, row), `${locale}: part ${i} in its row`).toBe(true); parts.slice(i + 1).forEach((b, k) => expect(meet(a, b), `${locale}: parts ${i} and ${i + k + 1}`).toBe(false)); });
+      for (const x of [...texts, ...(main ? [main.label] : [])]) { expect(x.lines, `${locale}: ${x.what}`).toBe(1); expect(x.over, `${locale}: ${x.what}`).toBeLessThan(0.5); }
+      expect(name.width, locale).toBeGreaterThan(60);
+      expect(Math.min(more.width, more.height), locale).toBeGreaterThanOrEqual(44);
+      // One line per friend, but for the main action on the narrowest phones.
+      expect(row.height, locale).toBeLessThan(size[0] <= 360 && main ? 106 : 64);
+      if (!main) continue;
+      expect(main.height, locale).toBeGreaterThanOrEqual(44); expect(main.size).toBeGreaterThanOrEqual(14);
+      expect(inside(main.label, main), locale).toBe(true); expect(inside(main.icon, main), locale).toBe(true);
+      expect(main.icon.x + main.icon.width, 'the icon is left of the text').toBeLessThanOrEqual(main.label.x);
     }
   }
 });
@@ -77,11 +85,12 @@ test('2987 the menu holds Visit profile, then Remove friend; a tap outside, Esca
   await expect(menu(page)).toHaveCount(1); await expect(second).toHaveAttribute('aria-expanded', 'true'); await expect(first).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('2987 the pad reaches the icon, the dots and both entries, and only the entries while the menu is open', async ({ page }) => {
+test('2987 the pad reaches the main action, the dots and both entries, and only the entries while the menu is open', async ({ page }) => {
   await openLong(page, [1280, 800]);
   await page.locator('#fr-list a.lb-name').first().focus();
   await pad(page, 'right'); await expect(page.locator('#fr-list [data-act="challenge"]').first()).toBeFocused();
   await pad(page, 'right'); await expect(dots(page).first()).toBeFocused();
+  await pad(page, 'right'); await expect(dots(page).first(), 'the row ends here').toBeFocused();
   await pad(page, 'confirm'); await expect(menu(page).locator('a')).toBeFocused();
   await pad(page, 'down'); await expect(page.locator('[data-entry="remove"]')).toBeFocused();
   await pad(page, 'down'); await expect(page.locator('[data-entry="remove"]')).toBeFocused();
@@ -89,13 +98,9 @@ test('2987 the pad reaches the icon, the dots and both entries, and only the ent
   await pad(page, 'confirm'); await expect(dots(page).first()).toBeFocused();
 });
 
-test('2987 a mouse shows the name of each icon button, a grey one too', async ({ page }) => {
+test('2987 a mouse shows the name of the dots; a button with its text has no hint', async ({ page }) => {
   await openLong(page, [1280, 800]);
   const tip = page.locator('.icon-tooltip:not([hidden])');
-  for (const [selector, name] of [['[data-act="challenge"]:enabled', 'Challenge'], ['[data-act="watch"]', 'Watch'], ['[data-act="challenge"]:disabled', 'Challenge'], ['[data-act="menu"]', 'More']] as const) {
-    await page.mouse.move(5, 5); await expect(tip).toHaveCount(0);
-    const b = (await page.locator(`#fr-list ${selector}`).first().boundingBox())!;
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await expect(tip).toHaveText(name);
-  }
+  await dots(page).first().hover(); await expect(tip).toHaveText('More');
+  await page.locator('#fr-list [data-act="challenge"]').first().hover(); await expect(tip).toHaveCount(0);
 });

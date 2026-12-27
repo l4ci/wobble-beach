@@ -3,7 +3,8 @@ import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type Fr
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
-import { EYE_ICON } from '../../../src/ui/components/live-count';
+import { icon } from '../../../src/ui/components/icon';
+import { registry as actions } from '../../../src/render/icons/action-registry';
 import { t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
@@ -47,24 +48,24 @@ describe('2326 friend row', () => {
 });
 
 describe('2326 friends body', () => {
-  it('2328 online friends can be challenged while other friend rows remain disabled', () => {
-    const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'online' } }, 'friends', null, { canChallenge: id => id === A });
+  it('2328 online friends can be challenged; a friend in a match has a grey button and an offline friend none (#2987)', () => {
+    const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'online', [B]: 'match' } }, 'friends', null, { canChallenge: id => id === A });
+    expect(html).not.toContain(`id="fr-challenge-${C}"`);
+    expect(html).toContain(`id="fr-menu-${C}"`);
     expect(html).toContain(`data-act="challenge" data-id="${A}">`);
     expect(html).toContain(`id="fr-challenge-${A}"`);
     expect(html).toContain(`data-act="challenge" data-id="${B}" disabled>`);
     expect(html).toContain(`data-act="menu" data-id="${A}"`);
     expect(html).toContain(`id="fr-menu-${A}"`);
   });
-  it('2987 Challenge and Watch are icons named by their label, and Remove is only behind the dots', () => {
+  it('2987 Challenge and Watch have a coloured icon left of their text, and Remove is only behind the dots', () => {
     const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'match', [B]: 'online' }, watch: { [A]: 'm1' } } as FriendsView;
     const html = friendsBody(v, 'friends', null, { canChallenge: () => true }, true);
     const button = (id: string) => new RegExp(`<button[^>]* id="${id}"[^>]*>(.*?)</button>`).exec(html)!;
     const watch = button(`fr-watch-${A}`), challenge = button(`fr-challenge-${B}`);
-    expect(watch[0]).toContain(`aria-label="${t('screens.friends.watch')}"`);
-    expect(watch[1]).toBe(EYE_ICON);
-    expect(challenge[0]).toContain(`aria-label="${t('screens.challenge.action')}"`);
-    expect(challenge[1]).toMatch(/^<svg/);
-    expect(challenge[1]).not.toBe(watch[1]);
+    expect(watch[1]).toBe(`${icon('action:watch', actions)}<span>${t('screens.friends.watch')}</span>`);
+    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span>${t('screens.challenge.action')}</span>`);
+    for (const [tag] of [watch, challenge]) expect(tag).not.toContain('aria-label');
     expect(html.match(/data-act="menu"/g)).toHaveLength(2);
     expect(html).not.toContain('data-act="remove"');
   });

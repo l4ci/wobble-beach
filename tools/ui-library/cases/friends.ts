@@ -126,7 +126,10 @@ const friendsCase: LibraryCase = {
   obligations: ['The reads, the actions, the refusal mapping and the stale-reply guard are covered by tests/unit/app/friends.test.ts; the HTML per state by tests/unit/ui/friends-screen.test.ts; the /friends route and the guest redirect by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real friends screen factory, tab row, shared player rows, the game\'s wobble renderer, flags and close X; the friends port is the fixture one.',
   expectations: [
-    ...FRIEND_CHALLENGE_STATES.map(state => ({ state, selector: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, attribute: ['aria-label', key('screens.challenge.action')] as [string, () => string], act: friendChallengeState(state) })),
+    // #2987: an offline friend has only the dots; one that shows a state keeps the button, grey while a challenge is not possible.
+    ...FRIEND_CHALLENGE_STATES.map(state => (state === 'challenge-offline' || state === 'challenge-hidden'
+      ? { state, selector: `#fr-menu-${ADA.publicId}`, absent: `#fr-challenge-${ADA.publicId}`, act: friendChallengeState(state) }
+      : { state, selector: `#fr-challenge-${ADA.publicId}${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requestsCount', { n: 2 }) },
@@ -182,7 +185,7 @@ const friendsCase: LibraryCase = {
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(2) a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '#fr-body .fr-dot-match' },
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(3) a.lb-name[href="#/p/${MALIK.publicId}"]`, text: 'Malik', also: '#fr-body .fr-dot-offline' },
     // #2895: Ada plays a match this player can watch, Malik one that nobody can watch.
-    { state: 'watch-match', selector: `#fr-body button.primary[data-act="watch"][data-id="${ADA.publicId}"]:enabled`, role: 'button', attribute: ['aria-label', key('screens.friends.watch')], absent: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]`, act: () => {
+    { state: 'watch-match', selector: `#fr-body button.primary[data-act="watch"][data-id="${ADA.publicId}"]:enabled`, role: 'button', text: key('screens.friends.watch'), absent: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]`, act: () => {
       if (!live) throw new Error('No friends case is mounted');
       live.eligibility.value = true; live.ctx.cloud = noInvite(live.cloud);
       Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match', [MALIK.publicId]: 'match' }, watch: { [ADA.publicId]: 'm1' } }); live.render();

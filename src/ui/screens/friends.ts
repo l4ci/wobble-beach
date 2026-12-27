@@ -14,7 +14,8 @@ import { headToHeadText } from '../components/profile-card';
 import { friendRefusalText } from '../components/friend-action';
 import { toast } from '../components/toast';
 import { mountIconTooltip } from '../components/icon-tooltip';
-import { EYE_ICON } from '../components/live-count';
+import { icon } from '../components/icon';
+import { registry as actionIcons } from '../../render/icons/action-registry';
 import { createPopupMenu } from '../components/popup-menu';
 import { inviteOffered, mountReferralTab, type InviteGatePorts } from './referral';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -69,15 +70,15 @@ const actButton = (act: string, id: string, key: TextKey, pending: boolean, cls 
   return `<button class="btn${cls} fr-btn" id="${buttonId}" type="button" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
 };
 
-/** Two crossed swords in the line of the eye (`EYE_ICON`): the pair of a row's main action (#2987). */
-const CHALLENGE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4l11.5 11.5M20 4 8.5 15.5M12.5 18.5l6-6M11.5 18.5l-6-6M16 16l4 4M8 16l-4 4"/></svg>';
 const DOTS_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>';
 
-/** A round icon button of a friend's row (#2987); its name is the label and, for the mouse and the keyboard, the hint. */
-const iconButton = (act: 'challenge' | 'watch' | 'menu', id: string, key: TextKey, disabled: boolean): string => {
-  const icon = act === 'menu' ? DOTS_ICON : act === 'watch' ? EYE_ICON : CHALLENGE_ICON;
-  return `<button class="btn ${act === 'menu' ? 'fr-dots' : 'primary'} fr-icon" id="fr-${act}-${id}" type="button" aria-label="${esc(t(key))}"${act === 'watch' ? '' : ' aria-haspopup="dialog"'}${act === 'menu' ? ' aria-expanded="false"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}>${icon}</button>`;
-};
+/** The main action of a friend's row (#2987): its coloured icon, then its text. */
+const mainButton = (act: 'challenge' | 'watch', id: string, key: TextKey, disabled = false): string =>
+  `<button class="btn primary fr-main" id="fr-${act}-${id}" type="button"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}>${icon(`action:${act}`, actionIcons)}<span>${esc(t(key))}</span></button>`;
+
+/** The dots of a friend's row (#2987); the name is the label and, for the mouse and the keyboard, the hint. */
+const dotsButton = (id: string, disabled: boolean): string =>
+  `<button class="btn fr-dots" id="fr-menu-${id}" type="button" aria-label="${esc(t('screens.friends.more'))}" aria-haspopup="dialog" aria-expanded="false" data-act="menu" data-id="${id}"${disabled ? ' disabled' : ''}>${DOTS_ICON}</button>`;
 
 /**
  * The tabs (#2326): Friends and Requests; the Requests tab names the number of received requests while some wait.
@@ -91,8 +92,8 @@ export function friendsTabs(view: FriendsView): TabSpec[] {
 }
 
 /**
- * The body of the open tab: status line (off, loading, error with Retry), then the list. Friends: a row per friend with an icon
- * and the dots of its menu (#2987; `confirming` turns both into Really remove and Cancel). Requests: received ones with Accept and Decline, sent ones
+ * The body of the open tab: status line (off, loading, error with Retry), then the list. Friends: a row per friend with its main action
+ * and the dots of its menu (#2987; `confirming` turns both into Really remove and Cancel); an offline friend has only the dots. Requests: received ones with Accept and Decline, sent ones
  * with Withdraw. A friend whose match can be watched has Watch in the place of Challenge (#2895, `canWatch`). Each tab has its empty line. A player with an action in flight has its buttons disabled.
  */
 export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>, canWatch = false): string {
@@ -107,7 +108,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
   const reply = view.reply;
   if (!reply) return head;
   const busy = (id: string): boolean => view.pending.includes(id);
-  const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
+  const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" data-pad-rows aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
   const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
   if (tab === 'friends') {
     if (reply.friends.length === 0) return head + empty('achievement:people', 'screens.friends.empty');
@@ -115,9 +116,9 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
-      : (canWatch && state === 'match' && view.watch?.[p.publicId] ? iconButton('watch', p.publicId, 'screens.friends.watch', false)
-        : challenges ? iconButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
-        + iconButton('menu', p.publicId, 'screens.friends.more', busy(p.publicId)), state)))).join('');
+      : (canWatch && state === 'match' && view.watch?.[p.publicId] ? mainButton('watch', p.publicId, 'screens.friends.watch')
+        : challenges && state !== 'offline' ? mainButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
+        + dotsButton(p.publicId, busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mark:person', 'screens.friends.requestsEmpty');
   return head
@@ -153,8 +154,8 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   const invite = mountReferralTab(invitePane, ctx, 'fr-ref');
   let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
   const menu = createPopupMenu(el);
-  /** The icon buttons by id. A redraw puts the same node back, so its hint, the opener of an open menu and one listener per button stay. */
-  const icons = new Map<string, { node: HTMLButtonElement; hint: ReturnType<typeof mountIconTooltip> }>();
+  /** The dots by id. A redraw puts the same node back, so its hint, the opener of an open menu and one listener per button stay. */
+  const dotsNodes = new Map<string, { node: HTMLButtonElement; hint: ReturnType<typeof mountIconTooltip> }>();
   /** Where a profile was opened from here, for the way back to the same place (#2987); `focus` only for keyboard and pad. */
   let left: { top: number; focus: string | null } | null = null;
   const session = (): boolean => !!ctx.cloud?.account.view.session;
@@ -180,22 +181,22 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     body.setAttribute('aria-busy', String(mode === 'wait' || v.status === 'loading'));
     const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges, !!ctx.live);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
-    if (shown !== html) { shown = html; listEl.innerHTML = html; keepIcons(); drawLooks(v); menu.place(); }
+    if (shown !== html) { shown = html; listEl.innerHTML = html; keepDots(); drawLooks(v); menu.place(); }
     // A button that is still there keeps the focus over a redraw.
     if (hadFocus && focused?.id && !body.contains(document.activeElement)) document.getElementById(focused.id)?.focus({ preventScroll: true });
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
     const active = document.activeElement;
     if (hadFocus && (!body.contains(active) || active?.closest('[hidden]'))) (listEl.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
   }
-  function keepIcons(): void {
-    for (const fresh of listEl.querySelectorAll<HTMLButtonElement>('.fr-icon')) {
-      const kept = icons.get(fresh.id);
-      if (!kept) { icons.set(fresh.id, { node: fresh, hint: mountIconTooltip(fresh, { text: () => fresh.getAttribute('aria-label') ?? '' }) }); continue; }
+  function keepDots(): void {
+    for (const fresh of listEl.querySelectorAll<HTMLButtonElement>('.fr-dots')) {
+      const kept = dotsNodes.get(fresh.id);
+      if (!kept) { dotsNodes.set(fresh.id, { node: fresh, hint: mountIconTooltip(fresh, { text: () => fresh.getAttribute('aria-label') ?? '' }) }); continue; }
       kept.node.disabled = fresh.disabled;
       kept.node.setAttribute('aria-label', fresh.getAttribute('aria-label') ?? '');
       fresh.replaceWith(kept.node);
     }
-    for (const { hint } of icons.values()) hint.refresh();   // the hint of a button that left the list goes with it
+    for (const { hint } of dotsNodes.values()) hint.refresh();   // the hint of a button that left the list goes with it
   }
   /** The menu behind the dots: the way of the name to the profile, and Remove, which asks in the row. */
   function openMenu(dots: HTMLElement, id: string): void {

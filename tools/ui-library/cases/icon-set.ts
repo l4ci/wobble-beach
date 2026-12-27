@@ -7,6 +7,7 @@ import { glyphs as devices, registry as deviceRegistry } from '../../../src/rend
 import { glyphs as rules, registry as ruleRegistry } from '../../../src/render/icons/rule-registry';
 import { glyphs as cosmetics, registry as cosmeticRegistry } from '../../../src/render/icons/cosmetic-registry';
 import { glyphs as marks, registry as markRegistry } from '../../../src/render/icons/mark-registry';
+import { glyphs as actions, registry as actionRegistry } from '../../../src/render/icons/action-registry';
 import { glyphs as flags, registry as flagRegistry, FLAG_ICONS_LICENCE } from '../../../src/render/icons/flag-registry';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { ACH } from '../../../src/data/achievements';
@@ -17,9 +18,11 @@ const surfaces = ['sand', 'day'] as const;
 const sizes = [16, 24, 32] as const;
 const groups = [
   ['device', devices, deviceRegistry], ['rule', rules, ruleRegistry], ['cosmetic', cosmetics, cosmeticRegistry], ['mark', marks, markRegistry],
+  ['action', actions, actionRegistry],
 ] as const;
 // Source emoji belong to this comparison fixture, never to the drawing registries.
 const emojiLabels: Record<string, Record<string, string>> = {
+  "action": { "challenge": "⚔", "watch": "👁" },
   "device": {
     "gamepad": "🎮",
     "mouse": "🖱",
@@ -110,7 +113,7 @@ const achievementEmoji: Readonly<Record<string, string>> = {
   "time": "⏱",
   "screensaver": "📺"
 };
-const files = ['device', 'rule', 'cosmetic', 'mark', 'flag', 'achievement'];
+const files = ['action', 'device', 'rule', 'cosmetic', 'mark', 'flag', 'achievement'];
 
 const iconSet: LibraryCase = {
   ...decl('icon-set'), title: 'Icon set · approval contact sheet', group: 'Assets',
