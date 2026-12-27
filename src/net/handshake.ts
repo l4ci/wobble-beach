@@ -6,6 +6,7 @@ import { eventForWeek, isEventPlaylist, isObj, isPublicId, isSpectators, pickCus
 import { eventRuleInputs } from '../config/weekly-event';
 import { MOVES_VERSION } from '../sim/moves-port';
 import type { Channel } from './channel';
+import { HandshakeError } from './connect-error';
 import { startDelayMs } from './clock-align';
 import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
@@ -15,9 +16,7 @@ export interface HandshakeResult { rules: RuleInputs; seed: number; daytime: Day
 /** What the guest may look at before the host starts the match. */
 export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string; playlist?: EventPlaylist; ticket?: string; spectators?: Spectators }
 
-export class HandshakeError extends Error {
-  constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
-}
+export { HandshakeError } from './connect-error';
 
 export const DELAY_MIN = 2, DELAY_MAX = 4, PING_COUNT = 5;
 const MAX_INVITE = 64;

@@ -29,6 +29,7 @@ import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
 import { clearReason, clearZoom, showReason, showZoom, tickHud, syncPendingZoom, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
+import { beginResume, endResume, holdsLocal, holdsOnline } from './resume-countdown';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, ruleInputs, speedFactor, twoHumans } from './match-rules';
@@ -402,19 +403,25 @@ export interface TickDeps {
   sinks: EffectSinks;
   /** Keeps the open bot match at each point end (#2407). */
   openMatch?: Pick<OpenMatchSink, 'write'>;
+  /** The numbers after a pause appear without their zoom. */
+  reducedMotion?(): boolean;
 }
 export function tickGame(app: AppState, deps: TickDeps): void {
   const { match, hud } = app.session;
   // Legacy order: frame++ and read inputs, then decor, then physics. stepMatch does frame++ itself;
   // decor runs before it and so already gets the new frame number.
   deps.updateDecor(match.frame + 1);
+  const still = deps.reducedMotion?.() ?? false;
+  // The countdown after a pause (#2966) holds the match. Its input goes nowhere: it is read each tick, so no jump waits for the start.
+  if (app.session.mode !== 'online' && holdsLocal(app, deps.sinks, still)) { deps.controls(); return; }
   // HUD texts (zoom wobble, messages) and faces stand still during pause
-  if (match.phase !== 'paused') { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); }
+  if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
     for (const e of onlineMatch(app).tick(deps)) deps.sinks.onMatchEnd?.(e);
     deps.sinks.trackOnlineStreak?.();
+    if (holdsOnline(app, deps.sinks, still)) { deps.controls(); return; }
   }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
@@ -440,6 +447,7 @@ export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu' | 'o
     return;
   }
   if (!isPausableOffline(s.match.phase)) return;
+  endResume(app);
   s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
   keepOpenMatch(app, deps.openMatch);   // a hidden tab pauses: a reload or a closed tab then finds the exact tick (#2407)
 }
@@ -447,7 +455,7 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   const s = app.session;
   if (s.mode === 'online') { onlineMatch(app).resume(); deps.closeMenu(); return; }
   if (s.match.phase !== 'paused') return;
-  s.match.phase = s.pausedFrom!; deps.closeMenu();
+  s.match.phase = s.pausedFrom!; beginResume(app); deps.closeMenu();
 }
 
 export function startOrRestart(app: AppState, deps: StartOrRestartDeps): void {
@@ -471,7 +479,7 @@ function enterMenu(app: AppState, rng: Rng): void {
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
   s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // an abandoned ticket just expires: nothing is uploaded, nothing booked
-  s.giveUp = null;
+  s.giveUp = null; s.resume = null;
   s.match.phase = phase; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
   // stepMatch returns early in menu/tourney: cosmetics never decay there, so zero them here.

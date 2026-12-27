@@ -5,6 +5,9 @@ import type { NetMsg } from './protocol';
 
 export type LockstepState = 'running' | 'waiting' | 'desync';
 
+/** The sampled inputs of both sides from tick 0 on, side 0 first, without a gap, and the last checkpoint both sides agreed on (-1: none). */
+export interface LockstepPast { frames: [InputFrame[], InputFrame[]]; verified: number }
+
 export interface LockstepOptions {
   side: Side;
   /** Ticks between sampling a frame and running it. Fixed for the match. */
@@ -41,6 +44,10 @@ export interface Lockstep {
   framesThrough(ticks: number): [InputFrame, InputFrame][];
   /** The same for the ticks `from` to `to`, the last one left out. */
   framesBetween(from: number, to: number): [InputFrame, InputFrame][];
+  /** What this side holds of the match, for a player whose page lost it. */
+  past(): LockstepPast;
+  /** Takes over the past of a match on a fresh lockstep: nothing of it goes into the outbox, the other side has it. */
+  restore(past: LockstepPast): void;
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
@@ -194,6 +201,18 @@ export function createLockstep({ side, delay, checksumEvery, moves = false }: Lo
     },
     framesThrough: ticks => framesBetween(0, ticks),
     framesBetween,
+    past() {
+      const run = (of: Map<number, InputFrame>): InputFrame[] => { const out: InputFrame[] = []; for (let f = of.get(0); f; f = of.get(out.length)) out.push(f); return out; };
+      const own = run(local), other = run(remote);
+      return { frames: side === 0 ? [own, other] : [other, own], verified: nextToVerify - checksumEvery };
+    },
+    restore({ frames, verified }) {
+      const own = frames[side], other = frames[1 - side]!;
+      own.forEach((f, t) => { local.set(t, Object.freeze(canonical(f))); });
+      other.forEach((f, t) => { remote.set(t, Object.freeze(canonical(f))); remoteTicks.push(t); });
+      localTick = Math.max(0, own.length - 1); remoteNext = other.length;
+      nextToVerify = verified + checksumEvery;
+    },
     outbox() {
       const out = queue;
       queue = [];

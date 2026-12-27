@@ -120,7 +120,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await page.locator('#p-resume').tap();
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     expect((await page.evaluate(() => window.__wbDebug!.online.world())).frame).toBe(held.frame);
-    await page.evaluate(() => window.__tick(1));
+    await page.evaluate(() => window.__tick(121));   // 3, 2, 1 (#2966)
     const angle = (degrees: number) => page.evaluate(degrees => {
       const event = new Event('deviceorientation');
       Object.assign(event, { beta: degrees, gamma: degrees });

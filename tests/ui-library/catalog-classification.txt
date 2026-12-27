@@ -35,6 +35,7 @@ canvas-gold single-sheet-atom
 canvas-hud composition
 canvas-hud-live composition
 canvas-hud-match-point composition
+canvas-hud-resume composition
 canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
 canvas-loose-parts single-sheet-atom
@@ -462,6 +463,9 @@ wardrobe-rarity-locked composition
 wardrobe-rarity-enabled composition
 open-match-home-expired composition
 open-match-home-open composition
+open-match-online-away composition
+open-match-online-joining composition
+open-match-online-over composition
 open-match-play-expired composition
 open-match-play-open composition
 beach-picture per-state-atom

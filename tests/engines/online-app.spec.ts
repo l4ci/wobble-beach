@@ -1912,7 +1912,8 @@ test('set break remains visible on both real peers through pause and delayed inp
   await a.page.click('#p-resume');
   for (const p of [a.page, b.page]) {
     await expect.poll(() => phase(p)).toBe('playing');
-    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).text).toBe('ANNA SET\nGEWINNT SATZ 1');
+    // 3, 2, 1 (#2966) stands in for the announcement, which then returns.
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text)).toBe('ANNA SET\nGEWINNT SATZ 1');
     await assertHistory(p);
   }
   for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text), { timeout: 15_000 }).toBeNull();
@@ -1955,6 +1956,22 @@ test('a host waiting in a code room shows the QR code of exactly the room link, 
   expect(await drawnQr(host.page)).toEqual(encodeQr(link).rows.map(r => r.map(d => (d ? '1' : '0')).join('')));
   expect([...hosts]).toEqual([new URL(host.page.url()).hostname]);
   expect(host.errors).toEqual([]);
+});
+
+// #2980: the code of online matches loads after the menu. Without it an attempt says so, and the next one fetches it again and plays.
+test('an attempt whose online code failed to load says so, and the next one connects', async ({ browser }) => {
+  const code = /\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/;
+  const host = await openApp(browser, 'Anna', 0, {}, 'dist', async page => { await page.route(code, route => route.fulfill({ status: 404, contentType: 'text/html', body: '' })); });
+  const guest = await openApp(browser, 'Ben', 3);
+  await quickMatch(host.page);
+  await expect(host.page.locator('#os-title')).toHaveText('Verbindung fehlgeschlagen');
+  await expect(host.page.locator('#os-retry')).toBeVisible();
+  await host.page.unroute(code);
+  await host.page.click('#os-back');
+  await pair(host, guest, async () => {});
+  await host.page.click('#os-start');
+  await inPlay(host.page);
+  expect(guest.errors).toEqual([]);
 });
 
 test('a quick match search shows no QR code', async ({ browser }) => {

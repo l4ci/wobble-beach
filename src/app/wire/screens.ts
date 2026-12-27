@@ -17,7 +17,7 @@ import * as G from '../../game/session';
 import { ruleFlags } from '../../config/rules';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
 import type { mountMatchSetup } from '../../ui/screens/match-setup';
-import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
+import type { mountTournamentSetup } from '../../ui/screens/tournament-setup';
 import { mountGameOver } from '../../ui/screens/game-over';
 import { mountPause } from '../../ui/screens/pause';
 import { mountOnboarding } from '../../ui/screens/onboarding';
@@ -44,7 +44,8 @@ import type { mountCup } from '../../ui/screens/cup';
 import type { mountPlaytest } from '../../ui/screens/playtest';
 import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
-import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
+import { tournamentPlayers } from '../../ui/screens/tournament-setup-model';
+import type { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
 import { mountControlHint } from '../../ui/screens/control-hint';
 import { mountRotateHint } from '../../ui/components/rotate-hint';
@@ -55,7 +56,8 @@ import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
 import { bindReplayOpener } from '../replay-playback';
 import { loadLateTexts, loadPlaytestTexts, t } from '../../i18n';
 import { $ } from '../../ui/dom';
-import { toast } from '../../ui/components/toast';
+import { toast, watchToastContext } from '../../ui/components/toast';
+import { installScrollFade } from '../../ui/components/scroll-fade';
 import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
@@ -64,7 +66,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -191,6 +193,7 @@ export interface MatchScreens {
 
 interface MatchScreensInputs {
   core: AppCore;
+  lazy: LazyScreens;
   context: Pick<UiContextGroup, 'uiCtx'>;
   input: Pick<InputGroup, 'inputApi'>;
 }
@@ -213,7 +216,8 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const matchSetup = h.lazy.screen(MATCH_SETUP_DEF, () => import('../../ui/screens/match-setup').then(m => () => m.mountMatchSetup($('cardwrap'), h.context.uiCtx)), { prepare: () => {} }).handle;   // a card (#1441)
   const onlineLobby = mountOnlineLobby($('cardwrap'), h.context.uiCtx);
   const onlineStatus = mountOnlineStatus($('cardwrap'), h.context.uiCtx);   // a board card (#1623)
-  const tournamentSetup = mountTournamentSetup($('cardwrap'), h.context.uiCtx);
+  const { profilePlayer, syncProfiles } = tournamentPlayers(h.context.uiCtx);   // the start syncs the players before the card is there
+  const tournamentSetup = h.lazy.screen(TOURNAMENT_SETUP_DEF, () => import('../../ui/screens/tournament-setup').then(m => () => m.mountTournamentSetup($('cardwrap'), h.context.uiCtx)), { profilePlayer, syncProfiles }).handle;
   const pauseMenu = mountPause(menuEl, h.context.uiCtx);
   return { matchStatus, mainMenu, modeSelect, matchSetup, onlineLobby, onlineStatus, tournamentSetup, pauseMenu };
 }
@@ -303,7 +307,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
 export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const { S, devs, twoHumans } = h.core.host;
   const { uiCtx } = h.context;
-  const tournamentOverlay = mountTournamentOverlay(uiCtx);
+  // Fetched with the tournament setup, the only way to a run (`whenTournament`).
+  const tournamentOverlay = h.lazy.screen(TOURNAMENT_OVERLAY_DEF, () => import('../../ui/screens/tournament-overlay').then(m => () => { const overlay = m.mountTournamentOverlay(uiCtx); installScrollFade(overlay.el); watchToastContext(overlay.el); return overlay; }), { host: { hidden: true } }).handle;
   const controlHint = mountControlHint();
   /** Finished games of each profile on a seat; guest and bot seats have no profile and pass nothing (#1358). */
   const seatGames = (): number[] => [0, 1].flatMap(i => { const p = h.core.profiles.profileAt(i); return p ? [S.stats[p.id]?.games ?? 0] : []; });

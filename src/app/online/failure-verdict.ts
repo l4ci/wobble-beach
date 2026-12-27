@@ -1,6 +1,5 @@
 import type { OnlineFailure } from '../../config/online-view';
-import { HandshakeError } from '../../net/handshake';
-import { ConnectError, EventConnectError } from '../../net/webrtc';
+import { ConnectError, EventConnectError, HandshakeError } from '../../net/connect-error';
 import { QuickNobody, RankedFailed, RankedTurboRefused } from './quick-match';
 
 /** What the player sees for a way the connection or handshake ended. */

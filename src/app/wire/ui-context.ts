@@ -53,7 +53,7 @@ interface UiContextInputs {
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'openMatches'>;
-  online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
+  online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'lazy' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
@@ -126,7 +126,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
-    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch() },
+    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: () => h.online.returns.at },
     // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {
@@ -140,8 +140,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       load: async () => {
         const m = await import('../playtest');
         m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null);
-        const feedback = await m.playtestFeedback(S);
-        if (feedback) uiCtx.playtest!.feedback = feedback;
+        const feedback = m.playtestFeedback(S);
+        if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },
       startBot: level => {
         if (h.match.session.openClosesStart()) return;
@@ -184,6 +184,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get mainMenu() { return h.menuScreens.mainMenu; },
       get matchSetup() { return h.menuScreens.matchSetup; },
       whenMatchSetup: then => { h.profileScreens.lazy.when('m-step2', then); },
+      whenTournament: then => { h.profileScreens.lazy.when('m-tour', () => { h.profileScreens.lazy.when('tour', then); }); },
       get tournamentSetup() { return h.menuScreens.tournamentSetup; },
       get modeSelect() { return h.menuScreens.modeSelect; },
       get onlineLobby() { return h.menuScreens.onlineLobby; },

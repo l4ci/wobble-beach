@@ -698,7 +698,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.click('#m-settings-back');
   await shown(page, '#m-pause');
   await page.click('#p-resume');
-  await page.evaluate(() => window.__tick(1));
+  await page.evaluate(() => window.__tick(121));   // 3, 2, 1 (#2966), then play
   await angle(0);
   expect(await x()).toBe(beforePause); // a restart would reset the position
   await angle(9);

@@ -9,6 +9,21 @@ export interface OpenMatchView {
   expiresAt: number;
 }
 
+/**
+ * An online match of a page that was closed or crashed (#2964), the player's side first. `away`: the other player still waits;
+ * `joining`: this page looks for them; `over`: the time is over.
+ */
+export type OnlineReturnState = { opponent: string; sets: readonly [number, number]; score: readonly [number, number] } & (
+  | { state: 'away'; seconds: number; /** Leaving now counts as a loss. */ counts: boolean }
+  | { state: 'joining' }
+  | { state: 'over' });
+
+/** `sure`: what giving up means. */
+export interface OnlineReturnTexts { title: string; line: string; go: string; sure?: string }
+export type OnlineReturnView = OnlineReturnState & { texts: OnlineReturnTexts };
+/** `dismiss` gives the match up, or puts the card of an ended one away. */
+export interface OnlineReturnUi { view(): OnlineReturnView | null; go(): void; dismiss(): void }
+
 /** The open bot match of the shown profile: the app owns the store, the clock and the rebuild. */
 export interface OpenMatchPorts {
   /** Null while the shown profile has no open match. */
@@ -18,4 +33,6 @@ export interface OpenMatchPorts {
   continue(): void;
   /** Ends the match as a give-up with the score it had (the notice asked for a confirmation first). */
   giveUp(): void;
+  /** The online match of a closed page; it comes before a bot match. */
+  online?(): OnlineReturnUi | null;
 }

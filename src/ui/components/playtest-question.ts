@@ -41,7 +41,9 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
       b.setAttribute('aria-label', t(up ? 'playtest.up' : 'playtest.down', { move: t(`playtest.${move}`) }));
     }
     // Sending nothing takes back what the server holds, so it is possible only when there is something.
-    send.disabled = !sent && Object.keys(votes).length === 0 && !text.value.trim();
+    // While the votes are switched off the server only deletes.
+    const empty = Object.keys(votes).length === 0 && !text.value.trim();
+    send.disabled = empty ? !sent : port.offers() !== 'vote';
   }
   dialog.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.pq-thumb');

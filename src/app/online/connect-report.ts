@@ -1,6 +1,6 @@
 import { iceServersReport } from '../../net/connect-diagnostics';
-import { HandshakeError } from '../../net/handshake';
-import { ConnectError, type PeerLink } from '../../net/webrtc';
+import { ConnectError, HandshakeError } from '../../net/connect-error';
+import type { PeerLink } from '../../net/webrtc';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, CONNECT_SUCCESS_PATHS, isConnectReportValue, isConnectReportBuild,
   isConnectFailureReport, isConnectSuccessReport, ROUTES, type ConnectFailureReport, type ConnectSuccessReport } from '@wobble/shared/protocol';

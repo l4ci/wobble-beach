@@ -28,6 +28,8 @@ export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
 import type { createPauseControl } from './online-control';
+import type { PauseStart } from './pause-machine';
+import type { sendHistory } from './online-history';
 import { onlineConn, type OnlineConnOps } from './online-conn';
 import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
 import { afkEndView, evidenceOf } from './online-terminal';
@@ -59,6 +61,10 @@ export interface OnlineKit {
 let kit: OnlineKit | null = null;
 /** Installs the game-view factories; `null` takes them away again (tests). */
 export function installOnlineKit(k: OnlineKit | null): void { kit = k; }
+
+let tellHistory: typeof sendHistory | null = null;
+/** The answer to a page that lost the match (#2964); it comes with the code of the way back. Without it that page gets none. */
+export function installHistory(send: typeof sendHistory): void { tellHistory = send; }
 
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => fallbackColor([taken]) as ColorName;
@@ -95,6 +101,8 @@ export interface OnlineStart {
   startDelayMs?: number;
   /** Whether the leading side may run slower now (#2925); the server can switch it off, also in a running match. */
   aligned?: () => boolean;
+  /** What a closed page knew of the pauses (#2964, `online-resume.ts`). */
+  pauses?: PauseStart;
 }
 
 /** The part of a match both sides have confirmed, as spectators may see it. */
@@ -197,6 +205,7 @@ function refreshPhase(o: Session['online']): void {
  */
 function endOnline(o: Session['online'], reason: OnlineEnd, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
+  o.onEnd?.();
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
   if (reason !== 'afk') { o.terminal.cancelAfk(); afkDispatch(o, { t: 'abort' }); }
   clearPause(o);
@@ -239,15 +248,21 @@ function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
+  o.goneSince = o.phase === 'playing' ? Math.min(o.heardAt, o.now()) : o.now();
   o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless && !o.conn.policy.scorelessDepartureCounts ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
   setLink(o, false); o.control?.disconnect();
   refreshPhase(o);
 }
-/** Absolute local deadline, shared by the game tick and transport retry loop. */
+/**
+ * Absolute local deadline, shared by the game tick and transport retry loop. A side that is away gets what its closed pages left of
+ * the window (#2964), so closing the page again and again gives no extra time; the other side's losses of the link do not count there.
+ */
 function reconnectDeadline(app: AppState): number | null {
   const o = app.session.online;
-  return o.reconnectSince === null ? null : o.reconnectSince + o.reconnectWindow;
+  if (o.reconnectSince === null) return null;
+  const gone = !o.present() ? o.side : o.peerGone() ? 1 - o.side : null;
+  return o.reconnectSince + o.reconnectWindow - (gone === null || o.returned || o.endReason === 'over' ? 0 : Math.min(o.away[gone]!, o.reconnectWindow));
 }
 /**
  * A new link stands: from now on the runner talks over it. Both sides say where they are (`sync`) and, on hearing it,
@@ -259,6 +274,7 @@ function linkRestored(app: AppState, channel: Channel): void {
   if (o.phase !== 'reconnecting' && !holdsResult(o)) return;
   checkDeadlines(app);
   if (o.reconnectSince === null) return;
+  o.returning = false;
   o.channel.swap(channel); o.runner.relinked(); setLink(o, true);
   o.control?.reconnect();
   if (o.endReason === 'over') o.channel.send({ t: 'settled', match: o.seed });
@@ -268,7 +284,8 @@ function linkRestored(app: AppState, channel: Channel): void {
 function receive(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
-  if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
+  o.heardAt = o.now();
+  if (deadline !== null && o.heardAt >= deadline) checkDeadlines(app);
   if (msg.t === 'settled') {   // also after this side settled, and before: it only says the peer needs nothing more from us
     if (msg.match === o.seed && (isLive(o.phase) || o.phase === 'ended')) o.peerSettled = true;
     return;
@@ -296,6 +313,10 @@ function receive(app: AppState, msg: NetMsg): void {
       break;
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
+      if (msg.next === 0) {   // the page of the other side lost the match: it gets the inputs, once per link
+        if (!o.returning && o.channel) { o.returning = true; tellHistory?.(o.channel, o.lockstep, o.seed); }
+        if (o.lockstep.verifiedThrough >= 0) break;   // else it may as well be a page that has not run a tick yet
+      }
       // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.
       const checkpointsFrom = msg.verified + 1;
       o.syncPending = { from: Math.max(msg.remoteNext, checkpointsFrom - o.delay, 0), checkpointsFrom };
@@ -352,8 +373,9 @@ function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
   o.control?.tick();
   tickAfk(app);
-  if (o.reconnectSince !== null) {
-    const left = o.reconnectWindow - (now - o.reconnectSince);
+  const deadline = reconnectDeadline(app);
+  if (deadline !== null) {
+    const left = deadline - now;
     if (left <= 0) {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
       else if (!o.present()) finishDeparture(app, 'disconnected', 'silent', (1 - o.side) as Side);
@@ -439,7 +461,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned, pauses }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
   const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
@@ -466,12 +488,16 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   setLink(o, true);
   o.control = createPauseControl({
     side, match: result.seed, now,
+    pauses,
     reconnected: () => {
+      if (o.returning) o.away[1 - side]! += now() - o.goneSince;
+      o.returning = false; o.returned = false;
       o.reconnectSince = null; refreshPhase(o);
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
       sendSync(o);
     },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
+    countsDown: () => s.match.phase !== 'countdown',
     send: msg => o.channel?.send(msg),
     changed: reasons => {
       o.pauseRemote = reasons[1 - side]!;
@@ -528,7 +554,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
         o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
       }
       o.held.push(...events.filter(e => e.kind === 'gameOver'));
-      handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
+      if (o.tickDeps) handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps.sinks);   // none before the first tick: a page that takes the match up again has shown its past before
     },
     onDesync: tick => {
       endOnline(o, 'desync', t('online.msg.desync', { tick }));   // a late checksum after the result was settled is no news: not live

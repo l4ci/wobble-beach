@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { MATCH_SETUP_DEF, TOURNAMENT_SETUP_DEF } from '../../../src/ui/screens/defs';
 import { MODE_SELECT_DEF, mountModeSelect } from '../../../src/ui/screens/mode-select';
 import { ONLINE_STATUS_DEF } from '../../../src/ui/screens/online-status';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
@@ -100,7 +101,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly modes?: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number; /** The ranked mode played last on this device (#2926). */ readonly lastMode?: 'classic' | 'turbo' }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Holds the tournament back until its screens are loaded. */ readonly whenTournament?: (then: () => void) => void; /** Holds the match setup back the same way. */ readonly whenMatchSetup?: (then: () => void) => void; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly modes?: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number; /** The ranked mode played last on this device (#2926). */ readonly lastMode?: 'classic' | 'turbo' }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -125,13 +126,17 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const ctx = fakePorts<ModeSelectPorts>({
     session: { mode: 'bot', tour: { players: [] }, profile: { id: 'p1' } }, query: { online }, router, deviceEnv,
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
-    screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
+    screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn(), profilePlayer: vi.fn(), addPlayer: vi.fn() }, onlineStatus: { render: vi.fn(), open }, ...(opts.whenTournament ? { whenTournament: opts.whenTournament } : {}), ...(opts.whenMatchSetup ? { whenMatchSetup: opts.whenMatchSetup } : {}) },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
     cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }), refreshPlace, lastMode: () => opts.lastMode ?? null }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
   });
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);
   router.register(ONLINE_STATUS_DEF, status);
+  const tournament = doc.createElement('div'); tournament.id = 'm-tour'; tournament.hidden = true; doc.index(tournament);
+  router.register(TOURNAMENT_SETUP_DEF, tournament);
+  const matchSetup = doc.createElement('div'); matchSetup.id = 'm-step2'; matchSetup.hidden = true; doc.index(matchSetup);
+  router.register(MATCH_SETUP_DEF, matchSetup);
   if (!opts.closed) router.show('m-sub');
   const menuEl = { classList: { contains: () => false, add() {}, remove() {} } } as unknown as HTMLElement;
   const keyboard = createMenuKeyboard(menuEl, router);
@@ -141,5 +146,5 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
   /** The board answers with a new reply, as after a refresh; the app then renders the screen (`LeaderboardDeps.changed`). */
   const setBoard = (me: unknown): void => { leaderboard.reply = { top: [], asOf: 0, regional: [], me, activeDays: 30 } as LeaderboardReply; modes.render(); };
-  return { doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
+  return { session: ctx.session, applyModeDefaults: ctx.actions.applyModeDefaults, tournament, doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
 }

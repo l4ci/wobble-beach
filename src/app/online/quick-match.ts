@@ -1,5 +1,5 @@
 import { QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS } from '../../config/net';
-import { ConnectError } from '../../net/webrtc';
+import { ConnectError } from '../../net/connect-error';
 import type { Attempt } from './attempt';
 
 /** The quick-match socket closed while it waited and nobody came. */
