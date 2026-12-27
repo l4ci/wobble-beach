@@ -142,6 +142,8 @@ services:
       SIGNAL_SOCKETS_TOTAL: ${SIGNAL_SOCKETS_TOTAL:-}
       # Live watching (#2895): empty = on.
       LIVE_WATCH: ${LIVE_WATCH:-}
+      # Both players of an online match in step (#2925): empty = on.
+      CLOCK_ALIGN: ${CLOCK_ALIGN:-}
       # Optional account limits (empty = default, docs/accounts.md).
       ACCOUNT_MAX_DOCS: ${ACCOUNT_MAX_DOCS:-}
       ACCOUNT_MAX_BYTES: ${ACCOUNT_MAX_BYTES:-}

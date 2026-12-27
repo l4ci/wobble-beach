@@ -28,6 +28,8 @@ export interface SignalSession {
   readonly opened: boolean;
   /** What the server last asked for spectators on this socket (#2895), a new object each time; null: this server cannot show matches, or not yet. */
   readonly watch: WatchAsk | null;
+  /** Whether online matches keep both sides in step (#2925): on, unless the server said otherwise on this socket. */
+  readonly align: boolean;
   /** The latest room observation explicitly removed the other seat. */
   readonly peerGone: boolean;
 }
@@ -40,11 +42,12 @@ export function createSignalSession(): SignalSession {
   let paired = false, peerGone = false, opened = false;
   let playlist: WeeklyEventDescriptor | null = null;
   let watch: WatchAsk | null = null;
+  let align = true;
   return {
     open(connect) {
       const s = connect();
       sig = s;
-      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null;
+      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null; align = true;
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onOpen(() => { if (sig === s) opened = true; });
       s.onMessage(m => {
@@ -52,6 +55,7 @@ export function createSignalSession(): SignalSession {
         if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
         if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
         if (m.t === 'watch') watch = m;
+        if (m.t === 'align') align = m.on;
         if (m.t === 'peer-left') peerGone = true;
         if (m.t === 'joined' && m.peer === false) { paired = false; peerGone = true; }
         else if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
@@ -70,6 +74,7 @@ export function createSignalSession(): SignalSession {
     get paired() { return paired; },
     get opened() { return opened; },
     get watch() { return watch; },
+    get align() { return align; },
     get peerGone() { return peerGone; },
   };
 }
