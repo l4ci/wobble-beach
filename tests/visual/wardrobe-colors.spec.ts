@@ -56,13 +56,11 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 43 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        // Level 1: New, winter, Sets, Ball and Wobble; Wobble's eight categories are the second row (#2608). Upright one row holds all (#2934).
-        const upright = height > width;
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(upright ? 12 : 5);
-        await expect(page.locator('#inv-subcats .chip')).toHaveCount(upright ? 0 : 8);
+        // #2934: one list holds every category, Seasons for the running winter included.
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(12);
+        await expect(page.locator('#inv-subcats .chip')).toHaveCount(0);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
-        const cats = page.locator(upright ? '#inv-cats' : '#inv-subcats');
-        expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
+        expect(await page.locator('#inv-cats').evaluate(el => { const css = getComputedStyle(el); return (el.scrollWidth <= el.clientWidth || css.overflowX === 'auto') && (el.scrollHeight <= el.clientHeight || css.overflowY === 'auto'); }), 'every category can be reached').toBe(true);
         await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(43);   // Random + 29 colours + 13 permanent pattern skins; seasonal colours are hidden until owned (#1045, #1236, #1273)
         await expect(page.locator('#inv-grid .inv-color')).toHaveCount(43);

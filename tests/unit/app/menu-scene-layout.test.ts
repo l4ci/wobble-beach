@@ -94,7 +94,14 @@ describe('wardrobe viewport (#1122)', () => {
     box = { width: 844, height: 390, left: 0, top: 0 };
     place(rectOf(481, 36, 844, 390), rectOf(550, 14, 740, 58));
     const layout = createMenuSceneLayout(() => canvas, () => {});
-    expect(layout.wardrobe().scene).toEqual({ left: 8, top: 8, right: 481 - 8, bottom: 390 - 8 });
+    expect(layout.wardrobe().scene).toEqual({ left: 0, top: 8, right: 481, bottom: 390 - 8 });
+  });
+  // CSS counts a square window as upright (`orientation:portrait`), so the figure must stand above the sheet there, too (#2934).
+  it.each([[799, 800, true], [800, 800, true], [801, 800, false]])('%ix%i uses the same form as the styles', (width, height, upright) => {
+    box = { width, height, left: 0, top: 0 };
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    sheet(300, height, false);
+    expect(layout.wardrobe().scene.bottom).toBe(upright ? 280 : height - 8);
   });
 });
 

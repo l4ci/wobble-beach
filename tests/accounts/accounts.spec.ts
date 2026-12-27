@@ -1331,7 +1331,7 @@ test('2687 an own set saved on one device is worn on a second device; without an
     await slot(first, 3).locator('button').click();
     await expect(slot(first, 3)).toHaveClass(/\bon\b/);
     // Another colour is worn and synced, so the set on the second device differs from what is worn there.
-    await first.locator('#inv-cats [data-chip="wobble"]').click();
+    await first.locator('#inv-cats [data-chip="color"]').click();
     await first.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]:not([data-part="random"])').first().click();
     // Only the upload with the new colour counts: the one that carries the saved slot alone can still be under way.
     const recoloured = (put: { collection: { key: string; body: { color?: string; outfits?: ({ color: string } | null)[] } }[] }) =>

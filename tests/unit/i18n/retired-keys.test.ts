@@ -12,8 +12,9 @@ const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
  * #2881: the statistics lost their gold and fault tiles; wins, losses and tournaments have texts with their number (screens.stats.*).
  * #2882: the leaderboard lost its help rows.
  * #2883: a replay card has no match number and no group heading; the empty list has a title and a text.
+ * #2934: the wardrobe has one list of categories, so the Wobble group has no name.
  * #2888: the profile menu and the Account panel replace the profile header, its tabs and the pill suffixes. */
-const RETIRED = /^(account\.(pill\.|note\.(guest|local)$|status\.guest)|screens\.title\.(player|profile)$|screens\.ownProfile\.localNote$|screens\.profile\.(boardTitle|visibility|visibilityHint|xpLeft|milestone)$|menu\.setup\.personality(\.|$)|menu\.setup\.mainMenu$|menu\.setup\.continue$|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$|screens\.stat\.(wins|losses|faults|botWins|tournaments|gold)$|screens\.statGroup\.(match|foe|time)$|screens\.leaderboard\.(activeHint|regionHint|rules)$|screens\.replays\.(empty|round|groupOld)$)/;
+const RETIRED = /^(screens\.inv\.wobble$|account\.(pill\.|note\.(guest|local)$|status\.guest)|screens\.title\.(player|profile)$|screens\.ownProfile\.localNote$|screens\.profile\.(boardTitle|visibility|visibilityHint|xpLeft|milestone)$|menu\.setup\.personality(\.|$)|menu\.setup\.mainMenu$|menu\.setup\.continue$|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$|screens\.stat\.(wins|losses|faults|botWins|tournaments|gold)$|screens\.statGroup\.(match|foe|time)$|screens\.leaderboard\.(activeHint|regionHint|rules)$|screens\.replays\.(empty|round|groupOld)$)/;
 
 describe('retired text keys', () => {
   it('finds every catalogue', () => {

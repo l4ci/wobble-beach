@@ -130,20 +130,15 @@ const click = async (page: Page, sel: string) => {
   await finishAnimations(page);
   await page.locator(sel).click();
 };
-/** Selects a wardrobe tab through its two levels (#2608): its level 1 entry, then its tab on the second row (Wobble categories, or the seasons while two run). Upright (#2934) the one row holds every category. */
+/** Selects a wardrobe tab (#2934), as `pickTab` in wardrobe-tabs.ts: its category button, and for a season, while two or more run, its button above the items. */
 const pickTab = async (page: Page, tab: string) => {
-  if (await page.locator(`#inv-cats [data-chip="${tab}"]`).count()) return click(page, `#inv-cats [data-chip="${tab}"]`);
-  const group = ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(tab) ? tab : tab.startsWith('seasonal:') ? 'seasons' : 'wobble';
-  const second = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
-  if (tab !== group && !await page.locator(second).count()) await click(page, `#inv-cats [data-chip="${group}"]`);
-  if (await page.locator(second).count()) await click(page, second);
-  else if (tab === group) await click(page, `#inv-cats [data-chip="${group}"]`);
+  const season = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
+  if (!tab.startsWith('seasonal:')) await click(page, `#inv-cats [data-chip="${tab}"]`);
+  else if (!await page.locator(season).count()) await click(page, '#inv-cats [data-chip="seasons"]');
+  if (await page.locator(season).count()) await click(page, season);
 };
-/** Wardrobe opens on Wobble's first category (#2608); the head-parts references were taken with the head tab active and scrolled into view. */
-const headTab = async (page: Page) => {
-  await pickTab(page, 'head-top');
-  await page.evaluate(() => document.querySelector('#inv-subcats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
-};
+/** The wardrobe opens on Colour (#2608); the head-parts references were taken with the head category chosen. */
+const headTab = (page: Page) => pickTab(page, 'head-top');
 
 const settleMenuScene = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -1650,7 +1645,7 @@ SCENARIOS.push(
   { name: 'crop-award-streak-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
   cropOf('wardrobe-new-desktop', 'crop-wardrobe-showcase-tabs', '#inv-cats'),
   cropOf('wardrobe-new-mobile', 'crop-wardrobe-showcase-tabs-mobile', '#inv-cats'),
-  cropOf('inventory', 'crop-wardrobe-categories', '#inv-subcats'),
+  cropOf('inventory', 'crop-wardrobe-categories', '#inv-cats'),
   cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-cats'),
   cropOf('inventory-hats', 'crop-wardrobe-lock', '.inv-lock'),
   cropOf('inventory-hats-mobile', 'crop-wardrobe-lock-mobile', '.inv-lock'),
