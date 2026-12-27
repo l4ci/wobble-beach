@@ -497,6 +497,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
       sendSync(o);
     },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
+    countsDown: () => s.match.phase !== 'countdown',
     send: msg => o.channel?.send(msg),
     changed: reasons => {
       o.pauseRemote = reasons[1 - side]!;

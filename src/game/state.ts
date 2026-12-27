@@ -1,3 +1,4 @@
+import type { ResumeCountdown } from './resume-countdown';
 import type { FirstMatch } from '../profile/play-history';
 import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { LivePlayer } from './live-player';
@@ -316,6 +317,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
+  /** 3, 2, 1 before a paused match goes on (#2966); null at any other time. Presentation: never part of the match, its replay or a save. */
+  resume: ResumeCountdown | null;
   /** A match keeps one arena through every set. Menus and onboarding use the original beach. */
   arena?: import('../config/arenas').Arena;
   /** Time of day of the running set; noon (legacy look) in menu and setup. Not saved. */
@@ -368,7 +371,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     ballBySide: [DEFAULT_BALL, DEFAULT_BALL],
     ballR: BALL_R0,
     maxTouches: DEFAULT_MAX_TOUCHES,
-    pausedFrom: null,
+    pausedFrom: null, resume: null,
     daytime: 'noon',
     setDaytimes: ['noon'],
     daytimePin: null,

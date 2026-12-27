@@ -1,6 +1,7 @@
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../net/protocol';
 import type { Side } from '../sim/types';
+import { countdownLeft, startCount, stopCount, type Counting } from './resume-countdown';
 
 /**
  * The pause protocol as a pure transition function: `pauseStep(state, event, env)` returns the next state and the
@@ -22,6 +23,10 @@ export interface PauseState {
    * `point` may come from the host (its sim runs ahead of a paused guest); a forfeit against the guest needs `ownPoint`. */
   ownPoint: boolean; ownUsed: number; ownSince: number | null;
   snapshotAt: number;
+  /** The countdown after a pause (#2966): whose Resume started it, and since when. Both sides start it from the same `pause-state`. */
+  counting: Counting | null;
+  /** The guest just relinked: a pause that ended without a link starts no countdown. */
+  rejoined: boolean;
   accounts: Accounts;
   waiting: Map<number, Intent>;
   unconfirmed: Map<number, Intent>;
@@ -33,7 +38,9 @@ export type PauseEvent =
   | { type: 'tick' } | { type: 'requestEnd' } | { type: 'disconnect' } | { type: 'reconnect' };
 
 /** What the machine may not know on its own: the clock and whether the local sim has a point. */
-export interface PauseEnv { now: number; hasPoint: boolean }
+export interface PauseEnv { now: number; hasPoint: boolean;
+  /** A resume now starts the countdown. */
+  counts?: boolean }
 
 export type PauseEffect =
   | { k: 'send'; msg: PauseWire }
@@ -46,7 +53,7 @@ export function initPause(side: Side, match: number, now: number): PauseState {
     side, match, rev: 0, agreed: -1, seq: 0, remoteSeq: 0, point: false, serial: 0, heardSerial: -1,
     desired: null, recoveryIntent: null, terminal: null, pending: null, accepted: null,
     connected: true, restoring: false, resumePending: false,
-    ownPoint: false, ownUsed: 0, ownSince: null, snapshotAt: now,
+    ownPoint: false, ownUsed: 0, ownSince: null, snapshotAt: now, counting: null, rejoined: false,
     accounts: [{ reason: null, used: 0, elapsed: 0, held: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 }],
     waiting: new Map(), unconfirmed: new Map(),
   };
@@ -84,7 +91,7 @@ const automaticAt = (s: PauseState, now: number): PauseTerminal | null => {
 /** Read-side figures for the UI and the online match, all derived from the state. */
 export const pauseView = {
   canEnd: (s: PauseState, now: number): boolean => s.connected && !s.terminal && !s.pending && s.desired === null && eligibleAt(s, now, s.side),
-  playing: (s: PauseState): boolean => s.connected && !s.pending && s.desired === null && s.accounts.every(a => !a.reason) && (s.side === 0 ? !s.resumePending : s.accounts[1].seq === s.seq),
+  playing: (s: PauseState): boolean => s.connected && !s.pending && !s.counting && s.desired === null && s.accounts.every(a => !a.reason) && (s.side === 0 ? !s.resumePending : s.accounts[1].seq === s.seq),
   confirmedScoreless: (s: PauseState): boolean => s.connected && !s.point && s.accounts.some(a => a.reason) && (s.side === 0 ? s.agreed === s.rev : s.accounts[1].seq === s.seq),
   left: (s: PauseState, now: number): number => {
     const ages = currentAccounts(s, now).filter(a => a.reason).map(running);
@@ -92,6 +99,7 @@ export const pauseView = {
   },
   accounts: (s: PauseState, now: number): Accounts => currentAccounts(s, now),
   held: (s: PauseState): boolean => s.connected && !s.terminal && bothPaused(s),
+  resumeLeft: countdownLeft,
   locked: (s: PauseState): boolean => s.pending !== null || s.terminal !== null,
 };
 
@@ -158,11 +166,12 @@ const finish = (c: Cx, result: PauseTerminal): void => {
 };
 const apply = (c: Cx, side: Side, reason: PauseReason | null, version: number): void => {
   const { s } = c;
-  remember(c);
+  stopCount(s, c.env.now, side); remember(c);
   const a = s.accounts[side];
   if (a.reason !== reason) {
     if (a.reason) a.used += a.elapsed;
     a.elapsed = 0; a.held = 0; a.reason = reason;
+    if (!reason) startCount(s, side, c.env);
   }
   a.seq = version; s.resumePending = s.accounts.every(p => !p.reason); s.rev++; s.pending = null; s.agreed = -1;
   notify(c); snapshot(c);
@@ -181,7 +190,7 @@ const supported = (c: Cx, r: PauseTerminal, auto: boolean): boolean => {
 function disconnect(c: Cx): void {
   const { s } = c;
   if (!s.connected) { s.restoring = false; return; }
-  ownStop(c); remember(c); s.connected = false; s.restoring = false; s.pending = null; s.agreed = -1;
+  stopCount(s, c.env.now); ownStop(c); remember(c); s.connected = false; s.restoring = false; s.pending = null; s.agreed = -1;
   for (const a of s.accounts) { a.used += a.elapsed; a.elapsed = 0; a.held = 0; }
 }
 function reconnect(c: Cx): void {
@@ -195,7 +204,7 @@ function reconnect(c: Cx): void {
 function change(c: Cx, reason: PauseReason | null): void {
   const { s } = c;
   if (s.terminal || s.pending || s.desired === reason) return;
-  observePoint(c); s.desired = reason; s.seq++;
+  stopCount(s, c.env.now); observePoint(c); s.desired = reason; s.seq++;
   if (reason === null) ownStop(c); else if (s.ownSince === null && s.connected) s.ownSince = c.env.now;
   if (s.side === 1) s.unconfirmed.set(s.seq, { t: 'pause-intent', match: s.match, seq: s.seq, reason, point: s.point });
   if (!s.connected) return;
@@ -211,6 +220,7 @@ function requestEnd(c: Cx): void {
 }
 function tick(c: Cx): void {
   const { s } = c;
+  if (!countdownLeft(s, c.env.now)) stopCount(s, c.env.now);
   observePoint(c);
   if (s.restoring) sync(c);
   advertise(c);
@@ -238,12 +248,13 @@ function receive(c: Cx, msg: PauseWire): void {
         s.restoring = false; s.connected = true; c.fx.push({ k: 'reconnected' }); finish(c, s.accepted); break;
       }
       if (!s.restoring) { if (s.connected && !msg.reply) { sync(c, true); if (s.side === 0) snapshot(c); } break; }
-      s.restoring = false; s.connected = true; s.snapshotAt = c.env.now; s.point ||= msg.point;
+      s.connected = true; s.snapshotAt = c.env.now; s.point ||= msg.point;
       if (s.side === 0) {
         s.waiting.clear(); s.remoteSeq = msg.seq;
         s.accounts[0].reason = s.desired; s.accounts[0].seq = s.seq;
-        apply(c, 1, msg.reason, msg.seq);
-      } else { s.heardSerial = Math.max(s.heardSerial, msg.serial); }
+        apply(c, 1, msg.reason, msg.seq);   // still restoring: a pause that ended without a link starts no countdown
+      } else { s.rejoined = true; s.heardSerial = Math.max(s.heardSerial, msg.serial); }
+      s.restoring = false;
       c.fx.push({ k: 'reconnected' });
       // The host may still be restoring and drop this advertisement. Keep every
       // transition until an authoritative state confirms its sequence.
@@ -264,19 +275,29 @@ function receive(c: Cx, msg: PauseWire): void {
         apply(c, 1, next.reason, next.seq);
       }
       break;
-    case 'pause-state':
+    case 'pause-state': {
       if (s.side !== 1 || msg.rev < s.rev || msg.serial <= s.heardSerial) break;
       s.heardSerial = msg.serial;
       if (msg.rev !== s.rev) { s.pending = null; s.accepted = null; }
+      const resumed = s.accounts.findIndex(a => a.reason);   // who still paused before this state
+      if (msg.accounts.some(a => a.reason)) stopCount(s, c.env.now);
       s.rev = msg.rev; s.accounts = structuredClone(msg.accounts); s.snapshotAt = c.env.now; s.point ||= msg.point;
       for (const version of s.unconfirmed.keys()) if (version <= s.accounts[1].seq) s.unconfirmed.delete(version);
+      if (resumed >= 0 && !s.rejoined) startCount(s, resumed as Side, c.env);
+      s.rejoined = false;
       notify(c);
       send(c, { t: 'pause-state-ack', match: s.match, rev: s.rev, seq: s.seq, point: s.point });
       advertise(c);
       break;
+    }
     case 'pause-state-ack':
       if (s.side !== 0 || msg.rev !== s.rev || msg.seq !== s.accounts[1].seq) break;
       if (msg.point && !s.point) { s.point = true; s.rev++; s.agreed = -1; s.pending = null; snapshot(c); break; }
+      // The guest started half a round trip after this side: with that much added both go on in the same moment.
+      if (s.resumePending && s.counting) {
+        const way = (c.env.now - s.counting.from) / 2;
+        s.counting = { ...s.counting, from: s.counting.from + way, way };
+      }
       s.agreed = s.rev; s.resumePending = false;
       break;
     case 'pause-expire':

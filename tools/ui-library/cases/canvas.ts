@@ -137,6 +137,39 @@ const canvasHudMatchPoint: LibraryCase = {
   },
 };
 
+/** 3, 2, 1 after a pause (#2966): each state stops the production countdown at one tick. */
+const RESUME_STATES = {
+  desktop: { size: { width: 1280, height: 800 }, ticks: 30, number: '3', still: false }, phone: { size: { width: 390, height: 844 }, ticks: 70, number: '2', still: false },
+  'phone-landscape': { size: { width: 568, height: 320 }, ticks: 110, number: '1', still: false }, 'reduced-motion': { size: { width: 390, height: 844 }, ticks: 1, number: '3', still: true },
+} as const;
+const canvasHudResume: LibraryCase = {
+  ...decl('canvas-hud-resume'), title: 'Canvas · countdown after a pause', group: 'Canvas',
+  description: 'The numbers 3, 2, 1 before a paused match goes on (#2966), run by beginResume() and holdsLocal() over the still match of canvas-hud. Desktop 1280×800 at 3, phone 390×844 at 2, phone landscape 568×320 at 1. Reduced motion shows the first tick of 3, already at its full size.',
+  sources: [
+    { file: 'src/game/resume-countdown.ts', symbol: 'beginResume / holdsLocal' }, { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx' }, { file: 'src/render/draw.ts', symbol: 'drawFrame' },
+  ],
+  owners: ['gameplay'],
+  obligations: ['The length, the sound, the pause during the countdown and the online side are covered by unit tests.', 'The zoom over time is not shown; each state is one tick.'],
+  capabilities: 'Real countdown, renderer, resize and view on #c; no simulation runs and no timers advance.',
+  viewports: Object.fromEntries(Object.entries(RESUME_STATES).map(([state, s]) => [state, s.size])),
+  expectations: Object.entries(RESUME_STATES).map(([state, s]): StateExpectation => ({ state, selector: 'canvas#c[data-drawn="true"]', attribute: ['data-zoom', () => s.number] })),
+  async mount(fixture) {
+    const state = RESUME_STATES[(new URLSearchParams(location.search).get('state') ?? 'desktop') as keyof typeof RESUME_STATES];
+    const [{ scene }, { beginResume, holdsLocal }, { createAppState }, { seededRng }, { drawFrame }, { resize }] = await Promise.all([
+      mountMatchBackdrop(fixture), import('../../../src/game/resume-countdown'), import('../../../src/game/state'), import('../../../src/sim/rng'),
+      import('../../../src/render/draw'), import('../../../src/render/view'),
+    ]);
+    const app = createAppState({ createFxState, rng: seededRng(490) });
+    app.session.match.phase = 'play';
+    beginResume(app);
+    for (let i = 0; i < state.ticks; i++) holdsLocal(app, { countdownSound() {} }, state.still);
+    scene.hud = app.session.hud;
+    const target = document.getElementById('c') as HTMLCanvasElement;
+    resize(target); drawFrame(target.getContext('2d')!, scene);
+    target.dataset.zoom = app.session.hud.zoomFx!.text; drawn(target);
+  },
+};
+
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
 const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'] as const;
@@ -919,7 +952,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

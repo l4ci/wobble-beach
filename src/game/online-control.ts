@@ -23,9 +23,13 @@ export interface PauseControl {
   readonly state: Readonly<PauseState>;
   /** Both sides are paused: `left` is frozen and no automatic end can fire. */
   readonly held: boolean;
+  /** Milliseconds left of the countdown after a pause (#2966); 0 = none. The match stands until it is over. */
+  readonly resumeLeft: number;
 }
 export function createPauseControl(d: {
   side: Side; match: number; now(): number; hasPoint(): boolean;
+  /** The match may count down after a pause (#2966): not while the countdown of its start is on. Absent: it goes on at once. */
+  countsDown?(): boolean;
   send(msg: PauseWire): void; changed(reasons: [PauseReason | null, PauseReason | null]): void;
   ended(result: PauseTerminal): void;
   reconnected(): void;
@@ -37,7 +41,7 @@ export function createPauseControl(d: {
   let state = initPause(d.side, d.match, d.now());
   d.pauses?.(state);
   const dispatch = (event: PauseEvent): void => {
-    const next = pauseStep(state, event, { now: d.now(), hasPoint: d.hasPoint() });
+    const next = pauseStep(state, event, { now: d.now(), hasPoint: d.hasPoint(), counts: d.countsDown?.() });
     state = next.state;
     for (const fx of next.effects) {
       switch (fx.k) {
@@ -59,6 +63,7 @@ export function createPauseControl(d: {
     get left() { return pauseView.left(state, d.now()); },
     get held() { return pauseView.held(state); },
     get locked() { return pauseView.locked(state); },
+    get resumeLeft() { return pauseView.resumeLeft(state, d.now()); },
     disconnect() { dispatch({ type: 'disconnect' }); },
     reconnect() { dispatch({ type: 'reconnect' }); },
     change(reason) { dispatch({ type: 'change', reason }); },
