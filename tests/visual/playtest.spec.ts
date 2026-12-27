@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installMenuPad } from '../support/menu-pad';
+import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
-import { leaveFirstMatch } from '../support/first-match';
 import { seedPage } from './boot-page';
-import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
@@ -17,11 +16,11 @@ const seen = (page: Page): Promise<Seen> => page.evaluate(() => {
 
 const plays = (device: string) => ({ inputPreferences: { version: 1, choices: { 'profile:prof0001': [device] }, recovery: {}, deleted: [] } });
 
-async function boot(page: Page, settings: Record<string, unknown> = {}): Promise<void> {
+async function boot(page: Page, settings: Record<string, unknown> = {}, build = 'dist'): Promise<void> {
   await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings });
-  await page.goto('/dist/en/index.html?wbdebug=1#/play');
+  await page.goto(`/${build}/en/index.html?wbdebug=1#/play`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
 }
 async function startPlaytest(page: Page): Promise<void> {
@@ -29,6 +28,12 @@ async function startPlaytest(page: Page): Promise<void> {
   await expect(page.locator('#m-playtest')).toBeVisible();
   await page.locator('#pt-bot').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+}
+/** Leaves the running playtest through the pause; the card shows again. */
+async function leave(page: Page): Promise<void> {
+  await page.locator('#menubtn').click();
+  await page.locator('#p-main').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
 }
 /** Keeps the ball high over the bot's side, so no point ends while a control is tried. */
 const holdBall = (page: Page) => page.evaluate(() => {
@@ -80,8 +85,8 @@ test('@desktop a mouse player crouches with S or arrow down', async ({ page }) =
 test('@desktop a match against the bot after a playtest has no moves', async ({ page }) => {
   await boot(page); await startPlaytest(page);
   expect((await seen(page)).moves).toBe(true);
-  await leaveFirstMatch(page);
-  await openPlay(page);
+  await leave(page);
+  await page.locator('#pt-back').click();
   await page.locator('.modebtn[data-mode="bot"]').click();
   await page.locator('#m-play').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
@@ -131,4 +136,57 @@ test('@mobile with the stick alone down crouches, a quick push into a corner div
   await finger(page, [[0, -20], [0, -46], ...Array.from({ length: 14 }, () => [0, -46] as const), [0, 0], [0, 0], [0, -46]]);
   await expect.poll(async () => (await seen(page)).spike).toBe(true);
   await lift(page);
+});
+
+/** The server side of the votes: what it says about itself, and every vote it got. */
+async function votesServer(page: Page, open = true): Promise<unknown[]> {
+  const got: unknown[] = [];
+  await stubApi(page, { answer: (route, path, request) => {
+    if (path === '/api/playtest') return route.fulfill({ json: { votes: open } });
+    if (path !== '/api/playtest/votes') return undefined;
+    got.push(request.postDataJSON());
+    return route.fulfill({ status: 204 });
+  } });
+  return got;
+}
+async function finishPlaytest(page: Page): Promise<void> {
+  await page.locator('#pt-bot').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  await page.evaluate(() => { const d = window.__wbDebug!, m = d.session().match; d.setScore([20, 0]); Object.assign(m.ball, { x: 700, y: 400, vx: 0, vy: 9 }); });
+  await expect(page.locator('#gameover')).toBeVisible({ timeout: 15_000 });
+  await page.locator('#go-exit').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+}
+
+test('@desktop the question comes after the first finished match, sends once and can be taken back', async ({ page }) => {
+  const got = await votesServer(page);
+  await boot(page, plays('wasd'), 'dist-cloud');
+  await page.locator('#playtest-strip').click();
+  await expect(page.locator('#pt-rate')).toBeVisible();
+  await finishPlaytest(page);
+  await expect(page.locator('#playtest-question')).toBeVisible();
+  await page.locator('.pq-thumb[data-move="dive"][data-vote="down"]').click();
+  await page.locator('#pq-text').fill('Too slow');
+  await page.locator('#pq-send').click();
+  await expect(page.locator('.pq-thanks')).toBeVisible();
+  expect(got).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/), device: 'keyboard', mode: 'bot', votes: { dive: 'down' }, comment: 'Too slow' }]);
+  await page.locator('#pq-ok').click();
+  await page.locator('#pt-rate').click();
+  await expect(page.locator('#pq-text')).toHaveValue('Too slow');
+  await page.locator('.pq-thumb[data-move="dive"][data-vote="down"]').click();
+  await page.locator('#pq-text').fill('');
+  await page.locator('#pq-send').click();
+  await expect(page.locator('.pq-thanks')).toBeVisible();
+  expect(got[1]).toEqual({ ...(got[0] as object), votes: {}, comment: '' });
+});
+
+test('@desktop no question and no link while the server takes no votes', async ({ page }) => {
+  const got = await votesServer(page, false);
+  await boot(page, plays('wasd'), 'dist-cloud');
+  await page.locator('#playtest-strip').click();
+  await expect(page.locator('#pt-bot')).toBeVisible();
+  await expect(page.locator('#pt-rate')).toBeHidden();
+  await finishPlaytest(page);
+  await expect(page.locator('#playtest-question')).toHaveCount(0);
+  expect(got).toEqual([]);
 });

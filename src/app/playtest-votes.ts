@@ -1,6 +1,6 @@
 import type { InputDevice } from '../config/types';
 import { KEYS } from '../storage/keys';
-import type { PlaytestFeedback, PlaytestPorts } from '../ui/contracts/playtest';
+import type { PlaytestFeedback, PlaytestFeedbackPort } from '../ui/contracts/playtest';
 import { isPlaytestState, PLAYTEST_COMMENT_MAX, PLAYTEST_VOTE_MOVES, ROUTES, type PlaytestDevice, type PlaytestMatch, type PlaytestThumbs, type PlaytestVoteMessage } from '@wobble/shared/protocol';
 import { requestDeadline } from './request-deadline';
 
@@ -20,9 +20,7 @@ export interface PlaytestVotesDeps {
 export interface PlaytestVotes {
   /** Whether the server takes votes now; an old server, a switched-off one and no connection all mean no. */
   open(): Promise<boolean>;
-  /** A playtest match ended and the player left it. */
-  finished(mode: PlaytestMatch): void;
-  feedback: NonNullable<PlaytestPorts['feedback']>;
+  feedback: PlaytestFeedbackPort;
 }
 /** `id` exists only while the server holds an opinion of this device. */
 interface Kept extends PlaytestFeedback { id: string | null; played: number; mode: PlaytestMatch }
@@ -61,11 +59,11 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestVotes {
         }, ASK_MS);
       } catch { return false; }
     },
-    finished(mode) {
-      kept.mode = mode; kept.played++; keep();
-      ask = kept.id === null && kept.played % EVERY === 1;
-    },
     feedback: {
+      finished(mode) {
+        kept.mode = mode; kept.played++; keep();
+        ask = kept.id === null && kept.played % EVERY === 1;
+      },
       last: () => ({ votes: { ...kept.votes }, comment: kept.comment }),
       due() { const now = ask; ask = false; return now; },
       async send(feedback) {

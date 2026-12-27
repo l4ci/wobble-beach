@@ -29,14 +29,14 @@ describe('playtest votes (#2982)', () => {
   it('asks after the first finished match, then after every third, and never again once voted', async () => {
     const { votes } = make(), asked: boolean[] = [];
     expect(votes.feedback.due()).toBe(false);
-    for (let i = 0; i < 7; i++) { votes.finished('bot'); asked.push(votes.feedback.due()); expect(votes.feedback.due(), 'once per match').toBe(false); }
+    for (let i = 0; i < 7; i++) { votes.feedback.finished('bot'); asked.push(votes.feedback.due()); expect(votes.feedback.due(), 'once per match').toBe(false); }
     expect(asked).toEqual([true, false, false, true, false, false, true]);
     await votes.feedback.send(opinion);
-    for (let i = 0; i < 6; i++) { votes.finished('bot'); expect(votes.feedback.due()).toBe(false); }
+    for (let i = 0; i < 6; i++) { votes.feedback.finished('bot'); expect(votes.feedback.due()).toBe(false); }
   });
   it('sends the thumbs, the comment, the kind of device, bot or online and one random number, and nothing else', async () => {
     const { votes, sent, steer } = make();
-    steer('tilt'); votes.finished('online');
+    steer('tilt'); votes.feedback.finished('online');
     await votes.feedback.send({ votes: { crouch: 'up' }, comment: ' a\tb\r\nc ' });
     expect(sent).toEqual([{ url: 'https://api.test/playtest/votes', credentials: 'omit', body: { id: ID, device: 'touch', mode: 'online', votes: { crouch: 'up' }, comment: 'a b\nc' } }]);
   });
@@ -59,7 +59,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('works without storage and with broken storage', async () => {
     const { votes, sent } = make({ blocked: true });
-    votes.finished('bot'); expect(votes.feedback.due()).toBe(true);
+    votes.feedback.finished('bot'); expect(votes.feedback.due()).toBe(true);
     await votes.feedback.send(opinion); expect(sent).toHaveLength(1);
     expect(make({ kv: new Map([[KEYS.playtest, '{"id":5,"votes":{"x":1}}']]) }).votes.feedback.last()).toEqual({ votes: {}, comment: '' });
   });

@@ -48,7 +48,7 @@ export interface PlaytestScreenPorts {
 }
 
 /** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
-export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void } {
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void; left(finished: boolean): void } {
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
@@ -71,8 +71,10 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
   $('pt-rate').addEventListener('click', () => question?.open());
   $('pt-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  const open = (): void => { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); if (port?.feedback?.due()) question?.open(); };
   return {
-    el, def: PLAYTEST_DEF, render,
-    open() { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); if (port?.feedback?.due()) question?.open(); },
+    el, def: PLAYTEST_DEF, render, open,
+    /** Back from a playtest match: the card shows again, with the question when it is due. */
+    left(finished) { if (finished) port?.feedback?.finished('bot'); open(); },
   };
 }

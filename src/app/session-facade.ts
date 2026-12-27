@@ -6,6 +6,7 @@ import type { GameMode } from '../config/rules';
 import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
+import { playtestLevel } from '../game/playtest';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
 import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
