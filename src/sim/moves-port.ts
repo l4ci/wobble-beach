@@ -28,6 +28,16 @@ export interface MovesSim {
 /** Version of the moves a match was played with, as its rules record it. */
 export const MOVES_VERSION = 1;
 
+/**
+ * Takes the state of the moves off a wobble. The one place that does it: a serve without moves and every copy from a match without
+ * them come here, so a playtest leaves nothing behind that a later match would carry in its checksum or its figure.
+ */
+export function clearMoves(b: BlobState): void {
+  if (b.mv) delete b.mv;
+  const c = b.cos;
+  if (c.low !== undefined || c.long !== undefined || c.cool !== undefined) { delete c.low; delete c.long; delete c.cool; }
+}
+
 let installed: MovesSim | null = null;
 /** Called by whoever plays or checks a playtest match, once `sim/moves.ts` is loaded. */
 export function installMoves(moves: MovesSim): void { installed = moves; }

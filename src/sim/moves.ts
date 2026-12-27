@@ -23,7 +23,7 @@ const SEPARATE = 2.5;
 /** Share of the usual hit speed of a dive save, and of a ball that falls on a lying wobble. */
 const DIVE_SAVE = 0.95, LYING_BALL = 0.7;
 
-const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0, botSave: 0, wish: 0, wishDir: 0 });
+const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0, botSave: 0, wish: 0, wishDir: 0, smashes: 0 });
 
 function reset(b: BlobState): void {
   b.mv = mkMoves();
@@ -103,7 +103,7 @@ function passes(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, out:
   if (!s) return false;
   if (s.late && s.passT === 0 && ball.lastHitBy === idx && b.cd >= 8 - LATE_TICKS) {
     const dx = ball.x - b.x, dy = ball.y - (b.y - BLOB_UP_Y * cfg.blobK);
-    m.hitStop = 3; m.stats.smashes[idx]++;
+    m.hitStop = 3; m.stats.smashes[idx] = s.smashes + 1;
     spike(m, idx, cfg, rallyK, dx / Math.max(1, hypot(dx, dy)), out);
   }
   return s.passT > 0;
@@ -112,6 +112,7 @@ function passes(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, out:
 function hit(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void {
   const b = m.blobs[idx], s = b.mv, ball = m.ball;
   if (!s) return;
+  if (b.cd === 0) s.smashes = m.stats.smashes[idx];
   if (s.spikeT > 0) { spike(m, idx, cfg, rallyK, nx, out); return; }
   if (s.diveT > 0) {
     const speed = HIT_SPEED * DIVE_SAVE * cfg.bounceK * rallyK, dx = nx * 0.35, len = hypot(dx, 1);
