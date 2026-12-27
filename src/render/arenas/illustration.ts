@@ -822,6 +822,21 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         ['#3d3c72', '#36366a', '#464379', '#3f447a', '#32315f', '#565080']
       );
     // The masts stand behind the stands in the haze. By day the lamps are off.
+    if (midRise)
+      for (const s of [-1, 1])
+        local(
+          s < 0 ? 1000 : 0,
+          0,
+          s,
+          () => {
+            // The rear wall and the strut that carry the roof.
+            path('M-4 40H40 Q30 160 46 300H-4Z', frame);
+            path('M38 236 L150 46 L170 42 L46 262Z', frame);
+            line(tone('#5d68a0', '#7a5480', '#2a2758'), 3, 38, 60, 40, 290);
+          },
+          0,
+          1
+        );
     const mast = tone('#6f86c4', '#8a5a8f', '#2b2860');
     const mastY = (x: number) => (x === 60 || x === 940 ? 90 : 173);
     for (const x of [60, 229, 771, 940]) {
@@ -884,13 +899,13 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         0,
         s,
         () => {
-          path('M0 0H330 Q255 43 0 96Z', frame);
           if (midRise) {
-            // The upper side of the roof with its ribs, which only a tall screen shows.
-            path('M0 1V-104 Q214 -92 330 1Z', frame);
-            for (let i = 0; i < 6; i++) line(tone('#56619a', '#6d4c7c', '#24214f'), 3, 26 + i * 48, -98 + i * i * 2.9, 30 + i * 44, 82 - i * 13);
-            path('M0 -104 Q214 -92 330 1', null, roofEdge, 4);
-          }
+            // A tall screen shows the whole roof: a slab that comes in from the side, seen from below.
+            path('M-4 -74 L322 -24 L334 -4 Q255 43 -4 96Z', tone('#56619a', '#6d4c7c', '#262354'));
+            for (let i = 0; i < 6; i++) line(frame, 4, 8 + i * 52, -46 + i * 7.6, 20 + i * 50, 88 - i * i * 1.3 - i * 9);
+            path('M-4 -74 L322 -24 L334 -4 L-4 -48Z', frame);
+            path('M-4 -74 L322 -24 L334 -4', null, roofEdge, 4);
+          } else path('M0 0H330 Q255 43 0 96Z', frame);
           path('M0 69 Q163 44 322 3', null, roofEdge, 5);
           for (let i = 0; i < 5; i++) {
             const x = 18 + i * 39,
@@ -963,13 +978,20 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     ctx.bezierCurveTo(x + w * 0.6, y + 3, x + w * 0.63, b - 80, x + w, b);
     paint(col);
   }
-  /** The top of a jungle tree, which only a tall screen shows: leaves that stand out of the crown. */
-  function crownLeaves() {
-    const before = seed;
-    for (let i = 0; i < 64; i++) {
-      const x = -30 + i * 6.2;
-      blade(x, 26 - x * 0.28, range(92, 150), range(24, 44), (x - 165) / 230 + range(-0.5, 0.5), pick(moonlit(['#0d5647', '#16844b', '#1f9855'], ['#10294a', '#1a4461', '#24607a'])), moonlit('#0c604a', '#0f2242'));
-    }
+  /**
+   * The top of a jungle tree, which only a tall screen shows. The leaves at the `back` stand out of the crown,
+   * those at the front lie over its round shapes in rows, from the upper edge down, and lean outwards at the end of the crown.
+   */
+  function crownLeaves(back: boolean) {
+    const before = seed,
+      greens = moonlit(['#0d5647', '#16844b', '#1f9855', '#0f6a49'], ['#10294a', '#1a4461', '#24607a', '#16365a']);
+    for (let row = 0; row < (back ? 1 : 5); row++)
+      for (let i = 0; i < (back ? 64 : 36); i++) {
+        const x = back ? -30 + i * 6.2 : -36 + i * 12.4 + range(-6, 6),
+          y = back ? 26 - x * 0.28 : -48 + row * 31 - Math.min(x, 300) * 0.24 + range(-8, 8),
+          lean = (x - 165) / 230 + range(-0.5, 0.5) + (back ? 0 : row * 0.16 * Math.sign(x - 120) + (x > 290 ? 0.5 + row * 0.22 : 0));
+        blade(x, y, back ? range(84, 122) : range(56, 86) * (x > 310 ? 0.9 : 1), range(24, back ? 44 : 38), lean, pick(greens), moonlit('#0c604a', '#0f2242'));
+      }
     seed = before;
   }
   function jungle() {
@@ -1047,12 +1069,13 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
             for (let j = 0; j < 4; j++) blade(x - 2, y - j * 26, range(20, 41), 11, 2 + (j % 2) * 2, moonlit('#349050', '#1f5372'), moonlit('#136349', '#10294a'));
           }
           path('M22 29 Q123 352 256 17 M131 -5 Q220 193 338 -13', null, moonlit('#135347', '#0f1d3b'), 5);
-          if (rise) crownLeaves();
+          if (rise) crownLeaves(true);
           for (let i = 0; i < 32; i++) {
             const x = range(-40, 367),
               y = 97 - x * 0.28;
             dot(x, y - 42, range(42, 93), pick(moonlit(['#075948', '#113f40', '#087150'], ['#0e1f3e', '#0f1733', '#10264a'])));
           }
+          if (rise) crownLeaves(false);
           for (let i = 0; i < 22; i++) {
             const x = range(0, 340);
             blade(x, 62 - x * 0.26, range(50, 152), range(20, 43), range(1.63, 3.54), pick(moonlit(['#0d5647', '#16844b', '#1f9855'], ['#10294a', '#1a4461', '#24607a'])), moonlit('#0c604a', '#0f2242'));
