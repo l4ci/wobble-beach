@@ -54,14 +54,14 @@ export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
   installScrollFade(menuEl);
-  installScrollFade($('tour'));
   installTextFit(menuEl);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // mouse/touch: focus ring off again
   // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.
   document.addEventListener('pointerdown', () => noteInput('pointer'), true);
   document.addEventListener('keydown', () => noteInput('other'), true);
   document.addEventListener('click', e => { if (e.detail === 0) noteInput('other'); }, true);
-  const tourOpen = (): boolean => !$('tour').classList.contains('hidden');
+  // Read by id: the overlay is mounted after the start (#2980), and closed until then.
+  const tourOpen = (): boolean => document.getElementById('tour')?.classList.contains('hidden') === false;
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done' });
   bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });

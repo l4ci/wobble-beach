@@ -1,7 +1,7 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
-import { gameView } from '../game-view-load';
+import { onlineCode } from '../game-view-load';
 import { saveFile } from '../download';
 import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
@@ -65,7 +65,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    matchCode: gameView.load,
+    matchCode: onlineCode.load,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,

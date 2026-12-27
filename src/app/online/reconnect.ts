@@ -1,5 +1,6 @@
 import type { IceServer } from '../../config/net';
-import { ConnectError, type connectPeer, type ConnectOptions, type PeerLink } from '../../net/webrtc';
+import { ConnectError } from '../../net/connect-error';
+import type { connectPeer, ConnectOptions, PeerLink } from '../../net/webrtc';
 import type { Attempt } from './attempt';
 import type { SignalLifecycle } from './signal-lifecycle';
 import type { EventPlaylist, WeeklyEventDescriptor } from '@wobble/shared/protocol';

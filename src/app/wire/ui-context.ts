@@ -170,6 +170,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get mainMenu() { return h.menuScreens.mainMenu; },
       get matchSetup() { return h.menuScreens.matchSetup; },
       whenMatchSetup: then => { h.profileScreens.lazy.when('m-step2', then); },
+      whenTournament: then => { h.profileScreens.lazy.when('m-tour', () => { h.profileScreens.lazy.when('tour', then); }); },
       get tournamentSetup() { return h.menuScreens.tournamentSetup; },
       get modeSelect() { return h.menuScreens.modeSelect; },
       get onlineLobby() { return h.menuScreens.onlineLobby; },
