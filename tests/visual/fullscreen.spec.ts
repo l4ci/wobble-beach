@@ -303,6 +303,7 @@ test('fullscreen changes and viewport resizing preserve a paused match and input
   expect(await state()).toEqual(before);
   await page.locator('#m-settings-back').click();
   await page.locator('#p-resume').click();
+  await page.evaluate(() => window.__tick(120));   // 3, 2, 1 (#2966)
   await page.keyboard.down('d');
   await page.evaluate(() => window.__tick(20));
   await page.keyboard.up('d');

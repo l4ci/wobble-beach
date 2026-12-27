@@ -1912,7 +1912,8 @@ test('set break remains visible on both real peers through pause and delayed inp
   await a.page.click('#p-resume');
   for (const p of [a.page, b.page]) {
     await expect.poll(() => phase(p)).toBe('playing');
-    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).text).toBe('ANNA SET\nGEWINNT SATZ 1');
+    // 3, 2, 1 (#2966) stands in for the announcement, which then returns.
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text)).toBe('ANNA SET\nGEWINNT SATZ 1');
     await assertHistory(p);
   }
   for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text), { timeout: 15_000 }).toBeNull();
