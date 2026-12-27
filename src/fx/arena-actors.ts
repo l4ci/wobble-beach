@@ -5,19 +5,21 @@ import type { FxState } from './state';
 import { retain } from './state';
 
 /**
- * Which actor, if any, takes a turn at this entry of the scenery plan. A pure function of the entry's seed and the arena, so two
- * devices with the same plan agree. About half of the entries give a turn; an arena with several actors picks one of them.
+ * Which actor, if any, takes a turn at this entry of the scenery plan. A pure function of the entry and the arena, so two devices
+ * with the same plan agree, also when one joins late. About half of the entries give a turn; an arena with several actors picks one
+ * of them. An actor with `every` is left out at all entries but each n-th one, which guarantees its break.
  * The plan keeps the same entries and ticks: this only reads them.
  */
-export function actorTurn(arena: Arena | undefined, entry: Pick<SceneryDraw, 'seed'>): ArenaActorId | null {
+export function actorTurn(arena: Arena | undefined, entry: Pick<SceneryDraw, 'index' | 'seed'>): ArenaActorId | null {
   const actors = arena && ARENA_ACTORS[arena];
   if (!actors?.length) return null;
   const pick = (entry.seed >>> 7) % (2 * actors.length);
-  return pick < actors.length ? actors[pick]!.id : null;
+  const actor = actors[pick];
+  return actor && entry.index % (actor.every ?? 1) === (actor.every ?? 1) - 1 ? actor.id : null;
 }
 
 /** Starts the actor the entry picks, unless the same one is still on its way. */
-export function startActor(st: FxState, arena: Arena | undefined, entry: Pick<SceneryDraw, 'seed'>): void {
+export function startActor(st: FxState, arena: Arena | undefined, entry: Pick<SceneryDraw, 'index' | 'seed'>): void {
   const id = actorTurn(arena, entry);
   if (id && !st.actors.some(a => a.id === id)) st.actors.push({ id, t: 0 });
 }

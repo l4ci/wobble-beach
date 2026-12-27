@@ -17,6 +17,9 @@ export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
 /** Every reaction as the device's emoji and as the text sign of a device without colour emojis. */
 export const REACTION_STATES = ['emoji', 'sign'].flatMap(kind => REACTION_IDS.map(id => `${kind}-${id}`));
+/** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
+export const ARENA_SCREENS = { wide: [844, 390], upright: [768, 1024], tall: [390, 844] } as const;
+export const ARENA_SCREEN_STATES = ARENAS.flatMap(arena => Object.keys(ARENA_SCREENS).map(screen => `${arena}-${screen}`));
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
@@ -29,6 +32,7 @@ export const caseDecls = [
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-edges', ...ARENAS, 'beach-wide'),
+  kase('canvas-arena-screens', ...ARENA_SCREEN_STATES),
   kase('canvas-visitors', ...VISITORS),
   kase('canvas-sea-distances', ...SEA_DISTANCE_STATES),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),

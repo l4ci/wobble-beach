@@ -69,4 +69,18 @@ describe('light of the arena scenery', () => {
     for (const daytime of ['dusk', 'night', 'deepnight', 'dawn'] as const) expect(used(daytime), daytime).toEqual([LAMP, STREAK]);
     for (const daytime of ['noon', 'afternoon'] as const) expect(used(daytime), daytime).toEqual([]);
   });
+
+  it.each(['noon', 'dusk', 'night'] as const)('2942 keeps the stadium crowd in close tones at %s, so that the ball leads', daytime => {
+    const tones: number[] = [];
+    let dot: Call | undefined;
+    for (const call of scenery('stadium', daytime)) {
+      if (call[0] === 'ellipse') dot = call;
+      if (call[0] !== 'fillStyle' || !dot || typeof call[1] !== 'string') continue;
+      const [, , y, r] = dot as [string, number, number, number], hex = call[1];
+      if (y > 235 && y < 440 && r >= 2 && r <= 5.2) tones.push([1, 3, 5].reduce((sum, i, n) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][n]!, 0));
+      dot = undefined;
+    }
+    expect(tones.length, 'a full stadium').toBeGreaterThan(1400);
+    expect(Math.max(...tones) - Math.min(...tones)).toBeLessThan(50);
+  });
 });
