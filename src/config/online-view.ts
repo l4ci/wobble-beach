@@ -1,6 +1,6 @@
 import type { RuleInputs } from './rules';
 import type { MatchPolicy } from './match-policy';
-import type { RankedMode, WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { RankedMode, Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** Recursively readonly: what a view hands out, so a screen cannot write through a nested field. */
 export type DeepReadonly<T> = T extends (...a: never[]) => unknown ? T
@@ -49,6 +49,8 @@ export interface OnlineView {
   /** 0 = host. */
   readonly side: number;
   readonly rules: DeepReadonly<RuleInputs>;
+  /** Who may watch the match, as its host chose it (#2895); absent: the host was not asked. */
+  readonly spectators?: Spectators;
   /** `[host, guest]`. */
   readonly cosmetics: DeepReadonly<[OnlineLook, OnlineLook]>;
   /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */

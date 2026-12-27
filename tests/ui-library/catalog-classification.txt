@@ -186,6 +186,7 @@ online-event-end-expired composition
 online-event-status composition
 online-link-status composition
 online-lobby composition
+online-lobby-spectators composition
 online-match-phases composition
 online-pause-remote composition
 online-quick-bar composition
@@ -196,6 +197,7 @@ online-status-failures composition
 online-status-phases composition
 online-status-ranked composition
 online-status-ranked-mode composition
+online-status-spectators composition
 online-status-views composition
 online-turn-unavailable composition
 own-profile composition

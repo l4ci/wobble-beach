@@ -13,6 +13,7 @@ import type { ChallengesUi } from './contracts/challenges';
 import type { QuestUi } from './contracts/quests';
 import type { ReplayViewerUi } from './contracts/replay';
 import type { LiveWatchUi } from './contracts/live-watch';
+import type { SpectatorsUi } from './components/spectator-choice';
 import type { CupUi } from './contracts/online-tournament';
 import type { SessionView, SessionQuery } from './contracts/session';
 import type { UiActions, ProfileActions } from './contracts/actions';
@@ -49,6 +50,8 @@ export interface UiContext extends DevicePorts {
   replayViewer?: ReplayViewerUi;
   /** Running online matches of others (#2895). */
   live?: LiveWatchUi;
+  /** Who may watch the matches this player hosts; absent while friends cannot watch (`FRIENDS_CAN_WATCH`): the room then has no such setting. */
+  spectators?: SpectatorsUi;
   /** The tournament between devices (#2892). */
   cup?: CupUi;
   /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */

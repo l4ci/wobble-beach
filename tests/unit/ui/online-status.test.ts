@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPINNER_INTERVAL_MS } from '../../../src/ui/components/spinner';
 import { setLang } from '../../../src/i18n';
+import { spectatorChoice } from '../../../src/ui/components/spectator-choice';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
@@ -46,6 +47,17 @@ describe('T3 private reservation status', () => {
       if (phase === 'found' && role === 'guest') expect(model.detail).toBe('');
       expect(model).toMatchObject({ canStart: false, canShare: false, showLink: false });
     }
+  });
+});
+
+describe('who may watch (#2895)', () => {
+  const { pills } = spectatorChoice({ none: () => false, choose() {} }), rules = [{ label: 'bis 21' }];
+  const labels = (phase: 'found' | 'waiting', spectators?: OnlineView['spectators']) => pills(view({ phase, role: 'guest', code: 'ABCD' }, { spectators }), rules).map(p => p.label);
+  it('is the last pill of a found match, and only when the host was asked', () => {
+    expect(labels('found', 'none')).toEqual(['bis 21', 'Zuschauer: Keine']);
+    expect(labels('found', 'friends')).toEqual(['bis 21', 'Zuschauer: Freunde']);
+    expect(labels('found')).toEqual(['bis 21']);
+    expect(labels('waiting', 'none')).toEqual(['bis 21']);
   });
 });
 

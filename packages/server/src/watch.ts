@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type RankedMode, type WatchHead, type WatchInputs, type WatchKind, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
+import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type RankedMode, type Spectators, type WatchHead, type WatchInputs, type WatchKind, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
 import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
 import type { Member, RoomView } from './rooms';
 
@@ -68,6 +68,8 @@ interface Stream {
   /** Who sends the inputs; the other one confirms them. */ sender: Role;
   /** The queue of a ranked match (#2926), from the room and so from the server's own pass, not from what the games say. */
   mode: RankedMode | undefined;
+  /** The host's word on who may watch, from the room, so it outlives connections and matches. */
+  spectators: Spectators | undefined;
   /** Points as the host counted them, oldest first; the list shows the last one that is old enough. */
   scores: { score: [number, number]; at: number }[];
   /** Inputs up to tick `logged`, and how far each side has said what they were. `records` are the frame records of the ticks that only one side has said. */
@@ -87,11 +89,13 @@ interface Stream {
 }
 
 /**
- * Whether anybody may watch this match: the one place that decides it, for the list, for opening and while somebody watches. A seat
- * without an account may be watched; a seat with one only while the account shows its online status.
+ * Whether anybody may watch this match: the one place that decides it, for the list, for opening, while somebody watches and for a
+ * rematch. A public match unless its host chose `none`; a private one (no `kind`) only when its host said `friends`, so never that of a
+ * client that does not know the choice. A seat without an account may be watched; a seat with one only while the account shows its
+ * online status. A private match has no stream yet, so today nobody gets to ask about one.
  */
-const mayWatch = ({ seats }: Stream): boolean =>
-  ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators'> & { kind: WatchKind | null; seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn'>> }): boolean =>
+  (kind === null ? spectators === 'friends' : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
 
 const other = (role: Role): Role => (role === 'host' ? 'guest' : 'host');
 /** Nobody can confirm the inputs, because the connection of the one who does is away. They count without that then, and are compared when it is back. */
@@ -168,8 +172,8 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     if (old.shows === null) take(next, old.account); else Object.assign(next, { account: old.account, shows: old.shows });
     return next;
   }
-  function create(code: string, kind: WatchKind, mode: RankedMode | undefined, seats: Stream['seats']): Stream {
-    const s: Stream = { id: randomUUID(), code, kind, mode, seats, sender: 'host', scores: [], parts: [], logged: 0, said: { host: 0, guest: 0 }, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
+  function create(of: Pick<Stream, 'code' | 'kind' | 'mode' | 'spectators' | 'seats'>): Stream {
+    const s: Stream = { id: randomUUID(), ...of, sender: 'host', scores: [], parts: [], logged: 0, said: { host: 0, guest: 0 }, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
     streams.add(s);
     return s;
   }
@@ -194,7 +198,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     const { seed } = s.seats[role];
     if (seed !== undefined && seed !== head.seed) {
       if (s.stopped) return;
-      const { host, guest } = s.seats, asked = s.on, next = create(code, s.kind, s.mode, { host: again(host), guest: again(guest) });
+      const { host, guest } = s.seats, asked = s.on, next = create({ code, kind: s.kind, mode: s.mode, spectators: s.spectators, seats: { host: again(host), guest: again(guest) } });
       byRoom.set(code, next);
       // An ended match shows its last ticks to who watches; its players speak of the next one now.
       if (s.closing === null) drop(s, 'over'); else if (asked) for (const side of ROLES) ask(next, side);
@@ -252,7 +256,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   function pumpOne(s: Stream, at: number): void {
     // The direct link of the players can outlive the connection of one of them: what still comes from the other one shows that they play.
     if (s.closing === null && gone(s) && !(s.viewers.size && alone(s) && at - s.heard < GONE_MS)) s.closing = at;
-    if (s.viewers.size && !mayWatch(s)) dismiss(s, 'unavailable');
+    if ((s.viewers.size || s.on) && !mayWatch(s)) dismiss(s, 'unavailable');   // the players stop at once too
     if (s.viewers.size) s.idle = null;
     else if (s.closing !== null) { drop(s, 'over'); return; }
     else if (s.on && at - (s.idle ??= at) >= lingerMs) { s.idle = null; turn(s, false); }
@@ -299,12 +303,13 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     room(code, room) {
       const old = byRoom.get(code);
       if (room?.host && room.guest) paired.add(code); else paired.delete(code);
+      if (old && room) old.spectators = room.spectators;
       if (!room?.running || room.kind === null) {
         if (old) { old.closing ??= now(); old.stopped = true; }   // stays in `byRoom`: its last parts come after this
         if (!room) byRoom.delete(code);
         return;
       }
-      const s = old && !old.stopped ? old : create(code, room.kind, room.mode, { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) });
+      const s = old && !old.stopped ? old : create({ code, kind: room.kind, mode: room.mode, spectators: room.spectators, seats: { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) } });
       byRoom.set(code, s);
       const fresh: Role[] = [];
       for (const role of ROLES) {
