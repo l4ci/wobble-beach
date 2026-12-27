@@ -67,7 +67,7 @@ function fixture() {
     session, hasFine: true, hasCoarse: true, hasTilt: false, hasGamepadApi: false,
     deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 900 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
     query: { features: { progression: false, gimmicks: true }, phase: 'menu', menuMode: 'start', tiltReady: true, tiltDenied: false,
-      twoHumans: () => true, profileAt: () => null, profileById: () => null, inputSelection: () => ['touch'], botName: () => 'Bot', blobColor: () => '#000' },
+      twoHumans: () => true, profileAt: () => null, profileById: () => null, inputSelection: () => ['touch'], botName: () => 'Bot', sideColor: () => '#000' },
     actions: { saveSettings, applyColors() {}, applyCoopProfiles() {}, requestTilt: async () => false },
     profileActions: {}, router: { show() {}, hide() {} }, home: { to() {}, title() {} },
   });

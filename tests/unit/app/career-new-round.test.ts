@@ -21,7 +21,7 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
   const opened = { career: 0, started: 0 };
   const rng = seededRng(3), app = createAppState({ createFxState, rng }), s = app.session;
   // `session.profile` carries the career progress; the dressing deps see no profile, as a guest seat would.
-  const profile = { id: 'p1', inventory: [] };
+  const profile = { id: 'p1', color: 'Blau', inventory: [] };
   s.mode = 'bot'; s.profile = profile as never;
   s.stats.p1 = { careerStep: 0 } as ProfileStats;
   const deps: G.SessionDeps = {
