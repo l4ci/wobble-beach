@@ -205,6 +205,7 @@ function refreshPhase(o: Session['online']): void {
  */
 function endOnline(o: Session['online'], reason: OnlineEnd, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
+  o.onEnd?.();
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
   if (reason !== 'afk') { o.terminal.cancelAfk(); afkDispatch(o, { t: 'abort' }); }
   clearPause(o);

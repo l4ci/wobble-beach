@@ -253,8 +253,6 @@ export const deLateScreens = {
   'screens.return.back': "Zurück ins Match",
   'screens.return.seconds': "Noch {seconds} {seconds|Sekunde|Sekunden} für die Rückkehr",
   'screens.return.void': "Das Match zählt dann nicht.",
-  'screens.return.late': "Die Zeit ist abgelaufen. {name} gewinnt.",
-  'screens.return.lateVoid': "Die Zeit ist abgelaufen. Das Match zählt nicht.",
   'screens.return.gone': "Du kannst nicht mehr in dieses Match zurück.",
   'perf.step.good': 'gut',
   'perf.step.fair': 'mittel',

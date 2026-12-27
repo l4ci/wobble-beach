@@ -37,17 +37,28 @@ const remembered = (side: Side, m: PauseMemory): PauseStart => s => {
 /** The line while the past is played again: the other side needs none of it. */
 const MUTE: Channel = { send() {}, onMessage: () => () => {} };
 
-/** Builds the match, plays its past without a sound or an effect, and goes on over `start.channel` like after a lost link. */
+/**
+ * Builds the match, plays its past without a sound or an effect, and goes on over `start.channel` like after a lost link. Throws when
+ * that took all the time that was left: then nothing of the match stays, nothing is sent, and the seat becomes free like that of a page
+ * that never came back.
+ */
 export function resumeOnline(app: AppState, start: OnlineStart, r: OnlineReturn): void {
   const match = onlineMatch(app), s = app.session, o = s.online, { side } = start;
+  const now = (): number => (start.now ? start.now() : o.now()), began = now();
   match.start({ ...start, channel: MUTE, pauses: remembered(side, r.pause) });
   o.lockstep!.restore(r.past);
   o.runner!.replayPast(r.past.frames[side].length);
+  const spent = now() - began, leftMs = r.leftMs - spent;
+  if (leftMs <= 0) {
+    if (start.verify) start.verify.ended = () => {};
+    match.leave();
+    throw new Error('no time left');
+  }
   clearZoom(s.hud);
   // The other side drops an order number it has seen: these go on above the ones of the page before.
   o.afkProtocol.epoch = o.runner!.ticks; o.afkProtocol.clock.serial = side === 0 ? o.runner!.ticks : 0;
-  o.away = [...r.away]; o.heardAt = o.now();
+  o.away = [...r.away]; o.away[side] += spent; o.heardAt = o.now();
   match.linkLost();
-  o.returned = true; o.reconnectWindow = r.leftMs; o.reconnectLeft = Math.ceil(r.leftMs / 1000);
+  o.returned = true; o.reconnectWindow = leftMs; o.reconnectLeft = Math.ceil(leftMs / 1000);
   match.linkRestored(start.channel);
 }

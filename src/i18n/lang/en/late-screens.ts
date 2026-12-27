@@ -259,8 +259,6 @@ export const enLateScreens = {
   'screens.return.back': "Back to the match",
   'screens.return.seconds': "{seconds} {seconds|second|seconds} left to go back",
   'screens.return.void': "The match will not count.",
-  'screens.return.late': "Time ran out. {name} wins.",
-  'screens.return.lateVoid': "Time ran out. The match does not count.",
   'screens.return.gone': "You can no longer go back to this match.",
   'perf.step.good': 'good',
   'perf.step.fair': 'medium',

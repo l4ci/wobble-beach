@@ -12,7 +12,7 @@ export const caseDecls = [
   // An online match of a closed page (#2964): back into it, looking for the other player, and how it ended.
   { id: 'open-match-online-away', states: ['away', 'confirm'] },
   { id: 'open-match-online-joining', states: ['joining'] },
-  { id: 'open-match-online-over', states: ['over', 'void', 'gone'] },
+  { id: 'open-match-online-over', states: ['over'] },
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -25,5 +25,5 @@ export const obligations: readonly Obligation[] = [
   ...['ui-module', 'control:button.btn', 'control:button.btn@2'].map(id => at(CONFIRM, id, 'give-up confirmation', ['confirm'], [...all.filter(c => c.endsWith('-open')), 'pause-give-up'])),
   at('src/ui/contracts/open-match.ts', 'state:OpenMatchView.state.open', 'match in progress notice', ['open'], all.filter(id => id.endsWith('-open'))),
   at('src/ui/contracts/open-match.ts', 'state:OpenMatchView.state.expired', 'match in progress notice', ['expired'], all.filter(id => id.endsWith('-expired'))),
-  at(`${C}online-return-texts.ts`, 'ui-module', 'online match of a closed page', ['away', 'joining', 'over', 'void', 'gone'], online),
+  at(`${C}online-return-texts.ts`, 'ui-module', 'online match of a closed page', ['away', 'joining', 'over'], online),
 ];

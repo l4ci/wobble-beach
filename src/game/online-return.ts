@@ -32,6 +32,8 @@ export interface OnlineReturnRoom {
   waitMs: number;
   away: [number, number];
   pause: PauseMemory;
+  /** The ticks this page had played. */
+  ticks: number;
   /** The confirmed inputs up to `tick` as one digest: the inputs that come back must be these. */
   check: { tick: number; digest: string } | null;
 }
@@ -47,8 +49,8 @@ export interface OnlineReturnRecord {
   /** Host first. */
   score: [number, number];
   sets: [number, number];
-  /** Leaving now counts as a loss; null: nobody knows how the match ended. */
-  counts: boolean | null;
+  /** Leaving now counts as a loss. */
+  counts: boolean;
   room: OnlineReturnRoom | null;
 }
 
@@ -80,10 +82,10 @@ function roomOf(v: unknown): OnlineReturnRoom | null {
   const result = resultOf(v.result), pause = pauseOf(v.pause), c = v.check;
   if (!result || !pause || !text(v.code) || !text(v.seat) || !text(v.peer) || !flag(v.quick) || !flag(v.privateRoom) || !flag(v.ranked) || !flag(v.challenge)
     || !(v.rankedMode === null || v.rankedMode === 'classic' || v.rankedMode === 'turbo') || !amount(v.weekendFactor) || !orNull(isMatchTicket)(v.ticket)
-    || !orNull(natural)(v.streak) || !amount(v.waitMs) || !pair(v.away) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
+    || !orNull(natural)(v.streak) || !amount(v.waitMs) || !pair(v.away) || !natural(v.ticks) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
   return {
     code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, challenge: v.challenge, result,
-    weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, waitMs: Math.min(v.waitMs, RECONNECT_MS), away: [v.away[0], v.away[1]], pause,
+    weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, waitMs: Math.min(v.waitMs, RECONNECT_MS), away: [v.away[0], v.away[1]], ticks: v.ticks, pause,
     check: c === null ? null : { tick: c.tick as number, digest: c.digest as string },
   };
 }
@@ -93,7 +95,7 @@ export function readOnlineReturn(kv: KeyValueStore): OnlineReturnRecord | null {
   try {
     const v: unknown = JSON.parse(kv.get(KEYS.onlineReturn) ?? 'null');
     if (!isObj(v) || !text(v.build) || !natural(v.sim) || !amount(v.at) || !orNull(text)(v.profileId) || !orNull(text)(v.account) || (v.side !== 0 && v.side !== 1)
-      || typeof v.opponent !== 'string' || !pair(v.score) || !pair(v.sets) || !orNull(flag)(v.counts)) return null;
+      || typeof v.opponent !== 'string' || !pair(v.score) || !pair(v.sets) || !flag(v.counts)) return null;
     return { build: v.build, sim: v.sim, at: v.at, profileId: v.profileId, account: v.account, side: v.side, opponent: v.opponent, score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], counts: v.counts, room: roomOf(v.room) };
   } catch { return null; }
 }

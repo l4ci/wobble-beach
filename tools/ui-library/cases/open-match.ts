@@ -57,21 +57,20 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
 
 /** An online match of a closed page, with the words of the game. */
 const BASE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;
-const ONLINE: Record<'away' | 'joining' | 'over' | 'void' | 'gone', OnlineReturnState> = {
+const ONLINE: Record<'away' | 'joining' | 'over', OnlineReturnState> = {
   away: { ...BASE, state: 'away', seconds: 42, counts: true }, joining: { ...BASE, state: 'joining' },
-  over: { ...BASE, state: 'over', counts: true }, void: { ...BASE, sets: [0, 0], score: [0, 0], state: 'over', counts: false }, gone: { ...BASE, state: 'over', counts: null },
+  over: { ...BASE, state: 'over' },
 };
-let shown: OnlineReturnState = ONLINE.away;
 for (const state of ['away', 'joining', 'over'] as const) cases.push({
   ...decl(`open-match-online-${state}`), title: `Online match of a closed page · ${state}`, group: 'Screens',
-  description: 'The same card for an online match whose page was closed or crashed: back into the match or give it up while the other player waits, the search for that player, and how the match ended when the time is over.',
+  description: 'The same card for an online match whose page was closed or crashed: back into the match or give it up while the other player waits, the search for that player, and the notice when there is no way back.',
   sources: [{ file: 'src/ui/components/open-match-notice.ts', symbol: 'mountOpenMatchNotice' }, { file: 'src/ui/components/online-return-texts.ts', symbol: 'onlineReturnTexts' }],
   owners: ['m-step1'],
   capabilities: 'Production home screen and card with fixed fixture ports; no store, link or match.',
   expectations: state === 'away' ? [
     { state, selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.openMatchTitle') },
     { state, selector: '[data-om-time]', text: () => t('screens.return.seconds', { seconds: 42 }) },
-    { state, selector: '[data-om-continue]:enabled', text: () => t('screens.return.back') },
+    { state, selector: '[data-om-continue].primary:enabled', text: () => t('screens.return.back') },
     { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
     { state: 'confirm', selector: '[data-om-sure]:not([hidden]) [data-om-sure-text]', text: () => t('screens.menu.openMatchSure'), act: () => document.querySelector<HTMLButtonElement>('[data-om-giveup]')!.click() },
   ] : state === 'joining' ? [
@@ -80,20 +79,16 @@ for (const state of ['away', 'joining', 'over'] as const) cases.push({
     { state, selector: '[data-om-giveup][hidden]' },
   ] : [
     { state, selector: '[data-om-title]', text: () => t('screens.return.over') },
-    { state, selector: '[data-om-time]', text: () => t('screens.return.late', { name: 'Mia' }) },
+    { state, selector: '[data-om-time]', text: () => t('screens.return.gone') },
     { state, selector: '[data-om-continue]', text: () => t('screens.common.close') },
-    { state: 'void', selector: '[data-om-time]', text: () => t('screens.return.lateVoid'), act: () => { shown = ONLINE.void; redraw(); } },
-    { state: 'gone', selector: '[data-om-time]', text: () => t('screens.return.gone'), act: () => { shown = ONLINE.gone; redraw(); } },
   ],
   async mount(fixture) {
-    shown = ONLINE[state];
+    const shown = ONLINE[state];
     const model = await screenModel(fixture, { profile: true });
     model.ctx.openMatch = { view: () => null, now: () => NOW, continue() {}, giveUp() {}, online: () => ({ view: () => ({ ...shown, texts: onlineReturnTexts(shown) }), go() {}, dismiss() {} }) };
     const handle = mountHomeMenu(model.ctx, document.getElementById('menu')!);
-    model.ctx.router.show(handle.def.id); handle.render(); redraw = () => handle.render();
+    model.ctx.router.show(handle.def.id); handle.render();
   },
 });
-let redraw = (): void => {};
-
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = cases;

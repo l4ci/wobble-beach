@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { RECONNECT_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHistoryReader } from '../../../src/game/online-history';
-import { onlineMatch } from '../../../src/game/online-match';
+import { onlineMatch, type OnlineVerify } from '../../../src/game/online-match';
 import { pauseMemory, resumeOnline, type OnlineReturn } from '../../../src/game/online-resume';
 import { pauseGame, resumeGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -220,6 +220,38 @@ describe('the waiting time (#2964)', () => {
   });
 });
 
+describe('the time to play the past again (#2964)', () => {
+  /** The past, and `ms` go by while the new page reads it. */
+  const slow = (w: World, past: LockstepPast, ms: number): LockstepPast => { let once = ms; return { verified: past.verified, get frames() { w.ms += once; once = 0; return past.frames; } }; };
+  it('counts against what is left', () => {
+    const w = world();
+    until(w, () => w.peers.every(scored));
+    const memory = crash(w, 1, 30_000), back = comeBack(w, 1, memory, { past: slow(w, online(w.peers[0]).lockstep!.past(), 4_000), leftMs: 10_000 });
+    expect(onlineMatch(back.app).reconnectDeadline()! - w.ms).toBe(6_000);
+    until(w, playing(w));
+  });
+  it('a page that needs longer than that does not take the match up, and sends and uploads nothing', () => {
+    const w = world(), ended = vi.fn();
+    until(w, () => w.peers.every(scored));
+    const memory = crash(w, 1, 50_000), past = online(w.peers[0]).lockstep!.past(), sent: NetMsg[] = [];
+    const line: Channel = { send: m => { sent.push(m); }, onMessage: () => () => {} };
+    let app!: AppState;
+    expect(() => page(1, 1000, a => { app = a; resumeOnline(a, { result: HS, side: 1, channel: line, build: 'b', ...seat(w, 1), verify: { ended, idle() {}, confirmed() {} } as unknown as OnlineVerify },
+      { past: slow(w, past, 4_000), pause: memory.pause, away: memory.away, leftMs: 2_000 }); })).toThrow('time');
+    expect(app.session.online.phase).toBe('idle');
+    expect(sent).toEqual([]);
+    expect(ended).not.toHaveBeenCalled();
+  });
+});
+
+it('a page hears of the end of its match before the result is paid (#2964)', () => {
+  const w = world(), heard: number[] = [];
+  for (const p of w.peers) online(p).onEnd = () => { heard.push(p.ends.length + p.overs.length); };
+  until(w, () => w.peers.every(p => online(p).phase === 'ended'), undefined, 200_000);
+  expect(w.peers.every(p => p.ends.length + p.overs.length > 0)).toBe(true);
+  expect(heard).toEqual([0, 0]);
+});
+
 describe('a returned page cannot change the match (#2964)', () => {
   it('other inputs for ticks the other side has are dropped there, and the match does not go on with them', () => {
     const w = world();
@@ -248,6 +280,15 @@ describe('the inputs on the wire (#2964)', () => {
     const { out, past } = sent(), reader = createHistoryReader(SEED, HS.delay);
     expect(out.length).toBeGreaterThan(1);
     expect(out.map(m => reader.take(m)).at(-1)).toEqual(past);
+  });
+  it('are refused from the first part on when they are more than the closed page can have made, or one side is far ahead', () => {
+    const { out, past } = sent(), had = past.frames[1].length;
+    const read = (ticks: number, over: Partial<(typeof out)[0]> = {}) => () => createHistoryReader(SEED, HS.delay, { side: 1, ticks }).take({ ...out[0]!, ...over });
+    expect(read(had)).not.toThrow();
+    expect(read(had - 200)).not.toThrow();   // played after the last write
+    expect(read(had - 400)).toThrow('too many');
+    expect(read(had, { host: had + 200 })).toThrow('too many');
+    expect(read(had, { guest: had - 200 })).toThrow('too many');
   });
   it('a missing, repeated or foreign part is refused', () => {
     const { out } = sent(), [a, b] = [out[0]!, out[1]!];

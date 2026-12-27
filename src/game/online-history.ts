@@ -39,7 +39,12 @@ export interface HistoryReader {
   /** Takes the next message: the whole past once the last part is here, null before. Throws for a part that does not fit. */
   take(msg: HistoryMsg): LockstepPast | null;
 }
-export function createHistoryReader(match: number, delay: number): HistoryReader {
+/** Ticks a page can play after the last write of its record: the writes are 2 seconds apart, and a busy page writes later. */
+const AFTER_WRITE_TICKS = 300;
+/** Ticks one side can be ahead of the other, besides the input delay: both stop some ticks after the last input they heard. */
+const AHEAD_TICKS = 60;
+/** `known`: how many ticks the page of `side` had played by its own record. The answer can hold little more than that. */
+export function createHistoryReader(match: number, delay: number, known?: { side: 0 | 1; ticks: number }): HistoryReader {
   const frames: LockstepPast['frames'] = [[], []];
   let next = 0, first: HistoryMsg | null = null;
   const bad = (why: string): never => { throw new Error(`history: ${why}`); };
@@ -49,6 +54,7 @@ export function createHistoryReader(match: number, delay: number): HistoryReader
       first ??= msg;
       const { host, guest, verified } = first, total = Math.max(host, guest);
       if (msg.host !== host || msg.guest !== guest || msg.verified !== verified) bad('the parts do not belong together');
+      if (known && ([host, guest][known.side]! > known.ticks + AFTER_WRITE_TICKS || Math.abs(host - guest) > AHEAD_TICKS + 2 * delay)) bad('too many inputs');
       // A checkpoint both sides verified lies inside the inputs both sides have.
       if ((verified + 1) % MATCH_CHECKPOINT_STRIDE !== 0 || verified >= Math.min(host, guest) + delay) bad('no such checkpoint');
       if (msg.from !== next || msg.from + msg.n > total || (msg.n === 0 && total > 0)) bad('a part is missing');

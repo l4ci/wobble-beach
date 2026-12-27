@@ -110,6 +110,8 @@ export interface OnlineMatchFields {
   runner: Runner | null;
   /** The host's tick wiring of the current tick: the runner samples and reports through it. */
   tickDeps: TickDeps | null;
+  /** The match ends, before its result is paid: from here on no page takes it up again (#2964). */
+  onEnd?(): void;
   /** First checkpoint tick at or after the tick the sim reached `over`, null before. The result counts once the checkpoints up to it agree. */
   settleAt: number | null;
   /** Events of the deciding tick held back until the result is verified (game over → statistics). */

@@ -31,7 +31,7 @@ it('counts a full day in hours and never shows less than a minute', () => {
 const ONLINE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;
 const STATES: OnlineReturnState[] = [
   { ...ONLINE, state: 'away', seconds: 42, counts: true }, { ...ONLINE, state: 'away', seconds: 1, counts: false }, { ...ONLINE, state: 'joining' },
-  { ...ONLINE, state: 'over', counts: true }, { ...ONLINE, state: 'over', counts: false }, { ...ONLINE, state: 'over', counts: null },
+  { ...ONLINE, state: 'over' },
 ];
 
 it.each(LANGS)('every state of an online match of a closed page has its own words in %s (#2964)', lang => {
@@ -40,7 +40,7 @@ it.each(LANGS)('every state of an online match of a closed page has its own word
   for (const text of texts.flatMap(x => Object.values(x) as string[])) expect(text).not.toMatch(/^(screens|online|menu)\.|[{}]/);
   expect(new Set(texts.map(x => x.line)).size).toBe(STATES.length);
   expect(texts[0].line).toContain('42');
-  expect(texts[3].line).toContain('Mia');
+  expect(texts[3].line).not.toContain('Mia');   // this device does not know who won
 });
 
 it('says what giving up costs only while the match can be given up (#2964)', () => {

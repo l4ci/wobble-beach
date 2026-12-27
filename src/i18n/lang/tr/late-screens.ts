@@ -259,8 +259,6 @@ export const trLateScreens = {
   'screens.return.back': "Maça dön",
   'screens.return.seconds': "Dönmek için {seconds}{seconds||} saniye kaldı",
   'screens.return.void': "Maç sayılmayacak.",
-  'screens.return.late': "Süre doldu. {name} kazandı.",
-  'screens.return.lateVoid': "Süre doldu. Maç sayılmıyor.",
   'screens.return.gone': "Bu maça artık dönemezsin.",
   'perf.step.good': 'iyi',
   'perf.step.fair': 'orta',

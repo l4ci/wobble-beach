@@ -16,7 +16,7 @@ export interface OpenMatchView {
 export type OnlineReturnState = { opponent: string; sets: readonly [number, number]; score: readonly [number, number] } & (
   | { state: 'away'; seconds: number; /** Leaving now counts as a loss. */ counts: boolean }
   | { state: 'joining' }
-  | { state: 'over'; /** Null: nobody knows how it ended. */ counts: boolean | null });
+  | { state: 'over' });
 
 /** `sure`: what giving up means. */
 export interface OnlineReturnTexts { title: string; line: string; go: string; sure?: string }

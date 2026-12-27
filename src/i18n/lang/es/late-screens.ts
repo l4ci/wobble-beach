@@ -259,8 +259,6 @@ export const esLateScreens = {
   'screens.return.back': "Volver al partido",
   'screens.return.seconds': "Tiempo para volver: {seconds} {seconds|segundo|segundos}",
   'screens.return.void': "El partido no contará.",
-  'screens.return.late': "Se acabó el tiempo. Gana {name}.",
-  'screens.return.lateVoid': "Se acabó el tiempo. El partido no cuenta.",
   'screens.return.gone': "Ya no puedes volver a este partido.",
   'perf.step.good': 'buena',
   'perf.step.fair': 'media',

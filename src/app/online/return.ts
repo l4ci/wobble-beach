@@ -85,14 +85,14 @@ async function verify({ frames: [host, guest] }: LockstepPast, room: OnlineRetur
   if (await chain.link(tick / MATCH_CHECKPOINT_STRIDE) !== digest) throw new OtherMatch('the inputs are of another match');
 }
 
-function askPast(l: PeerLink, room: OnlineReturnRoom): Promise<LockstepPast> {
-  const { seed, delay } = room.result, reader = createHistoryReader(seed, delay);
+function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<LockstepPast> {
+  const { seed, delay } = room.result, reader = createHistoryReader(seed, delay, { side, ticks: room.ticks });
   return new Promise<LockstepPast>((resolve, reject) => {
     const end = (run: () => void) => { clearTimeout(timer); off(); run(); };
     const timer = setTimeout(() => end(() => reject(new Error('no answer'))), ANSWER_MS);
     const off = l.channel.onMessage(m => {
       if (m.t !== 'history') return;
-      try { const past = reader.take(m); if (past) end(() => resolve(past)); } catch (e) { end(() => reject(e instanceof Error ? e : new Error('unreadable'))); }
+      try { const past = reader.take(m); if (past) end(() => resolve(past)); } catch (e) { end(() => reject(new OtherMatch(String(e)))); }
     });
     l.onClose(() => end(() => reject(new Error('closed'))));
     l.channel.send({ t: 'sync', match: seed, next: 0, remoteNext: 0, verified: -1 });
@@ -129,7 +129,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       room: {
         code: c.code, seat, peer: m.peer, quick: c.quick, privateRoom: !!c.privateRoom, ranked: c.policy.rated, rankedMode: c.rankedMode, challenge: m.challenge, result: m.result,
         weekendFactor: m.weekendFactor, ticket: m.ticket, streak: d.heldStreak(), waitMs: returnWaitMs(!!o.control?.confirmedScoreless, c.policy.scorelessDepartureCounts),
-        away: [...o.away], pause, check: run.check,
+        away: [...o.away], ticks: o.runner?.ticks ?? 0, pause, check: run.check,
       },
     };
   }
@@ -141,14 +141,13 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     if (to <= mine.pushed) return;
     for (const frames of o.lockstep.framesBetween(mine.pushed, to)) mine.chain.push(frames);
     mine.pushed = to;
-    void mine.chain.link(to / MATCH_CHECKPOINT_STRIDE).then(link => { mine.check = { tick: to, digest: link }; }, () => {});
+    void mine.chain.link(to / MATCH_CHECKPOINT_STRIDE).then(link => { if (to >= (mine.check?.tick ?? 0)) mine.check = { tick: to, digest: link }; }, () => {});
   }
   function write(): void {
     if (!running()) { stop(); return; }
     run!.wroteAt = d.wallNow();
     const r = record();
     if (!r || !writeOnlineReturn(d.kv, r)) dropOnlineReturn(d.kv);   // an old state would promise time that is gone
-    digest();
   }
   /** The match is over, or never could be recorded. */
   function stop(): void {
@@ -159,9 +158,10 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   }
   d.onHide(() => { if (run) write(); });
 
-  function settle(r: OnlineReturnRecord, counts: boolean | null): void {
+  /** No way back any more. How the match ended is not known here: the other player may have left as well, or first. */
+  function settle(r: OnlineReturnRecord): void {
     d.keys.drop();
-    offer = { ...r, room: null, counts };
+    offer = { ...r, room: null };
     if (!writeOnlineReturn(d.kv, offer)) dropOnlineReturn(d.kv);
   }
   function unpoll(): void { clearInterval(poll); poll = undefined; }
@@ -174,7 +174,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     const r = readOnlineReturn(d.kv);
     if (!r || d.wallNow() - r.at >= RETURN_NEWS_MS) { offer = null; clear(); return false; }
     offer = r;
-    if (r.room && (returnLeft(r, r.room, d.wallNow()) === 0 || r.build !== d.build() || r.sim !== SIM_VERSION)) settle(r, r.counts);
+    if (r.room && (returnLeft(r, r.room, d.wallNow()) === 0 || r.build !== d.build() || r.sim !== SIM_VERSION)) settle(r);
     return offer.room !== null;
   }
   async function step(): Promise<void> { if (!await check()) unpoll(); d.changed(); }
@@ -193,26 +193,26 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     let back = false;
     if (cert && leftMs > 0) {
       d.adopt(cert);
-      back = await d.comeBack(comeBackSearch(d.app, { side: r.side, room, leftMs, away, past: l => askPast(l, room) })).catch(() => false);
+      back = await d.comeBack(comeBackSearch(d.app, { side: r.side, room, leftMs, away, past: l => askPast(l, r.side, room) })).catch(() => false);
     }
     going = false;
     if (back) { offer = null; unpoll(); return; }
     unlock();
     if (mine !== turn) return;
-    // Over before its time: the other player may have left as well, so nothing is said about a winner.
-    settle(r, returnLeft(r, room, d.wallNow()) === 0 ? r.counts : null);
+    settle(r);
     unpoll(); d.changed();
   }
 
   return {
     began(m) {
-      const streak = going ? offer?.room?.streak ?? null : null, stats = S.profile ? S.stats[S.profile.id] : undefined;
+      const before = going ? offer?.room : null, streak = before?.streak ?? null, stats = S.profile ? S.stats[S.profile.id] : undefined;
       if (streak !== null && stats) stats.rewardStreak = streak;   // the settlement takes it into its hold again with the first tick
       if (run) { clearInterval(run.timer); run = null; dropOnlineReturn(d.kv); }
       const mine = ++turn;
       if (m.result.playlist || o.conn.policy.bracket || !m.peer || !m.seat()) { if (release) { clear(); unlock(); } return; }   // the event and the tournament have their own way back
       const start = (): void => {
-        run = { m, chain: chainOf(m.result.seed), pushed: 0, check: null, wroteAt: 0, timer: setInterval(() => { if (!running() || d.wallNow() - run!.wroteAt >= WRITE_MS) write(); }, POLL_MS) };
+        run = { m, chain: chainOf(m.result.seed), pushed: 0, check: before?.check ?? null, wroteAt: 0, timer: setInterval(() => { digest(); if (!running() || d.wallNow() - run!.wroteAt >= WRITE_MS) write(); }, POLL_MS) };   // what the closed page had checked holds until there is more
+        o.onEnd = stop;
         write();
       };
       if (release) { start(); return; }
@@ -231,9 +231,9 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       const r = offer;
       if (!r || r.profileId !== (S.profile?.id ?? null)) return null;
       const base = { opponent: r.opponent, sets: [r.sets[r.side], r.sets[1 - r.side]!] as const, score: [r.score[r.side], r.score[1 - r.side]!] as const };
-      if (!r.room) return { ...base, state: 'over', counts: r.counts };
+      if (!r.room) return { ...base, state: 'over' };
       if (going) return { ...base, state: 'joining' };
-      return r.account === d.account() ? { ...base, state: 'away', seconds: Math.ceil(returnLeft(r, r.room, d.wallNow()) / 1000), counts: r.counts === true } : null;
+      return r.account === d.account() ? { ...base, state: 'away', seconds: Math.ceil(returnLeft(r, r.room, d.wallNow()) / 1000), counts: r.counts } : null;
     },
     go: () => { void go(); },
     dismiss() { if (!going) forget(); },

@@ -259,8 +259,6 @@ export const daLateScreens = {
   'screens.return.back': "Tilbage til kampen",
   'screens.return.seconds': "{seconds} {seconds|sekund|sekunder} tilbage til at vende tilbage",
   'screens.return.void': "Kampen tæller så ikke.",
-  'screens.return.late': "Tiden er gået. {name} vinder.",
-  'screens.return.lateVoid': "Tiden er gået. Kampen tæller ikke.",
   'screens.return.gone': "Du kan ikke længere vende tilbage til denne kamp.",
   'perf.step.good': 'god',
   'perf.step.fair': 'middel',

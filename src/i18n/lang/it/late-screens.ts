@@ -259,8 +259,6 @@ export const itLateScreens = {
   'screens.return.back': "Torna alla partita",
   'screens.return.seconds': "Tempo per tornare: {seconds} {seconds|secondo|secondi}",
   'screens.return.void': "La partita non conterà.",
-  'screens.return.late': "Il tempo è scaduto. Vince {name}.",
-  'screens.return.lateVoid': "Il tempo è scaduto. La partita non conta.",
   'screens.return.gone': "Non puoi più tornare in questa partita.",
   'perf.step.good': 'buona',
   'perf.step.fair': 'media',

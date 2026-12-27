@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
+import { installOnlineKit } from '../../../src/game/online-match';
+import { createPauseControl } from '../../../src/game/online-control';
+import { createLockstep } from '../../../src/net/lockstep';
+import { createRunner } from '../../../src/net/runner';
+import { switchChannel } from '../../../src/net/switch-channel';
+import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
@@ -81,6 +87,13 @@ async function world(guest: Pick<Device, 'held'> = {}) {
   const score = (s: Side) => pages[s].app.session.match.score;
   return { net, devs, pages, run, until, o, close, reopen, playing, other, score };
 }
+
+/** How long the next page needs to play the past again. */
+let slowReplay = 0;
+installOnlineKit({
+  createLockstep, createPauseControl, switchChannel,
+  createRunner: ports => { const r = createRunner(ports), replay = r.replayPast.bind(r); r.replayPast = n => { replay(n); vi.setSystemTime(Date.now() + slowReplay); slowReplay = 0; }; return r; },
+});
 
 beforeEach(() => { vi.useFakeTimers({ now: 1_800_000_000_000 }); vi.spyOn(console, 'info').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -213,19 +226,87 @@ describe('only the page that left can come back (#2964)', () => {
     p.returns.go();
     await w.run(5_000);
     expect(p.opened).toEqual([]);
-    expect(p.returns.view()).toMatchObject({ state: 'over', counts: null });
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+});
+
+describe('what the page checks of the inputs it gets back (#2964)', () => {
+  /** The inputs the player who stayed answers with, changed. */
+  const answer = (w: Awaited<ReturnType<typeof world>>, change: (guest: InputFrame[]) => InputFrame[]) => {
+    const l = w.o('host').lockstep!, real = l.past.bind(l);
+    l.past = () => { const p = real(); return { ...p, frames: [p.frames[0], change([...p.frames[1]])] }; };
+  };
+  it('more of its own than it can have made', async () => {
+    const w = await world();
+    await w.run(5_000); w.close('guest', 'crash'); await w.run(2_000);
+    answer(w, own => [...own, ...Array<InputFrame>(2_000).fill({ ...IDLE, right: true, axis: 1 })]);
+    const p = await w.reopen('guest');
+    p.returns.go(); await w.run(5_000);
+    expect(p.opened).toEqual([]);
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+  it('those before a second crash too, right after a return', async () => {
+    const w = await world();
+    await w.run(8_000); w.close('guest', 'crash'); await w.run(2_000);
+    const first = await w.reopen('guest');
+    first.returns.go(); await w.until(w.playing, 10_000);
+    w.close('guest', 'crash'); await w.run(2_000);
+    answer(w, own => own.map((f, t) => (t > 60 && t < 90 ? { ...f, jump: !f.jump } : f)));
+    const p = await w.reopen('guest');
+    p.returns.go(); await w.run(5_000);
+    expect(p.opened).toEqual([]);
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+});
+
+describe('the end of the match (#2964)', () => {
+  it('leaves nothing on either device, from the same moment on', async () => {
+    const w = await world();
+    await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000);
+    expect([w.devs.host.kv.size, w.devs.guest.kv.size]).toEqual([1, 1]);
+    w.pages.guest.svc.giveUp();
+    expect(w.o('guest').phase).toBe('ended');
+    expect(w.devs.guest.kv.size).toBe(0);
+    for (let i = 0; i < 50 && w.o('host').phase !== 'ended'; i++) await w.run(1);
+    expect([w.o('host').phase, w.devs.host.kv.size]).toEqual(['ended', 0]);
   });
 });
 
 describe('when there is no way back (#2964)', () => {
-  it('after the time the page says how the match ended, and keeps nothing of the seat', async () => {
+  it('both pages closed: neither one names a winner', async () => {
+    const w = await world();
+    await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000);
+    w.close('host', 'crash'); w.close('guest', 'crash');
+    await w.run(61_000, 100);
+    for (const s of ['host', 'guest'] as const) {
+      const v = (await w.reopen(s)).returns.view()!;
+      expect(v.state).toBe('over');
+      expect(onlineReturnTexts(v).line).not.toContain(v.opponent);
+    }
+  });
+  it('a slow page near the end of the time does not take the match up, and the player who stayed wins', async () => {
+    const w = await world();
+    await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000);
+    w.close('guest', 'crash');
+    const p = await w.reopen('guest');
+    await w.until(() => (p.returns.view() as { seconds: number }).seconds <= 3);
+    slowReplay = 3_500;
+    p.returns.go();
+    await w.until(() => w.o('host').phase === 'ended', 10_000);
+    expect(slowReplay).toBe(0);
+    expect(w.o('host')).toMatchObject({ endReason: 'disconnected', departureEnd: { winner: 0 } });
+    expect(p.opened).toEqual([]);
+    expect(p.app.session.online.phase).toBe('idle');
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+  it('after the time the page says that the match is over, and keeps nothing of the seat', async () => {
     const w = await world();
     await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000);
     w.close('guest', 'crash');
     await w.run(61_000, 100);
     expect(w.o('host').endReason).toBe('disconnected');
     const p = await w.reopen('guest');
-    expect(p.returns.view()).toMatchObject({ state: 'over', counts: true });
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
     expect(readOnlineReturn({ get: k => w.devs.guest.kv.get(k) ?? null, set() {}, remove() {} })!.room).toBeNull();
     expect(w.devs.guest.key).toBeNull();
     p.returns.dismiss();
@@ -240,7 +321,7 @@ describe('when there is no way back (#2964)', () => {
     await w.run(30_000, 100);
     expect((p.returns.view() as { seconds: number }).seconds).toBeLessThanOrEqual(30);
     await w.run(32_000, 100);
-    expect(p.returns.view()).toMatchObject({ state: 'over', counts: true });
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
   });
   it('the other player ended the match in the meantime', async () => {
     const w = await world();
@@ -252,7 +333,7 @@ describe('when there is no way back (#2964)', () => {
     p.returns.go();
     expect(p.returns.view()).toMatchObject({ state: 'joining' });
     await w.run(6_000);
-    expect(p.returns.view()).toMatchObject({ state: 'over', counts: null });
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
     expect(p.app.session.online.conn.phase).toBe('idle');
   });
   it('another build does not go on with it', async () => {

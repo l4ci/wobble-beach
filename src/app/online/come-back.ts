@@ -60,10 +60,10 @@ async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, aw
       const got = await past(l);
       if (!g.isCurrent()) return false;
       if (now() >= until || g.run(r => r.link) !== l) { l.close(); continue; }
-      x.searching(false); timers.clear(limit);
       const at = now(), gone: [number, number] = [...away];
       gone[side]! += at - since;
       x.play(g, was.result, side, l, { weekendFactor: was.weekendFactor, start: s => resumeOnline(app, s, { past: got, pause: was.pause, away: gone, leftMs: until - at }) });
+      x.searching(false); timers.clear(limit);
       return true;
     } catch (e) { l.close(); if (e instanceof Error && e.name === 'OtherMatch') break; }   // asked again, they are the same
   }

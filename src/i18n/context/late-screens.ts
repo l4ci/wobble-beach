@@ -259,8 +259,6 @@ export const ctxLateScreens = {
   'screens.return.back': "Button on the match-in-progress notice for an online match: goes back into the running match after the tab was closed. Max ~22 characters.",
   'screens.return.seconds': "Line on that notice: how long the other player still waits. {seconds} is a number with plural forms {seconds|one|other}. Max ~50 characters.",
   'screens.return.void': "Warning after the player presses Give up on that notice while the match does not count yet (no point was played). A plain statement. Max ~50 characters.",
-  'screens.return.late': "Notice text: the player did not come back in time, so the opponent {name} won the online match. Max ~60 characters.",
-  'screens.return.lateVoid': "Notice text: the player did not come back in time and the online match counts for nobody (no point was played). Max ~60 characters.",
   'screens.return.gone': "Notice text: the online match has ended or cannot be reached, and nothing is known about its result. Max ~60 characters.",
   'perf.step.good': 'Connection step in the performance overlay of an online match, before the delay: "good · 48 ms". Same three steps as online.link.good, fair and poor. Max ~10 characters.',
   'perf.step.fair': 'Middle step of the connection in the performance overlay, see perf.step.good. Max ~10 characters.',
