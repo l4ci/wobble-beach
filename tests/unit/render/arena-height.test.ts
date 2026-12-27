@@ -47,7 +47,8 @@ describe('height of the arena scenery', () => {
     art.paintBack(0, true, -565);
     const sky = target.raw.slice(from).find(c => c[0] === 'drawImage')!;
     expect(sky[7], 'top edge of the sky').toBeLessThanOrEqual(-565);
-    expect((sky[7] as number) + (sky[9] as number), 'bottom edge of the sky').toBe(600);
+    // The foreground is solid from y = 465, so the sky may end behind it.
+    expect((sky[7] as number) + (sky[9] as number), 'bottom edge of the sky').toBeGreaterThanOrEqual(465);
     // No copy may read above its own canvas: that is where a crown or a roof would be cut.
     for (const [op, canvas, , sy] of target.raw) if (op === 'drawImage') expect(sy as number, String(canvas)).toBeGreaterThanOrEqual(0);
   });
