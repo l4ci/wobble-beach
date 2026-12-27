@@ -17,9 +17,9 @@ describe('lazy language tables', () => {
 
   it('loads one table at a time and only once', async () => {
     const i18n = await fresh();
-    const first = i18n.loadLang('en');
-    expect(i18n.loadLang('en')).toBe(first);
-    await first;
+    const first = i18n.loadStartTexts('en');
+    expect(i18n.loadStartTexts('en')).toBe(first);   // one request per file; `loadLang` waits for the same one
+    await i18n.loadLang('en');
     expect(i18n.isLoaded('en')).toBe(true);
     expect(i18n.isLoaded('de')).toBe(false);
     i18n.setLang('en');

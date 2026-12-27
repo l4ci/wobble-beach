@@ -50,16 +50,20 @@ function loadPart(l: Lang, part: Part): Promise<void> {
   return run;
 }
 
-/** Loads a language's texts: the start part, and the late part too once a late screen asked for it. */
-export function loadLang(l: Lang): Promise<void> {
-  if (!lateWanted) return loadPart(l, 'start');
-  return Promise.all([loadPart(l, 'start'), loadPart(l, 'late')]).then(() => undefined);
+/** Loads a language's texts: the start part, and the late part too once a late screen asked for it, also while the start part was on its way. */
+export async function loadLang(l: Lang): Promise<void> {
+  await Promise.all([loadPart(l, 'start'), lateWanted ? loadPart(l, 'late') : undefined]);
+  if (lateWanted) await loadPart(l, 'late');
 }
-/** Loads the late part of the active language; every language chosen later brings its own along. */
-export function loadLateTexts(): Promise<void> {
+/** The start part alone, for the boot: a late text that fails must not stop the game. */
+export const loadStartTexts = (l: Lang): Promise<void> => loadPart(l, 'start');
+/** Loads the late part of the active language, also of one that became active meanwhile; every language chosen later brings its own along. */
+export async function loadLateTexts(): Promise<void> {
   lateWanted = true;
-  return loadPart(current, 'late');
+  while (!hasPart(current, 'late')) await loadPart(current, 'late');
 }
+/** Resolves once late texts that were asked for are there or have failed: the late card then reports it. */
+export const lateTextsSettled = (): Promise<void> => lateWanted ? loadLateTexts().catch(() => undefined) : Promise.resolve();
 export const isLoaded = (l: Lang): boolean => hasPart(l, 'start') && (!lateWanted || hasPart(l, 'late'));
 
 let current: Lang = DEFAULT_LANG;
@@ -104,9 +108,9 @@ function loadMissing(): void {
 }
 
 function lookup(key: string): Msg | undefined {
-  const m = fallbackValue(current, code => { const parts = loaded[code as Lang]; return parts?.start?.[key] ?? parts?.late?.[key]; });
-  if (m === undefined) loadMissing();
-  return m;
+  const own = (code: Lang): Msg | undefined => loaded[code]?.start?.[key] ?? loaded[code]?.late?.[key];
+  if (own(current) === undefined) loadMissing();   // also when a fallback table has the text: the active language's own must still come
+  return fallbackValue(current, code => own(code as Lang));
 }
 
 /** `{name}` → value; two forms select `one`/other; three forms select `one`/`few`/remaining categories (Polish integer `many`). */

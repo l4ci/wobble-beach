@@ -227,6 +227,20 @@ test('an address of a late card opens it before the menu shows @desktop', async 
   await expectBooted(page, '#m-settings');
 });
 
+test('an address of a late card whose texts fail starts the game, and the notice opens the card @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await seedPage(page, { preset: PRESETS.playerGold });
+  await page.route(LATE_TEXTS, route => route.abort('internetdisconnected'));
+  await page.goto('/dist/index.html?wblazy=1#/settings');
+  const notice = page.locator('.toast-item .toast-action');
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#boot-loading')).toBeHidden();
+  await page.unroute(LATE_TEXTS);
+  await notice.click();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  expect(await page.locator('#m-settings').innerText()).not.toMatch(/\b(screens|menu|account)\.[a-zA-Z]+/);
+});
+
 test('a language chosen after a late screen opened brings its late texts along @desktop', async ({ page }) => {
   await boot(page);
   await page.locator('#settings-button').click();
