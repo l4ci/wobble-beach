@@ -140,8 +140,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       load: async () => {
         const m = await import('../playtest');
         m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null);
-        const feedback = await m.playtestFeedback(S);
-        if (feedback) uiCtx.playtest!.feedback = feedback;
+        const feedback = m.playtestFeedback(S);
+        if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },
       startBot: level => {
         if (h.match.session.openClosesStart()) return;

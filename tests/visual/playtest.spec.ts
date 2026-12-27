@@ -190,3 +190,20 @@ test('@desktop no question and no link while the server takes no votes', async (
   await expect(page.locator('#playtest-question')).toHaveCount(0);
   expect(got).toEqual([]);
 });
+
+test('@desktop a player who voted can still delete the vote while the votes are switched off', async ({ page }) => {
+  const got = await votesServer(page, false), id = '11111111-1111-4111-8111-111111111111';
+  await page.addInitScript(kept => { if (!localStorage.getItem('bv.playtest.v1')) localStorage.setItem('bv.playtest.v1', kept); }, JSON.stringify({ id, votes: { dive: 'down' }, comment: '', played: 1, mode: 'bot' }));
+  await boot(page, plays('wasd'), 'dist-cloud');
+  await page.locator('#playtest-strip').click();
+  await page.locator('#pt-rate').click();
+  await expect(page.locator('#pq-send')).toBeDisabled();
+  await page.locator('.pq-thumb[data-move="dive"][data-vote="down"]').click();
+  await page.locator('#pq-send').click();
+  await expect(page.locator('.pq-thanks')).toBeVisible();
+  expect(got).toEqual([{ id, device: 'keyboard', mode: 'bot', votes: {}, comment: '' }]);
+  await page.locator('#pq-ok').click();
+  await page.locator('#pt-back').click();
+  await page.locator('#playtest-strip').click();
+  await expect(page.locator('#pt-rate')).toBeHidden();
+});

@@ -21,6 +21,10 @@ export interface PlaytestFeedbackPort {
   send(feedback: PlaytestFeedback): Promise<void>;
   /** A playtest match ended and the player left it. */
   finished(mode: 'bot' | 'online'): void;
+  /** Asks the server what it takes, until it has answered once. Never rejects; the card calls it at every visit. */
+  refresh(): Promise<void>;
+  /** What the player can do now: give and change an opinion, only delete the stored one (the votes are switched off), or nothing. */
+  offers(): 'vote' | 'delete' | null;
   /** Whether the question may come up by itself now; asking it counts. */
   due(): boolean;
 }

@@ -216,8 +216,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       announce(false);
     }), entry.replay.skins));
   };
+  /** A playtest match ended before this one: a rematch left early still leaves a finished match behind (#2982). */
+  let playtestDone = false;
   const toMainMenu = (): void => {
-    const playtest = playtestLevel(app.session) !== null, finished = app.session.match.phase === 'over';
+    const playtest = playtestLevel(app.session) !== null, finished = playtestDone || app.session.match.phase === 'over';
+    playtestDone = false;
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     if (playtest) d.afterPlaytest?.(finished);
   };
@@ -237,6 +240,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
       if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
       if (over && (d.beforeNewMatch?.() === false || openBlocks())) return;
+      if (over && playtestLevel(app.session) !== null) playtestDone = true;
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });

@@ -50,7 +50,7 @@ const cardCase: LibraryCase = {
     svc.ctx.playtest = {
       ...ports(fixture),
       online: { quick: () => fixture.emit({ name: 'playtest.quick' }), friend: () => fixture.emit({ name: 'playtest.friend' }) },
-      feedback: { last: () => ({ votes: {}, comment: '' }), send: () => Promise.resolve(), due: () => false, finished: () => {} },
+      feedback: { last: () => ({ votes: {}, comment: '' }), send: () => Promise.resolve(), due: () => false, finished: () => {}, refresh: () => Promise.resolve(), offers: () => 'vote' as const },
     };
     const handle = mountPlaytest(cardRoot(), svc.ctx);
     svc.ctx.router.register(handle.def, handle.el); handle.open();
@@ -72,7 +72,7 @@ const questionCase: LibraryCase = {
   mount: async () => {
     const { mountPlaytestQuestion } = await import('../../../src/ui/components/playtest-question');
     let last: PlaytestFeedback = { votes: {}, comment: '' }, fails = false;
-    const question = mountPlaytestQuestion(document.body, { last: () => last, send: () => fails ? Promise.reject(new Error('fixture')) : Promise.resolve(), due: () => false, finished: () => {} });
+    const question = mountPlaytestQuestion(document.body, { last: () => last, send: () => fails ? Promise.reject(new Error('fixture')) : Promise.resolve(), due: () => false, finished: () => {}, refresh: () => Promise.resolve(), offers: () => 'vote' as const });
     show = state => {
       document.querySelector<HTMLButtonElement>('#pq-ok:not([hidden]),#pq-later:not([hidden])')?.click();
       last = state === 'empty' ? { votes: {}, comment: '' } : { votes: { crouch: 'up', dive: 'down' }, comment: '' }; fails = state === 'failed';

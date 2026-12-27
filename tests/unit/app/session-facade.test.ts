@@ -1,3 +1,4 @@
+import { selectPlaytest } from '../../../src/game/playtest';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -77,6 +78,16 @@ describe('session facade', () => {
     expect(f.facade.newGame()).toBe(true);
     f.facade.pauseGame('menu');
     expect(f.game.pauseGame).toHaveBeenCalledWith(f.app, f.deps, 'menu');
+  });
+  it('a finished playtest match counts also when its rematch was left early, and only once (#2982)', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), left: boolean[] = [], s = app.session;
+    const game = { startOrRestart: () => { s.match.phase = 'serve'; }, toMainMenu: () => { s.match.phase = 'menu'; } } as unknown as SessionOps;
+    const facade = createSessionFacade({ app, deps: () => ({} as never), navigation: () => ({ changed() {} }), game, rerollAfterQuit() {}, afterMainMenu() {}, afterPlaytest: finished => { left.push(finished); } });
+    selectPlaytest(s, 1);
+    s.match.phase = 'over'; facade.startOrRestart(); facade.toMainMenu();
+    s.match.phase = 'play'; facade.toMainMenu();
+    s.match.phase = 'over'; facade.toMainMenu();
+    expect(left).toEqual([true, false, true]);
   });
   it('leaves URL writes for the main menu and tournament exit to the router', () => {
     const f = setup();

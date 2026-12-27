@@ -17,12 +17,7 @@ export interface PlaytestVotesDeps {
   /** What the player steers with now. */
   device(): InputDevice;
 }
-export interface PlaytestVotes {
-  /** Whether the server takes votes now; an old server, a switched-off one and no connection all mean no. */
-  open(): Promise<boolean>;
-  feedback: PlaytestFeedbackPort;
-}
-/** `id` exists only while the server holds an opinion of this device. */
+/** `id` exists only while the server holds, or may hold, an opinion of this device. */
 interface Kept extends PlaytestFeedback { id: string | null; played: number; mode: PlaytestMatch }
 
 const kindOf = (d: InputDevice): PlaytestDevice => d === 'touch' || d === 'tilt' ? 'touch' : d === 'gamepad' ? 'gamepad' : 'keyboard';
@@ -36,9 +31,11 @@ const thumbsOf = (v: unknown): PlaytestThumbs => {
 const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, PLAYTEST_COMMENT_MAX);
 
 /** The player's opinion on the moves (#2982): when to ask, what this device said last, and the way to the server. Loads with the playtest card. */
-export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestVotes {
+export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort {
   const kept = read();
   let ask = false;
+  /** The server's word; null until it came. */
+  let open: boolean | null = null, asking: Promise<void> | null = null;
   function read(): Kept {
     const none: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot' };
     try {
@@ -49,34 +46,40 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestVotes {
     } catch { return none; }
   }
   function keep(): void { try { d.kv.set(KEYS.playtest, JSON.stringify(kept)); } catch { /* blocked site storage: this page still knows it */ } }
+  async function askServer(): Promise<void> {
+    try {
+      open = await requestDeadline(async signal => {
+        const res = await d.fetch(d.origin + ROUTES.playtest.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
+        if (res.status === 404) return false;   // a server from before the votes
+        const state: unknown = res.ok ? await res.json() : null;
+        return isPlaytestState(state) ? state.votes : null;
+      }, ASK_MS);
+    } catch { /* no answer: the next visit asks again */ }
+  }
   return {
-    async open() {
-      try {
-        return await requestDeadline(async signal => {
-          const res = await d.fetch(d.origin + ROUTES.playtest.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
-          const state: unknown = res.ok ? await res.json() : null;
-          return isPlaytestState(state) && state.votes;
-        }, ASK_MS);
-      } catch { return false; }
+    refresh: () => open !== null ? Promise.resolve() : asking ??= askServer().finally(() => { asking = null; }),
+    offers: () => open ? 'vote' : open === false && kept.id !== null ? 'delete' : null,
+    finished(mode) {
+      kept.mode = mode; kept.played++; keep();
+      ask = kept.id === null && kept.played % EVERY === 1;
     },
-    feedback: {
-      finished(mode) {
-        kept.mode = mode; kept.played++; keep();
-        ask = kept.id === null && kept.played % EVERY === 1;
-      },
-      last: () => ({ votes: { ...kept.votes }, comment: kept.comment }),
-      due() { const now = ask; ask = false; return now; },
-      async send(feedback) {
-        const votes = thumbsOf(feedback.votes), comment = clean(feedback.comment), id = kept.id ?? d.newId();
-        const body: PlaytestVoteMessage = { id, device: kindOf(d.device()), mode: kept.mode, votes, comment };
-        await requestDeadline(async signal => {
-          const res = await d.fetch(d.origin + ROUTES.playtestVote.path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
-          if (!res.ok) throw new Error(`playtest vote refused: ${res.status}`);
-        }, SEND_MS);
-        ask = false;
-        Object.assign(kept, { id: Object.keys(votes).length > 0 || comment ? id : null, votes, comment });
-        keep();
-      },
+    last: () => ({ votes: { ...kept.votes }, comment: kept.comment }),
+    due() { const now = ask && open === true; if (now) ask = false; return now; },
+    async send(feedback) {
+      const votes = thumbsOf(feedback.votes), comment = clean(feedback.comment), before = { id: kept.id, votes: kept.votes, comment: kept.comment };
+      const id = kept.id ?? d.newId(), empty = Object.keys(votes).length === 0 && !comment;
+      // The number is kept before the request goes out: when the answer is lost, the server may hold the opinion, and only this number changes or deletes it.
+      if (!empty) { Object.assign(kept, { id, votes, comment }); keep(); }
+      const body: PlaytestVoteMessage = { id, device: kindOf(d.device()), mode: kept.mode, votes, comment };
+      await requestDeadline(async signal => {
+        const res = await d.fetch(d.origin + ROUTES.playtestVote.path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+        if (res.ok) return;
+        // A plain refusal stored nothing. Any other error may come after the row was written.
+        if (res.status < 500 || res.status === 503) { Object.assign(kept, before); keep(); }
+        throw new Error(`playtest vote refused: ${res.status}`);
+      }, SEND_MS);
+      ask = false;
+      if (empty) { Object.assign(kept, { id: null, votes: {}, comment: '' }); keep(); }
     },
   };
 }
