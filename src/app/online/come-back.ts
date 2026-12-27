@@ -1,6 +1,8 @@
 import { RANKED, UNRATED } from '../../config/match-policy';
 import type { OnlineConnOps } from '../../game/online-conn';
-import type { OnlineReturn } from '../../game/online-match';
+import type { OnlineStart } from '../../game/online-match';
+import { resumeOnline } from '../../game/online-resume';
+import type { AppState } from '../../game/state';
 import type { HandshakeResult } from '../../net/handshake';
 import { ConnectError, type PeerLink } from '../../net/webrtc';
 import type { SeatTimers } from './match-ticket';
@@ -21,13 +23,13 @@ export interface SearchTools {
   holdSeat(token: string): void;
   now(): number;
   timers: SeatTimers;
-  play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { resume: OnlineReturn; weekendFactor: number }): void;
+  play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { start(s: OnlineStart): void; weekendFactor: number }): void;
 }
 export type ReturnSearch = (tools: SearchTools) => Promise<boolean>;
-export const comeBackSearch = (order: ReturnOrder): ReturnSearch => tools => find(tools, order);
+export const comeBackSearch = (app: AppState, order: ReturnOrder): ReturnSearch => tools => find(app, tools, order);
 
 /** Looks for the player who waits, asks for the inputs, and goes on with the match (#2964). Never past the time that is left. */
-async function find(x: SearchTools, { side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
+async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
   const { attempts, clearAttempt, conn, timers, now } = x;
   x.searching(true); clearAttempt();
   const g = attempts.current(), policy = was.ranked ? RANKED : UNRATED, since = now();
@@ -57,7 +59,7 @@ async function find(x: SearchTools, { side, room: was, leftMs, away, past }: Ret
       x.searching(false); timers.clear(limit);
       const at = now(), gone: [number, number] = [...away];
       gone[side]! += at - since;
-      x.play(g, was.result, side, l, { weekendFactor: was.weekendFactor, resume: { past: got, pause: was.pause, away: gone, leftMs: until - at } });
+      x.play(g, was.result, side, l, { weekendFactor: was.weekendFactor, start: s => resumeOnline(app, s, { past: got, pause: was.pause, away: gone, leftMs: until - at }) });
       return true;
     } catch (e) { l.close(); if (e instanceof Error && e.name === 'OtherMatch') break; }   // asked again, they are the same
   }

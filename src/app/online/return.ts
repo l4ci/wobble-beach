@@ -1,19 +1,20 @@
 import type { AppState } from '../../game/state';
 import type { MatchTicket } from '@wobble/shared/protocol';
 import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
-import { departureCounts, installHistory, isLive } from '../../game/online-match';
-import { createHistoryReader, sendHistory } from '../../game/online-history';
+import { departureCounts, isLive } from '../../game/online-match';
+import { createHistoryReader } from '../../game/online-history';
 import { dropOnlineReturn, readOnlineReturn, returnLeft, returnWaitMs, writeOnlineReturn, RETURN_NEWS_MS, type OnlineReturnRecord, type OnlineReturnRoom } from '../../game/online-return';
+import { pauseMemory } from '../../game/online-resume';
 import type { HandshakeResult } from '../../net/handshake';
-import { createLockstep, type LockstepPast } from '../../net/lockstep';
+import type { LockstepPast } from '../../net/lockstep';
 import { createMatchChain, type MatchChain } from '../../net/match-chain';
 import type { PeerLink } from '../../net/webrtc';
+import { IDLE } from '../../sim/input-frame';
 import { SIM_VERSION } from '../../sim/version';
 import type { KeyValueStore } from '../../storage/kv-repository';
 import type { OnlineReturnState } from '../../ui/contracts/open-match';
 import { comeBackSearch, type ReturnSearch } from './come-back';
 import type { ReturnKeys, ReturnLock } from './return-keys';
-export { browserReturnKeys, browserReturnLock } from './return-keys';
 
 /** A match that begins or goes on, as the online service hands it over for the record. */
 export interface ReturnMatch {
@@ -73,16 +74,18 @@ class OtherMatch extends Error { override name = 'OtherMatch'; }
 const chainOf = (seed: number): MatchChain => createMatchChain(`return/${seed}`);
 
 /** The inputs of `past` up to the stored checkpoint must be the ones this device has played and seen. */
-async function verify(past: LockstepPast, side: 0 | 1, room: OnlineReturnRoom): Promise<void> {
+async function verify({ frames: [host, guest] }: LockstepPast, room: OnlineReturnRoom): Promise<void> {
   if (!room.check) return;
   const { tick, digest } = room.check, chain = chainOf(room.result.seed);
-  const lockstep = createLockstep({ side, delay: room.result.delay, checksumEvery: MATCH_CHECKPOINT_STRIDE });
-  lockstep.restore(past);
-  try { for (const frames of lockstep.framesBetween(0, tick)) chain.push(frames); } catch { throw new OtherMatch('the inputs are too short'); }
+  for (let t = 0; t < tick; t++) {   // an input runs `delay` ticks after it was made (`net/lockstep.ts`)
+    const at = t - room.result.delay, pair = at < 0 ? [IDLE, IDLE] as const : [host[at], guest[at]] as const;
+    if (!pair[0] || !pair[1]) throw new OtherMatch('the inputs are too short');
+    chain.push([pair[0], pair[1]]);
+  }
   if (await chain.link(tick / MATCH_CHECKPOINT_STRIDE) !== digest) throw new OtherMatch('the inputs are of another match');
 }
 
-function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<LockstepPast> {
+function askPast(l: PeerLink, room: OnlineReturnRoom): Promise<LockstepPast> {
   const { seed, delay } = room.result, reader = createHistoryReader(seed, delay);
   return new Promise<LockstepPast>((resolve, reject) => {
     const end = (run: () => void) => { clearTimeout(timer); off(); run(); };
@@ -93,7 +96,7 @@ function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<Lock
     });
     l.onClose(() => end(() => reject(new Error('closed'))));
     l.channel.send({ t: 'sync', match: seed, next: 0, remoteNext: 0, verified: -1 });
-  }).then(async past => { await verify(past, side, room); return past; });
+  }).then(async past => { await verify(past, room); return past; });
 }
 
 /**
@@ -102,7 +105,6 @@ function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<Lock
  */
 export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   const S = d.app.session, o = S.online;
-  installHistory(sendHistory);
   let release: (() => void) | null = null;
   /** The match that is recorded now. */
   let run: { m: ReturnMatch; chain: MatchChain; pushed: number; check: OnlineReturnRoom['check']; timer: ReturnType<typeof setInterval>; wroteAt: number } | null = null;
@@ -119,7 +121,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   const unlock = (): void => { release?.(); release = null; };
   function record(): OnlineReturnRecord | null {
     if (!run) return null;
-    const { m } = run, seat = m.seat(), c = o.conn, pause = o.control?.memory;
+    const { m } = run, seat = m.seat(), c = o.conn, pause = o.control && pauseMemory(o.control);
     if (!seat || !m.peer || !pause) return null;
     return {
       build: d.build(), sim: SIM_VERSION, at: d.wallNow(), profileId: S.profile?.id ?? null, account: d.account(), side: m.side, opponent: o.cosmetics[1 - m.side]!.name,
@@ -191,7 +193,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     let back = false;
     if (cert && leftMs > 0) {
       d.adopt(cert);
-      back = await d.comeBack(comeBackSearch({ side: r.side, room, leftMs, away, past: l => askPast(l, r.side, room) })).catch(() => false);
+      back = await d.comeBack(comeBackSearch(d.app, { side: r.side, room, leftMs, away, past: l => askPast(l, room) })).catch(() => false);
     }
     going = false;
     if (back) { offer = null; unpoll(); return; }

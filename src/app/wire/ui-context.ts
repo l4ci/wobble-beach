@@ -123,7 +123,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
-    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: h.online.returns },
+    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: () => h.online.returns.at },
     // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {

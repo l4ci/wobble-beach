@@ -147,7 +147,7 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'show-account': h.menu.showContainer(); h.profileScreen.leave(); h.accountScreen.show(); return;
     case 'join-room':
       // The address of a closed page (#2964): the menu offers the way back into its match.
-      if (h.returns.holds(fx.code)) { updateRoomAddress(location, history, null); return; }
+      if (h.returns.stored()?.includes(`"code":"${fx.code}"`)) { updateRoomAddress(location, history, null); return; }
       joinRoomLink({ onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, fx.code); return;
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;

@@ -4,7 +4,8 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { RECONNECT_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHistoryReader } from '../../../src/game/online-history';
-import { onlineMatch, type OnlineReturn } from '../../../src/game/online-match';
+import { onlineMatch } from '../../../src/game/online-match';
+import { pauseMemory, resumeOnline, type OnlineReturn } from '../../../src/game/online-resume';
 import { pauseGame, resumeGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { Channel } from '../../../src/net/channel';
@@ -63,7 +64,7 @@ function until(w: World, done: () => boolean, who?: readonly Side[], cap = 40_00
 }
 
 /** What the closed page had kept: the pauses and the time away. The inputs come from the other side. */
-const kept = (p: Peer) => ({ pause: online(p).control!.memory, away: [...online(p).away] as [number, number] });
+const kept = (p: Peer) => ({ pause: pauseMemory(online(p).control!), away: [...online(p).away] as [number, number] });
 
 /** The page of `side` ends without a word. The other one notices and waits `awayMs`. */
 function crash(w: World, side: Side, awayMs: number) {
@@ -88,10 +89,8 @@ function comeBack(w: World, side: Side, memory: ReturnType<typeof kept>, over: P
   off();
   const away = [...memory.away] as [number, number];
   away[side] += w.ms - since;
-  const peer = page(side, 1000, app => onlineMatch(app).start({
-    result: HS, side, channel: line, build: 'b', ...seat(w, side),
-    resume: { past: past!, pause: memory.pause, away, leftMs: RECONNECT_MS - away[side], ...over },
-  }));
+  const peer = page(side, 1000, app => resumeOnline(app, { result: HS, side, channel: line, build: 'b', ...seat(w, side) },
+    { past: past!, pause: memory.pause, away, leftMs: RECONNECT_MS - away[side], ...over }));
   w.peers[side] = peer;
   return peer;
 }

@@ -52,21 +52,8 @@ export function initPause(side: Side, match: number, now: number): PauseState {
   };
 }
 
-/** What of the pauses outlives a closed page (#2964): the used time of both sides, whether a point was played, and the order numbers. */
-export interface PauseMemory { rev: number; serial: number; seq: number; used: [number, number]; point: boolean }
-/**
- * More than the changes a page can make between two writes of its memory. The other side drops an order number it has seen, so
- * the returned page goes on above every number the page before may have used.
- */
-const REV_GAP = 1_000, SERIAL_GAP = 1_000_000;
-/** A returned page: nobody is paused on this side, the used time stays. The other side says its own state with its `pause-sync`. */
-export function rememberedPause(side: Side, match: number, now: number, m: PauseMemory): PauseState {
-  const s = initPause(side, match, now);
-  s.point = m.point; s.seq = m.seq + REV_GAP; s.ownUsed = m.used[side];
-  if (side === 0) { s.rev = m.rev + REV_GAP; s.serial = m.serial + SERIAL_GAP; }
-  s.accounts = s.accounts.map((a, i) => ({ ...a, used: m.used[i]!, seq: i === side ? s.seq : 0 })) as Accounts;
-  return s;
-}
+/** Changes the state a match begins with: a page that takes a match up again knows the time each side has used. */
+export type PauseStart = (fresh: PauseState) => void;
 
 const bothPaused = (s: PauseState): boolean => s.accounts.every(a => a.reason);
 /** The accounts as of `now`: paused time accrues while the link is up; time both sides are paused is also counted as held. */
@@ -96,7 +83,6 @@ const automaticAt = (s: PauseState, now: number): PauseTerminal | null => {
 
 /** Read-side figures for the UI and the online match, all derived from the state. */
 export const pauseView = {
-  accounts: (s: PauseState, now: number): Accounts => currentAccounts(s, now),
   canEnd: (s: PauseState, now: number): boolean => s.connected && !s.terminal && !s.pending && s.desired === null && eligibleAt(s, now, s.side),
   playing: (s: PauseState): boolean => s.connected && !s.pending && s.desired === null && s.accounts.every(a => !a.reason) && (s.side === 0 ? !s.resumePending : s.accounts[1].seq === s.seq),
   confirmedScoreless: (s: PauseState): boolean => s.connected && !s.point && s.accounts.some(a => a.reason) && (s.side === 0 ? s.agreed === s.rev : s.accounts[1].seq === s.seq),
@@ -104,10 +90,7 @@ export const pauseView = {
     const ages = currentAccounts(s, now).filter(a => a.reason).map(running);
     return Math.max(0, Math.ceil(((s.point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS) - Math.max(0, ...ages)) / 1000));
   },
-  memory: (s: PauseState, now: number): PauseMemory => {
-    const [a, b] = currentAccounts(s, now);
-    return { rev: s.rev, serial: s.serial, seq: s.seq, used: [a.used + a.elapsed, b.used + b.elapsed], point: s.point };
-  },
+  accounts: (s: PauseState, now: number): Accounts => currentAccounts(s, now),
   held: (s: PauseState): boolean => s.connected && !s.terminal && bothPaused(s),
   locked: (s: PauseState): boolean => s.pending !== null || s.terminal !== null,
 };

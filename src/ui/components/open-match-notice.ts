@@ -5,7 +5,7 @@ import { toast } from './toast';
 
 const onlineOpen = (v: OnlineReturnView | null | undefined): boolean => !!v && v.state !== 'over';
 /** Why a free bot, career or weekly event start is closed while a game is in progress (#2407). */
-export const openMatchReason = (ports: Pick<OpenMatchPorts, 'view' | 'online'> | undefined): string | null => ports?.view() || onlineOpen(ports?.online?.view()) ? t('screens.menu.openMatchBlocked') : null;
+export const openMatchReason = (ports: Pick<OpenMatchPorts, 'view' | 'online'> | undefined): string | null => ports?.view() || onlineOpen(ports?.online?.()?.view()) ? t('screens.menu.openMatchBlocked') : null;
 
 /** The limit on the card while the match can be continued (#2733). */
 export function openMatchLimit(expiresAt: number, now: number): string {
@@ -38,10 +38,10 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
   const write = (selector: string, text: string): void => { const node = q(selector); if (node.textContent !== text) node.textContent = text; };
   /** Which match the open question is about. */
   let asking: 'online' | 'bot' | null = null;
-  const online = (): OnlineReturnView | null => ports.online?.view() ?? null;
+  const online = (): OnlineReturnView | null => ports.online?.()?.view() ?? null;
   const sure = bindGiveUpConfirm(q('[data-om-sure]'), {
     cancel() { ask(false); q<HTMLButtonElement>('[data-om-giveup]').focus(); },
-    confirm() { const which = asking; ask(false); if (which === 'online') ports.online!.dismiss(); else ports.giveUp(); },
+    confirm() { const which = asking; ask(false); if (which === 'online') ports.online!()!.dismiss(); else ports.giveUp(); },
   });
   function ask(on: boolean): void {
     asking = !on ? null : online() ? 'online' : 'bot';
@@ -72,7 +72,7 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
     q('[data-om-giveup]').hidden = expired;
     sure.render();
   }
-  q('[data-om-continue]').addEventListener('click', () => { const v = online(); if (!v) ports.continue(); else if (v.state === 'over') ports.online!.dismiss(); else ports.online!.go(); });
+  q('[data-om-continue]').addEventListener('click', () => { const v = online(); if (!v) ports.continue(); else if (v.state === 'over') ports.online!()!.dismiss(); else ports.online!()!.go(); });
   q('[data-om-giveup]').addEventListener('click', () => ask(true));
   render();
   return { el, render, dispose() { el.remove(); } };

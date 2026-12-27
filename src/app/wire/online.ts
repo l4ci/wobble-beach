@@ -2,8 +2,7 @@ import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
 import { gameView } from '../game-view-load';
-import { createReturnLoader, type ReturnLoader } from '../online/return-load';
-import { adoptPageCertificate, pageCertificate } from '../../net/webrtc';
+import type { AppReturns } from '../online/return-app';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
 import { saveFile } from '../download';
@@ -13,7 +12,6 @@ import { clearMatchVariant } from '../../game/match-variant';
 import { mathRng } from '../../sim/rng';
 import { FRIENDS_CAN_WATCH } from '../../config/net';
 import { toast } from '../../ui/components/toast';
-import { loadLateTexts } from '../../i18n';
 import type { UiContext } from '../../ui/context';
 import type { MatchGroup } from './match';
 import type { InputGroup } from './input';
@@ -27,10 +25,12 @@ import type { AppCore } from '../core';
 import type { WatchLook } from '@wobble/shared/protocol';
 import type { AccountGroup } from './account';
 
+/** The way back into an online match whose page was closed (#2964). Its code loads with the match code, or at the start when a match is stored. */
+export interface ReturnLoader { at: AppReturns | null; load(): Promise<void>; stored(): string | null }
+
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'] & { challenge: NonNullable<UiContext['actions']['online']['challenge']> };
-  /** The way back into an online match whose page was closed (#2964). */
   returns: ReturnLoader;
   /** How this player looks to others: a tournament between devices shows it (#2892). */
   look(): WatchLook;
@@ -38,7 +38,7 @@ export interface OnlineGroup {
   eventNow(): number;
 }
 
-interface OnlineInputs {
+export interface OnlineInputs {
   /** A match of this player ends watching another one (#2895). */
   live: { close(): void };
   core: AppCore;
@@ -60,16 +60,12 @@ const renderLeaderboard = (h: Pick<OnlineInputs, 'profileScreens'>): void => { c
 export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
   const eventNow = (): number => online.service?.eventNow() ?? Date.now();
-  const kv = localStorageKv();
-  const returns = createReturnLoader(() => { try { return kv.get(KEYS.onlineReturn); } catch { return null; } }, async () => {
-    const { createOnlineReturns, browserReturnKeys, browserReturnLock } = await import('../online/return');
-    return createOnlineReturns({
-      app: h.core.host.app, kv, keys: browserReturnKeys(), lock: browserReturnLock(), build: h.match.debug.build, wallNow: () => Date.now(),
-      account: () => h.account.identity.view.session?.accountId ?? null, certificate: pageCertificate, adopt: adoptPageCertificate,
-      heldStreak: h.core.profiles.heldStreak, comeBack: order => service().comeBack(order), onHide: run => { addEventListener('pagehide', run); },
-      changed: () => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect]) if (!s.el.hidden) s.render(); },
-    });
-  }, async () => { const [{ onlineReturnTexts }] = await Promise.all([import('../../ui/components/online-return-texts'), loadLateTexts()]); return onlineReturnTexts; });
+  const returns: ReturnLoader = {
+    at: null, stored: () => { try { return localStorageKv().get(KEYS.onlineReturn); } catch { return null; } },
+    // Settles always: without this code a match runs as before, only a closed page has no way back.
+    load: () => loading ??= import('../online/return-app').then(m => { returns.at = m.createAppReturns(h, service); }, () => { loading = null; }),
+  };
+  let loading: Promise<void> | null = null;
   const service = () => online.service ??= createOnlineService_({ ...h, returns });
   const onlineActions = createOnlineActions({ ...h, service, online, eventNow });
   return { online, onlineActions, returns, look: () => service().look(), eventNow };
@@ -83,7 +79,7 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    matchCode: () => Promise.all([gameView.load(), h.returns.load()]), returns: h.returns,
+    matchCode: () => Promise.all([gameView.load(), h.returns.load()]), returns: () => h.returns.at,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,

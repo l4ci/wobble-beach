@@ -4,7 +4,7 @@ import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import { parseCosmetics, parseRules, type HandshakeResult } from '../net/handshake';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
-import type { PauseMemory } from './pause-machine';
+import type { PauseMemory } from './online-resume';
 
 /**
  * The running online match of this device (#2964), for a page that was closed or crashed. The inputs are not here: the player who

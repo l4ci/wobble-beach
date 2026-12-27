@@ -4,7 +4,7 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/co
 import { DEPARTURE_VERIFIED, OVER_GRACE_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
-import type { createLockstep, LockstepPast } from '../net/lockstep';
+import type { createLockstep } from '../net/lockstep';
 import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
 import type { createRunner } from '../net/runner';
 import type { switchChannel } from '../net/switch-channel';
@@ -28,7 +28,7 @@ export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
 import type { createPauseControl } from './online-control';
-import type { PauseMemory } from './pause-machine';
+import type { PauseStart } from './pause-machine';
 import type { sendHistory } from './online-history';
 import { onlineConn, type OnlineConnOps } from './online-conn';
 import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
@@ -66,9 +66,6 @@ let tellHistory: typeof sendHistory | null = null;
 /** The answer to a page that lost the match (#2964); it comes with the code of the way back. Without it that page gets none. */
 export function installHistory(send: typeof sendHistory): void { tellHistory = send; }
 
-/** The line of a returned page while it plays the past again: the other side needs none of it. */
-const MUTE: Channel = { send() {}, onMessage: () => () => {} };
-
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => fallbackColor([taken]) as ColorName;
 
@@ -82,16 +79,6 @@ export function onlineColors(c: readonly [Pick<Cosmetics, 'color'>, Pick<Cosmeti
 /** Which profile plays on `side`: only the one on this device, the opponent's belongs to their own statistics. */
 export function onlineProfileAt(s: Pick<Session, 'online' | 'profile'>, side: number): Profile | null {
   return s.online.side === side ? s.profile : null;
-}
-
-/** A running match that this page takes up again after its earlier page was closed or crashed (#2964). */
-export interface OnlineReturn {
-  past: LockstepPast;
-  pause: PauseMemory;
-  /** Time each side has been away with a closed page so far, this absence included. */
-  away: [number, number];
-  /** What is left of the reconnect window; the match counts as reconnecting until the other side answers. */
-  leftMs: number;
 }
 
 export interface OnlineStart {
@@ -114,8 +101,8 @@ export interface OnlineStart {
   startDelayMs?: number;
   /** Whether the leading side may run slower now (#2925); the server can switch it off, also in a running match. */
   aligned?: () => boolean;
-  /** The match goes on from here instead of its first tick. */
-  resume?: OnlineReturn;
+  /** What a closed page knew of the pauses (#2964, `online-resume.ts`). */
+  pauses?: PauseStart;
 }
 
 /** The part of a match both sides have confirmed, as spectators may see it. */
@@ -473,7 +460,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned, resume }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned, pauses }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
   const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
@@ -487,7 +474,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  const rng = seededRng(result.seed), line = switchChannel(resume ? MUTE : channel);
+  const rng = seededRng(result.seed), line = switchChannel(channel);
   const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   // Every per-match field starts from its one definition; only the handshake's values differ from it.
   Object.assign(o, freshOnlineMatch(), {
@@ -500,7 +487,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   setLink(o, true);
   o.control = createPauseControl({
     side, match: result.seed, now,
-    ...(resume ? { memory: resume.pause } : {}),
+    pauses,
     reconnected: () => {
       if (o.returning) o.away[1 - side]! += now() - o.goneSince;
       o.returning = false; o.returned = false;
@@ -539,9 +526,8 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
   s.lastAwards = [null, null]; s.giveUp = null;   // the online board must not read the give-up of a local match before it (#2410)
   s.ballBySide = [o.cosmetics[0].ball, o.cosmetics[1].ball];
-  if (!resume) showZoom(s.hud, '3', '#ffffff');
+  showZoom(s.hud, '3', '#ffffff');
 
-  let replaying = false;   // the past of a returned page: it was shown before, so no sound and no effect
   o.runner = createRunner({
     match: s.match, cfg, rng, channel: line,
     lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
@@ -566,24 +552,12 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
         o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
       }
       o.held.push(...events.filter(e => e.kind === 'gameOver'));
-      if (!replaying) handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
+      if (o.tickDeps) handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps.sinks);   // none before the first tick: a page that takes the match up again has shown its past before
     },
     onDesync: tick => {
       endOnline(o, 'desync', t('online.msg.desync', { tick }));   // a late checksum after the result was settled is no news: not live
     },
   });
-  if (resume) {
-    lockstep.restore(resume.past);
-    replaying = true;
-    o.runner.replayPast(resume.past.frames[side].length);
-    replaying = false;
-    // The other side drops an order number it has seen: these go on above the ones of the page before.
-    o.afkProtocol.epoch = o.runner.ticks; o.afkProtocol.clock.serial = side === 0 ? o.runner.ticks : 0;
-    o.away = [...resume.away]; o.heardAt = now();
-    linkLost(app);
-    o.returned = true; o.reconnectWindow = resume.leftMs; o.reconnectLeft = Math.ceil(resume.leftMs / 1000);
-    linkRestored(app, channel);
-  }
   if (watch) startWatch(app, watch);
 }
 

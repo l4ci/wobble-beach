@@ -13,7 +13,7 @@ import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
-import { isLive, onlineMatch, type OnlineReturn } from '../game/online-match';
+import { isLive, onlineMatch, type OnlineStart } from '../game/online-match';
 import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
@@ -38,7 +38,8 @@ import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } fro
 import { declaredOf } from './online/declared';
 import { createSeatTickets, TICKET_DEADLINE_MS } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
-import { createWatchBudget, createWatchStream, type WatchStream } from './online/watch-stream';
+import { matchLate } from './online/match-late';
+import type { WatchBudget, WatchStream } from './online/watch-stream';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket, Spectators, WatchLook, WatchRules } from '@wobble/shared/protocol';
@@ -94,7 +95,7 @@ export interface OnlineDeps {
   /** The match begins, or goes on after its page was closed (`resumed`, #2964): close the menu, hide the screens. */
   openMatch(resumed: boolean): void;
   /** Keeps the running match for a page that is closed or crashes (#2964). Absent: no match can be taken up again. */
-  returns?: { began(m: ReturnMatch): void; left(): void };
+  returns?(): { began(m: ReturnMatch): void; left(): void } | null;
   /** Persist a running local departure before the service restores local mode. */
   leaving?(): void;
   /** A rematch handshake succeeded and its match begins (not the first match of a link); the rematch achievement counts it. */
@@ -303,7 +304,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
-    returning = false; d.returns?.left();
+    returning = false; d.returns?.()?.left();
     clearAttempt();
   }
   function clearAttempt(): void {
@@ -458,15 +459,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     play(g, result, side, l, { startDelayMs: signal.align ? startDelayMs : 0 });
   }
   /** The match runs over `l` from now on: from its start, or from where a closed page left it. */
-  function play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { startDelayMs: number } | { resume: OnlineReturn; weekendFactor: number }): void {
-    const seat = seatFor(g, result, side), resumed = 'resume' in from;
+  function play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { startDelayMs: number } | { start(s: OnlineStart): void; weekendFactor: number }): void {
+    const seat = seatFor(g, result, side), resumed = 'start' in from;
     const ticket = seat?.ticket ?? null;
     if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : resumed ? from.weekendFactor : weekendBonusAt(events.now()).factor;
-    match.start({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
+    (resumed ? from.start : match.start)({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
-    d.returns?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
+    d.returns?.()?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
     d.openMatch(resumed);
   }
   /** What the search for a match of a closed page works on; the search itself is late code (`online/come-back.ts`, #2964). */
@@ -475,10 +476,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   });
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
-  const watchBudget = createWatchBudget(d.now);
-  let stream: WatchStream | null = null;
-  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); signal.forgetViewers(); return stream = createWatchStream({
-    side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
+  let watchBudget: WatchBudget | null = null;   // one for the page: a rematch does not refill it
+  let stream: WatchStream | undefined;
+  const watchStream = (side: 0 | 1): WatchStream | undefined => { stream?.stop(); signal.forgetViewers(); const late = matchLate(); return stream = late?.createWatchStream({
+    side, now: d.now, budget: watchBudget ??= late.createWatchBudget(d.now), later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
       return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
     },

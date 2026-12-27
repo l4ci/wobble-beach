@@ -71,7 +71,7 @@ const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => m
 });
 
 /** Dynamic entries of the game view (S2 in `build/first-load-budget.json`): match-only code behind the start wait (#2088). */
-const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/game-view\.ts$/, /\/src\/app\/online\/return\.ts$/];   // the way back into an online match (#2964) loads beside it
+const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/game-view\.ts$/, /\/src\/app\/online\/return-app\.ts$/];   // the way back into an online match (#2964) loads beside it
 
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
