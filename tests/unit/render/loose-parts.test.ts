@@ -15,14 +15,17 @@ const LOOSE = [
   'boardshorts', 'bucketspadebelt', 'checkedcoat', 'chickenbody',
   'mummybody', 'samuraiarmor', 'tongue', 'ninjasuit',
   'avengercape', 'musketeerhat', 'dogtags', 'wizardbeard',
+  // Animal bodies: tails, arms, wings, claws and raised tentacles (#2997)
+  'catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody', 'octopusbody',
+  'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody',
 ] as const;
 
 /** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */
 const RIGID = [
   'lionmane', 'bowtie', 'partyhat', 'batwings', 'earmuffs',
   'deerstalker', 'kabuto', 'soldierhelmet', 'strawsunhat', 'catears', 'pandahood', 'giraffehorns', 'combover',
-  'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'pandabody', 'fangs', 'icecreamcone',
-  'octopusbody', 'piratebelt', 'toga',
+  'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'fangs', 'icecreamcone',
+  'piratebelt', 'toga', 'sharkbody',
 ] as const;
 
 const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0) / pts.length;
