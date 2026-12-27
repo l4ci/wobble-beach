@@ -1,4 +1,4 @@
-import { bool, exact, int, lit, obj, opt, pattern, str, tagged, variant, wireId, type Check } from './check';
+import { bool, exact, int, lit, nullable, obj, opt, pattern, str, tagged, variant, wireId, type Check } from './check';
 import { isChallengeRulesCode } from '../challenge-rules';
 import { isPublicId } from './profile';
 
@@ -8,6 +8,9 @@ import { isPublicId } from './profile';
  */
 export type PresenceState = 'offline' | 'online' | 'match';
 export const isPresenceState: Check<PresenceState> = lit('offline', 'online', 'match');
+
+/** A running match by its id for `open` on the watch socket (#2895), and the simulation version that plays it. */
+export interface FriendMatch { id: string; sim: number }
 
 /** Authenticated account's aggregate before its visibility switch; only its own sockets receive it. */
 export interface OwnPresence { state: PresenceState; showStatus: boolean }
@@ -63,6 +66,10 @@ export type PresenceEvent = 'request' | 'friends-changed';
 export type PresenceServerMsg = ChallengeServerMsg
   | ({ t: 'self-state' } & OwnPresence)
   | { t: 'friend-state'; publicId: string; state: PresenceState }
+  /** The match of a friend that this account may watch (#2895), or null once there is none. Sent when it changes, never for a point. An offline friend has none. */
+  | { t: 'friend-match'; publicId: string; match: FriendMatch | null }
+  /** What names this account to the watch routes, as long as this socket is open. Absent on a server without live watching. */
+  | { t: 'watch-pass'; pass: string }
   | { t: 'request' }
   | { t: 'friends-changed' };
 const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 't'>('t', {
@@ -73,6 +80,8 @@ const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 
   'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),
   'self-state': variant({ state: isPresenceState, showStatus: bool }),
   'friend-state': variant({ publicId: isPublicId, state: isPresenceState }),
+  'friend-match': variant({ publicId: isPublicId, match: nullable(obj<FriendMatch>({ id: str(1, 64), sim: int(0, 999_999) })) }),
+  'watch-pass': variant({ pass: str(1, 64) }),
   request: variant({}),
   'friends-changed': variant({}),
 });

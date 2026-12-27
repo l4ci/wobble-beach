@@ -57,7 +57,7 @@ const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'fr
   if (!live) throw new Error('No friends case is mounted');
   live.ctx.cloud = invite ? live.cloud : status === 'off' ? signedOut(live.cloud) : noInvite(live.cloud);
   live.eligibility.value = false;
-  Object.assign(live.view, { status, reply, presence: undefined }); live.render();
+  Object.assign(live.view, { status, reply, presence: undefined, watch: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
 const inviteShown = set('ready', EMPTY, 'friends', true);
@@ -77,7 +77,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
     accept: () => fixture.emit({ name: 'challenge.accept' }), decline: () => fixture.emit({ name: 'challenge.decline' }),
     cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
   };
-  const ctx: Mutable<FriendsPorts> = { ...model.ctx, challenges, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
+  const ctx: Mutable<FriendsPorts> = { ...model.ctx, challenges, live: { open: id => fixture.emit({ name: 'watch.open', value: id }) }, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
   const cloud = ctx.cloud;
   const handle = mountFriends(cardRoot(), ctx);
   model.ctx.router.register(handle.def, handle.el);
@@ -95,7 +95,7 @@ const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => 
   if (!live) throw new Error('No friends case is mounted');
   live.eligibility.value = state === 'challenge-online';
   live.ctx.cloud = noInvite(live.cloud);
-  Object.assign(live.view, { ownPresence: { state: state === 'challenge-own-match' ? 'match' : 'online', showStatus: state !== 'challenge-own-hidden' }, status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
+  Object.assign(live.view, { ownPresence: { state: state === 'challenge-own-match' ? 'match' : 'online', showStatus: state !== 'challenge-own-hidden' }, watch: undefined, status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
   live.render(); click('#fr-tab-friends');
 };
 
@@ -103,7 +103,7 @@ const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
   viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible) and Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), and Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
@@ -160,7 +160,7 @@ const friendsCase: LibraryCase = {
     { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(1)', text: key('screens.friends.groupOnline'), act: async () => {
       if (!live) throw new Error('No friends case is mounted');
       live.ctx.cloud = noInvite(live.cloud);
-      Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' } }); live.render();
+      Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' }, watch: undefined }); live.render();
       click('#fr-tab-friends');
     } },
     { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(2)', text: key('screens.friends.groupMatch') },
@@ -168,6 +168,14 @@ const friendsCase: LibraryCase = {
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(1) .fr-dot-online[role="img"][aria-label]` },
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(2) a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '#fr-body .fr-dot-match' },
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(3) a.lb-name[href="#/p/${MALIK.publicId}"]`, text: 'Malik', also: '#fr-body .fr-dot-offline' },
+    // #2895: Ada plays a match this player can watch, Malik one that nobody can watch.
+    { state: 'watch-match', selector: `#fr-body button.primary[data-act="watch"][data-id="${ADA.publicId}"]:enabled`, role: 'button', text: key('screens.friends.watch'), absent: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]`, act: () => {
+      if (!live) throw new Error('No friends case is mounted');
+      live.eligibility.value = true; live.ctx.cloud = noInvite(live.cloud);
+      Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match', [MALIK.publicId]: 'match' }, watch: { [ADA.publicId]: 'm1' } }); live.render();
+      click('#fr-tab-friends');
+    } },
+    { state: 'watch-match', selector: `#fr-body button[data-act="challenge"][data-id="${MALIK.publicId}"]:disabled` },
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
     // #2542: signed out, the card holds the pitch and the sign-in action instead of the tabs; Back is the card's Close.
     { state: 'signed-out', selector: '#fr-body .fr-pitch .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row, #fr-tabs:not([hidden])', act: set('off', null) },

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WatchHead, WatchList, WatchRules, WatchServerMsg } from '@wobble/shared/protocol';
 import { createLiveWatch, watchUrls, type LiveWatchDeps } from '../../../src/app/live-watch';
+import { createWatchedMatch } from '../../../src/app/watched-match';
 import type { WatchSocket } from '../../../src/net/watch';
 import { replayFixture } from '../../support/replay-fixture';
 import { encodeInputBody } from '../../../src/storage/input-body';
@@ -15,14 +16,14 @@ const inputs = (from: number, n: number): WatchServerMsg => ({ t: 'inputs', from
 function setup(reply: () => Promise<{ status: number; body: unknown }> = async () => ({ status: 200, body: LIST })) {
   let now = 0;
   const timers = new Map<number, { at: number; fn: () => void }>(); let ids = 0;
-  const sockets: { id: string; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
+  const sockets: { id: string; pass: string | null; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
   const session: LiveWatchDeps['session'] = { replayPlayer: null };
   const d = {
-    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn(reply), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: () => void) => { start(); }),
+    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: (create: typeof createWatchedMatch) => void) => { start(createWatchedMatch); }),
     setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
-    connect: (id: string): WatchSocket => {
+    connect: (id: string, pass: string | null): WatchSocket => {
       let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
-      const s = { id, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
+      const s = { id, pass, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
       sockets.push(s);
       return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
     },
@@ -76,6 +77,35 @@ describe('the list of running matches (#2895)', () => {
   it.each([[404, 'off'], [500, 'failed'], [200, 'failed']] as const)('answers %i without a list with %s', async (status, state) => {
     const f = setup(async () => ({ status, body: null })); f.watch.want('strip'); await f.flush();
     expect(f.watch.list.state).toBe(state);
+  });
+  it('asks again with the pass of the player who signs in, and drops what only friends may see when they sign out (#2895)', async () => {
+    const own = { ...LIST.matches[0]!, id: 'p', kind: 'private' as const };
+    let body: WatchList = LIST;
+    const f = setup(async () => ({ status: 200, body })); f.watch.want('list'); await f.flush();
+    expect(f.d.fetchList).toHaveBeenLastCalledWith(null);
+    body = { running: 4, matches: [own, ...LIST.matches] };
+    f.watch.identify('pass-1'); await f.flush();
+    expect(f.d.fetchList).toHaveBeenLastCalledWith('pass-1');
+    expect(f.watch.list).toMatchObject({ running: 4, matches: [{ id: 'p' }, { id: 'a' }] });
+    f.watch.open('p'); expect(f.last()).toMatchObject({ id: 'p', pass: 'pass-1' });
+    body = LIST; f.watch.identify(null);
+    expect(f.watch.list, 'before the server answers').toMatchObject({ running: 3, matches: [{ id: 'a' }] });
+    await f.flush(); expect(f.d.fetchList).toHaveBeenLastCalledWith(null);
+    f.watch.open('a'); expect(f.last()).toMatchObject({ id: 'a', pass: null });
+  });
+  it('takes no answer that was asked for by the player before', async () => {
+    const own = { ...LIST.matches[0]!, kind: 'private' as const }, answers: ((r: { status: number; body: unknown }) => void)[] = [];
+    const f = setup(() => new Promise(resolve => { answers.push(resolve); })); f.watch.identify('pass-1'); f.watch.want('list'); f.watch.identify(null);
+    answers[0]!({ status: 200, body: { running: 1, matches: [own] } }); await f.flush();
+    expect(f.watch.list).toMatchObject({ state: 'loading', matches: [] });
+    answers[1]!({ status: 200, body: LIST }); await f.flush();
+    expect(f.watch.list).toMatchObject({ state: 'ready', running: 3 });
+  });
+  it('waits for the page to show before it asks for another player, and asks for nothing no screen shows', async () => {
+    const f = setup(); f.watch.identify('pass-1'); await f.flush(); expect(f.d.fetchList).not.toHaveBeenCalled();
+    f.watch.want('list'); await f.flush(); f.d.visible.mockReturnValue(false); f.watch.identify(null); await f.pass(5_000);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    f.d.visible.mockReturnValue(true); await f.pass(1_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
   });
   it('keeps the last list when one refresh fails, and loads again on Retry', async () => {
     let ok = true;

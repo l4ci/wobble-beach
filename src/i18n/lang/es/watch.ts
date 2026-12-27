@@ -6,6 +6,7 @@ export const esWatch = {
   'watch.full': 'Lleno',
   'watch.fullText': 'Todas las plazas de este partido están ocupadas. Elige otro.',
   'watch.open': 'Ver',
+  'watch.private': 'Privado · amigo',
   'watch.live': 'En vivo',
   'watch.connecting': 'Conectando con el partido …',
   'watch.waiting': 'Esperando a los jugadores …',

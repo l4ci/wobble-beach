@@ -6,6 +6,7 @@ export const plWatch = {
   'watch.full': 'Pełno',
   'watch.fullText': 'Wszystkie miejsca przy tym meczu są zajęte. Wybierz inny.',
   'watch.open': 'Oglądaj',
+  'watch.private': 'Prywatny · znajomy',
   'watch.live': 'Na żywo',
   'watch.connecting': 'Łączenie z meczem …',
   'watch.waiting': 'Czekam na graczy …',

@@ -33,7 +33,7 @@ function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', e
   const sockets: ReturnType<typeof fakeSocket>[] = [];
   const timers: { fn: () => void; ms: number; id: number }[] = [];
   let nextTimer = 0;
-  const friends = { setOwnPresence: vi.fn(), setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) };
+  const friends = { setOwnPresence: vi.fn(), setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}), setMatch: vi.fn() };
   const svc = createPresence({
     api: m.api, signedIn: () => signedIn, visible: () => visible, published: () => published, friends: realFriends ?? friends, random: () => 1,
     open: () => { const s = fakeSocket(); sockets.push(s); return s.socket; },
@@ -78,6 +78,17 @@ describe('2327 presence service', () => {
     expect(s.m.requests).toHaveLength(3); // Existing pass path only: initial, dropped socket, explicit identity reset.
   });
 
+  it('hands on the match of a friend and its own pass for watching, and takes the pass back when the page hides or the player signs out (#2895)', async () => {
+    const s = setup(), watchPass = vi.fn();
+    s.svc.subscribe({ challenge: () => {}, connected: () => {}, watchPass });
+    s.svc.update(); await s.flush(); s.sockets[0]!.open();
+    s.sockets[0]!.server({ t: 'watch-pass', pass: 'w1' }); s.sockets[0]!.server({ t: 'friend-match', publicId: ID, match: { id: 'm1', sim: 7 } });
+    expect(s.friends.setMatch.mock.calls).toEqual([[ID, { id: 'm1', sim: 7 }]]);
+    s.sockets[0]!.drop(); expect(watchPass.mock.calls, 'a short break changes nothing here').toEqual([['w1']]);
+    s.fire(); await s.flush(); s.sockets[1]!.open(); s.sockets[1]!.server({ t: 'watch-pass', pass: 'w2' });
+    s.signOut(); s.svc.update();
+    expect(watchPass.mock.calls).toEqual([['w1'], ['w2'], [null]]);
+  });
   it('names the seat of a watched match at most twice to a server that ends the connection over it', async () => {
     const s = setup();
     s.svc.update(); await s.flush(); s.svc.match(true); s.svc.watchSeat('seat-1');

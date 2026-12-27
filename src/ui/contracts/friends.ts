@@ -11,6 +11,8 @@ export interface FriendsView {
   readonly pending: readonly string[];
   /** Each friend's state by public id (#2327); a friend without an entry, or no map at all (no presence connection), is offline. */
   readonly presence?: Readonly<Record<string, PresenceState>>;
+  /** The match of a friend that this player can watch, by the friend's public id (#2895). */
+  readonly watch?: Readonly<Record<string, string>>;
   /** Authenticated account aggregate; absent until a supporting server supplies it. */
   readonly ownPresence?: Readonly<OwnPresence>;
 }

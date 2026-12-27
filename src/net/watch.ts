@@ -1,4 +1,4 @@
-import { parseWatchServerMsg, type WatchServerMsg } from '@wobble/shared/protocol';
+import { WATCH_PASS_SCHEME, parseWatchServerMsg, type WatchServerMsg } from '@wobble/shared/protocol';
 
 /** The socket of one spectator (#2895). It asks for its match once and only listens from then on. */
 export interface WatchSocket {
@@ -8,11 +8,12 @@ export interface WatchSocket {
   close(): void;
 }
 
-export function connectWatch(url: string, id: string): WatchSocket {
+/** `pass`: from the presence socket of a signed-in player, so that the server knows whose friend asks; an older server never gives one. */
+export function connectWatch(url: string, id: string, pass: string | null): WatchSocket {
   const ws = new WebSocket(url);
   let ended = false, onClose: () => void = () => {};
   const end = (): void => { if (ended) return; ended = true; onClose(); };
-  ws.addEventListener('open', () => { ws.send(JSON.stringify({ t: 'open', id })); });
+  ws.addEventListener('open', () => { ws.send(JSON.stringify({ t: 'open', id, ...(pass === null ? {} : { pass }) })); });
   ws.addEventListener('close', end);
   ws.addEventListener('error', end);
   return {
@@ -28,8 +29,8 @@ export function connectWatch(url: string, id: string): WatchSocket {
 }
 
 const LIST_TIMEOUT_MS = 8_000;
-/** The public list of running matches: no account, no cookie. */
-export async function readWatchList(url: string): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+/** The running matches this player may watch: the public ones and, with a `pass`, those of friends. No cookie. */
+export async function readWatchList(url: string, pass: string | null): Promise<{ status: number; body: unknown }> {
+  const res = await fetch(url, { cache: 'no-store', credentials: 'omit', ...(pass === null ? {} : { headers: { authorization: WATCH_PASS_SCHEME + pass } }), signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
   return { status: res.status, body: res.ok ? await res.json() as unknown : null };
 }

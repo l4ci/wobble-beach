@@ -260,3 +260,49 @@ describe('presence passes', () => {
     expect(p.redeem(newer)).toEqual({ accountId: 'a', session: 's1' });
   });
 });
+
+describe('the match friends may watch (#2895)', () => {
+  function playing(changesPerMinute = 20) {
+    const matches = new Map<string, { id: string; sim: number }>(), s = setup({ matches: () => matches, changesPerMinute });
+    const a = inbox(), b = inbox(), x = inbox();
+    s.presence.connect(account('a', ['b']), a); s.presence.connect(account('b', ['a']), b); s.presence.connect(account('x', []), x);
+    const heard = (c: Inbox) => c.got.filter(m => m.t === 'friend-match');
+    return { ...s, matches, a, b, x, heard };
+  }
+  const match = (id: string | null): PresenceServerMsg => ({ t: 'friend-match', publicId: 'pub-a', match: id === null ? null : { id, sim: 7 } });
+
+  it('reaches friends once when it begins and once when it ends, however long it runs', () => {
+    const { presence, matches, a, b, x, heard } = playing();
+    matches.set('a', { id: 'm1', sim: 7 });
+    for (let i = 0; i < 50; i++) presence.sweep();
+    expect([heard(a), heard(b), heard(x)]).toEqual([[], [match('m1')], []]);
+    matches.clear(); presence.sweep(); presence.sweep();
+    expect(heard(b)).toEqual([match('m1'), match(null)]);
+  });
+
+  it('comes after the state on a new connection and to a new friend', () => {
+    const { presence, matches, b, x, heard } = playing();
+    matches.set('a', { id: 'm1', sim: 7 }); presence.sweep();
+    const second = inbox(); presence.connect(account('b', ['a']), second);
+    expect(friendMessages(second)).toEqual([state('a', 'online'), match('m1')]);
+    presence.setFriends('x', ['a']);
+    expect(heard(x)).toEqual([match('m1')]);
+    presence.setFriends('x', []); matches.clear(); presence.sweep();
+    expect([heard(x), heard(b).at(-1)]).toEqual([[match('m1')], match(null)]);
+  });
+
+  it('is forgotten with the status and told again when the player shows it', () => {
+    const { presence, matches, b, heard } = playing();
+    matches.set('a', { id: 'm1', sim: 7 }); presence.sweep();
+    presence.setShowStatus('a', false); presence.setShowStatus('a', true); presence.sweep();
+    expect(heard(b)).toEqual([match('m1'), match('m1')]);
+  });
+
+  it('does not flood friends when a player starts match after match, and tells the one that runs later', () => {
+    const { presence, matches, b, heard, clock } = playing(3);
+    for (let i = 0; i < 40; i++) { matches.set('a', { id: `m${i}`, sim: 7 }); presence.sweep(); matches.clear(); presence.sweep(); }
+    expect(heard(b)).toHaveLength(6);
+    matches.set('a', { id: 'last', sim: 7 }); presence.sweep(); clock.t += 60_000; presence.sweep();
+    expect(heard(b).at(-1)).toEqual(match('last'));
+  });
+});

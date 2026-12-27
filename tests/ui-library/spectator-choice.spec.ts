@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 
-// Who may watch a custom match (#2895): the host's row in the room panel and the pill both players see.
+// Who may watch a private match (#2895): the host's row in the room panel and the pill both players see.
 const VIEWPORTS = ['844x390', '390x844', '320x568', '1280x800'];
 const resize = async (page: Page, viewport: string): Promise<void> => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
@@ -56,10 +56,4 @@ test('the host picks with mouse and keyboard; Reset leaves the choice alone and 
   await expect(page.locator('#ol-watch')).toBeHidden();
   await page.locator('#ol-rules button').nth(1).click();
   await expect(chips.nth(1)).toHaveClass(/\bon\b/);
-});
-
-test('the game itself does not ask yet, because friends cannot watch', async ({ page }) => {
-  await openVerifiedFrame(page, 'online-lobby', 'custom-rules');
-  await expect(page.locator('#ol-custom')).toBeVisible();
-  await expect(page.locator('#ol-watch')).toHaveCount(0);
 });
