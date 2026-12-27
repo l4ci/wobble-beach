@@ -362,9 +362,10 @@ const wardrobe: LibraryCase[] = [
       })),
       { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { pickTab('eyes'); } },
       // #2296: New leads the row, before the existing category order.
+      // Upright (#2934) the one row holds both levels, without Wobble itself.
       // #2608: level 1 is New, Sets, Ball and Wobble (Seasons only while one runs); Wobble opens a second row with the other categories, Ball and the rest open none.
-      { state: 'chip-order', selector: ['featured', 'sets', 'ball', 'wobble'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
-      { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-subcats:not([hidden]) > ${sel}:first-child`), '') + ':last-child', act: () => pickTab('hair') },
+      { state: 'chip-order', selector: ['featured', 'sets', 'ball'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `:is(#inv-subcats:not([hidden]), #inv-cats.cat-nav) > ${sel}`), '') + ':last-child', act: () => pickTab('hair') },
       { state: 'wobble-selected', selector: '#inv-cats [data-chip="wobble"].on[aria-selected="true"]', act: () => pickTab('hair') },
       { state: 'no-second-row', selector: '#inv-cats [data-chip="ball"].on', absent: '#inv-subcats:not([hidden])', act: () => pickTab('ball') },
       // #2814: once the grid is sized, no name is still being measured and none has a style that cuts it.
