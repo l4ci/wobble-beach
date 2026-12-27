@@ -42,14 +42,18 @@ export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; ke
 export type Spectators = 'friends' | 'none';
 export const isSpectators: Check<Spectators> = lit('friends', 'none');
 
-export type WatchKind = 'quick' | 'ranked' | 'event';
+/** `private`: by a room code or a challenge. Only a friend of one of the players hears of such a match. */
+export type WatchKind = 'quick' | 'ranked' | 'event' | 'private';
 /** One running match in the list. `full`: no place left. `turbo` (#2926): a ranked match of the Turbo mode; absent otherwise. */
 export interface WatchMatch { id: string; kind: WatchKind; turbo?: true; score: [number, number]; viewers: number; full: boolean; looks: [WatchLook, WatchLook] }
-/** `running`: how many matches of the asked simulation version anybody may watch; `matches`: at most `WATCH_LIST_MAX` of them. */
+/** `running`: how many matches of the asked simulation version the asking person may watch; `matches`: at most `WATCH_LIST_MAX` of them. */
 export interface WatchList { running: number; matches: WatchMatch[] }
 export const WATCH_LIST_MAX = 40;
 
-export type WatchClientMsg = { t: 'open'; id: string };
+/** The scheme in `Authorization` with which a signed-in player names its pass (`watch-pass` on the presence socket) when it asks for the list. Without one, or with one that is not valid any more, the answer is that for a person without an account. */
+export const WATCH_PASS_SCHEME = 'Watch ';
+/** `pass`: as after `WATCH_PASS_SCHEME`; only a server that gave one hears it. */
+export type WatchClientMsg = { t: 'open'; id: string; pass?: string };
 export type WatchServerMsg =
   /** `to`: how far the log goes that follows at once; the spectator joins there. A second one on the same socket is the rematch. */
   | { t: 'match'; id: string; kind: WatchKind; head: WatchHead; to: number; viewers: number }
@@ -68,7 +72,7 @@ const RULES = exact<WatchRules>({
   custom: (v): v is CustomRules => isObj(v) && Object.keys(v).length === CUSTOM_KEYS.length + 1 && pickCustomRules(v, false) !== null,
 });
 
-const kind: Check<WatchKind> = lit('quick', 'ranked', 'event');
+const kind: Check<WatchKind> = lit('quick', 'ranked', 'event', 'private');
 const points = pair(int(0, 9999));
 
 export function cleanWatchLook(l: unknown): WatchLook | null {
@@ -101,7 +105,7 @@ export function parseWatchPlayerMsg(v: Record<string, unknown>): WatchPlayerMsg 
   return inputs(v) || check(v) || score(v) || account(v) || end(v) ? v : null;
 }
 
-const open = exact<WatchClientMsg>({ t: lit('open'), id: str(1, 64) });
+const open = exact<WatchClientMsg>({ t: lit('open'), id: str(1, 64), pass: opt(str(1, 64)) });
 export function parseWatchClientMsg(raw: string): WatchClientMsg | null {
   try { const v: unknown = JSON.parse(raw); return open(v) ? v : null; } catch { return null; }
 }

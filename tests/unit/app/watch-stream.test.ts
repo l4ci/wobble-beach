@@ -32,7 +32,7 @@ const digests = () => new Promise(resolve => setTimeout(resolve, 0));
 function duel(force: (boolean | null)[] = [null, null], signedIn = false) {
   const timers: { at: number; run: () => void }[] = [];
   let now = 0;
-  const hub = createWatchHub({ now: () => now, perMatch: 10, total: 100, showsStatus: async () => true }), link = fakeLink({ seed: 5 });
+  const hub = createWatchHub({ now: () => now, perMatch: 10, total: 100, player: async () => ({ showStatus: true, friends: [] }) }), link = fakeLink({ seed: 5 });
   const sent: ClientMsg[][] = [[], []], heard: (WatchAsk | null)[] = [null, null];
   const member = (side: number) => ({ send(m: ServerMsg) { if (m.t === 'watch') heard[side] = m; } }), members = [0, 1].map(member);
   let away: number | null = null;
@@ -43,7 +43,7 @@ function duel(force: (boolean | null)[] = [null, null], signedIn = false) {
     let t = 0;
     const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => 'online', rand: () => 0.5, blobColor: () => '#fff', nameOf: () => 'x' }, { get: (own, k) => Reflect.get(own, k) ?? (() => {}) });
     const deps = { rng: seededRng(99), controls: () => [script(side)(t++), IDLE], updateDecor() {}, sinks } as unknown as TickDeps;
-    const watch = createWatchStream({ side, now: () => now, budget: createWatchBudget(() => now), later: (run, ms) => { timers.push({ at: now + ms, run }); }, asked: () => heard[side]!, force: force[side]!, account: () => (signedIn ? `account-${side}` : null), claim: key => { claimed.push(key); hub.claim(key, `account-${side}`); },
+    const watch = createWatchStream({ side, now: () => now, budget: createWatchBudget(() => now), later: (run, ms) => { timers.push({ at: now + ms, run }); }, asked: () => heard[side]!, force: force[side]!, account: () => (signedIn ? `account-${side}` : null), claim: key => { claimed.push(key); hub.claim(key, `account-${side}`, `session-${side}`); },
       head: () => ({ seed: o.seed, sim: 7, rules: matchReplayRules(app.session) as never, daytime: o.daytime, seasons: o.seasons, looks: o.cosmetics.map(({ name, country, color, ball, skin }) => ({ name, country, color, ball, skin })) as never }),
       send: m => { if (side === away) return; sent[side]!.push(m); hub.receive('ABCD', members[side]!, m as never); } });
     onlineMatch(app).start({ side, channel: link.ends[side], build: 'b', watch, result: { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna'), cos('Gus')] } });

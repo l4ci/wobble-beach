@@ -28,7 +28,7 @@ const HTML = `<div id="m-watch" class="cv" hidden>
 </div>`;
 const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
-export const WATCH_KINDS: Record<WatchKind, TextKey> = { quick: 'menu.online.quick', ranked: 'menu.online.ranked', event: 'event.title' };
+export const WATCH_KINDS: Record<WatchKind, TextKey> = { quick: 'menu.online.quick', ranked: 'menu.online.ranked', event: 'event.title', private: 'watch.private' };
 
 /** The kind of a match as its card names it; a ranked match of the Turbo mode says so (#2926). */
 export const watchKind = (m: Pick<WatchMatch, 'kind' | 'turbo'>): string => t(m.kind === 'ranked' && m.turbo ? 'menu.online.rankedTurboMatch' : WATCH_KINDS[m.kind]);

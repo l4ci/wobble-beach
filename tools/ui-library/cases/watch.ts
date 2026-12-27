@@ -114,6 +114,8 @@ const listCases: LibraryCase[] = [
     { state: 'matches', selector: card('m2', '.rp-score'), text: '18:20' },
     { state: 'matches', selector: card('m2', '.rp-sub'), text: key('menu.online.ranked') },
     { state: 'matches', selector: card('m4', '.beach-figure:nth-child(3) > canvas[data-ready]') },
+    // A private match of a friend stands first; only friends of its players get it from the server.
+    { state: 'private', selector: '#wl-grid > [data-live="m0"]:first-child .rp-sub', text: key('watch.private'), act: () => act().list({ full: false, running: 5, matches: [match('m0', 'private', [7, 5], 2, [look('Juno', 'DE', 'Lila', 'antlers'), look('Reef', 'DK', 'Blau')]), ...matches()] }) },
     { state: 'full-match', selector: '[data-live="m3"][data-full] [data-live-full]:not([hidden])', text: key('watch.full'), absent: '[data-live="m3"] [data-live-open]:not([hidden]), #wl-full:not([hidden])' },
     { state: 'full-notice', selector: '#wl-full:not([hidden])', text: key('watch.fullText'), act: () => click('[data-live="m3"] [data-live-full]') },
     { state: 'refreshed', selector: card('m1', '.rp-score'), text: '13:9', act: () => act().list({ full: false, matches: matches().map(m => m.id === 'm1' ? { ...m, score: [13, 9], viewers: 24 } : m) }) },

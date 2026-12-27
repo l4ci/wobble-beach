@@ -6,6 +6,7 @@ export const frWatch = {
   'watch.full': 'Complet',
   'watch.fullText': 'Toutes les places de ce match sont prises. Choisissez-en un autre.',
   'watch.open': 'Regarder',
+  'watch.private': 'Privé · ami',
   'watch.live': 'En direct',
   'watch.connecting': 'Connexion au match …',
   'watch.waiting': 'En attente des joueurs …',

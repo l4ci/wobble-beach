@@ -6,6 +6,7 @@ export const itWatch = {
   'watch.full': 'Pieno',
   'watch.fullText': 'Tutti i posti di questa partita sono occupati. Scegline un’altra.',
   'watch.open': 'Guarda',
+  'watch.private': 'Privata · amico',
   'watch.live': 'Live',
   'watch.connecting': 'Connessione alla partita …',
   'watch.waiting': 'In attesa dei giocatori …',
