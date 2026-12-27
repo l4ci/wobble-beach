@@ -168,16 +168,16 @@ for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the mat
 });
 
 // #2951: Settings, Account and the match setup are fetched after the start, and so are the texts of all late screens.
-const LATE_TEXTS = '**/assets/lang-*-late-*.js';
+const LATE_TEXTS = /\/assets\/lang-\w+-late-[\w-]{8}\.js$/, SETTINGS = /\/assets\/settings-[\w-]{8}\.js$/;
 /** Holds every request for `url` until the returned function runs. */
-async function hold(page: Page, url: string): Promise<{ asked(): boolean; release(): void }> {
+async function hold(page: Page, url: RegExp): Promise<{ asked(): boolean; release(): void }> {
   let release!: () => void, asked = false;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route(url, async route => { asked = true; await held; await route.continue(); });
   return { asked: () => asked, release };
 }
-for (const [name, url] of [['card', '**/assets/settings-????????.js'], ['texts', LATE_TEXTS]] as const) {
-  test(`Settings keeps the menu on show until its ${name} are there, then opens in the page language @desktop`, async ({ page }) => {
+for (const [name, url] of [['card', SETTINGS], ['texts', LATE_TEXTS]] as const) {
+  test(`Settings keeps the menu on show until its ${name} arrived, then opens in the page language @desktop`, async ({ page }) => {
     await boot(page);
     const part = await hold(page, url);
     await page.locator('#settings-button').click();
@@ -194,7 +194,7 @@ for (const [name, url] of [['card', '**/assets/settings-????????.js'], ['texts',
 
 test('the play list stays on show until the match setup is there @desktop', async ({ page }) => {
   await boot(page);
-  const part = await hold(page, '**/assets/match-setup-????????.js');
+  const part = await hold(page, /\/assets\/match-setup-[\w-]{8}\.js$/);
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await expect.poll(part.asked).toBe(true);
@@ -219,7 +219,7 @@ test('late texts that fail to load say so in the page language, and the retry op
 
 test('an address of a late card opens it before the menu shows @desktop', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.playerGold });
-  const part = await hold(page, '**/assets/settings-????????.js');
+  const part = await hold(page, SETTINGS);
   await page.goto('/dist/index.html?wblazy=1#/settings');
   await expect.poll(part.asked).toBe(true);
   await expect(page.locator('#boot-loading')).toBeVisible();
