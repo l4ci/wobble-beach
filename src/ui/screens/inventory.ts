@@ -271,11 +271,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let footAction: { id: string; action: FootAction } | null = null;
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
   const tileFocus = (button: HTMLElement) => ({ part: button.dataset.part, id: button.dataset.id, none: button.dataset.none });
+  /** Focuses the button again after a render. A colour's button goes away with the item bar: then the tile of its item takes the focus. */
   function focusTile(target: typeof previewOrigin): void {
     if (!target) return;
-    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button'), ...$opt('inv-vbar')?.querySelectorAll<HTMLButtonElement>('button') ?? []].find(button =>
+    const tiles = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button')];
+    const button = [...tiles, ...$opt('inv-vbar')?.querySelectorAll<HTMLButtonElement>('button') ?? []].find(button =>
       button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
-    button?.focus({ preventScroll: true });
+    (button ?? tiles.find(tile => target.part && tile.dataset.part === target.part))?.focus({ preventScroll: true });
   }
   /** A Buy button as the server's economy allows it now: no connection or a purchase in flight turns it off (#1346 slice 4). */
   const liveBuy = (profileId: string, button: { label: string; disabled: boolean }) =>
@@ -423,8 +425,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** A pulled-up list comes back only with the item bar closed, so the end of a trial also closes the colours of its part. */
   const endTrial = (): void => { if (browsing?.tall) picked = null; };
-  /** The screen turned: the other shape has its own rows and one height. */
-  function turned(): void { setTall(false); browsing = null; barFor = null; if (el.hidden) return; render(); revealChips(); }
+  /** The screen turned: the other shape has its own rows and one height. The focus stays on the chosen category, which may stand in the other row now. */
+  function turned(): void {
+    const rows = [$('inv-subcats'), $('inv-cats')], focused = rows.some(row => row.contains(document.activeElement));
+    setTall(false); browsing = null; barFor = null; if (el.hidden) return; render(); revealChips();
+    if (focused) rows.find(row => !row.hidden)?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+  }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
   function revealPickedSwatch(strip: HTMLElement): void {
     const on = strip.querySelector('.inv-sw.on');

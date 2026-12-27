@@ -43,6 +43,7 @@ export function bindPullSheet(o: PullSheetOptions): void {
   };
   o.edge.addEventListener('pointerdown', e => {
     if (drag || !e.isPrimary || e.button !== 0 || !o.enabled()) return;
+    if ((e.target as Element).closest('.helppanel')) return;   // the panel of a control on the edge hangs below it and scrolls by itself
     drag = { id: e.pointerId, y: e.clientY, height: o.sheet.getBoundingClientRect().height, zoom: menuZoom(o.sheet), moved: false };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   });

@@ -96,10 +96,53 @@ test('a choice lowers the pulled-up list; Cancel, Buy and Equip bring it back to
   before = await choose();
   await page.click('#inv-buy'); await back(before);
   await expect(page.locator('#inv-cats [data-chip="head-top"] canvas')).toHaveAttribute('data-thumb', /^wizard/);
-  // The arrow is the player's own choice: a list raised or lowered by hand stays there.
-  await choose().catch(() => {});
+});
+
+test('an owned item with colours: Cancel and Equip bring the pulled-up list back and focus its tile @desktop', async ({ page }) => {
+  await open(page, 390, 844);
+  await pickTab(page, 'head-top');
+  const part = (await page.locator('#inv-grid .inv-tile:not(.locked)').filter({ has: page.locator('.inv-dots') }).first().locator('.inv-main').getAttribute('data-part'))!;
+  const tile = page.locator(`#inv-grid .inv-main[data-part="${part}"]`);
+  const chooseColour = async (): Promise<number> => {
+    if (!await tall(page).count()) await page.click('#inv-pull');
+    const { scroll } = await measure(page);
+    await tile.click();
+    await expect(tall(page)).toHaveCount(0);
+    await page.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first().click();
+    await expect(page.locator('#inv-buy')).toBeEnabled();
+    return scroll;
+  };
+  for (const button of ['#inv-no', '#inv-buy']) {
+    const scroll = await chooseColour();
+    await page.click(button);
+    await expect(page.locator('#inv-foot'), button).toBeHidden();
+    await expect(tall(page), button).toHaveCount(1);
+    expect((await measure(page)).scroll, button).toBeCloseTo(scroll, 0);
+    await expect(tile, button).toBeFocused();
+  }
+  // Another category closes the bar, too, but the list has no place to go back to there: it stays low.
+  await chooseColour();
   await page.click('#inv-cats [data-chip="mouth"]');
+  await expect(page.locator('#inv-foot')).toBeHidden();
   await expect(tall(page)).toHaveCount(0);
+});
+
+test('a drag inside the open rarity filter leaves the sheet alone and its switches keep their clicks @desktop', async ({ page }) => {
+  await open(page, 390, 844);
+  await page.click('.rarity-filter-trigger');
+  const panel = page.locator('.ov-head .helppanel'), toggle = panel.getByRole('switch').first();
+  await expect(panel).toBeVisible();
+  const { sheet } = await measure(page), box = (await toggle.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 30); await page.mouse.move(x, y + 60);
+  const area = (await panel.boundingBox())!;
+  expect(y + 60, 'the drag ends inside the panel').toBeLessThan(area.y + area.height);
+  await expect(page.locator('#cardwrap.pulling')).toHaveCount(0);
+  expect((await measure(page)).sheet).toBeCloseTo(sheet, 0);
+  await page.mouse.up();
+  await expect(tall(page)).toHaveCount(0);
+  const before = await toggle.getAttribute('aria-checked');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
 });
 
 test('a drag of the edge follows the finger and decides on release; Back closes the wardrobe @mobile', async ({ page }) => {
@@ -130,6 +173,10 @@ test('the figure opens the category of the part that is tapped; the beach closes
     await page.touchscreen.tap(at.x, at.y);
     await expect(page.locator(`#inv-cats [data-chip="${tab}"]`)).toHaveAttribute('aria-selected', 'true');
   }
+  // A drag that starts on the hat is no tap: Body stays chosen.
+  const hat = await point(-100);
+  await page.mouse.move(hat.x, hat.y); await page.mouse.down(); await page.mouse.move(hat.x + 30, hat.y); await page.mouse.move(hat.x + 60, hat.y); await page.mouse.up();
+  await expect(page.locator('#inv-cats [data-chip="body"]')).toHaveAttribute('aria-selected', 'true');
   await page.touchscreen.tap(12, 160);
   await expect(page.locator('#m-inventory')).toBeVisible();
   await page.click('#inv-pull');
@@ -147,6 +194,16 @@ test('one arrow key press moves the choice and the focus by one @desktop', async
     await expect(page.locator('#inv-cats [aria-selected="true"]')).toHaveAttribute('data-chip', tab);
     await expect(page.locator(`#inv-cats [data-chip="${tab}"]`)).toBeFocused();
   }
+});
+
+test('rotation keeps the focus on the chosen category @desktop', async ({ page }) => {
+  await open(page, 390, 844);
+  await pickTab(page, 'neck');
+  await page.locator('#inv-cats [data-chip="neck"]').focus();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('#inv-subcats [data-chip="neck"]')).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#inv-cats [data-chip="neck"]')).toBeFocused();
 });
 
 test('rotation shows the shape of the other side and keeps the category @desktop', async ({ page }) => {

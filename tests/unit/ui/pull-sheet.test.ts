@@ -5,7 +5,7 @@ import { fakeDom } from './fake-dom';
 afterEach(() => { vi.unstubAllGlobals(); });
 
 /** The sheet's edge with its arrow; `drag` runs one pointer from the edge over `dy` pixels. */
-function sheet(enabled = true) {
+function sheet(enabled = true, inPanel = false) {
   const windowListeners = new Map<string, (e: unknown) => void>();
   vi.stubGlobal('window', { addEventListener: (type: string, run: (e: unknown) => void) => windowListeners.set(type, run), removeEventListener: (type: string) => windowListeners.delete(type) });
   vi.stubGlobal('getComputedStyle', () => ({ zoom: '1' }));
@@ -15,7 +15,7 @@ function sheet(enabled = true) {
   bindPullSheet({ edge: get('edge') as never, button: get('arrow') as never, sheet: get('sheet') as never, enabled: () => enabled, tall: () => tall, set });
   const at = (y: number, more = {}) => ({ pointerId: 1, isPrimary: true, button: 0, clientY: y, timeStamp: 0, ...more });
   const drag = (dy: number, end = 'pointerup') => {
-    get('edge').fire('pointerdown', at(300));
+    get('edge').fire('pointerdown', at(300, { target: { closest: (selector: string) => inPanel && selector.includes('.helppanel') ? {} : null } }));
     windowListeners.get('pointermove')?.(at(300 + dy));
     const during = get('sheet').style['--pull-h'];
     windowListeners.get(end)?.(at(300 + dy, { type: end }));
@@ -54,6 +54,11 @@ it('the click at the end of a drag does not turn the arrow', () => {
 });
 it('nothing happens where the sheet does not pull', () => {
   const s = sheet(false);
+  expect(s.drag(-120)).toBeUndefined();
+  expect(s.set).not.toHaveBeenCalled();
+});
+it('a drag that starts in a panel hanging from the edge does not pull', () => {
+  const s = sheet(true, true);
   expect(s.drag(-120)).toBeUndefined();
   expect(s.set).not.toHaveBeenCalled();
 });
