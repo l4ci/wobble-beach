@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
+import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
 import { createOnlineReturns, type OnlineReturns } from '../../../src/app/online/return';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -108,6 +109,20 @@ describe('a new page offers the match of the closed one (#2964)', () => {
     await w.run(1_000);
     for (const d of Object.values(w.devs)) expect([d.kv.size, d.key, d.locked]).toEqual([0, null, null]);   // nothing outlives the match
   }, 15_000);   // a whole match, tick by tick
+
+  // A search takes other steps than a code match to the same seat (`game/online-conn.ts`).
+  it.each([['host', false], ['guest', false], ['host', true], ['guest', true]] as const)('%s of a searched match (Ranked: %s) joins its room again', async (s, ranked) => {
+    const w = await world();
+    for (const x of ['host', 'guest'] as const) Object.assign(w.o(x).conn, { quick: true, policy: ranked ? RANKED : UNRATED, rankedMode: ranked ? 'classic' : null });
+    const { code, role } = w.o(s).conn;
+    await w.run(5_000);
+    w.close(s, 'crash');
+    await w.run(3_000);
+    const p = await w.reopen(s);
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(w.o(s).conn).toMatchObject({ code, role, quick: true, policy: ranked ? RANKED : UNRATED, rankedMode: ranked ? 'classic' : null });
+  });
 
   it.each(['host', 'guest'] as const)('%s closes while the other side is paused: the pause goes on', async s => {
     const w = await world(), stay = w.other(s);

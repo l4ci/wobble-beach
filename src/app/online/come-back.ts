@@ -34,9 +34,13 @@ async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, aw
   x.searching(true); clearAttempt();
   const g = attempts.current(), policy = was.ranked ? RANKED : UNRATED, since = now();
   let until = since + leftMs, missing = 0;
-  if (was.quick) conn.apply({ type: 'quick', policy, rankedMode: was.rankedMode, since });
-  if (side === 0) { conn.apply({ type: 'hosting', privateRoom: was.privateRoom, policy }); conn.apply({ type: 'roomCode', code: was.code }); conn.apply({ type: 'connecting' }); }
+  // The steps of a fresh match to this seat: a search is seated, a code match hosts or joins (`game/online-conn.ts` refuses a mix).
+  if (was.quick) {
+    conn.apply({ type: 'quick', policy, rankedMode: was.rankedMode, since });
+    conn.apply({ type: 'searching' }); conn.apply({ type: 'seated', role: side === 0 ? 'host' : 'guest', code: was.code });
+  } else if (side === 0) { conn.apply({ type: 'hosting', privateRoom: was.privateRoom, policy }); conn.apply({ type: 'roomCode', code: was.code }); }
   else conn.apply({ type: 'joining', code: was.code, privateRoom: was.privateRoom, policy });
+  if (side === 0) conn.apply({ type: 'connecting' });
   x.holdSeat(was.seat);
   g.run(r => { r.pinned = was.peer; r.ticket = was.ticket; if (was.challenge) r.challengeRules = was.result.rules; });
   const finder = createReconnect<OnlineAttemptState>({
