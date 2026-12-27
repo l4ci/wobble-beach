@@ -16,6 +16,7 @@ import { drawSandGimmicks } from './gimmicks';
 import type { HudRules, HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
+import { uiK } from './text';
 import { setViewTransform, type View } from './view';
 import type { FaceKind } from '../config/face-kind';
 import type { Skin } from './skins/types';
@@ -108,7 +109,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
       }
     }
   }
-  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK); }
+  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK, uiK(view)); }
   // Motion trail: opacity follows the ball speed (smoothed by the host); the trail ends at the drawn ball
   if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
     for (let i = 0; i < trail.length; i++) {

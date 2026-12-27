@@ -1,6 +1,6 @@
 import { artworkGroup } from './registry';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, decl, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, decl, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -837,6 +837,29 @@ const canvasBallImpact: LibraryCase = {
   },
 };
 
+/** #2940: the game's bubble at three times its size on a transparent canvas, so a spec can measure where the ink lands. */
+const canvasReactionBubbles: LibraryCase = {
+  ...decl('canvas-reaction-bubbles'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · reaction bubbles', group: 'Canvas',
+  description: "The speech bubble over a wobble for all six reactions, first with the emojis of this device, then with the text signs a device without colour emojis shows.",
+  sources: [{ file: 'src/render/reaction-bubble.ts', symbol: 'drawReactionBubble' }, { file: 'src/render/reaction-glyph.ts', symbol: 'reactionGlyph' }, { file: 'src/config/reactions.ts', symbol: 'REACTION_EMOJI / REACTION_SIGNS' }],
+  owners: ['blob'], capabilities: 'Production bubble renderer. The emojis look different on each system; on a system without them both rows show the signs.',
+  expectations: REACTION_STATES.map(state => ({ state, selector: `canvas[data-reaction-bubble="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawReactionBubble }, { REACTION_IDS, REACTION_SIGNS }] = await Promise.all([
+      import('../../../src/render/reaction-bubble'), import('../../../src/config/reactions'), document.fonts.load('22px "Luckiest Guy"'),
+    ]);
+    const grid = sheet('Reaction bubbles · emoji / text sign'), scale = 3;
+    for (const kind of ['emoji', 'sign'] as const) for (const id of REACTION_IDS) {
+      const { canvas, paint } = figure(grid, 'reactionBubble', `${kind}-${id}`, 168, 168);
+      paint.scale(scale, scale);
+      const at = { x: 28, y: 152 };   // the blob itself stands below the picture
+      if (kind === 'emoji') drawReactionBubble(paint, at, { id, alpha: 1 });
+      else drawReactionBubble(paint, at, { id, alpha: 1 }, 1, 1, { text: REACTION_SIGNS[id], emoji: false });
+      drawn(canvas);
+    }
+  },
+};
+
 /** Loose-part swing (#2302); each state steps the swing with [ticks, dx, dy] runs, dx multiplied by the blob's facing. */
 const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'] as const;
 const canvasLooseParts: LibraryCase = {
@@ -875,7 +898,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

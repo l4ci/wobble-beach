@@ -41,6 +41,7 @@ canvas-monocle single-sheet-atom
 canvas-octopus single-sheet-atom
 canvas-patterns single-sheet-atom
 canvas-present-ball single-sheet-atom
+canvas-reaction-bubbles single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
 canvas-seasons single-sheet-atom

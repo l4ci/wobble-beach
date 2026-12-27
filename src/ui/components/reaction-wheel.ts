@@ -1,13 +1,11 @@
 import { REACTION_IDS, type ReactionId } from '../../config/reactions';
 import { t, type TextKey } from '../../i18n';
-import { icon } from './icon';
-import { glyphs, registry } from '../../render/icons/reaction-registry';
+import { reactionGlyph } from '../../render/reaction-glyph';
 
-/** Accessible name of each reaction; the slot shows only its drawing. */
+/** Accessible name of each reaction; the slot shows only its glyph. */
 const NAMES: Readonly<Record<ReactionId, TextKey>> = {
   thumbs: 'reaction.thumbs', laugh: 'reaction.laugh', handshake: 'reaction.handshake', sad: 'reaction.sad', wave: 'reaction.wave', target: 'reaction.target',
 };
-const drawing = (id: ReactionId): string => icon(glyphs.find(g => g.id === id)!.iconId, registry);
 
 /** Wheel radius (CSS px) from the centre to a slot centre. */
 const RADIUS = 62;
@@ -46,7 +44,7 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
   const slots = REACTION_IDS.map((id, k) => {
     const b = document.createElement('button');
     const a = (90 - 60 * k) * Math.PI / 180;
-    b.type = 'button'; b.className = 'reaction-slot'; b.innerHTML = drawing(id); b.dataset.slot = String(k); b.setAttribute('role', 'menuitem');
+    b.type = 'button'; b.className = 'reaction-slot'; b.dataset.slot = String(k); b.setAttribute('role', 'menuitem');
     b.setAttribute('aria-label', t(NAMES[id]));
     b.style.left = `${Math.round(Math.cos(a) * RADIUS)}px`; b.style.top = `${Math.round(-Math.sin(a) * RADIUS)}px`;
     b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') onPick(k); });
@@ -57,6 +55,12 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
   wait.className = 'reaction-wait'; wait.setAttribute('aria-live', 'polite');
   el.append(wait);
   root.append(el);
+  /** Fills the slots on the first opening: finding out what the device can draw costs a canvas read. */
+  let filled = false;
+  const fill = (): void => {
+    filled = true;
+    REACTION_IDS.forEach((id, k) => { const glyph = reactionGlyph(id); slots[k].textContent = glyph.text; slots[k].classList.toggle('sign', !glyph.emoji); });
+  };
   let last = '';
   return {
     el,
@@ -67,6 +71,7 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
       last = key;
       el.hidden = !v.open;
       if (!v.open) return;
+      if (!filled) fill();
       el.style.left = `${Math.round(v.x)}px`; el.style.top = `${Math.round(v.y)}px`;
       el.classList.toggle('touch', v.touch);
       el.classList.toggle('grid', v.grid);
