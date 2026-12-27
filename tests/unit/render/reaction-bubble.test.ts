@@ -12,11 +12,13 @@ afterEach(() => { glyph.emoji = true; });
 
 const BLOB = { x: 200, y: 300 };
 /** Draws one bubble with a font whose ink measures `w` x `h`; returns the box and the ink in world coordinates. */
-function draw(ink: { w: number; h: number }, zoom?: number) {
+function draw(ink: { w: number; h: number }, view?: { s: number; x0: number; x1: number }, blob = BLOB) {
   let sx = 1, tx = 0, ty = 0;
   const at = (x: number, y: number): [number, number] => [tx + x * sx, ty + y * sx];
   let box = { x0: 0, y0: 0, x1: 0, y1: 0 }, text = { value: '', x0: 0, y0: 0, x1: 0, y1: 0 };
+  let tip = 0;
   const { ctx } = recordingCanvas({ handlers: {
+    lineTo: (x: number, y: number) => { if (y === 0) tip = at(x, y)[0]; },
     translate: (x: number, y: number) => { [tx, ty] = at(x, y); },
     scale: (k: number) => { sx *= k; },
     roundRect: (x: number, y: number, w: number, h: number) => { const [x0, y0] = at(x, y), [x1, y1] = at(x + w, y + h); box = { x0, y0, x1, y1 }; },
@@ -27,8 +29,8 @@ function draw(ink: { w: number; h: number }, zoom?: number) {
       text = { value, x0, y0, x1, y1 };
     },
   } });
-  drawReactionBubble(ctx, BLOB, { id: 'laugh', alpha: 1 }, 1, zoom);
-  return { box, text };
+  drawReactionBubble(ctx, blob, { id: 'laugh', alpha: 1 }, 1, view);
+  return { box, text, tip };
 }
 const middle = (r: { x0: number; y0: number; x1: number; y1: number }) => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
 
@@ -47,10 +49,18 @@ describe('reaction bubble', () => {
   });
 
   it('grows with the zoom of a small screen from the same foot above the blob', () => {
-    const one = draw({ w: 30, h: 28 }), two = draw({ w: 30, h: 28 }, 2);
+    const one = draw({ w: 30, h: 28 }), two = draw({ w: 30, h: 28 }, { s: 0.45, x0: 0, x1: 800 });
     expect(two.box.x1 - two.box.x0).toBeCloseTo(2 * (one.box.x1 - one.box.x0), 6);
     expect(two.text.x1 - two.text.x0).toBeCloseTo(60, 6);
     expect(two.box.y1).toBeLessThan(BLOB.y);
+  });
+
+  // A phone held upright (390 px for the 800 wide court) and a blob at each outer wall.
+  it.each([31, 769])('keeps the box on the screen with the blob at x %d, and the tail at the blob', x => {
+    const { box, text, tip } = draw({ w: 30, h: 28 }, { s: 390 / 800, x0: 0, x1: 800 }, { x, y: 300 });
+    expect(box.x0).toBeGreaterThan(1); expect(box.x1).toBeLessThan(799);
+    expect(tip).toBeCloseTo(x, 6);
+    expect(middle(text)[0]).toBeCloseTo(middle(box)[0], 6);
   });
 
   it('writes the text sign when the device has no colour emoji', () => {

@@ -875,7 +875,7 @@ const canvasReactionBubbles: LibraryCase = {
       paint.scale(scale, scale);
       const at = { x: 28, y: 152 };   // the blob itself stands below the picture
       if (kind === 'emoji') drawReactionBubble(paint, at, { id, alpha: 1 });
-      else drawReactionBubble(paint, at, { id, alpha: 1 }, 1, 1, { text: REACTION_SIGNS[id], emoji: false });
+      else drawReactionBubble(paint, at, { id, alpha: 1 }, 1, undefined, { text: REACTION_SIGNS[id], emoji: false });
       drawn(canvas);
     }
   },
