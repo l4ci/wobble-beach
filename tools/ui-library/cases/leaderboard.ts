@@ -3,7 +3,7 @@ export { order } from './leaderboard.decl';
 import type { FixtureContext, LibraryCase, Mutable, SourceRef, StateExpectation } from '../types';
 import { cardRoot } from '../case-setup';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } from '@wobble/shared/protocol';
+import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PodiumLook, PublicProfile } from '@wobble/shared/protocol';
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import type { LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { onlineView } from '../net-fixture';
@@ -48,7 +48,7 @@ const set = (status: LeaderboardView['status'], next: LeaderboardReply | null) =
   await painted();
 };
 /** The picture and the wobbles draw after the markup stands. */
-const painted = async (): Promise<void> => { while (document.querySelector('#m-leaderboard :is(.beach-back, #lb-foot:not([hidden]) canvas):not([data-ready])')) await new Promise(done => requestAnimationFrame(done)); };
+const painted = async (): Promise<void> => { while (document.querySelector('#m-leaderboard :is(.beach-back, .lb-step canvas, #lb-foot:not([hidden]) canvas):not([data-ready])')) await new Promise(done => requestAnimationFrame(done)); };
 
 async function mount(fixture: FixtureContext, visibility: 'public' | 'private', initial: LeaderboardView): Promise<void> {
   const view: Mutable<LeaderboardView> = { ...initial };
@@ -147,7 +147,7 @@ const expectations: StateExpectation[] = [
   { state: 'scopes', selector: `${TABS} #lb-scope-continent[aria-selected="false"]`, text: key('screens.leaderboard.continent.EU') },
   { state: 'scopes', selector: `${TABS} #lb-scope-country[aria-selected="false"]`, text: key('country.DE') },
   { state: 'scopes', selector: '.lb-board .lb-row:nth-child(2) .lb-name', text: 'Kenji' },
-  { state: 'scope-country', selector: `${TABS} #lb-scope-country[aria-selected="true"]`, text: key('country.DE'), act: () => click('#lb-scope-country') },
+  { state: 'scope-country', selector: `${TABS} #lb-scope-country[aria-selected="true"]`, text: key('country.DE'), act: async () => { await regional(REGIONAL)(); await click('#lb-scope-country'); } },
   { state: 'scope-country', selector: `${at(1, '.you')} .lb-block`, text: '1', also: '#lb-foot .lb-place' },
   { state: 'scope-country', selector: `${at(2)} .lb-plate-name`, text: 'Lena', absent: `${at(3)}, .lb-row` },
   { state: 'scope-fallback', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-country', act: regional(REGIONAL.slice(0, 1)) },
@@ -211,6 +211,44 @@ const modesCase: LibraryCase = {
     { state: 'turbo-inactive', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meIdleIn', 'menu.online.rankedTurbo', { days: 30 }), also: '#lb-foot #lb-play', act: pickMode('turbo', inMode('turbo', { state: 'inactive', rating: 1031, games: 4, provisional: true, hidden: false }, CLASSIC_ME, TURBO_TOP.filter(r => !r.you))) },
   ],
   mount: fixture => mount(fixture, 'public', { status: 'ready', reply: { ...inMode('classic'), regional: REGIONAL } }),
+};
+
+// ---------------------------------------------------------------- The podium in the players' own outfits (#2936)
+const worn = (color: string, ...parts: string[]): PodiumLook => ({ skin: 'bumps', parts, color });
+const LOOKS = {
+  unicorn: worn('Einhorn', 'unicornhorn', 'unicornmane', 'unicornbody'), musketeer: worn('Rot', 'musketeerhat', 'musketeerbeard', 'musketeertabard'),
+  wizard: worn('Lila', 'wizard:blau', 'batwings'), spiky: { ...worn('Gr\u00fcn', 'antlers'), skin: 'spiky' },
+  tall: worn('Blau', 'knighthelmet', 'batwings'), wide: worn('Orange', 'sombrero', 'batwings'),
+  unknown: { ...worn('Neon2030', 'hat-from-2030', 'antlers'), skin: 'cube-2030' },
+} satisfies Record<string, PodiumLook>;
+const DRESSED: LeaderboardRow[] = [{ ...TOP[0]!, look: LOOKS.unicorn }, { ...TOP[1]!, look: LOOKS.wizard }, { ...TOP[2]!, country: 'FR', look: LOOKS.musketeer }, ...TOP.slice(3)];
+/** The wobble on a step, and its flag on the plate below. */
+const stood = (column: number, place = column): string => `${at(column, `.place-${place}`)}:has(.lb-plate-foot > .flag-icon) .lb-step > .beach-figure > canvas[data-ready]`;
+/** A Classic board on the Classic tab: the states share one screen, and after `turbo` its reply alone would be the wait for a Turbo board. */
+const onClassic = (next: LeaderboardReply) => async (): Promise<void> => { await set('ready', next)(); await pickMode('classic', next)(); };
+const onBoard = (top: LeaderboardRow[], me: LeaderboardMe = { state: 'unrated' }) => onClassic({ ...reply(me, top), mode: 'classic', modes: { classic: me, turbo: { state: 'unrated' } } });
+const podiumCase: LibraryCase = {
+  ...decl('leaderboard-podium'), title: 'Leaderboard \u00b7 podium in own outfits', group: 'Screens', owners: ['m-leaderboard'],
+  description: `The first three players stand on the podium as their own wobbles (#2936), in the look of their public profile, with the flag beside the rating. Three outfits; you among them, drawn from your own profile; a tie on place 2; a player without a look to show, who keeps the flag on the pole; two players; items and a colour this version does not know; the Turbo board; the board of a country; and three outfits with the tallest hat and the widest parts. The room over the steps is the same with flags and with wobbles. ${NOTE}`,
+  sources: [{ file: 'src/ui/screens/leaderboard.ts', symbol: 'podium / podiumFigures', selector: '.lb-steps' }, { file: 'packages/shared/src/protocol/leaderboard.ts', symbol: 'LeaderboardRow.look' }],
+  obligations: ['Who gets a look is covered by packages/server/test/leaderboard-podium.test.ts; the markup and the figures by tests/unit/ui/leaderboard-screen.test.ts; that every outfit stays inside the picture by tests/ui-library/leaderboard-layout.spec.ts.'],
+  capabilities: 'Real leaderboard factory, beach picture, flags and wobble renderer; the leaderboard port answers with the reply the case sets.',
+  expectations: [
+    { state: 'outfits', selector: stood(1), absent: '.lb-pole', act: onBoard(DRESSED) },
+    { state: 'outfits', selector: stood(2) }, { state: 'outfits', selector: stood(3) },
+    { state: 'you', selector: at(2, '.you[aria-current="true"] .lb-step canvas[data-ready]'), also: `${at(2)} .lb-plate-foot > .flag-icon`, absent: '.lb-pole', act: onBoard(DRESSED.map(r => ({ ...r, you: r.rank === 2 })), mine(2)) },
+    { state: 'tie', selector: stood(2), also: stood(3, 2), absent: '.lb-steps .place-3, .lb-pole', act: onBoard(DRESSED.map((r, i) => i === 2 ? { ...r, rank: 2, rating: 1688 } : r)) },
+    { state: 'no-look', selector: `${at(2, '.place-2')} .lb-step > .lb-pole > .flag-icon`, also: stood(1), absent: `${at(2)} :is(.beach-figure, .lb-plate-foot > .flag-icon)`, act: onBoard(DRESSED.map((r, i) => i === 1 ? TOP[1]! : r)) },
+    { state: 'two', selector: stood(2), also: stood(1), absent: at(3), act: onBoard(DRESSED.slice(0, 2)) },
+    { state: 'unknown-items', selector: stood(1), also: stood(3), act: onBoard(DRESSED.map((r, i) => i === 0 ? { ...r, look: LOOKS.unknown } : r)) },
+    { state: 'turbo', selector: stood(1), also: `${MODES} #lb-mode-turbo[aria-selected="true"]`, absent: '.lb-pole', act: async () => { await onBoard(DRESSED)(); await pickMode('turbo', inMode('turbo', PROVISIONAL_ME, CLASSIC_ME, TURBO_TOP.map((r, i) => i < 3 ? { ...r, look: [LOOKS.spiky, LOOKS.musketeer, LOOKS.unicorn][i]! } : r)))(); } },
+    { state: 'country', selector: stood(1), also: `${TABS} #lb-scope-country[aria-selected="true"]`, absent: at(3), act: async () => {
+      await onClassic({ ...inMode('classic'), regional: [REGIONAL[0]!, { ...REGIONAL[1]!, top: [row(1, 'Lena', 'DE', 1712, { look: LOOKS.spiky }), row(2, 'Ada', 'DE', 1688, { you: true })], me: mine(2) }] })();
+      await click('#lb-scope-country'); await painted();
+    } },
+    { state: 'tall-wide', selector: stood(1), also: stood(2, 1), act: onBoard([row(1, LONG, 'AT', 1712, { look: LOOKS.tall }), row(1, 'WWWWWWWWWWWWWWWWWW', 'TR', 1712, { look: LOOKS.wide }), row(1, 'Bartholomew Sandy', 'GB', 1712, { look: LOOKS.wide, provisional: true }), row(4, 'Bo', 'AT', 1604)]) },
+  ],
+  mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply({ state: 'unrated' }, DRESSED) }),
 };
 
 /** Canonical group export consumed by manifest discovery. */
@@ -445,4 +483,4 @@ const playerFriendsCase: LibraryCase = {
   ],
   mount: mountPlayerFriendsCase,
 };
-export const catalogCases = [...leaderboardCases, modesCase, playerCase, playerModesCase, ownModesCase, ownCase, ownPageCase, playerFriendsCase];
+export const catalogCases = [...leaderboardCases, modesCase, podiumCase, playerCase, playerModesCase, ownModesCase, ownCase, ownPageCase, playerFriendsCase];

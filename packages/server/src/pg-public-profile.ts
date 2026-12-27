@@ -1,11 +1,15 @@
 import type pg from 'pg';
 import { liveAccount } from './pg-read-fence';
-import type { PublicProfileStore } from './public-profile';
+import type { ProfileLook } from '@wobble/shared';
+import { seenByStranger, type PublicProfileStore } from './public-profile';
 import { publicStatsOf } from './achievement-progress';
 import { progressRowOf, type ProgressColumns } from './pg-achievement-progress';
 import { storedLook, storedVisibilitySql } from './pg-board-entry-store';
 
 interface Row extends ProgressColumns { account_id: string; visibility: 'public' | 'friends'; name: string; country: string; xp: string | null; rating: number | null; games: number | null; turbo_rating: number | null; turbo_games: number | null; look: unknown }
+
+/** The entry `e` is a profile a read finds: published, not private, and its account not in a pending deletion. The one condition of both reads. */
+const READABLE = `e.name IS NOT NULL AND ${storedVisibilitySql('e')} <> 'private' AND ${liveAccount('e.account_id')}`;
 
 /**
  * One statement by the unique public id (#2325): a private or unpublished entry (a Friends one reads with its visibility, #2326) and an account whose deletion is pending answer no
@@ -20,7 +24,10 @@ LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.
 LEFT JOIN ratings r ON r.account_id = e.account_id
 LEFT JOIN turbo_ratings tr ON tr.account_id = e.account_id
 LEFT JOIN achievement_progress p ON p.account_id = e.account_id AND p.profile_id = e.profile_id
-WHERE e.public_id = $1 AND e.name IS NOT NULL AND ${storedVisibilitySql('e')} <> 'private' AND ${liveAccount('e.account_id')}`;
+WHERE e.public_id = $1 AND ${READABLE}`;
+
+/** Several profiles by the same unique index, only what decides over a look (#2936). */
+const LOOKS = `SELECT e.public_id, ${storedVisibilitySql('e')} AS visibility, e.look FROM board_entries e WHERE e.public_id = ANY($1::text[]) AND ${READABLE}`;
 
 export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
   return {
@@ -32,6 +39,15 @@ export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
         turbo: r.turbo_rating === null ? null : { rating: r.turbo_rating, games: r.turbo_games! },
         look: storedLook(r.look), stats: publicStatsOf(progressRowOf(r)),
       };
+    },
+    async strangerLooks(publicIds) {
+      const looks = new Map<string, ProfileLook>();
+      if (!publicIds.length) return looks;
+      for (const r of (await pool.query<Pick<Row, 'visibility' | 'look'> & { public_id: string }>(LOOKS, [publicIds])).rows) {
+        const look = storedLook(r.look);
+        if (look && seenByStranger(r.visibility)) looks.set(r.public_id, look);
+      }
+      return looks;
     },
     async publicIdOf(accountId) {
       const r = (await pool.query<{ public_id: string }>('SELECT public_id FROM board_entries WHERE account_id = $1 AND profile_id IS NOT NULL', [accountId])).rows[0];

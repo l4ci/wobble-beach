@@ -3,7 +3,7 @@ import { ROUTES, type FriendsOnlyProfile, type PublicProfile } from '@wobble/sha
 import type { DepsOf } from '../app';
 import { clientKey } from '../client-ip';
 import { authenticate, bearer, cookieSecret } from '../http/auth';
-import { publicProfileReader, type RankSource } from '../public-profile';
+import { publicProfileReader, seenByStranger, type RankSource } from '../public-profile';
 import { LEADERBOARD_GUEST_PER_MINUTE } from './leaderboard';
 
 /** Profile reads per client address and minute (#2325): the leaderboard's guest budget, in a budget of its own. */
@@ -32,7 +32,7 @@ export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<'hashSecr
     const read = await profiles.read(app.now(), req.params.publicId);
     if (!read) return reply.code(404).send(NOT_FOUND);
     const stand = viewer === null ? null : await deps.store.friends.relation(viewer, read.accountId, app.now());
-    if (read.visibility === 'friends' && stand?.relation !== 'self' && stand?.relation !== 'friend') {
+    if (!seenByStranger(read.visibility) && stand?.relation !== 'self' && stand?.relation !== 'friend') {
       return reply.code(403).send({ error: 'friends-only', name: read.profile.name, canRequest: stand?.canRequest ?? false, ...(stand ? { relation: stand.relation } : {}) } satisfies FriendsOnlyProfile);
     }
     // The score only for a friend (#2329): `relation` carries it for no other relation.
