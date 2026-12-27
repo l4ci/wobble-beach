@@ -343,9 +343,9 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 
 ### Playtest votes (#2982)
 
-After a playtest match a player can rate the new moves and leave a comment of up to 300 characters, also without an account. The API stores one row per device in `playtest_votes`: a random number the browser made, the thumbs, the comment, the kind of controls and whether the last match was against the bot or online. It stores no account and no address. A row goes 90 days after its last change, or when the player sends an empty opinion. The table takes 50,000 rows; after that new devices get a 503 and known ones can still change theirs. An address may send 6 votes a minute and 40 an hour, counted in memory only.
+After a playtest match a player can rate the new moves and leave a comment of up to 300 characters, also without an account. The API stores one row per device in `playtest_votes`: a random number the browser made, the thumbs, the comment, the kind of controls and whether the last match was against the bot or online. It stores no account and no address. A row goes 90 days after its last change, or when the player sends an empty opinion. The table takes 50,000 rows; after that new devices get a 503 and known ones can still change theirs. An address may send 6 votes a minute and 40 an hour, and all addresses together have a total limit an hour. All limits are counted in memory only.
 
-`PLAYTEST_VOTES=off` in `deploy/.env` stops the votes; recreate the `api` container. The game then shows neither the question nor the link. Stored votes stay until their 90 days are over.
+`PLAYTEST_VOTES=off` in `deploy/.env` stops the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
 
 Read the result (read-only):
 
