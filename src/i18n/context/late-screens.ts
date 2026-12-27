@@ -253,4 +253,5 @@ export const ctxLateScreens = {
   'screens.career.state.locked': 'State of a career opponent not yet open (beat the ones before first). Keep under 14 characters.',
   'screens.career.replay': 'Button: play an already beaten career opponent again (pays only the normal match reward). Keep under 14 characters.',
   'screens.publicProfile.provisional': 'Follows the rating in a box of the public player profile, after a dot: "Rating 1031 · provisional". The rating can still move a lot because the player has few ranked matches. One lowercase word, max ~14 characters.',
+  'screens.inv.largerList': 'Accessible name of the arrow button on the upper edge of the wardrobe on a phone held upright. It is on while the item list is pulled up. Max ~24 characters.',
 } satisfies Record<keyof typeof deLateScreens, string>;

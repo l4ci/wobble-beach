@@ -8,7 +8,8 @@ import { registry as achievements } from '../../render/icons/achievement-registr
 const drawings = { ...cosmetics, ...achievements };
 export type ChipIconId = keyof typeof drawings;
 
-export interface ChipSpec { id: string; label: string; icon: ChipIconId | '' }
+/** `art`: ready markup of a picture that replaces the icon, for example the worn item of a wardrobe category (#2934). */
+export interface ChipSpec { id: string; label: string; icon: ChipIconId | ''; art?: string }
 
 /** Index of the chip a key moves to (arrows wrap, Home and End jump), or -1 when the key is not a row key. */
 export function chipKeyTarget(count: number, index: number, key: string): number {
@@ -28,7 +29,7 @@ export function chipRowHtml(chips: readonly ChipSpec[], active: string, controls
   return chips.map(c => {
     const on = c.id === active;
     return `<button type="button" class="chip${on ? ' on' : ''}" role="tab" id="${esc(chipId(idPrefix, c.id))}" data-chip="${esc(c.id)}" aria-selected="${on}" tabindex="${on ? 0 : -1}"` +
-      `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${c.icon ? icon(c.icon, drawings) : ''}</span>${esc(c.label)}</button>`;
+      `${controls ? ` aria-controls="${esc(controls)}"` : ''}><span class="ci" aria-hidden="true">${c.art ?? (c.icon ? icon(c.icon, drawings) : '')}</span>${esc(c.label)}</button>`;
   }).join('');
 }
 
@@ -84,6 +85,7 @@ export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): v
     const to = from < 0 ? -1 : chipKeyTarget(list.length, from, (e as KeyboardEvent).key);
     if (to < 0) return;
     e.preventDefault();
+    e.stopPropagation();   // the menu keyboard would move the focus a second time (#2934)
     onSelect(list[to]!);
     row.querySelector<HTMLElement>(`[data-chip="${CSS.escape(list[to]!)}"]`)?.focus();
     revealActiveChip(row);

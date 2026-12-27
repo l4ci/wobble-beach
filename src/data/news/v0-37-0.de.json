@@ -1,0 +1,27 @@
+{
+  "headline": "Version 0.37.0: Live zuschauen, Turniere mit Freunden, zwölf Kostüme",
+  "extract": "Sieh Online-Matches live zu, spiel Turniere mit deinen Freunden und trag zwölf neue Kostüme.",
+  "body": [
+    "## Neu",
+    "",
+    "- Sieh laufenden Online-Matches live zu. Im Online-Bereich stehen die Matches, die gerade laufen, und ein Auge zeigt, wie viele Personen zuschauen",
+    "- Spiel Online-Turniere mit Freunden. Öffne einen Raum mit 4, 8 oder 16 Plätzen, verschick den Link, und alle spielen denselben Turnierbaum auf ihrem eigenen Gerät",
+    "- Zwölf Kostüm-Sets: Einhorn, Bodybuilder, Astronaut, Kampfjetpilot, Golfer, Maskierter Rächer, Musketier, Soldat, Roboter, Dinosaurier, Zauberer und Flamingo. Der Roboter hat einen eigenen Ball",
+    "",
+    "## Verbessert",
+    "",
+    "- Nach einem Netzausfall geht ein Online-Match viel schneller weiter",
+    "- Beide Spieler sehen ein Online-Match genauer im gleichen Takt",
+    "- Alle neun Arenen haben höhere Hintergründe. Das Stadion ist ruhiger, und die La-Ola-Welle kommt seltener",
+    "- Die Umkleide zeigt auf Handys und hochkant gehaltenen Tablets mehr Teile auf einmal",
+    "- Reaktionen sind wieder normale Emojis",
+    "- Der Applaus dauert länger und klingt aus",
+    "- Das Menü lädt schneller",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Profilwechsel bleibt erhalten, wenn du die Seite sofort neu lädst",
+    "- Die Umkleide reicht auf Handys bis an den Bildschirmrand",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

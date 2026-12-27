@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { chipKeyTarget, chipRowHtml } from '../../../src/ui/components/chip-row';
+import { expect, it, vi } from 'vitest';
+import { bindChipRow, chipKeyTarget, chipRowHtml } from '../../../src/ui/components/chip-row';
 
 it('arrow keys step through the chips and wrap, Home and End jump, other keys do nothing', () => {
   expect(chipKeyTarget(4, 1, 'ArrowRight')).toBe(2);
@@ -24,4 +24,24 @@ it('renders one tab button per chip: icon, label, only the active one in the Tab
   expect(html.match(/<svg /g)).toHaveLength(2);
   expect(html).not.toMatch(/role="img"|aria-label=/);
   expect(html).not.toContain('cosmetic:palette');
+});
+it('a picture replaces the icon and keeps the name', () => {
+  const html = chipRowHtml([{ id: 'a', label: 'Alpha', icon: 'achievement:star', art: '<img src="x">' }], 'a');
+  expect(html).toContain('<span class="ci" aria-hidden="true"><img src="x"></span>Alpha');
+  expect(html).not.toContain('<svg');
+});
+// #2934: the menu keyboard also moves the focus on an arrow key. The row takes the key for itself, so one press is one step.
+it('an arrow key the row uses goes no further; any other key does', () => {
+  const chip = { dataset: { chip: 'a' }, closest: () => chip, focus() {} } as unknown as HTMLElement;
+  const handlers: Record<string, (e: unknown) => void> = {};
+  const row = { setAttribute() {}, addEventListener: (type: string, run: (e: unknown) => void) => { handlers[type] = run; },
+    querySelectorAll: () => [chip, { dataset: { chip: 'b' } }], querySelector: () => null } as unknown as HTMLElement;
+  vi.stubGlobal('CSS', { escape: (id: string) => id });
+  const picked: string[] = [];
+  bindChipRow(row, id => picked.push(id));
+  const press = (key: string) => { let stopped = false; handlers.keydown!({ key, target: chip, preventDefault() {}, stopPropagation() { stopped = true; } }); return stopped; };
+  expect(press('ArrowRight')).toBe(true);
+  expect(press('ArrowDown')).toBe(false);
+  expect(picked).toEqual(['b']);
+  vi.unstubAllGlobals();
 });

@@ -253,4 +253,5 @@ export const enLateScreens = {
   'screens.career.state.locked': "Locked",
   'screens.career.replay': "Play again",
   'screens.publicProfile.provisional': 'provisional',
+  'screens.inv.largerList': 'Larger list',
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

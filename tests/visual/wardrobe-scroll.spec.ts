@@ -75,11 +75,11 @@ test('colour, variant and category drags scroll without picking @mobile', async 
   await strip.evaluate(el => { el.scrollLeft = 0; });
   await drag(page, page.locator('#inv-vbar .inv-sw').nth(1), -120, 0);
   await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-  await expect(page.locator('#inv-subcats [data-chip="hair"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#inv-cats [data-chip="hair"]')).toHaveAttribute('aria-selected', 'true');
   expect(await selection(page)).toEqual(before);
-  const catsStart = await page.locator('#inv-subcats').evaluate(el => el.scrollLeft);   // the second row scrolls (#2608); level 1 fits
+  const catsStart = await page.locator('#inv-cats').evaluate(el => el.scrollLeft);   // the one upright row scrolls (#2934)
   await drag(page, page.locator('[data-chip="hair"]'), -120, 0);
-  await expect.poll(() => page.locator('#inv-subcats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
+  await expect.poll(() => page.locator('#inv-cats').evaluate(el => el.scrollLeft)).toBeGreaterThan(catsStart);
   expect(await selection(page)).toEqual(before);
   await expect(page.locator('#m-inventory')).toBeVisible();
 });

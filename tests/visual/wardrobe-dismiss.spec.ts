@@ -4,7 +4,10 @@ import { PRESETS, unlockedWardrobe } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
+/** The side panel: upright (#2934) a tap beside the sheet does not close it (wardrobe-upright.spec.ts), so a phone is held sideways here. */
 async function boot(page: Page): Promise<void> {
+  const { width, height } = page.viewportSize()!;
+  if (height > width) await page.setViewportSize({ width: height, height: width });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');

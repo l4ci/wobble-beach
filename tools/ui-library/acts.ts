@@ -5,6 +5,7 @@ export const click = (selector: string): void => { (document.querySelector(selec
  * categories and, with two seasons running, the seasons. A tab on the second row needs its level-1 entry first.
  */
 export function pickTab(tab: string): void {
+  if (document.querySelector(`#inv-cats [data-chip="${tab}"]`)) { click(`#inv-cats [data-chip="${tab}"]`); return; }   // upright: one row (#2934)
   const group = ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(tab) ? tab : tab.startsWith('seasonal:') ? 'seasons' : 'wobble';
   const second = `#inv-subcats:not([hidden]) [data-chip="${tab}"]`;
   if (!document.querySelector(second)) click(`#inv-cats [data-chip="${group}"]`);

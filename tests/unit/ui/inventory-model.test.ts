@@ -309,3 +309,18 @@ describe('wardrobe two levels (#2608)', () => {
     expect(tabOfGroup(tabs, 'featured')).toBe(FEATURED_TAB);
   });
 });
+
+describe('upright wardrobe: one list of categories (#2934)', () => {
+  const { categoryEntryOf, wardrobeCategories, wardrobeTabs } = wardrobeModel;
+  const PARTS = ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+  it('holds every category once, in the order of the two levels, without Wobble itself', () => {
+    expect(wardrobeCategories(wardrobeTabs(['winter']))).toEqual(['featured', 'seasons', 'sets', 'ball', ...PARTS]);
+    expect(wardrobeCategories(wardrobeTabs([]))).toEqual(['featured', 'sets', 'ball', ...PARTS]);
+  });
+  it('two running seasons share one entry', () => {
+    expect(wardrobeCategories(wardrobeTabs(['christmas', 'winter'])).filter(id => id === 'seasons')).toHaveLength(1);
+  });
+  it('maps the tab shown to its entry', () => {
+    expect((['seasonal:winter', FEATURED_TAB, SETS_TAB, 'ball', 'head-top'] as const).map(categoryEntryOf)).toEqual(['seasons', 'featured', 'sets', 'ball', 'head-top']);
+  });
+});

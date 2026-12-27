@@ -10,11 +10,10 @@ import { registry as device } from '../../../src/render/icons/device-registry';
 import { registry as flag } from '../../../src/render/icons/flag-registry';
 import { registry as mark } from '../../../src/render/icons/mark-registry';
 import { registry as quest } from '../../../src/render/icons/quest-registry';
-import { registry as reaction } from '../../../src/render/icons/reaction-registry';
 import { registry as rule } from '../../../src/render/icons/rule-registry';
 import { registry as stat } from '../../../src/render/icons/stat-registry';
 
-const registries = { achievement, cosmetic, device, flag, mark, quest, reaction, rule, stat };
+const registries = { achievement, cosmetic, device, flag, mark, quest, rule, stat };
 
 it('includes every drawing registry in the typed inventory', () => {
   const modules = import.meta.glob('../../../src/render/icons/*-registry.ts');

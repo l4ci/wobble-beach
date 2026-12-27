@@ -52,14 +52,6 @@ export const ICON_GROUPS = {
     { id: 'right', iconId: 'mark:right' },
     { id: 'fullscreen', iconId: 'mark:fullscreen' },
   ],
-  reaction: [
-    { id: 'thumbs', iconId: 'reaction:thumbs' },
-    { id: 'laugh', iconId: 'reaction:laugh' },
-    { id: 'handshake', iconId: 'reaction:handshake' },
-    { id: 'sad', iconId: 'reaction:sad' },
-    { id: 'wave', iconId: 'reaction:wave' },
-    { id: 'target', iconId: 'achievement:target' },
-  ],
   flag: [
     { id: 'DE', iconId: 'flag:DE' },
     { id: 'AT', iconId: 'flag:AT' },

@@ -22,12 +22,12 @@ for (const locale of ['de-DE', 'en-US']) {
         await settleHome(page);
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
-        // #1122: the back action is the shared close X on the panel's top right corner, a 32px target.
+        // #1122: the back action is the shared close X on the panel's top right corner, a 32px target; 44px upright (#2934).
         await expect(back).toBeInViewport({ ratio: 1 });
         const x = (await back.boundingBox())!, panel = (await page.locator('#cardwrap').boundingBox())!;
         // The menu factor times 32 (rounded to whole window pixels: 38 at 1280x800, 37 at 1024x768), 24 and 16.
         const k = await menuFactor(page);
-        expect(Math.round(x.width)).toBe(Math.round(32 * k));
+        expect(Math.round(x.width)).toBe(Math.round((height > width ? 44 : 32) * k));
         expect(x.x + x.width).toBeGreaterThan(panel.x + panel.width - 24 * k);
         expect(x.y).toBeLessThan(panel.y + 16 * k);
         await page.locator('[data-chip="ball"]').click();
@@ -62,7 +62,7 @@ for (const locale of ['de-DE', 'en-US']) {
           return inside ? 'inside' : `tile ${tile.top}..${tile.bottom} outside grid ${grid.top}..${grid.bottom}`;
         }, part)).toBe('inside');
         const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(id => id && !id.includes('-chip-')));   // the chips are one tab stop of their own
-        expect(order).toEqual(['inv-buy', 'inv-no', 'inv-back']);
+        expect(order).toEqual(['inv-pull', 'inv-buy', 'inv-no', 'inv-back']);   // the arrow shows upright only
         await page.locator('#inv-no').focus();
         await page.locator('#inv-no').press('Enter');
         await expect(page.locator('#inv-foot')).toBeHidden();
@@ -144,14 +144,13 @@ test('a tapped wardrobe category chip keeps its node and its selected look @mobi
   await page.goto('/dist/index.html');
   await settleHome(page);
   await page.locator('#m-inv1').tap();
-  // Both rows (#2608): level 1 holds New, Seasons (winter runs), Sets, Ball and Wobble; Wobble's categories are on the second row.
-  for (const [row, count] of [['#inv-cats', 5], ['#inv-subcats', 8]] as const) {
-    if (row === '#inv-subcats') await page.locator('#inv-cats [data-chip="wobble"]').tap();
+  // Upright (#2934) one row holds New, Seasons (winter runs), Sets, Ball and Wobble's eight categories.
+  for (const [row, count] of [['#inv-cats', 12]] as const) {
     const chips = page.locator(`${row} [data-chip]`);
     await expect(chips).toHaveCount(count);
     await chips.evaluateAll(nodes => { (window as unknown as { chipNodes: Element[] }).chipNodes = nodes; });
     const ids = await chips.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.chip!));
-    if (row === '#inv-cats') expect(ids).toContain('sets');
+    expect(ids).toContain('sets');
     for (const id of [...ids.slice(1), ids[0]!]) {
       const chip = page.locator(`${row} [data-chip="${id}"]`);
       await chip.scrollIntoViewIfNeeded();
@@ -171,7 +170,6 @@ test('a tapped wardrobe category chip keeps its node and its selected look @mobi
           opacity: Number(style.opacity), onTop: !!top && el.contains(top),
         };
       });
-      // A level 1 tap that closes or opens the second row leaves level 1's own chips in place.
       expect(look, id).toEqual({ kept: true, fill: expect.any(Number), label: expect.any(Number), opacity: 1, onTop: true });
       expect(look.fill, `${id} fill against the panel`).toBeGreaterThanOrEqual(3);
       expect(look.label, `${id} label against the fill`).toBeGreaterThanOrEqual(3);

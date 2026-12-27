@@ -35,7 +35,6 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import type { GameView } from './game-view-load';
 import { requestParticipantMarks } from '../render/participant-marks';
-import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
 import { isMatchPresent } from '../sim/phase-class';
@@ -276,7 +275,6 @@ export function createFrame(d: FrameDeps) {
     } else art?.forgetArena(fxState);
     shownArena = scene.arena?.id; sceneryView.current = scene.backdrop;
     if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
-    if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;
   }
   /** In-game zoom-out (#1559): the live slider value while the zoom bar is open, the stored value on a court in play or in a replay; menus, boards and the attract match see Default. */

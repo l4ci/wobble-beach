@@ -42,7 +42,7 @@ for (const o of OVERLAYS) {
       const w = f.card.r - f.card.l;
       expect(f.gold.l - f.card.l, `${viewport}: gold at the left`).toBeLessThan(w / 4);
       expect(f.card.r - f.help.r, `${viewport}: rarity help at the right`).toBeLessThan(w / 4);
-      expect(Math.abs(f.gold.t - f.help.t), `${viewport}: one header row`).toBeLessThan(4);
+      expect(Math.abs(f.gold.t + f.gold.b - f.help.t - f.help.b) / 2, `${viewport}: one header row`).toBeLessThan(4);
       expect(f.help.l - f.gold.r, `${viewport}: not next to each other`).toBeGreaterThan(40);
       for (const [name, box] of [['gold', f.gold], ['help', f.help]] as const) {
         expect(apart(box, f.ribbon), `${viewport}: ${name} clear of the title ribbon`).toBe(true);
@@ -104,7 +104,8 @@ for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing o
     const frame = await open(page, id, viewport, locale);
     const measure = () => frame.locator('body').evaluate(() => {
       const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
-      const title = document.querySelector<HTMLElement>('#m-title')!;
+      // Upright (#2934) the arrow stands in the place of the title.
+      const title = document.querySelector<HTMLElement>(innerHeight > innerWidth ? '#inv-pull' : '#m-title')!;
       return { title: r(title), clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
         help: r(document.querySelector('#inv-rarity-help .helpbtn')), close: r(document.querySelector('#inv-back')), panel: r(document.querySelector('.rarity-filter:not([hidden])')), vw: innerWidth, vh: innerHeight };
     });

@@ -569,7 +569,6 @@ const reactionPickerTouch: LibraryCase = {
     { state: 'closed', selector: '#react-btn > .inline-icon[data-icon="achievement:bubble"][aria-hidden=true] > svg' },
     { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on', act: pickerState('open') },
     { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on[aria-label]', role: 'menuitem' },
-    { state: 'open', selector: '.reaction-wheel.touch:not([hidden]) .reaction-slot.on[aria-label] > svg[aria-hidden=true]' },
     { state: 'locked', selector: '.reaction-wheel.touch.locked .reaction-wait', act: pickerState('locked') },
   ],
   async mount({ card }) {

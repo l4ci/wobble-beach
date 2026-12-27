@@ -21,12 +21,16 @@ export function homeScale(k: number, m: { width: number; height: number }, brand
   return lo;
 }
 
+/** In a lower upright window the pulled-up wardrobe leaves 26px of beach (wardrobe-upright.css, `max-height:599px`), no room for a figure (#2934). */
+const FIGURE_WINDOW = 600;
+
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
 /** `menuScale` is the menu's zoom factor (#2584); 1 for a window that keeps the phone-sized menu. */
 export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void, menuScale: () => number = () => 1) {
   let brandClearPublished = false, homeKPublished = false;
   let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
+  let lowered: WardrobeViewport | undefined;   // the upright free area over the lowered sheet
   let homeStage: HomeViewport | undefined;
   const observed = new WeakSet<Element>();
   // The canvas rect is read once per layout change; reading it every frame can force layout.
@@ -118,13 +122,15 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const m = metrics();
     if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
     // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
-    // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
-    // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
-    const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
-    const p = rect(panel, m), r = rect(ribbon, m);
-    const portrait = m.height > m.width;
-    wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
-      right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
+    // the scene is the free area beside or above it.
+    const panel = element('#cardwrap')!, p = rect(panel, m);
+    if (m.height <= m.width) return wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8, right: p.left - 8, bottom: m.height - 8 } };
+    // Upright (#2934) the arrow stands on the sheet's edge, so the figure stands above the arrow. The camera keeps 8px of its own at each side,
+    // which this free area does not need. A short phone's pulled-up sheet leaves no room for a figure: it covers the figure where it stood.
+    const tall = !!element('#m-inventory')?.classList.contains('inv-tall'), pull = element('#inv-pull');
+    if (tall && m.height < FIGURE_WINDOW && lowered?.width === m.width && lowered.height === m.height) return wardrobe = lowered;
+    wardrobe = { width: m.width, height: m.height, scene: { left: -2, top: -4, right: m.width + 2, bottom: Math.max(pull ? rect(pull, m).top : p.top, 60) + 2 } };
+    if (!tall && !panel.classList.contains('pulling')) lowered = wardrobe;
     return wardrobe;
   }
   return {

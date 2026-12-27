@@ -7,7 +7,7 @@ vi.mock('../../../src/render/arenas/illustration', () => ({
     return {
       paintBack: (seconds: number, still: boolean) => calls.push(['back', seconds, still]),
       paintHeadlands: () => calls.push(['headlands']),
-      paintFront: (_y0: number, _y1: number, actors: unknown[]) => calls.push(['front', actors.length]),
+      paintFront: (_y1: number, actors: unknown[]) => calls.push(['front', actors.length]),
     };
   },
 }));
