@@ -269,11 +269,12 @@ describe('ball inventory', () => {
 });
 
 
-/** The two chip rows (#2608): level 1 holds New, Seasons, Sets, Ball and Wobble; every other tab sits on the second row. */
-const rowOf = (chip: string): 'inv-cats' | 'inv-subcats' => ['featured', 'seasons', 'sets', 'ball', 'wobble'].includes(chip) ? 'inv-cats' : 'inv-subcats';
+/** Every category is a button of the one list (#2934); running seasons sit in the row above the items. */
+const rowOf = (chip: string): 'inv-cats' | 'inv-subcats' => chip.startsWith('seasonal:') ? 'inv-subcats' : 'inv-cats';
 
 function mount(state: { color: Profile['color']; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const { get } = fakeDom();
+  vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
@@ -359,21 +360,18 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBeNull();
   });
 
-  it('opens on Wobble with its first category, then where the player left it (#2608)', () => {
+  it('opens on Colour, then where the player left it (#2608)', () => {
     const on = (html: string) => [...html.matchAll(/class="chip on"[^>]*data-chip="([^"]+)"/g)].map(x => x[1]);
     const m = mount({ color: 'Orange', inventory: ['bumps'] }, null);
     expect(/data-chip="([^"]+)"/.exec(m.cats.innerHTML)![1]).toBe('featured');
-    expect(on(m.cats.innerHTML)).toEqual(['wobble']);
-    expect(on(m.subcats.innerHTML)).toEqual(['color']);
+    expect(on(m.cats.innerHTML)).toEqual(['color']);
     m.select('body');
     m.screen.show();
-    expect(on(m.subcats.innerHTML)).toEqual(['body']);
+    expect(on(m.cats.innerHTML)).toEqual(['body']);
     m.select('ball');
     m.screen.show();
     expect(on(m.cats.innerHTML)).toEqual(['ball']);
     expect(m.subcats.hidden).toBe(true);
-    m.select('wobble');
-    expect(on(m.subcats.innerHTML)).toEqual(['body']);   // Wobble returns to its own last category
     m.screen.show({ tab: 'sets' });                      // an entry point that names a tab wins
     expect(on(m.cats.innerHTML)).toEqual(['sets']);
   });

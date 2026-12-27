@@ -1,10 +1,11 @@
-// Category buttons (#2934): the chip row's tab list with the icon, or the worn item, over the name. The strip decides its direction in
-// CSS (`.cat-nav`), and everything here works on both axes, so a row and a column are the same component.
+// Category buttons (#2934): the chip row's tab list with the icon, or the worn item, over the name. One component for both forms of the
+// wardrobe: a row that scrolls sideways, or a column that scrolls down (`aria-orientation="vertical"`, which styles and keys read, too).
 import { bindChipRow, renderChipRow, type ChipSpec } from './chip-row';
 
 /** Draws the buttons into `nav`, as `renderChipRow`. A spec with `art` shows that picture in place of the icon. */
-export function renderCategoryNav(nav: HTMLElement, categories: readonly ChipSpec[], active: string, controls: string): void {
+export function renderCategoryNav(nav: HTMLElement, categories: readonly ChipSpec[], active: string, controls: string, column = false): void {
   nav.classList.add('cat-nav');
+  nav.setAttribute('aria-orientation', column ? 'vertical' : 'horizontal');
   renderChipRow(nav, categories, active, controls);
 }
 
@@ -16,6 +17,17 @@ export function centreCategory(nav: HTMLElement): void {
   nav.scrollTop = on.offsetTop + on.offsetHeight / 2 - nav.clientHeight / 2;
 }
 
+/** The smallest button of a column, the gap below it and the room above and below all buttons, in px (category-nav.css). */
+const LEAST = 44, GAP = 4, ABOVE = 3, BELOW = 8;
+/** Button height for a column too low for all its buttons: as many whole ones as fit and half of the next, so the cut one tells that more follow.
+ * A column that holds all of them starts from the smallest, and the styles let the buttons share the rest. */
+export const cutButtonHeight = (height: number, count: number): number => {
+  const room = height - ABOVE;
+  if (count * (LEAST + GAP) - GAP + BELOW <= room) return LEAST;
+  const whole = Math.max(1, Math.floor((room - LEAST / 2) / (LEAST + GAP)));
+  return Math.max(LEAST, (room - whole * GAP) / (whole + .5));
+};
+
 /** Wires the buttons as `bindChipRow`; the wheel moves a strip that scrolls sideways. Call once per element. */
 export function bindCategoryNav(nav: HTMLElement, onSelect: (id: string) => void): void {
   bindChipRow(nav, onSelect);
@@ -24,4 +36,5 @@ export function bindCategoryNav(nav: HTMLElement, onSelect: (id: string) => void
     nav.scrollLeft += e.deltaY;
     e.preventDefault();
   }, { passive: false });
+  new ResizeObserver(() => { nav.style.setProperty('--cat-cut', `${cutButtonHeight(nav.clientHeight, nav.querySelectorAll('[data-chip]').length)}px`); centreCategory(nav); }).observe(nav);
 }

@@ -102,6 +102,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const score = along + across * (overlap > 0 ? 0.3 : 2.5);
       if (score < bestScore) { bestScore = score; best = el; }
     }
+    // A column of tabs (the wardrobe's categories, #2934) is entered at its chosen tab. Below its last tab are only tiles outside the visible list.
+    const column = best?.closest('[aria-orientation="vertical"]'), from = cur.closest('[aria-orientation="vertical"]');
+    if (column !== from) { if (from && d[1] > 0) return; best = column?.querySelector<HTMLElement>('[aria-selected="true"]') ?? best; }
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
   function menuAction(action: MenuAction): void {

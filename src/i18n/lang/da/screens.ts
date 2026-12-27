@@ -251,7 +251,6 @@ export const daScreens = {
   'screens.inv.default': "Standard",
   'screens.inv.categories': "Kategorier",
   'screens.inv.seasons': "Sæsoner",
-  'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Underkategorier",
   'screens.inv.cat.hair': "Hår",
   'screens.inv.cat.head-top': "Hoved",

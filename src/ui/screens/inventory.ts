@@ -1,5 +1,6 @@
 import '../../styles/components/category-nav.css';
 import '../../styles/screens/wardrobe-upright.css';
+import '../../styles/screens/wardrobe-side.css';
 
 import { RARITY_LEVEL, type Rarity } from '../../data/rarity';
 import { levelFor } from '../../profile/level';
@@ -11,7 +12,7 @@ import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, OutfitUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
+import { ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
@@ -22,7 +23,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, groupOf, tabOfGroup, wardrobeLevels, categoryEntryOf, wardrobeCategories, WARDROBE_GROUPS, type WardrobeCategory, type WardrobeGroup } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -75,10 +76,6 @@ function fitCells(width: number, minimum: number, maximum: number, gap: number, 
   const size = (width - gap * (columns - 1)) / columns - extraWidth;
   return { columns, size: Math.max(minimum, Math.min(maximum, Math.floor(size))) };
 }
-
-/** Tabs of the category row; empty slots are left out. */
-const visibleCategories = (): CosmeticCategory[] =>
-  SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
 
 /** Tile name of a part; "bumps/smooth" only for head shapes, else the item name (unknown: the part id). */
 function partLabel(part: string): string {
@@ -144,9 +141,9 @@ export function itemTileHtml(tile: Tile, profile: Pick<Profile, 'ball' | 'color'
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
+  let cat: InventoryTab = 'color';   // Screen-lokaler Zustand (D28)
   let shownTabs: InventoryTab[] = [];
-  const lastIn: Partial<Record<WardrobeGroup, InventoryTab>> = {};   // the tab last shown in each level-1 entry, for the session (#2608)
+  let lastSeason: InventoryTab | undefined;   // the season last shown: its button opens it again (#2608)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   let filterLevel = 1;
   let shown = new Set<Rarity>();
@@ -155,7 +152,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     choices++; dropPreview(); picked = null; selectedSet = null; render();
   } });
   let selectedSet: string | null = null;
-  // An upright screen has the sheet with one category row and two heights (#2934); every other shape keeps the panel with two chip rows.
+  // The one rule for the form (#2934), the same as in the styles: upright (a square window counts) the sheet with a category row and two heights,
+  // else the side panel with a category column.
   const portrait = typeof matchMedia === 'undefined' ? null : matchMedia('(orientation:portrait)');
   const upright = (): boolean => portrait?.matches ?? false;
   let tall = false;
@@ -202,16 +200,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
-  /** Level 1 (#2608): New, Seasons, Sets, Ball, Wobble. Wobble and, with two seasons running, Seasons open the second row. */
-  const groupChip = (group: WardrobeGroup): ChipSpec => {
-    switch (group) {
-      case 'featured': return { id: group, icon: 'achievement:star', label: t('screens.shop.new') };
-      case 'seasons': return { id: group, icon: 'achievement:clock', label: t('screens.inv.seasons') };
-      case 'sets': return { id: group, icon: SETS_ICON, label: t('screens.shop.sets') };
-      case 'ball': return { id: group, icon: SLOTS.find(c => c.slot === 'ball')!.ic, label: t(inventoryCategoryKey('ball')) };
-      case 'wobble': return { id: group, icon: 'achievement:people', label: t('screens.inv.wobble') };
-    }
-  };
   const tabChip = (id: InventoryTab): ChipSpec => {
     const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
     return { id, icon: season ? 'achievement:clock' : category!.ic, label: season ? t(seasonNameKey(season)) : t(inventoryCategoryKey(category!.slot)) };
@@ -226,46 +214,27 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     return color ? `<span class="cat-art cat-color" style="background:${colorBackground(color)}"></span>`
       : ball ? `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas class="cat-art" width="54" height="54" data-thumb="${esc(item!)}"></canvas>`;
   }
-  const categorySpec = (id: WardrobeCategory): ChipSpec => ({ ...id === 'featured' || id === 'seasons' || id === 'sets' || id === 'ball' ? groupChip(id) : tabChip(id), art: wornArt(id) });
+  const categorySpec = (id: WardrobeCategory): ChipSpec => id === 'featured' ? { id, icon: 'achievement:star', label: t('screens.shop.new') }
+    : id === 'seasons' ? { id, icon: 'achievement:clock', label: t('screens.inv.seasons') }
+      : id === 'sets' ? { id, icon: SETS_ICON, label: t('screens.shop.sets') } : { ...tabChip(id), art: wornArt(id) };
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
-  const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
-  const revealChips = (): void => { if (upright()) centreCategory($('inv-cats')); else revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
-  /** Level 1 shows icon and name on every tab while they fit the row, if need be with less room inside each tab. Otherwise only the selected tab keeps
-   * its name (#2813); the others show their icon and are named for the reader and as a tooltip (#2608). */
-  function fitLevelOne(): void {
-    const row = $('inv-cats');
-    if (!row.clientWidth || upright()) return;   // the screen is hidden, or the row scrolls
-    const tooWide = () => row.scrollWidth > row.clientWidth;
-    row.classList.remove('close', 'icons', 'name-only');
-    for (const step of ['close', 'icons', 'name-only']) if (tooWide()) row.classList.add(step);
-    const icons = row.classList.contains('icons');
-    for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
-      if (!icons || chip.getAttribute('aria-selected') === 'true') { chip.removeAttribute('aria-label'); chip.removeAttribute('title'); }
-      else if (!chip.hasAttribute('aria-label')) { const name = chip.textContent?.trim() ?? ''; chip.setAttribute('aria-label', name); chip.title = name; }
-    }
-  }
+  const activeChip = (): HTMLElement | null => $($('inv-subcats').hidden ? 'inv-cats' : 'inv-subcats').querySelector('[data-chip][aria-selected="true"]');
+  const revealChips = (): void => { centreCategory($('inv-cats')); revealActiveChip($('inv-subcats')); };
+  /** The category buttons, and the running seasons above the items while two or more run (#2608). */
   function renderChips(): void {
     const rows = [$('inv-cats'), $('inv-subcats')];
-    const kept = rows.map(row => ({ row, scrollLeft: row.scrollLeft, focused: row.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined }));
-    const tabs = s.profile ? shownTabs : [], levels = wardrobeLevels(tabs, cat), oneRow = upright();
-    const second = oneRow && groupOf(cat) === 'wobble' ? [] : levels.second;
-    if (oneRow) {
-      rows[0].classList.remove('close', 'icons', 'name-only');
-      renderCategoryNav(rows[0], wardrobeCategories(tabs).map(categorySpec), categoryEntryOf(cat), 'inv-grid');
-      paintItemThumbs(rows[0], ctx.query.blobColor(0), 27);
-    } else {
-      rows[0].classList.remove('cat-nav');
-      renderChipRow(rows[0], levels.first.map(groupChip), groupOf(cat), 'inv-grid');
-    }
-    rows[1].hidden = !second.length;
-    el.classList.toggle('inv-two-rows', second.length > 0);
-    renderChipRow(rows[1], second.map(tabChip), cat, 'inv-grid', 'inv-sub');
-    $('inv-grid').setAttribute('aria-labelledby', second.length ? chipId('inv-sub', cat) : chipId('inv-grid', oneRow ? categoryEntryOf(cat) : groupOf(cat)));
-    for (const { row, scrollLeft, focused } of kept) {
+    const kept = rows.map(row => ({ row, scrollLeft: row.scrollLeft, scrollTop: row.scrollTop, focused: row.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined }));
+    const tabs = s.profile ? shownTabs : [], seasons = shopTabSeason(cat) ? tabs.filter(tab => shopTabSeason(tab)) : [], two = seasons.length > 1;
+    renderCategoryNav(rows[0], wardrobeCategories(tabs).map(categorySpec), categoryEntryOf(cat), 'inv-grid', !upright());
+    paintItemThumbs(rows[0], ctx.query.blobColor(0), 27);
+    rows[1].hidden = !two;
+    el.classList.toggle('inv-two-rows', two);
+    renderChipRow(rows[1], two ? seasons.map(tabChip) : [], cat, 'inv-grid', 'inv-sub');
+    $('inv-grid').setAttribute('aria-labelledby', two ? chipId('inv-sub', cat) : chipId('inv-grid', categoryEntryOf(cat)));
+    for (const { row, scrollLeft, scrollTop, focused } of kept) {
       if (focused) row.querySelector<HTMLButtonElement>(`[data-chip="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
-      row.scrollLeft = scrollLeft;
+      row.scrollLeft = scrollLeft; row.scrollTop = scrollTop;
     }
-    fitLevelOne();
   }
   /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
   let footAction: { id: string; action: FootAction } | null = null;
@@ -333,7 +302,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       cat = shopTabSeason(cat) ? (prior < 0 ? undefined : shownTabs.slice(prior + 1).find(id => tabs.includes(id))) ?? SETS_TAB : wardrobeStartTab(seasons, ctx.newUpTo);
     }
     shownTabs = tabs;
-    lastIn[groupOf(cat)] = cat;
+    if (shopTabSeason(cat)) lastSeason = cat;
     const sets = setSections(), ownState = ctx.outfits?.state() ?? 'off';
     // A sign-out or another device's save can take the slot away while it is on trial.
     if (ownAct && (ownState !== 'on' || ownAct.kind !== 'choose' && !p.outfits?.[ownAct.slot])) dropPreview();
@@ -409,9 +378,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (r.bottom > g.bottom - room) grid.scrollTop += (r.bottom - g.bottom + room) / zoom;
     else if (r.top < g.top + room) grid.scrollTop -= (g.top + room - r.top) / zoom;
   }
-  /** Upright (#2934): a pulled-up list lowers for a new choice, so the figure can be judged; when the item bar closes, the list goes back to its place. */
+  /** The chosen tile stays whole when the item bar opens, and the list goes back to its place when it closes (#2934). A pulled-up list lowers for a new choice, so the figure can be judged. */
   function followBar(): void {
-    if (el.hidden || !upright()) { browsing = null; barFor = null; return; }
+    if (el.hidden) { browsing = null; barFor = null; return; }
     const open = $('inv-foot').hidden ? null : selection() ?? picked ?? 'bar';
     if (open === barFor) return;
     barFor = open;
@@ -425,11 +394,21 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** A pulled-up list comes back only with the item bar closed, so the end of a trial also closes the colours of its part. */
   const endTrial = (): void => { if (browsing?.tall) picked = null; };
-  /** The screen turned: the other shape has its own rows and one height. The focus stays on the chosen category, which may stand in the other row now. */
+  // The first tile in view: a turned screen has other columns, so the same scroll distance would show other items (#2934).
+  let shape = upright(), firstPart: string | undefined;
+  $('inv-grid').addEventListener('scroll', () => {
+    const grid = $('inv-grid'); if (upright() !== shape) return;   // the turn itself moved the list
+    const top = grid.getBoundingClientRect().top;
+    firstPart = grid.scrollTop > 0 ? [...grid.querySelectorAll<HTMLElement>('[data-part]')].find(part => { const r = part.getBoundingClientRect(); return (r.top + r.bottom) / 2 > top; })?.dataset.part : undefined;
+  }, { passive: true });
+  /** The screen turned: the other shape has its own place for the categories and one height. Category, choice, trial and the place in the list stay. */
   function turned(): void {
-    const rows = [$('inv-subcats'), $('inv-cats')], focused = rows.some(row => row.contains(document.activeElement));
-    setTall(false); browsing = null; barFor = null; if (el.hidden) return; render(); revealChips();
-    if (focused) rows.find(row => !row.hidden)?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    const first = firstPart; shape = upright();
+    setTall(false); browsing = null; barFor = null; if (el.hidden) return;
+    draw();
+    const grid = $('inv-grid'), tile = first && grid.querySelector(`[data-part="${CSS.escape(first)}"]`)?.closest('.inv-tile');
+    if (tile) grid.scrollTop += (tile.getBoundingClientRect().top - grid.getBoundingClientRect().top) / menuZoom(grid) - 3;
+    followBar(); revealChips();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
   function revealPickedSwatch(strip: HTMLElement): void {
@@ -456,9 +435,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
-    fitLevelOne();
     const grid = $('inv-grid');
     if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
+    grid.style.setProperty('--inv-bar', `${grid.offsetWidth - grid.clientWidth}px`);   // a scroll bar that takes room stands inside the right gutter
     const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;
     el.classList.toggle('inv-scaled', roomy);
     if (roomy) {
@@ -484,7 +463,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const resizeObserver = new ResizeObserver(() => {
     const size = `${$('inv-grid').clientWidth} ${matchMedia('(min-width:600px) and (min-height:600px)').matches}`;
     if (size !== sizedFor) { sizedFor = size; sizeGrid(); }
-    if (upright() && !$('inv-foot').hidden) showChosen();
+    if (!$('inv-foot').hidden) showChosen();
   });
   resizeObserver.observe($('inv-grid'));
   // Tabs and names measured with a fallback font are wrong once the web font arrives.
@@ -532,9 +511,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     filterLevel = levelFor(p ? shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).xp : 0);
     shown = new Set((Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => RARITY_LEVEL[rarity] <= filterLevel));
     dropPreview();
-    // An entry point that names a tab wins; otherwise the wardrobe opens where the player left it, the first time on Wobble's first category (#2608).
+    // An entry point that names a tab wins; otherwise the wardrobe opens where the player left it, the first time on Colour (#2608).
     const tabs = p ? wardrobeTabs(ctx.query.itemSeasons?.() ?? [], ctx.newUpTo) : [];
-    cat = tabOf(options?.tab) ?? (tabs.includes(cat) ? cat : tabOfGroup(tabs, 'wobble') ?? visibleCategories()[0]); selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
+    cat = tabOf(options?.tab) ?? (tabs.includes(cat) ? cat : 'color'); selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
     revealChips();
     $('inv-grid').scrollTop = 0;
@@ -544,10 +523,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     choices++; browsing = null;
     dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
-    if (upright()) centreCategory($('inv-cats'));
+    centreCategory($('inv-cats'));
     a.focusMenuFigure(true);
   }
-  bindCategoryNav($('inv-cats'), id => { const group = WARDROBE_GROUPS.find(g => g === id), next = group ? tabOfGroup(shownTabs, group, lastIn[group]) : tabOf(id); if (next) selectTab(next); });
+  bindCategoryNav($('inv-cats'), id => { const next = tabOfEntry(shownTabs, id as WardrobeCategory, lastSeason); if (next) selectTab(next); });
   bindChipRow($('inv-subcats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
   let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
