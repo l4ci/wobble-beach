@@ -134,4 +134,7 @@ export const ctxOnline = {
   'online.msg.desync': 'End message: the two game states diverged (technical desync). {tick} is the simulation tick number, keep as is. Keep under 70 characters.',
   "online.rule.time": "Rule chip: time limit per set. {n} is a number of seconds. Keep under 22 characters.",
   "online.rule.jump": "Rule chip: jump power factor. {n} is a factor like 0.75. Keep under 22 characters.",
+  'screens.profile.rankIn': 'Leaderboard position in one ranked mode, on the own profile and on the Ranked button. {mode} is the untranslated name Classic or Turbo, {rank} a whole number; keep the # before it. Max ~16 characters.',
+  'screens.profile.inactiveIn': 'Label on the own profile for a ranked mode without a rank because the last match in it is too old. {mode} is the untranslated name Classic or Turbo. Max ~20 characters.',
+  'screens.leaderboard.meIdleIn': 'Bar under the leaderboard of one ranked mode, and tooltip on the profile, for a player without a match in this mode for {days} days: no rank, and why. {mode} is the untranslated name Classic or Turbo; {days} is a whole number. Max ~75 characters.',
 } as const satisfies Record<keyof typeof deOnline, string>;

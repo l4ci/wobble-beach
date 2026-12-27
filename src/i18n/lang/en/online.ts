@@ -140,4 +140,7 @@ export const enOnline = {
   'online.msg.desync': 'The game states diverged (tick {tick}). The match was ended.',
   "online.rule.time": "Time limit {n} s",
   "online.rule.jump": "Jump power ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inactive',
+  'screens.leaderboard.meIdleIn': 'No {mode} rank: no {mode} match for {days} days.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

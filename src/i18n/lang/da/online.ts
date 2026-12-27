@@ -133,4 +133,7 @@ export const daOnline = {
   'online.msg.desync': "Stillingerne afviger (tick {tick}). Kampen blev afsluttet.",
   "online.rule.time": "Tidsgrænse {n} s",
   "online.rule.jump": "Springkraft ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inaktiv',
+  'screens.leaderboard.meIdleIn': 'Ingen {mode}-placering: ingen {mode}-kamp i {days} dage.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

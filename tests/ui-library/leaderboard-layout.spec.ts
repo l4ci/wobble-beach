@@ -49,10 +49,11 @@ const faults = (page: Page) => page.evaluate(() => {
 });
 
 const STATES = [['leaderboard', 'long-name'], ['leaderboard', 'place-40'], ['leaderboard', 'ready'], ['leaderboard', 'scopes'], ['leaderboard', 'scopes-long'], ['leaderboard', 'tie-list'], ['leaderboard', 'guest'], ['leaderboard', 'unrated'],
-  ['leaderboard', 'inactive'], ['leaderboard', 'no-entry'], ['leaderboard-hidden', 'hidden'], ['leaderboard', 'off'], ['leaderboard', 'loading'], ['leaderboard', 'error'], ['leaderboard', 'reload-error'], ['leaderboard', 'empty']] as const;
+  ['leaderboard', 'inactive'], ['leaderboard', 'no-entry'], ['leaderboard-hidden', 'hidden'], ['leaderboard', 'off'], ['leaderboard', 'loading'], ['leaderboard', 'error'], ['leaderboard', 'reload-error'], ['leaderboard', 'empty'],
+  ['leaderboard-modes', 'classic'], ['leaderboard-modes', 'turbo'], ['leaderboard-modes', 'turbo-empty'], ['leaderboard-modes', 'turbo-inactive']] as const;
 for (const lang of LANGS) {
   test(`leaderboard keeps every text whole and apart in all sizes (${lang})`, async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(110_000);
     for (const [id, state] of STATES) {
       await openVerifiedFrame(page, id, state, 'noon', { locale: lang });
       for (const [width, height] of SIZES) {
@@ -63,6 +64,17 @@ for (const lang of LANGS) {
     }
   });
 }
+
+test('2926 the mode switch stands before the regions, on an upright phone in its own row above them', async ({ page }) => {
+  await openVerifiedFrame(page, 'leaderboard-modes', 'classic', 'noon');
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await settle(page);
+    const [modes, regions] = await Promise.all(['#lb-modes', '#lb-scopes'].map(async s => (await page.locator(s).boundingBox())!));
+    if (width < 641) expect.soft(modes!.y + modes!.height, `${width}x${height}`).toBeLessThanOrEqual(regions!.y);
+    else expect.soft([modes!.y === regions!.y, modes!.x + modes!.width <= regions!.x], `${width}x${height}`).toEqual([true, true]);
+  }
+});
 
 test('leaderboard flags and wobbles stay inside the picture at any window size', async ({ page }) => {
   for (const state of ['long-name', 'guest', 'scopes-long', 'tie-list', 'top', 'few']) {

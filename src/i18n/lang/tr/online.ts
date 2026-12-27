@@ -133,4 +133,7 @@ export const trOnline = {
   "online.msg.desync": "Skorlar uyuşmuyor (tick {tick}). Maç bitirildi.",
   "online.rule.time": "Süre {n} sn",
   "online.rule.jump": "Zıplama gücü ×{n}",
+  "screens.profile.rankIn": "{mode} #{rank}",
+  "screens.profile.inactiveIn": "{mode}: pasif",
+  "screens.leaderboard.meIdleIn": "{mode} sıralaması yok: {days} gündür {mode} maçı yok.",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

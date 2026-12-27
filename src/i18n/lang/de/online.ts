@@ -139,4 +139,7 @@ export const deOnline = {
   'online.msg.desync': 'Die Spielstände weichen ab (Tick {tick}). Das Match wurde beendet.',
   "online.rule.time": "Zeitlimit {n} s",
   "online.rule.jump": "Sprungkraft ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inaktiv',
+  'screens.leaderboard.meIdleIn': 'Kein {mode}-Rang: seit {days} Tagen kein {mode}-Match.',
 } as const satisfies Record<string, Msg>;

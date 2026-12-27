@@ -132,4 +132,7 @@ export const itOnline = {
   'online.msg.desync': 'Stati di gioco diversi (tick {tick}). La partita è terminata.',
   "online.rule.time": "Limite {n} s",
   "online.rule.jump": "Forza di salto ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inattivo',
+  'screens.leaderboard.meIdleIn': 'Nessuna posizione {mode}: nessuna partita {mode} da {days} giorni.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

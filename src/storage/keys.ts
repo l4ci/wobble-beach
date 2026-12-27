@@ -30,6 +30,8 @@ export const KEYS = {
   presence: 'bv.presence.v1',
   /** The open bot match of each profile, as far as it was played (#2407); device-local, never synced. */
   openMatch: 'bv.openMatch.v1',
+  /** The ranked mode this device played last, `classic` or `turbo` (#2926); device-local, never synced. */
+  rankedMode: 'bv.rankedMode.v1',
   /** Profile switch and input choices whose save has not landed yet (#2920, see `ChoiceJournal`); device-local, never synced. */
   choicePrefix: 'bv.choice.',
   choiceActive: 'bv.choice.active',

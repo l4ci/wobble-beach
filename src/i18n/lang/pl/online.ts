@@ -140,4 +140,7 @@ export const plOnline = {
   'online.msg.desync': "Stany gry się rozjechały (krok {tick}). Mecz został zakończony.",
   "online.rule.time": "Limit {n} s",
   "online.rule.jump": "Siła skoku ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: nieaktywny',
+  'screens.leaderboard.meIdleIn': 'Brak miejsca {mode}: brak meczu {mode} od {days} dni.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

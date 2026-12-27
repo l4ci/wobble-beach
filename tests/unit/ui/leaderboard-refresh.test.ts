@@ -23,7 +23,7 @@ function screen(view: unknown = { status: 'ready', reply: reply({ state: 'unrate
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
+    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {}, mode: () => 'classic' },
       board: { view: () => ({ visibility: 'public', boardProfileId: more.boardProfileId ?? null }) }, account: { open: account, ready: true, view: { enabled: true, session: {} } } },
     session: { profile: look('p-ada', 'Orange'), profiles: [look('p-ada', 'Orange'), look('p-bo', 'Blau')] },
     query: { features: { skins: true }, phase: more.phase ?? 'menu', online }, actions, screens: { onlineStatus: { open: status }, modeSelect: { returnFocus } },
@@ -143,7 +143,7 @@ describe('a reload keeps the place of the reader', () => {
     } : {} });
     const handle = mountLeaderboard(dom.root, {
       router: { show: (id: string) => { dom.get(id).hidden = false; } }, session: { profile: null, profiles: [] }, query: { features: { skins: true }, phase: 'menu', online: { reach: 'ok', conn: { phase: 'idle' } } },
-      cloud: { leaderboard: { view: () => view, refresh: vi.fn(), open: vi.fn(), close: vi.fn(), scope: () => scope, select: vi.fn() }, board: { view: () => ({ visibility: 'public', boardProfileId: null }) }, account: { open: vi.fn(), ready: true, view: { enabled: true, session: {} } } },
+      cloud: { leaderboard: { view: () => view, refresh: vi.fn(), open: vi.fn(), close: vi.fn(), scope: () => scope, select: vi.fn(), mode: () => 'classic' }, board: { view: () => ({ visibility: 'public', boardProfileId: null }) }, account: { open: vi.fn(), ready: true, view: { enabled: true, session: {} } } },
     } as unknown as LeaderboardPorts, vi.fn());
     handle.show();
     const at = (selector: string) => node(dom.get('lb-body'), selector)!;
