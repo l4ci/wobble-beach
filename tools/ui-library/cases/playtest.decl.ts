@@ -3,7 +3,7 @@ import { C, U, at } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
-export const order = 118;
+export const order = 119;
 export const caseDecls = [
   kase('mode-select-playtest', 'running', 'off'),
   kase('playtest-card', 'bot-only', 'all-ways'),
