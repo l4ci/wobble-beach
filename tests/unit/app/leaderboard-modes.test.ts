@@ -58,6 +58,15 @@ describe('2926 leaderboard service with two modes', () => {
     await one.svc.refresh(); one.svc.select('continent'); await one.svc.selectMode('turbo');
     expect(one.svc.scope()).toBe('global');
   });
+  it('a Classic board that arrives after the change to Turbo does not replace the Turbo board, and the region tab opens on it (#2936)', async () => {
+    const r = rig(byQuery({ classic: region(1), turbo: region(2) }));
+    const late = r.svc.refresh();
+    await Promise.all([late, r.svc.selectMode('turbo')]);
+    r.svc.select('continent');
+    expect(r.svc.scope()).toBe('continent');
+    const shown = viewOfMode(r.svc.view(), r.svc.mode());
+    expect(shown).toMatchObject({ status: 'ready', reply: { mode: 'turbo', regional: [{ me: me(2) }] } });
+  });
   it('shows a board it already has at once, without waiting for the server', async () => {
     const r = rig(byQuery());
     await r.svc.refresh(); await r.svc.selectMode('turbo');

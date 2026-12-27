@@ -1,10 +1,17 @@
-import { BOARD_CONTINENTS, BOARD_NAME_MAX, isBoardCountry } from './board';
-import { bool, int, list, lit, obj, opt, str, tagged, type Check } from './check';
+import { BOARD_CONTINENTS, BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
+import { bool, int, isObj, list, lit, obj, opt, str, tagged, type Check } from './check';
 import { isPublicId } from './profile';
 import { isRankedMode, type RankedMode } from './rating';
 
 /** Rows `GET /leaderboard` lists at most (#1333). */
 export const LEADERBOARD_TOP = 100;
+/** The first rows of a board, which stand on the podium (#2882); only they carry a look (#2936). */
+export const LEADERBOARD_PODIUM = 3;
+
+/** What a player wears on the podium (#2936): the look of the public profile without the ball, which the podium does not draw. */
+export type PodiumLook = Omit<ProfileLook, 'ball'>;
+// The profile's own check with a ball filled in, so both follow one rule for the ids.
+export const isPodiumLook: Check<PodiumLook> = (v): v is PodiumLook => isObj(v) && isProfileLook({ ...v, ball: 'ball:logo' });
 
 /**
  * One public row of `GET /leaderboard` (#1333, wire contract on #1333 of 2026-11-22). No e-mail, account id or profile id; the
@@ -27,6 +34,11 @@ export interface LeaderboardRow {
   you: boolean;
   /** The account's public profile id (#2325): the name links to `#/p/<publicId>`. Optional so a row without it still renders. */
   publicId?: string;
+  /**
+   * What the player wears (#2936), only on the first `LEADERBOARD_PODIUM` rows of a board's `top` and only when the public profile
+   * shows it to a stranger. Absent for everyone else and from a server before it: the podium then shows the flag.
+   */
+  look?: PodiumLook;
 }
 
 /**
@@ -77,7 +89,7 @@ export interface LeaderboardReply {
 
 // The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
 export const isLeaderboardRow: Check<LeaderboardRow> = obj<LeaderboardRow>({
-  rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool, publicId: opt(isPublicId),
+  rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool, publicId: opt(isPublicId), look: opt(isPodiumLook),
 });
 const standing = { rating: int(), games: int(1), provisional: bool };
 export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'state'>('state', {
@@ -97,3 +109,16 @@ export const isLeaderboardReply: Check<LeaderboardReply> = obj<LeaderboardReply>
   top: list(isLeaderboardRow, LEADERBOARD_TOP), me: isLeaderboardMe, asOf: int(0), activeDays: int(1), regional: list(isLeaderboardRegion, 2),
   mode: opt(isRankedMode), modes: opt(obj<Record<RankedMode, LeaderboardMe>>({ classic: isLeaderboardMe, turbo: isLeaderboardMe })),
 });
+
+/** `board` with every podium look that is none left out of its rows; whatever else is wrong stays for the check. */
+const withoutBrokenLooks = (board: unknown): unknown => !isObj(board) || !Array.isArray(board.top) ? board : { ...board, top: board.top.map((r: unknown) => {
+  if (!isObj(r) || r.look === undefined || isPodiumLook(r.look)) return r;
+  const { look: _broken, ...row } = r;
+  return row;
+}) };
+/** The reply as the client reads it (#2936): a broken look costs only itself, so its place shows the flag; null when anything else is wrong. */
+export function readLeaderboardReply(body: unknown): LeaderboardReply | null {
+  const read = withoutBrokenLooks(body);
+  const reply = isObj(read) && Array.isArray(read.regional) ? { ...read, regional: read.regional.map(withoutBrokenLooks) } : read;
+  return isLeaderboardReply(reply) ? reply : null;
+}
