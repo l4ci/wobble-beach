@@ -38,7 +38,7 @@ import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type Scored
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView, TurnRefusal } from '../config/online-view';
-import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
@@ -85,6 +85,8 @@ export interface OnlineConnectionFields {
   /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
   side: Side;
   rules: RuleInputs;
+  /** Who may watch the match, when its host was asked (#2895); no rule of the match. */
+  spectators?: Spectators;
   /** `[host, guest]`, as in `HandshakeResult`. */
   cosmetics: [Cosmetics, Cosmetics];
   /** Mode to return to; 'online' is never saved (settings). */

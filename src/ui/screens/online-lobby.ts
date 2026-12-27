@@ -1,5 +1,6 @@
 import { screenDef } from './defs';
 import type { ScreenRegistry, UiActions } from '../context';
+import type { SpectatorsUi } from '../components/spectator-choice';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
@@ -41,6 +42,7 @@ export interface OnlineLobbyPorts {
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
+  spectators?: Pick<SpectatorsUi, 'mountRow'>;
 }
 
 /** Lobby card in #cardwrap ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
@@ -52,12 +54,14 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const custom = rules.custom;
 
   const drawRules = mountRuleControls('ol-', 'olcu-', rules, render);
+  const drawSpectators = ctx.spectators?.mountRow($('ol-create'), render);
 
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
   function render(): void { keepControlFocus(el, draw); }
   function draw(): void {
     if (!el.hidden) setCardTitle(t('online.title'));
     drawRules();
+    drawSpectators?.(custom.on);
   }
 
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };

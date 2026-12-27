@@ -7,7 +7,7 @@ import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { mathRng } from '../../sim/rng';
-import { ICE_SERVERS } from '../../config/net';
+import { FRIENDS_CAN_WATCH, ICE_SERVERS } from '../../config/net';
 import { toast } from '../../ui/components/toast';
 import type { UiContext } from '../../ui/context';
 import type { MatchGroup } from './match';
@@ -74,6 +74,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     account: () => h.account.identity.view.session?.accountId ?? null,
     // A read that is not done or failed is not the same as nobody: a player who hides the status must not be listed.
     watchedAccount: () => { const { view } = h.account.identity; return view.session?.accountId ?? (view.enabled && (!h.account.account.ready || h.account.identity.sessionRead().failed) ? undefined : null); },
+    ...(FRIENDS_CAN_WATCH ? { spectators: () => (S.noSpectators ? 'none' as const : 'friends' as const) } : {}),
     unsent: e => h.account.resultQueue?.enqueue(e),
     ticketPlayed: t => h.match.tickets.onlinePlayed(t),
     serverEconomy: id => h.account.economy?.view(id) ?? null,

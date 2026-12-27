@@ -54,6 +54,11 @@ describe('decodeSettings', () => {
       expect(dec({ padClaims: junk }).padClaims, JSON.stringify(junk)).toBeUndefined();
     }
   });
+  it('noSpectators (#2895): absent = friends may watch, old saves keep their bytes, only true is the choice', () => {
+    expect(encodeSettings(D)).not.toContain('noSpectators');
+    for (const junk of [undefined, false, 'none', 1, null]) expect(dec({ level: 1, noSpectators: junk }).noSpectators).toBeUndefined();
+    expect(decodeSettings(encodeSettings({ ...D, noSpectators: true }), D).noSpectators).toBe(true);
+  });
   it('viewZoom (#1559): absent = Default, old saves keep their bytes, out-of-range values clamp to 0.5..1, junk falls back, a factor round-trips', () => {
     expect(D.viewZoom).toBeUndefined();
     expect(encodeSettings(D)).not.toContain('viewZoom');

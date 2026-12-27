@@ -37,6 +37,8 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   /** Waiting ranked host member -> the pass entry it redeemed; dropped when it pairs, leaves, closes or expires. */
   const waitingRanked = new Map<Member, RankedEntry>();
   let nextConnection = 0;
+  /** Tells a host that this server takes its word on who may watch; one that shows no matches needs none. */
+  const choice = watch ? { spectators: true as const } : {};
 
   /** Lists `member` in the ranked queue, or pairs it with the waiting host and issues their ticket. */
   function enqueueRanked(ranked: Ranked, member: Member, build: string, entry: RankedEntry, turnUser?: string): void {
@@ -130,13 +132,13 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       switch (msg.t) {
         case 'create': {
           const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser, msg.playlist);
-          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
+          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat, ...choice, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
           break;
         }
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(r.role === 'host' ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
           break;
         }
         case 'quick': {
@@ -178,6 +180,9 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (error) fail(error);
           break;
         }
+        case 'spectators':
+          rooms.setSpectators(member, msg.who);
+          break;
         case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check':
           if (watch?.receive(rooms.codeOf(member), member, msg)) rooms.playing(member);
           break;

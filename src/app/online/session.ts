@@ -1,4 +1,4 @@
-import type { MatchTicket } from '@wobble/shared/protocol';
+import type { MatchTicket, Spectators } from '@wobble/shared/protocol';
 import type { RuleInputs } from '../../config/rules';
 import type { HandshakeGuest, HandshakeHost, HandshakeResult } from '../../net/handshake';
 import type { HelloInbox } from '../../net/hello-inbox';
@@ -29,6 +29,8 @@ export interface OnlineAttemptState {
   viaLink: boolean;
   /** Accepted challenge rules: exact guest expectation and first-link host auto-start only. */
   challengeRules: RuleInputs | null;
+  /** Who may watch, as this host chose it when it made the room (#2895); it holds for every match in it. */
+  spectators?: Spectators;
   /** The failure report of the connect in progress; null once the match began. */
   report: ConnectAttempt | null;
   /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
