@@ -7,7 +7,8 @@ export const PART_ORDER = ['hair', 'head-top', 'body', 'neck', 'mouth', 'eye-lin
 export interface PartBody { g: BlobGeom; shape: HeadShape; x: number; y: number }
 
 /** Shared game/preview/sheet passes. Body clipping is opt-in, front pass only (the rear pass lies under the body fill, so a
- * clip there would hide all of it: a fin or tail sticks out behind the silhouette), and cannot escape this call. */
+ * clip there would hide all of it: a fin or tail sticks out behind the silhouette), and cannot escape this call.
+ * `drawOver` follows once the clip is gone: arms and feet cross the body outline. */
 export function drawPartPass(ctx: CanvasRenderingContext2D, part: SkinPart, frame: PartFrame,
   pass: 'behind' | 'front', body?: PartBody): void {
   const draw = pass === 'behind' ? part.drawBehind : part.draw;
@@ -21,4 +22,5 @@ export function drawPartPass(ctx: CanvasRenderingContext2D, part: SkinPart, fram
   ctx.clip();
   draw(ctx, frame);
   ctx.restore();
+  part.drawOver?.(ctx, frame);
 }
