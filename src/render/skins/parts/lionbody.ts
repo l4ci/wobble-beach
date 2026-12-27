@@ -24,6 +24,7 @@ export const lionbody: SkinPart = {
     tentacle(ctx, [[-12, 34], [-18, 40], [-24, 41], [-29, 39.5], [-31, 39], [-32, 38], [-33, 37]], 2.4, 2, f.tint?.fill ?? FILL, edge);
     ctx.beginPath(); ctx.moveTo(-30, 39.5); ctx.quadraticCurveTo(-33, 45, -40, 42); ctx.lineTo(-38, 40.5); ctx.quadraticCurveTo(-42, 38, -42, 33);
     ctx.quadraticCurveTo(-39, 34, -37, 35); ctx.lineTo(-37, 32); ctx.quadraticCurveTo(-29, 33, -30, 39.5); ctx.closePath(); fillStroke(ctx, FUR, edge);
+    arm(ctx, 'back', f.tint?.fill ?? FILL, edge, BELLY, true);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -51,7 +52,7 @@ export const lionbody: SkinPart = {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
     pawFeet(ctx, BELLY, edge);
-    arm(ctx, 'back', fill, edge, BELLY, true); arm(ctx, 'front', fill, edge, BELLY, true);
+    arm(ctx, 'front', fill, edge, BELLY, true);
     ctx.restore();
   },
 };

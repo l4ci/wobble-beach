@@ -21,20 +21,20 @@ describe.each([
   });
 });
 
-// #2996: arms, flippers and wings are a pair that hangs beside the body, never across the belly. The octopus is left out: two of its tentacles
-// stand in the middle on purpose.
+// #2996: the front arm, flipper or wing hangs before the body, the one on the side of the back hangs behind it, so only the
+// part outside the body shows. The octopus is left out: it has tentacles all around.
 describe.each([
   'pandabody', 'seagullbody', 'penguincostume',
   'catbody', 'lionbody', 'frogbody', 'beebody', 'crabbody', 'chickenbody', 'giraffebody',
 ])('%s', (id) => {
-  it.each([0, 1] as const)('hangs its limbs as a pair, one on each side, with the ends outside the body (side %i)', (side) => {
+  it.each([0, 1] as const)('hangs the front limb before the body and the back limb behind it (side %i)', (side) => {
     const f = partFrame(id, side);
-    // From the shoulder down to where the feet begin; x 44 is the edge of the area that colours the paws
-    const pts = drawPart(id, f, 'over').pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const).filter(([x, y]) => y > 5 && y < 30 && Math.abs(x) < 43.9);
-    const back = pts.filter(([x]) => x < 0).map(([x]) => -x), front = pts.filter(([x]) => x > 0).map(([x]) => x);
-    expect(Math.min(...back, ...front), 'on the belly').toBeGreaterThan(14);
-    expect(Math.min(Math.max(...back), Math.max(...front)), 'end').toBeGreaterThan(34);
-    expect(Math.abs(Math.max(...back) - Math.max(...front)), 'same reach').toBeLessThan(2);
-    expect(Math.abs(Math.min(...back) - Math.min(...front)), 'same root').toBeLessThan(6);
+    // From the shoulder down to where the feet and folded legs begin; x 44 is the edge of the area that colours the paws
+    const pts = (pass: 'over' | 'behind') => drawPart(id, f, pass).pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const)
+      .filter(([x, y]) => y > 5 && y < 25 && Math.abs(x) < 43.9);
+    const over = pts('over').map(([x]) => x), behind = pts('behind').map(([x]) => x);
+    expect(Math.min(...over), 'front limb').toBeGreaterThan(14);
+    expect(Math.max(...over), 'front end').toBeGreaterThan(34);
+    expect(Math.min(...behind), 'back end').toBeLessThan(-34);
   });
 });

@@ -23,6 +23,7 @@ export const beebody: SkinPart = {
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + (tx - x0) * 0.82, y0 + (ty - y0) * 0.82); ctx.stroke();
     }
     ctx.beginPath(); ctx.moveTo(-20, 27); ctx.quadraticCurveTo(-30, 30, -38, 39); ctx.quadraticCurveTo(-26, 41, -14, 37); ctx.closePath(); fillStroke(ctx, STRIPE, LIMB_EDGE);
+    tubes(ctx, [[3.6, -24, 10, -33, 15, -36, 24]], STRIPE, LIMB_EDGE, [[-36, 25, 3.2]]);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -41,7 +42,7 @@ export const beebody: SkinPart = {
   drawOver(ctx, f) {
     beginBody(ctx, f);
     for (const x of [-10, 13]) { ctx.beginPath(); ctx.ellipse(x, 39, 7.5, 4, 0, 0, Math.PI * 2); fillStroke(ctx, STRIPE, LIMB_EDGE); }
-    tubes(ctx, [[3.6, -23, 10, -32, 15, -35, 24], [3.6, 24, 10, 33, 15, 36, 24]], STRIPE, LIMB_EDGE, [[-35, 25, 3.2], [36, 25, 3.2]]);
+    tubes(ctx, [[3.6, 24, 10, 33, 15, 36, 24]], STRIPE, LIMB_EDGE, [[36, 25, 3.2]]);
     ctx.restore();
   },
 };
