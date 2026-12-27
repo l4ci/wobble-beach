@@ -35,7 +35,7 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
 })));
 /** The medal alone: `.home-quick` and `.mode-heading` are the two hosts that size it. */
 const medal: LibraryCase = {
-  ...decl('weekend-medal'), presentation: 'atom', cellHeight: 220, title: 'Weekend medal · home, play and reduced motion', group: 'Screens', owners: ['weekend-medal'],
+  ...decl('weekend-medal'), presentation: 'atom', cellHeight: 220, title: 'Weekend medal · home, play and reduced motion', group: 'Controls', owners: ['weekend-medal'],
   description: 'The medal of the weekend bonus (#2992): the factor, a star for XP and a gold coin on a violet sunburst. `home` has the ribbon, `play` is the small form under the heading. One calm shine runs over it every six seconds. `reduced-motion` is the same medal without the shine: a media query, so use the browser emulation to compare, as for foundation-motion. A click opens the details popup.',
   sources: [{ file: 'src/ui/components/weekend-medal.ts', symbol: 'mountWeekendMedal', selector: '.weekend-bonus' }, { file: 'src/styles/components/weekend-medal.css', symbol: '.weekend-bonus' }],
   capabilities: 'Production medal and popup over a fixed end time.',
@@ -62,7 +62,7 @@ const medal: LibraryCase = {
 /** 2 days 5 hours, 7 hours 37 minutes, 37 minutes. */
 const LENGTHS = { days: 2 * 86400000 + 5 * 3600000, hours: 7 * 3600000 + 37 * 60000, minutes: 37 * 60000 } as const;
 const timeLeft: LibraryCase = {
-  ...decl('time-left'), presentation: 'atom', title: 'Time left · days, hours and minutes', group: 'Screens', owners: ['time-left'],
+  ...decl('time-left'), presentation: 'atom', title: 'Time left · days, hours and minutes', group: 'Foundations', owners: ['time-left'],
   description: 'The short time with its clock (#2989), as the weekly event strip on the home screen and the weekend popup show it. Two units from one hour on, one below; each language has its own unit letters.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'eventTimeLeft / timeLeftHtml', selector: '.time-left' }],
   capabilities: 'Production text function, markup and clock icon over three fixed lengths.',

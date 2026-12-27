@@ -54,7 +54,7 @@ for (const [selector, event] of [
     const point = { x: box!.x + box!.width / 2, y: box!.y + press.y - press.top };
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    await frame.locator('#m-sub').evaluate(root => { for (const a of root.getAnimations({ subtree: true })) a.finish(); });
+    await frame.locator('#m-sub').evaluate(root => { for (const a of root.getAnimations({ subtree: true })) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish(); });
     await page.mouse.up();
     await expect(page.locator('#events')).toContainText(event);
   });

@@ -11,11 +11,11 @@ const covered = (el: Locator): Promise<string[]> => el.evaluate(node => {
     return r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
   }).map(c => c.id || c.className);
 });
-/** True when the text is wider than its own box. */
+/** True when the text is wider than its own box. Not scrollWidth: the drawn ends of the ribbon count in it. */
 const cut = (el: Locator): Promise<boolean> => el.evaluate(node => {
   const range = document.createRange(); range.selectNodeContents(node);
   const text = range.getBoundingClientRect(), box = node.getBoundingClientRect();
-  return node.scrollWidth > node.clientWidth || text.left < box.left || text.right > box.right;
+  return text.left < box.left - 0.5 || text.right > box.right + 0.5;
 });
 
 /** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
@@ -184,12 +184,12 @@ test('Weekend medal: the shine runs in every form and stops with reduced motion'
     await page.emulateMedia({ reducedMotion });
     for (const state of ['home', 'play', 'reduced-motion']) {
       await page.goto(`frame.html?case=weekend-medal&state=${state}&locale=en`);
-      const medal = page.locator('.weekend-bonus');
+      const medal = page.locator('#weekend-medal .weekend-bonus');
       await expect(medal).toBeVisible();
       const shines = await medal.evaluate(el => el.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName));
       expect(shines, `${state}, ${reducedMotion}`).toEqual(reducedMotion === 'reduce' ? [] : ['wk-shine']);
       await medal.click();
-      await expect(page.locator('.weekend-pop [data-weekend-countdown]')).toHaveText('12h 0m');
+      await expect(page.locator('#weekend-medal .weekend-pop [data-weekend-countdown]')).toHaveText('12h 0m');
     }
   }
 });

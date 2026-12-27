@@ -22,7 +22,7 @@ for (const [mode, screen] of [['bot', '#m-step2'], ['tournament', '#m-tour'], ['
     });
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    await page.locator('#m-sub').evaluate(root => { for (const a of root.getAnimations({ subtree: true })) a.finish(); });
+    await page.locator('#m-sub').evaluate(root => { for (const a of root.getAnimations({ subtree: true })) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish(); });
     await page.mouse.up();
     await expect(page.locator(screen)).toBeVisible();
   });
