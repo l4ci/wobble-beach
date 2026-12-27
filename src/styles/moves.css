@@ -1,0 +1,14 @@
+/* #2982: touch controls of the playtest moves. Loaded with src/input/moves.ts. */
+.crouchbtn{--s:68px;position:fixed;right:max(14px,calc(env(safe-area-inset-right) + 10px));bottom:max(16px,calc(env(safe-area-inset-bottom) + 12px));width:var(--s);height:var(--s);border-radius:50%;display:none;place-items:center;background:rgba(29,35,64,.38);border:2px solid rgba(255,255,255,.6);z-index:7;touch-action:none;user-select:none;-webkit-user-select:none}
+.crouchbtn::before{content:"";position:absolute;inset:-12px;border-radius:50%}
+.crouchbtn.show{display:grid}
+.crouchbtn.two{--s:58px}
+.crouchbtn.left{right:auto;left:max(14px,calc(env(safe-area-inset-left) + 10px))}
+.crouchbtn.pressed{background:rgba(29,35,64,.7);transform:scale(.94)}
+.crouchbtn svg{width:62%;height:62%;pointer-events:none}
+@media (max-height:340px){.crouchbtn,.crouchbtn.two{--s:54px;right:max(8px,env(safe-area-inset-right));bottom:10px}.crouchbtn.left{right:auto;left:max(8px,env(safe-area-inset-left))}}
+/* The fixed jump button (setting) moves up, above the crouch button. */
+.crouch-button .jumpbtn{bottom:calc(max(24px,env(safe-area-inset-bottom) + 24px) + 80px)}
+.crouch-button #hintR{margin-bottom:84px}
+/* A narrow window has no room for the help line beside the button: it goes above it. */
+@media (max-width:640px){.crouch-button body:has(#menubtn.in-match) #help{bottom:calc((96px + var(--safe-raw-bottom)) / var(--ui-scale,1))}}

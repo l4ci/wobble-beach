@@ -69,6 +69,8 @@ export const enMenu = {
 
   // mode select
   'menu.mode.title': 'Pick your match',
+  'menu.mode.playtest': 'Playtest',
+  'menu.mode.playtestSub': 'Try three new moves',
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': 'Two on one device',
   'menu.mode.online': 'Online',

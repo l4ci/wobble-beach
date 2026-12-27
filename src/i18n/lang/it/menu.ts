@@ -60,6 +60,8 @@ export const itMenu = {
   "menu.main.friendRequests": "{n} {n|richiesta di amicizia|richieste di amicizia}",
   "menu.main.friendsOnline": "{n} {n|amico online|amici online}",
   'menu.mode.title': 'Come vuoi giocare?',
+  'menu.mode.playtest': 'Playtest',
+  'menu.mode.playtestSub': 'Prova tre nuove azioni',
   'menu.mode.groupSolo': 'Da solo',
   'menu.mode.groupLocal': 'In due su un dispositivo',
   'menu.mode.online': 'Online',
