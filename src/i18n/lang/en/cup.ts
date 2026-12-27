@@ -1,7 +1,6 @@
 import type { deCup } from '../de/cup';
 import type { Msg } from '../../types';
 export const enCup = {
-  'cup.title': "Tournament",
   'cup.create': "Create a tournament",
   'cup.change': "Change the tournament",
   'cup.places': "Places",
@@ -55,7 +54,6 @@ export const enCup = {
   'cup.over': "Tournament over",
   'cup.menu': "Menu",
   'cup.new': "New tournament",
-  'cup.toBracket': "To the tournament",
   'cup.endTitle': "You are not in the tournament",
   'cup.kicked': "The host removed you from the room.",
   'cup.banned': "The host banned you from this room.",
@@ -67,6 +65,5 @@ export const enCup = {
   'cup.moved': "You are playing on another page.",
   'cup.offline': "The tournament cannot be reached right now.",
   'cup.rejoin': "Try again",
-  'cup.waits': "Your next tournament match is ready.",
   'cup.edit': "Change",
 } as const satisfies Record<keyof typeof deCup, Msg>;

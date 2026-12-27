@@ -18,6 +18,8 @@ import { figureCategory } from '../../game/wardrobe-figure';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { LiveWatchUi } from '../../ui/contracts/live-watch';
+import { FRIENDS_CAN_WATCH } from '../../config/net';
+import { spectatorChoice } from '../../ui/components/spectator-choice';
 import type { CupUi } from '../../ui/contracts/online-tournament';
 import { openWatchList } from './live-watch';
 import type { OutfitUi } from '../../ui/contracts/cosmetic-sets';
@@ -51,7 +53,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'watchView' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'watchView' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -97,6 +99,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
       scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
+      mode: () => h.account.leaderboard.mode(), selectMode: mode => h.account.leaderboard.selectMode(mode), lastMode: () => h.account.leaderboard.lastMode(),
     },
     publicProfiles: h.account.publicProfiles,
     friends: h.account.friends,
@@ -138,6 +141,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       preview: zoom => { S.viewZoomPreview = zoom; },
       save: zoom => { S.viewZoom = zoom < 1 ? zoom : undefined; void saveSettings(); },
     },
+    ...(FRIENDS_CAN_WATCH ? { spectators: spectatorChoice({ none: () => S.noSpectators === true, choose: none => { S.noSpectators = none || undefined; void saveSettings(); } }) } : {}),
     get hasFine() { return hasFine(); },
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
@@ -163,6 +167,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get onboarding() { return h.profileScreens.onboarding; },
       get mainMenu() { return h.menuScreens.mainMenu; },
       get matchSetup() { return h.menuScreens.matchSetup; },
+      whenMatchSetup: then => { h.profileScreens.lazy.when('m-step2', then); },
       get tournamentSetup() { return h.menuScreens.tournamentSetup; },
       get modeSelect() { return h.menuScreens.modeSelect; },
       get onlineLobby() { return h.menuScreens.onlineLobby; },

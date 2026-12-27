@@ -1,4 +1,4 @@
-import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange, setLang } from '../i18n';
+import { detectLang, getLang, isLoaded, languageFromPath, loadLang, loadStartTexts, onLangChange, setLang } from '../i18n';
 import { langPath } from '../i18n/registry';
 import type { BrowserLanguages } from '../i18n/registry';
 import type { Lang } from '../i18n';
@@ -87,9 +87,9 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
   });
 }
 
-/** Sets the language (browser detection at start, stored choice after loading, selector). */
+/** Sets the language at the start: browser detection, then the stored choice. Late texts are not waited for here. */
 export async function applyLanguage(saved: Lang | null, browser: BrowserLanguages = navigator.languages?.length ? navigator.languages : navigator.language, urlLang: Lang | null = null): Promise<void> {
   const lang = resolveLang(saved, browser, urlLang);
-  await loadLang(lang);
+  await loadStartTexts(lang);
   setLang(lang);
 }

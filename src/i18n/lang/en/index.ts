@@ -1,18 +1,7 @@
-import { enQuests } from './quests';
-import { enCareer } from './career';
-import { enWeeklyEvent } from './weekly-event';
-import { enWatch } from './watch';
-import { enCup } from './cup';
-import { enAdmin } from './admin';
-import { enLegal } from './legal';
-import { enAccount } from './account';
 import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
-import { enMenu } from './menu';
-import { enScreens } from './screens';
-import { enGame } from './game';
-import { enData } from './data';
-import { enMeta } from './meta';
-import { enOnline } from './online';
+import { enLate } from './late';
+import { enStart } from './start';
 
-export const en = { ...enQuests, ...enCareer, ...enWeeklyEvent, ...enWatch, ...enCup, ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline, ...enAccount, ...enAdmin, ...enLegal } satisfies Record<MsgKey, Msg>;
+/** The complete table, for the key types, tools and tests; the game loads the two parts (`src/i18n/index.ts`). */
+export const en = { ...enStart, ...enLate } satisfies Record<MsgKey, Msg>;

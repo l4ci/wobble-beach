@@ -4,7 +4,7 @@ import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
@@ -18,7 +18,7 @@ import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, rankedModeOf, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type RankedMode, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
@@ -41,7 +41,7 @@ import { createPeerPublicId } from './online/peer-public-id';
 import { createWatchBudget, createWatchStream, type WatchStream } from './online/watch-stream';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
-import type { MatchDeclared, MatchTicket, WatchLook, WatchRules } from '@wobble/shared/protocol';
+import type { MatchDeclared, MatchTicket, Spectators, WatchLook, WatchRules } from '@wobble/shared/protocol';
 import type { Cosmetics } from '../net/protocol';
 import type { PlayedTicket } from './local-tickets';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
@@ -114,6 +114,8 @@ export interface OnlineDeps {
   claimSeat?(key: string): void;
   /** Who is signed in, for the watching of others: undefined while the account read is not done or failed. Absent: nobody. */
   watchedAccount?(): string | null | undefined;
+  /** Who may watch the custom matches this player hosts (#2895). Absent: the host is not asked, and neither the server nor the guest hears of it. */
+  spectators?(): Spectators | undefined;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: InviteDeps;
   /** The server's gold and XP of a live profile (#1983): the level the handshake sends. Absent: the profile's own stats. */
@@ -133,6 +135,8 @@ export interface OnlineDeps {
   seatClosed?(profileId: string): void;
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
   rated?(step: OnlineRating): void;
+  /** A ranked match starts on its ticket: the mode played last (#2926). */
+  rankedStarted?(mode: RankedMode): void;
   /** Where ticket verdicts are logged. Default: the console. */
   log?: SeatLog;
 }
@@ -224,9 +228,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     return seat;
   }
+  /** Who may watch the match of the current room, as this host chose it (#2895). */
+  const chosen = () => attempts.current().run(r => r.spectators);
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}) });
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
@@ -235,6 +241,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
     running: () => isLive(o.phase),
+    ...(FRIENDS_CAN_WATCH ? { spectators: () => chosen() } : {}),
     freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
     peerAsks: () => prepareLink(attempts.current()),
@@ -436,6 +443,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
     const ticket = seat?.ticket;
+    if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
     match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
@@ -521,7 +529,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent()) return;
     if (!g.run(r => r.challengeRules)) countLinkJoin(host);
     g.run(r => { r.ready = result; });
-    match.preview({ ...result, playlist: room(g) });
+    match.preview({ ...result, playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (g.run(r => r.challengeRules)) { startHost(g, result, host, l); return; }
@@ -551,7 +559,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
-    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g) });
+    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: preview.spectators } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`
@@ -650,7 +658,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         const r: RuleInputs = event ? eventRuleInputs(event, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
-        match.preview({ rules: r, cosmetics: [own(), own()], playlist: event });
+        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = !event && r.custom.on ? d.spectators?.() : undefined; });
+        match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
       });

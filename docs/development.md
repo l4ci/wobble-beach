@@ -62,12 +62,14 @@ The build writes `.vite/first-load.json` from the import graph. The check splits
 | `menu` (S1) | document and browser language: every root visit and every language URL in every browser language | HTML, entry, bootstrap, wiring and their static imports, startup language tables and fallbacks, chunk CSS, HTML preloads, fonts the page draws |
 | `game-view` (S2) | game-view chunk (`GAME_VIEW_MODULES` in `vite.config.ts`: `src/app/game-view.ts`, match-only code loaded behind the start wait, #2088) | the chunk, its static imports and CSS, minus the menu's entry and boot chunks |
 | `screen` (S3) | lazy screen (`src/ui/screens/<name>.ts` behind a dynamic import) | same, per screen; a chunk two screens share counts in both |
-| `language` (S4) | language table | the table chunk and its imports outside the menu's entry and boot chunks |
+| `language` (S4) | start part and late part of each language's texts | the part's chunk and its imports outside the menu's entry and boot chunks |
 | `parts` (S5) | skin part file (`src/render/skins/parts/<name>.ts`, loaded on demand since #2091) | the part chunk and the helper chunks it imports, minus the menu's entry and boot chunks |
+
+Texts come in two parts per language (#2951). `src/i18n/lang/<code>/start.ts` is in the first load. `late.ts` holds what only the late screens show (`admin`, `board`, `cup`, `watch`, `late-screens`); it loads with the first late screen or while the menu is idle, and a late screen waits for it. Put a new text of a late screen in one of those files. `tests/unit/i18n/late-texts.test.ts` fails when code of the start uses a late key.
 
 Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
 
-Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 1,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). Current limits: `build/first-load-budget.json`.
+Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 5,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). Current limits: `build/first-load-budget.json`.
 
 <a id="zeichenrate-und-feste-ticks"></a>
 ## Drawing and fixed ticks

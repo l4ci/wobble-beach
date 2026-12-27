@@ -25,6 +25,7 @@ import { createServerEconomy } from '../server-economy';
 import { browserWake, noAnswer, retryIdentity } from '../identity-retry';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
+import { createRankedModeMemory, type RankedModeMemory } from '../ranked-mode';
 import { createReferralIntake, createReferralOffer, createReferralUi, createReferrals, readReferralInvitation, takeReferralLink, type ReferralIntake, type ReferralOffer, type ReferralUiService, type Referrals } from '../referral';
 import { toast } from '../../ui/components/toast';
 import { referralDate } from '../../ui/screens/referral';
@@ -51,6 +52,8 @@ export interface AccountGroup {
   adminService: ReturnType<typeof createAdminService>;
   board: ReturnType<typeof createBoardEntry>;
   leaderboard: LeaderboardService;
+  /** The ranked mode this device played last (#2926). */
+  rankedMode: RankedModeMemory;
   /** Public player profiles (#2325), read without an account. */
   publicProfiles: PublicProfilesUi;
   /** The signed-in account's friends and requests (#2326). */
@@ -159,9 +162,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   });
   h.core.boardHook.run = () => { void board.sync(); };
   const publicProfiles: PublicProfilesUi = { read: id => readPublicProfile(api, id) };
+  const rankedMode = createRankedModeMemory(localStorageKv());
   const leaderboard = createLeaderboard({
     api, now: () => Date.now(), online: () => navigator.onLine !== false,
-    country: () => S.profile?.country ?? 'XX',
+    country: () => S.profile?.country ?? 'XX', lastMode: () => rankedMode.last(),
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       if (!h.menuScreens.modeSelect.el.hidden) h.menuScreens.modeSelect.render();   // the Ranked button shows the same place
@@ -290,7 +294,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, resultRefused, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rankedMode, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, resultRefused, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */

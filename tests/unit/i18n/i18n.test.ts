@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
+import { deStart } from '../../../src/i18n/lang/de/start';
 import { en } from '../../../src/i18n/lang/en';
+import { enStart } from '../../../src/i18n/lang/en/start';
 import { COMPLETE_LANGS } from '../../../src/i18n/registry';
 import { LANGS, loadLang, detectLang, getLang, langLabel, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
@@ -57,18 +59,18 @@ describe('t / tList', () => {
   });
   it('interpolates {params}', () => {
     // keys are covered by the parity test; interpolation is exercised through a throwaway German entry
-    (de as Record<string, unknown>)['test.hello'] = 'Hallo {name}, {n} mal';
-    (en as Record<string, unknown>)['test.hello'] = 'Hello {name}, {n} times';
+    (deStart as Record<string, unknown>)['test.hello'] = 'Hallo {name}, {n} mal';
+    (enStart as Record<string, unknown>)['test.hello'] = 'Hello {name}, {n} times';
     try {
       expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hallo Ann, 2 mal');
       setLang('en');
       expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hello Ann, 2 times');
       expect(t('test.hello' as never)).toBe('Hello {name}, {n} times');
-    } finally { delete (de as Record<string, unknown>)['test.hello']; delete (en as Record<string, unknown>)['test.hello']; }
+    } finally { delete (deStart as Record<string, unknown>)['test.hello']; delete (enStart as Record<string, unknown>)['test.hello']; }
   });
   it('picks the singular or plural form from {n|one|other}', () => {
-    (de as Record<string, unknown>)['test.plural'] = '{n} {n|Spiel|Spiele}, {m} {m|Sieg|Siege}';
-    (en as Record<string, unknown>)['test.plural'] = '{n} {n|game|games}, {m} {m|win|wins}';
+    (deStart as Record<string, unknown>)['test.plural'] = '{n} {n|Spiel|Spiele}, {m} {m|Sieg|Siege}';
+    (enStart as Record<string, unknown>)['test.plural'] = '{n} {n|game|games}, {m} {m|win|wins}';
     try {
       const k = 'test.plural' as never;
       expect(t(k, { n: 0, m: 1 })).toBe('0 Spiele, 1 Sieg');
@@ -77,7 +79,7 @@ describe('t / tList', () => {
       expect(t(k, { n: 0, m: 1 })).toBe('0 games, 1 win');
       expect(t(k, { n: 1, m: 2 })).toBe('1 game, 2 wins');
       expect(t(k, { n: 2, m: 0 })).toBe('2 games, 0 wins');
-    } finally { delete (de as Record<string, unknown>)['test.plural']; delete (en as Record<string, unknown>)['test.plural']; }
+    } finally { delete (deStart as Record<string, unknown>)['test.plural']; delete (enStart as Record<string, unknown>)['test.plural']; }
   });
   it('renders five Polish referrals with the many form', async () => {
     await loadLang('pl'); setLang('pl');
@@ -104,7 +106,7 @@ describe('t / tList', () => {
   });
   it('keeps two-form compatibility alongside three forms, missing parameters and other categories', async () => {
     await loadLang('pl'); setLang('pl');
-    const pl = await catalogue('pl');
+    const pl = (await import('../../../src/i18n/lang/pl/start')).plStart as Record<string, unknown>;
     const key = 'test.plural-compatibility' as never;
     pl[key] = '{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}';
     try {
@@ -137,14 +139,14 @@ describe('t / tList', () => {
   });
   it('tries English before German when the chosen table lacks a key', () => {
     const key = 'test.only-en';
-    (en as Record<string, unknown>)[key] = 'English fallback';
+    (enStart as Record<string, unknown>)[key] = 'English fallback';
     try { expect(t(key as never)).toBe('English fallback'); }
-    finally { delete (en as Record<string, unknown>)[key]; }
+    finally { delete (enStart as Record<string, unknown>)[key]; }
   });
   it('falls back to German when a language lacks a key', () => {
-    (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
+    (deStart as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
     try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }
-    finally { delete (de as Record<string, unknown>)['test.only-de']; }
+    finally { delete (deStart as Record<string, unknown>)['test.only-de']; }
   });
 });
 

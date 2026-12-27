@@ -1,5 +1,5 @@
 import { toast } from '../ui/components/toast';
-import { t } from '../i18n';
+import { lateTextsSettled, t } from '../i18n';
 import { speedFactor } from '../config/rules';
 import { localInputCapabilities } from '../ui/device';
 import { DIFF } from '../config/difficulty';
@@ -80,10 +80,11 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
   // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
-  const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens, addressScreen } = wireApp(core);
   // Test builds mount the late screens before the start menu (below); their code loads meanwhile, beside the boot reads.
   const mountEarly = __WB_DEBUG_HOOK__ && !new URLSearchParams(location.search).has('wblazy');
   if (mountEarly) warmScreens();
+  const addressed = addressScreen();   // a late card or text that fails leaves the start alone; the card reports it when it opens
   // 1. Repository, load settings/profiles/stats/tour players/streaks, migrations (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs(localInputCapabilities());
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -111,7 +112,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 3. Render assets were built in createHost(); audio initializes lazily on the first sound
   // 4. Colours, start menu (screens are mounted in wire())
   applyColors(true);
-  await Promise.all([bootMarks, collection.ready]);
+  await Promise.all([bootMarks, collection.ready, addressed, lateTextsSettled()]);   // the stored language may differ from the one `addressed` loaded
   // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
   // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.

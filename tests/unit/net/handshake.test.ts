@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { delayFor, guestHandshake, hostHandshake, type HandshakeGuest, type HandshakeHost } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
 import { inviteHash } from '../../../src/net/invite';
 import { fakeLink, type FakeLink } from './fake-channel';
+
+// The switch is off in the build; these tests show what it turns on (#2895).
+vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
 
 const TICK = 1000 / 60;
 const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, ball: 'ball:logo', country: 'XX', level: null };
@@ -11,12 +14,12 @@ const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'str
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
-function setup(opts: { rules?: RuleInputs; ball?: Cosmetics['ball']; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string; expectRules?: RuleInputs } = {}) {
+function setup(opts: { rules?: RuleInputs; ball?: Cosmetics['ball']; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string; expectRules?: RuleInputs; spectators?: 'friends' | 'none' } = {}) {
   const link: FakeLink = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: opts.duplicate ?? 0, tamper: opts.tamper ? (m, from) => (from === 0 ? opts.tamper!(m) : m) : undefined });
   let clock = 0;
   const sent: NetMsg[] = [];
   const spy = (c: typeof link.ends[0]) => ({ ...c, send: (m: NetMsg) => { sent.push(m); c.send(m); } });
-  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, daytime: 'dusk', seasons: ['winter'], cosmetics: { ...HOST_COS, ball: opts.ball ?? HOST_COS.ball }, now: () => clock, tickMs: TICK, invite: opts.invite });
+  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, daytime: 'dusk', seasons: ['winter'], cosmetics: { ...HOST_COS, ball: opts.ball ?? HOST_COS.ball }, now: () => clock, tickMs: TICK, invite: opts.invite, spectators: opts.spectators });
   const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS, linkJoin: opts.guestProfileId ? { profileId: opts.guestProfileId } : undefined, expectRules: opts.expectRules });
   const outcome = <T>(p: Promise<T>) => {
     const o: { value?: T; error?: unknown; done: boolean } = { done: false };
@@ -69,6 +72,14 @@ describe('handshake', () => {
     expect(s.started.value).toEqual(s.host_.value);
     expect(s.host_.value!.cosmetics).toEqual([HOST_COS, GUEST_COS]);
     expect(s.host_.value!.rules).toEqual(RULES);
+  });
+
+  it('2895 tells the guest who may watch; what is not one of the two counts as not said', async () => {
+    const s = setup({ spectators: 'none' }); await s.pump();
+    expect(s.preview.value?.spectators).toBe('none');
+    expect(s.preview.value?.rules, 'it is no rule').toEqual(RULES);
+    const odd = setup({ spectators: 'none', tamper: m => (m.t === 'hello' ? { ...m, spectators: 'everybody' as never } : m) }); await odd.pump();
+    expect(odd.preview.value).toEqual({ rules: RULES, seed: 12345, daytime: 'dusk', seasons: ['winter'], host: HOST_COS });
   });
 
   it('both sides end with the host\'s daytime and seasons', async () => {

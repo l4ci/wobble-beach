@@ -6,7 +6,7 @@ import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
-import { LANGS, loadLang, setLang, t } from '../../src/i18n';
+import { LANGS, loadLang, loadLateTexts, setLang, t } from '../../src/i18n';
 import { pickTab } from '../visual/wardrobe-tabs';
 import { settleHome } from '../visual/menu-entry';
 
@@ -27,6 +27,8 @@ test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page 
   expect(actions.every(action => ['auto', 'manipulation', 'pan-y'].includes(action)), JSON.stringify(actions)).toBe(true);
   await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
 });
+// The expected texts of late screens (#2951): from here on `loadLang` brings both parts of a language.
+test.beforeAll(() => loadLateTexts());
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 
 for (const locale of LANGS) {
