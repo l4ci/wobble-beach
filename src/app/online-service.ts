@@ -151,6 +151,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   exportLog(): void;
   /** The opponent's public id the server confirmed for the last match (#2370); null without one. Add friend uses it (#2326). */
   peerPublicId(): string | null;
+  /** How many people watch the running match (#2895). */
+  viewers(): number;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
@@ -441,7 +443,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
   const watchBudget = createWatchBudget(d.now);
   let stream: WatchStream | null = null;
-  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); return stream = createWatchStream({
+  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); signal.forgetViewers(); return stream = createWatchStream({
     side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
       const look = ({ name, country, color, ball, skin }: Cosmetics): WatchLook => ({ name, country, color, ball, skin: { id: skin.id, parts: [...skin.parts] } });
@@ -635,6 +637,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
     peerPublicId: () => peerPublicId.confirmed(),
+    viewers: () => signal.viewers,
     retry() { lastStart?.(); },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);

@@ -99,7 +99,7 @@ What the players send, over the signalling socket:
 - When the first spectator opens the match, the server sends `on: true` with the tick to start from and what this side sends (`as`); 30 seconds after the last one left, `on: false`. While it is on, one side, at first the host, sends `watch-inputs` once a second: the confirmed inputs of both sides, run-length encoded like a replay. The other side sends `watch-check` every 2 seconds: a SHA-256 digest of the same ticks and a state checksum. A side that is behind catches up in parts, never more than 600 ticks in one. Parts are paced by number and by size over a sliding minute (`createWatchBudget`), across rematches on the same connection, so there is always room for signalling.
 - When the connection of the side that sends the inputs is lost, the server asks the other one to go on with them, from the last tick that one has confirmed. It keeps that part; the one who returns sends the digests, from the last tick it has confirmed itself. The server remembers this for each side, so also after several changes nobody is asked to check its own ticks: inputs for ticks that are here already count as the confirmation of them. A client opens a new signalling socket only when the direct link to the opponent is lost too, so a match can go on for long with one of the two away. The host alone sends the score, so the list shows the last known score meanwhile.
 - At the end each side sends `watch-end` with the length of the match and then the rest of its part, also in several messages. If the rest does not arrive in time, spectators see that the match ended early.
-- Nothing comes back from a spectator: the server sends the players no message that depends on one, except on and off.
+- Of the spectators the players hear only on and off and how many there are: `viewers` with a number, nothing about who. It is sent when the number changed, at once for the first spectator and else at most every 5 seconds, and again to a player who comes back on a new connection. `on: false` counts as 0. A client from before this message ignores it.
 
 What the server does (`packages/server/src/watch.ts`):
 
@@ -109,8 +109,11 @@ What the server does (`packages/server/src/watch.ts`):
 - The log lives in memory only and goes shortly after the match. The end that either side reports counts, and so does a player whose connection has been gone for 60 seconds. After those 60 seconds the match is not in the list any more; who watches already goes on as long as the other player sends.
 - When a quick or event match is over and both players are still in the room, the spectators stay connected for up to 3 minutes. If the players start again, the spectators get that match on the same socket, under the same rules for who can watch and how many. If a player leaves or the time is up, they hear that no rematch comes. Ranked matches have no rematch.
 - Every field of a message has a strict check with bounds, and an error in a message handler closes that socket only (`socket-guard.ts`).
+- One number of spectators for the players, the list and the spectators, so all of them show the same; it can be up to 5 seconds old. Whether a match is full follows the real number.
 - No database, and no name in the server log.
 - `LIVE_WATCH=off` turns all of it off ([deploy.md](deploy.md#live-watching-2895)).
+
+What the players see: the eye with that number beside the menu button (`ui/components/match-viewers.ts`), and nothing while nobody watches. On narrow phones held upright, where the score reaches up to the button, it stands under the score and the reaction button. The place follows the window alone, so it does not jump with the number, and it moves nothing else.
 
 What the spectator's device does:
 

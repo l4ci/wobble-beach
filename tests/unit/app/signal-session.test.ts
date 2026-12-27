@@ -29,6 +29,16 @@ describe('signal session seat observation', () => {
     session.open(() => socket().sig);
     expect(session.watch).toBeNull();
   });
+  it('keeps the number of spectators until nobody watches, the match is another one or the socket is gone (#2895)', () => {
+    const s = socket(), session = createSignalSession(), on = { t: 'watch', key: 'k', on: true, as: 'inputs', from: 0 } as const;
+    session.open(() => s.sig);
+    expect(session.viewers).toBe(0);
+    s.emit(on); s.emit({ t: 'viewers', n: 12 }); expect(session.viewers).toBe(12);
+    s.emit(on); expect(session.viewers, 'only asked for something else').toBe(12);
+    s.emit({ t: 'watch', key: 'k', on: false }); expect(session.viewers).toBe(0);
+    s.emit({ t: 'viewers', n: 3 }); session.forgetViewers(); expect(session.viewers).toBe(0);
+    s.emit({ t: 'viewers', n: 3 }); session.open(() => socket().sig); expect(session.viewers).toBe(0);
+  });
   it('treats a join that finds the opponent present as paired', () => {
     const s = socket(), session = createSignalSession();
     session.open(() => s.sig);
@@ -44,5 +54,16 @@ describe('signal session seat observation', () => {
     expect(session.align).toBe(false);
     session.open(() => socket().sig);
     expect(session.align).toBe(true);
+  });
+  it('keeps the alignment through a rematch and starts both anew on another socket (#2895, #2925)', () => {
+    const s = socket(), session = createSignalSession(), read = () => [session.align, session.viewers];
+    session.open(() => s.sig);
+    s.emit({ t: 'align', on: false }); s.emit({ t: 'viewers', n: 3 });
+    expect(read()).toEqual([false, 3]);
+    session.forgetViewers(); expect(read()).toEqual([false, 0]);
+    s.emit({ t: 'viewers', n: 2 }); expect(read()).toEqual([false, 2]);
+    const next = socket(); session.open(() => next.sig);
+    expect(read()).toEqual([true, 0]);
+    next.emit({ t: 'viewers', n: 2 }); next.emit({ t: 'align', on: false }); expect(read()).toEqual([false, 2]);
   });
 });

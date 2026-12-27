@@ -126,7 +126,7 @@ export function wire(core: AppCore): Wired {
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
   challengePrompt = mountFriendChallenge(document.getElementById('menu')!, challenges);
-  const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
+  const input = inputSlot.bind(buildInput({ core, online, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
     ...menuScreens, ...profileScreens, ...matchScreens, ...menu, ...input,
