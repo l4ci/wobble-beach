@@ -396,6 +396,7 @@ wardrobe-tile-states composition
 wardrobe-title-row-few composition
 wardrobe-title-row-many composition
 wardrobe-upright composition
+wardrobe-side composition
 wardrobe-variant-bar composition
 watch-list composition
 watch-list-empty composition

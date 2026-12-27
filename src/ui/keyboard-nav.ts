@@ -97,11 +97,17 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const dx = x - cx, dy = y - cy;
       const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
       if (along < 4) continue;                                   // not in this direction
+      // Up and down stay with the items beside a column of tabs (#2934); only left and right cross between the two.
+      const beside: Element | null = d[1] ? el.closest('[aria-orientation="vertical"]') : null;
+      if (beside && !beside.contains(cur) && cr.bottom > beside.getBoundingClientRect().top) continue;
       // Prefer overlap on the cross axis (same row/column), else distance
       const overlap = d[0] ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top) : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
       const score = along + across * (overlap > 0 ? 0.3 : 2.5);
       if (score < bestScore) { bestScore = score; best = el; }
     }
+    // A column of tabs (the wardrobe's categories, #2934) is entered at its chosen tab. Below its last tab are only tiles outside the visible list.
+    const column = best?.closest('[aria-orientation="vertical"]'), from = cur.closest('[aria-orientation="vertical"]');
+    if (column !== from) { if (from && d[1] > 0) return; best = column?.querySelector<HTMLElement>('[aria-selected="true"]') ?? best; }
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
   function menuAction(action: MenuAction): void {

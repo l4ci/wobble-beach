@@ -263,7 +263,6 @@ export const plScreens = {
   'screens.inv.default': "Domyślne",
   'screens.inv.categories': "Kategorie",
   'screens.inv.seasons': "Sezony",
-  'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Podkategorie",
   'screens.inv.cat.hair': "Włosy",
   'screens.inv.cat.head-top': "Głowa",

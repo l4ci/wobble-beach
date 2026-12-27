@@ -57,7 +57,7 @@
 
   /* ===== Wardrobe (#1122): sheet in the new look =====
      Sand, ink edge, ribbon and X like every board, but no dim and no centred card: the menu figure on the canvas stays visible.
-     Landscape: panel on the right (43 %). Portrait: sheet at the bottom with two heights (#2934). Other cards stay unchanged.
+     Landscape: panel on the right (wardrobe-side.css). Portrait: sheet at the bottom (wardrobe-upright.css). Other cards stay unchanged.
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      The sheet touches the bottom and (landscape) the right screen edge, so the layer has no padding there: the sheet grows by the inset and keeps
      that room inside (#2933). Its shares are of the room inside the safe area, so its top and left edge stay where they are. The item bar holds the
@@ -69,21 +69,15 @@
   #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - var(--safe-area-right) / 2);max-width:calc(100% - 76px - var(--safe-area-right))}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
-  /* The card is a grid: category row, item grid, then the footer (variants above, actions below) at the bottom.
+  /* The card is a grid: categories, item grid, then the footer (variants above, actions below) at the bottom.
      The grid keeps 180px; a viewport too low for that scrolls the sheet instead of squeezing the tiles. */
   #m-inventory{--inv-grid-min:180px;--inv-body-min:var(--inv-grid-min)}
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:max-content minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   #m-inventory:has(> .inv-foot[hidden]){margin-bottom:var(--safe-area-bottom)}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
-  /* Level 1 in a narrow row (#2813): first the tabs get narrower (close), then only the selected tab shows its name (icons); the others
-     keep it as accessible name and tooltip (#2608). The longest name fits beside four icons in a 307px row (844x390). */
-  #inv-cats.close .chip{padding-inline:8px;gap:4px;font-size:calc(var(--ctl-font) - 1px)}
-  #inv-cats.icons .chip:not(.on){font-size:0;gap:0;padding-inline:5px}   /* 36px and the 8px gap: a 44px tap target */
-  #inv-cats.name-only .chip.on .ci{display:none}   /* a 320px phone: the longest names stand without their icon instead of making the row scroll */
   #m-inventory .inv-cats .chip.on .ci{color:var(--ink)}   /* the drawings take their ink from the text colour: white on the selected fill would blank the clock and the ball (#2608) */
-  #m-inventory.inv-two-rows{--inv-body-min:calc(var(--inv-grid-min) + var(--ctl-h) + 19px)}   /* the second chip row (#2608): 4 + 9 padding, 6 margin */
-  /* Showcase and category tabs share one scrolling row at every size (#2296). */
+  #m-inventory.inv-two-rows{--inv-body-min:calc(var(--inv-grid-min) + var(--ctl-h) + 19px)}   /* the row of running seasons (#2608): 4 + 9 padding, 6 margin */
   .inv-grid{flex:1;min-height:var(--inv-grid-min,180px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
   @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }
   .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}
@@ -191,15 +185,10 @@
   .rarity-help .helppanel{left:auto;right:0;width:220px;max-width:calc(calc(100 * var(--vw)) - 32px);text-align:left}
   /* The wardrobe's title row (#2607): gold at the left, the rarity filter at the right of the ribbon title. The row hangs on the card
      (the card is its containing block, as for the close X), so nothing stands in the screen corners.
-     Wide card (side panel from a 1280px screen): one line, centred on the card's top edge like the ribbon, clear of the X.
-     Narrower card: the ribbon keeps its line; the row wraps to the line under it and the card's top padding grows by that line. */
+     The gold, filter and X stand on the card's edge; the two form files place them. */
   /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap. */
   #m-inventory > .ov-head > .gold-chip{pointer-events:auto}
   #m-inventory > .ov-head{position:absolute;top:28px;left:12px;right:calc(12px + var(--safe-area-right));z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
-  @media (orientation:landscape) and (min-width:1280px){
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:0px}
-    #m-inventory > .ov-head{top:-16px;right:calc(52px + var(--safe-area-right))}
-  }
   .inv-pull{display:none}
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */

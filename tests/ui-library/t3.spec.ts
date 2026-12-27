@@ -469,16 +469,15 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('wardrobe showcase New coexists with Seasons, Sets, Ball and Wobble', async ({ page }) => {
+test('wardrobe showcase New coexists with Seasons, Sets and the item categories', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-seasonal');
   await frame.locator('#inv-cats [data-chip="featured"]').click();
   await expect(frame.locator('#m-inventory')).toBeVisible();
   await expect(frame.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
   await expect(frame.locator('#inv-cats [data-chip="seasons"]')).toHaveCount(1);
-  await expect(frame.locator('#inv-cats [data-chip="wobble"]')).toHaveCount(1);
-  await frame.locator('#inv-cats [data-chip="wobble"]').click();
-  await expect(frame.locator('#inv-subcats [data-chip="color"]')).toHaveCount(1);
+  await frame.locator('#inv-cats [data-chip="color"]').click();
+  await expect(frame.locator('#inv-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {

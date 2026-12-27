@@ -263,7 +263,6 @@ export const enScreens = {
   'screens.inv.default': 'Default',
   'screens.inv.categories': 'Categories',
   'screens.inv.seasons': "Seasons",
-  'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Subcategories",
   'screens.inv.cat.hair': 'Hair',
   'screens.inv.cat.head-top': 'Head',

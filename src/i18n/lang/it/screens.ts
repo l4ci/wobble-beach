@@ -250,7 +250,6 @@ export const itScreens = {
   'screens.inv.default': 'Standard',
   'screens.inv.categories': 'Categorie',
   'screens.inv.seasons': "Stagioni",
-  'screens.inv.wobble': "Wobble",
   'screens.inv.subcategories': "Sottocategorie",
   'screens.inv.cat.hair': 'Capelli',
   'screens.inv.cat.head-top': 'Testa',

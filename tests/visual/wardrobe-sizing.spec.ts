@@ -82,7 +82,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     await page.evaluate(() => document.fonts.ready);
     await waitForStable(page, () => [...document.querySelectorAll('#m-inventory .inv-cats .chip, #m-inventory #inv-back, #m-inventory .ov-head, #inv-grid .inv-color, #inv-grid .inv-main')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `the wardrobe at ${width}x${height}`);
     const chrome = () => page.locator('#m-inventory').evaluate(el => {
-      const rect = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + (e.matches('.inv-cats .chip') ? e.parentElement!.scrollLeft : 0), r.y, r.width, r.height]; };
+      // The chosen category moves to the middle of a row or column that scrolls: compare the places inside the strip.
+      const rect = (e: Element) => { const r = e.getBoundingClientRect(), strip = e.matches('.inv-cats .chip') ? e.parentElement! : null; return [r.x + (strip?.scrollLeft ?? 0), r.y + (strip?.scrollTop ?? 0), r.width, r.height]; };
       return [...el.querySelectorAll('.inv-cats .chip, #inv-back, .ov-head')].map(rect);
     });
     const before = await chrome();
@@ -135,7 +136,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   }
   for (const s of samples) {
     expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
-    expect(s.colors.gridHeight, 'the grid keeps its minimum').toBeGreaterThanOrEqual(s.height > s.width ? 136 : 180);
+    expect(s.colors.gridHeight, 'the grid keeps room for the items').toBeGreaterThanOrEqual(s.height > s.width ? 136 : 180);
     expectPx(s.bar.target, s.height > s.width ? 44 : 32, s.bar.z, 'swatch target');   // measured at 1280x800: 38.390625 for 38.4; at 1024x768 37.375 for 37.38
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
@@ -161,11 +162,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
 async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }>> {
   // The chips render after the click resolves; under load an early read finds none and every check below passes empty.
   await expect(page.locator('#inv-cats [data-chip]').first()).toBeVisible();
-  // Level 1 without Sets and Wobble itself, then Wobble's categories from the second row (#2608).
-  const ids = (row: string) => page.locator(`${row} [data-chip]`).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!));
-  const first = (await ids('#inv-cats')).filter(id => id !== 'sets' && id !== 'wobble');
-  await pickTab(page, 'wobble');
-  const chips = [...first, ...await ids('#inv-subcats')];
+  const chips = (await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!))).filter(id => id !== 'sets');
   expect(chips.length, `wardrobe categories at ${label}`).toBeGreaterThan(1);
   const sizes: Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }> = {};
   for (const chip of chips) {
