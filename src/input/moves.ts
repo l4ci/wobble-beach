@@ -1,3 +1,4 @@
+import { PAD_CROUCH } from '../config/moves';
 import '../styles/moves.css';
 import type { InputFrame } from '../sim/types';
 import { usesKeys, usesSource, type KeySet } from './devices';
@@ -11,8 +12,8 @@ const TAP_TICKS = 18;
 const MIDDLE = 18, STICK_HALF = 51;
 /** S and arrow down crouch while they are the reaction menu's down keys: a player who bound them to something else keeps that. */
 const CROUCH_KEYS: Record<KeySet, string> = { wasd: 'KeyS', arrows: 'ArrowDown' };
-/** Standard-mapping pad buttons: B and D-pad down crouch, X is a second jump button (hold A, spike with X). */
-const PAD_CROUCH = [1, 13], PAD_SPIKE = 2;
+/** Standard-mapping pad button X is a second jump button (hold A, spike with X). */
+const PAD_SPIKE = 2;
 const PAD_DOWN_ON = 0.78, PAD_DOWN_OFF = 0.55;
 /** One more source crouches the side; only the first one is a press. */
 function press(s: SideState, by: By): void { if (s.down.size === 0) s.hits++; s.down.add(by); }
@@ -109,6 +110,8 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
       if (!on()) return frames;
       return frames.map((frame, i): InputFrame => {
         const s = sides[i]!;
+        // The reaction menu has the hand now, and its own aim down: the crouch ends and needs a new press.
+        if (core.reactions?.[i as 0 | 1].held) { s.down.clear(); s.hits = s.tap = 0; s.push = false; return frame; }
         if (core.sides[i]!.stickId === null && s.stick) { s.stick = null; s.straight = false; s.down.delete('stick'); }
         const presses = s.hits, crouch = s.down.size > 0 || presses > 0; s.hits = 0;
         // A stick asks for its dive with the push into a corner; crouching twice with it is just that.
