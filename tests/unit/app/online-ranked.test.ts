@@ -59,7 +59,7 @@ function setup(tickets: TicketClient | undefined, opens = true, rankedStarted?: 
   const log = { info: vi.fn(), warn: vi.fn() };
   const changed = vi.fn();
   const svc = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
+    app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2),
     openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log, ...(rankedStarted ? { rankedStarted } : {}),
     net: {
       connectSignaling: () => { const s = (opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },

@@ -36,6 +36,12 @@ const ok = (body: LeaderboardReply): Reply[] => [{ status: 200, body }];
 const guestBoard: LeaderboardReply = { top: [row(1, 'Ada'), row(2, 'Bo')], me: { state: 'guest' }, asOf: 1000, activeDays: 30, regional: [] };
 
 describe('leaderboard service (#1334)', () => {
+  it('a broken look costs only itself: the board stays, that place has no look (#2936)', async () => {
+    const look = { skin: 'bumps', parts: [], color: 'Orange' };
+    const r = rig({ signedIn: false, replies: [{ status: 200, body: { ...guestBoard, top: [{ ...row(1, 'Ada'), look: { skin: '<b>' } }, { ...row(2, 'Bo'), look }] } }] });
+    await r.svc.refresh();
+    expect(r.svc.view().reply?.top).toEqual([row(1, 'Ada'), { ...row(2, 'Bo'), look }]);
+  });
   it('is off without an account API and requests nothing', async () => {
     const r = rig({ api: false });
     await r.svc.refresh();
