@@ -557,7 +557,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
-    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), spectators: preview.spectators });
+    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), spectators: d.spectators && preview.spectators });   // no texts for it without the setting
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`

@@ -10,7 +10,8 @@ import { click, until } from '../acts';
 import { specimen } from '../scaffold';
 import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
-import { getLang, t, type TextKey } from '../../../src/i18n';
+import { addTexts, getLang, t, type TextKey } from '../../../src/i18n';
+import { SPECTATOR_TEXTS } from '../../../src/i18n/lang/spectators';
 import { PALETTES } from '../../../src/data/colors';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
@@ -108,6 +109,7 @@ const relayCase = status('online-turn-unavailable', 'Online status · no relay',
   { state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') },
   { state: 'relay-limited', selector: '#os-detail', text: key('online.turn.limited'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'address' }) },
 ], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });
+addTexts(SPECTATOR_TEXTS);   // as the setting does in the game; the status board alone has none
 const CUSTOM_RULES = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 21 } } };
 const statusCases: LibraryCase[] = [
   status('online-status-spectators', 'Online status · who may watch', `Before a custom match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses. ${SPECTATORS_NOTE}`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (

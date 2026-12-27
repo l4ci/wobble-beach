@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPINNER_INTERVAL_MS } from '../../../src/ui/components/spinner';
-import { setLang } from '../../../src/i18n';
+import { addTexts, setLang } from '../../../src/i18n';
+import { SPECTATOR_TEXTS } from '../../../src/i18n/lang/spectators';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
@@ -50,6 +51,7 @@ describe('T3 private reservation status', () => {
 });
 
 describe('who may watch (#2895)', () => {
+  addTexts(SPECTATOR_TEXTS);   // as the setting does
   const pills = (rest: Partial<OnlineView>) => statusModel(view({ phase: 'found', role: 'guest', code: 'ABCD' }, rest), true).rules.map(p => p.label);
   it('is the last pill of a found match, and only when the host was asked', () => {
     const rules = pills({});

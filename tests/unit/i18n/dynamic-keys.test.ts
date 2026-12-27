@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { BOARD_TEXTS } from '../../../src/i18n/lang/board';
+import { SPECTATOR_TEXTS } from '../../../src/i18n/lang/spectators';
 import { TABLES } from './tables';
 import { addTexts, LANGS, loadLang, setLang, t, type Lang } from '../../../src/i18n';
 import { TEXT_KEY_FAMILIES } from '../../../src/ui/text-keys';
@@ -12,6 +13,7 @@ type Table = Record<string, unknown>;
 const tables = {} as Record<Lang, Table>;
 beforeAll(async () => {
   addTexts(BOARD_TEXTS);   // as the leaderboard screen does
+  addTexts(SPECTATOR_TEXTS);   // as the setting does
   for (const lang of LANGS) {
     await loadLang(lang);
     tables[lang] = TABLES[lang];
