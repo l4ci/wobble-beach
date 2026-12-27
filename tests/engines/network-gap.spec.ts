@@ -2,7 +2,7 @@ import { connect, createServer, type Socket } from 'node:net';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { leaveFirstMatch } from '../support/first-match';
-import { lossyForwarder } from './lossy-udp';
+import { lossyForwarder, type LossyForwarder } from './lossy-udp';
 import { closeOpenedPages, openApp } from './online-player';
 import { signalingUrl, test } from './signaling';
 
@@ -13,11 +13,16 @@ import { signalingUrl, test } from './signaling';
  *
  *   WB_NETWORK_GAP=1 PW_WORKERS=1 pnpm exec playwright test -c tests/engines/playwright.config.ts network-gap --project chromium
  */
-interface Case { name: string; gapMs?: number; left?: 'host' | 'guest' }
+interface Case { name: string; gapMs?: number; left?: 'host' | 'guest'; loss?: LossyForwarder['loss'] }
 const GAPS: readonly Case[] = [1000, 2000, 3000].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
 /** Nothing gets through, no new connection either, until one side has given the old one up and the other one has not or only just has. */
 const LONG_GAPS: readonly Case[] = [9800, 10_500, 11_300].map(gapMs => ({ name: `gap of ${gapMs} ms`, gapMs }));
 const LOSSES: readonly Case[] = [{ name: 'path gone' }, { name: 'path gone, host left its network', left: 'host' }, { name: 'path gone, guest left its network', left: 'guest' }];
+/** #2968: a path that is bad for long, with and without a word from the other side; what is measured is the time after it. */
+const DROPOUTS: readonly Case[] = [
+  { name: 'very few packets for 15 s', gapMs: 15_000, loss: 0.9 }, { name: 'very few packets for 28 s', gapMs: 28_000, loss: 0.9 },
+  { name: 'nothing from the guest for 5 s', gapMs: 5000, loss: [0, 1] }, { name: 'nothing at all for 28 s', gapMs: 28_000, loss: 1 },
+];
 
 /** A way to the signaling server whose client end can die alone: the server gets no close and no pong any more. */
 async function tcpProxy(target: number) {
@@ -52,7 +57,29 @@ async function online(page: Page): Promise<void> {
   await page.click('#oc-quick');
 }
 
-async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<string> {
+/** Changes of direction and jumps, so that a wrong guess of the other side shows as a correction. */
+const move = (page: Page, offset: number) => page.evaluate(offset => {
+  const key = (type: string, code: string, key: string) => window.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }));
+  let n = offset;
+  setInterval(() => { const right = ++n % 2 === 0; key('keyup', right ? 'KeyA' : 'KeyD', right ? 'a' : 'd'); key('keydown', right ? 'KeyD' : 'KeyA', right ? 'd' : 'a'); key(n % 6 === 0 ? 'keydown' : 'keyup', 'KeyW', 'w'); }, 120);
+}, offset);
+type Trace = { at: number; ticks: number; corrections: number }[];
+/** Every 20 ms from now on: the tick and the corrections of this side, on the clock both pages share. */
+const trace = (page: Page) => page.evaluate(() => {
+  const online = window.__wbDebug!.online, rows: { at: number; ticks: number; corrections: number }[] = [];
+  Reflect.set(window, '__trace', rows);
+  setInterval(() => { rows.push({ at: Date.now(), ticks: online.ticks(), corrections: online.netStats()!.corrections }); }, 20);
+});
+/** What follows the return of the path at `back`: the last standstill of 100 ms or more, and the lead of the host. */
+function recovery(traces: readonly Trace[], from: number, back: number): string {
+  const at = (t: Trace, ms: number) => t.filter(r => r.at <= ms).at(-1) ?? t[0]!;
+  const stands = traces.map(t => { let since = t[0]!, last = 0; for (const r of t) { if (r.ticks === since.ticks) continue; if (r.at > back && r.at - since.at >= 100) last = r.at - back; since = r; } return last; });
+  const lead = (ms: number) => at(traces[0]!, ms).ticks - at(traces[1]!, ms).ticks;
+  const rate = (a: number, b: number) => traces.map(t => Math.round((at(t, b).corrections - at(t, a).corrections) / (b - a) * 1000)).join(' / ');
+  return `runs again after ${stands.join(' / ')} ms, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[1, 2, 3, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
+}
+
+async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Promise<string> {
   const from = new URL(signalingUrl()).host, proxies = await Promise.all([0, 1].map(() => tcpProxy(Number(from.split(':')[1]))));
   let forwarder: Awaited<ReturnType<typeof lossyForwarder>> | undefined;
   try {
@@ -76,7 +103,17 @@ async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<s
     const read = (page: Page) => page.evaluate(() => ({ ...(Reflect.get(window, '__still') as { ticks: number; longest: number }), peers: Number(Reflect.get(window, '__peers')) }));
     const before = await Promise.all(pages.map(read));
     await Promise.all(pages.map(page => page.evaluate(() => { (Reflect.get(window, '__still') as { longest: number }).longest = 0; })));
-    if (gapMs) { forwarder.loss = 1; await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0; }
+    let after2968 = '';
+    if (gapMs && loss !== undefined) {
+      for (const [i, page] of pages.entries()) { await move(page, i); await trace(page); }
+      await pages[0]!.waitForTimeout(4000);
+      const from = Date.now();
+      forwarder.loss = loss; await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0;
+      const back = Date.now();
+      await pages[0]!.waitForTimeout(13_000);
+      const traces = await Promise.all(pages.map(page => page.evaluate(() => Reflect.get(window, '__trace') as Trace)));
+      after2968 = `; ${recovery(traces, from, back)}`;
+    } else if (gapMs) { forwarder.loss = 1; await pages[0]!.waitForTimeout(gapMs); forwarder.loss = 0; }
     else { forwarder.cut(); if (left) proxies[left === 'host' ? 0 : 1]!.die(); }
     for (const [i, page] of pages.entries()) await expect.poll(async () => (await read(page)).ticks, { timeout: 60_000 }).toBeGreaterThan(Math.max(before[i]!.ticks + 240, 640));
     const after = await Promise.all(pages.map(read));
@@ -84,7 +121,7 @@ async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<s
     expect(sums[0]).not.toBeNull();
     expect(sums[1]).toBe(sums[0]);
     expect(await Promise.all(pages.map(phase))).toEqual(['playing', 'playing']);
-    return `[#2931] ${name}: stands still ${after.map(a => Math.round(a.longest)).join(' / ')} ms (host / guest), new connections ${after.map((a, i) => a.peers - before[i]!.peers).join(' / ')}, checksums ${sums.join(' / ')}`;
+    return `[#2931] ${name}: stands still ${after.map(a => Math.round(a.longest)).join(' / ')} ms (host / guest), new connections ${after.map((a, i) => a.peers - before[i]!.peers).join(' / ')}, checksums ${sums.join(' / ')}${after2968}`;
   } finally {
     forwarder?.close();
     proxies.forEach(p => p.close());
@@ -92,7 +129,7 @@ async function measure(browser: Browser, { name, gapMs, left }: Case): Promise<s
 }
 
 test.afterEach(closeOpenedPages);
-for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES]] as const) {
+for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES], ['few packets for seconds', DROPOUTS.slice(0, 2)], ['no packets for seconds', DROPOUTS.slice(2)]] as const) {
   test(`standstill after ${title}`, async ({ browser }) => {
     test.setTimeout(150_000);
     // Three matches side by side: the times are network times, not processor times.
