@@ -127,6 +127,9 @@ The spec originally expected pure menu scenes to stay on legacy comparisons. The
 ## Scenario options
 
 - `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
+- Reactions (#2940): test builds draw the plain text signs instead of the device's emojis, because an emoji looks different on each
+  system and system version. The signs are what a device without colour emojis shows. `?wbemoji=1` shows the real emojis:
+  `reaction-emoji.spec.ts` measures them in the wheel, `tests/ui-library/reaction-bubbles.spec.ts` in the bubble.
 - The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
 

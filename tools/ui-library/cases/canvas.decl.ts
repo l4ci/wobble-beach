@@ -1,4 +1,5 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
+import { REACTION_IDS } from '../../../src/config/reactions';
 import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
 import { GIMMICKS } from '../../../src/fx/gimmicks/table';
@@ -14,12 +15,15 @@ export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket',
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
+/** Every reaction as the device's emoji and as the text sign of a device without colour emojis. */
+export const REACTION_STATES = ['emoji', 'sign'].flatMap(kind => REACTION_IDS.map(id => `${kind}-${id}`));
 /** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
 export const ARENA_SCREENS = { wide: [844, 390], upright: [768, 1024], tall: [390, 844] } as const;
 export const ARENA_SCREEN_STATES = ARENAS.flatMap(arena => Object.keys(ARENA_SCREENS).map(screen => `${arena}-${screen}`));
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
+  kase('canvas-reaction-bubbles', ...REACTION_STATES),
   kase('canvas-loose-parts', 'rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'),
   kase('canvas-interpolation', 'previous', 'half-tick', 'current'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
