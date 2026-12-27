@@ -18,15 +18,15 @@ export const digest = (n: number): string => {
 
 type Side = 'host' | 'guest';
 /** A running match on the hub: `asked` and `told` hold what each side heard. */
-export function table(options: { showsStatus?: (account: string) => Promise<boolean>; perMatch?: number; kind?: RoomView['kind'] } = {}) {
+export function table(options: { showsStatus?: (account: string) => Promise<boolean>; friends?: Record<string, string[]>; perMatch?: number; kind?: RoomView['kind'] } = {}) {
   let now = 0;
-  const hub = createWatchHub({ now: () => now, perMatch: options.perMatch ?? 9, total: 9, showsStatus: options.showsStatus ?? (async () => true) });
+  const hub = createWatchHub({ now: () => now, perMatch: options.perMatch ?? 9, total: 9, player: async account => ({ showStatus: await (options.showsStatus?.(account) ?? true), friends: options.friends?.[account] ?? [] }) });
   const asked: Record<Side, WatchAsk[]> = { host: [], guest: [] };
   /** The numbers of spectators each side was told, one per message. */
   const told: Record<Side, number[]> = { host: [], guest: [] };
   const member = (role: Side): Member => ({ send: m => { if (m.t === 'watch') asked[role].push(m); else if (m.t === 'viewers') told[role].push(m.n); } });
   const host = member('host'), guest = member('guest');
-  const room = (over: Partial<RoomView> = {}): void => { hub.room('CODE', { host, guest, running: true, kind: options.kind ?? 'quick', seats: { host: 's1', guest: 's2' }, ...over }); };
+  const room = (over: Partial<RoomView> = {}): void => { hub.room('CODE', { host, guest, running: true, kind: options.kind === undefined ? 'quick' : options.kind, seats: { host: 's1', guest: 's2' }, ...over }); };
   room();
   const say = (from: Member, msg: WatchPlayerMsg): void => { hub.receive('CODE', from, msg); };
   const heads = (over: Partial<WatchHead> = {}, signedIn = false): void => { for (const m of [host, guest]) say(m, { t: 'watch-head', signedIn: signedIn && m === host, head: { ...head, ...over } }); };

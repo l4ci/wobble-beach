@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createChallenges, type ChallengeCheck } from './challenges';
 import type { Rooms } from './rooms';
-import type { ChallengeClientMsg, PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
+import type { ChallengeClientMsg, FriendMatch, PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
 import { createFixedWindow } from './fixed-window';
 
 /** How long an account stays as it was after its last socket closed, so a reload does not flicker to offline (AC-3). */
@@ -32,6 +32,8 @@ export interface PresenceOptions {
   rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
   graceMs?: number;
   changesPerMinute?: number;
+  /** The match of each account that its friends may watch (#2895). Read with each `sweep`. */
+  matches?(): ReadonlyMap<string, FriendMatch>;
 }
 
 /**
@@ -65,7 +67,7 @@ export interface Presence {
   friendsOnline(accountId: string): number;
   /** How many sockets `accountId` has open. */
   connections(accountId: string): number;
-  /** Turns accounts offline whose grace time is over. */
+  /** Turns accounts offline whose grace time is over, and tells friends of a match they may watch, or that it is over. */
   sweep(): void;
   /** How many declined-challenger pauses are held (a test reads it to prove they expire). */
   challengePauses(): number;
@@ -85,9 +87,11 @@ interface Entry {
   closedAt: number | null;
   /** What the friends were last sent. */
   shown: PresenceState;
+  /** Likewise the match they may watch; a friend who hears `offline` forgets it. */
+  match: FriendMatch | null;
 }
 
-export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
+export function createPresence({ now, rooms, matches = () => new Map(), graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
   const entries = new Map<string, Entry>();
   const byPublic = new Map<string, string>();
   const changes = createFixedWindow(now, 60_000, { messages: changesPerMinute, bytes: Infinity }, false);
@@ -110,7 +114,15 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
     e.shown = state;
     const msg: PresenceServerMsg = { t: 'friend-state', publicId: e.publicId, state };
     for (const f of e.friends) sendTo(f, msg);
+    if (state === 'offline') e.match = null;
   };
+  /** Tells the friends which match they may watch, when it is another than before. A new match counts against the limit of changes; one over it waits for a later sweep. */
+  const publishMatch = (accountId: string, e: Entry, match: FriendMatch | null): void => {
+    if (e.shown === 'offline' || match?.id === e.match?.id || (match && !changes.take(`match:${accountId}`, 0))) return;
+    e.match = match;
+    for (const f of e.friends) sendTo(f, matchMsg(e));
+  };
+  const matchMsg = (e: Entry): PresenceServerMsg => ({ t: 'friend-match', publicId: e.publicId, match: e.match });
   const stateOf = (accountId: string): PresenceState => { const e = entries.get(accountId); return e ? visible(e) : 'offline'; };
 
   const challenges = createChallenges({
@@ -135,7 +147,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
     connect(account, conn) {
       let e = entries.get(account.accountId);
       if (!e) {
-        e = { publicId: account.publicId, friends: new Set(), showStatus: account.showStatus, conns: new Map(), held: 'online', closedAt: null, shown: 'offline' };
+        e = { publicId: account.publicId, friends: new Set(), showStatus: account.showStatus, conns: new Map(), held: 'online', closedAt: null, shown: 'offline', match: null };
         entries.set(account.accountId, e);
       }
       byPublic.set(account.publicId, account.accountId);
@@ -147,6 +159,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       for (const f of e.friends) {
         const s = stateOf(f), other = entries.get(f);
         if (s !== 'offline' && other) conn.send({ t: 'friend-state', publicId: other.publicId, state: s });
+        if (s !== 'offline' && other?.match) conn.send(matchMsg(other));
       }
       publish(e);
       challenges.recheck();
@@ -192,6 +205,8 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
           const mine = visible(e), theirs = visible(other);
           if (mine !== 'offline') sendTo(id, { t: 'friend-state', publicId: e.publicId, state: mine });
           if (theirs !== 'offline') sendTo(accountId, { t: 'friend-state', publicId: other.publicId, state: theirs });
+          if (e.match) sendTo(id, matchMsg(e));
+          if (other.match) sendTo(accountId, matchMsg(other));
         }
       }
       if (e) e.friends = next;
@@ -232,6 +247,8 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
         entries.delete(id);
         if (byPublic.get(e.publicId) === id) byPublic.delete(e.publicId);
       }
+      const playing = matches();
+      for (const [id, e] of entries) publishMatch(id, e, playing.get(id) ?? null);
     },
   };
 }

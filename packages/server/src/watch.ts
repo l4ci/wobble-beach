@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type RankedMode, type Spectators, type WatchHead, type WatchInputs, type WatchKind, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
+import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type FriendMatch, type RankedMode, type Spectators, type WatchHead, type WatchInputs, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
 import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
 import type { Member, RoomView } from './rooms';
 
@@ -27,13 +27,15 @@ const COUNT_MS = 5_000;
 /** One spectator's socket. */
 export interface Viewer { send(raw: string): void; readonly buffered: number; close(): void }
 export type OpenResult = 'ok' | 'not-found' | 'full';
+/** Who asks: a signed-in account and the session (its hash) it signed in with. The account is null once that session ended. */
+export interface Watcher { account: string | null; readonly session: string }
 
 export interface WatchHubOptions {
   now(): number;
   /** Most spectators of one match, and of all matches together. */
   perMatch: number; total: number; lingerMs?: number;
-  /** Whether the account shows its online status; asked once when it takes a seat. A failed read counts as no. */
-  showsStatus(account: string): Promise<boolean>;
+  /** Whether the account shows its online status, and its friends (account ids); asked when it takes a seat. Nothing found or a failed read counts as hidden and without friends. */
+  player(account: string): Promise<{ showStatus: boolean; friends: readonly string[] } | null>;
 }
 
 export interface WatchHub {
@@ -45,12 +47,22 @@ export interface WatchHub {
   claim(key: string, account: string): void;
   /** The account set 'Show my status to friends', or is gone (`false`). */
   showStatus(account: string, show: boolean): void;
-  open(id: string, viewer: Viewer): OpenResult;
+  /** The friends of the account after a friendship began or ended. */
+  setFriends(account: string, friends: readonly string[]): void;
+  /** A pass for the signed-in `account`: with it `list` and `open` know who asks, until it is retired. */
+  pass(account: string, session: string): string;
+  /** Ends a pass. Who watches already goes on. */
+  retire(pass: string): void;
+  /** These people are signed out: their passes end, and what they watch goes on only as far as it may without an account. */
+  signOut(who: (watcher: Watcher) => boolean): void;
+  /** The match of each account that its friends may watch. */
+  matches(): Map<string, FriendMatch>;
+  open(id: string, viewer: Viewer, pass?: string): OpenResult;
   leave(viewer: Viewer): void;
   /** Sends every viewer what is agreed on and old enough. */
   pump(): void;
-  /** The running matches anybody may watch that simulation version `sim` plays. */
-  list(sim: number): WatchList;
+  /** The running matches the asking person may watch that simulation version `sim` plays. */
+  list(sim: number, pass?: string): WatchList;
 }
 
 type Role = 'host' | 'guest';
@@ -60,11 +72,12 @@ interface Seat {
   member: Member | null; token: string; key: string;
   head?: WatchHead; /** Of the match it last spoke of; stays when the match is dropped. */ seed?: number; signedIn: boolean | null;
   /** Since when nobody sits here. */ gone: number | null; /** The connection was lost: the player did not leave. */ lost: boolean;
-  account: string | null; /** When it was claimed. */ claimed: number; /** Null until it is read. */ shows: boolean | null;
+  account: string | null; /** When it was claimed. */ claimed: number; /** Null until it is read, as are the friends. */ shows: boolean | null; friends: Set<string> | null;
+  /** The latest read of both; an earlier one that still runs does not count. */ read: number;
 }
 interface Part { until: number; sum?: number; at: number; raw: string }
 interface Stream {
-  id: string; code: string; kind: WatchKind; seats: Record<Role, Seat>;
+  id: string; code: string; /** Null: private. */ kind: RoomView['kind']; seats: Record<Role, Seat>;
   /** Who sends the inputs; the other one confirms them. */ sender: Role;
   /** The queue of a ranked match (#2926), from the room and so from the server's own pass, not from what the games say. */
   mode: RankedMode | undefined;
@@ -80,7 +93,7 @@ interface Stream {
   /** The tick at which the sender had caught up with the match after the first viewer came; null until then. */
   live: number | null;
   /** Next part and since when its output stands still, per viewer. */
-  viewers: Map<Viewer, { next: number; stuck: number | null; head: boolean }>;
+  viewers: Map<Viewer, { next: number; stuck: number | null; head: boolean; who: Watcher | null }>;
   /** The number of viewers everybody is told, and since when. */ counted: { n: number; at: number };
   bytes: number;
   /** When the match ended, and when something of it last came in. */ closing: number | null; heard: number;
@@ -89,13 +102,18 @@ interface Stream {
 }
 
 /**
- * Whether anybody may watch this match: the one place that decides it, for the list, for opening, while somebody watches and for a
- * rematch. A public match unless its host chose `none`; a private one (no `kind`) only when its host said `friends`, so never that of a
- * client that does not know the choice. A seat without an account may be watched; a seat with one only while the account shows its
- * online status. A private match has no stream yet, so today nobody gets to ask about one.
+ * Whether `viewer` (an account, or null without one) may watch this match: the one place that decides it, for the list, for opening,
+ * while somebody watches, for a rematch and for what friends are told. A public match unless its host chose `none`; a private one (no
+ * `kind`) only for a friend of one of the players, and only when its host said `friends`, so never that of a client that does not know
+ * the choice. A seat without an account may be watched; a seat with one only while the account shows its online status.
  */
-export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators'> & { kind: WatchKind | null; seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn'>> }): boolean =>
-  (kind === null ? spectators === 'friends' : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators' | 'kind'> & { seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends'>> }, viewer: string | null): boolean =>
+  (kind === null ? spectators === 'friends' && viewer !== null && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+
+/** One friend of the player on this seat, or null: what one may watch, all of them may. */
+const friendOf = ({ friends }: Pick<Seat, 'friends'>): string | null => { for (const id of friends ?? []) return id; return null; };
+/** Whether there is anybody at all who may watch it. */
+const watchable = (s: Stream): boolean => mayWatch(s, friendOf(s.seats.host) ?? friendOf(s.seats.guest));
 
 const other = (role: Role): Role => (role === 'host' ? 'guest' : 'host');
 /** Nobody can confirm the inputs, because the connection of the one who does is away. They count without that then, and are compared when it is back. */
@@ -109,10 +127,11 @@ const report = (e: unknown): void => { console.error(JSON.stringify({ event: 'wa
 const say = (viewer: Viewer, msg: WatchServerMsg): void => viewer.send(JSON.stringify(msg));
 
 /** Matches as spectators see them: a growing input log per watched match, released after the delay and, while both players are connected, only when both sent the same. In memory; a restart ends watching, not the match. */
-export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = LINGER_MS }: WatchHubOptions): WatchHub {
+export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER_MS }: WatchHubOptions): WatchHub {
   const byRoom = new Map<string, Stream>(), streams = new Set<Stream>();
   /** Rooms with both players in them, and who waits there for a rematch. */
-  const paired = new Set<string>(), waiting = new Map<Viewer, { code: string; until: number }>();
+  const paired = new Set<string>(), waiting = new Map<Viewer, { code: string; until: number; who: Watcher | null }>();
+  const passes = new Map<string, Watcher>();
   let held = 0;
   /** The last match of a room too when it is over: the account for a rematch can be claimed before the players speak of it. */
   const played = (): Set<Stream> => new Set([...streams, ...byRoom.values()]);
@@ -150,8 +169,8 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   }
   function dismiss(s: Stream, reason: 'over' | 'unavailable'): void {
     const stay = reason === 'over' && s.kind !== 'ranked' && paired.has(s.code);
-    for (const viewer of s.viewers.keys()) {
-      if (stay) { waiting.set(viewer, { code: s.code, until: now() + REMATCH_MS }); say(viewer, { t: 'end', reason, rematch: true }); }
+    for (const [viewer, { who }] of s.viewers) {
+      if (stay) { waiting.set(viewer, { code: s.code, until: now() + REMATCH_MS, who }); say(viewer, { t: 'end', reason, rematch: true }); }
       else { say(viewer, { t: 'end', reason }); viewer.close(); }
     }
     s.viewers.clear();
@@ -164,12 +183,12 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     // The room may stay for hours: who played does not.
     for (const role of ROLES) delete s.seats[role].head;
   }
-  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, claimed: 0, shows: null }; }
+  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, claimed: 0, shows: null, friends: null, read: 0 }; }
   /** The same seat for the next match. Who plays there is claimed again for each match, over another connection, so perhaps already. */
   function again(old: Seat): Seat {
-    const next: Seat = { ...old, head: undefined, seed: undefined, account: null, shows: null };
+    const next: Seat = { ...old, head: undefined, seed: undefined, account: null, shows: null, friends: null };
     if (old.account === null || now() - old.claimed > CLAIM_AHEAD_MS) return next;
-    if (old.shows === null) take(next, old.account); else Object.assign(next, { account: old.account, shows: old.shows });
+    if (old.shows === null || !old.friends) take(next, old.account); else Object.assign(next, { account: old.account, shows: old.shows, friends: old.friends });
     return next;
   }
   function create(of: Pick<Stream, 'code' | 'kind' | 'mode' | 'spectators' | 'seats'>): Stream {
@@ -179,14 +198,18 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   }
   function take(s: Seat, account: string): void {
     if (s.account === account && s.shows !== null) return;
-    s.account = account; s.shows = null;
+    s.account = account; s.shows = null; s.friends = null;
+    read(s, account);
+  }
+  function read(s: Seat, account: string): void {
+    const mine = ++s.read;
     // A switch set while this read runs is newer than its answer.
-    showsStatus(account).then(shows => { if (s.account === account) s.shows ??= shows; }, () => {});
+    player(account).then(found => { if (s.read !== mine) return; s.shows ??= found?.showStatus === true; s.friends ??= new Set(found?.friends); }, () => {});
   }
   const agreed = ({ seats: { host, guest } }: Stream): WatchHead | null => (host.head && isDeepStrictEqual(host.head, guest.head) ? host.head : null);
   /** A player has been away for as long as the game waits for one. */
   const gone = (s: Stream): boolean => ROLES.some(role => now() - (s.seats[role].gone ?? now()) >= GONE_MS);
-  const listed = (s: Stream): boolean => s.closing === null && !gone(s) && agreed(s) !== null && mayWatch(s);
+  const listed = (s: Stream, viewer: string | null): boolean => s.closing === null && !gone(s) && agreed(s) !== null && mayWatch(s, viewer);
   const full = (s: Stream): boolean => s.viewers.size >= perMatch || [...streams].reduce((n, x) => n + x.viewers.size, 0) >= total;
   function scoreOf(s: Stream): [number, number] {
     const old = s.scores.filter(x => x.at + WATCH_DELAY_MS <= now()).length;
@@ -256,7 +279,8 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
   function pumpOne(s: Stream, at: number): void {
     // The direct link of the players can outlive the connection of one of them: what still comes from the other one shows that they play.
     if (s.closing === null && gone(s) && !(s.viewers.size && alone(s) && at - s.heard < GONE_MS)) s.closing = at;
-    if ((s.viewers.size || s.on) && !mayWatch(s)) dismiss(s, 'unavailable');   // the players stop at once too
+    if ((s.viewers.size || s.on) && !watchable(s)) dismiss(s, 'unavailable');   // the players stop at once too
+    for (const [viewer, { who }] of s.viewers) if (!mayWatch(s, who?.account ?? null)) { s.viewers.delete(viewer); say(viewer, { t: 'end', reason: 'unavailable' }); viewer.close(); }
     if (s.viewers.size) s.idle = null;
     else if (s.closing !== null) { drop(s, 'over'); return; }
     else if (s.on && at - (s.idle ??= at) >= lingerMs) { s.idle = null; turn(s, false); }
@@ -270,7 +294,7 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       if (!head) break;
       if (!v.head) {
         if (!ready) continue;
-        v.head = true; say(viewer, { t: 'match', id: s.id, kind: s.kind, head, to, viewers: s.counted.n });
+        v.head = true; say(viewer, { t: 'match', id: s.id, kind: s.kind ?? 'private', head, to, viewers: s.counted.n });
       }
       while (v.next < released && viewer.buffered <= BUFFER_MAX_BYTES) { viewer.send(s.parts[v.next++]!.raw); v.stuck = null; }
       if (v.next < released && at - (v.stuck ??= at) > STUCK_MAX_MS) { s.viewers.delete(viewer); viewer.close(); }
@@ -280,19 +304,19 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     if ((seen && (whole || (s.total === null && trusted(s) === s.logged && all >= TAIL_MIN_MS))) || quiet >= TAIL_MAX_MS || all >= TAIL_TOTAL_MS) drop(s, 'over');
   }
 
-  function admit(s: Stream, viewer: Viewer): void {
-    s.viewers.set(viewer, { next: 0, stuck: null, head: false });
+  function admit(s: Stream, viewer: Viewer, who: Watcher | null): void {
+    s.viewers.set(viewer, { next: 0, stuck: null, head: false, who });
     turn(s, true);
   }
   /** Who waits for a rematch gets it once it may be watched, or hears that none comes. */
   function follow(at: number): void {
     const joined = new Set<Stream>();
-    for (const [viewer, { code, until }] of waiting) {
-      const s = byRoom.get(code), next = s && listed(s) && streams.has(s) ? s : null;
+    for (const [viewer, { code, until, who }] of waiting) {
+      const s = byRoom.get(code), next = s && listed(s, who?.account ?? null) && streams.has(s) ? s : null;
       if (!next && paired.has(code) && at < until) continue;
       waiting.delete(viewer);
       try {
-        if (next && !full(next)) { admit(next, viewer); joined.add(next); }
+        if (next && !full(next)) { admit(next, viewer, who); joined.add(next); }
         else { say(viewer, { t: 'end', reason: 'over' }); viewer.close(); }
       } catch (e) { report(e); viewer.close(); }   // the others still wait
     }
@@ -304,7 +328,9 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       const old = byRoom.get(code);
       if (room?.host && room.guest) paired.add(code); else paired.delete(code);
       if (old && room) old.spectators = room.spectators;
-      if (!room?.running || room.kind === null) {
+      // Nobody may watch it, so nothing of it comes here: no stream begins. One that runs ends in `pumpOne`.
+      const closed = room?.kind === null && room.spectators !== 'friends' && (!old || old.stopped);
+      if (!room?.running || closed) {
         if (old) { old.closing ??= now(); old.stopped = true; }   // stays in `byRoom`: its last parts come after this
         if (!room) byRoom.delete(code);
         return;
@@ -348,11 +374,36 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
     showStatus(account, show) {
       for (const s of played()) for (const role of ROLES) if (s.seats[role].account === account) s.seats[role].shows = show;
     },
-    open(id, viewer) {
-      const s = [...streams].find(x => x.id === id);
-      if (!s || !listed(s)) return 'not-found';
+    setFriends(account, ids) {
+      for (const s of played()) for (const role of ROLES) {
+        const seat = s.seats[role];
+        if (seat.account === account) seat.friends = new Set(ids);
+        else if (seat.account === null) continue;
+        else if (!seat.friends) read(seat, seat.account);   // the read that runs may be from before
+        else if (ids.includes(seat.account)) seat.friends.add(account);
+        else seat.friends.delete(account);
+      }
+    },
+    pass(account, session) { const pass = randomBytes(16).toString('base64url'); passes.set(pass, { account, session }); return pass; },
+    retire(pass) { passes.delete(pass); },
+    signOut(who) {
+      for (const [pass, watcher] of passes) if (who(watcher)) { watcher.account = null; passes.delete(pass); }
+      // Those whose pass ended before, with the presence socket of a hidden page.
+      for (const { who: watcher } of [...waiting.values(), ...[...streams].flatMap(s => [...s.viewers.values()])]) if (watcher && who(watcher)) watcher.account = null;
+    },
+    matches() {
+      const found = new Map<string, FriendMatch>();
+      for (const s of streams) for (const role of ROLES) {
+        const { account } = s.seats[role], friend = friendOf(s.seats[role]);
+        if (account !== null && friend !== null && listed(s, friend)) found.set(account, { id: s.id, sim: agreed(s)!.sim });
+      }
+      return found;
+    },
+    open(id, viewer, pass) {
+      const s = [...streams].find(x => x.id === id), who = passes.get(pass ?? '') ?? null;
+      if (!s || !listed(s, who?.account ?? null)) return 'not-found';
       if (full(s)) return 'full';
-      admit(s, viewer);
+      admit(s, viewer, who);
       count(s);
       return 'ok';
     },
@@ -373,10 +424,11 @@ export function createWatchHub({ now, perMatch, total, showsStatus, lingerMs = L
       }
       follow(at);
     },
-    list(sim) {
-      const all = [...streams].filter(s => listed(s) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind, ...(s.mode === 'turbo' ? { turbo: true as const } : {}), score: scoreOf(s), viewers: s.counted.n, full: full(s), looks: agreed(s)!.looks }));
-      // Free ones first, then what most people watch, then the newest: `streams` is in the order of their start.
-      const matches = all.reverse().sort((a, b) => Number(a.full) - Number(b.full) || b.viewers - a.viewers).slice(0, WATCH_LIST_MAX);
+    list(sim, pass) {
+      const viewer = passes.get(pass ?? '')?.account ?? null;
+      const all = [...streams].filter(s => listed(s, viewer) && agreed(s)!.sim === sim).map(s => ({ id: s.id, kind: s.kind ?? 'private' as const, ...(s.mode === 'turbo' ? { turbo: true as const } : {}), score: scoreOf(s), viewers: s.counted.n, full: full(s), looks: agreed(s)!.looks }));
+      // Those of friends first, then free ones, then what most people watch, then the newest: `streams` is in the order of their start.
+      const matches = all.reverse().sort((a, b) => Number(b.kind === 'private') - Number(a.kind === 'private') || Number(a.full) - Number(b.full) || b.viewers - a.viewers).slice(0, WATCH_LIST_MAX);
       return { running: all.length, matches };
     },
   };

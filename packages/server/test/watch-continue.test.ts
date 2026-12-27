@@ -176,7 +176,7 @@ describe('a player whose connection is away (#2895)', () => {
 
   it('does not lose its room while the other one sends, up to the longest a match can last', () => {
     let now = 0;
-    const hub = createWatchHub({ now: () => now, perMatch: 9, total: 9, showsStatus: async () => true }), idleMs = 300_000;
+    const hub = createWatchHub({ now: () => now, perMatch: 9, total: 9, player: async () => ({ showStatus: true, friends: [] }) }), idleMs = 300_000;
     const rooms = createRooms({ now: () => now, idleMs, onRoom: hub.room }), host: Member = { send: () => {} }, guest: Member = { send: () => {} }, s = viewer();
     rooms.quick(host, 'b', 'x'); rooms.quick(guest, 'b', 'y'); rooms.setMatch(host, true);
     const code = rooms.codeOf(host)!, say = (m: Member, msg: Parameters<typeof hub.receive>[2]): void => { if (hub.receive(code, m, msg)) rooms.playing(m); };

@@ -91,12 +91,19 @@ async function quick({ host, guest }: World): Promise<string> {
 const play = async ({ host, guest }: World) => { host.send({ t: 'match', running: true }); await pause(); for (const s of [host, guest]) s.send({ t: 'watch-head', signedIn: false, head }); await pause(); };
 
 describe('who may be watched (#2895)', () => {
-  const open = { account: null, shows: null, signedIn: false };
-  it.each<[WatchKind | null, Spectators | undefined, boolean]>([
-    ['quick', undefined, true], ['quick', 'none', false],
-    [null, 'friends', true], [null, 'none', false], [null, undefined, false],
-  ])('needs a yes from the host of a private match, and only no refusal in a public one (%s, %s)', (kind, spectators, may) => {
-    expect(mayWatch({ kind, spectators, seats: { host: { ...open }, guest: { ...open } } })).toBe(may);
+  const open = { account: null, shows: null, signedIn: false, friends: null }, known = (friends: string[], shows = true) => ({ account: 'a', shows, signedIn: true, friends: new Set(friends) });
+  const MAY: Record<string, [string, WatchKind | null, Spectators | undefined, string | null, boolean][]> = {
+    public: [['anybody', 'quick', undefined, null, true], ['anybody', 'quick', 'none', null, false], ['a friend', 'quick', 'none', 'f', false]],
+    private: [
+      ['a friend', null, 'friends', 'f', true], ['a friend', null, 'none', 'f', false], ['a friend of a host who said nothing', null, undefined, 'f', false],
+      ['a stranger', null, 'friends', 'x', false], ['somebody without an account', null, 'friends', null, false],
+    ],
+  };
+  it.each(Object.values(MAY).flat())('lets %s watch by kind and choice (%s, %s, %s): %s', (_, kind, spectators, viewer, may) => {
+    for (const seats of [{ host: known(['f']), guest: open }, { host: open, guest: known(['f']) }]) expect(mayWatch({ kind, spectators, seats }, viewer)).toBe(may);
+  });
+  it('lets not even a friend watch while the other player hides the status or is not known', () => {
+    for (const guest of [known([], false), { ...open, signedIn: true }, { ...open, signedIn: null }]) expect(mayWatch({ kind: null, spectators: 'friends', seats: { host: known(['f']), guest } }, 'f')).toBe(false);
   });
 });
 
@@ -186,7 +193,10 @@ describe('the choice on the signalling socket (#2895)', () => {
     w.guest.send({ t: 'join', code }); await w.guest.heard('joined');
     await play(w);
     expect(await w.listed()).toEqual([]);
-    expect([...w.host.of('watch'), ...w.guest.of('watch'), ...w.host.of('error')]).toEqual([]);
+    // Only where friends may watch do the players hear of it, and nobody is asked for inputs before one does.
+    expect([w.host.of('watch').length, w.guest.of('watch').length]).toEqual(who === 'friends' ? [1, 1] : [0, 0]);
+    expect([...w.host.of('watch'), ...w.guest.of('watch')].filter(m => (m as { on?: boolean }).on)).toEqual([]);
+    expect(w.host.of('error')).toEqual([]);
   });
 });
 

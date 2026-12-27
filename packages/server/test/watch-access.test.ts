@@ -121,7 +121,7 @@ describe('who may be watched (#2895)', () => {
 
   it('knows the accounts of a ranked match without their word, whatever a client says', async () => {
     const shown = new Map([['a', true], ['b', false]]);
-    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async id => shown.get(id) ?? false });
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, player: async id => ({ showStatus: shown.get(id) ?? false, friends: [] }) });
     const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
     const room: RoomView = { host, guest, running: true, kind: 'ranked', seats: { host: 's1', guest: 's2' }, accounts: { host: 'a', guest: 'b' } };
     hub.room('CODE', room);
@@ -137,7 +137,7 @@ describe('who may be watched (#2895)', () => {
   });
 
   it('2926 marks a ranked Turbo match in the list; the mode is the queue\'s, whatever the games say', async () => {
-    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, player: async () => ({ showStatus: true, friends: [] }) });
     /** `queue`: the mode the server paired the room for; `said`: what the games say about their rules. */
     const start = (code: string, kind: 'ranked' | 'quick', queue: RankedMode | undefined, said: boolean) => {
       const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
@@ -151,7 +151,7 @@ describe('who may be watched (#2895)', () => {
   });
 
   it('2926 keeps the mark of the queue for a rematch that is watched, whatever its games say', async () => {
-    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, player: async () => ({ showStatus: true, friends: [] }) });
     const member = (): Member => ({ send: () => {} }), host = member(), guest = member();
     const play = async (seed: number) => { for (const m of [host, guest]) hub.receive('R', m, { t: 'watch-head', signedIn: false, head: { ...head, seed } }); await pause(); return hub.list(7).matches; };
     hub.room('R', { host, guest, running: true, kind: 'ranked', seats: { host: 's1', guest: 's2' }, accounts: { host: 'a', guest: 'b' }, mode: 'turbo' });
@@ -163,7 +163,7 @@ describe('who may be watched (#2895)', () => {
   });
 
   it('forgets the account of a seat when another person takes it, not when the same one comes back', async () => {
-    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, showsStatus: async () => true });
+    const hub = createWatchHub({ now: () => 0, perMatch: 9, total: 9, player: async () => ({ showStatus: true, friends: [] }) });
     const keys: string[] = [], member = (): Member => ({ send: m => { if (m.t === 'watch') keys.push(m.key); } });
     const host = member(), first = member(), back = member(), other = member();
     const room = (guest: Member | null, seat: string): RoomView => ({ host, guest, running: true, kind: 'quick', seats: { host: 's1', guest: seat } });

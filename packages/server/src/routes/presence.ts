@@ -28,6 +28,8 @@ export const PRESENCE_MAX_BUFFERED_BYTES = 16 * 1024;
 export interface PresenceRoutes extends Presence {
   /** Sign out other devices (#2649): closes every socket of `accountId` that another session than `keptSession` (its hash) opened. */
   dropOtherSessions(accountId: string, keptSession: string): void;
+  /** The session (its hash) signed out: it watches nothing as this account any more (#2895). Its client closes the socket. */
+  signedOut(session: string): void;
 }
 
 /**
@@ -36,9 +38,9 @@ export interface PresenceRoutes extends Presence {
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, watch?: Pick<WatchHub, 'claim' | 'showStatus'>): PresenceRoutes {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
   const store = deps.store.friends;
-  const presence = createPresence({ now: clock.now, rooms });
+  const presence = createPresence({ now: clock.now, rooms, matches: watch?.matches });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
   const admit = commandAdmission(app, deps, deviceOf);
   const passBudget: CommandBudget = { family: 'p:p', perMinute: PRESENCE_PASSES_PER_MINUTE, perHour: PRESENCE_PASSES_PER_HOUR };
@@ -51,7 +53,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
 
   /** `heard`: when the client last answered or sent anything; `dead`: dropped for a missed ping. */
   interface Live { socket: { terminate(): void; ping(): void; close(code: number, reason: string): void }; alive: boolean; heard: number; dead: boolean;
-    /** Whose pass the socket redeemed; null before `hello`. */ owner: { accountId: string; session: string } | null }
+    /** Whose pass the socket redeemed; null before `hello`. */ owner: { accountId: string; session: string } | null; /** That session signed out. */ over?: true }
   const sockets = new Set<Live>();
   const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
   sweeper.unref();
@@ -97,6 +99,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     let early: 'online' | 'match' | null = null;
     /** Likewise the seat of that match (`watch-seat`). */
     let earlySeat: string | null = null;
+    /** What names this account to the watch routes while the socket is open (#2895). */
+    let watchPass: string | undefined;
     const hello = setTimeout(() => { if (account === null || account === 'pending') socket.close(4401, 'no-hello'); }, PRESENCE_HELLO_MS);
     const heard = (): void => { live.alive = true; live.heard = clock.now(); };
     socket.on('pong', heard);
@@ -123,6 +127,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           account = accountId;
           clearTimeout(hello);
           presence.connect({ accountId, ...found }, conn);
+          if (!live.over) watchPass = watch?.pass(accountId, owner.session);
+          if (watchPass) conn.send({ t: 'watch-pass', pass: watchPass });
           if (early) presence.report(accountId, conn, early);
           if (earlySeat) watch?.claim(earlySeat, accountId);
         }, () => { if (!closed) socket.close(1011, 'unavailable'); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
@@ -148,13 +154,20 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
       clearTimeout(hello);
       sockets.delete(live);
       perConnection.release(id);
+      if (watchPass) watch?.retire(watchPass);
       if (account !== null && account !== 'pending') presence.disconnect(account, conn, live.dead ? live.heard : clock.now());
     });
   });
   return {
     ...presence,
-    drop(accountId) { presence.drop(accountId); watch?.showStatus(accountId, false); },
+    drop(accountId) { presence.drop(accountId); watch?.showStatus(accountId, false); watch?.signOut(who => who.account === accountId); },
+    setFriends(accountId, friends) { presence.setFriends(accountId, friends); watch?.setFriends(accountId, friends); },
+    signedOut(session) {
+      for (const live of sockets) if (live.owner?.session === session) live.over = true;   // also one whose account is still being read
+      watch?.signOut(who => who.session === session);
+    },
     dropOtherSessions(accountId, keptSession) {
+      watch?.signOut(who => who.account === accountId && who.session !== keptSession);
       for (const { owner, socket } of sockets) if (owner?.accountId === accountId && owner.session !== keptSession) socket.close(4410, 'gone');
     },
   };
