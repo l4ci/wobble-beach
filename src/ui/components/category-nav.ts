@@ -28,13 +28,15 @@ export const cutButtonHeight = (height: number, count: number): number => {
   return Math.max(LEAST, (room - whole * GAP) / (whole + .5));
 };
 
-/** Wires the buttons as `bindChipRow`; the wheel moves a strip that scrolls sideways. Call once per element. */
-export function bindCategoryNav(nav: HTMLElement, onSelect: (id: string) => void): void {
+/** Wires the buttons as `bindChipRow`; the wheel moves a strip that scrolls sideways. Call once per element; the result stops the size watch. */
+export function bindCategoryNav(nav: HTMLElement, onSelect: (id: string) => void): () => void {
   bindChipRow(nav, onSelect);
   nav.addEventListener('wheel', e => {
     if (nav.scrollWidth <= nav.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
     nav.scrollLeft += e.deltaY;
     e.preventDefault();
   }, { passive: false });
-  new ResizeObserver(() => { nav.style.setProperty('--cat-cut', `${cutButtonHeight(nav.clientHeight, nav.querySelectorAll('[data-chip]').length)}px`); centreCategory(nav); }).observe(nav);
+  const sizes = new ResizeObserver(() => { nav.style.setProperty('--cat-cut', `${cutButtonHeight(nav.clientHeight, nav.querySelectorAll('[data-chip]').length)}px`); centreCategory(nav); });
+  sizes.observe(nav);
+  return () => sizes.disconnect?.();
 }

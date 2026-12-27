@@ -272,12 +272,15 @@ describe('ball inventory', () => {
 /** Every category is a button of the one list (#2934); running seasons sit in the row above the items. */
 const rowOf = (chip: string): 'inv-cats' | 'inv-subcats' => chip.startsWith('seasonal:') ? 'inv-subcats' : 'inv-cats';
 
+/** The size observers of the mounted screen that still run. */
+const sizeWatches = new Set<object>();
 function mount(state: { color: Profile['color']; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const { get } = fakeDom();
   vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
-  vi.stubGlobal('ResizeObserver', class { observe() {} });
+  sizeWatches.clear();
+  vi.stubGlobal('ResizeObserver', class { observe() { sizeWatches.add(this); } disconnect() { sizeWatches.delete(this); } });
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo' as const, ...state };
   const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), equipRandom = vi.fn(), buyItem = vi.fn();
   const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
@@ -623,6 +626,13 @@ it('rechecks the calendar at Buy even without a countdown ticker (#2296)', () =>
   expect(m.buyItem).not.toHaveBeenCalled();
   expect(m.clearPreview).toHaveBeenCalledOnce();
   expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="sets"/);
+});
+
+it('stops every size observer on dispose, the category strip\'s too (#2934)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] });
+  expect(sizeWatches.size).toBeGreaterThanOrEqual(2);
+  m.screen.dispose();
+  expect(sizeWatches.size).toBe(0);
 });
 
 it('disposes the season timer and prevents later renders from restarting it (#2296)', () => {

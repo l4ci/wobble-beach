@@ -283,7 +283,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
+  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); stopNav(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
   function render(): void { draw(); followBar(); }
   function draw(): void {
     const active = document.activeElement;
@@ -526,7 +526,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     centreCategory($('inv-cats'));
     a.focusMenuFigure(true);
   }
-  bindCategoryNav($('inv-cats'), id => { const next = tabOfEntry(shownTabs, id as WardrobeCategory, lastSeason); if (next) selectTab(next); });
+  const stopNav = bindCategoryNav($('inv-cats'), id => { const next = tabOfEntry(shownTabs, id as WardrobeCategory, lastSeason); if (next) selectTab(next); });
   bindChipRow($('inv-subcats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
   let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
