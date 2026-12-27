@@ -8,11 +8,17 @@ import { gzipSync } from 'node:zlib';
 /** Load stages in check order: the menu's first paint, then what loads later (vite.config.ts places each lazy chunk). */
 export const STAGES = ['menu', 'game-view', 'arenas', 'screen', 'language', 'parts'];
 
+/** The account server address in the deployed image (deploy/docker-compose.yml). It adds code to the first load, so the limits hold for this form only (#2973). */
+const DEPLOYED_API_ORIGIN = '/api';
+
 function readManifest(dist) {
   const manifest = JSON.parse(readFileSync(resolve(dist, '.vite/first-load.json'), 'utf8'));
   if (manifest.version !== 2 || manifest.production !== true || !Array.isArray(manifest.entries) || !manifest.entries.length
     || typeof manifest.stages !== 'object' || !manifest.stages || !Array.isArray(manifest.unstaged)) {
-    throw new Error('Expected a non-empty production first-load manifest; run pnpm build (without WB_DEBUG_HOOK).');
+    throw new Error('Expected a non-empty production first-load manifest; run pnpm build:cloud (without WB_DEBUG_HOOK).');
+  }
+  if (manifest.apiOrigin !== DEPLOYED_API_ORIGIN) {
+    throw new Error(`Not the deployed form: built with VITE_API_ORIGIN=${manifest.apiOrigin ?? ''}, expected VITE_API_ORIGIN=${DEPLOYED_API_ORIGIN}; run pnpm build:cloud.`);
   }
   return manifest;
 }
@@ -160,7 +166,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const args = process.argv.slice(2);
     const option = (name, fallback) => { const i = args.indexOf(name); return i < 0 ? fallback : args[i + 1]; };
-    const result = checkSizeBudget(option('--dist', 'dist'), option('--budget', 'build/first-load-budget.json'));
+    const result = checkSizeBudget(option('--dist', 'dist-cloud'), option('--budget', 'build/first-load-budget.json'));
     console.log(result.lines.join('\n'));
     process.exitCode = result.ok ? 0 : 1;
   } catch (error) {

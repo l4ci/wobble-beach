@@ -9,8 +9,8 @@ type Mat = [number, number, number, number, number, number];
 const mul = (m: Mat, [a, b, c, d, e, f]: Mat): Mat =>
   [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]];
 
-/** Draws a part (behind pass, main pass, then the limbs over it; `limbs`: without the main pass, so only what may leave the body) and returns its draw calls and the world points of its path (controls, ends, arc centres). */
-export function drawPart(id: string, f: PartFrame, limbs = false) {
+/** Draws a part (behind pass, main pass, then the limbs over it; `limbs`: without the main pass, so only what may leave the body; `'over'` and `'behind'`: that pass alone) and returns its draw calls and the world points of its path (controls, ends, arc centres). */
+export function drawPart(id: string, f: PartFrame, limbs: boolean | 'over' | 'behind' = false) {
   const log: string[] = [];
   const pts: Array<[number, number]> = [];
   let m: Mat = [1, 0, 0, 1, 0, 0];
@@ -39,9 +39,9 @@ export function drawPart(id: string, f: PartFrame, limbs = false) {
     onCall: (op, a) => { if (!unlogged.has(op)) log.push(`${op}(${a.map((v) => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`); },
     onSet: (prop, v) => { log.push(`${prop}=${String(v)}`); },
   });
-  PARTS[id].drawBehind?.(ctx, f);
+  if (limbs !== 'over') PARTS[id].drawBehind?.(ctx, f);
   if (!limbs) PARTS[id].draw(ctx, f);
-  PARTS[id].drawOver?.(ctx, f);
+  if (limbs !== 'behind') PARTS[id].drawOver?.(ctx, f);
   return { log, pts };
 }
 

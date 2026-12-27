@@ -15,3 +15,9 @@ export function bodyTransformPoint(f: PartFrame, x: number, y: number): { x: num
     y: f.y + (f.bodyScale?.y ?? f.scale) * (s * x + c * y),
   };
 }
+
+/** Shared frame of the animal bodies: `save`, body transform, +x = front, round lines of the costume heads (1.8 px). */
+export function beginBody(ctx: CanvasRenderingContext2D, f: PartFrame): void {
+  ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.8;
+}

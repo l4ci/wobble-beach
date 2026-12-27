@@ -3,6 +3,8 @@ import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type Fr
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
+import { icon } from '../../../src/ui/components/icon';
+import { registry as actions } from '../../../src/render/icons/action-registry';
 import { t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
@@ -46,18 +48,34 @@ describe('2326 friend row', () => {
 });
 
 describe('2326 friends body', () => {
-  it('2328 online friends can be challenged while other friend rows remain disabled', () => {
-    const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'online' } }, 'friends', null, { canChallenge: id => id === A });
+  it('2328 online friends can be challenged; a friend in a match has a grey button and an offline friend none (#2987)', () => {
+    const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'online', [B]: 'match' } }, 'friends', null, { canChallenge: id => id === A });
+    expect(html).not.toContain(`id="fr-challenge-${C}"`);
+    expect(html).toContain(`id="fr-menu-${C}"`);
     expect(html).toContain(`data-act="challenge" data-id="${A}">`);
     expect(html).toContain(`id="fr-challenge-${A}"`);
     expect(html).toContain(`data-act="challenge" data-id="${B}" disabled>`);
-    expect(html).toContain(`data-act="remove" data-id="${A}"`);
-    expect(html).toContain(`id="fr-remove-${A}"`);
+    expect(html).toContain(`data-act="menu" data-id="${A}"`);
+    expect(html).toContain(`id="fr-menu-${A}"`);
+  });
+  it('2987 Challenge and Watch have a coloured icon left of their text, and Remove is only behind the dots', () => {
+    const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'match', [B]: 'online' }, watch: { [A]: 'm1' } } as FriendsView;
+    const html = friendsBody(v, 'friends', null, { canChallenge: () => true }, true);
+    const button = (id: string) => new RegExp(`<button[^>]* id="${id}"[^>]*>(.*?)</button>`).exec(html)!;
+    const watch = button(`fr-watch-${A}`), challenge = button(`fr-challenge-${B}`);
+    expect(watch[1]).toBe(`${icon('action:watch', actions)}<span>${t('screens.friends.watch')}</span>`);
+    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span>${t('screens.challenge.action')}</span>`);
+    for (const [tag] of [watch, challenge]) expect(tag).not.toContain('aria-label');
+    expect(html.match(/data-act="menu"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-act="remove"');
+  });
+  it('2987 the dots wait while an action on that friend is in flight', () => {
+    expect(friendsBody(ready(reply({ friends: [f('Ada', A), f('Bo', B)] }), [B]), 'friends')).toMatch(new RegExp(`data-act="menu" data-id="${B}" disabled`));
   });
   it('2895 a friend in a match that can be watched has Watch in the place of Challenge; one in another match keeps the grey Challenge', () => {
     const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'match', [B]: 'match', [C]: 'online' }, watch: { [A]: 'm1', [C]: 'late' } } as FriendsView;
     const html = friendsBody(v, 'friends', null, { canChallenge: () => false }, true);
-    expect(html).toContain(`<button class="btn primary fr-btn" id="fr-watch-${A}" type="button" data-act="watch" data-id="${A}">${t('screens.friends.watch')}</button>`);
+    expect(html).toContain(`id="fr-watch-${A}"`);
     expect(html).not.toContain(`id="fr-challenge-${A}"`);
     for (const id of [B, C]) { expect(html).toContain(`data-act="challenge" data-id="${id}" disabled>`); expect(html).not.toContain(`id="fr-watch-${id}"`); }
     expect(friendsBody(v, 'friends', null, { canChallenge: () => false }), 'a game without live watching').not.toContain('data-act="watch"');
@@ -76,12 +94,12 @@ describe('2326 friends body', () => {
     expect(friendsBody({ status: 'off', reply: null, pending: [] }, 'friends')).toContain(t('screens.friends.signin'));
     expect(friendsBody({ status: 'off', reply: null, pending: [] }, 'friends')).toContain('id="fr-signin"');
   });
-  it('friends tab: the empty line, else a row per friend with Remove', () => {
+  it('friends tab: the empty line, else a row per friend with its menu', () => {
     expect(friendsBody(ready(reply()), 'friends')).toContain(t('screens.friends.empty'));
     const html = friendsBody(ready(reply({ friends: [f('Ada', A, 12, 9), f('Bo', B)] })), 'friends');
     expect(html.match(/class="lb-row fr-row"/g)).toHaveLength(2);
     expect(html.match(/class="fr-score"/g)).toHaveLength(2);
-    expect(html).toContain(`data-act="remove" data-id="${A}"`);
+    expect(html).toContain(`data-act="menu" data-id="${A}"`);
     expect(html).not.toContain(t('screens.friends.empty'));
   });
   it('2329 a reply from a server without the score (older, or deployed apart) is valid and draws its friends without a score cell', () => {
@@ -111,7 +129,7 @@ describe('2326 friends body', () => {
     const html = friendsBody(ready(reply({ friends: [f('Ada', A)] })), 'friends', A);
     expect(html).toContain(`data-act="remove-go" data-id="${A}"`);
     expect(html).toContain(`data-act="remove-cancel" data-id="${A}"`);
-    expect(html).not.toContain('data-act="remove" ');
+    expect(html).not.toContain('data-act="menu"');
   });
   it('requests tab: incoming with Accept and Decline, outgoing with Withdraw, the empty line without either', () => {
     expect(friendsBody(ready(reply()), 'requests')).toContain(t('screens.friends.requestsEmpty'));
@@ -150,7 +168,7 @@ describe('2326 friends screen', () => {
     const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
     const home = { to: vi.fn(), back: vi.fn() }, signIn = vi.fn();
     const referrals = { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
-    const ctx = { router: { show }, home, cloud: { friends, referrals, account: { ready: accountReady, open: signIn, view: accountView } }, session: { profile: null }, query: { features: { progression: true } }, challenges } as unknown as FriendsPorts;
+    const ctx = { router: { show, visible: () => null }, home, cloud: { friends, referrals, account: { ready: accountReady, open: signIn, view: accountView } }, session: { profile: null }, query: { features: { progression: true } }, challenges } as unknown as FriendsPorts;
     return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home, signIn, accountView };
   }
   it('opens the screen and reads the lists', () => {
@@ -244,7 +262,7 @@ describe('2326 friends screen', () => {
   it('2542 a build without accounts returns home', () => {
     const dom = fakeDom({ hidden: true });
     const home = { to: vi.fn() }, show = vi.fn();
-    const handle = mountFriends(dom.root, { router: { show }, home, cloud: null, session: { profile: null }, query: { features: { progression: true } } } as unknown as FriendsPorts);
+    const handle = mountFriends(dom.root, { router: { show, visible: () => null }, home, cloud: null, session: { profile: null }, query: { features: { progression: true } } } as unknown as FriendsPorts);
     handle.open();
     expect(show).not.toHaveBeenCalled();
     expect(home.to).toHaveBeenCalledWith('m-step1');
@@ -259,7 +277,7 @@ describe('2524 the Friends tab offers the invite', () => {
     const dom = fakeDom({ hidden: true });
     const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
     const ctx = {
-      router: { show: (id: string) => { dom.get(id).hidden = false; } }, home: { to: vi.fn() },
+      router: { show: (id: string) => { dom.get(id).hidden = false; }, visible: () => null }, home: { to: vi.fn() },
       cloud: {
         friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
         account: { view: { enabled: true, session: { accountId: 'a' } } }, referrals,
@@ -307,7 +325,7 @@ describe('2524 the Friends tab offers the invite', () => {
   });
   it('one friend: the invite stands under the list (#2888)', () => {
     const s = mount(reply({ friends: [f('Ada', A)] }));
-    expect(s.get('fr-list').innerHTML).toContain(`data-act="remove" data-id="${A}"`);
+    expect(s.get('fr-list').innerHTML).toContain(`data-act="menu" data-id="${A}"`);
     expect(s.get('fr-invite').hidden).toBe(false);
     expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
