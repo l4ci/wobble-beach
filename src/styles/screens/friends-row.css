@@ -19,3 +19,5 @@
   .fr-row:has([data-act="remove-go"]) .fr-act{grid-column:1 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
   .fr-row [data-act^="remove-"].btn{min-height:44px}
 }
+/* The narrowest phones: "Niveau 12" and its like need the room. */
+@media (max-width:360px){.fr-list:has(.fr-icon,[data-act="remove-go"]){margin-inline:-17px}}
