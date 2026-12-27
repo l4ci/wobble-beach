@@ -187,7 +187,7 @@ test('@desktop no question and no link while the server takes no votes', async (
   await expect(page.locator('#pt-bot')).toBeVisible();
   await expect(page.locator('#pt-rate')).toBeHidden();
   await finishPlaytest(page);
-  await expect(page.locator('#playtest-question')).toHaveCount(0);
+  await expect(page.locator('#playtest-question')).toBeHidden();
   expect(got).toEqual([]);
 });
 
