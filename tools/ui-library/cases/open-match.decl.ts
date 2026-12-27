@@ -12,7 +12,7 @@ export const caseDecls = [
   // An online match of a closed page (#2964): back into it, looking for the other player, and how it ended.
   { id: 'open-match-online-away', states: ['away', 'confirm'] },
   { id: 'open-match-online-joining', states: ['joining'] },
-  { id: 'open-match-online-over', states: ['over'] },
+  { id: 'open-match-online-over', states: ['over', 'lost', 'won', 'void'] },
 ];
 export const decl = caseDeclaration(caseDecls);
 
