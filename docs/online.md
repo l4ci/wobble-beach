@@ -43,10 +43,10 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 A playtest between two players carries `moves: 1` in the rules both sides agree on. Everything else about the match is an unrated match with the standard rules.
 
-- Queue: the `quick` message carries `playtest: true`. The server pairs such players only with each other, under the same limits as any other search. `GET /playtest` answers `online: true`; the game offers the online playtest only then, so it never sends the field to an older server.
+- Queue: the `quick` message carries `playtest: true`. The server pairs such players only with each other, under the same limits as any other search. `GET /playtest` answers `online: true`; the game offers the online playtest only then, so it never sends the field to an older server. The `create` message of a room with a code carries the same field. With `PLAYTEST=off` (docs/deploy.md) the answer has no `online`, and the server refuses both with `bad-request`. Nobody can watch a room with this field.
 - Room for friends: the host's rules carry the moves. A guest who joins by code sees the "Playtest" label in the rules.
 - Frames: crouch and dive travel as two flags of an input frame. A side whose match has no moves drops a frame that carries one, like any malformed message.
-- Loading: the moves load before the link is made, or, for a guest who joins by code, before the guest accepts. A page that returns to a closed match loads them first. When they do not load, the attempt fails and no match starts.
+- Loading: the moves load before the link is made, or, for a guest who joins by code, before the guest sends its `welcome`, because the host can start right after that. The guest has 10 seconds; then it refuses the match with `reject`, so the host does not wait. A page that returns to a closed match loads them first. When they do not load, the attempt fails and no match starts.
 - Nobody watches: the room has no public kind, a room for friends says `none`, and no stream is made. The game keeps no replay of it.
 - It pays the gold and XP of an unrated match. Rating, records, quests, achievements, streaks, statistics and the score between friends leave it out. A ranked ticket always has the standard rules.
 

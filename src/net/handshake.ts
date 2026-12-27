@@ -192,7 +192,7 @@ export interface GuestOptions {
   expectPlaylist?: EventPlaylist;
   /**
    * Runs on a valid `hello` before `welcome` goes out (#1329: the guest joins the host's server ticket, so the join precedes
-   * `start`). Must settle on its own (bounded); a rejection counts as settled.
+   * `start`). Must settle on its own (bounded). A `HandshakeError` refuses the match on both sides; any other rejection counts as settled.
    */
   admit?(preview: HandshakePreview): Promise<void>;
 }
@@ -227,7 +227,11 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
         o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
         preview.resolve(clonePreview(seen));
       };
-      if (o.admit) void o.admit(clonePreview(seen)).catch(() => {}).then(welcome);
+      if (o.admit) void o.admit(clonePreview(seen)).then(welcome, e => {
+        if (!(e instanceof HandshakeError)) { welcome(); return; }
+        if (done || closed) return;
+        o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid');
+      });
       else welcome();
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });

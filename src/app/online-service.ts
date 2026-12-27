@@ -154,6 +154,8 @@ export interface OnlineDeps {
 
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
+/** How long a guest loads the moves of a playtest (#2982) before it refuses the match: the host waits for its `welcome`. */
+const MOVES_LOAD_MS = 10_000;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
@@ -218,6 +220,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const peerPublicId = createPeerPublicId(tickets);
   /** The guest's ticket, before `welcome`: casual joins the host's (the join precedes `start`, the server bounds checkpoints from it), ranked takes the server's. A ranked hello that does not fit ends the pairing, never an unverified match. */
   async function admit(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
+    // The host can start right after the `welcome`, so the moves are here before it; without them there is no match.
+    if (preview.rules.moves !== undefined) await withinMs(movesFor(preview.rules), MOVES_LOAD_MS);
+    if (!g.isCurrent()) return;
     const ranked = g.run(r => { r.ticket = null; return r.ranked; }) ?? seatTickets.rankedWait();
     const t = await seatTickets.ticketFor({ ranked }, { kind: 'guest', policy: c.policy.ticket, preview });
     if (t === 'refused') { if (g.isCurrent()) fail(g, new RankedFailed()); return; }
@@ -319,6 +324,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!d.playtestCode) throw new HandshakeError('invalid');
     await d.playtestCode();
   };
+  /** Refuses the match when `work` fails or takes longer than `ms`. */
+  const withinMs = (work: Promise<void>, ms: number): Promise<void> => new Promise((resolve, reject) => {
+    const refuse = (): void => { reject(new HandshakeError('invalid')); }, limit = timers.set(refuse, ms);
+    work.then(resolve, refuse).finally(() => { timers.clear(limit); });
+  });
 
   /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
@@ -535,7 +545,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       return d.net.connectPeer(seat.role === 'guest' ? { ...common, role: 'guest', code: seat.code } : {
         ...common, role: 'host',
         onRoom: room => g.run(() => { match.conn.apply({ type: 'roomCode', code: room }); announceMatch(); }),
-        card: { name: own().name, lang: getLang() === 'de' ? 'de' : 'en' },
+        card: { name: own().name, lang: getLang() === 'de' ? 'de' : 'en', ...(playtest ? { playtest: true as const } : {}) },
       });
     });
   }
@@ -602,7 +612,6 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
-    if (preview.rules.moves !== undefined) { await movesFor(preview.rules); if (!g.isCurrent()) return; }   // a friend's code led here; the host starts only after our `accept`
     match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: preview.spectators } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);

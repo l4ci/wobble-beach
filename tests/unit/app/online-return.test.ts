@@ -20,9 +20,13 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import type { NetMsg } from '../../../src/net/protocol';
 import type { Signaling } from '../../../src/net/signaling';
 import { connectPeer } from '../../../src/net/webrtc';
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame } from '../../../src/sim/types';
+import { PLAYTEST_RULES } from '../../../src/game/playtest';
+import type { RuleInputs } from '../../../src/config/rules';
 import { KEYS } from '../../../src/storage/keys';
 import { Net, netPeerConnection, type Side } from './online-net';
 
@@ -31,7 +35,7 @@ const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as const, cust
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TICK = 1000 / 60;
 
-interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number }
+interface Device { /** Loads the moves of a playtest (#2982). */ moves?: () => Promise<unknown>; side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number }
 interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string }
 
 function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
@@ -52,20 +56,20 @@ function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
     certificate: () => Promise.resolve(own), adopt: c => { own = c; }, comeBack: x => page.svc.comeBack(x),
   });
   page.svc = createOnlineService({
-    app, signalUrl: 'ws://x', build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
+    app, signalUrl: 'ws://x', playtestCode: () => dev.moves?.() ?? Promise.resolve(installMoves(MOVES)), build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
     net: { connectSignaling: () => (page.alive ? net.connectSignaling(dev.side) : silent), connectPeer, certificate: () => Promise.resolve(own) },
   });
   return page;
 }
 
-async function world(guest: Pick<Device, 'held'> = {}) {
+async function world(guest: Pick<Device, 'held'> = {}, rules: RuleInputs = RULES) {
   const net = new Net();
   vi.stubGlobal('RTCPeerConnection', netPeerConnection(net));
   const devs: Record<Side, Device> = { host: { side: 'host', kv: new Map(), key: null, locked: null, storeWorks: true }, guest: { side: 'guest', kv: new Map(), key: null, locked: null, storeWorks: true, ...guest } };
   const pages: Record<Side, Page> = { host: open(net, devs.host, 1), guest: open(net, devs.guest, 11) };
   const run = async (ms: number, step = TICK) => { for (let t = 0; t < ms; t += step) { await vi.advanceTimersByTimeAsync(step); pages.host.tick(); pages.guest.tick(); } };
   const until = async (done: () => boolean, ms = 120_000) => { for (let t = 0; t < ms && !done(); t += TICK) await run(1); expect(done()).toBe(true); };
-  pages.host.svc.host(RULES);
+  pages.host.svc.host(rules);
   await run(100);
   pages.guest.svc.join(pages.host.app.session.online.conn.code);
   await run(1_000);
@@ -364,6 +368,18 @@ describe('when there is no way back (#2964)', () => {
     expect((p.returns.view() as { seconds: number }).seconds).toBeLessThanOrEqual(30);
     await w.run(32_000, 100);
     expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+  it('a playtest whose moves do not load any more ends for this page, and the other player wins as today (#2982)', async () => {
+    const w = await world({}, PLAYTEST_RULES);
+    await w.run(4_000);
+    w.close('guest', 'crash'); await w.run(500);
+    w.devs.guest.moves = () => Promise.reject(new Error('offline'));
+    const p = await w.reopen('guest');
+    p.returns.go();
+    await w.run(6_000);
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+    expect([p.app.session.online.conn.phase, p.opened]).toEqual(['idle', []]);
+    await w.until(() => w.o('host').phase === 'ended');
   });
   it('the other player ended the match in the meantime', async () => {
     const w = await world();

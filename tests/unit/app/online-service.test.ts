@@ -1588,6 +1588,28 @@ describe('online playtest (#2982)', () => {
       t.svc.leave();
     }
   });
+  it.each([['fail', () => Promise.reject(new Error('offline')), 0], ['take too long', () => new Promise<void>(() => {}), 10_000]] as const)('a friend whose moves %s refuses the match, so nobody waits', async (_how, code, ms) => {
+    vi.useFakeTimers();
+    try {
+      const t = make(code), link = fakeLink();
+      t.svc.join('ABCD'); await flush();
+      t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+      t.attempts[0]!.resolve(link); await flush();
+      link.channel.deliver(hello(PLAYTEST_RULES)); await flush();
+      await vi.advanceTimersByTimeAsync(ms); await flush();
+      expect((link.channel as ReturnType<typeof handChannel>).sent).toEqual([{ t: 'reject', reason: 'invalid' }]);
+      expect(t.app.session.online.phase).not.toBe('playing');
+      expect(t.app.session.online.conn.error).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+  it('tells the server that its room is a playtest', async () => {
+    for (const [rules, card] of [[PLAYTEST_RULES, { playtest: true }], [NORMAL, {}]] as const) {
+      const t = make(moves()); t.svc.host(rules); await flush();
+      const got = t.attempts[0]!.opts.card as { playtest?: true } | undefined;
+      expect(got?.playtest).toBe((card as { playtest?: true }).playtest);
+      t.svc.leave();
+    }
+  });
   it('a friend who joins by code loads the moves before the yes, plays a playtest, and keeps no replay', async () => {
     let done!: () => void;
     const save = vi.fn(), code = vi.fn(() => new Promise<void>(r => { done = () => { installMoves(MOVES); r(); }; }));
@@ -1598,10 +1620,12 @@ describe('online playtest (#2982)', () => {
     t.attempts[0]!.resolve(link); await flush();
     link.channel.deliver(hello(PLAYTEST_RULES)); await flush();
     const sent = () => (link.channel as ReturnType<typeof handChannel>).sent.map(m => m.t);
-    expect(code).toHaveBeenCalledTimes(1); expect(sent()).not.toContain('accept');
-    done(); await flush();
-    expect(sent()).toContain('accept');
-    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
+    expect(code).toHaveBeenCalledTimes(1); expect(sent()).toEqual([]);   // no welcome yet, so the host cannot start
+    done();
+    // The host may start as soon as it has the welcome: this side must be ready at that moment.
+    const answer = link.channel.send.bind(link.channel);
+    link.channel.send = m => { answer(m); if (m.t === 'welcome') link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); };
+    await flush();
     expect(t.app.session.online.phase).toBe('playing');
     expect(isPlaytest(t.app.session)).toBe(true);
     Object.assign(t.app.session.online, { phase: 'ended', endReason: 'over' });
