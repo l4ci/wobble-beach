@@ -6,6 +6,7 @@ export const trWatch = {
   'watch.full': 'Dolu',
   'watch.fullText': 'Bu maçtaki tüm yerler dolu. Başka bir maç seç.',
   'watch.open': 'İzle',
+  'watch.private': 'Özel · arkadaş',
   'watch.live': 'Canlı',
   'watch.connecting': 'Maça bağlanılıyor …',
   'watch.waiting': 'Oyuncular bekleniyor …',

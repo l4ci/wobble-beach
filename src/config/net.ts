@@ -3,11 +3,10 @@ import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
 /** Browser ICE configuration. The server names every address (`stun`, `turn`); none is written here. Long-lived TURN secrets never belong in the client. */
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 /**
- * Whether friends can watch a private match (#2895). While they cannot, a host is not asked who may watch, and nothing is sent:
- * the server must not read a choice that nobody saw. The slice that lets friends watch turns it on. A constant, so that the build
- * leaves out what it guards.
+ * Whether friends can watch a private match (#2895). Off: a host is not asked who may watch, and nothing is sent, so no private
+ * match is ever shown. A constant, so that the build leaves out what it guards.
  */
-export const FRIENDS_CAN_WATCH: boolean = false;
+export const FRIENDS_CAN_WATCH: boolean = true;
 /** `connectPeer` gives up this long after the call. */
 export const CONNECT_TIMEOUT_MS = 15_000;
 /** The signaling WebSocket on the app's own origin; Caddy and the Vite dev server strip the `/api` prefix. */

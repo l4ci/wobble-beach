@@ -1,9 +1,8 @@
 import { screenMeta } from '../../config/screens';
 import { WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { connectWatch, readWatchList } from '../../net/watch';
-import type { LiveWatchUi } from '../../ui/contracts/live-watch';
 import type { AppCore } from '../core';
-import { createLiveWatch, watchUrls } from '../live-watch';
+import { createLiveWatch, watchUrls, type LiveWatch } from '../live-watch';
 import { signalUrlFor } from '../online-service';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
@@ -14,19 +13,19 @@ interface LiveWatchInputs {
   match: Pick<MatchGroup, 'debug' | 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'modeSelect'>;
-  profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView' | 'lazy'>;
+  profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView' | 'watchedMatch' | 'lazy'>;
   router(): { show(id: 'm-watch-view'): void };
 }
 
 /** Live matches of others (#2895). Every read is lazy: the screens mount later. */
-export function buildLiveWatch(h: LiveWatchInputs): LiveWatchUi {
+export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
   const urls = watchUrls(h.match.debug.signalUrl || signalUrlFor(location));
   const live = createLiveWatch({
     session: h.core.host.S, now: () => performance.now(),
     // A match keeps the play screen as the last one shown, behind the closed menu.
     visible: () => !document.hidden && h.menu.menu.menuOpen(),
-    fetchList: () => readWatchList(urls.list),
-    connect: id => connectWatch(urls.socket, id),
+    fetchList: pass => readWatchList(urls.list, pass),
+    connect: (id, pass) => connectWatch(urls.socket, id, pass),
     setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => { clearTimeout(id as ReturnType<typeof setTimeout>); },
     changed: () => {
       h.menuScreens.modeSelect.renderLive();
@@ -34,7 +33,7 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatchUi {
       // The frame loop renders the view only while a match runs on it: a failure before that shows from here.
       if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick();
     },
-    showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.router().show('m-watch-view'); start(); h.profileScreens.watchView.render(); }); },
+    showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.profileScreens.watchedMatch.use(m => { h.router().show('m-watch-view'); start(m.createWatchedMatch); h.profileScreens.watchView.render(); }); }); },
     showList: () => { openWatchList(h); },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });

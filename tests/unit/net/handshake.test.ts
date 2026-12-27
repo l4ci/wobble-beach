@@ -1,12 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { delayFor, guestHandshake, hostHandshake, type HandshakeGuest, type HandshakeHost } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
 import { inviteHash } from '../../../src/net/invite';
 import { fakeLink, type FakeLink } from './fake-channel';
-
-// The switch is off in the build; these tests show what it turns on (#2895).
-vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
 
 const TICK = 1000 / 60;
 const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, ball: 'ball:logo', country: 'XX', level: null };

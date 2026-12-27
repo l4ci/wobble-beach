@@ -2,10 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { buildOnline } from '../../../src/app/wire/online';
 import type { createOnlineService } from '../../../src/app/online-service';
 
-// The saved choice on its way to the online service, as it will be with the switch on (#2895).
+// The saved choice on its way to the online service (#2895).
 type Ports = Parameters<typeof createOnlineService>[0];
 const captured: { ports: Ports | null } = { ports: null };
-vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
 vi.mock('../../../src/app/online-service', () => ({
   createOnlineService: (ports: Ports) => { captured.ports = ports; return { retry() {} }; },
   signalUrlFor: () => 'wss://signal.test',

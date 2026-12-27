@@ -14,7 +14,7 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
 function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
-export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>, othersSignedOut: (accountId: string, keptSession: string) => void = () => {}): void {
+export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>, othersSignedOut: (accountId: string, keptSession: string) => void = () => {}, signedOut: (session: string) => void = () => {}): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const hash = deps.hashSecret;
   /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */
@@ -110,7 +110,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   app.post(ROUTES.accountLogout.path, { config:{rateLimit:false} }, async(req,reply) => {
     await app.accountGuard.requireSession(req);
     const secret=cookieSecret(req)!;
-    await auth!.store.revoke(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
+    await auth!.store.revoke(hash(secret)); signedOut(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
   });
   /** Hashed with the session's own secret and its own label: the code of another session or of a sign-in mail never matches. */
   const signOutCodeHash = (sessionSecret: string, code: string): string => hash(`sign-out-others:${sessionSecret}:${code}`);

@@ -51,7 +51,7 @@ export interface UiContext extends DevicePorts {
   replayViewer?: ReplayViewerUi;
   /** Running online matches of others (#2895). */
   live?: LiveWatchUi;
-  /** Who may watch the matches this player hosts; absent while friends cannot watch (`FRIENDS_CAN_WATCH`): the room then has no such setting. */
+  /** Who may watch the private matches this player hosts; absent without `FRIENDS_CAN_WATCH`: the room then has no such setting. */
   spectators?: SpectatorsUi;
   /** The tournament between devices (#2892). */
   cup?: CupUi;

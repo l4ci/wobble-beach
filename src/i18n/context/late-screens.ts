@@ -150,6 +150,7 @@ export const ctxLateScreens = {
   'screens.friends.groupMatch': "Heading above the friends who are playing a match now (any mode), and the accessible name of a friend's status dot. Max ~16 characters.",
   'screens.friends.groupOffline': "Heading above the friends who are not online, and the accessible name of a friend's grey status dot. One word, max ~16 characters.",
   'screens.friends.remove': "Button in a friend's row that ends the friendship (asks first). One word, max ~12 characters.",
+  'screens.friends.watch': "Button in a friend's row while the friend plays a match: watch it live. A verb, in the place of the button Challenge. Max ~14 characters.",
   'screens.friends.removeGo': "Second button after Remove that confirms ending the friendship. Max ~16 characters.",
   'screens.friends.withdraw': "Button that takes back a friend request the player sent. One word, max ~12 characters.",
   'screens.friends.scoreLabel': "Accessible text of a friend's head-to-head score (shown as \"12 : 9\") in the friends list and on the friend's profile: {won} is the viewer's wins against {name}, {lost} the viewer's losses. Read aloud by screen readers. Max ~60 characters.",

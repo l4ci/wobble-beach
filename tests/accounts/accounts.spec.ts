@@ -76,7 +76,7 @@ test.beforeEach(async () => {
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') || test.info().title.startsWith('2895') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -1819,6 +1819,64 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     expect(requests.some(r => r.method === 'POST' && /^\/api\/account\/matches\/tickets\/[^/]+\/join$/.test(r.path))).toBe(true);
     expect(requests.filter(r => r.method === 'GET' && r.path === '/api/account/friends')).toHaveLength(readsBefore);
   } finally { await a.close(); await b.close(); }
+});
+
+test('2895 a friend of one player watches a private match from the friends list, until the friendship ends', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const contexts = await Promise.all([0, 1, 2].map(() => browser.newContext({ locale: 'en-US' })));
+  try {
+    const [ada, ben, cleo] = await Promise.all(contexts.map(c => c.newPage())) as [Page, Page, Page];
+    for (const [page, name] of [[ada, 'Watch Ada'], [ben, 'Watch Ben'], [cleo, 'Watch Cleo']] as const) {
+      await profile(page, name, true);
+      await account(page);
+      await confirmLink(page, await requestLink(page, `${name.toLowerCase().replace(' ', '-')}@example.test`));
+      await closeProfile(page);
+    }
+    const publicId = (page: Page) => page.evaluate(async () => {
+      const response = await fetch('/api/account/board-entry', { headers: { Authorization: `Bearer ${localStorage.getItem('bv.sync.token')}` } });
+      return ((await response.json()) as { publicId?: string }).publicId ?? null;
+    });
+    const command = (page: Page, method: string, path: string, body?: object) => page.evaluate(async ({ method, path, body }) => {
+      const authorization = `Bearer ${localStorage.getItem('bv.sync.token')}`;
+      const session = await (await fetch('/api/account', { headers: { Authorization: authorization } })).json() as { csrfToken: string };
+      return (await fetch(`/api${path}`, { method, headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })).status;
+    }, { method, path, body });
+    for (const page of [ada, ben, cleo]) await expect.poll(() => publicId(page)).not.toBeNull();
+    const adaId = (await publicId(ada))!, benId = (await publicId(ben))!, cleoId = (await publicId(cleo))!;
+    // Cleo is a friend of Ada only, not of Ben.
+    for (const [friend, id] of [[ben, benId], [cleo, cleoId]] as const) {
+      expect(await command(ada, 'POST', '/account/friends/requests', { publicId: id })).toBe(200);
+      expect(await command(friend, 'POST', `/account/friends/requests/${adaId}/accept`)).toBe(204);
+    }
+    // As in the challenge test above: only the local pass log of these fresh contexts is reset.
+    for (const page of [ada, ben, cleo]) {
+      await page.evaluate(() => { localStorage.removeItem('bv.presence.v1'); location.hash = '#/friends'; });
+      await page.reload();
+    }
+    const challenge = ada.locator(`button[data-act="challenge"][data-id="${benId}"]`), watch = cleo.locator(`button[data-act="watch"][data-id="${adaId}"]`);
+    await expect(challenge).toBeEnabled({ timeout: 15_000 });
+    await expect(cleo.locator(`button[data-act="challenge"][data-id="${adaId}"]`)).toBeEnabled({ timeout: 15_000 });
+    await expect(watch).toHaveCount(0);
+    // Standard rules: the room asks nobody who may watch, so the default counts.
+    await challenge.click();
+    await ada.locator('#fc-send').click();
+    await ben.locator('#fc-accept').click();
+    for (const page of [ada, ben]) await expect.poll(() => harness(page, h => h.online().phase), { timeout: 15_000 }).toBe('playing');
+
+    await expect(watch).toBeVisible({ timeout: 15_000 });
+    await expect(cleo.locator(`button[data-act="challenge"][data-id="${adaId}"]`)).toHaveCount(0);
+    await watch.click();
+    await expect(cleo.locator('#m-watch-view')).toBeVisible();
+    await expect(cleo.locator('.live-pill .live-count b')).toHaveText('1', { timeout: 25_000 });
+    for (const page of [ada, ben]) await expect(page.locator('#match-viewers b')).toHaveText('1', { timeout: 15_000 });
+
+    expect(await command(ada, 'DELETE', `/account/friends/${cleoId}`)).toBe(204);
+    await expect(cleo.locator('#wv-end-title')).toHaveText('No longer live', { timeout: 15_000 });
+    await cleo.locator('#wv-list').click();
+    await expect(cleo.locator('#wl-none .st-none')).toBeVisible({ timeout: 25_000 });
+    await expect(cleo.locator('#wl-grid [data-live]')).toHaveCount(0);
+    for (const page of [ada, ben]) expect((await harness(page, h => h.online())).phase).toBe('playing');
+  } finally { await Promise.all(contexts.map(c => c.close())); }
 });
 
 for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an online match and its rematch pay both signed-in players what the result screen shows ${day}`, async ({ browser }) => {
