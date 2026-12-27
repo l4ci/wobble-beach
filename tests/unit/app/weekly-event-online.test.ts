@@ -14,13 +14,13 @@ import { handChannel } from '../net/fake-channel';
 const event = weeklyEventAt(1767571200000), time = event.startsAt + 1000;
 const cos = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
 const flush = () => vi.advanceTimersByTimeAsync(0);
-function setup(tickets?: TicketClient) {
+function setup(tickets?: TicketClient, spectators?: () => 'friends' | 'none') {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const sockets: FakeSignaling[] = [], attempts: { options: ConnectOptions; resolve(link: PeerLink): void; reject(error: unknown): void }[] = [];
   let mono = 0;
   const startBot = vi.fn();
   const service = createOnlineService({ app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => mono, wallNow: () => 0,
-    rng: seededRng(2), ...(tickets ? { tickets } : {}), openMatch() {}, changed() {}, startBot, notify() {}, download() {},
+    rng: seededRng(2), ...(tickets ? { tickets } : {}), ...(spectators ? { spectators } : {}), openMatch() {}, changed() {}, startBot, notify() {}, download() {},
     net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: options => new Promise((resolve, reject) => attempts.push({ options, resolve, reject })) } });
   return { app, service, sockets, attempts, startBot, elapsed(ms: number) { mono += ms; } };
@@ -118,6 +118,19 @@ it('rejects missing signaling metadata even if an event transport resolves', asy
   t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: time }); await flush();
   t.attempts[0].resolve(link()); await flush();
   expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'event-unavailable' });
+  t.service.leave();
+});
+
+it('sends no choice of spectators for an event room, though its rules are custom ones (#2895)', async () => {
+  const t = setup(undefined, () => 'friends'), rules = eventRuleInputs(event, 'online');
+  expect(rules.custom.on).toBe(true);
+  t.service.host(rules, event);
+  t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: time }); await flush();
+  t.sockets[1].emit({ t: 'room', code: 'ABCD', seat: 'tok', spectators: true, playlist: event, serverTime: time }); t.attempts[0].options.onRoom!('ABCD');
+  t.attempts[0].options.onPlaylist?.(event, time); t.attempts[0].resolve(link()); await flush();
+  expect(t.app.session.online).toMatchObject({ playlist: event, spectators: null });
+  expect(t.sockets[1].sent.map(m => m.t)).toContain('match');
+  expect(t.sockets[1].sent.map(m => m.t)).not.toContain('spectators');
   t.service.leave();
 });
 

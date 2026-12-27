@@ -90,11 +90,12 @@ interface Stream {
 
 /**
  * Whether anybody may watch this match: the one place that decides it, for the list, for opening, while somebody watches and for a
- * rematch. Never when its host chose `none`. A seat without an account may be watched; a seat with one only while the account shows
- * its online status. A private match has no stream yet, so nobody may watch it, whatever its host chose or did not say.
+ * rematch. A public match unless its host chose `none`; a private one (no `kind`) only when its host said `friends`, so never that of a
+ * client that does not know the choice. A seat without an account may be watched; a seat with one only while the account shows its
+ * online status. A private match has no stream yet, so today nobody gets to ask about one.
  */
-const mayWatch = ({ seats, spectators }: Stream): boolean =>
-  spectators !== 'none' && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators'> & { kind: WatchKind | null; seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn'>> }): boolean =>
+  (kind === null ? spectators === 'friends' : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
 
 const other = (role: Role): Role => (role === 'host' ? 'guest' : 'host');
 /** Nobody can confirm the inputs, because the connection of the one who does is away. They count without that then, and are compared when it is back. */

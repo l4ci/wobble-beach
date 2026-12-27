@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { ROUTES, type WatchList } from '@wobble/shared';
+import { ROUTES, type Spectators, type WatchKind, type WatchList } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { memoryWorld } from '../src/memory-world';
+import { createRooms, type Member, type RoomView } from '../src/rooms';
+import { mayWatch } from '../src/watch';
 import { testApp } from './test-app';
 import { head, table, viewer } from './watch-table';
 
@@ -88,6 +90,46 @@ async function quick({ host, guest }: World): Promise<string> {
 }
 const play = async ({ host, guest }: World) => { host.send({ t: 'match', running: true }); await pause(); for (const s of [host, guest]) s.send({ t: 'watch-head', signedIn: false, head }); await pause(); };
 
+describe('who may be watched (#2895)', () => {
+  const open = { account: null, shows: null, signedIn: false };
+  it.each<[WatchKind | null, Spectators | undefined, boolean]>([
+    ['quick', undefined, true], ['quick', 'none', false],
+    [null, 'friends', true], [null, 'none', false], [null, undefined, false],
+  ])('needs a yes from the host of a private match, and only no refusal in a public one (%s, %s)', (kind, spectators, may) => {
+    expect(mayWatch({ kind, spectators, seats: { host: { ...open }, guest: { ...open } } })).toBe(may);
+  });
+});
+
+describe('the choice and the host seat (#2895)', () => {
+  function room() {
+    let view: RoomView | null = null;
+    const rooms = createRooms({ now: () => 0, idleMs: 60_000, onRoom: (_, v) => { view = v; } });
+    const member = (): Member => ({ send() {} }), host = member(), guest = member(), made = rooms.create(host);
+    if ('error' in made) throw new Error(made.error);
+    rooms.join(made.code, guest);
+    rooms.setSpectators(host, 'friends');
+    return { rooms, member, host, guest, ...made, said: () => view!.spectators };
+  }
+  it('does not go to another person who gets the seat', () => {
+    const { rooms, member, host, code, said } = room();
+    rooms.leave(host);
+    expect(rooms.join(code, member())).toMatchObject({ role: 'host' });
+    expect(said()).toBeUndefined();
+  });
+  it('stays for the host who comes back to the same seat', () => {
+    const { rooms, member, host, code, seat, said } = room();
+    rooms.leave(host, true);
+    expect(rooms.join(code, member(), seat)).toMatchObject({ role: 'host', seat });
+    expect(said()).toBe('friends');
+  });
+  it('stays when another guest comes', () => {
+    const { rooms, member, guest, code, said } = room();
+    rooms.leave(guest);
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest' });
+    expect(said()).toBe('friends');
+  });
+});
+
 describe('the choice on the signalling socket (#2895)', () => {
   it('is offered to a host only by a server that can show matches', async () => {
     const on = await world(), off = await world({ enabled: false });
@@ -127,6 +169,14 @@ describe('the choice on the signalling socket (#2895)', () => {
     w.host.send({ t: 'spectators', who: 'everybody' });
     expect(await w.host.heard('error')).toMatchObject({ code: 'bad-request' });
     expect(await w.listed()).toHaveLength(1);
+  });
+
+  it('counts at once while the match runs', async () => {
+    const w = await world();
+    await quick(w); await play(w);
+    expect(await w.listed()).toHaveLength(1);
+    w.host.send({ t: 'spectators', who: 'none' }); await pause();
+    expect(await w.listed()).toEqual([]);
   });
 
   it.each([['friends'], ['none'], [undefined]] as const)('leaves a private match closed to strangers (%s)', async who => {

@@ -82,7 +82,7 @@ export interface Rooms {
   relay(from: Member, data: SignalPayload): boolean;
   /** The host says a match runs (`true`) or not. `false` frees an ordinary room’s held seat; event rooms retain reconnect reservations through settlement. Ignored from anyone but the host. A room never told keeps its seats held always. */
   setMatch(member: Member, running: boolean): EventError | undefined;
-  /** The host says who may watch (#2895). It holds as long as the room: for a player who comes back and for a rematch. Ignored from anyone but the host. */
+  /** The host says who may watch (#2895). It holds as long as this host keeps the seat: also when one of the two comes back, and for a rematch. Ignored from anyone but the host. */
   setSpectators(member: Member, who: Spectators): void;
   /** `member`'s match runs: spectators get its inputs. Keeps the room, but no longer than a match can last. */
   playing(member: Member): void;
@@ -253,6 +253,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (room.reserved && now() < room.reserved.until && room.reserved.role === role && seat !== room.seats[role]) return { error: 'full' };
       if (!room.reserved || room.reserved.role !== role || now() >= room.reserved.until) {
         room.seats[role] = randomUUID();
+        if (role === 'host') room.spectators = undefined;   // another person: the choice was not theirs
         if (room.turnUsers) delete room.turnUsers[role];
       }
       room.reserved = undefined;
