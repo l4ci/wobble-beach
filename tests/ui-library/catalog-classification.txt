@@ -225,7 +225,7 @@ player-friends composition
 player-modes composition
 player-own composition
 player-row per-state-atom
-popup-menu composition
+popup-menu per-state-atom
 profile-board composition
 profile-board-country-locked composition
 profile-board-country-refused composition
