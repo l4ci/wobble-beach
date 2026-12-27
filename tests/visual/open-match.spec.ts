@@ -78,7 +78,7 @@ test('a reload in the middle of a rally continues the same match from the pause 
   // Resume as from any pause: the rally goes on from the stored tick, and the match ends with the score only rising.
   await page.locator('#p-resume').click();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
-  await page.evaluate(() => window.__tick(10));
+  await page.evaluate(() => window.__tick(130));   // 3, 2, 1 (#2966), then play
   const after = await summary(page);
   expect(after.frame).toBeGreaterThan(before.frame);
   expect(after.score[0]).toBeGreaterThanOrEqual(before.score[0]);

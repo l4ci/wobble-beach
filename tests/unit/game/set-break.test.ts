@@ -42,7 +42,9 @@ describe('set break presentation', () => {
     pauseGame(app, { openMenu() {} }); tick(600);
     expect(s.match.timer).toBe(remaining);
     expect(s.hud.zoomFx!.t).toBe(age);
-    resumeGame(app, { closeMenu() {} }); tick();
+    resumeGame(app, { closeMenu() {} });
+    tick(120); expect(s.match.timer).toBe(remaining);   // 3, 2, 1 (#2966); the announcement returns after it
+    tick();
     expect(s.hud.zoomFx!.t).toBe(age + 1);
     tick(30); expect(s.hud.zoomFx!.t).toBe(30);
   });

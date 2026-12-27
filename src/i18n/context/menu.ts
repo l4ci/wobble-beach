@@ -10,7 +10,6 @@ const taglines = prefixed(
 export const ctxMenu = {
   // shared
   'menu.back': 'Back button in the top corner of menu and setup screens; returns to the previous screen. Keep the arrow. Keep under 14 characters.',
-  'menu.you': 'Name label for the local human player in match setup and the score line, when no profile name is set. Keep under 10 characters.',
   'menu.player': 'Generic word "Player", used as a column header and as a default name for a human participant. Keep under 12 characters.',
   'menu.playerN': 'Default name of human player number {n} (1, 2, ...) in match and tournament setup. Keep {n}. Keep under 14 characters.',
   'menu.chip.taken': 'Suffix appended to a colour chip label (tooltip / screen-reader name) when the other player already uses that colour. Starts with a space on purpose; keep it and the parentheses. Keep under 40 characters.',
@@ -34,18 +33,12 @@ export const ctxMenu = {
   'menu.main.profile': 'Main menu button that opens the player profile. Keep under 14 characters.',
   'menu.main.play': 'Large primary button on the main menu that opens mode selection. Upper case on purpose. Keep under 12 characters.',
   'menu.main.quickBot': 'Quick-start button on the main menu: one local human against a bot. Keep under 14 characters.',
-  'menu.main.quickTour': 'Quick-start button on the main menu: local tournament. Keep under 14 characters.',
   'menu.main.online': 'Quick-start button on the main menu: online match with a code. Keep under 14 characters.',
-  'menu.main.credits': 'Main menu button that opens the credits screen. Keep under 14 characters.',
   'menu.main.puristEdition': 'Small label under the main-menu logo while Purist mode is on; tapping it opens Settings. Keep under 20 characters.',
 
   // news
-  'menu.news.title': 'Heading of the news panel on the main menu. Keep under 16 characters.',
   'menu.news.icon': 'Accessible name of the news icon button when nothing is unread. Keep under 16 characters.',
   'menu.news.iconUnread': 'Accessible name of the news icon button with an unread badge; {n} is the unread count. Keep {n}. Keep under 30 characters.',
-  'menu.news.article': 'Screen-reader label for one news article region. Keep under 25 characters.',
-  'menu.news.prev': 'Button in the news panel showing the older article. Keep under 10 characters.',
-  'menu.news.next': 'Button in the news panel showing the newer article. Keep under 10 characters.',
   'menu.main.settings': 'Main menu button that opens settings. Keep under 14 characters.',
   'menu.main.inventory': 'Main menu button that opens the Wardrobe (owned and shop items). The tile label is "Wardrobe"; use the same term. Keep under 14 characters.',
   'menu.main.wardrobe': 'Main menu button that opens the character wardrobe (dress-up screen). Keep under 14 characters.',
@@ -77,7 +70,6 @@ export const ctxMenu = {
   'menu.online.ranked': 'Button on the Online card for signed-in players: starts the search for a rated (ranked) opponent. "Ranked" is the short name of the ranked match (glossary: the tile has no room for "match"); use the same term as the ranked search and end screens. Keep under 18 characters.',
   'menu.online.rankedClassic': 'Name of the ranked mode at normal speed, on the leaderboard switch and on profiles. A name like "Ranked": do not translate it.',
   'menu.online.rankedTurbo': 'Name of the fast ranked mode, on the leaderboard switch and on profiles. A name like "Ranked": do not translate it.',
-  'menu.online.rankedTurboMatch': 'Kind of a running match in the list of live matches: a ranked match in the Turbo mode. Both words are names: do not translate them.',
   'menu.online.rankedSignIn': 'Same button as menu.online.ranked while the player is signed out: it opens sign-in, because Ranked needs an account. Means "Sign in for Ranked". Keep under 24 characters.',
   'menu.online.unreachable': 'Status line on the Online card when the last online attempt could not reach the game server; Quick-Match, Ranked and invite are disabled. Same meaning as online.err.unreachable. Keep under 30 characters.',
   'menu.online.offline': 'Status line on the Online card when the browser reports no network; the online buttons are disabled. Keep under 30 characters.',
