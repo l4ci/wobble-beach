@@ -122,7 +122,9 @@ test('no leaderboard reply: the pass names the mode, so the board opens in place
   await page.click('#oc-ranked');
   await expect(board(page)).toBeVisible();
   expect(server.sockets()).toBe(0);
-  await page.keyboard.press('Escape');
+  await page.goBack();   // the board took the place of the ended search in the history
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect(page.locator('#m-online')).toBeHidden();
   await expect(page.locator('#oc-ranked')).toBeFocused();
 });
 

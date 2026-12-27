@@ -15,6 +15,7 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens, ProfileScreens } from './screens';
 import { pendingAllSkinParts } from '../skin-parts';
+import { RANKED_DEF } from '../../ui/screens/defs';
 import type { NavigationGroup } from '../navigation/wire';
 import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
@@ -34,12 +35,12 @@ interface OnlineInputs {
   /** A match of this player ends watching another one (#2895). */
   live: { close(): void };
   core: AppCore;
-  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
+  match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect'>;
-  profileScreens: Pick<ProfileScreens, 'leaderboardScreen' | 'rankedChoice'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'rankedMode' | 'board' | 'presence'>;
@@ -80,7 +81,15 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     serverEconomy: id => h.account.economy?.view(id) ?? null,
     publicIdOf: id => h.account.board.publicIdOf(id),
     seatClosed: id => h.account.economy?.settled(id),
-    rated: (step, mode) => h.account.rating.handOver(step, mode), chooseRanked: () => { h.profileScreens.rankedChoice.open(); }, rankedStarted: mode => h.account.rankedMode.played(mode),
+    rated: (step, mode) => h.account.rating.handOver(step, mode),
+    chooseRanked: end => {
+      if (h.menuScreens.onlineStatus.el.hidden) return false;
+      end();
+      // The board takes the place of the search in the history: Back must not lead to a search that has ended.
+      h.profileScreens.lazy.when(RANKED_DEF.id, () => { h.profileScreens.rankedChoice.open(); h.match.navigation.changed(true); });
+      return true;
+    },
+    rankedStarted: mode => h.account.rankedMode.played(mode),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
       h.live.close();

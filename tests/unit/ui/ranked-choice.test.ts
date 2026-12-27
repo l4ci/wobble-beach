@@ -100,6 +100,10 @@ describe('2926 search and result name the mode', () => {
   it.each([['classic', 'Suche Gegner für Ranked Classic …'], ['turbo', 'Suche Gegner für Ranked Turbo …'], [null, 'Suche einen Ranked-Gegner …']] as const)('the search in %s', (rankedMode, title) => {
     expect(statusModel(conn({ phase: 'waiting', rankedMode }), true, 4000)).toMatchObject({ title, detail: '0:04' });
   });
+  it('a found match names the mode, and none on a server with one', () => {
+    const found = (rankedMode: 'classic' | 'turbo' | null) => statusModel(conn({ phase: 'found', role: 'host', rankedMode }), true).detail;
+    expect([found('classic'), found('turbo'), found(null)]).toEqual(['Ranked Classic', 'Ranked Turbo', '']);
+  });
   it('the rating under it', () => {
     expect(ratingLine({ state: 'rated', rating: 1031, provisional: false }, 'turbo')).toBe('Deine Turbo-Wertung: 1031');
     expect(ratingLine({ state: 'unrated' }, 'classic')).toBe('Noch keine Classic-Wertung');

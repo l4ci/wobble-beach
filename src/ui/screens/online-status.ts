@@ -143,7 +143,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
     case 'found':
       return {
         ...base, title: t('online.status.found'),
-        detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
+        detail: conn.policy.rated && conn.rankedMode ? `${t('menu.online.ranked')} ${modeName(conn.rankedMode)}` : host || conn.quick || conn.privateRoom ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
         code: host && !conn.quick && !conn.privateRoom ? conn.code || null : null,
         players: v.cosmetics.map(c => {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
@@ -276,18 +276,18 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
   };
   /** One rating read per Ranked search: a new search, its end, Cancel or "Quick match instead" abort the read in flight. */
-  let ratingFor: number | null = null, ratingRead: AbortController | null = null;
+  let ratingFor: number | null = null, ratingMode: RankedMode | null = null, ratingRead: AbortController | null = null;
   function syncRating(): void {
-    const search = rankedSearch(ctx.query.online);
-    if (search === ratingFor) return;
+    const search = rankedSearch(ctx.query.online), mode = ctx.query.online.conn.rankedMode ?? null;
+    if (search === ratingFor && (search === null || mode === ratingMode)) return;   // the pass reply may name another mode than the search began with
     ratingRead?.abort(); ratingRead = null;
-    ratingFor = search;
+    ratingFor = search; ratingMode = mode;
     set('os-rating', null);
     if (search === null || !ctx.cloud?.rating) return;
     const read = ratingRead = new AbortController();
     // A late answer paints only into the search it was asked for, never into a later one.
-    void ctx.cloud?.rating.read(read.signal, ctx.query.online.conn.rankedMode ?? 'classic').then(r => {
-      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, ctx.query.online.conn.rankedMode));
+    void ctx.cloud?.rating.read(read.signal, mode ?? 'classic').then(r => {
+      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, mode));
     }, () => {});
   }
   function render(): void {

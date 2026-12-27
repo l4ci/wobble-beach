@@ -5,6 +5,7 @@ import { createOnlineService, TICKET_DEADLINE_MS } from '../../../src/app/online
 import { QUICK_START_MS } from '../../../src/app/online/quick-match';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import type { OnlineRating } from '../../../src/config/online-view';
 import { QUICK_ALTERNATIVES_MS } from '../../../src/config/net';
 import { ONLINE_LEVEL, QUICK_RULES } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -14,6 +15,13 @@ import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/n
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 import { marks } from './ticket-reply';
+
+/** The real seat; the test keeps its ports, so it can hand over the rating step the server sends after the match. */
+const seats = vi.hoisted(() => [] as { onRating?: (r: OnlineRating) => void }[]);
+vi.mock('../../../src/app/online/match-ticket', async original => {
+  const real = await original<typeof import('../../../src/app/online/match-ticket')>();
+  return { ...real, createMatchSeat: (deps: Parameters<typeof real.createMatchSeat>[0]) => { seats.push(deps); return real.createMatchSeat(deps); } };
+});
 
 // #1330: Ranked is a quick-style pairing whose ticket is the server's: no issue, no join, a pass instead.
 
@@ -284,6 +292,17 @@ describe('2926 the mode played last', () => {
     await vi.advanceTimersByTimeAsync(QUICK_START_MS);
     expect(started.mock.calls).toEqual([[mode]]);
   });
+  it.each(['classic', 'turbo'] as const)('the rating step of a %s match is handed over for this mode', async mode => {
+    const rated = vi.fn(), t = setup(turboServer(), true, undefined, { rated });
+    const link = await paired(t, 'host', { ...ticket(0), rules: rankedRules(mode) }, mode);
+    link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
+    for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
+    link.channel.deliver({ t: 'accept' });
+    await vi.advanceTimersByTimeAsync(QUICK_START_MS);
+    const step: OnlineRating = { kind: 'rated', before: 1012, after: 1031, provisional: false };
+    seats.at(-1)!.onRating!(step);
+    expect(rated.mock.calls).toEqual([[step, mode]]);
+  });
 });
 
 describe('2926 a search in a chosen mode', () => {
@@ -360,12 +379,31 @@ describe('2926 a search without a choice', () => {
   });
 
   it('switch on, not known yet: the pass reply names a mode, so the search ends and the player chooses', async () => {
-    const chooseRanked = vi.fn(), t = setup(turboServer(), true, undefined, { chooseRanked } as never);
+    const chooseRanked = vi.fn((end: () => void) => { end(); return true; }), t = setup(turboServer(), true, undefined, { chooseRanked });
     t.svc.ranked();
     await flush();
     expect(t.attempts).toHaveLength(0);
     expect(t.conn().phase).toBe('idle');
     expect(chooseRanked).toHaveBeenCalledOnce();
+  });
+
+  it('the player has left the search card: nothing opens, and the card offers to try again', async () => {
+    const t = setup(turboServer(), true, undefined, { chooseRanked: () => false });
+    t.svc.ranked();
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
+  });
+
+  it('an older reply named a mode the server no longer has: the card is written again without it', async () => {
+    const t = setup(fakeTickets());
+    t.svc.ranked('classic');
+    expect(t.conn().rankedMode).toBe('classic');
+    t.changed.mockClear();
+    let named: unknown;
+    t.changed.mockImplementation(() => { named ??= [t.conn().rankedMode]; });
+    await flush();
+    expect(named).toEqual([null]);
   });
 });
 

@@ -188,6 +188,8 @@ const rankedModeCase = status('online-status-ranked-mode', 'Online status · Ran
   { state: 'search-turbo', selector: '#os-title', text: named('online.status.rankedSearchingIn', 'Turbo'), act: inMode('turbo', { state: 'rated', rating: 1031, provisional: true }) },
   { state: 'search-turbo', selector: '#os-rating:not([hidden])', text: named('online.rating.provisionalIn', 'Turbo', { rating: '1031' }) },
   { state: 'turbo-unrated', selector: '#os-rating:not([hidden])', text: named('online.rating.unratedIn', 'Turbo'), act: inMode('turbo', { state: 'unrated' }) },
+  { state: 'found-turbo', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', quick: true, policy: RANKED, rankedMode: 'turbo' }) },
+  { state: 'found-turbo', selector: '#os-detail', text: () => `${t('menu.online.ranked')} ${t('menu.online.rankedTurbo')}` },
 ]);
 const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', [
   { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },

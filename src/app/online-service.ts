@@ -136,7 +136,7 @@ export interface OnlineDeps {
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
   rated?(step: OnlineRating, mode: RankedMode): void;
   /** A ranked search began without a choice on a server with both modes (#2926): the search is over, the player chooses. */
-  chooseRanked?(): void;
+  chooseRanked?(end: () => void): boolean;
   /** A ranked match starts on its ticket: the mode played last (#2926). */
   rankedStarted?(mode: RankedMode): void;
   /** Where ticket verdicts are logged. Default: the console. */
@@ -707,7 +707,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         if (!g.isCurrent()) return;
         if (pass === null) { fail(g, new RankedFailed()); return; }
         // Only a server with both modes names one (#2926). A pass is redeemed in the mode the player chose, never in another.
-        if (pass.mode && mode === undefined) { reset(); d.chooseRanked?.(); return; }
+        if (pass.mode && mode === undefined) {
+          // The player has left the search card (Settings, for example): the card offers the search again, and nothing opens over the other screen.
+          if (!d.chooseRanked?.(reset)) fail(g, new RankedFailed());
+          return;
+        }
         if (mode !== undefined && (pass.mode ?? 'classic') !== mode) { fail(g, mode === 'turbo' ? new RankedTurboRefused() : new RankedFailed()); return; }
         match.conn.apply({ type: 'rankedMode', mode: pass.mode ?? null });
         match.preview({ rules: searchRules(c.rankedMode), cosmetics: [own(), own()], playlist: null });
