@@ -71,6 +71,30 @@ for (const [width, height, idle, bar, all] of [[1280, 800, 8, 8, true], [1920, 1
   });
 }
 
+test('a notch on both sides and a home bar: equal gutters, and column and bar stay clear @desktop', async ({ page }) => {
+  await open(page, 844, 390);
+  await pickTab(page, 'head-top');
+  const plain = await measure(page), [side, low] = [59, 21];
+  // A browser cannot fake env(safe-area-inset-*); the game reads the insets from these tokens alone.
+  await page.evaluate(([x, y]) => { const s = document.documentElement.style; s.setProperty('--safe-raw-left', `${x}px`); s.setProperty('--safe-raw-right', `${x}px`); s.setProperty('--safe-raw-bottom', `${y}px`); }, [side, low] as const);
+  await page.locator('#inv-grid .inv-main').nth(3).click();
+  await expect(page.locator('#inv-foot')).toBeVisible();
+  await expect.poll(async () => (await measure(page)).stripEnd, { message: 'the column ends above the home bar' }).toBeLessThanOrEqual(390 - low);
+  const m = await measure(page), edge = (q: string) => page.locator(q).evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; });
+  const [left, between, right] = m.gutters as [number, number, number];
+  for (const gutter of [left, between, right - side]) expect(gutter / m.zoom, 'the same gutter as without a notch').toBeCloseTo(plain.gutters[0]! / plain.zoom, 0);
+  expect(m).toMatchObject({ chosenWhole: true, onScreen: [], sheetScrolls: false });
+  expect(m.cut, 'the column still shows that it goes on').toBeGreaterThan(0);
+  expect(m.whole, 'the notch costs no column').toBeGreaterThanOrEqual(3);
+  expect(await page.locator('#inv-vbar').evaluate(el => el.clientWidth), 'a colour circle shows beside the buttons').toBeGreaterThanOrEqual(28);
+  for (const q of ['#inv-back', '#inv-buy', '#inv-no', '#inv-grid .inv-tile.picked']) {
+    const b = await edge(q);
+    expect(b.right, `${q} is clear of the notch`).toBeLessThanOrEqual(844 - side);
+    expect(b.bottom, `${q} is above the home bar`).toBeLessThanOrEqual(390 - low);
+  }
+  expect((await edge('#inv-cats')).right, 'the column stays left of the items').toBeLessThanOrEqual((await edge('#inv-grid')).left + 1);
+});
+
 // Every width and height that changes the form, on both sides. Upright (a square counts): the row and the arrow. Wider than high: the column.
 for (const [width, height] of [[799, 800], [800, 800], [801, 800], [599, 600], [600, 600], [601, 600], [640, 360], [641, 360], [999, 600], [1000, 600], [1000, 599], [1279, 700], [1280, 700], [600, 599], [480, 320], [568, 260]] as const) {
   test(`${width}x${height} shows one form with every category @desktop`, async ({ page }) => {
