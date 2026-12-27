@@ -67,12 +67,6 @@ export const plScreens = {
   'screens.notFound.back': "Wróć pod siatkę",
 
   // ----- input devices, slots -----
-  'screens.input.conflict.shared': "Oboje gracze używają tego samego sterowania. Wybierzcie różne urządzenia.",
-  'screens.input.conflict.unavailable': "To sterowanie jest tu niedostępne. Zmień przypisanie.",
-  'screens.input.conflict.gamepads': "Brakuje podłączonych padów do tego sterowania. Podłącz kolejny lub zmień przypisanie.",
-  'screens.input.conflict.tilt-local': "Przechylanie jest niedostępne w lokalnej grze we dwoje. Wybierzcie inne sterowanie.",
-  'screens.input.conflict.pad-claim': "Najpierw wybierzcie strony: lewy gracz naciska przycisk na swoim padzie.",
-  'screens.input.conflict.pad-claim-idle': "Najpierw wybierzcie strony: wybierzcie „Wybierz strony”.",
   'screens.padClaim.left': "Lewa",
   'screens.padClaim.right': "Prawa",
   'screens.padFallback.title': "{side}: nie znaleziono pada",
@@ -90,7 +84,6 @@ export const plScreens = {
   'screens.slot.detachTip': "Graj bez profilu – bez statystyk",
   'screens.slot.attach': "Przypisz profil",
   'screens.slot.remove': "✕ Usuń",
-  'screens.slot.removePlayer': 'Usuń',
 
   // ----- onboarding -----
   'screens.onboard.welcome': "Witaj! Jak mamy cię nazywać?",

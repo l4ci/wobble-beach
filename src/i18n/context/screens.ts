@@ -224,7 +224,6 @@ const COLOR = 'Name of a colour variant of a cosmetic, shown under the swatch in
 const FX = 'Label of a visual-effect control on the Settings Display tab: a Graphics chip or the separate Gimmicks switch. One word or short noun, max ~16 characters.';
 const CAT = 'Category tab label in the wardrobe above the item grid. One word, max ~12 characters; the key names the slot, not the wording.';
 export const TITLE = 'Heading of a full screen (also the menu button that opens it). One word, max ~16 characters.';
-const CONFLICT = 'Inline error under the input pickers of the local two-player setup; shown when the chosen inputs cannot be used together, and it blocks the start. Plain sentence addressed to both players ("you" plural), max ~99 characters.';
 const REACTION = 'One-line help text in settings explaining how to send a quick emote (reaction) during an online match with the current input device. Imperative sentence, max ~90 characters.';
 
 export const ctxScreens = {
@@ -296,12 +295,6 @@ export const ctxScreens = {
   'screens.notFound.back': 'Button on the 404 page that returns to the main menu; "net" is a volleyball pun for home base. Max ~22 characters.',
 
   // ----- input devices, slots -----
-  'screens.input.conflict.shared': CONFLICT + ' Cause: both players picked the same device.',
-  'screens.input.conflict.unavailable': CONFLICT + ' Cause: the device does not exist on this machine (for example touch on a desktop).',
-  'screens.input.conflict.gamepads': CONFLICT + ' Cause: more gamepads are needed than are connected.',
-  'screens.input.conflict.tilt-local': CONFLICT + ' Cause: tilt (device tilt sensor) cannot be used for two players on one device.',
-  'screens.input.conflict.pad-claim': CONFLICT + ' Cause: two players on gamepads in a local match have not chosen their sides yet; the left player presses a button on their pad.',
-  'screens.input.conflict.pad-claim-idle': CONFLICT + ' Cause: as the pad-claim conflict, but no claim is running (it starts only from the button), so pressing a button does nothing; the text points to the "Choose sides" button (screens.padClaim.start). Keep the quoted button name identical to that string.',
   'screens.padClaim.left': 'Label of the left court side in the gamepad side claim, followed by the pad model name.',
   'screens.padClaim.right': 'Label of the right court side in the gamepad side claim, followed by the pad model name.',
   'screens.padFallback.title': 'Toast title at the start of a local two-player match: the gamepad saved for this court side is not connected. {side} is the side name (Left or Right, translated), followed by a colon. Keep it short, about 30 characters.',
@@ -318,7 +311,6 @@ export const ctxScreens = {
   'screens.slot.detach': 'Button on a player slot: unlink the saved profile and play as guest. Max ~16 characters.',
   'screens.slot.detachTip': 'Tooltip of the detach button; explains that no statistics are recorded without a profile. Max ~50 characters.',
   'screens.slot.attach': 'Button on a guest slot: choose a saved profile for it. Max ~18 characters.',
-  'screens.slot.removePlayer': 'Small button in the tournament player-card heading that removes that entrant. Plain text, no cross symbol. Max ~16 characters.',
   'screens.slot.remove': 'Button on a slot that removes the player from the lobby; keep the cross symbol. Max ~16 characters.',
 
   // ----- onboarding -----

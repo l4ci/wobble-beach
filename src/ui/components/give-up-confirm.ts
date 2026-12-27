@@ -15,8 +15,8 @@ export function bindGiveUpConfirm(el: HTMLElement, on: { cancel(): void; confirm
   return {
     /** Opening puts the focus on Cancel, so a repeated press gives up nothing. */
     open(asking: boolean): void { el.hidden = !asking; if (asking) q('[data-om-cancel]').focus(); },
-    render(): void {
-      write('[data-om-sure-text]', t('screens.menu.openMatchSure'));
+    render(text = t('screens.menu.openMatchSure')): void {
+      write('[data-om-sure-text]', text);
       write('[data-om-cancel]', t('screens.common.cancel')); write('[data-om-yes]', t('menu.pause.giveUp'));
     },
   };

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -227,6 +228,22 @@ test('an address of a late card opens it before the menu shows @desktop', async 
   await expectBooted(page, '#m-settings');
 });
 
+// #2980: the setup needs its bracket too. The address stays, and Back does not lead to a menu the player never saw.
+for (const address of ['/play/tournament', '/tournament', '/match/tournament']) {
+  test(`the address ${address} opens the tournament setup before the menu shows @desktop`, async ({ page }) => {
+    await seedPage(page, { preset: PRESETS.playerGold });
+    const part = await hold(page, /\/assets\/tournament-overlay-[\w-]{8}\.js$/);
+    await page.goto(`/dist/index.html?wblazy=1#${address}`);
+    const entries = await page.evaluate(() => history.length);
+    await expect.poll(part.asked).toBe(true);
+    await expect(page.locator('#boot-loading')).toBeVisible();
+    expect(await page.evaluate(() => location.hash)).toBe(`#${address}`);
+    part.release();
+    await expectBooted(page, '#m-tour');
+    expect(await page.evaluate(() => [location.hash, history.length])).toEqual(['#/play/tournament', entries]);
+  });
+}
+
 test('an address of a late card whose texts fail starts the game, and the notice opens the card @desktop', async ({ page }, info) => {
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await seedPage(page, { preset: PRESETS.playerGold });
@@ -304,4 +321,62 @@ test('a worn part that cannot load stops the start with a notice, and its retry 
   const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
   expect(looks[1].skin.parts.some(id => id.startsWith('bandana'))).toBe(true);
   expect(await paintedOutfits(page)).toEqual({ steady: true, shown: [true, true] });
+});
+
+// #2980: the tournament setup and its bracket load together, so a run never waits for the bracket.
+const TOURNAMENT = /\/assets\/tournament-(setup|overlay)-[\w-]{8}\.js$/;
+for (const part of ['setup', 'overlay'] as const) {
+  test(`the play list stays on show until the tournament ${part} is there, then the run starts at once @desktop`, async ({ page }) => {
+    await boot(page);
+    const late = await hold(page, new RegExp(`/assets/tournament-${part}-[\\w-]{8}\\.js$`));
+    await page.click('#m-playbig');
+    await page.click('.modebtn[data-mode="tournament"]');
+    await expect.poll(late.asked).toBe(true);
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+    late.release();
+    await expect(page.locator('#m-tour')).toBeVisible();
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+    await expect(page.locator('#t-players .slot:not(.add)')).toHaveCount(2);
+    await expect(page.locator('#m-tour')).not.toContainText(/menu\.|screens\./);
+    await page.click('#t-players .slot.add');   // a run needs three players
+    await page.click('#t-start');
+    await expect(page.locator('#tour')).toBeVisible();
+    await page.locator('#t-dev-1').getByRole('button', { name: 'WASD' }).click();   // both players start on the mouse, which the game refuses
+    await expect(page.locator('#t-go')).toBeEnabled();
+    await expect(page.locator('#tour')).not.toContainText(/menu\.|screens\./);
+  });
+}
+
+test('a tournament that fails to load says so, the retry opens it, and notices leave the court when its match starts @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await boot(page);
+  await page.route(TOURNAMENT, route => route.abort('internetdisconnected'));
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="tournament"]');
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.unroute(TOURNAMENT);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-tour')).toBeVisible();
+  await page.click('#t-players .slot.add');
+  await page.click('#t-start');
+  await expect(page.locator('#tour')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveJSProperty('hidden', false);
+  await page.locator('#t-dev-1').getByRole('button', { name: 'WASD' }).click();   // both players start on the mouse, which the game refuses
+  await page.click('#t-go');
+  await expect(page.locator('#tour')).toBeHidden();
+  await expect(page.locator('#toast')).toHaveJSProperty('hidden', true);
+});
+
+test('a bot match starts without the code of online matches @desktop', async ({ page }) => {
+  // The code has files of its own; without them this test would pass with the code back in the match view.
+  const files = readdirSync('dist/assets');
+  for (const name of ['online-match-code', 'online-connection']) expect(files.filter(f => new RegExp(`^${name}-[\\w-]{8}\\.js$`).test(f))).toHaveLength(1);
+  const asked: string[] = [];
+  await page.route(/\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/, route => { asked.push(route.request().url()); return route.abort('internetdisconnected'); });
+  await boot(page);
+  await startBotMatch(page);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  expect(asked).toEqual([]);
 });

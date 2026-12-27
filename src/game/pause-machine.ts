@@ -59,6 +59,9 @@ export function initPause(side: Side, match: number, now: number): PauseState {
   };
 }
 
+/** Changes the state a match begins with: a page that takes a match up again knows the time each side has used. */
+export type PauseStart = (fresh: PauseState) => void;
+
 const bothPaused = (s: PauseState): boolean => s.accounts.every(a => a.reason);
 /** The accounts as of `now`: paused time accrues while the link is up; time both sides are paused is also counted as held. */
 export function currentAccounts(s: PauseState, now: number): Accounts {
@@ -87,7 +90,6 @@ const automaticAt = (s: PauseState, now: number): PauseTerminal | null => {
 
 /** Read-side figures for the UI and the online match, all derived from the state. */
 export const pauseView = {
-  accounts: (s: PauseState, now: number): Accounts => currentAccounts(s, now),
   canEnd: (s: PauseState, now: number): boolean => s.connected && !s.terminal && !s.pending && s.desired === null && eligibleAt(s, now, s.side),
   playing: (s: PauseState): boolean => s.connected && !s.pending && !s.counting && s.desired === null && s.accounts.every(a => !a.reason) && (s.side === 0 ? !s.resumePending : s.accounts[1].seq === s.seq),
   confirmedScoreless: (s: PauseState): boolean => s.connected && !s.point && s.accounts.some(a => a.reason) && (s.side === 0 ? s.agreed === s.rev : s.accounts[1].seq === s.seq),
@@ -95,6 +97,7 @@ export const pauseView = {
     const ages = currentAccounts(s, now).filter(a => a.reason).map(running);
     return Math.max(0, Math.ceil(((s.point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS) - Math.max(0, ...ages)) / 1000));
   },
+  accounts: (s: PauseState, now: number): Accounts => currentAccounts(s, now),
   held: (s: PauseState): boolean => s.connected && !s.terminal && bothPaused(s),
   resumeLeft: countdownLeft,
   locked: (s: PauseState): boolean => s.pending !== null || s.terminal !== null,

@@ -16,7 +16,7 @@ import { buildMenu } from './wire/menu';
 import { buildInput } from './wire/input';
 import { buildNavigation, bindNavigationEvents } from './navigation/wire';
 import { createDestinations } from './navigation/destinations';
-import { startScreen } from './navigation/start-screen';
+import { startScreens } from './navigation/start-screen';
 import { late } from './late';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './wire/screens';
 import type { MenuGroup } from './wire/menu';
@@ -133,7 +133,7 @@ export function wire(core: AppCore): Wired {
     core, context, router: routing.router, lazy, account, menuScreens, match,
     menu: menuSlot.ref, navigation: navigationCallbacksSlot.ref,
   }));
-  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));
+  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, lazy, input: inputSlot.ref }));
   const menu = menuSlot.bind(buildMenu({
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
@@ -154,7 +154,7 @@ export function wire(core: AppCore): Wired {
       h.frame.step(); audio.frame(); cup.update();
       account.presence.match(inMatch(core.host.app)); challenges.update();
     },
-    openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) cup.resume(); },
+    openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) { cup.resume(); if (h.returns.stored()) void h.returns.load(); } },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, rerenderVisible: () => { h.rerenderAllVisible(); }, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },
@@ -170,6 +170,6 @@ export function wire(core: AppCore): Wired {
     sweepOpenMatches: () => h.openMatches.sweep(),
     warmScreens: () => { h.lazy.warm(); },
     preloadScreens: () => h.lazy.preload(),
-    addressScreen: async () => { const id = startScreen(location.hash); if (id) await h.lazy.ready(id); },
+    addressScreen: async () => { await Promise.all(startScreens(location.hash).map(id => h.lazy.ready(id))); },
   };
 }

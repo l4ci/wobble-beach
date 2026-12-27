@@ -1,6 +1,6 @@
 import { eventAdmissionEndsAt, eventAdmits, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import type { Signaling } from '../../net/signaling';
-import { canonicalEventDescriptor, EventConnectError } from '../../net/webrtc';
+import { canonicalEventDescriptor, EventConnectError } from '../../net/connect-error';
 
 /** Event metadata and expiry belong to one transport attempt; only its selection carries across a quick retry. */
 export interface EventAttempt {
