@@ -305,3 +305,54 @@ test('a worn part that cannot load stops the start with a notice, and its retry 
   expect(looks[1].skin.parts.some(id => id.startsWith('bandana'))).toBe(true);
   expect(await paintedOutfits(page)).toEqual({ steady: true, shown: [true, true] });
 });
+
+// #2980: the tournament setup and its bracket load together, so a run never waits for the bracket.
+const TOURNAMENT = /\/assets\/tournament-(setup|overlay)-[\w-]{8}\.js$/;
+for (const part of ['setup', 'overlay'] as const) {
+  test(`the play list stays on show until the tournament ${part} is there, then the run starts at once @desktop`, async ({ page }) => {
+    await boot(page);
+    const late = await hold(page, new RegExp(`/assets/tournament-${part}-[\\w-]{8}\\.js$`));
+    await page.click('#m-playbig');
+    await page.click('.modebtn[data-mode="tournament"]');
+    await expect.poll(late.asked).toBe(true);
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+    late.release();
+    await expect(page.locator('#m-tour')).toBeVisible();
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+    await expect(page.locator('#t-players .slot:not(.add)')).toHaveCount(2);
+    await expect(page.locator('#m-tour')).not.toContainText(/menu\.|screens\./);
+    await page.click('#t-players .slot.add');   // a run needs three players
+    await page.click('#t-start');
+    await expect(page.locator('#tour')).toBeVisible();
+    await expect(page.locator('#t-go')).toBeEnabled();
+    await expect(page.locator('#tour')).not.toContainText(/menu\.|screens\./);
+  });
+}
+
+test('a tournament that fails to load says so, the retry opens it, and notices leave the court when its match starts @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await boot(page);
+  await page.route(TOURNAMENT, route => route.abort('internetdisconnected'));
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="tournament"]');
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.unroute(TOURNAMENT);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-tour')).toBeVisible();
+  await page.click('#t-players .slot.add');
+  await page.click('#t-start');
+  await expect(page.locator('#tour')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveJSProperty('hidden', false);
+  await page.click('#t-go');
+  await expect(page.locator('#tour')).toBeHidden();
+  await expect(page.locator('#toast')).toHaveJSProperty('hidden', true);
+});
+
+test('a bot match starts without the code of online matches @desktop', async ({ page }) => {
+  await boot(page);
+  await page.route(/\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/, route => route.abort('internetdisconnected'));
+  await startBotMatch(page);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+});

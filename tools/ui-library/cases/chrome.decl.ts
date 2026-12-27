@@ -59,7 +59,7 @@ export const obligations: readonly Obligation[] = [
   at(P, 'control:button#p-who-1', 'player button', ['names'], ['pause-who']),
   at(P, 'control:button#p-who-back', 'back button', ['back'], ['pause-who']),
   at(P, 'control:button#p-main', 'leave button', ['give-up', 'leave', 'end-game', 'online-leave', 'online-give-up', 'online-link-down'], ['pause-actions', 'pause-online']),
-  at(O, 'screen:tour', 'tournament overlay', ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'input-conflict', 'finished', 'podium', 'stats-box', 'losers-bracket', 'grand-final'],
+  at('src/ui/screens/defs.ts', 'screen:tour', 'tournament overlay', ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'input-conflict', 'finished', 'podium', 'stats-box', 'losers-bracket', 'grand-final'],
     ['tournament-running', 'tournament-conflict', 'tournament-finished', 'tournament-double']),
   at(`${C}podium.ts`, 'ui-module', 'tournament podium', ['three-places', 'two-places', 'unbroken-names', 'purist'], ['tournament-podium']),
   at(O, 'control:button#t-abort', 'back button', ['abort', 'to-menu'], ['tournament-running', 'tournament-finished']),

@@ -3,25 +3,12 @@ import type { IceServer } from '../config/net';
 import type { TurnRefusal } from '../config/online-view';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
+import { canonicalEventDescriptor, ConnectError, EventConnectError, type ConnectErrorReason } from './connect-error';
 import type { Signaling } from './signaling';
-import { eventAdmits, eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
-import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
+import { eventAdmits, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
+import { candidateTypeOf, logConnectFailure, newDiagnostics } from './connect-diagnostics';
 
-export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired' | 'ranked-pass' | 'ranked-failed';
-
-export class ConnectError extends Error {
-  /** `diagnostics` is what the attempt saw (states and candidate types); it is already in the console, the UI does not use it. */
-  constructor(readonly reason: ConnectErrorReason, readonly diagnostics?: ConnectDiagnostics) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
-}
-
-export class EventConnectError extends Error {
-  constructor(readonly reason: 'event-expired' | 'event-unavailable') { super(reason); }
-}
-
-/** Canonical server metadata; never adopt caller-created rules or expiry fields. */
-export function canonicalEventDescriptor(value: unknown): WeeklyEventDescriptor | null {
-  return isWeeklyEventDescriptor(value) ? eventForWeek(value.weekId) : null;
-}
+export { canonicalEventDescriptor, ConnectError, EventConnectError, type ConnectErrorReason } from './connect-error';
 
 /**
  * Kind of the path in use: `host` = same network, `srflx` = through STUN, `relay` = through TURN. It is the type of the local
@@ -156,16 +143,6 @@ export const ICE_WEAK_MS = 1000;
 let nextListener = 1;
 /** Correlates refreshes even when a timed-out attempt and its successor share a socket. */
 let nextTurnRequest = 1;
-
-let pageCert: Promise<RTCCertificate | null> | null = null;
-/**
- * One certificate per page, generated once: the other side pins its fingerprint from the first link and accepts a
- * reconnect only from the same one. Null where the browser cannot generate one; a reconnect is then refused (fail closed).
- */
-export function pageCertificate(): Promise<RTCCertificate | null> {
-  pageCert ??= RTCPeerConnection.generateCertificate({ name: 'ECDSA', namedCurve: 'P-256' } as EcKeyGenParams).then(c => c, () => null);
-  return pageCert;
-}
 
 /** Every `a=fingerprint` line of a description, normalised and sorted; null when there is none. */
 export function fingerprintOf(sdp: string | undefined): string | null {

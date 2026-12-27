@@ -52,6 +52,18 @@ describe('lazy screens (#1878)', () => {
     expect(mount).toHaveBeenCalledTimes(1);
   });
 
+  it('shows and hides a screen that has a host of its own through that host', async () => {
+    const { lazy, real } = setup();
+    const host = { hidden: true };
+    const overlay = lazy.screen<LazyLike & { host: { hidden: boolean } }>({ id: 'tour', group: 'menu' }, () => Promise.resolve(() => ({ ...real, host })), { from: () => 'none', host: { hidden: true } });
+    expect(screenHost(overlay.handle).hidden).toBe(true);
+    await overlay.load();
+    screenHost(overlay.handle).hidden = false;
+    expect(host.hidden).toBe(false);
+    expect(real.el.hidden).toBe(true);
+    expect(screenHost(overlay.handle).hidden).toBe(false);
+  });
+
   it('hands callbacks assigned before the mount to the mounted screen', async () => {
     const { screen, real } = setup();
     const onChange = () => {};

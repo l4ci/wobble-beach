@@ -72,7 +72,7 @@ export interface ModeSelectPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openWatchList'>;
-  screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
@@ -150,11 +150,14 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     s.mode = mode;
     if (persist) ctx.actions.saveSettings();
     if (mode === 'tournament') {
-      const ts = ctx.screens.tournamentSetup;
-      ctx.router.show('m-tour');
-      if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(persist); if (s.tour.players.length < 2) ts.addPlayer(persist); } else { ts.syncProfiles(); ts.render(); }
-      replay($('m-tour'));
+      const openTournament = (): void => {
+        const ts = ctx.screens.tournamentSetup;
+        ctx.router.show('m-tour');
+        if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(persist); if (s.tour.players.length < 2) ts.addPlayer(persist); } else { ts.syncProfiles(); ts.render(); }
+        replay($('m-tour'));
+      };
       preparedMode = mode;
+      if (ctx.screens.whenTournament) ctx.screens.whenTournament(openTournament); else openTournament();
       return true;
     }
     if (persist || changed) ctx.actions.applyModeDefaults();

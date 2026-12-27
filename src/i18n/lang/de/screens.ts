@@ -66,12 +66,6 @@ export const deScreens = {
   'screens.notFound.back': 'Zurück ans Netz',
 
   // ----- Input devices, slots -----
-  'screens.input.conflict.shared': 'Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.',
-  'screens.input.conflict.unavailable': 'Diese Eingabe ist hier nicht verfügbar. Bitte ändert die Belegung.',
-  'screens.input.conflict.gamepads': 'Für diese Eingabe fehlen verbundene Gamepads. Bitte verbindet weitere oder ändert die Belegung.',
-  'screens.input.conflict.tilt-local': 'Neigung ist im lokalen Zwei-Spieler-Modus nicht verfügbar. Bitte wählt eine andere Eingabe.',
-  'screens.input.conflict.pad-claim': "Wählt zuerst die Seiten: Der linke Spieler drückt eine Taste auf seinem Gamepad.",
-  'screens.input.conflict.pad-claim-idle': "Wählt zuerst die Seiten: Wählt „Seiten wählen“ aus.",
   'screens.padClaim.left': "Links",
   'screens.padClaim.right': "Rechts",
   'screens.padFallback.title': "{side}: Gamepad nicht gefunden",
@@ -89,7 +83,6 @@ export const deScreens = {
   'screens.slot.detachTip': 'Ohne Profil spielen – keine Statistik',
   'screens.slot.attach': 'Profil anheften',
   'screens.slot.remove': '✕ Entfernen',
-  'screens.slot.removePlayer': 'Entfernen',
 
   // ----- Onboarding -----
   'screens.onboard.welcome': 'Willkommen! Wie sollen wir dich nennen?',

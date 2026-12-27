@@ -67,12 +67,6 @@ export const enScreens = {
   'screens.notFound.back': 'Back to the net',
 
   // ----- input devices, slots -----
-  'screens.input.conflict.shared': 'Both players use the same input. Please choose different inputs.',
-  'screens.input.conflict.unavailable': 'This input is unavailable here. Please change the assignment.',
-  'screens.input.conflict.gamepads': 'There are not enough connected gamepads for these inputs. Connect another or change the assignment.',
-  'screens.input.conflict.tilt-local': 'Tilt is unavailable in local two-player mode. Please choose another input.',
-  'screens.input.conflict.pad-claim': "Choose the sides first: the left player presses a button on their gamepad.",
-  'screens.input.conflict.pad-claim-idle': "Choose the sides first: select “Choose sides”.",
   'screens.padClaim.left': "Left",
   'screens.padClaim.right': "Right",
   'screens.padFallback.title': "{side}: gamepad not found",
@@ -90,7 +84,6 @@ export const enScreens = {
   'screens.slot.detachTip': 'Play without a profile – no stats',
   'screens.slot.attach': 'Link profile',
   'screens.slot.remove': '✕ Remove',
-  'screens.slot.removePlayer': 'Remove',
 
   // ----- onboarding -----
   'screens.onboard.welcome': 'Welcome! What should we call you?',

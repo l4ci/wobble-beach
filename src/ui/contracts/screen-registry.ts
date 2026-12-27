@@ -9,6 +9,8 @@ export interface ScreenRegistry {
   readonly matchSetup: PreparedScreenHandle;
   /** Runs `then` once the match setup card is there (#2951); the view on show stays until then. Absent: it is there. */
   whenMatchSetup?(then: () => void): void;
+  /** The same for the tournament: its setup and its bracket load together (#2980). */
+  whenTournament?(then: () => void): void;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
