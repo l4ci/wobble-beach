@@ -12,6 +12,7 @@ import { effSets, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS, playerTextColorOnWhite } from '../../data/colors';
 import { ROOM_CODE_LENGTH } from '../../config/net';
 import { $, esc, replay } from '../dom';
+import type { SpectatorsUi } from '../components/spectator-choice';
 import { toast } from '../components/toast';
 import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
@@ -142,7 +143,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
           return { name: c.name, color: c.color, label: participantLabel(p, { showLevel }), spoken: accessibleParticipantLabel(p, { showLevel }) };
         }),
-        rules: [...ruleChanges(v.rules), ...(v.spectators ? [{ label: t('online.rule.spectators', { who: t(`online.spectators.${v.spectators}`) }) }] : [])], link: linkLabel(conn.pairType), canStart: host && !conn.quick && !conn.privateRoom,
+        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick && !conn.privateRoom,
       };
     default:
       return base;
@@ -182,6 +183,7 @@ export const ONLINE_STATUS_DEF: ScreenDef = screenDef('m-online-status');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineStatusPorts {
+  spectators?: Pick<SpectatorsUi, 'pills'>;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
   actions: Pick<UiActions, 'online'>;
@@ -286,7 +288,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     set('os-detail', m.detail);
     set('os-code', m.code);
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${playerTextColorOnWhite(COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8')}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
-    set('os-rules', m.rules.length ? rulePills(m.rules) : null, true);
+    const rules = ctx.spectators?.pills(ctx.query.online, m.rules) ?? m.rules;
+    set('os-rules', rules.length ? rulePills(rules) : null, true);
     set('os-link', m.link);
     $('os-spinner').hidden = !m.spinning;
     if (m.spinning) spinner.start(); else spinner.stop();

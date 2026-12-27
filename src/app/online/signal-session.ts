@@ -28,8 +28,6 @@ export interface SignalSession {
   readonly opened: boolean;
   /** What the server last asked for spectators on this socket (#2895), a new object each time; null: this server cannot show matches, or not yet. */
   readonly watch: WatchAsk | null;
-  /** This server takes the host's word on who may watch (#2895). */
-  readonly takesSpectators: boolean;
   /** How many watch this match, as the server last said on this socket; 0 as well when nobody can. */
   readonly viewers: number;
   /** Another match begins: the number of the one before is over. */
@@ -48,18 +46,18 @@ export function createSignalSession(): SignalSession {
   let paired = false, peerGone = false, opened = false;
   let playlist: WeeklyEventDescriptor | null = null;
   let watch: WatchAsk | null = null, viewers = 0;
-  let align = true, takesSpectators = false;
+  let align = true;
   return {
     open(connect) {
       const s = connect();
       sig = s;
-      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null; viewers = 0; align = true; takesSpectators = false;
+      state = 'outside'; heardReady = undefined; paired = false; peerGone = false; opened = false; watch = null; viewers = 0; align = true;
       s.onClose(() => { if (sig === s) state = 'dead'; });
       s.onOpen(() => { if (sig === s) opened = true; });
       s.onMessage(m => {
         if (sig !== s) return;
         if (m.t === 'room' || m.t === 'joined' || m.t === 'peer-joined' || m.t === 'playlist') playlist = m.playlist ?? null;
-        if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; takesSpectators = m.spectators === true; }
+        if (m.t === 'room' || m.t === 'joined') { state = 'member'; seat = m.seat; }
         if (m.t === 'watch') { watch = m; if (!m.on) viewers = 0; }
         if (m.t === 'viewers') viewers = m.n;
         if (m.t === 'align') align = m.on;
@@ -81,7 +79,6 @@ export function createSignalSession(): SignalSession {
     get paired() { return paired; },
     get opened() { return opened; },
     get watch() { return watch; },
-    get takesSpectators() { return takesSpectators; },
     get viewers() { return viewers; },
     forgetViewers() { viewers = 0; },
     get align() { return align; },

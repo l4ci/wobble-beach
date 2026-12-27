@@ -11,6 +11,9 @@ import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { handChannel } from '../net/fake-channel';
 
+// The switch is off in the build; these tests show what it turns on (#2895).
+vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
+
 const event = weeklyEventAt(1767571200000), time = event.startsAt + 1000;
 const cos = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -128,7 +131,7 @@ it('sends no choice of spectators for an event room, though its rules are custom
   t.sockets[0].emit({ t: 'event-info', playlist: event, serverTime: time }); await flush();
   t.sockets[1].emit({ t: 'room', code: 'ABCD', seat: 'tok', spectators: true, playlist: event, serverTime: time }); t.attempts[0].options.onRoom!('ABCD');
   t.attempts[0].options.onPlaylist?.(event, time); t.attempts[0].resolve(link()); await flush();
-  expect(t.app.session.online).toMatchObject({ playlist: event, spectators: null });
+  expect([t.app.session.online.playlist, t.app.session.online.spectators]).toEqual([event, undefined]);
   expect(t.sockets[1].sent.map(m => m.t)).toContain('match');
   expect(t.sockets[1].sent.map(m => m.t)).not.toContain('spectators');
   t.service.leave();

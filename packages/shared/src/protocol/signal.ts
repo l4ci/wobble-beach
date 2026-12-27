@@ -92,9 +92,10 @@ const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
 const SIGNAL_ICE: Check<IceServerEntry[]> = (v): v is IceServerEntry[] => isIceReply({ iceServers: v });
 const timestamp: Check<number> = (v): v is number => typeof v === 'number' && Number.isFinite(v);
 const eventMetadata = { playlist: opt(isWeeklyEventDescriptor), serverTime: opt(timestamp) };
+const TAKES_SPECTATORS = opt(lit<true>(true));
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
-  room: variant({ code: str(), seat: opt(str()), spectators: opt(lit<true>(true)), ...eventMetadata }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), spectators: opt(lit<true>(true)), ...eventMetadata }),
+  room: variant({ code: str(), seat: opt(str()), spectators: TAKES_SPECTATORS, ...eventMetadata }),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), spectators: TAKES_SPECTATORS, ...eventMetadata }),
   'peer-joined': variant({ ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'event-info': variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),

@@ -1,6 +1,7 @@
 import { createSignalSession, type SignalSession } from './signal-session';
 import type { Signaling } from '../../net/signaling';
 import type { Spectators } from '@wobble/shared/protocol';
+import { FRIENDS_CAN_WATCH } from '../../config/net';
 
 /** How often the host checks whether the match flag it told the server is still true. */
 const MATCH_FLAG_POLL_MS = 1000;
@@ -12,7 +13,7 @@ export interface SignalLifecyclePorts {
   isHost(): boolean;
   /** A match runs right now. */
   running(): boolean;
-  /** Who may watch the match of this room, when its host was asked. */
+  /** Who may watch the match of this room, when its host was asked (#2895). */
   spectators?(): Spectators | undefined;
   /** The other side said `ready`: during a match it looks for a new link, whether or not this side has noticed a loss. */
   peerAsks?(): void;
@@ -41,13 +42,15 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   const signal = createSignalSession();
   /** What the host last told the server on this socket (`match` message); undefined until it did. A new socket starts over. */
   let announced: boolean | undefined;
-  let allowed: Spectators | undefined;
+  /** Whether this server takes the host's word on who may watch, and what it was told. */
+  let watch: { takes?: boolean; told?: Spectators } = {};
   function announce(): void {
     const sig = signal.current();
     if (!ports.isHost() || signal.state !== 'member' || !sig) return;
-    // Before the match starts for the server, so that it never shows one that nobody may watch.
-    const who = signal.takesSpectators ? ports.spectators?.() : undefined;
-    if (who && who !== allowed) { allowed = who; sig.send({ t: 'spectators', who }); }
+    if (FRIENDS_CAN_WATCH) {   // before the match starts for the server, so that it never shows one that nobody may watch
+      const who = watch.takes ? ports.spectators?.() : undefined;
+      if (who && who !== watch.told) { watch.told = who; sig.send({ t: 'spectators', who }); }
+    }
     const running = ports.running();
     if (announced === running) return;
     announced = running;
@@ -58,7 +61,11 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   let flagTimer: ReturnType<typeof setInterval> | undefined;
   function use(connect: () => Signaling): Signaling {
     const s = signal.open(connect);
-    announced = undefined; allowed = undefined;
+    announced = undefined;
+    if (FRIENDS_CAN_WATCH) {
+      watch = {};
+      s.onMessage(m => { if (signal.current() === s && (m.t === 'room' || m.t === 'joined')) watch.takes = m.spectators; });
+    }
     s.onMessage(m => { if (signal.current() === s && m.t === 'signal' && m.data.kind === 'ready') ports.peerAsks?.(); });
     s.onClose(() => { if (signal.current() === s && !closing) ports.socketLost?.(); });
     flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);

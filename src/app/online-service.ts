@@ -4,7 +4,7 @@ import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, SIGNAL_PATH, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
@@ -228,9 +228,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     return seat;
   }
+  /** Who may watch the match of the current room, as this host chose it (#2895). */
+  const chosen = () => attempts.current().run(r => r.spectators);
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
-  const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite: boolean, spectators: Spectators | undefined): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, spectators, ...(ticket ? { ticket: ticket.id } : {}) });
+  const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
@@ -239,7 +241,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
     running: () => isLive(o.phase),
-    spectators: () => attempts.current().run(r => r.spectators),
+    ...(FRIENDS_CAN_WATCH ? { spectators: () => chosen() } : {}),
     freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
     peerAsks: () => prepareLink(attempts.current()),
@@ -518,7 +520,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const host = g.run(r => {
       if (r.link !== l) return undefined;   // the link closed while the ticket was asked for
       r.ticket = ticket;
-      const host = hostShake(l, rules, ticket, r.event.room ?? undefined, r.challengeRules === null, r.spectators);
+      const host = hostShake(l, rules, ticket, r.event.room ?? undefined, r.challengeRules === null);
       r.hs = { role: 'host', shake: host };
       return host;
     });
@@ -527,7 +529,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent()) return;
     if (!g.run(r => r.challengeRules)) countLinkJoin(host);
     g.run(r => { r.ready = result; });
-    match.preview({ ...result, playlist: room(g), spectators: g.run(r => r.spectators) });
+    match.preview({ ...result, playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (g.run(r => r.challengeRules)) { startHost(g, result, host, l); return; }
@@ -557,7 +559,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
-    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), spectators: d.spectators && preview.spectators });   // no texts for it without the setting
+    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: preview.spectators } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`
@@ -656,9 +658,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         const r: RuleInputs = event ? eventRuleInputs(event, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
-        const spectators = !event && r.custom.on ? d.spectators?.() : undefined;
-        g.run(a => { a.spectators = spectators; });
-        match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, spectators });
+        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = !event && r.custom.on ? d.spectators?.() : undefined; });
+        match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
       });
@@ -809,7 +810,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const hostRematch = (ticket: MatchTicket | null) => g.run(r => {
         if (!current()) return;
         r.ticket = ticket;
-        const host = hostShake(l, rules, ticket, event, r.challengeRules === null, r.spectators);
+        const host = hostShake(l, rules, ticket, event, r.challengeRules === null);
         r.hs = { role: 'host', shake: host };
         // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
         void host.result.then(result => {

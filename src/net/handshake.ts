@@ -1,3 +1,4 @@
+import { FRIENDS_CAN_WATCH } from '../config/net';
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
@@ -57,7 +58,7 @@ export const parseLevel = (v: unknown): number | null => typeof v === 'number' &
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
 const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level), ...publicIdOf(c.publicId) });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}), ...(p.spectators ? { spectators: p.spectators } : {}) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}), ...(FRIENDS_CAN_WATCH && p.spectators ? { spectators: p.spectators } : {}) });
 
 /** Each season at most once, from the known list: a hand-made hello cannot smuggle a long or unknown list in. */
 function parseSeasons(v: unknown): SeasonId[] | null {
@@ -84,7 +85,7 @@ function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: Han
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
   if (msg.ticket !== undefined && !(typeof msg.ticket === 'string' && TICKET_ID.test(msg.ticket))) return { ok: false, reason: 'invalid' };
   const ticket = msg.ticket as string | undefined;
-  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}), ...(ticket !== undefined ? { ticket } : {}), ...(isSpectators(msg.spectators) ? { spectators: msg.spectators } : {}) } };
+  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}), ...(ticket !== undefined ? { ticket } : {}), ...(FRIENDS_CAN_WATCH && isSpectators(msg.spectators) ? { spectators: msg.spectators } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -165,7 +166,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}), ...(o.ticket !== undefined ? { ticket: o.ticket } : {}), ...(o.spectators ? { spectators: o.spectators } : {}) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}), ...(o.ticket !== undefined ? { ticket: o.ticket } : {}), ...(FRIENDS_CAN_WATCH && o.spectators ? { spectators: o.spectators } : {}) });
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),

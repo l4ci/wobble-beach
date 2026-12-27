@@ -697,7 +697,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
         const o = app.session.online;
         o.rules = { ...result.rules, custom: { ...result.rules.custom } };
         o.playlist = result.playlist ?? null;
-        o.spectators = result.spectators ?? null;
+        o.spectators = result.spectators;
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },
       learnPlaylist: event => { const o = app.session.online; if (!isLive(o.phase)) o.playlist = event; },

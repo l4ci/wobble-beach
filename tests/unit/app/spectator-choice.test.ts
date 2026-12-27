@@ -10,6 +10,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { fakeLink } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
+// The switch is off in the build; these tests show what it turns on (#2895).
+vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
+
 // Who may watch a custom match (#2895): the host's choice on its way to the server and to the guest.
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -49,7 +52,7 @@ describe('the choice on the signalling socket', () => {
 });
 
 /** Two real services in one code room over one fake link. */
-async function room(rules: RuleInputs, choice: { who: Who }, setting = true) {
+async function room(rules: RuleInputs, choice: { who: Who }) {
   const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 }), hellos: unknown[] = [];
   const make = (seed: number, extra: Partial<OnlineDeps> = {}) => {
     const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void }[] = [], sockets: FakeSignaling[] = [];
@@ -60,7 +63,7 @@ async function room(rules: RuleInputs, choice: { who: Who }, setting = true) {
     });
     return { app, svc, attempts, sockets, o: app.session.online };
   };
-  const host = make(1, { spectators: () => choice.who }), guest = make(11, setting ? { spectators: () => 'friends' } : {});
+  const host = make(1, { spectators: () => choice.who }), guest = make(11, { spectators: () => 'friends' });
   link.ends[1].onMessage(m => { if (m.t === 'hello') hellos.push((m as { spectators?: unknown }).spectators); });
   const end = (i: 0 | 1): PeerLink => ({ channel: link.ends[i], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: `sha-256 END${i}` });
   const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
@@ -91,16 +94,12 @@ describe('the choice of a room (#2895)', () => {
     expect(told(host.sockets[0]!).filter(m => m === 'friends')).toEqual([]);
   });
 
-  it('is not shown by a game that has no such setting', async () => {
-    const { guest, hellos } = await room(CUSTOM, { who: 'none' }, false);
-    expect([hellos, guest.o.conn.phase, guest.o.spectators]).toEqual([['none'], 'found', null]);
-  });
   it.each([
     ['standard rules', { ...CUSTOM, custom: { ...CUSTOM_DEFAULT } }, 'none'], ['a game without the setting', CUSTOM, undefined],
   ] as const)('is not there with %s', async (_, rules, who) => {
     const { host, guest, hellos } = await room(rules, { who });
     expect(guest.o.conn.phase).toBe('found');
-    expect([hellos, host.o.spectators, guest.o.spectators]).toEqual([[undefined], null, null]);
+    expect([hellos, host.o.spectators, guest.o.spectators]).toEqual([[undefined], undefined, undefined]);
     expect(told(host.sockets[0]!)).toEqual(['match false']);
   });
 });

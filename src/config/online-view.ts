@@ -49,8 +49,8 @@ export interface OnlineView {
   /** 0 = host. */
   readonly side: number;
   readonly rules: DeepReadonly<RuleInputs>;
-  /** Who may watch the match, as its host chose it (#2895); null or absent: the host was not asked. */
-  readonly spectators?: Spectators | null;
+  /** Who may watch the match, as its host chose it (#2895); absent: the host was not asked. */
+  readonly spectators?: Spectators;
   /** `[host, guest]`. */
   readonly cosmetics: DeepReadonly<[OnlineLook, OnlineLook]>;
   /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */

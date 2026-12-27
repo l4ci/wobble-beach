@@ -6,7 +6,8 @@ export interface IceServer { urls: string | string[]; username?: string; credent
 export const ICE_SERVERS: readonly IceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 /**
  * Whether friends can watch a private match (#2895). While they cannot, a host is not asked who may watch, and nothing is sent:
- * the server must not read a choice that nobody saw. The slice that lets friends watch turns it on.
+ * the server must not read a choice that nobody saw. The slice that lets friends watch turns it on. A constant, so that the build
+ * leaves out what it guards: the first load of the menu has no room for it before.
  */
 export const FRIENDS_CAN_WATCH: boolean = false;
 /** `connectPeer` gives up this long after the call. */
