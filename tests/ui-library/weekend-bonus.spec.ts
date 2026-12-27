@@ -183,7 +183,7 @@ test('Weekend medal: the shine runs in every form and stops with reduced motion'
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     for (const state of ['home', 'play', 'reduced-motion']) {
-      await page.goto(`frame.html?case=weekend-medal&state=${state}&locale=en`);
+      await page.goto(`/tools/ui-library/frame.html?case=weekend-medal&state=${state}&locale=en`);
       const medal = page.locator('#weekend-medal .weekend-bonus');
       await expect(medal).toBeVisible();
       const shines = await medal.evaluate(el => el.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName));

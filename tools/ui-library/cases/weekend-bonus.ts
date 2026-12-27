@@ -55,6 +55,7 @@ const medal: LibraryCase = {
     host.style.cssText = 'position:absolute;inset:auto auto 20px 0;top:auto;width:180px;height:20px';
     if (host.className === 'mode-heading') host.style.bottom = '90px';
     root.append(host); document.body.append(root);
+    document.getElementById('menu')!.classList.add('hidden');   // its empty layer would take the taps
     const now = Date.parse('2026-11-29T12:00:00Z');
     mountWeekendMedal(host, root).render(WEEKEND_BONUS_FACTOR, now + 12 * 3600000, now);
   },
