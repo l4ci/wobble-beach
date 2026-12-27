@@ -115,8 +115,8 @@ export async function world(guest: Pick<Device, 'held' | 'ticketEnd'> = {}, kind
   if (halls) {
     const { custom, turbo, setsMode } = RULES;
     pages.host.cup!.create({ places: 4, rules: { custom, turbo, setsMode } });
-    await run(50); pages.guest.cup!.join(halls.room());
     await run(50); halls.extra('Cem'); halls.extra('Dan');
+    pages.guest.cup!.join(halls.room()); await run(50);   // the first semi-final is the first player against the last
     pages.host.cup!.start(); await run(50);
     for (const s of ['host', 'guest'] as const) pages[s].cup!.ready(0);
     await run(1_500);

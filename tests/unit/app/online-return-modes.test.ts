@@ -86,8 +86,9 @@ describe('a match of a tournament between devices (#2964)', () => {
     // The loser of a semi-final still plays for the third place.
     const { tour, players } = p.cup!.view();
     expect(tour!.order[0]!.winner).toBe(0);
-    expect(tour!.order.some(m => !m.done && (m.a === 1 || m.b === 1))).toBe(true);
-    expect(players.find(x => x.me)!.look.name).toBe('guest');
+    const me = players.findIndex(x => x.me);
+    expect(players[me]!.look.name).toBe('guest');
+    expect(tour!.order.some(m => !m.done && (m.a === me || m.b === me))).toBe(true);
   });
 
   it('closing the tab again and again gives no more time than one absence', async () => {
