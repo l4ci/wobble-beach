@@ -136,6 +136,7 @@ item-bar composition
 leaderboard composition
 leaderboard-hidden composition
 leaderboard-modes composition
+leaderboard-podium composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
