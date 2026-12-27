@@ -83,6 +83,7 @@ export const itGame = {
   'ball.citrus': 'Battuta agli agrumi',
   'ball.compass': 'Rosa dei venti',
   'ball.golf': 'Pallina da golf',
+  'ball.robot': 'Nucleo robot',
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",

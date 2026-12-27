@@ -85,6 +85,7 @@ export const ctxGame = {
   'ball.citrus': ballName + ' An orange slice with a lime rind. Serve refers to serving a volleyball.',
   'ball.compass': ballName + ' A nautical compass rose with one red point.',
   'ball.golf': ballName + ' A white golf ball with dimples.',
+  'ball.robot': ballName + ' A metal robot ball with one blue eye; core = the energy core of a robot.',
   "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
   "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
   "hud.speedup": "HUD line: how much faster the ball flies in the running rally (speed-up rally). {n} is a percentage. Keep under 14 characters.",

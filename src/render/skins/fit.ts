@@ -36,9 +36,11 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   // #2924: the same envelope for two more helmets that enclose the head.
   glasshelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
   jethelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
+  // #2924: the long wizard beard hangs to the belly, narrower than the Santa beard.
+  wizardbeard: { x0: -22, y0: -8, x1: 22, y1: 44 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */

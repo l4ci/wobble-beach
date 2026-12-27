@@ -450,6 +450,16 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
     }
     ctx.restore();
   } },
+  'ball:robot': { draw(ctx, radius) {                     // Robot Core: metal plates with bolts, one blue eye below the middle, a red light above
+    const ink = '#1d2340';
+    ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineCap = 'round';
+    ctx.fillStyle = '#aebbd6'; ctx.fillRect(-29, -29, 58, 33); ctx.fillStyle = '#7f8eb5'; ctx.fillRect(-29, 4, 58, 26);
+    line(ctx, -29, 4, -12, 4, ink, 1.8); line(ctx, 12, 4, 29, 4, ink, 1.8); line(ctx, 0, -29, 0, -12, ink, 1.4); line(ctx, 0, 20, 0, 29, ink, 1.4);
+    dot(ctx, 0, 4, 14, ink); dot(ctx, 0, 4, 11, '#0fb8d6'); dot(ctx, 0, 4, 7, '#8ff6ff'); dot(ctx, 0, 4, 3, '#ffffff');
+    for (const [x, y] of [[-17, -11], [17, -11], [-18, 14], [18, 14]]) dot(ctx, x, y, 2.3, '#eef4ff', ink, 1.1);
+    line(ctx, -7, -20, 7, -20, '#ff5a5a', 4);
+    ctx.restore();
+  } },
 };
 
 // Small preview images for the menu: own offscreen canvas, no global ctx
