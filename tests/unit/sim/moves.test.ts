@@ -7,7 +7,7 @@ import { newMatchState, resetPositions, restartMatch, stepMatch } from '../../..
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves, movesOf } from '../../../src/sim/moves-port';
 import { configFromRules } from '../../../src/sim/replay';
-import { copyMatch, resetMatchInPlace } from '../../../src/sim/snapshot';
+import { copyMatch, resetMatchInPlace, restoreMatch, snapshotMatch } from '../../../src/sim/snapshot';
 import { seededRng } from '../../../src/sim/rng';
 import type { SimEvent } from '../../../src/sim/events';
 import type { InputFrame, MatchConfig, MatchState } from '../../../src/sim/types';
@@ -224,4 +224,24 @@ describe('a dive asked for just before landing (#2975)', () => {
     expect(wait).toBeGreaterThan(0);
   });
   it('is forgotten when the wobble is still high', () => { expect(late(260, 1)).toBeNull(); });
+});
+
+it('a late spike counts its hit once, also when the contact alone was a smash (#2982)', () => {
+  for (const contact of [0, 1]) {
+    const m = ready(), cfg = cfgOf(), b = m.blobs[0], ball = m.ball;
+    ball.x = b.x + 30; ball.y = b.y - 90; ball.vx = 12; ball.vy = 4;
+    MOVES.hit(m, 0, cfg, 1, 0.6, -0.8, []);
+    m.stats.smashes[0] += contact; b.cd = 8; ball.lastHitBy = 0; b.mv!.late = 1;
+    MOVES.passes(m, 0, cfg, 1, []);
+    expect(m.stats.smashes[0], `contact ${contact}`).toBe(1);
+  }
+});
+
+it('no state of the moves stays behind in a match without them (#2982)', () => {
+  const played = (): MatchState => { const m = ready(); run(m, cfgOf(), 20, () => crouch); Object.assign(m.blobs[0].cos, { low: 1, long: 0.5, cool: 0.5 }); return m; };
+  const plain = fresh(), sum = checksumMatch(plain);
+  const copied = played(); copyMatch(copied, plain); expect(checksumMatch(copied)).toBe(sum);
+  const restored = played(); restoreMatch(restored, snapshotMatch(plain)); expect(checksumMatch(restored)).toBe(sum);
+  const served = played(); resetPositions(served, cfgOf(false), seededRng(1));
+  for (const m of [copied, restored, served]) for (const b of m.blobs) { expect(b.mv).toBeUndefined(); expect([b.cos.low, b.cos.long, b.cos.cool]).toEqual([undefined, undefined, undefined]); }
 });

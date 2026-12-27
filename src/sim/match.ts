@@ -1,4 +1,5 @@
 import { GROUND, MAX_FALL, W } from '../config/constants';
+import { clearMoves } from './moves-port';
 import { ballG, updateBall } from './ball';
 import { mkBlob, updateBlob } from './blob';
 import { botControl, botProfileOf, pickPlan, rubber } from './bot';
@@ -26,7 +27,7 @@ export function newMatchState(colors: [[string, string], [string, string]], name
 export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   const { blobs, ball } = m;
   blobs[0].x = 200; blobs[1].x = 600;
-  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; cfg.moves?.reset(b); }
+  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; if (cfg.moves) cfg.moves.reset(b); else clearMoves(b); }
   ball.x = m.server === 0 ? 200 : 600;
   ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
   m.touches = [0, 0];

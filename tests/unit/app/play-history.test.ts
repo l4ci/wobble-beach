@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
+import { selectPlaytest } from '../../../src/game/playtest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { weeklyEventAt } from '@wobble/shared/protocol';
@@ -38,6 +39,14 @@ describe('recording actual play starts', () => {
     expect(session.playCounts).toMatchObject({ bot: 0, online: 1, event: 2 });
     expect(session.lastPlayedMode).toBe('online');
     expect(save).toHaveBeenCalledTimes(3);
+  });
+  it('leaves a playtest out, and the first match of a new player still starts with it (#2982)', () => {
+    const session = fresh(), save = vi.fn(), before = { ...session.playCounts };
+    session.firstMatch = 'due'; selectPlaytest(session, 1);
+    recordStartedPlay(session, save);
+    expect([session.playCounts, session.lastPlayedMode]).toEqual([before, null]);
+    expect(save).not.toHaveBeenCalled();
+    expect(session.firstMatch).toBe('playing');
   });
   it('records a career match as career, not vs Bot (#1839)', () => {
     const session = fresh(), save = vi.fn();
