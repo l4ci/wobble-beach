@@ -413,7 +413,7 @@ The API asks Cloudflare for access and sends the player the username, the creden
 
 Cloudflare offers more addresses. The browser asks every one of them before a match, so the API names one per case. The STUN address is `stun:stun.cloudflare.com:3478`; `STUN_URLS` replaces it.
 
-Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last match. A match whose players lost the connection to our server keeps its access for as long as it can last.
+Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last match.
 
 Limits with Cloudflare (`packages/server/src/config.ts`):
 
@@ -421,7 +421,7 @@ Limits with Cloudflare (`packages/server/src/config.ts`):
 | --- | --- |
 | `TURN_REQUESTS_PER_ADDRESS` | 240 requests per address per hour |
 | `TURN_ADDRESSES_TOTAL` / `TURN_ADDRESSES_PER_NETWORK` | 100 addresses with access / 20 per IPv6 /56 network |
-| `TURN_SEATS_PER_ADDRESS` | 5 players with access at the same time per address |
+| `TURN_SEATS_PER_ADDRESS` / `TURN_SEATS_PER_NETWORK` | 20 players with access at the same time per address / 28 per IPv6 /56 network |
 | `TURN_SEATS_TOTAL` | 200 players with access at the same time |
 | `RELAY_BUDGET_BYTES` | 350 GB per calendar month, see [Free traffic](#free-traffic) |
 
@@ -449,9 +449,9 @@ estimate = time of all seats with relay access x 25 kB/s
          + time these accesses can still last x 25 kB/s for each seat
 ```
 
-A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s adds the relay's headers and a margin. The first part counts matches on a direct path too. The second part is a reserve: at most 540 MB per seat when an access is handed out. It goes back when the access ends.
+A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s adds the relay's headers and a margin. The second part is a reserve: at most 540 MB per seat when an access is handed out. It goes back when the access ends. After a restart of the API, the reserve stored before stays in the sum until the month ends.
 
-350 GB leaves room because Cloudflare's billing month may start on any day and then holds parts of two calendar months, and because matches that run at the stop go on. For each month that is 350 GB plus at most 108 GB (200 seats x 6 hours x 25 kB/s): 2 x 458 GB = 916 GB. One address with five players all month stays below the limit too (335 GB).
+350 GB leaves room because Cloudflare's billing month may start on any day and then holds parts of two calendar months, and because matches that run at the stop go on. For each month that is 350 GB plus at most 108 GB (200 seats x 6 hours x 25 kB/s): 2 x 458 GB = 916 GB.
 
 The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
 
