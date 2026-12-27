@@ -11,9 +11,13 @@ export type ChipIconId = keyof typeof drawings;
 /** `art`: ready markup of a picture that replaces the icon, for example the worn item of a wardrobe category (#2934). */
 export interface ChipSpec { id: string; label: string; icon: ChipIconId | ''; art?: string }
 
-/** Index of the chip a key moves to (arrows wrap, Home and End jump), or -1 when the key is not a row key. */
-export function chipKeyTarget(count: number, index: number, key: string): number {
+/**
+ * Index of the chip a key moves to, or -1 when the key is not a row key. Home and End jump. In a row left and right wrap; in a column
+ * (#2934) up and down stop at the ends, and every other arrow is left to the menu keyboard, which leaves the column.
+ */
+export function chipKeyTarget(count: number, index: number, key: string, column = false): number {
   if (count <= 0) return -1;
+  if (column && key.startsWith('Arrow')) return key === 'ArrowUp' ? index - 1 : key === 'ArrowDown' && index + 1 < count ? index + 1 : -1;
   if (key === 'ArrowRight') return (index + 1) % count;
   if (key === 'ArrowLeft') return (index - 1 + count) % count;
   if (key === 'Home') return 0;
@@ -68,6 +72,7 @@ export function revealActiveChip(row: HTMLElement): void {
 
 /**
  * Wires a chip row: a click selects the chip and scrolls it fully into view, the arrow keys, Home and End select the neighbour and move focus to it.
+ * A row with `aria-orientation="vertical"` is a column.
  * `onSelect` should re-render the row (`chipRowHtml`); focus then lands on the re-rendered chip. Call once per row element.
  */
 export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): void {
@@ -82,7 +87,7 @@ export function bindChipRow(row: HTMLElement, onSelect: (id: string) => void): v
   });
   row.addEventListener('keydown', e => {
     const list = ids(), from = list.indexOf((e.target as Element | null)?.closest?.<HTMLElement>('[data-chip]')?.dataset.chip ?? '');
-    const to = from < 0 ? -1 : chipKeyTarget(list.length, from, (e as KeyboardEvent).key);
+    const to = from < 0 ? -1 : chipKeyTarget(list.length, from, (e as KeyboardEvent).key, row.getAttribute('aria-orientation') === 'vertical');
     if (to < 0) return;
     e.preventDefault();
     e.stopPropagation();   // the menu keyboard would move the focus a second time (#2934)

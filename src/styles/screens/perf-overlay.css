@@ -1,0 +1,44 @@
+/* #2967: performance overlay and the popup with the last online match. Loaded with src/ui/screens/perf-overlay.ts. */
+/* Under every menu card, as the counter on the canvas was: it never takes the place of a control. */
+#perf-overlay{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:19;pointer-events:none;box-sizing:border-box;padding:4px 7px;border-radius:9px;background:rgba(var(--overlay-rgb),.74);color:#fff;font:600 12px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#perf-overlay[hidden],#perf-overlay [hidden]{display:none}
+body:has(#menu.hidden):has(#offline-indicator:not([hidden])) #perf-overlay{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 8px)}
+/* No room beside the score block: under it, and under the waiting notice that docks there (link-status.css). */
+#perf-overlay[data-dock]{top:var(--po-top)!important}
+#perf-overlay[data-tight]{padding:4px 5px;font-size:10.5px}
+#perf-overlay>span{display:block}
+#perf-overlay [data-rate=good]{color:#9f9}
+#perf-overlay [data-rate=fair]{color:var(--sun)}
+#perf-overlay [data-rate=poor]{color:#ffa29b}
+.po-link svg{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px}
+.po-link .lb{fill:none;stroke:#fff;stroke-width:1.5}
+.po-link[data-bars="3"] .lb,.po-link[data-bars="2"] :is(.lb1,.lb2),.po-link[data-bars="1"] .lb1{fill:currentColor}
+/* The bars are in the display: the round mark would say it twice. The waiting notice stays. */
+body:has(#perf-overlay[data-link]:not([hidden])) #link-mark{display:none}
+
+.perf-entry{display:flex;justify-content:center;margin:8px 0 0}
+.perf-entry[hidden]{display:none}
+.modal-pop.perf-pop{position:fixed;z-index:70;color:var(--ink);font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+.perf-pop .board-body{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.perf-pop .board-body :is(p,ul,h2){margin:0 0 var(--space-2)}
+.perf-pop h2{font:700 14px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+.perf-pop ul{padding:0;list-style:none;font-weight:600}
+.perf-pop li{position:relative;padding-left:20px}
+.perf-pop li+li{margin-top:4px}
+.perf-pop li::before{content:"";position:absolute;left:0;top:.2em;width:12px;height:12px;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:3px;background:var(--pe)}
+.perf-pop :is(li,rect)[data-event=lost]{--pe:#e0402f}
+.perf-pop :is(li,rect)[data-event=frozen]{--pe:#8d93a8}
+.perf-pop :is(li,rect)[data-event=slow]{--pe:var(--sun)}
+.perf-chart{position:relative;margin:0 0 var(--space-2);padding:0 0 18px 34px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.perf-chart svg{display:block;width:100%;height:72px;border-radius:6px;background:var(--surface-fill)}
+.perf-chart rect{fill:var(--pe);opacity:.55}
+.perf-chart path{fill:none;stroke:var(--o-fill);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.perf-chart span{position:absolute;line-height:1}
+.perf-chart .pc-top{top:1px;right:calc(100% - 28px)}
+.perf-chart .pc-low{top:60px;right:calc(100% - 28px)}
+.perf-chart .pc-from{left:34px;bottom:2px}
+.perf-chart .pc-to{right:0;bottom:2px}
+.perf-pop .perf-keep{color:var(--text-hint);font-size:14px}
+/* The title stays on one line beside the close button, in the longest language too. */
+@media (max-width:520px){.perf-pop .ptitle{font-size:18px;max-width:calc(100% - 64px)}}
+@media (max-width:360px){.perf-pop .ptitle{font-size:15px}}

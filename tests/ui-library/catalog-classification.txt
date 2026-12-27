@@ -188,6 +188,8 @@ online-event-end composition
 online-event-end-expired composition
 online-event-status composition
 online-link-status composition
+perf-history composition
+perf-overlay composition
 online-lobby composition
 online-lobby-spectators composition
 online-match-phases composition
@@ -396,6 +398,7 @@ wardrobe-tile-states composition
 wardrobe-title-row-few composition
 wardrobe-title-row-many composition
 wardrobe-upright composition
+wardrobe-side composition
 wardrobe-variant-bar composition
 watch-list composition
 watch-list-empty composition

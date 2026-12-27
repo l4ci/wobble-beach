@@ -10,8 +10,7 @@ import { onlineView } from '../game/online-match';
 import { isOnlinePaused } from '../game/match-rules';
 import { applySettings } from '../game/settings-store';
 import { newPlayerStats } from '../tournament/model';
-import { view, resize } from '../render/view';
-import { drawFpsOverlay } from '../render/fps-overlay';
+import { resize } from '../render/view';
 import { prepareParticipantMarks } from '../render/participant-marks';
 import { audio } from '../audio/context';
 import { loadRecordings } from '../audio/recordings';
@@ -68,7 +67,7 @@ export async function boot(wireApp: (core: AppCore) => Wired, makeCore: () => Pr
 
 async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Promise<AppCore>): Promise<void> {
   const core = await makeCore(), host = core.host;
-  const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions, menuReady } = host;
+  const { app, S, canvas, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions, menuReady } = host;
   const { collectSettings, saveProfile, saveStatsOf, saveSettings, reportSave } = core.persistence;
   const { applyProfileToPlayer1, refreshProfileButton } = core.profiles;
   const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
@@ -80,7 +79,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags
   // decode on demand, and the canvas holds a label back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
-  const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens, addressScreen } = wireApp(core);
+  const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, perfFrame, syncBoard, sendReferral, warmScreens, preloadScreens, addressScreen } = wireApp(core);
   // Test builds mount the late screens before the start menu (below); their code loads meanwhile, beside the boot reads.
   const mountEarly = __WB_DEBUG_HOOK__ && !new URLSearchParams(location.search).has('wblazy');
   if (mountEarly) warmScreens();
@@ -128,7 +127,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // The score font is preloaded from the HTML (same origin); this starts the load for canvas text, which never triggers one by itself.
   if (document.fonts?.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   holdSkinPreload();   // the ticks below already ask for every part (the demo match behind onboarding)
-  startLoop(() => { observeQuestMatch(); step(); }, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) * (S.replayPlayer.live ? S.replayPlayer.rate : 1) : G.speedFactor(app) * onlineMatch(app).pace(), ({ fpsShown, frameMs, painted }) => { if (painted && fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
+  startLoop(() => { observeQuestMatch(); step(); }, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) * (S.replayPlayer.live ? S.replayPlayer.rate : 1) : G.speedFactor(app) * onlineMatch(app).pace(), perfFrame,
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock,
     // Only paused/finished scenes get the lower rate (#1879); menu and live play retain #827's cadence.

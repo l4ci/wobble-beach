@@ -21,6 +21,7 @@ import { createBoardFocus } from '../board-focus';
 import { rulePills } from '../components/rule-pills';
 import { friendRefusalText } from '../components/friend-action';
 import type { CupUi } from '../contracts/online-tournament';
+import type { PerfEntryUi } from '../contracts/perf';
 import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 
 /** What the ribbon names (#1624): our win, our loss, or an end that counts for nobody. */
@@ -148,7 +149,8 @@ const HTML = boardHtml({
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
       <div class="rating" id="oe-rating" hidden></div>
       <div class="awards"></div>
-      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>`,
+      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>
+      <div id="oe-perf" hidden></div>`,
   foot: `<button type="button" class="btn primary" id="oe-rematch"></button>
       <button type="button" class="btn primary" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
       <div class="left"><button type="button" class="btn" id="oe-leave" data-i18n="online.end.leave"></button></div>`,
@@ -163,6 +165,7 @@ export interface OnlineEndPorts {
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
   /** The tournament between devices (#2892) this match may belong to. */
   cup?: Pick<CupUi, 'back'>;
+  perf?: PerfEntryUi;
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
   cloud?: {
     account: OnlineCardAccount;
@@ -193,6 +196,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const friendNote = el.querySelector<HTMLElement>('#oe-friend-note')!;
   /** The opponent the Add friend state belongs to; a new opponent starts over. */
   let friendFor: string | null = null, friendOutcome: FriendActionResult | 'busy' | null = null, shownFriend = '';
+  const perf = el.querySelector<HTMLElement>('#oe-perf')!;
   let shownTitle = '', shownScore = '', shownEvent = '';
   /** The rating of this end board already told the leaderboard service (#2588); closing the board starts the next match over. */
   let rankedMarked = false;
@@ -244,6 +248,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (ratingIn && !rankedMarked) ctx.cloud?.leaderboard?.rankedEnded();
     rankedMarked = ratingIn;
     renderFriend();
+    ctx.perf?.entry(perf);
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
     if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;

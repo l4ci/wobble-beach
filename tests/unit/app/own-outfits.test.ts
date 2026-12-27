@@ -38,6 +38,7 @@ function wardrobe(state: 'on' | 'signed-out' | 'off' = 'on') {
   p.skin = { id: 'plain', parts: ['cap', 'sunglasses'] };
   S.stats[p.id]!.xp = thresholdFor(30);
   const { get } = fakeDom();
+  vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });

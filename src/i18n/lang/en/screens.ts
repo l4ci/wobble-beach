@@ -116,7 +116,7 @@ export const enScreens = {
   'screens.settings.fx.sea': 'Sea',
   'screens.settings.fx.shadows': 'Shadows',
   'screens.settings.fx.particles': 'Particles',
-  'screens.settings.fx.fps': 'FPS counter',
+  'screens.settings.fx.fps': 'Performance overlay',
   'screens.settings.fx.screenShake': 'Screen shake',
   'screens.settings.zoom': 'Zoom level',
   'screens.settings.zoomValue': '{n}%',

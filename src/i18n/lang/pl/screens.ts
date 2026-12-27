@@ -116,7 +116,7 @@ export const plScreens = {
   'screens.settings.fx.sea': "Morze",
   'screens.settings.fx.shadows': "Cienie",
   'screens.settings.fx.particles': "Cząsteczki",
-  'screens.settings.fx.fps': "Licznik FPS",
+  'screens.settings.fx.fps': "Wskaźnik wydajności",
   'screens.settings.fx.screenShake': "Drżenie ekranu",
   'screens.settings.zoom': 'Poziom powiększenia',
   'screens.settings.zoomValue': '{n}%',

@@ -1,30 +1,32 @@
 import { openCase } from './open-case';
 import { expect, test, type FrameLocator } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
+import { pickTab } from '../visual/wardrobe-tabs';
 
-// #2608: the wardrobe has two chip rows. Level 1: New, Seasons (while one runs), Sets, Ball, Wobble. Wobble opens a second row.
-// Upright (#2934) one row holds every category (wardrobe-upright case, tests/visual/wardrobe-upright.spec.ts), so these phones are held sideways.
+// #2934: the wardrobe has one list with every category once. Only two running seasons open a second row, for the seasons.
+// These screens are wider than high, so the list is a column; tests/visual/wardrobe-upright.spec.ts has the row.
 const open = (page: Parameters<typeof openCase>[0], id: string, viewport = '844x390', locale = '') =>
   openCase(page, id, { query: `&verify=off&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
 const selected = (frame: FrameLocator, row: 'inv-cats' | 'inv-subcats') => frame.locator(`#${row} [aria-selected="true"]`);
+const CATEGORIES = ['featured', 'seasons', 'sets', 'ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
-test('Wobble opens the second row; New, Sets and Ball show their content with no second row', async ({ page }) => {
+test('one list holds every category once; each opens its content with no second row', async ({ page }) => {
   const frame = await open(page, 'wardrobe-new');
-  // The first opening of a case without an entry tab is the New showcase; the player's own first opening is Wobble (unit test).
+  // The first opening of a case without an entry tab is the New showcase; the player's own first opening is Colour (unit test).
   await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'featured');
-  await expect(frame.locator('#inv-subcats')).toBeHidden();
-  for (const entry of ['sets', 'ball', 'featured']) {
+  const ids = CATEGORIES.filter(id => id !== 'seasons');   // no season runs here
+  expect(await frame.locator('#inv-cats [data-chip]').evaluateAll(chips => chips.map(chip => (chip as HTMLElement).dataset.chip))).toEqual(ids);
+  for (const entry of [...ids.slice(1), 'featured']) {
     await frame.locator(`#inv-cats [data-chip="${entry}"]`).click();
     await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', entry);
     await expect(frame.locator('#inv-subcats')).toBeHidden();
     await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', `inv-grid-chip-${entry}`);
   }
-  await frame.locator('#inv-cats [data-chip="wobble"]').click();
-  await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'wobble');
-  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'color');
-  await expect(frame.locator('#inv-subcats')).toBeVisible();
-  await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', 'inv-sub-chip-color');
-  // Both rows are tab lists with one selected tab each, named for a screen reader.
+});
+
+test('both lists are named tab lists with one selected tab; the items take their name from the lower one', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-season-overlap');
+  await expect(frame.locator('#inv-cats')).toHaveAttribute('aria-orientation', 'vertical');
   for (const row of ['inv-cats', 'inv-subcats']) {
     await expect(frame.locator(`#${row}`)).toHaveAttribute('role', 'tablist');
     await expect(frame.locator(`#${row}`)).toHaveAttribute('aria-label', /\S/);
@@ -32,147 +34,90 @@ test('Wobble opens the second row; New, Sets and Ball show their content with no
   }
   const names = await Promise.all(['inv-cats', 'inv-subcats'].map(row => frame.locator(`#${row}`).getAttribute('aria-label')));
   expect(names[0]).not.toBe(names[1]);
+  await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', 'inv-sub-chip-seasonal:winter');
+  await pickTab(frame, 'seasonal:christmas');
+  await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', 'inv-sub-chip-seasonal:christmas');
 });
 
-test('each entry remembers its own last tab', async ({ page }) => {
-  const frame = await open(page, 'wardrobe-new');
-  await frame.locator('#inv-cats [data-chip="wobble"]').click();
-  await frame.locator('#inv-subcats [data-chip="hair"]').click();
-  await frame.locator('#inv-cats [data-chip="ball"]').click();
-  await frame.locator('#inv-cats [data-chip="wobble"]').click();
-  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'hair');
-});
-
-test('entry points open the right level 1 entry and second row tab', async ({ page }) => {
-  for (const [id, entry, second] of [
+test('entry points open the right category and season', async ({ page }) => {
+  for (const [id, entry, season] of [
     ['wardrobe-new', 'featured', null], ['wardrobe-sets', 'sets', null], ['wardrobe-seasonal', 'seasons', null],
     ['wardrobe-season-overlap', 'seasons', 'seasonal:winter'], ['wardrobe-season-no-sets', 'seasons', null],
   ] as const) {
     const frame = await open(page, id);
     await expect(selected(frame, 'inv-cats'), id).toHaveAttribute('data-chip', entry);
-    if (second) await expect(selected(frame, 'inv-subcats'), id).toHaveAttribute('data-chip', second);
+    if (season) await expect(selected(frame, 'inv-subcats'), id).toHaveAttribute('data-chip', season);
     else await expect(frame.locator('#inv-subcats'), id).toBeHidden();
   }
 });
 
-test('a second row tab of Wobble is reached by keyboard in visual order', async ({ page }) => {
+test('the keyboard reaches the categories and then the items in visual order', async ({ page }) => {
   const frame = await open(page, 'wardrobe-categories');
-  await frame.locator('#inv-cats [data-chip="wobble"]').focus();
+  await frame.locator('#inv-cats [data-chip="color"]').focus();
   await page.keyboard.press('Enter');
-  await expect(frame.locator('#inv-subcats')).toBeVisible();
-  // Tab walks level 1's selected tab, then the second row's selected tab, then the grid.
+  await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'color');
+  await page.keyboard.press('ArrowDown');
+  await expect(frame.locator('#inv-cats [data-chip="hair"]')).toBeFocused();
+  await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'hair');
+  // The list is one tab stop: Tab goes on to the items.
   await page.keyboard.press('Tab');
-  await expect(frame.locator('#inv-subcats [data-chip="color"]')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(frame.locator('#inv-subcats [data-chip="hair"]')).toBeFocused();
-  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'hair');
+  await expect(frame.locator('#inv-grid :focus')).toHaveCount(1);
 });
 
-// AC-4: in the side panel of a phone level 1 fits without scrolling and no chip overlaps another, in every language. Seasons shows, so five chips.
-for (const lang of LANGS) test(`844x390: level 1 fits without scrolling in ${lang}`, async ({ page }) => {
-  const frame = await open(page, 'wardrobe-seasonal', '844x390', lang);
-  const facts = await frame.locator('#inv-cats').evaluate(row => {
-    const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
-    const rects = chips.map(chip => chip.getBoundingClientRect()), box = row.getBoundingClientRect();
-    return {
-      ids: chips.map(chip => chip.dataset.chip), need: row.scrollWidth, have: row.clientWidth,
-      overlap: rects.some((r, i) => i > 0 && r.left < rects[i - 1]!.right - 0.5),
-      clipped: chips.some(chip => chip.scrollWidth > chip.clientWidth + 0.5),
-      outside: rects.some(r => r.left < box.left - 0.5 || r.right > box.right + 0.5),
-      width: Math.round(rects[rects.length - 1]!.right - rects[0]!.left),
-      icons: row.classList.contains('icons'),
-      // On a narrow phone only the selected chip draws its name; each other chip still has it for a screen reader and as a tooltip (#2813).
-      named: chips.filter(chip => chip.getAttribute('aria-selected') !== 'true').every(chip => !!chip.title && chip.title === chip.textContent!.trim() && chip.getAttribute('aria-label') === chip.title),
-      // The tap area reaches half the gap past each side of a chip.
-      gap: Math.min(...rects.slice(1).map((r, i) => r.left - rects[i]!.right)), narrowest: Math.min(...rects.map(r => r.width)),
-    };
-  });
-  console.log(`level 1 at 844x390, ${lang}: content ${facts.width} px of ${facts.have} px`);
-  expect(facts.ids).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble']);
-  expect(facts.need, 'level 1 does not scroll').toBeLessThanOrEqual(facts.have);
-  expect(facts.overlap, 'chips do not overlap').toBe(false);
-  expect(facts.clipped, 'no label is cut').toBe(false);
-  expect(facts.outside, 'every chip is inside the row').toBe(false);
-  expect(facts.icons, 'the names give way to the icons').toBe(true);
-  expect(facts.named, 'icon-only chips keep their names').toBe(true);
-  expect(facts.gap, 'chips keep the 8 px gap between controls').toBeGreaterThanOrEqual(7.5);
-  expect(facts.narrowest + facts.gap, 'an icon chip stays a 44 px target with its hit area').toBeGreaterThanOrEqual(43.5);
-});
-
-test('level 1 keeps the names while they fit and names the icons when they do not', async ({ page }) => {
-  for (const viewport of ['844x390', '1280x800']) {
-    const frame = await open(page, 'wardrobe-new', viewport, 'en');
-    const facts = await frame.locator('#inv-cats').evaluate(row => {
-      const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
-      return { icons: row.classList.contains('icons'), scrolls: row.scrollWidth > row.clientWidth, named: chips.every(c => c.hasAttribute('aria-label') === (c.getAttribute('aria-selected') !== 'true')), plain: chips.every(c => !c.hasAttribute('aria-label')) };
-    });
-    expect(facts.scrolls, viewport).toBe(false);
-    expect(facts.icons ? facts.named : facts.plain, viewport).toBe(true);
-  }
-});
-
-// #2813: the selected tab always shows its name. When every name fits the row, every tab shows its own.
-for (const lang of LANGS) test(`the selected level 1 tab shows its name at every size in ${lang}`, async ({ page }) => {
-  for (const viewport of ['1280x800', '844x390']) {
-    const [width, height] = viewport.split('x').map(Number) as [number, number];
+// Every button shows its name on one line, whole and inside its frame, whether it is chosen or not.
+for (const lang of LANGS) test(`every category in the column shows its whole name in ${lang}`, async ({ page }) => {
+  for (const [width, height] of [[1280, 800], [844, 390]] as const) {
     await page.setViewportSize({ width, height });
     await openCase(page, 'wardrobe-seasonal', { frame: true, query: `&verify=off&locale=${lang}` });
     await page.evaluate(() => document.fonts.ready);
-    let before: { id: string; left: number; width: number; on: boolean }[] | null = null;
-    for (const entry of ['featured', 'seasons', 'sets', 'ball', 'wobble']) {
+    for (const entry of CATEGORIES) {
       await page.locator(`#inv-cats [data-chip="${entry}"]`).click();
       await expect(page.locator('#inv-cats [aria-selected="true"]')).toHaveAttribute('data-chip', entry);
-      const facts = await page.locator('#inv-cats').evaluate((row: HTMLElement) => {
-        const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
-        const shown = (chip: HTMLElement) => parseFloat(getComputedStyle(chip).fontSize) >= 12 && chip.scrollWidth <= chip.clientWidth + 1;
-        const tabs = () => chips.map(chip => ({ id: chip.dataset.chip!, left: chip.offsetLeft, width: chip.offsetWidth, on: chip.getAttribute('aria-selected') === 'true' }));
-        const found = {
-          scrolls: row.scrollWidth > row.clientWidth, lines: new Set(chips.map(chip => chip.offsetTop)).size, tabs: tabs(),
-          selected: chips.filter(chip => chip.getAttribute('aria-selected') === 'true').map(shown),
-          hidden: chips.filter(chip => !shown(chip)).length,
-          tight: chips.slice(1).filter((chip, i) => chip.offsetLeft - chips[i]!.offsetLeft - chips[i]!.offsetWidth < 7).length,
-          noTooltip: chips.filter(chip => !shown(chip) && (!chip.title || chip.title !== chip.textContent!.trim())).map(chip => chip.dataset.chip),
-          allFit: false,
+      const facts = await page.locator('#inv-cats').evaluate(nav => {
+        const chips = [...nav.querySelectorAll<HTMLElement>('[data-chip]')], rects = chips.map(chip => chip.getBoundingClientRect());
+        const strip = nav.getBoundingClientRect(), on = nav.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+        return {
+          ids: chips.map(chip => chip.dataset.chip),
+          cut: chips.filter((chip, i) => {
+            const range = document.createRange(); range.selectNodeContents(chip.lastChild!);   // the name after the icon
+            const t = range.getBoundingClientRect(), b = rects[i]!;
+            return !t.width || range.getClientRects().length > 1 || t.left < b.left + 2 || t.right > b.right - 2 || t.top < b.top || t.bottom > b.bottom || parseFloat(getComputedStyle(chip).fontSize) < 11;
+          }).map(chip => chip.textContent),
+          chosenWhole: on.top >= strip.top - 0.5 && on.bottom <= strip.bottom + 0.5,
+          gap: Math.min(...rects.slice(1).map((r, i) => r.top - rects[i]!.bottom)), smallest: Math.min(...rects.flatMap(r => [r.width, r.height])),
         };
-        // Do all the names fit in the narrower tabs? Asked of the stylesheet, so a row that hides names without need is found.
-        const classes = row.className;
-        row.classList.remove('icons', 'name-only'); row.classList.add('close');
-        found.allFit = row.scrollWidth <= row.clientWidth;
-        row.className = classes;
-        return found;
       });
-      const label = `${entry} at ${viewport} in ${lang}`;
-      expect(facts.selected, `${label}: the selected tab shows its name`).toEqual([true]);
-      expect(facts.scrolls, `${label}: the row does not scroll`).toBe(false);
-      expect(facts.tight, `${label}: tabs keep the 8px gap`).toBe(0);
-      expect(facts.lines, `${label}: the row stays on one line`).toBe(1);
-      expect(facts.hidden === 0, `${label}: every name shows when all fit`).toBe(facts.allFit);
-      expect(facts.noTooltip, `${label}: tabs without a name keep their tooltip`).toEqual([]);
-      // A tab moves at most by the room a name takes: the widest selected tab less an icon tab.
-      if (before) {
-        const all = [...before, ...facts.tabs], room = Math.max(...all.filter(tab => tab.on).map(tab => tab.width)) - Math.min(...all.map(tab => tab.width));
-        for (const [i, tab] of facts.tabs.entries()) expect(Math.abs(tab.left - before[i]!.left), `${label}: ${tab.id} jumps`).toBeLessThanOrEqual(room + 1);
-      }
-      before = facts.tabs;
+      const label = `${entry} at ${width}x${height} in ${lang}`;
+      expect(facts.ids, label).toEqual(CATEGORIES);
+      expect(facts.cut, `${label}: cut names`).toEqual([]);
+      expect(facts.chosenWhole, `${label}: the chosen button is whole`).toBe(true);
+      expect(facts.gap, `${label}: the buttons keep their 4px gap`).toBeGreaterThanOrEqual(3.5);
+      expect(facts.smallest, `${label}: every button is a 44px target`).toBeGreaterThanOrEqual(43.5);
     }
   }
 });
 
-// #2934: the row is a scroll container, so a grid track of `auto` could shrink it to nothing where the panel is too low for its content.
-test('a low side panel keeps the full height of the category row', async ({ page }) => {
-  for (const viewport of ['568x320', '667x375', '844x390']) {
-    const frame = await open(page, 'wardrobe-categories', viewport);
-    const [row, chip] = await frame.locator('#inv-cats').evaluate(el => [el.getBoundingClientRect(), el.querySelector('.chip')!.getBoundingClientRect()].map(r => ({ top: r.top, bottom: r.bottom })));
-    expect(row!.top <= chip!.top && row!.bottom >= chip!.bottom, viewport).toBe(true);
+// The column is a scroll container, so a low panel could shrink its buttons to nothing or leave the chosen one outside.
+test('a low side panel keeps the full height of the buttons and shows the chosen one', async ({ page }) => {
+  for (const [width, height] of [[568, 320], [667, 375]] as const) {
+    await page.setViewportSize({ width, height });
+    await openCase(page, 'wardrobe-categories', { frame: true, query: '&verify=off' });
+    for (const entry of ['featured', 'eyes', 'body']) {
+      await pickTab(page, entry);
+      const [strip, chip] = await page.locator('#inv-cats').evaluate(el => [el.getBoundingClientRect(), el.querySelector('[aria-selected="true"]')!.getBoundingClientRect()].map(r => ({ top: r.top, bottom: r.bottom })));
+      const label = `${entry} at ${width}x${height}`;
+      expect(chip!.bottom - chip!.top, label).toBeGreaterThanOrEqual(43.5);
+      expect(chip!.top >= strip!.top - 0.5 && chip!.bottom <= strip!.bottom + 0.5, label).toBe(true);
+    }
   }
 });
 
-test('the icon of the selected level 1 chip keeps its ink: the drawing shows on the selected fill', async ({ page }) => {
+test('the icon of the chosen category keeps its ink: the drawing shows on the selected fill', async ({ page }) => {
   const frame = await open(page, 'wardrobe-season-overlap', '568x320', 'en');
-  await expect(frame.locator('#inv-cats')).toHaveClass(/icons/);
-  for (const chip of ['seasons', 'ball', 'sets']) {
+  for (const chip of ['seasons', 'sets', 'featured']) {   // the categories that always show a drawing, never the worn item
     await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
-    const ink = await frame.locator('#inv-cats [aria-selected="true"] .ci').evaluate(el => getComputedStyle(el).color);
-    expect(ink, `${chip}: white ink on the selected fill would blank the drawing`).not.toBe('rgb(255, 255, 255)');
+    const icon = frame.locator('#inv-cats [aria-selected="true"] .ci');
+    await expect(icon.locator('svg'), chip).toHaveCount(1);
+    expect(await icon.evaluate(el => getComputedStyle(el).color), `${chip}: white ink on the selected fill would blank the drawing`).not.toBe('rgb(255, 255, 255)');
   }
 });

@@ -277,48 +277,25 @@ describe('season tab sets (#2491)', () => {
   });
 });
 
-describe('wardrobe two levels (#2608)', () => {
-  const { groupOf, wardrobeLevels, wardrobeTabs } = wardrobeModel;
-  it('maps every tab to one level-1 entry', () => {
-    expect((([FEATURED_TAB, 'seasonal:winter', SETS_TAB, 'ball', 'color', 'hair', 'body']) as const).map(tab => groupOf(tab))).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble', 'wobble', 'wobble']);
-  });
-  it('level 1 is New, Seasons, Sets, Ball, Wobble; Seasons only while one runs', () => {
-    expect(wardrobeLevels(wardrobeTabs(['winter']), 'color').first).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble']);
-    expect(wardrobeLevels(wardrobeTabs([]), 'color').first).toEqual(['featured', 'sets', 'ball', 'wobble']);
-  });
-  it('Wobble opens a second row with every other category, Ball and the rest of level 1 have none', () => {
-    const tabs = wardrobeTabs(['winter']);
-    expect(wardrobeLevels(tabs, 'hair').second).toEqual(tabs.filter(t => groupOf(t) === 'wobble'));
-    expect(wardrobeLevels(tabs, 'hair').second).toEqual(expect.arrayContaining(['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']));
-    expect(wardrobeLevels(tabs, 'hair').second).not.toContain('ball');
-    for (const tab of [FEATURED_TAB, SETS_TAB, 'ball'] as const) expect(wardrobeLevels(tabs, tab).second).toEqual([]);
-  });
-  it('one season opens directly, two seasons put the choice on the second row', () => {
-    expect(wardrobeLevels(wardrobeTabs(['winter']), 'seasonal:winter').second).toEqual([]);
-    expect(wardrobeLevels(wardrobeTabs(['christmas', 'winter']), 'seasonal:winter').second).toEqual(['seasonal:christmas', 'seasonal:winter']);
-  });
-  it('picks the tab a level-1 entry opens: the remembered one while it exists, else its first', () => {
-    const tabs = wardrobeTabs(['christmas', 'winter']);
-    const { tabOfGroup } = wardrobeModel;
-    expect(tabOfGroup(tabs, 'wobble')).toBe('color');
-    expect(tabOfGroup(tabs, 'wobble', 'neck')).toBe('neck');
-    expect(tabOfGroup(tabs, 'wobble', 'seasonal:winter')).toBe('color');
-    expect(tabOfGroup(tabs, 'seasons')).toBe('seasonal:christmas');
-    expect(tabOfGroup(tabs, 'seasons', 'seasonal:winter')).toBe('seasonal:winter');
-    expect(tabOfGroup(wardrobeTabs([]), 'seasons')).toBeUndefined();
-    expect(tabOfGroup(tabs, 'featured')).toBe(FEATURED_TAB);
-  });
-});
-
-describe('upright wardrobe: one list of categories (#2934)', () => {
+describe('wardrobe: one list of categories (#2934)', () => {
   const { categoryEntryOf, wardrobeCategories, wardrobeTabs } = wardrobeModel;
   const PARTS = ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
-  it('holds every category once, in the order of the two levels, without Wobble itself', () => {
+  it('holds every category once, New, Seasons, Sets and Ball before the parts of the wobble', () => {
     expect(wardrobeCategories(wardrobeTabs(['winter']))).toEqual(['featured', 'seasons', 'sets', 'ball', ...PARTS]);
     expect(wardrobeCategories(wardrobeTabs([]))).toEqual(['featured', 'sets', 'ball', ...PARTS]);
   });
   it('two running seasons share one entry', () => {
     expect(wardrobeCategories(wardrobeTabs(['christmas', 'winter'])).filter(id => id === 'seasons')).toHaveLength(1);
+  });
+  it('a button opens its tab; Seasons opens the season shown last while it still runs', () => {
+    const { tabOfEntry } = wardrobeModel, tabs = wardrobeTabs(['christmas', 'winter']);
+    expect(tabOfEntry(tabs, 'neck')).toBe('neck');
+    expect(tabOfEntry(tabs, 'featured')).toBe(FEATURED_TAB);
+    expect(tabOfEntry(tabs, 'seasons')).toBe('seasonal:christmas');
+    expect(tabOfEntry(tabs, 'seasons', 'seasonal:winter')).toBe('seasonal:winter');
+    expect(tabOfEntry(wardrobeTabs(['christmas']), 'seasons', 'seasonal:winter')).toBe('seasonal:christmas');
+    expect(tabOfEntry(tabs, 'neck', 'seasonal:winter')).toBe('neck');
+    expect(tabOfEntry(wardrobeTabs([]), 'seasons')).toBeUndefined();
   });
   it('maps the tab shown to its entry', () => {
     expect((['seasonal:winter', FEATURED_TAB, SETS_TAB, 'ball', 'head-top'] as const).map(categoryEntryOf)).toEqual(['seasons', 'featured', 'sets', 'ball', 'head-top']);

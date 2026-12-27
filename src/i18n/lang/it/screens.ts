@@ -107,7 +107,7 @@ export const itScreens = {
   'screens.settings.fx.sea': 'Mare',
   'screens.settings.fx.shadows': 'Ombre',
   'screens.settings.fx.particles': 'Particelle',
-  'screens.settings.fx.fps': 'Contatore FPS',
+  'screens.settings.fx.fps': 'Info prestazioni',
   'screens.settings.fx.screenShake': 'Tremolio schermo',
   'screens.settings.zoom': 'Livello di zoom',
   'screens.settings.zoomValue': '{n}%',

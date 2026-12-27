@@ -115,7 +115,7 @@ export const deScreens = {
   'screens.settings.fx.sea': 'Meer',
   'screens.settings.fx.shadows': 'Schatten',
   'screens.settings.fx.particles': 'Partikel',
-  'screens.settings.fx.fps': 'FPS-Anzeige',
+  'screens.settings.fx.fps': 'Leistungsanzeige',
   'screens.settings.fx.screenShake': 'Bildschirmwackeln',
   'screens.settings.zoom': 'Zoomstufe',
   'screens.settings.zoomValue': '{n} %',

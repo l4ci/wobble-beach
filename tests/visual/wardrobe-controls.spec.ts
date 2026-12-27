@@ -50,7 +50,9 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(bounds.bar.left).toBeGreaterThanOrEqual(bounds.panel.left);
         expect(bounds.bar.right).toBeLessThanOrEqual(bounds.panel.right);
         expect(bounds.grid.bottom).toBeLessThanOrEqual(bounds.bar.top);
-        expect(bounds.cats.bottom).toBeLessThanOrEqual(bounds.bar.top);
+        // The bar stands below the category row; beside the column (#2934) it takes the items' side only.
+        if (height > width) expect(bounds.cats.bottom).toBeLessThanOrEqual(bounds.bar.top);
+        else expect(bounds.cats.right).toBeLessThanOrEqual(bounds.foot.left + 0.5);
         await initiator.scrollIntoViewIfNeeded();
         await expect(initiator).toBeInViewport({ ratio: 0.99 });
         // Viewport visibility does not prove the tile sits inside the grid: the buy bar overlays the
@@ -144,7 +146,7 @@ test('a tapped wardrobe category chip keeps its node and its selected look @mobi
   await page.goto('/dist/index.html');
   await settleHome(page);
   await page.locator('#m-inv1').tap();
-  // Upright (#2934) one row holds New, Seasons (winter runs), Sets, Ball and Wobble's eight categories.
+  // One row holds every category (#2934); winter runs, so Seasons is one of the twelve.
   for (const [row, count] of [['#inv-cats', 12]] as const) {
     const chips = page.locator(`${row} [data-chip]`);
     await expect(chips).toHaveCount(count);

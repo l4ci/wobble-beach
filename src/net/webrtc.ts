@@ -1,5 +1,5 @@
 import type { MatchTicket } from '@wobble/shared/protocol';
-import type { IceServer } from '../config/net';
+import type { IceServer, LinkPath } from '../config/net';
 import type { TurnRefusal } from '../config/online-view';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
@@ -30,6 +30,8 @@ export interface PeerLink {
   /** How long ago the last message of the other side arrived; from the opening while there was none. */
   silentMs(): number;
   pairType(): Promise<PairType>;
+  /** The path in use now, in the words of the performance overlay; it can change while the link stands (#2967). */
+  path(): Promise<LinkPath>;
   /**
    * The DTLS fingerprint(s) of the other side, from its description; DTLS made sure it holds the key. With one
    * `certificate` per page session it stays the same across reconnects, so a stranger in the freed seat shows another one.
@@ -172,15 +174,43 @@ function classifyPair(local: PairType, remote: PairType): PairType {
   return local;
 }
 
-async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
+/** Both ends of the pair in use, as the browser reports them. */
+async function pairOf(pc: RTCPeerConnection) {
   const reports: Record<string, unknown>[] = [];
   (await pc.getStats()).forEach(r => { reports.push(r as Record<string, unknown>); });
   const byId = (id: unknown) => reports.find(r => r.id === id);
   const selected = byId(reports.find(r => r.type === 'transport')?.selectedCandidatePairId);
   const pair = selected ?? reports.find(r => r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated === true);
-  const local = candidateType(byId(pair?.localCandidateId)?.candidateType);
-  if (local === 'unknown') return local;
-  return classifyPair(local, candidateType(byId(pair?.remoteCandidateId)?.candidateType));
+  const near = byId(pair?.localCandidateId), far = byId(pair?.remoteCandidateId);
+  return { near, far, local: candidateType(near?.candidateType), remote: candidateType(far?.candidateType) };
+}
+
+async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
+  const { local, remote } = await pairOf(pc);
+  return local === 'unknown' ? local : classifyPair(local, remote);
+}
+
+/** An address of a home or office network, or of one cable: RFC 1918, link-local, loopback, IPv6 unique local. A hidden `.local` name is none. */
+function privateAddress(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  if (v.includes(':')) return /^(f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::1$)/i.test(v);
+  return /^\d+\.\d+\.\d+\.\d+$/.test(v) && /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(v);
+}
+
+/**
+ * Stricter than `classifyPair`: a host candidate can have a public address (IPv6), so a remote found through STUN is the internet,
+ * and "same network" needs a private address at both ends. Browsers often hide them; the pair then is only `direct`.
+ * The addresses serve this one decision: only the type and the protocol leave this function.
+ */
+async function pathOf(pc: RTCPeerConnection): Promise<LinkPath> {
+  const { near, far, local, remote } = await pairOf(pc);
+  const type = local === 'unknown' ? local : classifyPair(local, remote);
+  const by = near?.relayProtocol ?? near?.protocol;   // through a relay: how this device talks to it
+  return {
+    kind: type === 'unknown' || type === 'relay' ? type : type !== 'host' || remote === 'srflx' ? 'net'
+      : privateAddress(near?.address) && privateAddress(far?.address) ? 'lan' : 'direct',
+    transport: by === 'udp' ? by : by === 'tcp' || by === 'tls' ? 'tcp' : null,
+  };
 }
 
 function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
@@ -241,6 +271,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     onWeak(cb) { weakCbs.add(cb); return () => { weakCbs.delete(cb); }; },
     silentMs: () => Date.now() - heardAt,
     pairType: () => pairTypeOf(pc),
+    path: () => pathOf(pc),
     remoteFingerprint: fingerprintOf(pc.remoteDescription?.sdp),
   };
 }
