@@ -26,8 +26,9 @@ function createTotal(now: () => number) {
  * takes no vote and no change, but still deletes, as the privacy policy promises. All limits live in
  * memory only: an address is never stored, logged or kept next to a vote.
  */
-export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, now: () => number, enabled: boolean, perMinute = PLAYTEST_VOTES_PER_MINUTE): void {
-  app.get(ROUTES.playtest.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ votes: enabled, online: true } satisfies PlaytestState));
+export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, now: () => number, open: { on: boolean; votes: boolean }, perMinute = PLAYTEST_VOTES_PER_MINUTE): void {
+  const enabled = open.on && open.votes;
+  app.get(ROUTES.playtest.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}) } satisfies PlaytestState));
   const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false), total = createTotal(now);
   const sweep = setInterval(() => { hourly.prune(); }, HOUR_MS);
   sweep.unref();

@@ -122,7 +122,7 @@ type Without<K extends string> = { [P in K]?: undefined };
  */
 export type ConnectOptions = ConnectCommon & (
   | { role: 'host' | 'guest'; code: string; reserved: { seat: string } } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'playlist'>
-  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin' | 'reserved'>
+  | { role: 'host'; card?: { name: string; lang: SignalLang; playtest?: true }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin' | 'reserved'>
   | { role: 'guest'; code: string } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
   | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
   | { role: 'ranked'; ranked: RankedOptions } & Without<'code' | 'quick' | 'rejoin' | 'card' | 'onRoom' | 'playlist' | 'reserved'>

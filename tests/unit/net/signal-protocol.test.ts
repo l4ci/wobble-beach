@@ -6,6 +6,8 @@ import { parseWatchServerMsg } from '../../../packages/shared/src/protocol/watch
 describe('parseClientMsg create', () => {
   it('keeps a bare create working for old clients', () => {
     expect(parseClientMsg('{"t":"create"}')).toEqual({ t: 'create' });
+    expect(parseClientMsg('{"t":"create","playtest":true}')).toEqual({ t: 'create', playtest: true });
+    expect(parseClientMsg('{"t":"create","playtest":1}')).toBeNull();
   });
   it('carries the host name and language', () => {
     expect(parseClientMsg('{"t":"create","name":"Volker","lang":"de"}')).toEqual({ t: 'create', name: 'Volker', lang: 'de' });

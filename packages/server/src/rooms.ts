@@ -53,7 +53,7 @@ export interface Rooms {
   /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
   hasChallengeReservation(account: string): boolean;
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
-  create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist): CreateResult;
+  create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist, playtest?: true): CreateResult;
   /**
    * Takes the free role: guest, or host when the host has left. Every seat has a secret token (`seat` in the result).
    * A seat lost with its socket (`leave` with `keepSeat`) is held for `reserveMs`: only a `join` with its token gets it back, others get `full`.
@@ -97,7 +97,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { /** A room with the moves (#2982): nobody may watch it, because a viewer's game does not have them. */ playtest?: boolean; /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 /** The most ticks a match can have, at normal speed. */
@@ -202,7 +202,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       for (const account of accounts) challengeCodes.set(account, (challengeCodes.get(account) ?? new Set()).add(code));
       return { code, hostSeat, guestSeat };
     },
-    create(member, card, turnUser, playlist) {
+    create(member, card, turnUser, playlist, playtest) {
       const event = admit(playlist);
       if (typeof event === 'string') return { error: event };
       if (roomOf.has(member)) return { error: 'bad-request' };
@@ -210,7 +210,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { playlist: event, host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { playtest, playlist: event, host: member, guest: null, lastActivity: now(), card, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       roomOf.set(member, code);
       return { code, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
@@ -278,8 +278,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      // A playtest room (#2982) has no kind: nobody may watch it, because a viewer's game does not have the moves.
-      rooms.set(code, { kind: event ? 'event' : playtest ? undefined : 'quick', playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { playtest, kind: event ? 'event' : playtest ? undefined : 'quick', playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(key, code);
@@ -390,7 +389,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     },
     setSpectators(member, who) {
       const code = roomOf.get(member) ?? '', room = rooms.get(code);
-      if (!room || room.host !== member || room.spectators === who) return;
+      if (!room || room.host !== member || room.playtest || room.spectators === who) return;
       room.spectators = who;
       changed(code, room);
     },

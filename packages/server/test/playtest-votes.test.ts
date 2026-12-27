@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { loadPlaytestVotes } from '../src/config';
+import { loadPlaytest, loadPlaytestVotes } from '../src/config';
 import { memoryPlaytestStore, type PlaytestStore } from '../src/playtest-store';
 import { PLAYTEST_TOTAL_PER_HOUR, PLAYTEST_TOTAL_REPEATS, PLAYTEST_VOTES_PER_HOUR, PLAYTEST_VOTES_PER_MINUTE } from '../src/routes/playtest';
 import { formatPlaytest, summarizePlaytest } from '../src/playtest-summary';
@@ -67,7 +67,7 @@ describe('2982 playtest votes over http', () => {
     expect((await post(vote(1))).statusCode).toBe(204);
     expect((await post(vote(2))).statusCode).toBe(503);
   });
-  it('keeps the total limit for many addresses of one network', async () => {
+  it('keeps the total limit', async () => {
     const { post } = await make({ minute: 1000 });
     for (let i = 0; i < PLAYTEST_TOTAL_REPEATS; i++) expect((await post(vote(i), `2001:db8:1:${i.toString(16)}::1`)).statusCode).toBe(204);
     expect((await post(vote(9998), '2001:db8:1:ffff::1')).statusCode).toBe(429);
@@ -88,6 +88,7 @@ describe('2982 playtest votes over http', () => {
     expect(await store.all()).toEqual([]);
     expect([loadPlaytestVotes({}), loadPlaytestVotes({ PLAYTEST_VOTES: 'off' })]).toEqual([true, false]);
     expect(() => loadPlaytestVotes({ PLAYTEST_VOTES: 'maybe' })).toThrow();
+    expect([loadPlaytest({}), loadPlaytest({ PLAYTEST: 'off' })]).toEqual([true, false]);
   });
   it('writes neither the comment nor the number nor the address to the request log', async () => {
     const lines: string[] = [], { post } = await make({ requestLog: l => { lines.push(l); } });

@@ -16,7 +16,7 @@ const SWEEP_EVERY_MS = 10_000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; align?: boolean; stunUrls?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; /** False: no playtest search and no playtest room (#2982). */ playtest?: boolean; align?: boolean; stunUrls?: readonly string[] }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -132,7 +132,8 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       if (!msg) { fail('bad-request'); return; }
       switch (msg.t) {
         case 'create': {
-          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser, msg.playlist);
+          if (msg.playtest && clock.playtest === false) { fail('bad-request'); break; }
+          const r = rooms.create(member, msg.name === undefined ? undefined : { name: msg.name, lang: msg.lang ?? 'en' }, msg.turnUser, msg.playlist, msg.playtest);
           if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code, seat: r.seat, ...choice, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
           break;
         }
@@ -144,7 +145,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          if (!buildAllowed(msg.build)) { fail('bad-request'); break; }
+          if (!buildAllowed(msg.build) || (msg.playtest && clock.playtest === false)) { fail('bad-request'); break; }
           const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist, msg.playtest);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }

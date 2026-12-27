@@ -230,6 +230,8 @@ export const loadRankedTurbo = (env: Readonly<Record<string, string | undefined>
  */
 export const loadLiveWatch = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'LIVE_WATCH');
 
+/** The whole playtest on this server (#2982), on unless `PLAYTEST` is `0`, `off` or `false`: then no search, no room and no vote. */
+export const loadPlaytest = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'PLAYTEST');
 /** Votes on the playtest (#2982), on unless `PLAYTEST_VOTES` is `0`, `off` or `false`: then the server takes none and the client asks no question. */
 export const loadPlaytestVotes = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'PLAYTEST_VOTES');
 

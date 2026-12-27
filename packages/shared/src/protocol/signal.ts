@@ -43,7 +43,8 @@ export type SignalPayload =
 /** Client to server. */
 export type ClientMsg =
   /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
-  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string; playlist?: EventPlaylist }
+  /** `playtest` (#2982): a room with the moves, so that a server without the playtest can refuse it. Sent only to a server that says it has one. */
+  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string; playlist?: EventPlaylist; playtest?: true }
   /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
   | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
@@ -131,7 +132,7 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   playlist: exact({ t: any, playlist: any }),
   turn: exact({ t: any, turnUser: any, request: any }),
   match: exact({ t: any, running: any }),
-  create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any }),
+  create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any, playtest: any }),
   join: exact({ t: any, code: any, turnUser: any, seat: any }),
   quick: exact({ t: any, build: any, turnUser: any, playlist: any, playtest: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
@@ -162,10 +163,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'match': return typeof v.running === 'boolean' ? { t: 'match', running: v.running } : null;
     case 'create': {
       const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
-      if (playlist === null) return null;
+      if (playlist === null || (v.playtest !== undefined && (v.playtest !== true || playlist))) return null;
       const name = playerName(v.name) ?? undefined;
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
-      return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
+      return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }), ...(v.playtest ? { playtest: true as const } : {}) };
     }
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
     case 'quick': {
