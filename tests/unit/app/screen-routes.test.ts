@@ -114,7 +114,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let playerId: string | null = null, leaderboardFrom = 'direct';
   const player = { current: () => (visible === 'm-player' ? playerId : null), open: vi.fn((id: string) => { visible = 'm-player'; playerId = id; }) };
   const ownProfile = { open: vi.fn(() => { visible = 'm-me'; }) };
-  let signedIn = true, watching = false;
+  let signedIn = true, watching = false, cupRoom: string | null = null;
   const friends = { open: vi.fn((_tab?: string) => { visible = 'm-friends'; }) };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, account, newProfile, stats: statsHandle, settings: { target: () => null },
@@ -122,7 +122,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
       replay: { open: () => false, close: vi.fn() }, watch: { open: () => watching, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    friends, signedIn: () => signedIn, watching: () => watching,
+    friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, join: (room: string) => { cupRoom = room; } },
     openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
@@ -136,6 +136,13 @@ it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route
   f.routes.apply(at('/play'), source);
   expect(f.quests.leave).toHaveBeenCalledOnce();
   expect(f.visibleScreen()).toBe('m-sub');
+});
+
+it('opens the tournament of a link by its token, and keeps the room in its own address (#2892)', () => {
+  const f = routeFixture(), room = 'AbCdEfGhIjKlMnOpQrStUv';
+  f.routes.apply(at('/t'), 'initial'); expect([f.visibleScreen(), f.routes.route()]).toEqual(['m-cup', '/t']);
+  f.routes.apply(at(`/t/${room}`), 'initial'); expect([f.visibleScreen(), f.routes.route()]).toEqual(['m-cup', `/t/${room}`]);
+  f.routes.apply(at('/t/no room'), 'initial'); expect(f.visibleScreen()).toBe('m-notfound');
 });
 
 it('opens the running matches, and the watched one only while there is one (#2895)', () => {

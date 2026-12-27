@@ -1,5 +1,6 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
+import { mountMatchViewers } from '../../ui/components/match-viewers';
 import { mountLinkStatus } from '../../ui/components/link-status';
 import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
@@ -39,6 +40,7 @@ import type { mountReplays } from '../../ui/screens/replays';
 import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import type { mountWatchList } from '../../ui/screens/watch-list';
 import type { mountWatchView } from '../../ui/screens/watch-view';
+import type { mountCup } from '../../ui/screens/cup';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
@@ -60,7 +62,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -132,6 +134,8 @@ export interface ProfileScreens {
   /** Running matches of others (#2895) and the one on show. */
   watchList: ReturnType<typeof mountWatchList>;
   watchView: ReturnType<typeof mountWatchView>;
+  /** The tournament between devices (#2892). */
+  cupScreen: ReturnType<typeof mountCup>;
   zoomBar: ReturnType<typeof mountZoomBar>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
@@ -166,6 +170,8 @@ export interface MatchScreens {
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
+  /** The eye with the number of spectators, for the two players (#2895). */
+  matchViewers: ReturnType<typeof mountMatchViewers>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
   appControls: ReturnType<typeof mountAppControls>;
   /** Cached HUD size and safe area, shared by the frame and the online overlays (#1873). */
@@ -250,6 +256,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const watchList = lazy.screen(WATCH_LIST_DEF, () => withParts(import('../../ui/screens/watch-list')).then(m => () => m.mountWatchList(cardwrap, uiCtx)), {}).handle;
   // Like the replay viewer: the HUD and every part a player can wear come first.
   const watchView = lazy.screen(WATCH_VIEW_DEF, () => withParts(Promise.all([import('../../ui/screens/watch-view'), gameView.load()])).then(([m]) => () => m.mountWatchView(menuEl, uiCtx)), { tick: () => {} }).handle;
+  // Its players wear any part, like the podium's.
+  const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
@@ -269,7 +277,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, cupScreen, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */
@@ -304,16 +312,18 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
   const { app } = h.core.host;
   const hud = createHudPresentation();
-  const scoreBox = () => {
+  const scoreArgs = () => {
     const phase = app.session.match.phase;
     const flags = ruleFlags(G.ruleInputs(app.session));
-    const scoreBlockBox = gameView.current()?.scoreBlockBox;   // the HUD's code: there once a match or replay started (#2088)
-    return phase === 'menu' || phase === 'tourney' || !scoreBlockBox ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp);
+    const code = gameView.current();   // the HUD's code: there once a match or replay started (#2088)
+    return phase === 'menu' || phase === 'tourney' || !code ? null : { code, args: [fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp] as const };
   };
+  const scoreBox = () => { const s = scoreArgs(); return s && s.code.scoreBlockBox(...s.args); };
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
+  const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); } });
   const rotateHint = mountRotateHint(document.body);
-  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, matchViewers, onlinePause, appControls, hud, showControlHint };
 }

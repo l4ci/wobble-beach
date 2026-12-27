@@ -32,6 +32,8 @@ export type WatchPlayerMsg =
   | ({ t: 'watch-inputs' } & WatchInputs)
   /** From the other side: SHA-256 over the frame records (`writeFrameRecord`) of the same ticks, as it has them. */
   | { t: 'watch-check'; from: number; n: number; digest: string; sum?: number };
+/** Server to player: how many watch the match, and nothing about who. Only when the number changed, at once for the first spectator and else at most every 5 seconds; a `watch` with `on: false` counts as 0. */
+export interface WatchCount { t: 'viewers'; n: number }
 /** Server to player. `on: false`: nobody watches. `key`: the secret of this seat for `watch-seat`; `from`: the first tick the server lacks. `as`: what this side sends. The host starts with the inputs; the other side takes them over when the connection of their sender is away. */
 export type WatchRole = 'inputs' | 'check';
 export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; key: string; on: true; as: WatchRole; from: number };
@@ -65,13 +67,13 @@ const RULES = exact<WatchRules>({
 const kind: Check<WatchKind> = lit('quick', 'ranked', 'event');
 const points = pair(int(0, 9999));
 
-function cleanLook(l: unknown): WatchLook | null {
+export function cleanWatchLook(l: unknown): WatchLook | null {
   if (!isObj(l) || !isObj(l.skin) || !short(l.country) || !short(l.color) || !short(l.ball) || !short(l.skin.id) || !shortList(l.skin.parts, 32)) return null;
   return { name: playerName(l.name) ?? '', country: l.country, color: l.color, ball: l.ball, skin: { id: l.skin.id, parts: l.skin.parts } };
 }
 function cleanLooks(v: unknown): [WatchLook, WatchLook] | null {
   if (!Array.isArray(v) || v.length !== 2) return null;
-  const a = cleanLook(v[0]), b = cleanLook(v[1]);
+  const a = cleanWatchLook(v[0]), b = cleanWatchLook(v[1]);
   return a && b && [a, b];
 }
 /** Only the fields a spectator may see, names cleaned; null for a head no current build sends. */

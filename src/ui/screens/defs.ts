@@ -38,6 +38,7 @@ export const REPLAYS_DEF: ScreenDef = screenDef('m-replays');
 export const REPLAY_VIEWER_DEF: ScreenDef = screenDef('m-replay-viewer');
 export const WATCH_LIST_DEF: ScreenDef = screenDef('m-watch');
 export const WATCH_VIEW_DEF: ScreenDef = screenDef('m-watch-view');
+export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');
 export const CAREER_DEF: ScreenDef = screenDef('m-career');

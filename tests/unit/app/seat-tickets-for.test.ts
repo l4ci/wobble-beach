@@ -26,6 +26,13 @@ function setup() {
 describe('ticketFor', () => {
   afterEach(() => { vi.useRealTimers(); });
 
+  it('asks for nothing where a match does not pay, so no ticket stays open on the server', async () => {
+    const t = setup();
+    expect(await t.tickets.ticketFor(t.attempt, { kind: 'host', policy: 'none', rules: RULES, event: null })).toBeNull();
+    expect(await t.tickets.ticketFor(t.attempt, { kind: 'guest', policy: 'none', preview: preview() })).toBeNull();
+    expect(t.issuer.issue).not.toHaveBeenCalled(); expect(t.issuer.join).not.toHaveBeenCalled();
+  });
+
   it('casual host: issues a ticket for the rules', async () => {
     const t = setup();
     await expect(t.tickets.ticketFor(t.attempt, { kind: 'host', policy: 'issued', rules: RULES, event: null })).resolves.toMatchObject({ id: 'T1', side: 0 });

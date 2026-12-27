@@ -250,8 +250,10 @@ describe('260 negotiated timing budgets', () => {
     const rules = { ...RULES, custom: { ...RULES.custom, on: true, speed } };
     const host = hostHandshake({ channel: link.ends[0], build: 'b', rules, seed: 42, daytime: 'dusk', seasons: ['winter'], cosmetics: HOST_COS, now: () => now });
     const guest = guestHandshake({ channel: link.ends[1], build: 'b', cosmetics: GUEST_COS });
+    expect(host.startDelayMs()).toBe(0);
     for (let n = 0; n < 25; n++) { now += 30; link.advance(); await Promise.resolve(); }
     const result = await host.result;
+    expect(host.startDelayMs(), 'half the round trip of 60 ms, on this side only (#2925)').toBe(30);
     expect(result.delay, 'delay must use negotiated game tick duration and remain within 2..4').toBe(expectedDelay);
     expect(result.maxPredictionTicks).toBe(8);
     host.start(); for (let n = 0; n < 3; n++) link.advance();

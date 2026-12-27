@@ -26,6 +26,8 @@ export const test = base.extend<{ signalingServer: void }>({
     });
     // The app comes from the static server's port, so its reads of the running matches (#2895) cross origins; players have one origin.
     app.server.prependListener('request', (_request, response) => { response.setHeader('access-control-allow-origin', '*'); });
+    // A tournament pass (#2892) is a POST with the build header, so the browser asks first.
+    app.options('/tournament/pass', async (_request, reply) => reply.header('access-control-allow-headers', '*, authorization').code(204).send());
     try {
       await app.listen({ host: '127.0.0.1', port: ports.workerPort(info.parallelIndex) });
       await use();
