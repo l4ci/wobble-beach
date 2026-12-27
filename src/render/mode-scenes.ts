@@ -130,11 +130,11 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   } },
   // Ranked Turbo (#2926): the leader sprints after the ball and leaves the rival behind.
   turbo: { accent: 'online', skins: [CROWNED], paint(c) {
-    footShadow(c, -58, 18); footShadow(c, 18, 24);
-    dash(c, -8, 36, 1); dash(c, -14, 58, 1); dash(c, 58, 14, 1);
+    footShadow(c, -58, 18); footShadow(c, 14, 20);
+    dash(c, -12, 40, 1); dash(c, -18, 60, 1);
     wobble(c, { x: -62, size: 0.5, side: 0, color: 'Blau', wob: -0.05, sway: 6, gaze: 0 });
-    wobble(c, { x: 24, y: 84, size: 0.72, side: 0, color: 'Rot', skin: CROWNED, face: 'jump', wob: -0.12, sway: 12, gaze: UP_RIGHT });
-    ball(c, 84, 24, 13);
+    wobble(c, { x: 18, y: 86, size: 0.58, side: 0, color: 'Rot', skin: CROWNED, face: 'jump', wob: -0.12, sway: 12, gaze: UP_RIGHT });
+    ball(c, 62, 28, 12);
   } },
   // Two friends close together, and the place for one more.
   friend: { accent: 'online', paint(c) {
