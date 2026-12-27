@@ -12,7 +12,7 @@ function calls(pass: 'behind' | 'front'): string[] {
   const { ctx } = recordingCanvas({ keepState: false, onCall: (op) => { log.push(op); } });
   const part: SkinPart = {
     id: 'probe', anchor: 'body', swatch: '#000000', clipToBody: true,
-    drawBehind: () => { log.push('drawBehind'); }, draw: () => { log.push('draw'); },
+    drawBehind: () => { log.push('drawBehind'); }, draw: () => { log.push('draw'); }, drawOver: () => { log.push('drawOver'); },
   };
   const g = blobGeometry({ wob: 0, sway: 0, shrinkT: 0, wobT: 0 }, 0, 0);
   const frame = anchorFrames(g, 0, 0, 0, PALETTES.Orange, 0).body;
@@ -26,4 +26,11 @@ it('clips a clipToBody part in the front pass only', () => {
   expect(calls('front')).toContain('clip');
   expect(calls('front').indexOf('clip')).toBeLessThan(calls('front').indexOf('draw'));
   expect(calls('behind')).toEqual(['drawBehind']);
+});
+
+// #2969: arms, wings and feet lie on the suit and end outside the silhouette, so they come after the clip is gone.
+it('draws the limbs of a clipToBody part after the suit and outside its clip', () => {
+  const log = calls('front');
+  expect(log.slice(log.indexOf('draw')).filter(op => op === 'restore' || op === 'clip' || op === 'drawOver')).toEqual(['restore', 'drawOver']);
+  expect(calls('behind')).not.toContain('drawOver');
 });

@@ -1,43 +1,43 @@
-import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
+import { beginBody, tentacle, tentaclePoint, type TentacleLine } from './limbs';
 
 const FILL = '#e8628a', EDGE = '#7a1f3d', SUCKER = '#f8c6d4';
 
-/** Hem of tentacle tips: notches at y 27, round tips between them down to y 44. */
-const HEM = [-42, -28, -14, 0, 14, 28, 42];
+/** Tentacles from back to front of the picture: the upper pair, the lower pair, then the two in the middle. */
+const TENTACLES: readonly TentacleLine[] = [
+  [[-20, 15], [-29, 13], [-29, 27], [-36, 22.5], [-40.5, 19], [-40, 11], [-35, 9.5]],
+  [[22, 14], [30, 12], [30, 26], [36.5, 21.5], [40.5, 18], [40, 10], [35, 8.5]],
+  [[-15, 27], [-19, 40], [-32, 41], [-36, 36], [-38, 31], [-32, 29], [-31, 33]],
+  [[18, 27], [22, 40], [33, 41], [36.5, 35], [38, 30], [32.5, 28], [31.5, 32]],
+  [[-5, 28], [-5, 37.5], [-9, 40.2], [-14, 39], [-18, 37.5], [-16, 33.5], [-13, 34.5]],
+  [[8, 28], [8, 37.5], [12, 40.2], [17, 39], [21, 37.5], [19, 33.5], [16, 34.5]],
+];
+/** Sucker positions along a tentacle (0 root … 2 tip) with their radius. */
+const SUCKERS = [[0.3, 1.9], [0.62, 1.6], [0.95, 1.3]] as const;
 
 /**
- * Octopus costume: pink suit whose hem ends in round tentacle tips, with two rows of suckers on the facing side
- * (`facing`, +x = front). The neck edge stays below the face.
+ * Octopus costume: pink suit with six tentacles that grow out of it, curl up beside the body and lie on the ground
+ * (`facing`, +x = front); light suckers run along each one. The neck edge stays below the face.
  */
 export const octopusbody: SkinPart = {
   id: 'octopusbody', anchor: 'body', swatch: FILL, clipToBody: true,
   draw(ctx, f) {
-    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
-    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // Suit with a wavy tentacle hem
-    ctx.beginPath(); ctx.moveTo(-42, -2); ctx.lineTo(42, -2); ctx.lineTo(42, 27);
-    for (let i = HEM.length - 1; i > 0; i--) {
-      const a = HEM[i]!, b = HEM[i - 1]!, m = (a + b) / 2;
-      ctx.bezierCurveTo(a - 1, 38, m + 6, 44, m, 44);
-      ctx.bezierCurveTo(m - 6, 44, b + 1, 38, b, 27);
-    }
-    ctx.closePath();
-    ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
-    // Tentacle seams
-    ctx.lineWidth = 1.2;
-    for (const x of HEM.slice(1, -1)) { ctx.beginPath(); ctx.moveTo(x, 27); ctx.lineTo(x, 21); ctx.stroke(); }
-    // Suckers: two rows at the front, one on each tip
-    ctx.fillStyle = SUCKER; ctx.lineWidth = 1;
-    const dots: (readonly [number, number, number])[] = [
-      [16, 8, 2.6], [16, 16, 2.8], [26, 11, 2.3], [26, 19, 2.4], [6, 12, 2.2],
-      [-35, 34, 2], [-21, 34, 2], [-7, 34, 2], [7, 34, 2], [21, 34, 2], [35, 34, 2], [-21, 40, 1.6], [-7, 40, 1.6], [7, 40, 1.6], [21, 40, 1.6],
-    ];
-    for (const [x, y, r] of dots) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    beginBody(ctx, f);
+    ctx.fillStyle = f.tint?.fill ?? FILL; ctx.strokeStyle = f.tint?.edge ?? EDGE; ctx.fillRect(-42, -2, 84, 46);
     // Neck edge
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 5, 22, -1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-32, -2); ctx.lineTo(32, -2); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 5, 22, -1); ctx.stroke();
+    // Spots like on the hat
+    ctx.fillStyle = f.tint?.edge ?? EDGE;
+    for (const [x, y, r] of [[-10, 11, 2.2], [-3, 17, 1.6], [-13, 19, 1.5]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    beginBody(ctx, f);
+    for (const line of TENTACLES) {
+      tentacle(ctx, line, 5, 2, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+      ctx.fillStyle = SUCKER;
+      for (const [t, r] of SUCKERS) { const [x, y] = tentaclePoint(line, t); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    }
     ctx.restore();
   },
 };
