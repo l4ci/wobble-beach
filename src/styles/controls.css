@@ -206,8 +206,10 @@
 /* Shared Custom editor: the label and its help stay together, with choices below on narrow cards. */
 .custom-rule-controls{min-width:0;max-width:100%}
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
-.custom-rule-controls .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
-.custom-rule-controls .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:2px 4px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}
+/* Three equal tabs, but none narrower than its longest word (#2986): on a phone a long word takes room from the short ones.
+   With enlarged text, a tab that finds no room moves to a second line. */
+.custom-rule-controls .tabrow{flex-wrap:wrap;width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
+.custom-rule-controls .tabrow [role=tab]{flex:1;min-width:min-content;height:auto;padding:2px 4px;white-space:normal;overflow-wrap:normal;border-radius:12px}
 .custom-rule-controls [role=tab][data-changed=true]::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:4px;border-radius:50%;background:currentColor;vertical-align:middle}
 .custom-rule-controls [role=tabpanel]{display:grid;gap:8px}
 .custom-rule-controls .cu-reset{display:flex;justify-content:center;margin-top:12px}

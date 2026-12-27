@@ -39,6 +39,8 @@
     #rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr) minmax(0,174px)}
   }
   @media (max-width:739px){#rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr)}}
+  /* The narrowest phones: the two frames of the card leave 204px, and the three Polish tab words need 225px at the usual size (#2986). */
+  @media (max-width:359px){#rules-olcu- .tabrow [role=tab]{font-size:.8125rem}}
   /* Online status (#1204 T10, #1623): a board card in #cardwrap; one centred column, the actions stand in the dashed foot. */
   #menu:has(#m-online-status:not([hidden])) .cardwrap{width:min(520px,100%)}
   #m-online-status:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}

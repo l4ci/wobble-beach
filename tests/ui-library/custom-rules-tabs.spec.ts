@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { LANGS } from '../../src/i18n';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -65,6 +66,8 @@ for (const [screen, id, state, prefix] of screens) for (const locale of ['de', '
     for (const tab of await root.getByRole('tab').all()) {
       await tab.click();
       expect(await tab.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      // Enlarged text may move a tab to a second line, but never past the edge of the row, which cuts it off (#2986).
+      expect(await tab.evaluate(el => { const tab = el.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect(); return tab.left >= row.left && tab.right <= row.right; }), 'the tab stays inside its row').toBe(true);
       for (const help of await root.locator('[role=tabpanel]:visible .helpbtn').all()) {
         await help.click();
         const tip = root.locator('[role=tooltip]:visible');
@@ -80,3 +83,54 @@ for (const [screen, id, state, prefix] of screens) for (const locale of ['de', '
     if (locale === 'de') await page.screenshot({ path: info.outputPath(`${screen}-320-text130.png`) });
   });
 }
+
+// #2986: every screen with the shared rule tabs, on the phones of the ticket. `open` shows the Custom rules where the case starts without them.
+const tabScreens = [
+  { screen: 'create room', id: 'online-lobby', state: 'custom-rules', prefix: 'olcu-' },
+  { screen: 'match against the bot', id: 'setup-bot', state: 'bot', prefix: 'cu-', open: '#c-rules > :nth-child(2)' },
+  { screen: 'two players on one device', id: 'setup-custom-rules', state: 'custom-rules', prefix: 'cu-' },
+  { screen: 'tournament', id: 'tournament-rules-popup', state: 'open', prefix: 'tcu-' },
+  { screen: 'tournament room', id: 'cup-new', state: 'custom', prefix: 'cupcu-' },
+  { screen: 'friend challenge', id: 'friend-challenge', state: 'rules-custom', prefix: 'fccu-' },
+] as const;
+
+test.describe('rule tabs on a phone (#2986)', () => {
+  test.use({ hasTouch: true });
+  for (const target of tabScreens) for (const locale of LANGS) {
+    test(`${target.screen} keeps every word of the rule tabs in one piece in ${locale}`, async ({ page }) => {
+      for (const [width, height] of [[390, 844], [360, 640], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        await openVerifiedFrame(page, target.id, target.state, 'noon', { locale });
+        if ('open' in target) await page.locator(target.open).click();
+        const row = page.locator(`#rules-${target.prefix} .tabrow`);
+        await expect(row).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const facts = await row.evaluate(el => {
+          const tabs = [...el.querySelectorAll<HTMLElement>('[role=tab]')];
+          // The widest case: every tab carries the dot of a changed rule.
+          for (const tab of tabs) tab.setAttribute('data-changed', 'true');
+          const clip = el.getBoundingClientRect(), left = clip.left + el.clientLeft, right = left + el.clientWidth;
+          return tabs.map(tab => {
+            const node = tab.firstChild as Text, range = document.createRange();
+            const text = node.data, box = tab.getBoundingClientRect(), hit = getComputedStyle(tab, '::before');
+            const words = [...text.matchAll(/\S+/g)].map(word => {
+              range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+              const rects = [...range.getClientRects()];
+              return { lines: new Set(rects.map(r => Math.round(r.top))).size, inside: rects.every(r => r.left >= left - .5 && r.right <= right + .5 && r.left >= box.left - .5 && r.right <= box.right + .5) };
+            });
+            return { text, broken: words.some(w => w.lines > 1), cut: words.some(w => !w.inside) || box.left < left - .5 || box.right > right + .5 || clip.left < 0 || clip.right > innerWidth,
+              font: parseFloat(getComputedStyle(tab).fontSize), height: Math.round(box.height), touch: Math.round(parseFloat(hit.height)) };
+          });
+        });
+        console.log(`RULE TABS ${target.screen} ${locale} ${width}x${height}: ${facts.map(f => `${f.text}${f.broken ? ' BROKEN' : ''}${f.cut ? ' CUT' : ''} ${f.font}px h${f.height} touch${f.touch}`).join(' | ')}`);
+        expect(facts).toHaveLength(3);
+        for (const fact of facts) {
+          expect.soft(fact.broken, `${width}x${height}: "${fact.text}" breaks inside a word`).toBe(false);
+          expect.soft(fact.cut, `${width}x${height}: "${fact.text}" is cut off`).toBe(false);
+          expect.soft(fact.font, `${width}x${height}: "${fact.text}" font size`).toBeGreaterThanOrEqual(13);
+          expect.soft(fact.touch, `${width}x${height}: "${fact.text}" touch height`).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+  }
+});
