@@ -13,7 +13,7 @@ export const catbody: SkinPart = {
   id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
-    tentacle(ctx, [[-12, 35], [-20, 41], [-28, 41.5], [-34, 40.5], [-38, 40], [-39.5, 38], [-39.3, 35]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE);
+    tentacle(ctx, [[-12, 34], [-20, 40], [-28, 40.2], [-34, 39.6], [-38, 39.2], [-39.5, 37.5], [-39.3, 34.6]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE);
     ctx.restore();
   },
   draw(ctx, f) {

@@ -25,7 +25,7 @@ export const giraffebody: SkinPart = {
     const edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
     tentacle(ctx, [[-14, 30], [-20, 30], [-26, 29], [-30, 32], [-31, 33], [-32, 34], [-33, 35]], 2.2, 1.8, f.tint?.fill ?? FILL, edge);
-    ctx.beginPath(); ctx.moveTo(-31, 33); ctx.quadraticCurveTo(-39, 33.5, -41, 40); ctx.lineTo(-37.5, 39.5); ctx.lineTo(-37.5, 43); ctx.lineTo(-34, 41); ctx.lineTo(-31.5, 43.5);
+    ctx.beginPath(); ctx.moveTo(-31, 33); ctx.quadraticCurveTo(-39, 33.5, -41, 40); ctx.lineTo(-37.5, 39.5); ctx.lineTo(-37.5, 42); ctx.lineTo(-34, 40); ctx.lineTo(-31.5, 42.4);
     ctx.quadraticCurveTo(-28, 38, -31, 33); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
     ctx.restore();
   },
