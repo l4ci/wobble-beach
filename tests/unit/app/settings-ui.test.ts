@@ -7,7 +7,8 @@ import { ScreenRouter, createHomeReturn } from '../../../src/ui/router';
 import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
 import type { ScreenId } from '../../../src/config/screens';
 
-it('yields an invalidated profile to the established onboarding presentation', () => {
+// `late`: the card's code arrives after the start (#2951), so its handle answers "no origin" while the adapter is built.
+it.each([{ late: false }, { late: true }])('yields an invalidated profile to the established onboarding presentation (card late: $late)', ({ late }) => {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = null; app.session.match.phase = 'menu';
   const router = new ScreenRouter();
@@ -16,6 +17,8 @@ it('yields an invalidated profile to the established onboarding presentation', (
   let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
   const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
+  const there = { ...settings };
+  if (late) Object.assign(settings, { target: () => null, clear() {}, retarget() {} });
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const openMenu = vi.fn(() => router.show('m-onboard'));
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
@@ -25,6 +28,7 @@ it('yields an invalidated profile to the established onboarding presentation', (
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
     doc: { getElementById: () => ({ textContent: '' }) } as unknown as Document,
   });
+  Object.assign(settings, there);
   ui.syncLifecycle();
   expect(token).toBeNull();
   expect(router.visible()).toBe('m-onboard');

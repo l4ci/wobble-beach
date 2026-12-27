@@ -56,7 +56,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
       mode: s.mode, match: matchLiveness(s), matchIdentity: s.matchIdentity, profileIdentity: s.profile,
       online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase, controlLocked: !!s.online.control?.locked },
     }),
-    settings: { target: d.settings.target, retarget: d.settings.retarget, clear: d.settings.clear,
+    // Read on each call: the handle of a late card answers for itself only once its code is there (#2951).
+    settings: { target: () => d.settings.target(), retarget: target => { d.settings.retarget(target); }, clear: () => { d.settings.clear(); },
       show: target => { d.menu.showContainer(); d.settings.show(target); } },
     pauseGame: d.pauseGame, releaseInputs: d.releaseInputs,
     suspendTournament: () => d.router.hide('tour'),
