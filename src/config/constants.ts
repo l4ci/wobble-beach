@@ -13,6 +13,8 @@ export const DEFAULT_MAX_TOUCHES = 3;
 export { TOUCHES_UNLIMITED } from '@wobble/shared/protocol';
 /** Simulation steps per second (speed factor 1). */
 export const TICK_HZ = 60;
+/** 3, 2, 1 after a pause (#2966): the whole countdown, at every match speed. */
+export const RESUME_COUNTDOWN_MS = 2_000;
 /** Minimum lead in overtime: a set ends only at this many points apart. */
 export const DEUCE_MARGIN = 2;
 /** Tilt control (#132): angle from the neutral position up to which the figure stands still (dead zone) or runs at full speed (full deflection). */

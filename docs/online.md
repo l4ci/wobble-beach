@@ -52,6 +52,8 @@ Reactions (taps, hits, bursting, fright), splashes, collapsing castles, particle
 
 Code rooms and quick match grant each player 30 pause seconds across all sets. Menu pauses and lost focus count equally. After the first point, an active opponent may end an exhausted allowance as the pausing player's loss. After 60 seconds of continuous confirmed pause, termination is automatic; simultaneous expiry is unscored.
 
+After the last pause ends, both players see 3, 2, 1 for two seconds (`RESUME_COUNTDOWN_MS`) and the match goes on in the same moment. This needs no message of its own: each side starts the countdown when the shared pause state (`pause-state` and its answer) says that nobody pauses, and the host adds half of that round trip. No tick runs and no input is sent meanwhile, so results, checksums and replays do not know about it. The countdown is pause time of the player who resumed: it uses up that player's 30 seconds, and with less than two seconds left the match goes on at once. A new pause ends it, and only the time it ran counts. There is none in the countdown of the match start, and none after a reconnection.
+
 Before any confirmed point, waiting ends unscored after 15 seconds. Disconnection consumes no pause allowance. Reconnection allows 60 seconds, except unranked confirmed 0:0 ends after 15. Ranked 0:0 retains 60 seconds because departure can count (below). Expiry follows departure scoring. Scored pause termination changes games/wins/losses only, without XP, gold or achievements. Timely return resumes play. Rematches require a connection; otherwise the result screen offers a new room.
 
 ## Leaving and disconnection

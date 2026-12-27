@@ -198,7 +198,7 @@ export function createFrame(d: FrameDeps) {
     }
     if (S.matchIdentity !== reactionMatch) { reactionMatch = S.matchIdentity; S.reactions.clear(); botReactions?.reset(); }   // a new match starts with a clean gate and no bubble
     G.tickGame(app, {
-      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks, openMatch: d.openMatch,
+      rng, reducedMotion: d.reducedMotion, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks, openMatch: d.openMatch,
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) restartScenery(fxState, scenerySeed);   // a new online match, a rematch or the way back to local play

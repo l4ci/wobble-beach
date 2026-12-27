@@ -102,7 +102,7 @@ export const SOUNDS: SoundEntry[] = [
     { code: `jump.s${side}`, group: 'player', label: `Jump, side ${side}`, when: `The player of side ${side} jumps. Silent until its recording is loaded.`, uses: ['gameSounds.jumpSound'], play: () => gameSounds.jumpSound(side) },
     { code: `land.s${side}`, group: 'player', label: `Landing, side ${side}`, when: `The player of side ${side} lands in the sand. Silent until its recording is loaded.`, uses: ['gameSounds.landSound'], play: () => gameSounds.landSound(side) },
   ]),
-  { code: 'countdown', group: 'rally', label: 'Countdown', when: 'The countdown before the first serve shows 2.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound(2) },
+  { code: 'countdown', group: 'rally', label: 'Countdown', when: 'The countdown before the first serve shows 2, or the countdown after a pause shows 3 or 2.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound(2) },
   { code: 'countdown.last', group: 'rally', label: 'Countdown, last step', when: 'The countdown shows 1; a little higher than the step before.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound(1) },
   { code: 'serve', group: 'rally', label: 'Serve', when: 'The countdown ends and the ball is served.', uses: ['gameSounds.serveSound'], play: () => gameSounds.serveSound() },
   ...POINT_SOUND_STYLES.map((style): SoundEntry => ({
@@ -151,6 +151,7 @@ export interface Sequence { id: string; label: string; steps: { at: number; code
 /** Rally sequences. Codes `point` and `end` stand for the entry of the chosen style. */
 export const SEQUENCES: Sequence[] = [
   { id: 'seq.hit-variants', label: 'Six equal-speed hits: timbre and jitter', steps: Array.from({ length: 6 }, (_, i) => ({ at: i * 0.4, code: 'hit.normal.s0' })) },
+  { id: 'seq.resume', label: 'Countdown after a pause', steps: [{ at: 0, code: 'countdown' }, { at: 0.67, code: 'countdown' }, { at: 1.33, code: 'countdown.last' }] },
   { id: 'seq.countdown', label: 'Countdown and serve', steps: [{ at: 0, code: 'countdown' }, { at: 0.8, code: 'countdown' }, { at: 1.6, code: 'countdown' }, { at: 2.4, code: 'serve' }] },
   { id: 'seq.hit-hit-smash', label: 'Hit, hit, smash', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.6, code: 'hit.normal.s1' }, { at: 1.2, code: 'hit.smash.s0' }] },
   { id: 'seq.hit-wall-hit', label: 'Hit, wall, hit', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.5, code: 'wall' }, { at: 1.0, code: 'hit.normal.s1' }] },
