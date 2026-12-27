@@ -646,7 +646,7 @@ test.describe('online duel in the app', () => {
     const host = await profileOf(a.page);
     await expect(b.page.locator('#os-players')).toContainText(host.name);
     await expect(b.page.locator('#os-players .osp').first()).toHaveCSS('color', /rgb/);
-    await expect(b.page.locator('#os-rules .pill')).toHaveText(['Turbo', 'Best of 3']);
+    await expect(b.page.locator('#os-rules .pill')).toHaveText(['Turbo', 'Best of 3', 'Zuschauer: Freunde']);
     await expect(b.page.locator('#m-online-status button.chip')).toHaveCount(0);
     await expect(b.page.locator('#os-start')).toBeHidden();
     for (const p of [a.page, b.page]) await expect(p.locator('#os-link')).toHaveText('Direkt im LAN');
