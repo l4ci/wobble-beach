@@ -157,3 +157,52 @@ Nothing was tuned here. The buffer, the prediction limit and the missing clock a
 ### Limits
 
 One input script and one match seed. Delay is constant apart from the bursts; mobile jitter is not covered. The browser runs use the production runner, link and frame loop in a test page, without the game's drawing work, on one machine and in Chromium only. One minute per browser row is too short for firm ball-correction rates.
+
+## One more tick for a varying link (#2930)
+
+```sh
+WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/input-delay.test.ts --disable-console-intercept
+```
+
+The host chose the input delay from half the median round trip plus 8 ms to spare. At 50 and 80 ms a small variation was then enough for corrections. `delayFor` now spares twice the measured variation more, up to 16 ms in all. The variation is the difference between the shortest and the second longest of the five pings, so one slow answer does not count. The delay stays at 2 to 4 ticks, and the host alone decides it and sends it in `start`.
+
+Each row is 24 matches of 30 seconds in the model of #2925: both sides in step, a finger that never rests, 60 Hz screens that refresh at different moments. The delay comes from the real handshake over the same link. The round trip is the mean; each way varies by the given span. Corrections are runner corrections per minute, the input delay is the mean from input to display. Left of each arrow: before.
+
+| Speed | Round trip | Variation each way | Matches with 2 / 3 / 4 ticks | Corrections/min host | Corrections/min guest | Largest px host, guest | Input delay ms host, guest |
+| --- | ---: | ---: | --- | ---: | ---: | --- | --- |
+| normal | 30 | 0 | 24 / 0 / 0 -> 24 / 0 / 0 | 0 -> 0 | 0 -> 0 | 0, 0 -> 0, 0 | 50, 50 -> 50, 50 |
+| normal | 30 | 2 | 24 / 0 / 0 -> 24 / 0 / 0 | 0 -> 0 | 0 -> 0 | 0, 0 -> 0, 0 | 50, 50 -> 50, 50 |
+| normal | 30 | 5 | 24 / 0 / 0 -> 24 / 0 / 0 | 0 -> 0 | 0 -> 0 | 0, 0 -> 0, 0 | 50, 50 -> 50, 50 |
+| normal | 30 | 10 | 24 / 0 / 0 -> 24 / 0 / 0 | 16 -> 16 | 0 -> 0 | 14, 0 -> 14, 0 | 50, 50 -> 50, 50 |
+| normal | 50 | 0 | 24 / 0 / 0 -> 24 / 0 / 0 | 0 -> 0 | 10 -> 10 | 0, 14 -> 0, 14 | 50, 50 -> 50, 50 |
+| normal | 50 | 2 | 5 / 19 / 0 -> 1 / 23 / 0 | 0 -> 0 | 9 -> 9 | 0, 14 -> 0, 14 | 63.2, 63.2 -> 66, 66 |
+| normal | 50 | 5 | 11 / 13 / 0 -> 0 / 24 / 0 | 14 -> 0 | 149 -> 0 | 14, 14 -> 0, 0 | 59, 59 -> 66.7, 66.7 |
+| normal | 50 | 10 | 13 / 11 / 0 -> 0 / 24 / 0 | 85 -> 0 | 198 -> 0 | 14, 14 -> 0, 0 | 57.6, 57.6 -> 66.7, 66.7 |
+| normal | 80 | 0 | 0 / 24 / 0 -> 0 / 24 / 0 | 0 -> 0 | 0 -> 0 | 0, 0 -> 0, 0 | 66.7, 66.7 -> 66.7, 66.7 |
+| normal | 80 | 2 | 0 / 24 / 0 -> 0 / 7 / 17 | 0 -> 0 | 67 -> 0 | 0, 15 -> 0, 0 | 66.7, 66.7 -> 78.5, 78.5 |
+| normal | 80 | 5 | 0 / 24 / 0 -> 0 / 0 / 24 | 0 -> 0 | 148 -> 0 | 0, 15 -> 0, 0 | 66.7, 66.7 -> 83.3, 83.3 |
+| normal | 80 | 10 | 0 / 24 / 0 -> 0 / 0 / 24 | 27 -> 0 | 267 -> 0 | 14, 15 -> 0, 0 | 66.7, 66.7 -> 83.3, 83.3 |
+| normal | 100 | 0 | 0 / 0 / 24 -> 0 / 0 / 24 | 1 -> 1 | 0 -> 0 | 3, 0 -> 3, 0 | 83.3, 83.3 -> 83.3, 83.3 |
+| normal | 100 | 2 | 0 / 0 / 24 -> 0 / 0 / 24 | 4 -> 4 | 0 -> 0 | 14, 0 -> 14, 0 | 83.3, 83.3 -> 83.3, 83.3 |
+| normal | 100 | 5 | 0 / 0 / 24 -> 0 / 0 / 24 | 19 -> 19 | 0 -> 0 | 14, 0 -> 14, 0 | 83.3, 83.3 -> 83.3, 83.3 |
+| normal | 100 | 10 | 0 / 0 / 24 -> 0 / 0 / 24 | 95 -> 95 | 0 -> 0 | 14, 0 -> 14, 0 | 83.3, 83.3 -> 83.3, 83.3 |
+| Turbo | 30 | 0 | 24 / 0 / 0 -> 24 / 0 / 0 | 1193 -> 1193 | 0 -> 0 | 15, 0 -> 15, 0 | 43.3, 43.3 -> 43.3, 43.3 |
+| Turbo | 30 | 2 | 24 / 0 / 0 -> 20 / 4 / 0 | 1237 -> 1053 | 34 -> 34 | 15, 14 -> 15, 14 | 43.3, 43.3 -> 45.6, 45.6 |
+| Turbo | 30 | 5 | 24 / 0 / 0 -> 4 / 20 / 0 | 1296 -> 287 | 73 -> 0 | 15, 14 -> 14, 0 | 43.3, 43.3 -> 54.4, 54.4 |
+| Turbo | 30 | 10 | 24 / 0 / 0 -> 0 / 24 / 0 | 1226 -> 8 | 132 -> 0 | 15, 14 -> 5, 0 | 43.3, 43.3 -> 56.7, 56.7 |
+| Turbo | 50 | 0 | 0 / 24 / 0 -> 0 / 24 / 0 | 0 -> 0 | 5 -> 5 | 0, 14 -> 0, 14 | 56.7, 56.7 -> 56.7, 56.7 |
+| Turbo | 50 | 2 | 0 / 24 / 0 -> 0 / 24 / 0 | 16 -> 16 | 40 -> 40 | 14, 14 -> 14, 14 | 56.7, 56.7 -> 56.7, 56.7 |
+| Turbo | 50 | 5 | 0 / 24 / 0 -> 0 / 9 / 15 | 98 -> 12 | 82 -> 39 | 14, 14 -> 14, 5 | 56.7, 56.7 -> 65, 65 |
+| Turbo | 50 | 10 | 0 / 24 / 0 -> 0 / 8 / 16 | 232 -> 41 | 148 -> 65 | 14, 14 -> 14, 5 | 56.7, 56.7 -> 65.6, 65.6 |
+| Turbo | 80 | 0 | 0 / 0 / 24 -> 0 / 0 / 24 | 0 -> 0 | 524 -> 524 | 0, 15 -> 0, 15 | 70, 70 -> 70, 70 |
+| Turbo | 80 | 2 | 0 / 0 / 24 -> 0 / 0 / 24 | 0 -> 0 | 603 -> 603 | 0, 15 -> 0, 15 | 70, 70 -> 70, 70 |
+| Turbo | 80 | 5 | 0 / 0 / 24 -> 0 / 0 / 24 | 0 -> 0 | 678 -> 678 | 0, 18 -> 0, 18 | 70, 70 -> 70, 70 |
+| Turbo | 80 | 10 | 0 / 0 / 24 -> 0 / 0 / 24 | 14 -> 14 | 784 -> 784 | 14, 28 -> 14, 28 | 70, 70 -> 70, 70 |
+| Turbo | 100 | 0 | 0 / 0 / 24 -> 0 / 0 / 24 | 3457 -> 3457 | 0 -> 0 | 57, 0 -> 57, 0 | 70, 70 -> 70, 70 |
+| Turbo | 100 | 2 | 0 / 0 / 24 -> 0 / 0 / 24 | 3420 -> 3420 | 0 -> 0 | 66, 0 -> 66, 0 | 70, 70 -> 70, 70 |
+| Turbo | 100 | 5 | 0 / 0 / 24 -> 0 / 0 / 24 | 3212 -> 3212 | 92 -> 92 | 67, 14 -> 67, 14 | 70.1, 70 -> 70.1, 70 |
+| Turbo | 100 | 10 | 0 / 0 / 24 -> 0 / 0 / 24 | 2954 -> 2954 | 207 -> 207 | 69, 14 -> 69, 14 | 70.1, 70 -> 70.1, 70 |
+
+A steady link keeps its delay: it had next to no corrections at normal speed, and 16 ms for everyone would have made steady links of 40, 70 and 80 ms slower by one tick for nothing. On Turbo a steady 30 ms link still has many corrections, because its ticks do not line up with 60 Hz frames; on a 120 Hz screen the model shows none there. Links that already have four ticks stay as they were.
+
+Model only: how much five pings vary in a real browser and on a phone network is not measured here.
