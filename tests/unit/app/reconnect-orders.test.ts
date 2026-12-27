@@ -4,8 +4,11 @@ import { createOnlineService, type OnlineService } from '../../../src/app/online
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { onlineMatch } from '../../../src/game/online-match';
 import { createAppState, type AppState } from '../../../src/game/state';
+import { createHud } from '../../../src/game/hud-state';
+import { tickGame, type TickDeps } from '../../../src/game/session';
 import { Net, netPeerConnection, type Side } from './online-net';
 import { connectPeer } from '../../../src/net/webrtc';
+import { IDLE } from '../../../src/sim/input-frame';
 import { seededRng } from '../../../src/sim/rng';
 
 const RULES = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
@@ -579,5 +582,64 @@ describe('how long the match stands still (issue 2931)', () => {
     clearInterval(talk);
     expect(phases()).toEqual(['playing', 'playing']);
     expect(net.nextPc).toBe(connections);
+  });
+});
+
+/** The browser sends lost data again up to 3 s after the path is back (`heals`); a new connection has no such wait. */
+describe('play runs again before the browser sends the lost data again (#2970)', () => {
+  interface Dropout { gap: number; /** After the return, until the old link carries again. */ heals: number; way?: 'both' | Side; /** Nobody reaches the server during the gap, and for this long after it. */ noSignal?: number; newPath?: boolean }
+  async function dropout({ gap, heals, way = 'both', noSignal, newPath = true }: Dropout) {
+    const rig = await match(), { net, host, guest } = rig, peers = [host, guest];
+    let n = 0;
+    /** The values the event handler reads; every sound and picture does nothing. */
+    const sinksOf = (app: AppState) => new Proxy({ hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, lost: () => false, blobColor: () => '#fff', nameOf: () => '' }, { get: (t, k) => Reflect.get(t, k) ?? (() => {}) }) as unknown as TickDeps['sinks'];
+    const deps = peers.map((p, i): TickDeps => ({ rng: seededRng(9), controls: () => { const right = (n++ >> 5) % 2 === i; return [{ ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: n % 90 < 9 }, IDLE]; }, updateDecor() {}, sinks: sinksOf(p.app) }));
+    const play = setInterval(() => { peers.forEach((p, i) => { tickGame(p.app, deps[i]!); }); }, 16);
+    await rig.advance(4000);
+    expect(host.o.runner!.ticks).toBeGreaterThan(60);
+    const old = net.pair!, connections = net.nextPc;
+    for (const side of way === 'both' ? ['host', 'guest'] as const : [way]) old[side].held = [];
+    net.iceOpen = false;
+    const mute = (on: boolean) => { for (const s of net.sockets) s.mute = on; if (on) { net.offline.add('host'); net.offline.add('guest'); } else net.offline.clear(); };
+    if (noSignal !== undefined) mute(true);
+    await rig.advance(gap);
+    if (newPath) net.openIce();
+    const ticks = () => peers.map(p => p.o.runner!.ticks), from = ticks();
+    let again = -1;
+    for (let ms = 0; ms < 6000; ms += 50) {
+      if (noSignal !== undefined && ms === noSignal) mute(false);
+      if (ms === heals) { old.host.heal(); old.guest.heal(); }
+      await rig.advance(50);
+      if (again < 0 && ticks().every((t, i) => t > from[i]! + 14)) again = ms;
+    }
+    const at = ticks(); await rig.advance(3000);
+    clearInterval(play);
+    expect(ticks().every((t, i) => t > at[i]! + 100), 'play goes on').toBe(true);
+    expect(rig.phases()).toEqual(['playing', 'playing']);
+    expect(peers.map(p => p.o.lockstep!.desyncAt)).toEqual([null, null]);
+    expect(peers.every(p => p.o.runner!.verifiedThrough > at[0]!), 'both agree on the state after the dropout').toBe(true);
+    return { again, opened: net.nextPc - connections, onOld: net.pair === old && old.host.readyState === 'open' };
+  }
+
+  it.each([[2000, 'both'], [3000, 'both'], [5000, 'both'], [3000, 'host'], [3000, 'guest'], [5000, 'host'], [5000, 'guest']] as const)('after %i ms without a word (%s) within 1 s', async (gap, way) => {
+    const r = await dropout({ gap, heals: 3000, way });
+    expect(r.again).toBeLessThan(1000);
+    expect(r.onOld).toBe(false);
+  });
+  it('goes on over the old link when that one carries first, and ends the try', async () => {
+    const r = await dropout({ gap: 3000, heals: 0, newPath: false });
+    expect(r.again).toBeLessThan(500);
+    expect(r).toMatchObject({ onOld: true, opened: 2 });
+  });
+  it.each([0, 50, 100])('comes together when both links carry within %i ms', async heals => {
+    expect((await dropout({ gap: 3000, heals })).again).toBeLessThan(1000);
+  });
+  it('opens nothing for a gap below 1 s', async () => {
+    expect(await dropout({ gap: 800, heals: 0 })).toMatchObject({ onOld: true, opened: 0 });
+  });
+  it.each([2000, 3000, 5000])('is not slower than the old link after %i ms when signaling is lost too', async gap => {
+    for (const noSignal of [0, 500, 1500, 3500]) for (const heals of [200, 1000, 3000]) {
+      expect((await dropout({ gap, heals, noSignal })).again, `signaling after ${noSignal} ms, old link after ${heals} ms`).toBeLessThanOrEqual(heals + 300);
+    }
   });
 });
