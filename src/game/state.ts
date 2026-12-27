@@ -39,7 +39,7 @@ import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type Scored
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView, TurnRefusal } from '../config/online-view';
-import type { Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { RankedMode, Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
@@ -70,6 +70,8 @@ export interface OnlineConn {
   acceptLeft: number | null;
   /** The rules of this attempt (#1437): `RANKED` from `api.ranked()` until the next reset, `UNRATED` otherwise. */
   policy: MatchPolicy;
+  /** The ranked mode the server named for this attempt (#2926); null in any other match and on a server with one ranked mode. */
+  rankedMode: RankedMode | null;
   /** The monotonic `now()` a rated search began at; 0 otherwise. */
   searchSince: number;
 }
@@ -188,7 +190,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
-    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
+    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, searchSince: 0 },
   };
 }
 

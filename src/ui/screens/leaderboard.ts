@@ -71,12 +71,12 @@ function podium(rows: readonly LeaderboardRow[]): string {
 
 /**
  * The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here.
- * `mode` (#2926), only from a server with both modes: the words name it. The Turbo board has no Play button while Ranked searches Classic only.
+ * `mode` (#2926), only from a server with both modes: the words name it, and Play Ranked searches in it.
  */
 export function leaderboardBar({ me, activeDays, mode }: Pick<LeaderboardReply, 'me' | 'activeDays' | 'mode'>, play: PlayOffer, hidden = false): string {
   const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
   const named = mode && { mode: modeName(mode) };
-  const ranked = play === 'none' || mode === 'turbo' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
+  const ranked = play === 'none' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
   const text = (): string => {
     // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
     if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
@@ -177,7 +177,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     'lb-retry': () => { void ctx.cloud?.leaderboard.refresh(); },
     'lb-signin': () => { ctx.cloud?.account.open(); },
     // As the Ranked tile of the Play menu: a cancelled search lands there, with the focus on that tile.
-    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
+    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(ctx.cloud?.leaderboard.view().reply?.mode); ctx.screens.onlineStatus.open('play'); },
     'lb-change': () => { ctx.cloud?.account.open('visibility'); },
   };
   /** The rule of the Ranked tile (`onlineCardModel`): a start resets the online session, so none over a running search, a found match or without the server. */
