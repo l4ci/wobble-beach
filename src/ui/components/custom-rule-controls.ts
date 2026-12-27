@@ -124,7 +124,7 @@ function renderReset(prefix: string, rules: CustomRules, locked: boolean, onChan
  * owner saves and redraws through `onChange`. `locked` disables every control, marks each label with the lock and
  * never writes (the pause, a running bracket's copy).
  */
-export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean, onChange: () => void): void {
+export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean, onChange: () => void, maxSets = 5): void {
   renderTabs(prefix, rules);
   renderReset(prefix, rules, locked, onChange);
   for (const [key, label, help] of RULE_ROWS) {
@@ -136,7 +136,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
     dropdown($(prefix + key), options, value, v => { pick(v); onChange(); }, { labelledBy: `l-${prefix}${key}`, disabled: locked, preservePosition: true });
   };
   ruleDropdown('speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), rules.speed, v => rules.speed = v);
-  ruleDropdown('sets', labeled(CC.sets, setsChoices().map(o => o.label)), rules.sets, v => rules.sets = v);
+  ruleDropdown('sets', labeled(CC.sets, setsChoices().map(o => o.label)).filter(o => o.value <= maxSets), rules.sets, v => rules.sets = v);
   // Golden point (#1694) decides a set by one point: points and lead do not apply; their stored values stay.
   if (rules.golden) {
     dropdown($(prefix + 'points'), [{ value: rules.points, label: t('menu.setup.notUsed') }], rules.points, () => {}, { labelledBy: `l-${prefix}points`, disabled: true });

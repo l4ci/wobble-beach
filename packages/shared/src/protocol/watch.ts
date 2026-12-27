@@ -67,13 +67,13 @@ const RULES = exact<WatchRules>({
 const kind: Check<WatchKind> = lit('quick', 'ranked', 'event');
 const points = pair(int(0, 9999));
 
-function cleanLook(l: unknown): WatchLook | null {
+export function cleanWatchLook(l: unknown): WatchLook | null {
   if (!isObj(l) || !isObj(l.skin) || !short(l.country) || !short(l.color) || !short(l.ball) || !short(l.skin.id) || !shortList(l.skin.parts, 32)) return null;
   return { name: playerName(l.name) ?? '', country: l.country, color: l.color, ball: l.ball, skin: { id: l.skin.id, parts: l.skin.parts } };
 }
 function cleanLooks(v: unknown): [WatchLook, WatchLook] | null {
   if (!Array.isArray(v) || v.length !== 2) return null;
-  const a = cleanLook(v[0]), b = cleanLook(v[1]);
+  const a = cleanWatchLook(v[0]), b = cleanWatchLook(v[1]);
   return a && b && [a, b];
 }
 /** Only the fields a spectator may see, names cleaned; null for a head no current build sends. */

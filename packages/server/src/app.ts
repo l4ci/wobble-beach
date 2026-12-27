@@ -35,6 +35,7 @@ import { questClaimRoutes } from './routes/quest-claims';
 import { friendsRoutes } from './routes/friends';
 import { presenceRoutes, type PresenceRoutes } from './routes/presence';
 import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
+import { tournamentRoomRoutes, type TourSocketLimits } from './routes/tournament-rooms';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
@@ -76,6 +77,8 @@ export interface AppDeps {
   presence?: { pingMs?: number };
   /** Live watching (#2895): `enabled: false` turns it off as a whole. The bounds are overridden by tests and the load measurement. */
   watch?: Partial<WatchLimits> & { enabled?: boolean };
+  /** Tournaments between devices (#2892): the bounds of their sockets; tests lower them. */
+  tournamentRooms?: Partial<TourSocketLimits>;
   /** Clients keep both sides of a match in step (#2925); false tells them not to. Absent: on. */
   clockAlign?: boolean;
   /** Database liveness for `/healthz`. */
@@ -223,6 +226,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const ranked = matchesRoutes(app, deps, deviceOf);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, async account => (await deps.store.friends.presence(account))?.showStatus === true, deps.watch);
   const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign }, metrics.observe, deps.turn, ranked, watch);
+  tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   referralRoutes(app, deps, deviceOf);

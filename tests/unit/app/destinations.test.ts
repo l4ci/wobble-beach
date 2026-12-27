@@ -241,6 +241,13 @@ describe('Back', () => {
     expect(parentOf('m-news-back')).toBe('');
     expect(step(state({ discardRoomOnBack: true }), back('ol-back')).effects).toEqual([{ do: 'history-back', parent: undefined, fallback: 'click' }]);
   });
+  it('the X of a tournament between devices returns to the play screen over the matches played in it (#2892)', () => {
+    expect(parentOf('cup-back')).toBe('/play');
+  });
+  it('a match of a tournament keeps its connection while the player looks around; another one does not (#2892)', () => {
+    const leaves = (bracketMatch: boolean) => kinds(step(state(), apply(at('#/profile')), { conn: waiting(), bracketMatch }).effects).includes('leave-room');
+    expect([leaves(true), leaves(false)]).toEqual([false, true]);
+  });
   it('Back from the status board leaves the room and drops it from the address for good', () => {
     const r = step(state({ offeredRoom: 'ABCD', pendingDestination: { url: at(), source: 'initial' } }), back('os-back'));
     expect(r.effects).toEqual([{ do: 'leave-room' }, { do: 'clear-room-address' }, { do: 'history-back', parent: undefined, fallback: 'click' }]);

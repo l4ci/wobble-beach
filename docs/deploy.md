@@ -348,6 +348,11 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 - The API pings every presence socket every 10 seconds and drops one that missed a ping. A socket without a valid `hello` closes after 10 seconds; new sockets are limited to 30 a minute per client address.
 - Every recreate of `api` drops all presence sockets: friends read offline until the clients reconnect (backoff from 1 s up to 30 s). Limits and message sizes: [Presence in accounts.md](accounts.md#presence-2327).
 
+### Tournaments between devices (#2892)
+
+- A restart of `api` ends every running tournament, because the rooms live in its memory. Deploy at a time when none runs.
+- `/api/tournament` is a WebSocket like `/api/signal` and needs no proxy change. Limits are fixed: 50 rooms, 1000 sockets in total and 40 per client address.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus a real `<lang>/index.html` for each public language (`de en es it pl fr tr da`). Each has its translated head before JavaScript runs, its own canonical URL and reciprocal alternatives for all eight languages (`x-default` points to `/`); room queries and screen fragments never enter the canonical URL. Metadata comes from the language tables through `src/config/language-meta.ts`. The root `/` is delivered in English (`ROOT_LANG`, maintainer decision 2026-12-07); after JavaScript runs it shows the URL language, else the stored one, else the browser language, else English. Without JavaScript every entry shows its own noscript text first.

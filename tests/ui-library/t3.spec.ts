@@ -145,7 +145,7 @@ test('mode select: every tile is a native button and emits its mode; the Online 
   for (const mode of ['bot', 'bots', '2p', 'tournament']) {
     await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
   }
-  for (const id of ['oc-quick', 'oc-friend']) await expect(frame.locator(`.online-card button#${id}`)).toBeVisible();
+  for (const id of ['oc-quick', 'oc-friend', 'oc-cup']) await expect(frame.locator(`.online-card button#${id}`)).toBeVisible();
   await frame.locator('#oc-quick').click();
   await expect(page.locator('#events')).toContainText('online.quick');
   await frame.locator('button.modebtn[data-mode="bots"]').click();
@@ -162,7 +162,7 @@ for (const viewport of ['390x844', '375x667']) {
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 9 : 8, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 10 : 9, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -191,7 +191,7 @@ for (const locale of LANGS) {
       const frame = await openCase(page, id, { query: `&locale=${locale}&viewport=844x390` });
       await expect(page.locator('#viewport')).toHaveValue('844x390');
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 9 : 8, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 10 : 9, scrolls: false, cut: false, usable: true });
     }
   });
 }
