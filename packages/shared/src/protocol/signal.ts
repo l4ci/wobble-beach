@@ -4,7 +4,7 @@ import { isIceReply, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
 import { exact, int, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
 import { playerName } from './player-name';
-import { parseWatchPlayerMsg, type WatchAsk, type WatchCount, type WatchPlayerMsg } from './watch';
+import { isSpectators, parseWatchPlayerMsg, type Spectators, type WatchAsk, type WatchCount, type WatchPlayerMsg } from './watch';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
@@ -58,6 +58,8 @@ export type ClientMsg =
   /** Request credentials only for a currently paired room member; the hint grants no membership. */
   | { t: 'turn'; turnUser?: string; request?: number }
   | WatchPlayerMsg
+  /** The host of a custom match says who may watch (#2895), only to a server that takes it (`spectators` in `room` and `joined`). It stays with the room. */
+  | { t: 'spectators'; who: Spectators }
   | { t: 'leave' };
 
 /** Server to client. A relayed `signal` arrives as sent. */
@@ -65,8 +67,8 @@ export type EventSignalMetadata = { playlist?: WeeklyEventDescriptor; serverTime
 
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
-  | ({ t: 'room'; code: string; seat?: string } & EventSignalMetadata)
-  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[] } & EventSignalMetadata)
+  | ({ t: 'room'; code: string; seat?: string; /** This server takes `spectators` from its host. */ spectators?: true } & EventSignalMetadata)
+  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host. */ spectators?: true } & EventSignalMetadata)
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
@@ -91,8 +93,8 @@ const SIGNAL_ICE: Check<IceServerEntry[]> = (v): v is IceServerEntry[] => isIceR
 const timestamp: Check<number> = (v): v is number => typeof v === 'number' && Number.isFinite(v);
 const eventMetadata = { playlist: opt(isWeeklyEventDescriptor), serverTime: opt(timestamp) };
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
-  room: variant({ code: str(), seat: opt(str()), ...eventMetadata }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), ...eventMetadata }),
+  room: variant({ code: str(), seat: opt(str()), spectators: opt(lit<true>(true)), ...eventMetadata }),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), spectators: opt(lit<true>(true)), ...eventMetadata }),
   'peer-joined': variant({ ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'event-info': variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
@@ -129,6 +131,7 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
   signal: exact({ t: any, data: any }),
+  spectators: exact({ t: any, who: any }),
   'watch-head': exact({ t: any, signedIn: any, head: any }),
   'watch-score': exact({ t: any, score: any }),
   'watch-account': exact({ t: any, signedIn: any }),
@@ -169,6 +172,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
         ? { t: 'ranked', build: v.build, pass: v.pass, ...turnUser } : null;
     case 'signal': return SIGNAL_PAYLOAD(v.data) ? { t: 'signal', data: v.data } : null;
+    case 'spectators': return isSpectators(v.who) ? { t: 'spectators', who: v.who } : null;
     case 'watch-head': case 'watch-score': case 'watch-account': case 'watch-end': case 'watch-inputs': case 'watch-check': return parseWatchPlayerMsg(v);
     default: return null;
   }

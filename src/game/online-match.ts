@@ -18,7 +18,7 @@ import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import { speedFactor, type RuleInputs } from '../config/rules';
 import { TICK_HZ } from '../config/constants';
-import { MATCH_CHECKPOINT_STRIDE, eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { MATCH_CHECKPOINT_STRIDE, eventForWeek, type Spectators, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
@@ -662,7 +662,7 @@ export interface OnlineMatch {
   /** Stops the runner's line to the other side, whichever way the match ended: the channel is the rematch handshake's now. */
   disposeRunner(): void;
   /** Before the match starts: what the status screen shows of the found opponent. */
-  preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics]; playlist?: WeeklyEventDescriptor | null }): void;
+  preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics]; playlist?: WeeklyEventDescriptor | null; spectators?: Spectators }): void;
   /** The server named the room's playlist while connecting; a live match keeps the playlist it began with. */
   learnPlaylist(event: WeeklyEventDescriptor | null): void;
 }
@@ -697,6 +697,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
         const o = app.session.online;
         o.rules = { ...result.rules, custom: { ...result.rules.custom } };
         o.playlist = result.playlist ?? null;
+        o.spectators = result.spectators ?? null;
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },
       learnPlaylist: event => { const o = app.session.online; if (!isLive(o.phase)) o.playlist = event; },

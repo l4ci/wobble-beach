@@ -38,6 +38,10 @@ export interface WatchCount { t: 'viewers'; n: number }
 export type WatchRole = 'inputs' | 'check';
 export type WatchAsk = { t: 'watch'; key: string; on: false } | { t: 'watch'; key: string; on: true; as: WatchRole; from: number };
 
+/** Who may watch a private match, as its host chose it: no rule of the match. Not said (an older client): nobody but the players, as with `none`. */
+export type Spectators = 'friends' | 'none';
+export const isSpectators: Check<Spectators> = lit('friends', 'none');
+
 export type WatchKind = 'quick' | 'ranked' | 'event';
 /** One running match in the list. `full`: no place left. `turbo` (#2926): a ranked match of the Turbo mode; absent otherwise. */
 export interface WatchMatch { id: string; kind: WatchKind; turbo?: true; score: [number, number]; viewers: number; full: boolean; looks: [WatchLook, WatchLook] }

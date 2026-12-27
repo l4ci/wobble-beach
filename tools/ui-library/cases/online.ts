@@ -15,6 +15,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import type { FriendActionResult, FriendsView } from '../../../src/ui/contracts/friends';
+import { spectatorChoice, type SpectatorChoice } from '../../../src/ui/components/spectator-choice';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { roomLink, ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
@@ -55,13 +56,31 @@ const lobby: LibraryCase = {
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
     { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],
-  async mount(fixture) {
-    const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
-    const handle = mountOnlineLobby(document.getElementById('cardwrap')!, svc.ctx);
-    svc.ctx.router.register(handle.def, handle.el);
-    svc.ctx.router.show('m-online');
-    handle.render();
-    setCurrent({ ...svc, render: () => handle.render() });
+  mount: fixture => mountLobby(fixture),
+};
+async function mountLobby(fixture: Parameters<LibraryCase['mount']>[0], spectators?: SpectatorChoice): Promise<void> {
+  const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
+  const handle = mountOnlineLobby(document.getElementById('cardwrap')!, spectators ? { ...svc.ctx, spectators: spectatorChoice(spectators) } : svc.ctx);
+  svc.ctx.router.register(handle.def, handle.el);
+  svc.ctx.router.show('m-online');
+  handle.render();
+  setCurrent({ ...svc, render: () => handle.render() });
+}
+const watchers = (index: 0 | 1) => (): void => { customOn(); document.querySelectorAll<HTMLButtonElement>('#ol-spectators button')[index].click(); };
+const SPECTATORS_NOTE = 'The game does not show it yet: it waits for the switch FRIENDS_CAN_WATCH (src/config/net.ts), because friends cannot watch a private match today.';
+const lobbySpectators: LibraryCase = {
+  ...decl('online-lobby-spectators'), title: 'Online lobby · who may watch', group: 'Screens',
+  description: `The host of a custom match chooses who may watch it: friends or nobody (#2895). The choice is saved for the next custom match; Standard rules have no such row. ${SPECTATORS_NOTE} ${NOTE}`,
+  sources: [{ file: 'src/ui/components/spectator-choice.ts', symbol: 'spectatorChoice', selector: '#ol-watch' }], owners: ['m-online'], obligations,
+  capabilities: 'Real lobby factory; the choice is kept in the frame and reported as an event.',
+  expectations: [
+    { state: 'spectators-friends', selector: '#ol-watch:not([hidden]) #ol-spectators .chip:first-child.on', text: key('online.spectators.friends'), act: watchers(0) },
+    { state: 'spectators-none', selector: '#ol-watch:not([hidden]) #ol-spectators .chip:last-child.on', text: key('online.spectators.none'), act: watchers(1) },
+    { state: 'spectators-standard', selector: '#ol-watch[hidden]', act: () => { document.querySelector<HTMLButtonElement>('#ol-rules button')!.click(); } },
+  ],
+  mount(fixture) {
+    let closed = false;
+    return mountLobby(fixture, { none: () => closed, choose: none => { closed = none; fixture.emit({ name: 'spectators.choose', value: none ? 'none' : 'friends' }); } });
   },
 };
 function customOn(): void {
@@ -89,7 +108,10 @@ const relayCase = status('online-turn-unavailable', 'Online status · no relay',
   { state: 'relay-unavailable', selector: '#os-detail', text: key('online.turn.unavailable') },
   { state: 'relay-limited', selector: '#os-detail', text: key('online.turn.limited'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'address' }) },
 ], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });
+const CUSTOM_RULES = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 21 } } };
 const statusCases: LibraryCase[] = [
+  status('online-status-spectators', 'Online status · who may watch', `Before a custom match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses. ${SPECTATORS_NOTE}`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (
+    { state: `${role}-${who}`, selector: '#os-rules .pill:last-child', text: () => t('online.rule.spectators', { who: t(`online.spectators.${who}`) }), absent: '#os-rules button', act: setConn({ phase: 'found', role, code: CODE }, { ...CUSTOM_RULES, spectators: who }) })))),
   status('online-status-phases', 'Online status · every connection phase', 'The board "Online" with its X (#1623): Ranked search with the ball spinner and clock, room with code, waiting, connecting, found with the rule pills, and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },
     { state: 'ranked-search', selector: '#cardwrap #m-online-status.cv > #os-back.pclose', act: () => ranked(42_000)() },
@@ -630,7 +652,7 @@ const rulePillsCase: LibraryCase = {
   },
 };
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...giveUpOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
+export const online: LibraryCase[] = [lobby, lobbySpectators, relayCase, ...statusCases, rankedCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...giveUpOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void }; __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } } }
 

@@ -1,7 +1,7 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
-import { eventForWeek, isEventPlaylist, isObj, isPublicId, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
+import { eventForWeek, isEventPlaylist, isObj, isPublicId, isSpectators, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist, type Spectators } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
 import { startDelayMs } from './clock-align';
@@ -11,7 +11,7 @@ import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
 export interface HandshakeResult { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics]; playlist?: EventPlaylist }
 /** What the guest may look at before the host starts the match. */
-export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string; playlist?: EventPlaylist; ticket?: string }
+export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string; playlist?: EventPlaylist; ticket?: string; spectators?: Spectators }
 
 export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
@@ -57,7 +57,7 @@ export const parseLevel = (v: unknown): number | null => typeof v === 'number' &
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
 const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level), ...publicIdOf(c.publicId) });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}), ...(p.spectators ? { spectators: p.spectators } : {}) });
 
 /** Each season at most once, from the known list: a hand-made hello cannot smuggle a long or unknown list in. */
 function parseSeasons(v: unknown): SeasonId[] | null {
@@ -84,7 +84,7 @@ function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: Han
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
   if (msg.ticket !== undefined && !(typeof msg.ticket === 'string' && TICKET_ID.test(msg.ticket))) return { ok: false, reason: 'invalid' };
   const ticket = msg.ticket as string | undefined;
-  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}), ...(ticket !== undefined ? { ticket } : {}) } };
+  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}), ...(playlist ? { playlist } : {}), ...(ticket !== undefined ? { ticket } : {}), ...(isSpectators(msg.spectators) ? { spectators: msg.spectators } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -112,6 +112,8 @@ export interface HostOptions {
   playlist?: EventPlaylist;
   /** The server ticket of this match (#1329): `seed` must be its seed. */
   ticket?: string;
+  /** Who may watch, for the guest to see. */
+  spectators?: Spectators;
 }
 
 export interface HandshakeHost {
@@ -163,7 +165,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}), ...(o.ticket !== undefined ? { ticket: o.ticket } : {}) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}), ...(playlist ? { playlist: { ...playlist } } : {}), ...(o.ticket !== undefined ? { ticket: o.ticket } : {}), ...(o.spectators ? { spectators: o.spectators } : {}) });
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),

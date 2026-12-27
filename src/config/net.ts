@@ -4,6 +4,11 @@ import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 /** Direct-connect fallback; signaling adds short-lived TURN credentials at pairing. Tests use this STUN-only list. */
 export const ICE_SERVERS: readonly IceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+/**
+ * Whether friends can watch a private match (#2895). While they cannot, a host is not asked who may watch, and nothing is sent:
+ * the server must not read a choice that nobody saw. The slice that lets friends watch turns it on.
+ */
+export const FRIENDS_CAN_WATCH: boolean = false;
 /** `connectPeer` gives up this long after the call. */
 export const CONNECT_TIMEOUT_MS = 15_000;
 /** The signaling WebSocket on the app's own origin; Caddy and the Vite dev server strip the `/api` prefix. */

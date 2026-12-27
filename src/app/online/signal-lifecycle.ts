@@ -1,5 +1,6 @@
 import { createSignalSession, type SignalSession } from './signal-session';
 import type { Signaling } from '../../net/signaling';
+import type { Spectators } from '@wobble/shared/protocol';
 
 /** How often the host checks whether the match flag it told the server is still true. */
 const MATCH_FLAG_POLL_MS = 1000;
@@ -11,6 +12,8 @@ export interface SignalLifecyclePorts {
   isHost(): boolean;
   /** A match runs right now. */
   running(): boolean;
+  /** Who may watch the match of this room, when its host was asked. */
+  spectators?(): Spectators | undefined;
   /** The other side said `ready`: during a match it looks for a new link, whether or not this side has noticed a loss. */
   peerAsks?(): void;
   /** The socket in use ended by itself, not through `close()`. */
@@ -29,7 +32,7 @@ export interface SignalLifecycle {
    * `old` is no longer the socket in use. `failed` runs when the new one ends without opening. Returns the cancel.
    */
   renew(old: Signaling, on: { replaced(): void; failed(): void }): () => void;
-  /** The host says whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
+  /** The host says who may watch and whether a match runs; the server holds a lost seat only while it does. Sent once per change and per socket. */
   announce(): void;
 }
 
@@ -38,9 +41,13 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   const signal = createSignalSession();
   /** What the host last told the server on this socket (`match` message); undefined until it did. A new socket starts over. */
   let announced: boolean | undefined;
+  let allowed: Spectators | undefined;
   function announce(): void {
     const sig = signal.current();
     if (!ports.isHost() || signal.state !== 'member' || !sig) return;
+    // Before the match starts for the server, so that it never shows one that nobody may watch.
+    const who = signal.takesSpectators ? ports.spectators?.() : undefined;
+    if (who && who !== allowed) { allowed = who; sig.send({ t: 'spectators', who }); }
     const running = ports.running();
     if (announced === running) return;
     announced = running;
@@ -51,7 +58,7 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   let flagTimer: ReturnType<typeof setInterval> | undefined;
   function use(connect: () => Signaling): Signaling {
     const s = signal.open(connect);
-    announced = undefined;
+    announced = undefined; allowed = undefined;
     s.onMessage(m => { if (signal.current() === s && m.t === 'signal' && m.data.kind === 'ready') ports.peerAsks?.(); });
     s.onClose(() => { if (signal.current() === s && !closing) ports.socketLost?.(); });
     flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);

@@ -49,6 +49,16 @@ describe('T3 private reservation status', () => {
   });
 });
 
+describe('who may watch (#2895)', () => {
+  const pills = (rest: Partial<OnlineView>) => statusModel(view({ phase: 'found', role: 'guest', code: 'ABCD' }, rest), true).rules.map(p => p.label);
+  it('is the last pill of a found match, and only when the host was asked', () => {
+    const rules = pills({});
+    expect(pills({ spectators: 'none' })).toEqual([...rules, 'Zuschauer: Keine']);
+    expect(pills({ spectators: 'friends' })).toEqual([...rules, 'Zuschauer: Freunde']);
+    expect(pills({ spectators: null })).toEqual(rules);
+  });
+});
+
 describe('statusModel: Ranked (#1330)', () => {
   const waiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
   it('waits with the elapsed m:ss and offers Quick match only from 30 s, never by itself', () => {

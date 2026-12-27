@@ -38,7 +38,7 @@ import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type Scored
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView, TurnRefusal } from '../config/online-view';
-import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
@@ -85,6 +85,8 @@ export interface OnlineConnectionFields {
   /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
   side: Side;
   rules: RuleInputs;
+  /** Who may watch the match, when its host was asked (#2895); no rule of the match. */
+  spectators: Spectators | null;
   /** `[host, guest]`, as in `HandshakeResult`. */
   cosmetics: [Cosmetics, Cosmetics];
   /** Mode to return to; 'online' is never saved (settings). */
@@ -184,7 +186,7 @@ const neverGone = (): boolean => false;
 export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
-    reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
+    reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, spectators: null, cosmetics: [cos(), cos()], prevMode: 'bot',
     conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
   };
 }

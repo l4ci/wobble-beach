@@ -16,6 +16,8 @@ import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { LiveWatchUi } from '../../ui/contracts/live-watch';
+import { FRIENDS_CAN_WATCH } from '../../config/net';
+import { spectatorChoice } from '../../ui/components/spectator-choice';
 import type { CupUi } from '../../ui/contracts/online-tournament';
 import { openWatchList } from './live-watch';
 import type { OutfitUi } from '../../ui/contracts/cosmetic-sets';
@@ -136,6 +138,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       preview: zoom => { S.viewZoomPreview = zoom; },
       save: zoom => { S.viewZoom = zoom < 1 ? zoom : undefined; void saveSettings(); },
     },
+    ...(FRIENDS_CAN_WATCH ? { spectators: spectatorChoice({ none: () => S.noSpectators === true, choose: none => { S.noSpectators = none || undefined; void saveSettings(); } }) } : {}),
     get hasFine() { return hasFine(); },
     get hasCoarse() { return hasCoarse(); },
     get hasTilt() { return hasTilt(); },
