@@ -253,14 +253,14 @@ describe('a rematch (#2895)', () => {
     const { t, s } = over(), heard = s.got.length;
     t.room({ running: false }); t.room();
     const key = t.asked.host.at(-1)!.key;
-    t.hub.claim(key, 'account'); await Promise.resolve();
+    t.hub.claim(key, 'account', 'session-account'); await Promise.resolve();
     t.heads({ seed: 8 }); t.hub.showStatus('account', false); t.pass(180_000);
     expect(s.got.slice(heard)).toEqual([{ t: 'end', reason: 'over' }]);
   });
 
   /** A match of a signed-in host that somebody watched to its end. */
   async function known(showsStatus = async (account: string): Promise<boolean> => account !== 'hidden') {
-    const t = table({ showsStatus }), s = viewer(), claim = async (account: string): Promise<void> => { t.hub.claim(t.asked.host.at(-1)!.key, account); await Promise.resolve(); };
+    const t = table({ showsStatus }), s = viewer(), claim = async (account: string): Promise<void> => { t.hub.claim(t.asked.host.at(-1)!.key, account, `session-${account}`); await Promise.resolve(); };
     await claim('account');
     t.hub.open(t.id(), s.v); t.both(0, 120); t.skip(5_000);
     for (const m of [t.host, t.guest]) t.say(m, { t: 'watch-end', ticks: 120 });

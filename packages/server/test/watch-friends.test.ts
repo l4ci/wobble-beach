@@ -75,9 +75,9 @@ async function world({ spectators = 'friends', watch }: { spectators?: Spectator
     }
     await pause();
   };
-  const list = async (pass?: string) => (await app.inject({ method: 'GET', url: `${ROUTES.watchMatches.path}?sim=7`, headers: pass ? { 'x-watch-pass': pass } : {} })).json<WatchList>();
+  const list = async (pass?: string) => (await app.inject({ method: 'GET', url: `${ROUTES.watchMatches.path}?sim=7`, headers: pass ? { authorization: `Watch ${pass}` } : {} })).json<WatchList>();
   const open = async (id: string, pass?: string) => { const s = await socket('/watch'); s.send({ t: 'open', id, ...(pass ? { pass } : {}) }); await pause(30); return s; };
-  return { app, call, who, ids, accounts, auth, befriend, unfriend, socket, presence, host, guest, seats, play, list, open, code: host.last('room')!.code as string, advance: (ms: number) => { now += ms; } };
+  return { app, store, call, who, ids, accounts, auth, befriend, unfriend, socket, presence, host, guest, seats, play, list, open, code: host.last('room')!.code as string, advance: (ms: number) => { now += ms; } };
 }
 type World = Awaited<ReturnType<typeof world>>;
 const NOT_FOUND = [{ t: 'error', code: 'not-found' }];
@@ -139,6 +139,9 @@ describe('friends watch a private match (#2895)', () => {
       expect((await w.call('POST', ROUTES.accountDeleteLink.path, 'ann', {})).statusCode).toBe(202);
       expect((await w.call('POST', ROUTES.accountDelete.path, 'ann', { token: w.auth.token(), confirm: true })).statusCode).toBe(204);
     }],
+    // The seats keep who plays: a player who is signed out is no longer the friend that people watch.
+    ['the player signs out', async w => { expect((await w.call('POST', ROUTES.accountLogout.path, 'host')).statusCode).toBe(204); }],
+    ['the other player signs out', async w => { expect((await w.call('POST', ROUTES.accountLogout.path, 'guest')).statusCode).toBe(204); }],
     ['the host changes the choice', async w => { w.host.send({ t: 'spectators', who: 'none' }); }],
     ['another person gets the host seat', async w => {
       w.host.send({ t: 'leave' }); w.host.ws.close(); await until(() => !!w.guest.last('peer-left'));
@@ -152,6 +155,30 @@ describe('friends watch a private match (#2895)', () => {
     expect(s.inbox.at(-1)).toMatchObject({ t: 'end' });
     expect((await w.open(id, pass)).inbox).toEqual(NOT_FOUND);
     expect((await w.list(pass)).running).toBe(0);
+  });
+
+  it('gives the seat back to nobody who signed out, and says nothing to friends any more', async () => {
+    const w = await world(), { ann, id } = await watching(w);
+    await w.call('POST', ROUTES.accountLogout.path, 'host');
+    w.seats.host.send({ t: 'watch-seat', key: (w.host.last('watch') as WatchAsk).key });
+    await until(() => ann.sees('host') === null); await pause(300);
+    expect((await w.open(id, ann.pass())).inbox).toEqual(NOT_FOUND);
+  });
+
+  it.each([['a friend', 'ann'], ['a player', 'host']] as const)('ends for the other devices that %s signs out, and only there', async (_, who) => {
+    const w = await world(), { id, s } = await watching(w), old = w.who[who];
+    // A second device of the same account signs the first one out.
+    w.who[who] = await login(w.app, w.store, w.auth.token, who);
+    const here = await w.presence(who), eve = await w.presence('eve'), theirs = await w.open(id, eve.pass());
+    const kept = who === 'ann' ? await w.open(id, here.pass()) : null;
+    expect((await w.call('POST', ROUTES.accountLogoutOthersCode.path, who, {})).statusCode).toBe(202);
+    expect(s.closed()).toBe(false);
+    expect((await w.call('POST', ROUTES.accountLogoutOthers.path, who, { code: w.auth.signOutCode(), confirm: true })).statusCode).toBe(204);
+    await until(() => s.closed(), 'the socket ends'); await pause(300);
+    expect(s.inbox.at(-1)).toMatchObject({ t: 'end' });
+    // Who plays on a device that was signed out closes the match for everybody; a friend only for that device.
+    expect([kept?.closed(), theirs.closed()]).toEqual(who === 'ann' ? [false, false] : [undefined, true]);
+    expect(old.cookie).not.toBe(w.who[who].cookie);
   });
 
   it('goes on for a friend of the other player when one friendship ends', async () => {
@@ -192,7 +219,7 @@ describe('friends watch a private match (#2895)', () => {
 
 /** A private match on the hub alone: `h` hosts and is a friend of `ann` and `eve`, the guest has no account. */
 async function privateTable(friends: Record<string, string[]> = { h: ['ann', 'eve'] }) {
-  const t = table({ kind: null, friends }), claim = async () => { t.hub.claim(t.asked.host.at(-1)!.key, 'h'); await pause(5); };
+  const t = table({ kind: null, friends }), claim = async () => { t.hub.claim(t.asked.host.at(-1)!.key, 'h', 'session-h'); await pause(5); };
   t.room({ spectators: 'friends' }); t.heads({}, true); await claim();
   const passOf = (who: string) => t.hub.pass(who, `session-${who}`), id = () => t.hub.matches().get('h')?.id;
   /** The match is over, and what is left of it has been seen. */
@@ -222,10 +249,28 @@ describe('a rematch and changes of friends (#2895)', () => {
     expect(ann.kinds().filter(k => k === 'match')).toEqual(['match']);
   });
 
+  it('stays closed for the rematch of a player who signed out, until they sign in again', async () => {
+    const t = await privateTable(), ann = viewer();
+    t.hub.signOut(who => who.session === 'session-h');
+    expect([t.id(), t.hub.open([...t.hub.list(7, t.passOf('ann')).matches][0]?.id ?? '', ann.v, t.passOf('ann'))]).toEqual([undefined, 'not-found']);
+    t.room({ running: false, spectators: 'friends' }); t.room({ spectators: 'friends' }); t.heads({ seed: 8 }, true); await pause(5);
+    expect(t.id()).toBeUndefined();
+    await t.again(9);
+    expect(t.id()).toBeDefined();
+  });
+
+  it('leaves a public match open when a player signs out', async () => {
+    const t = table({ friends: { h: ['ann'] } });
+    t.room(); t.heads({}, true); t.hub.claim(t.asked.host.at(-1)!.key, 'h', 'session-h'); await pause(5);
+    expect(t.hub.list(7).running).toBe(1);
+    t.hub.signOut(who => who.session === 'session-h');
+    expect(t.hub.list(7).running).toBe(1);
+  });
+
   it('does not take friends from a read that began before the friendship ended', async () => {
     const friends = { h: ['ann'], ann: ['h'] }, t = table({ kind: null, friends });
     t.room({ spectators: 'friends' }); t.heads({}, true);
-    t.hub.claim(t.asked.host.at(-1)!.key, 'h');
+    t.hub.claim(t.asked.host.at(-1)!.key, 'h', 'session-h');
     friends.h = []; t.hub.setFriends('ann', []);
     await pause(5);
     expect(t.hub.matches().size).toBe(0);

@@ -130,7 +130,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           if (!live.over) watchPass = watch?.pass(accountId, owner.session);
           if (watchPass) conn.send({ t: 'watch-pass', pass: watchPass });
           if (early) presence.report(accountId, conn, early);
-          if (earlySeat) watch?.claim(earlySeat, accountId);
+          if (earlySeat && !live.over) watch?.claim(earlySeat, accountId, owner.session);
         }, () => { if (!closed) socket.close(1011, 'unavailable'); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
         return;
       }
@@ -138,7 +138,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
       if (account === null) { socket.close(1008, 'bad-request'); return; }
       // A change over the per-minute limit is dropped (AC-8).
       if (msg.t === 'state') presence.report(account, conn, msg.state);
-      else if (msg.t === 'watch-seat') watch?.claim(msg.key, account);
+      else if (msg.t === 'watch-seat') { if (live.owner && !live.over) watch?.claim(msg.key, account, live.owner.session); }
       else {
         const check = presence.prepareChallenge(account, conn, msg);
         if (!check) return;

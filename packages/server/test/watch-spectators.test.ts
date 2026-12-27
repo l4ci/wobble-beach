@@ -91,7 +91,7 @@ async function quick({ host, guest }: World): Promise<string> {
 const play = async ({ host, guest }: World) => { host.send({ t: 'match', running: true }); await pause(); for (const s of [host, guest]) s.send({ t: 'watch-head', signedIn: false, head }); await pause(); };
 
 describe('who may be watched (#2895)', () => {
-  const open = { account: null, shows: null, signedIn: false, friends: null }, known = (friends: string[], shows = true) => ({ account: 'a', shows, signedIn: true, friends: new Set(friends) });
+  const open = { account: null, shows: null, signedIn: false, friends: null, out: false }, known = (friends: string[], shows = true) => ({ account: 'a', shows, signedIn: true, friends: new Set(friends), out: false });
   const MAY: Record<string, [string, WatchKind | null, Spectators | undefined, string | null, boolean][]> = {
     public: [['anybody', 'quick', undefined, null, true], ['anybody', 'quick', 'none', null, false], ['a friend', 'quick', 'none', 'f', false]],
     private: [
@@ -102,8 +102,8 @@ describe('who may be watched (#2895)', () => {
   it.each(Object.values(MAY).flat())('lets %s watch by kind and choice (%s, %s, %s): %s', (_, kind, spectators, viewer, may) => {
     for (const seats of [{ host: known(['f']), guest: open }, { host: open, guest: known(['f']) }]) expect(mayWatch({ kind, spectators, seats }, viewer)).toBe(may);
   });
-  it('lets not even a friend watch while the other player hides the status or is not known', () => {
-    for (const guest of [known([], false), { ...open, signedIn: true }, { ...open, signedIn: null }]) expect(mayWatch({ kind: null, spectators: 'friends', seats: { host: known(['f']), guest } }, 'f')).toBe(false);
+  it('lets not even a friend watch while the other player hides the status, signed out or is not known', () => {
+    for (const guest of [known([], false), { ...known([]), out: true }, { ...open, signedIn: true }, { ...open, signedIn: null }]) expect(mayWatch({ kind: null, spectators: 'friends', seats: { host: known(['f']), guest } }, 'f')).toBe(false);
   });
 });
 

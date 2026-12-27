@@ -43,8 +43,8 @@ export interface WatchHub {
   room(code: string, room: RoomView | null): void;
   /** A watch message of `member`, who sits in room `code`. True for inputs that brought a watched match further. */
   receive(code: string | undefined, member: Member, msg: WatchPlayerMsg): boolean;
-  /** `account` plays on the seat that got `key`. */
-  claim(key: string, account: string): void;
+  /** `account`, signed in with this session (its hash), plays on the seat that got `key`. */
+  claim(key: string, account: string, session: string): void;
   /** The account set 'Show my status to friends', or is gone (`false`). */
   showStatus(account: string, show: boolean): void;
   /** The friends of the account after a friendship began or ended. */
@@ -53,7 +53,7 @@ export interface WatchHub {
   pass(account: string, session: string): string;
   /** Ends a pass. Who watches already goes on. */
   retire(pass: string): void;
-  /** These people are signed out: their passes end, and what they watch goes on only as far as it may without an account. */
+  /** These people are signed out: their passes end, what they watch goes on only as far as it may without an account, and nobody watches a private match they play. */
   signOut(who: (watcher: Watcher) => boolean): void;
   /** The match of each account that its friends may watch. */
   matches(): Map<string, FriendMatch>;
@@ -72,7 +72,7 @@ interface Seat {
   member: Member | null; token: string; key: string;
   head?: WatchHead; /** Of the match it last spoke of; stays when the match is dropped. */ seed?: number; signedIn: boolean | null;
   /** Since when nobody sits here. */ gone: number | null; /** The connection was lost: the player did not leave. */ lost: boolean;
-  account: string | null; /** When it was claimed. */ claimed: number; /** Null until it is read, as are the friends. */ shows: boolean | null; friends: Set<string> | null;
+  account: string | null; /** Its session, and whether that has ended since. */ session: string | null; out: boolean; /** When it was claimed. */ claimed: number; /** Null until it is read, as are the friends. */ shows: boolean | null; friends: Set<string> | null;
   /** The latest read of both; an earlier one that still runs does not count. */ read: number;
 }
 interface Part { until: number; sum?: number; at: number; raw: string }
@@ -105,10 +105,10 @@ interface Stream {
  * Whether `viewer` (an account, or null without one) may watch this match: the one place that decides it, for the list, for opening,
  * while somebody watches, for a rematch and for what friends are told. A public match unless its host chose `none`; a private one (no
  * `kind`) only for a friend of one of the players, and only when its host said `friends`, so never that of a client that does not know
- * the choice. A seat without an account may be watched; a seat with one only while the account shows its online status.
+ * the choice, nor once a player signed out of the account they play with. A seat without an account may be watched; a seat with one only while the account shows its online status.
  */
-export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators' | 'kind'> & { seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends'>> }, viewer: string | null): boolean =>
-  (kind === null ? spectators === 'friends' && viewer !== null && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators' | 'kind'> & { seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends' | 'out'>> }, viewer: string | null): boolean =>
+  (kind === null ? spectators === 'friends' && viewer !== null && ROLES.every(role => !seats[role].out) && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
 
 /** One friend of the player on this seat, or null: what one may watch, all of them may. */
 const friendOf = ({ friends }: Pick<Seat, 'friends'>): string | null => { for (const id of friends ?? []) return id; return null; };
@@ -183,7 +183,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     // The room may stay for hours: who played does not.
     for (const role of ROLES) delete s.seats[role].head;
   }
-  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, claimed: 0, shows: null, friends: null, read: 0 }; }
+  function seat(member: Member | null, token: string): Seat { return { member, token, key: randomUUID(), signedIn: null, gone: null, lost: false, account: null, session: null, out: false, claimed: 0, shows: null, friends: null, read: 0 }; }
   /** The same seat for the next match. Who plays there is claimed again for each match, over another connection, so perhaps already. */
   function again(old: Seat): Seat {
     const next: Seat = { ...old, head: undefined, seed: undefined, account: null, shows: null, friends: null };
@@ -368,8 +368,8 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
       } else if (role !== s.sender && msg.from === (s.checks.at(-1) ? s.checks.at(-1)!.from + s.checks.at(-1)!.n : s.said[role]) && s.checks.length < 2_000) { s.checks.push(msg); verify(s); }
       return false;
     },
-    claim(key, account) {
-      for (const s of played()) for (const role of ROLES) if (s.seats[role].key === key) { s.seats[role].claimed = now(); take(s.seats[role], account); }
+    claim(key, account, session) {
+      for (const s of played()) for (const role of ROLES) if (s.seats[role].key === key) { Object.assign(s.seats[role], { claimed: now(), session, out: false }); take(s.seats[role], account); }
     },
     showStatus(account, show) {
       for (const s of played()) for (const role of ROLES) if (s.seats[role].account === account) s.seats[role].shows = show;
@@ -390,6 +390,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
       for (const [pass, watcher] of passes) if (who(watcher)) { watcher.account = null; passes.delete(pass); }
       // Those whose pass ended before, with the presence socket of a hidden page.
       for (const { who: watcher } of [...waiting.values(), ...[...streams].flatMap(s => [...s.viewers.values()])]) if (watcher && who(watcher)) watcher.account = null;
+      for (const s of played()) for (const role of ROLES) { const seat = s.seats[role]; if (seat.session !== null && who({ account: seat.account, session: seat.session })) seat.out = true; }
     },
     matches() {
       const found = new Map<string, FriendMatch>();

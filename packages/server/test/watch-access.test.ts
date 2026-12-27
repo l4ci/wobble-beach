@@ -170,7 +170,7 @@ describe('who may be watched (#2895)', () => {
     hub.room('CODE', room(first, 's2'));
     const key = keys.at(-1)!;
     hub.receive('CODE', host, { t: 'watch-head', signedIn: false, head }); hub.receive('CODE', first, { t: 'watch-head', signedIn: true, head });
-    hub.claim(key, 'a'); await pause();
+    hub.claim(key, 'a', 'session-a'); await pause();
     expect(hub.list(7).running).toBe(1);
     hub.room('CODE', room(null, 's2')); hub.room('CODE', room(back, 's2'));
     expect([keys.at(-1), hub.list(7).running]).toEqual([key, 1]);
