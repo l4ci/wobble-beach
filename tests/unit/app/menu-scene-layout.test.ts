@@ -68,11 +68,27 @@ describe('wardrobe viewport (#1122)', () => {
     const parts: Record<string, unknown> = { '#cardwrap': panel, '.cardwrap > .ptitle': ribbon };
     vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
   };
-  it('portrait: the free scene ends above the sheet and its ribbon, and starts at the top edge', () => {
+  /** The upright sheet (#2934): its top edge, the arrow 22px above it, and whether it is pulled up. */
+  const sheet = (top: number, height: number, tall: boolean) => {
+    const flags = (...on: string[]) => ({ classList: { contains: (name: string) => on.includes(name) } });
+    const parts: Record<string, unknown> = { '#cardwrap': { ...rectOf(0, top, 390, height), ...flags() }, '#inv-pull': rectOf(163, top - 22, 227, top + 22), '#m-inventory': flags(...tall ? ['inv-tall'] : []) };
+    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+  };
+  it('portrait: the free scene reaches from the top edge to the arrow on the sheet, at both heights', () => {
     box = { width: 390, height: 844, left: 0, top: 0 };
-    place(rectOf(0, 405, 390, 844), rectOf(103, 383, 287, 427));
     const layout = createMenuSceneLayout(() => canvas, () => {});
-    expect(layout.wardrobe().scene).toEqual({ left: 8, top: 8, right: 382, bottom: 383 - 8 });
+    sheet(276, 844, false);
+    expect(layout.wardrobe().scene).toEqual({ left: -2, top: -4, right: 392, bottom: 256 });
+    layout.invalidate(); sheet(131, 844, true);
+    expect(layout.wardrobe().scene.bottom).toBe(111);
+  });
+  it('portrait: the pulled-up sheet of a short phone covers the figure, which keeps its place', () => {
+    box = { width: 320, height: 568, left: 0, top: 0 };
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    sheet(186, 568, false);
+    const lowered = layout.wardrobe();
+    layout.invalidate(); sheet(26, 568, true);
+    expect(layout.wardrobe()).toEqual(lowered);
   });
   it('landscape: the free scene is the area left of the side panel', () => {
     box = { width: 844, height: 390, left: 0, top: 0 };

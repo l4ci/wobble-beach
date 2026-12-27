@@ -9,7 +9,7 @@ for (const [id, seasons] of [
   ['wardrobe-season-overlap', ['christmas', 'winter']],
 ] as const) test(`wardrobe level 1 cycles with ${seasons.length} active seasons`, async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1600 });
-  const frame = await openCase(page, id, { query: '&verify=off&viewport=390x844' });
+  const frame = await openCase(page, id, { query: '&verify=off&viewport=844x390' });
   const expected = ['featured', ...seasons.length ? ['seasons'] : [], 'sets', 'ball', 'wobble'];
   expect(await frame.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip))).toEqual(expected);
   await frame.locator('#inv-cats [data-chip="featured"]').focus();
@@ -50,7 +50,7 @@ for (const [id, seasons] of [
 });
 
 test('owned seasonal tiles remain selectable next to unowned offers', async ({ page }) => {
-  const frame = await openCase(page, 'wardrobe-seasonal', { query: '&verify=off&viewport=390x844' });
+  const frame = await openCase(page, 'wardrobe-seasonal', { query: '&verify=off&viewport=844x390' });
   await expect(frame.locator('.inv-tile:not(.locked) [data-part="santahat"]')).toHaveCount(1);
   await expect(frame.locator('.inv-tile.locked [data-part="ball:present"]')).toHaveCount(1);
   await expect(frame.locator('#inv-grid > .inv-countdown')).toContainText('3d 04:12:09');

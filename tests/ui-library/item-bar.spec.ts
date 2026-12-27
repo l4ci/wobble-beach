@@ -41,14 +41,14 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
   for (const content of ITEM_BAR_CONTENTS) {
     test(`AC-1 ${width}x${height} ${content}: showcase and category bars share height, element order, type and colours`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      const strip = content === 'part-colours';
+      const strip = content === 'part-colours', bar = height > width ? 90 : 82;   // upright: 44px targets (#2934)
       for (const state of ITEM_BAR_SHOWCASE_STATES) {
         const showcase = await barFacts(page, 'showcase', `${content}-${state}`);
-        // The bar's height is read rounded, in window pixels: 82 menu px times the factor (98.4 read as 98 at 1280x800, 0.4 px).
+        // The bar's height is read rounded, in window pixels: 82 menu px (90 upright) times the factor (98.4 read as 98 at 1280x800, 0.4 px).
         const k = await menuScale(page);
-        if (state === 'too-dear') expect.soft(showcase.height, `${state}: room for earning guidance`).toBeGreaterThan(82 * k);
-        else if (k === 1) expect.soft(showcase.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
-        else expect.soft(Math.abs(showcase.height - 82 * k), `${state}: one bar height (#1683, PR #1745 review), ${showcase.height} vs 82 x ${k}`).toBeLessThanOrEqual(0.5);
+        if (state === 'too-dear') expect.soft(showcase.height, `${state}: room for earning guidance`).toBeGreaterThan(bar * k);
+        else if (k === 1) expect.soft(showcase.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(bar);
+        else expect.soft(Math.abs(showcase.height - bar * k), `${state}: one bar height (#1683, PR #1745 review), ${showcase.height} vs ${bar} x ${k}`).toBeLessThanOrEqual(0.5);
         // Unowned seasonal samples live only on their showcase tab.
         if (!(ITEM_BAR_WARDROBE_STATES as readonly string[]).includes(state)) continue;
         const wardrobe = await barFacts(page, 'wardrobe', `${content}-${state}`);

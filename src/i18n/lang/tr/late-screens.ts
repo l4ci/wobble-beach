@@ -253,4 +253,5 @@ export const trLateScreens = {
   'screens.career.state.locked': "Kilitli",
   'screens.career.replay': "Tekrar oyna",
   "screens.publicProfile.provisional": "geçici",
+  "screens.inv.largerList": "Daha büyük liste",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

@@ -5,6 +5,7 @@ import type { Profile, ProfileRef, ProfileStats, Settings, SkinRef } from '../..
 import type { GameAwardView } from '../../profile/economy';
 import type { Tournament } from '../../tournament/model';
 import type { VisibleFeatures } from '../../profile/features';
+import type { CosmeticCategory } from '../../profile/categories';
 import type { OnlineView } from '../../config/online-view';
 
 /**
@@ -53,6 +54,8 @@ export interface SessionQuery {
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
   blobColor(i: number): string;
+  /** Wardrobe category of the menu figure's part at a window position (#2934); null beside the figure. */
+  figureCategoryAt?(x: number, y: number): CosmeticCategory | null;
   /** Raw bot identity from the prepared or active match (never generates). */
   botName(i: number): string;
 }

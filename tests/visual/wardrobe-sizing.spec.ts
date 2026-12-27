@@ -114,7 +114,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     const bar = await page.locator('#inv-vbar .inv-sw').first().evaluate(e => {
       const r = e.getBoundingClientRect(), css = getComputedStyle(e), z = Number.parseFloat(getComputedStyle(e.closest('#menu') ?? e).zoom) || 1;
       // Window pixels for the target; the painted width is in the menu's own lengths, like its padding (#2584).
-      return { z, target: Math.min(r.width, r.height), paint: r.width / z - 2 * Number.parseFloat(css.paddingLeft) };
+      return { z, target: Math.min(r.width, r.height), paint: r.width / z - (innerHeight > innerWidth ? Number.parseFloat(getComputedStyle(e, '::before').left) + Number.parseFloat(getComputedStyle(e, '::before').right) - (e.matches('.dim') ? 4 : 0) : 2 * Number.parseFloat(css.paddingLeft)) };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`items-${width}.png`) });
     samples.push({ width, height, colors, items, bar, chrome: before, buybar: await page.locator('#inv-buybar').boundingBox() });
@@ -135,8 +135,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   }
   for (const s of samples) {
     expect(s.colors.minTarget).toBeGreaterThanOrEqual(44);
-    expect(s.colors.gridHeight, 'the grid keeps its 180px minimum').toBeGreaterThanOrEqual(180);
-    expectPx(s.bar.target, 32, s.bar.z, 'swatch target');   // measured at 1280x800: 38.390625 for 38.4; at 1024x768 37.375 for 37.38
+    expect(s.colors.gridHeight, 'the grid keeps its minimum').toBeGreaterThanOrEqual(s.height > s.width ? 136 : 180);
+    expectPx(s.bar.target, s.height > s.width ? 44 : 32, s.bar.z, 'swatch target');   // measured at 1280x800: 38.390625 for 38.4; at 1024x768 37.375 for 37.38
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
     // The backing store is rounded to whole pixels, the shown size is fractional above factor 1: measured 121 for 121.47 at 1280x800 (0.47 px).
