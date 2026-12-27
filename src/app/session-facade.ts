@@ -6,7 +6,7 @@ import type { GameMode } from '../config/rules';
 import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
-import { isPlaytest } from '../game/playtest';
+import { isPlaytest, onlinePlaytest } from '../game/playtest';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
 import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
@@ -230,8 +230,9 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */
     noteOnlinePlaytest(leaves: boolean): void {
       const s = app.session;
-      if (s.mode !== 'online' || !isPlaytest(s)) return;
-      if (s.online.phase === 'ended' && s.online.endReason === 'over') playtestDone = true;
+      const at = onlinePlaytest(s);
+      if (!at) return;
+      if (at === 'finished') playtestDone = true;
       if (leaves) leftOnline = s.matchIdentity;
     },
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */

@@ -18,6 +18,12 @@ export function isPlaytest(session: Pick<Session, 'mode' | 'matchVariant'> & { o
   return session.mode === 'online' ? session.online.rules.moves !== undefined : playtestLevel(session) !== null;
 }
 
+/** An online playtest that was played to its end, or one that was not; null for every other match. */
+export function onlinePlaytest(session: Session): 'finished' | 'open' | null {
+  if (session.mode !== 'online' || !isPlaytest(session)) return null;
+  return session.online.phase === 'ended' && session.online.endReason === 'over' ? 'finished' : 'open';
+}
+
 /** The bot level of the playtest match now playing, or null outside a playtest. */
 export function playtestLevel(session: Pick<Session, 'mode' | 'matchVariant'>): number | null {
   const v = botVariant(session);

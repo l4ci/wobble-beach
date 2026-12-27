@@ -7,6 +7,9 @@ import { createOnlineService, failureOf, TICKET_DEADLINE_MS, type OnlineService,
 import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
+import { isPlaytest, PLAYTEST_RULES } from '../../../src/game/playtest';
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import type { NetMsg } from '../../../src/net/protocol';
@@ -1531,4 +1534,80 @@ it('reads the path and the silence of the link in use, and neither without a lin
   await flush();
   await expect(t.svc.linkPath()).resolves.toEqual({ kind: 'lan', transport: 'udp' });
   expect(t.svc.silentMs()).toBe(1700);
+});
+
+describe('online playtest (#2982)', () => {
+  const HELLO = { build: 'b', seed: 5, daytime: 'dusk' as const, seasons: [], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } };
+  const hello = (rules: RuleInputs) => ({ t: 'hello' as const, ...HELLO, rules }) as unknown as NetMsg;
+  const NORMAL: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+  const moves = () => vi.fn(() => { installMoves(MOVES); return Promise.resolve(); });
+  const make = (playtestCode: OnlineDeps['playtestCode'], extra: Partial<OnlineDeps> = {}) => setup(undefined, undefined, undefined, undefined, { playtestCode, ...extra });
+  const wants = (t: ReturnType<typeof setup>) => t.attempts.map(a => a.opts.quick?.playtest);
+
+  it('searches among playtest players, keeps that through retries, and forgets it for the next normal search', async () => {
+    const t = make(moves());
+    t.svc.quick(undefined, true); await flush();
+    expect(t.app.session.online.rules.moves).toBe(1);
+    t.attempts[0]!.reject(new ConnectError('timeout')); await vi.advanceTimersByTimeAsync(5000);
+    expect(wants(t).length).toBeGreaterThan(1);
+    expect(new Set(wants(t))).toEqual(new Set([true]));
+    const before = t.attempts.length;
+    t.svc.quick(); await flush();
+    expect(wants(t).slice(before)).toEqual([undefined]);
+    expect(t.app.session.online.rules.moves).toBeUndefined();
+  });
+  it('meets nobody before the moves are here, and fails cleanly without them', async () => {
+    let done!: () => void;
+    const t = make(() => new Promise<void>(r => { done = r; }));
+    t.svc.quick(undefined, true); await flush();
+    expect(t.attempts).toHaveLength(0);
+    done(); await flush();
+    expect(t.attempts).toHaveLength(1);
+    const broken = make(() => Promise.reject(new Error('offline')));
+    broken.svc.host(PLAYTEST_RULES); await flush();
+    expect(broken.attempts).toHaveLength(0);
+    expect(broken.app.session.online.conn.phase).toBe('failed');
+  });
+  it('a normal search refuses a host with the moves, and a playtest search one without', async () => {
+    for (const [playtest, rules] of [[false, PLAYTEST_RULES], [true, NORMAL]] as const) {
+      const t = make(moves()), link = fakeLink();
+      t.svc.quick(undefined, playtest); await flush();
+      t.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+      t.attempts[0]!.resolve(link); await flush();
+      link.channel.deliver(hello(rules)); await flush();
+      expect((link.channel as ReturnType<typeof handChannel>).sent.map(m => m.t)).not.toContain('accept');
+      t.svc.leave();
+    }
+  });
+  it('a room with the moves lets nobody watch, whatever the player chose for normal rooms', async () => {
+    for (const [rules, spectators] of [[PLAYTEST_RULES, 'none'], [NORMAL, 'friends']] as const) {
+      const t = make(moves(), { spectators: () => 'friends' }), link = fakeLink();
+      t.svc.host(rules); await flush();
+      t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await flush();
+      expect((link.channel as ReturnType<typeof handChannel>).sent[0]).toMatchObject({ t: 'hello', spectators });
+      t.svc.leave();
+    }
+  });
+  it('a friend who joins by code loads the moves before the yes, plays a playtest, and keeps no replay', async () => {
+    let done!: () => void;
+    const save = vi.fn(), code = vi.fn(() => new Promise<void>(r => { done = () => { installMoves(MOVES); r(); }; }));
+    const t = make(code, { replay: { meta: () => ({ id: 'r', createdAt: 1, build: 'b' }), save } as unknown as OnlineDeps['replay'] }), link = fakeLink();
+    t.svc.join('ABCD'); await flush();
+    expect(code).not.toHaveBeenCalled();
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    t.attempts[0]!.resolve(link); await flush();
+    link.channel.deliver(hello(PLAYTEST_RULES)); await flush();
+    const sent = () => (link.channel as ReturnType<typeof handChannel>).sent.map(m => m.t);
+    expect(code).toHaveBeenCalledTimes(1); expect(sent()).not.toContain('accept');
+    done(); await flush();
+    expect(sent()).toContain('accept');
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(isPlaytest(t.app.session)).toBe(true);
+    Object.assign(t.app.session.online, { phase: 'ended', endReason: 'over' });
+    t.svc.recordReplay();
+    expect(save).not.toHaveBeenCalled();
+    t.svc.leave();
+    expect(isPlaytest(t.app.session)).toBe(false);
+  });
 });
