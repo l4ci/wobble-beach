@@ -155,6 +155,28 @@ describe('handshake', () => {
         expect(s.host_.error).toMatchObject({ reason: 'invalid' });
       });
     }
+    it('carries the playtest moves (#2982), and only the version this build plays', async () => {
+      const s = setup({ rules: { ...QUICK, moves: 1 }, expectRules: { ...QUICK, moves: 1 } });
+      await s.pump(); s.host.start(); await s.pump(5);
+      expect(s.started.value?.rules).toEqual({ ...QUICK, moves: 1 });
+      for (const moves of [0, 2, '1', null]) {
+        const bad = setup({ rules: QUICK, tamper: m => (m.t === 'hello' ? { ...m, rules: { ...m.rules, moves } } as NetMsg : m) });
+        await bad.pump();
+        expect(bad.preview.error, String(moves)).toMatchObject({ reason: 'invalid' });
+      }
+    });
+    it('a playtest and a normal quick match refuse each other (#2982)', async () => {
+      for (const [rules, expectRules] of [[{ ...QUICK, moves: 1 }, QUICK], [QUICK, { ...QUICK, moves: 1 }]] as const) {
+        const s = setup({ rules, expectRules });
+        await s.pump();
+        expect(s.preview.error).toMatchObject({ reason: 'invalid' });
+      }
+    });
+    it('a normal hello has no field for the moves (#2982)', async () => {
+      const sent: NetMsg[] = [], s = setup({ rules: QUICK, tamper: m => { sent.push(m); return m; } });
+      await s.pump();
+      expect(JSON.stringify(sent.find(m => m.t === 'hello'))).not.toContain('moves');
+    });
     it('without expectRules a custom-rule room is unaffected', async () => {
       const s = setup();
       await s.pump();

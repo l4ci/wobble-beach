@@ -454,7 +454,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   const rng = seededRng(result.seed), line = switchChannel(channel);
-  const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
+  const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY, moves: result.rules.moves !== undefined });
   // Every per-match field starts from its one definition; only the handshake's values differ from it.
   Object.assign(o, freshOnlineMatch(), {
     phase: 'playing', rng, now, present, peerGone, channel: line, lockstep,

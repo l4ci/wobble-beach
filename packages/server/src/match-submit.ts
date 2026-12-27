@@ -46,9 +46,9 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   // A bot personality (#1724) must be one the boundary knows, like the level; none plays `classic`. Online has no bot: not stored.
   const personality = req.mode === 'online' ? undefined : req.personality;
   if (personality && !personality.every(isBotPersonality)) return null;
-  // A playtest (#2982) is a match against the bot with the moves this server plays; any other request for moves gets no ticket.
+  // A playtest (#2982) is a match against the bot or online with the moves this server plays; any other request for moves gets no ticket.
   const { moves } = req.rules;
-  if (moves !== undefined && (moves !== MOVES_VERSION || req.mode !== 'bot')) return null;
+  if (moves !== undefined && (moves !== MOVES_VERSION || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
     custom, ...(moves === undefined ? {} : { moves }),
