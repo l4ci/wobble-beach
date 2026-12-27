@@ -188,6 +188,8 @@ online-event-end composition
 online-event-end-expired composition
 online-event-status composition
 online-link-status composition
+perf-history composition
+perf-overlay composition
 online-lobby composition
 online-lobby-spectators composition
 online-match-phases composition

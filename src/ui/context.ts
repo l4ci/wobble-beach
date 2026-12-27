@@ -15,6 +15,7 @@ import type { ReplayViewerUi } from './contracts/replay';
 import type { LiveWatchUi } from './contracts/live-watch';
 import type { SpectatorsUi } from './components/spectator-choice';
 import type { CupUi } from './contracts/online-tournament';
+import type { PerfEntryUi } from './contracts/perf';
 import type { SessionView, SessionQuery } from './contracts/session';
 import type { UiActions, ProfileActions } from './contracts/actions';
 import type { ScreenRegistry } from './contracts/screen-registry';
@@ -54,6 +55,8 @@ export interface UiContext extends DevicePorts {
   spectators?: SpectatorsUi;
   /** The tournament between devices (#2892). */
   cup?: CupUi;
+  /** The way to the last online match of the performance overlay (#2967). */
+  perf?: PerfEntryUi;
   /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */
   viewZoom?: ViewZoomUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ readonly refused?: boolean };

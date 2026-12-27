@@ -340,3 +340,15 @@ describe('Display grouping (#1625)', () => {
     expect(f.buttons('c-gimmicks')[0].getAttribute('aria-checked')).toBe(String(saved));
   });
 });
+
+it('gives the performance overlay its place under the switch, for the way to the last online match (#2967)', () => {
+  const d = dom(), entry = vi.fn();
+  const ctx = fakePorts<SettingsPorts>({
+    hasTilt: false, hasCoarse: false, hasFine: true, session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: { fps: true }, profile: null, purist: false },
+    query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => [] },
+    actions: {}, profileActions: {}, router: { show() {} }, perf: { entry },
+  });
+  mountSettings(d.root, ctx).render();
+  expect(entry).toHaveBeenCalledTimes(1);
+  expect(entry.mock.calls[0]![0].id).toBe('settings-perf');
+});

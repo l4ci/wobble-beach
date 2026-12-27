@@ -1,6 +1,7 @@
 import { SETTINGS_DEF } from './defs';
 import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
+import type { PerfEntryUi } from '../contracts/perf';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
 import type { Device } from '../../config/types';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
@@ -86,6 +87,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
         <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
         <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
+        <div id="settings-perf" hidden></div>
         <div class="row"><span class="rl" id="l-shake" data-i18n="screens.settings.fx.screenShake"></span><span class="swhost" id="c-shake"></span></div>
         <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button></div>
         <p id="settings-zoom-note" class="hint" data-i18n="screens.settings.zoomNone" hidden></p>
@@ -120,6 +122,7 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
   cloud?: { admin: AdminUi } | null;
   fullscreen?: FullscreenUi;
+  perf?: PerfEntryUi;
   /** Optional safe language-selection port for catalogues that preview future choices. */
   languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
 }
@@ -339,6 +342,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     toggleSwitch($('c-fps'), fx.fps, value => {
       fx.fps = value; a.saveSettings(); renderSettingsKeepingPlace();
     }, { labelledBy: 'l-fps' });
+    ctx.perf?.entry($('settings-perf'));
     toggleSwitch($('c-shake'), fx.screenShake, value => {
       fx.screenShake = value; a.saveSettings(); renderSettingsKeepingPlace();
     }, { labelledBy: 'l-shake' });

@@ -1,7 +1,7 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
 import { mountMatchViewers } from '../../ui/components/match-viewers';
-import { mountLinkStatus } from '../../ui/components/link-status';
+import { mountLinkStatus, type LinkScoreBox } from '../../ui/components/link-status';
 import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
@@ -174,6 +174,8 @@ export interface MatchScreens {
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
+  /** Where the canvas draws the score block, in CSS pixels; null without a match. */
+  scoreBox(): LinkScoreBox | null;
   /** The eye with the number of spectators, for the two players (#2895). */
   matchViewers: ReturnType<typeof mountMatchViewers>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
@@ -336,5 +338,5 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
   const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); } });
   const rotateHint = mountRotateHint(document.body);
-  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, matchViewers, onlinePause, appControls, hud, showControlHint };
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, scoreBox, matchViewers, onlinePause, appControls, hud, showControlHint };
 }
