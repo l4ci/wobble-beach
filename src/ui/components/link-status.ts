@@ -31,8 +31,11 @@ export function createLinkTracker(): (view: LinkView) => { quality: LinkQuality 
   };
 }
 
-const BARS = [1, 2, 3].map(n => `<rect class="lb lb${n}" x="${n * 6 - 3}" y="${18 - n * 5}" width="4" height="${n * 5 + 1}" rx="1"/>`).join('');
+/** The bars of the mark; the performance overlay draws the same ones (#2967). */
+export const linkBars = (): string => [1, 2, 3].map(n => `<rect class="lb lb${n}" x="${n * 6 - 3}" y="${18 - n * 5}" width="4" height="${n * 5 + 1}" rx="1"/>`).join('');
 const FILLED: Record<LinkQuality, number> = { good: 3, fair: 2, poor: 1 };
+/** How many bars a step fills. */
+export const filledBars = (quality: LinkQuality): number => FILLED[quality];
 
 /** The score block on screen in CSS pixels; the notice docks centred under it. */
 export interface LinkScoreBox { left: number; right: number; bottom: number }
@@ -44,7 +47,7 @@ export interface LinkScoreBox { left: number; right: number; bottom: number }
  */
 export function mountLinkStatus(root: HTMLElement, read: () => LinkView, scoreBox?: () => LinkScoreBox | null): { el: HTMLElement; render(): void } {
   root.insertAdjacentHTML('beforeend', `<div id="link-status" hidden>
-    <span id="link-mark" role="img"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${BARS}</svg></span>
+    <span id="link-mark" role="img"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">${linkBars()}</svg></span>
     <span id="link-wait" role="status"></span>
   </div>`);
   const el = root.lastElementChild as HTMLElement;

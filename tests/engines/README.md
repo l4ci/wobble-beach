@@ -12,6 +12,7 @@
 - `webrtc.spec.ts` (chromium only): side A (`__wbNetHost`) and side B (`__wbNetJoin`) in two browser contexts over a real signaling server and a DataChannel, 1000 ticks, delay 3. If the local connection fails on mDNS, `--disable-features=WebRtcHideLocalIpsWithMdns` helps for this spec.
 - `online-app.spec.ts` (chromium only): the built app in several browser contexts over the real signaling server and WebRTC. As with `webrtc.spec.ts`, mDNS in WebKit blocks the local connection between contexts.
 - `weekly-event-online-app.spec.ts` (chromium only, same reason): the weekly event in the built app; a quick pair stays separate from a waiting Standard seeker, and a code-room guest receives the locked rules and the event label before kickoff.
+- `perf-overlay-app.spec.ts` (chromium only, same reason): the performance overlay in a real match, on for one player and off for the other; one page stands still for three seconds, and the loss is in the kept history of the last match.
 - `live-watch-app.spec.ts` (chromium only, same reason): a guest watches a real quick match of two others (#2895), from the strip on the play screen through the list to the end panel; the spectator's state is checked against the players' checksums.
 - `online-tournament.spec.ts` (chromium only, same reason): three guests play a whole tournament between devices (#2892) through the real server; a host who leaves, a removed and a banned player; a broken connection and a frozen page, with the return in time and too late.
 

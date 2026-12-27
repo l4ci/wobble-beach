@@ -17,6 +17,7 @@ const RAW = /\b(?:S|s|session)\.online\b/;
 const EXCEPTIONS: Record<string, string> = {
   'app/debug-hook.ts': 'the test hook drives and dumps the raw online state for the browser suites',
   'app/frame.ts': "the render loop reads the runner's prediction preview and the match seed for the scenery",
+  'app/perf-monitor.ts': 'the performance overlay measures the running match: its phase, the runner statistics and the tick (#2967)',
   'app/quest-context.ts': 'quest snapshots need the skin of each side; `OnlineLook` carries none',
   'app/settings-ui.ts': 'settings gating reads the runner identity, the control lock and the local pause',
   'app/navigation/wire.ts': 'leaving a room depends on whether a runner exists',

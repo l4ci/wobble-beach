@@ -9,7 +9,7 @@ const PINNED = 'sha-256 PEER';
 
 function link(remoteFingerprint: string): PeerLink & { close: ReturnType<typeof vi.fn> } {
   return {
-    channel: {} as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint,
+    channel: {} as never, close: vi.fn(), onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint,
   } as never;
 }
 

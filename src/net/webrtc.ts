@@ -1,5 +1,5 @@
 import type { MatchTicket } from '@wobble/shared/protocol';
-import type { IceServer } from '../config/net';
+import type { IceServer, LinkPath } from '../config/net';
 import type { TurnRefusal } from '../config/online-view';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
@@ -43,6 +43,8 @@ export interface PeerLink {
   /** How long ago the last message of the other side arrived; from the opening while there was none. */
   silentMs(): number;
   pairType(): Promise<PairType>;
+  /** The path in use now, in the words of the performance overlay; it can change while the link stands (#2967). */
+  path(): Promise<LinkPath>;
   /**
    * The DTLS fingerprint(s) of the other side, from its description; DTLS made sure it holds the key. With one
    * `certificate` per page session it stays the same across reconnects, so a stranger in the freed seat shows another one.
@@ -194,15 +196,34 @@ function classifyPair(local: PairType, remote: PairType): PairType {
   return local;
 }
 
-async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
+/** Both ends of the pair in use, as the browser reports them. */
+async function pairOf(pc: RTCPeerConnection) {
   const reports: Record<string, unknown>[] = [];
   (await pc.getStats()).forEach(r => { reports.push(r as Record<string, unknown>); });
   const byId = (id: unknown) => reports.find(r => r.id === id);
   const selected = byId(reports.find(r => r.type === 'transport')?.selectedCandidatePairId);
   const pair = selected ?? reports.find(r => r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated === true);
-  const local = candidateType(byId(pair?.localCandidateId)?.candidateType);
-  if (local === 'unknown') return local;
-  return classifyPair(local, candidateType(byId(pair?.remoteCandidateId)?.candidateType));
+  const near = byId(pair?.localCandidateId);
+  return { near, local: candidateType(near?.candidateType), remote: candidateType(byId(pair?.remoteCandidateId)?.candidateType) };
+}
+
+async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
+  const { local, remote } = await pairOf(pc);
+  return local === 'unknown' ? local : classifyPair(local, remote);
+}
+
+/**
+ * Stricter than `classifyPair` in one point: a host candidate can have a public address (IPv6), so a remote found through
+ * STUN is the internet. Of the browser's report only the type and the protocol leave this function, never an address.
+ */
+async function pathOf(pc: RTCPeerConnection): Promise<LinkPath> {
+  const { near, local, remote } = await pairOf(pc);
+  const type = local === 'unknown' ? local : classifyPair(local, remote);
+  const by = near?.relayProtocol ?? near?.protocol;   // through a relay: how this device talks to it
+  return {
+    kind: type === 'unknown' || type === 'relay' ? type : type === 'host' && remote !== 'srflx' ? 'lan' : 'net',
+    transport: by === 'udp' ? by : by === 'tcp' || by === 'tls' ? 'tcp' : null,
+  };
 }
 
 function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
@@ -263,6 +284,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     onWeak(cb) { weakCbs.add(cb); return () => { weakCbs.delete(cb); }; },
     silentMs: () => Date.now() - heardAt,
     pairType: () => pairTypeOf(pc),
+    path: () => pathOf(pc),
     remoteFingerprint: fingerprintOf(pc.remoteDescription?.sdp),
   };
 }

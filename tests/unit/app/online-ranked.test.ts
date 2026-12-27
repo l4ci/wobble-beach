@@ -47,6 +47,7 @@ function fakeLink() {
     channel, close: vi.fn(() => { for (const cb of cbs.splice(0)) cb(); }),
     onClose(cb: () => void) { cbs.push(cb); return () => {}; },
     pairType: (): Promise<'host'> => Promise.resolve('host'),
+    path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }),
     onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: 'sha-256 PEER',
   };
 }

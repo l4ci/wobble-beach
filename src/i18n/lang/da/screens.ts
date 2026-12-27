@@ -128,7 +128,7 @@ export const daScreens = {
   'screens.settings.fx.sea': "Hav",
   'screens.settings.fx.shadows': "Skygger",
   'screens.settings.fx.particles': "Partikler",
-  'screens.settings.fx.fps': "FPS-visning",
+  'screens.settings.fx.fps': "Ydelsesvisning",
   'screens.settings.fx.screenShake': "Skærmrystelser",
   'screens.settings.zoom': 'Zoomniveau',
   'screens.settings.zoomValue': '{n} %',

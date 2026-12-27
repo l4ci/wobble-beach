@@ -39,3 +39,6 @@ export const RECONNECT_MS = 60_000;
 export const OVER_GRACE_MS = 15_000;
 /** Offline and scheduling gaps between the two peers' clocks that an honest claim can show; the guest allows this much when checking one. */
 export const PEER_CLOCK_SLACK_MS = 3_000;
+
+/** How the two devices reach each other, in the words a player reads: never an address (#2967). */
+export interface LinkPath { kind: 'lan' | 'net' | 'relay' | 'unknown'; transport: 'udp' | 'tcp' | null }

@@ -1,4 +1,6 @@
-import { fpsOverlayVisible } from './fps-overlay';
+import { createPerfOverlay, fpsOverlayVisible } from './fps-overlay';
+import { localStorageKv } from '../storage/local-storage-repository';
+import type { FpsInfo } from '../game/loop';
 import type { createMenu } from './menu';
 import type { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { buildAccount, startAccount } from './wire/account';
@@ -47,8 +49,8 @@ export interface Wired {
   syncBoard(): void;
   refreshAccountViews(): void;
   prepareCollectionReload(): void;
-  /** Whether the FPS counter may be painted on the current screen. */
-  fpsVisible(): boolean;
+  /** After each frame: the performance overlay, while its switch is on (#2967). */
+  perfFrame(info: FpsInfo): void;
   /** Mounts the screens fetched on first open (#1878): at idle after the menu works, or before it in test builds. */
   /** Starts loading the late screens' code, mounting nothing (#1878). */
   warmScreens(): void;
@@ -115,8 +117,12 @@ export function wire(core: AppCore): Wired {
   account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
   resetChallengeIdentity = challenges.reset;
   const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
+  const perf = createPerfOverlay({
+    app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
+    visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()), scoreBox: () => matchScreensSlot.ref.scoreBox(),
+  });
   const context = buildUiContext({
-    challenges, live, cup,
+    challenges, live, cup, perf,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     input: inputSlot.ref,
@@ -160,7 +166,7 @@ export function wire(core: AppCore): Wired {
       if (!pending && h.router.visible() === 'm-account') url.hash = '';
       history.replaceState(history.state, '', url);
     },
-    fpsVisible: () => fpsOverlayVisible(h.menu.menuOpen(), h.router.visible()),
+    perfFrame: perf.frame,
     sweepOpenMatches: () => h.openMatches.sweep(),
     warmScreens: () => { h.lazy.warm(); },
     preloadScreens: () => h.lazy.preload(),

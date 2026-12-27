@@ -4,7 +4,7 @@ import { pickDaytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, type LinkPath } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
@@ -159,6 +159,10 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   peerPublicId(): string | null;
   /** How many people watch the running match (#2895). */
   viewers(): number;
+  /** The path of the link in use, asked now (#2967); null without a link. */
+  linkPath(): Promise<LinkPath> | null;
+  /** How long nothing came from the other side (#2967); 0 without a link. */
+  silentMs(): number;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
@@ -649,6 +653,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     peerPublicId: () => peerPublicId.confirmed(),
     look: () => lookOf(own()),
     viewers: () => signal.viewers,
+    linkPath: () => attempts.current().run(r => r.link?.path()) ?? null,
+    silentMs: () => attempts.current().run(r => r.link?.silentMs()) ?? 0,
     retry() { lastStart?.(); },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);

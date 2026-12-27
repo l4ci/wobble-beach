@@ -1,0 +1,104 @@
+import { expect, type Page } from '@playwright/test';
+import { test } from './signaling';
+import { closeOpenedPages, openApp } from './online-player';
+import { playFirstMatch } from '../support/first-match';
+import { decodePerfHistory } from '../../src/storage/perf-history';
+import { KEYS } from '../../src/storage/keys';
+
+// Performance overlay (#2967) in the built app: a real match over a real WebRTC link, switch on for Anna and off for Ben.
+test.afterEach(closeOpenedPages);
+
+const SIZES = [[390, 844], [844, 390], [568, 320], [320, 568], [1280, 800]] as const;
+const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
+const stored = (page: Page) => page.evaluate(key => localStorage.getItem(key), KEYS.perfHistory);
+
+async function display(page: Page): Promise<void> {
+  await page.click('#settings-button');
+  await page.click('#settings-tab-display');
+}
+async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
+
+test('shows the real connection to the player with the switch on, and keeps the match until the switch goes off', async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const a = await openApp(browser, 'Anna'), b = await openApp(browser, 'Ben', 3);
+  for (const { page } of [a, b]) { page.setDefaultTimeout(10_000); await playFirstMatch(page); }
+  await display(a.page);
+  await expect(a.page.locator('#l-fps')).toHaveText('Leistungsanzeige');
+  await toggle(a.page);
+  await expect(a.page.locator('#settings-perf')).toBeHidden();
+  await a.page.keyboard.press('Escape');
+  const overlay = a.page.locator('#perf-overlay');
+  await expect(overlay).toBeVisible();
+  await expect(overlay).not.toHaveAttribute('data-link');   // the menu has no connection
+
+  for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await page.click('#oc-quick'); }
+  await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
+  await expect(overlay).toHaveAttribute('data-link', '');
+  await expect(overlay.locator('.po-fps')).toHaveText(/^\d+ FPS · \d+\.\d ms$/);
+  await expect(overlay.locator('.po-link > span')).toHaveText(/^(gut|mittel|schwach) · \d+ ms ± \d+ ms$/, { timeout: 15_000 });
+  await expect(overlay.locator('.po-path')).toHaveText('Direkt, gleiches Netz · UDP');
+  await expect(overlay.locator('.po-wait')).toHaveText(/^Gewartet: \d+,\d s$/);
+  expect(await overlay.textContent()).not.toMatch(/\d+\.\d+\.\d+\.\d+|localhost|Ben/);
+  await expect(a.page.locator('#link-mark')).toBeHidden();
+  // Off: the match looks as before, and nothing of the overlay is there.
+  await expect(b.page.locator('#link-mark')).toBeVisible();
+  await expect(b.page.locator('#perf-overlay')).toHaveCount(0);
+
+  for (const [width, height] of SIZES) {
+    await a.page.setViewportSize({ width, height });
+    await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
+    const own = (await overlay.boundingBox())!;
+    for (const id of ['#menubtn', '#settings-button']) {
+      const other = await a.page.locator(id).boundingBox();
+      if (other) expect(own.x + own.width <= other.x || own.y >= other.y + other.height, `${id} at ${width}x${height}`).toBe(true);
+    }
+    await a.page.screenshot({ path: info.outputPath(`match-${width}x${height}.png`) });
+  }
+  await b.page.screenshot({ path: info.outputPath('match-off.png') });
+
+  await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
+  await expect.poll(() => phase(a.page), { timeout: 10_000 }).toBe('reconnecting');
+  await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
+  await a.page.waitForTimeout(1500);   // real wait: the new link is heard before the next silence starts
+  // Ben's page stands still for three seconds: Anna gets no packet in that time.
+  const debug = await b.page.context().newCDPSession(b.page);
+  await debug.send('Debugger.enable');
+  await debug.send('Debugger.pause');
+  await a.page.waitForTimeout(3000);   // real wait: the length of the silence
+  await expect(overlay.locator('.po-wait')).not.toHaveText('Gewartet: 0,0 s');
+  await debug.send('Debugger.resume'); await debug.detach();
+  await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
+  await b.page.keyboard.press('Escape');
+  await b.page.click('#p-main');
+  await expect.poll(() => phase(a.page), { timeout: 15_000 }).toBe('ended');
+
+  const open = a.page.locator('#oe-perf button');
+  await expect(open).toBeVisible();
+  const history = decodePerfHistory((await stored(a.page))!)!;
+  expect(history.samples.length).toBeGreaterThan(2);
+  expect(history.samples.length).toBeLessThanOrEqual(Math.ceil(history.length / 1000) + 1);
+  expect(history.paths[0]).toMatchObject({ kind: 'lan', transport: 'udp' });
+  const loss = history.events.filter(e => e.kind === 'lost').sort((x, y) => y.ms - x.ms)[0]!;
+  expect(loss.ms).toBeGreaterThan(2000); expect(loss.ms).toBeLessThan(6000);
+  expect(await stored(b.page)).toBeNull();
+  await expect(b.page.locator('#oe-perf')).toBeHidden();
+  for (const [width, height] of SIZES) {
+    await a.page.setViewportSize({ width, height });
+    await a.page.screenshot({ path: info.outputPath(`result-${width}x${height}.png`) });
+    await open.click();
+    await expect(a.page.locator('#perf-last li[data-event=lost]').first()).toHaveText(/^Verbindung \d+ Sekunden? weg bei 0:\d\d$/);
+    await a.page.waitForTimeout(400);   // real wait: the popup's entry motion, for the picture
+    await a.page.screenshot({ path: info.outputPath(`last-${width}x${height}.png`) });
+    await a.page.keyboard.press('Escape');
+    await expect(a.page.locator('#perf-last')).toHaveCount(0);
+  }
+
+  await a.page.click('#oe-leave');
+  await display(a.page);
+  await expect(a.page.locator('#settings-perf button')).toBeVisible();
+  await a.page.screenshot({ path: info.outputPath('settings.png') });
+  await toggle(a.page);
+  await expect(a.page.locator('#settings-perf')).toBeHidden();
+  expect(await stored(a.page)).toBeNull();
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
