@@ -224,6 +224,39 @@ describe('3, 2, 1 after an online pause (#2966)', () => {
     expect(stood).toBeLessThan(PAUSE_BUDGET_MS + pauses + ways);
     agree(d);
   });
+  it('counts the same time on both sides when the guest breaks off its own countdown again and again on a slow link', () => {
+    const d = duel([KIT, KIT], 9);
+    d.pause(1); d.step(8);
+    for (let n = 0; n < 40; n++) { d.resume(1); d.step(40); d.pause(1); d.step(20); }
+    // The guest checks the end of its allowance against its own measure: without the same count it refuses for seconds.
+    for (let n = 0; n < 1800 && !d.peers[0].app.session.online.canEndPause; n++) d.step();
+    onlineMatch(d.peers[0].app).endPause(); d.step(60);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
+  });
+  it.each([0, 1] as const)('a link lost during the countdown of side %i takes the number away, and the match goes on when it is back', side => {
+    const d = duel(); d.pause(side); d.step(30); d.resume(side); d.step(50);
+    expect(d.peers.map(p => shown(p.app) !== null)).toEqual([true, true]);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
+    const used = d.used(side), at = [d.ticks(0), d.ticks(1)];
+    d.step(200);
+    expect(d.peers.map(p => shown(p.app))).toEqual([null, null]);
+    expect([d.ticks(0), d.ticks(1)]).toEqual(at);
+    expect(d.used(side)).toBe(used); expect(used).toBeLessThan(1700);   // only the time it ran, and none without a link
+    d.relink(fakeLink({ seed: 4, minLatency: 3, maxLatency: 3 }));
+    expect(Math.max(...d.restart())).toBeLessThan(40);
+    d.step(300); agree(d);
+  });
+  it.each([0, 1] as const)('side %i leaves during the countdown: the match ends on both sides and no number stays', side => {
+    const d = duel(), other = (1 - side) as Side;
+    d.pause(side); d.step(30); d.resume(side); d.step(50);
+    expect(d.peers.map(p => shown(p.app) !== null)).toEqual([true, true]);
+    const at = d.ticks(other);
+    onlineMatch(d.peers[side].app).leave(); d.step(150);
+    expect(d.peers.map(p => p.app.session.online.phase)).not.toContain('playing');
+    expect(d.peers[other].app.session.online.endReason).toBe('left');
+    expect(d.peers.map(p => [p.app.session.resume, /^[123]$/.test(p.app.session.hud.zoomFx?.text ?? '')])).toEqual([[null, false], [null, false]]);
+    expect(d.ticks(other)).toBeLessThanOrEqual(at + 1);   // the end itself lets one tick through, also out of a plain pause
+  });
   it('goes on at once when less than two seconds of the allowance are left', () => {
     const d = duel(); d.pause(1); d.step(29 * 60); d.resume(1);
     expect(Math.max(...d.restart())).toBeLessThan(20);

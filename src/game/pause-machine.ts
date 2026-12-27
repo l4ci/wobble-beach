@@ -163,7 +163,7 @@ const finish = (c: Cx, result: PauseTerminal): void => {
 };
 const apply = (c: Cx, side: Side, reason: PauseReason | null, version: number): void => {
   const { s } = c;
-  stopCount(s, c.env.now); remember(c);
+  stopCount(s, c.env.now, side); remember(c);
   const a = s.accounts[side];
   if (a.reason !== reason) {
     if (a.reason) a.used += a.elapsed;
@@ -291,7 +291,10 @@ function receive(c: Cx, msg: PauseWire): void {
       if (s.side !== 0 || msg.rev !== s.rev || msg.seq !== s.accounts[1].seq) break;
       if (msg.point && !s.point) { s.point = true; s.rev++; s.agreed = -1; s.pending = null; snapshot(c); break; }
       // The guest started half a round trip after this side: with that much added both go on in the same moment.
-      if (s.resumePending && s.counting) s.counting = { ...s.counting, from: (s.counting.from + c.env.now) / 2 };
+      if (s.resumePending && s.counting) {
+        const way = (c.env.now - s.counting.from) / 2;
+        s.counting = { ...s.counting, from: s.counting.from + way, way };
+      }
       s.agreed = s.rev; s.resumePending = false;
       break;
     case 'pause-expire':

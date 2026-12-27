@@ -68,6 +68,9 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     await page.keyboard.press('Escape'); await page.evaluate(() => window.__tick(300));
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).timer).toBe(remaining);
     await page.click('#p-resume');
+    // 3, 2, 1 (#2966) stands in for the announcement and takes none of its time.
+    await page.evaluate(() => window.__tick(120));
+    expect((await page.evaluate(() => window.__wbDebug!.setBreak())).timer).toBe(remaining);
     await page.evaluate(() => window.__tick(225)); // 3.75 active seconds: still readable at Turbo.
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).text).toBe(start.text);
     await page.evaluate(() => window.__tick(40));

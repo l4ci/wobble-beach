@@ -65,8 +65,8 @@ export function holdsOnline(app: AppState, sinks: Pick<EffectSinks, 'countdownSo
   return left > 0;
 }
 
-/** Whose Resume started the countdown of an online match, and since when. */
-export interface Counting { side: Side; from: number }
+/** Whose Resume started the countdown of an online match, and since when. `way`: on the host, how long a message of the guest takes. */
+export interface Counting { side: Side; from: number; way: number }
 
 /** Milliseconds left of the countdown the protocol state holds; 0 = none. */
 export const countdownLeft = (s: Pick<PauseState, 'counting'>, now: number): number => s.counting ? Math.max(0, s.counting.from + RESUME_COUNTDOWN_MS - now) : 0;
@@ -77,13 +77,16 @@ export const countdownLeft = (s: Pick<PauseState, 'counting'>, now: number): num
  * measure. A pause that ended without a link (`restoring`) starts none.
  */
 export function startCount(s: PauseState, side: Side, env: PauseEnv): void {
-  if (env.counts && !s.restoring && s.accounts.every(a => !a.reason) && s.accounts[side].used + RESUME_COUNTDOWN_MS <= PAUSE_BUDGET_MS) s.counting = { side, from: env.now };
+  if (env.counts && !s.restoring && s.accounts.every(a => !a.reason) && s.accounts[side].used + RESUME_COUNTDOWN_MS <= PAUSE_BUDGET_MS) s.counting = { side, from: env.now, way: 0 };
 }
-/** Over or interrupted: only the time it ran counts. */
-export function stopCount(s: PauseState, now: number): void {
+/**
+ * Over or interrupted: only the time it ran counts. `by`: whose message ended it. That of the guest was one way old on the host, and
+ * without this the host would count more than the guest, which then refuses the end of its allowance.
+ */
+export function stopCount(s: PauseState, now: number, by: Side = 0): void {
   const k = s.counting;
   if (!k) return;
-  const ms = Math.min(RESUME_COUNTDOWN_MS, now - k.from);
+  const ms = Math.min(RESUME_COUNTDOWN_MS, Math.max(0, now - k.from - (by ? k.way : 0)));
   s.counting = null;
   if (s.side === 0) s.accounts[k.side].used += ms; else if (k.side === 1) s.ownUsed += ms;
 }
