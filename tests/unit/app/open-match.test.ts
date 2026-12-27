@@ -467,7 +467,7 @@ describe('the open bot match belongs to the active profile, whatever mode the me
     await settle();
     expect(b.s.match.phase).toBe('paused');
     b.facade.resumeGame();
-    b.tick(20);
+    b.tick(140);   // 3, 2, 1 (#2966), then 20 ticks of play
     b.facade.pauseGame();   // the pause writes the match at its exact tick
     expect(readOpenMatches(kv).map(e => e.profileId)).toEqual(['p1']);
     expect(b.open.entry()!.replay).not.toEqual(before);

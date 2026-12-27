@@ -32,6 +32,7 @@ for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participa
   await expect(page.locator('#c-settings-dev1').getByRole('button', { name: /Maus|Mouse/ })).toHaveClass(/\bon\b/);
   await page.locator('#c-settings-dev1').getByRole('button', { name: /← ↑ →/ }).click();
   await page.click('#m-settings-back'); await page.click('#p-resume');
+  await page.evaluate(() => window.__tick(120));   // 3, 2, 1 (#2966), then play
   await page.evaluate(() => window.__tick(40));
   const positions = () => page.evaluate(() => window.__wbDebug!.online.world().blobs.map(b => b.x));
   const before = await positions();

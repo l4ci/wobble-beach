@@ -109,6 +109,7 @@ export function personalityField(p: PersonalityPair): { personality?: [BotPerson
 /** Shared match reset (newGame, onMatchRestarted): rules, message, confetti. */
 export function resetMatchHud(app: AppState): void {
   const s = app.session;
+  s.resume = null;
   applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
 }
 

@@ -23,7 +23,7 @@ const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
 
-function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) => InputFrame = () => IDLE): Peer {
+function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) => InputFrame = () => IDLE, now?: () => number): Peer {
   const app = createAppState({ createFxState, rng: seededRng(side + 1) });
   const recorded: number[] = [];
   const hold = { frame: IDLE, tick: 0 };
@@ -37,7 +37,7 @@ function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) 
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(hold.tick++), IDLE], updateDecor() {}, sinks };
-  onlineMatch(app).start({ result: hs, side, channel: link.ends[side], build: 'b' });
+  onlineMatch(app).start({ result: hs, side, channel: link.ends[side], build: 'b', now });
   return { app, deps, recorded, frames: () => hold.frame, hold };
 }
 
@@ -461,9 +461,11 @@ describe('260 confirmed terminal ownership', () => {
 
 describe('confirmed online set break', () => {
   it.each([[0.75, 210], [1, 270], [1.25, 330], [1.5, 390]])('holds the winner across delayed/reordered input and pause at speed %s', (speed, duration) => {
-    const link = fakeLink({ seed: 287, minLatency: 1, maxLatency: 4, jitter: 0.8, duplicate: 0.5 });
+    const raw = fakeLink({ seed: 287, minLatency: 1, maxLatency: 4, jitter: 0.8, duplicate: 0.5 });
+    let clock = 0;   // the countdown after the pause (#2966) runs on it
+    const link: FakeLink = { ends: raw.ends, advance() { clock += 1000 / 60; raw.advance(); } }, now = (): number => clock;
     const hs = result({ rules: { ...RULES, custom: { ...CUSTOM_DEFAULT, on: true, speed, sets: 3, points: 5 } } });
-    const peers: [Peer, Peer] = [peer(0, link, hs), peer(1, link, hs)];
+    const peers: [Peer, Peer] = [peer(0, link, hs, undefined, now), peer(1, link, hs, undefined, now)];
     const transitions: number[][] = [[], []], sums: number[][] = [[], []];
     for (const [i, p] of peers.entries()) {
       const m = p.app.session.match;
