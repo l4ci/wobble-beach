@@ -10,6 +10,18 @@ it('arrow keys step through the chips and wrap, Home and End jump, other keys do
   expect(chipKeyTarget(4, 1, 'a')).toBe(-1);
   expect(chipKeyTarget(0, 0, 'ArrowRight')).toBe(-1);
 });
+// #2934: in a column up and down move, and nothing wraps: up from the first button goes on to the controls above.
+it('a column takes the up and down keys and leaves left and right to the menu', () => {
+  expect(chipKeyTarget(4, 1, 'ArrowDown', true)).toBe(2);
+  expect(chipKeyTarget(4, 1, 'ArrowUp', true)).toBe(0);
+  expect(chipKeyTarget(4, 3, 'ArrowDown', true)).toBe(-1);
+  expect(chipKeyTarget(4, 0, 'ArrowUp', true)).toBe(-1);
+  expect(chipKeyTarget(4, 1, 'ArrowRight', true)).toBe(-1);
+  expect(chipKeyTarget(4, 1, 'ArrowLeft', true)).toBe(-1);
+  expect(chipKeyTarget(4, 2, 'Home', true)).toBe(0);
+  expect(chipKeyTarget(4, 1, 'End', true)).toBe(3);
+  expect(chipKeyTarget(4, 1, 'ArrowDown')).toBe(-1);
+});
 it('renders one tab button per chip: icon, label, only the active one in the Tab cycle', () => {
   const html = chipRowHtml([{ id: 'a', label: 'Alpha', icon: 'achievement:star' }, { id: 'b<', label: 'Beta', icon: 'cosmetic:palette' }], 'b<', 'panel');
   expect(html.match(/role="tab"/g)).toHaveLength(2);
@@ -34,7 +46,7 @@ it('a picture replaces the icon and keeps the name', () => {
 it('an arrow key the row uses goes no further; any other key does', () => {
   const chip = { dataset: { chip: 'a' }, closest: () => chip, focus() {} } as unknown as HTMLElement;
   const handlers: Record<string, (e: unknown) => void> = {};
-  const row = { setAttribute() {}, addEventListener: (type: string, run: (e: unknown) => void) => { handlers[type] = run; },
+  const row = { setAttribute() {}, getAttribute: () => null, addEventListener: (type: string, run: (e: unknown) => void) => { handlers[type] = run; },
     querySelectorAll: () => [chip, { dataset: { chip: 'b' } }], querySelector: () => null } as unknown as HTMLElement;
   vi.stubGlobal('CSS', { escape: (id: string) => id });
   const picked: string[] = [];

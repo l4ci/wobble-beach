@@ -1482,7 +1482,13 @@ test.describe('online duel in the app', () => {
         // The panel itself and every visible control in it stay out of the pill's box.
         const panel = document.querySelector(panelSel)!;
         const hits = [...panel.querySelectorAll<HTMLElement>('button, input, select, label, a[href], .chip, [role="button"], [tabindex]')]
-          .filter(e => e.getClientRects().length > 0).map(e => ({ e, r: rect(e) }))
+          .filter(e => e.getClientRects().length > 0).map(e => {
+            // A category scrolled out of its strip (#2934) is not on screen: only what the strip shows counts.
+            const r = rect(e), strip = e.closest('.cat-nav');
+            if (!strip || strip === e) return { e, r };
+            const s = rect(strip);
+            return { e, r: { left: Math.max(r.left, s.left), top: Math.max(r.top, s.top), right: Math.min(r.right, s.right), bottom: Math.min(r.bottom, s.bottom) } };
+          }).filter(({ r }) => r.right > r.left && r.bottom > r.top)
           .filter(({ r }) => Math.min(r.right, bar.right) > Math.max(r.left, bar.left) && Math.min(r.bottom, bar.bottom) > Math.max(r.top, bar.top))
           .map(({ e }) => e.id || e.className);
         return { bar, title, toastTop, hits, gaps: { title: gap(bar, title), panel: gap(bar, rect(panel)), toast: toastTop - bar.bottom },

@@ -344,3 +344,36 @@ it('a layer that closed nothing visible passes pad Back on to the screen (#2221)
   expect(gone).toHaveBeenCalledTimes(1);
   expect(back).toHaveBeenCalledTimes(1);
 });
+
+// #2934: the wardrobe's category column. Pad and keyboard come back to the chosen category, and nothing below the last button is a target.
+it('enters a column of tabs at the chosen one and does not fall out at its end', () => {
+  const t = setup(), rect = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
+  const column = { contains: (el: unknown) => (chips as unknown[]).includes(el), querySelector: () => chips[0], getBoundingClientRect: () => ({ ...rect(20, 100), bottom: 250 }) };
+  const chip = (top: number) => ({ ...t.tile, closest: (q: string) => q.includes('vertical') ? column : null, getBoundingClientRect: () => rect(20, top), focus() { (document as { activeElement: unknown }).activeElement = this; } });
+  const chips = [chip(100), chip(150), chip(200)], low = { ...t.tile, getBoundingClientRect: () => rect(200, 600), focus: t.tile.focus };
+  t.view.querySelectorAll.mockReturnValue([...chips, t.primary, low] as never);
+  t.primary.focus();
+  t.keyboard.menuAction('left');
+  expect(document.activeElement, 'left from the item beside the third button').toBe(chips[0]);
+  t.keyboard.menuAction('down'); t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(chips[2]);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(chips[2]);
+  t.keyboard.menuAction('right');
+  expect(document.activeElement).toBe(t.primary);
+});
+
+it('stays with the items beside a column of tabs on a press up or down', () => {
+  const t = setup(), rect = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
+  const column = { contains: () => false, querySelector: () => low, getBoundingClientRect: () => ({ ...rect(20, 100), bottom: 400 }) };
+  const put = (left: number, top: number, inColumn = false) => ({ ...t.tile, closest: (q: string) => inColumn && q.includes('vertical') ? column : null, getBoundingClientRect: () => rect(left, top), focus() { (document as { activeElement: unknown }).activeElement = this; } });
+  const low = put(20, 300, true), high = put(20, 100, true), item = put(100, 200), head = put(100, 20);
+  t.view.querySelectorAll.mockReturnValue([head, high, low, item] as never);
+  item.focus();
+  t.keyboard.menuAction('down');
+  expect(document.activeElement, 'the last item: nothing below it').toBe(item);
+  t.keyboard.menuAction('up');
+  expect(document.activeElement, 'past the column to the controls above').toBe(head);
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).not.toBe(head);
+});

@@ -11,7 +11,8 @@ import type { Page } from '@playwright/test';
  * `loss` and `delayMs` are read per datagram, so a run connects at 0 and switches them on afterwards: DTLS and ICE setup stay out of the figures.
  */
 export interface LossyForwarder {
-  loss: number;
+  /** Chance that a datagram is lost; a pair gives it for what `pages[0]` and what `pages[1]` sends. */
+  loss: number | readonly [number, number];
   /** One-way delay in ms added to every datagram; a pair gives the delay of what `pages[0]` and what `pages[1]` sends. A constant delay keeps the order. */
   delayMs: number | readonly [number, number];
   stats: { relayed: number; dropped: number };
@@ -57,7 +58,7 @@ export async function lossyForwarder(pages: Page[], seed = 1): Promise<LossyForw
   let paths: { dead: boolean }[] = [];
   let closed = false;
   const forwarder: LossyForwarder = { loss: 0, delayMs: 0, stats: { relayed: 0, dropped: 0 }, cut: () => { for (const p of paths) p.dead = true; paths = []; }, close: () => { closed = true; sockets.forEach(s => s.close()); } };
-  const pass = (path: { dead: boolean }) => { if (path.dead || random() < forwarder.loss) { forwarder.stats.dropped++; return false; } forwarder.stats.relayed++; return true; };
+  const pass = (path: { dead: boolean }, from: number) => { if (path.dead || random() < (typeof forwarder.loss === 'number' ? forwarder.loss : forwarder.loss[from]!)) { forwarder.stats.dropped++; return false; } forwarder.stats.relayed++; return true; };
   const later = (from: number, send: () => void) => {
     const go = () => { if (!closed) send(); }, ms = typeof forwarder.delayMs === 'number' ? forwarder.delayMs : forwarder.delayMs[from]!;
     if (ms > 0) setTimeout(go, ms); else go();
@@ -75,8 +76,8 @@ export async function lossyForwarder(pages: Page[], seed = 1): Promise<LossyForw
         const path = { dead: false };
         paths.push(path);
         let local: { address: string; port: number } | undefined;
-        const listen: Socket = createSocket('udp4', (msg, rinfo) => { local = rinfo; if (pass(path)) later(side, () => out.send(msg, port, ip)); });
-        const out: Socket = createSocket('udp4', msg => { if (local && pass(path)) later(1 - side, () => listen.send(msg, local!.port, local!.address)); });
+        const listen: Socket = createSocket('udp4', (msg, rinfo) => { local = rinfo; if (pass(path, side)) later(side, () => out.send(msg, port, ip)); });
+        const out: Socket = createSocket('udp4', msg => { if (local && pass(path, 1 - side)) later(1 - side, () => listen.send(msg, local!.port, local!.address)); });
         sockets.push(listen, out);
         p = Promise.all([bind(out), bind(listen)]).then(([, l]) => l);
         ports.set(key, p);

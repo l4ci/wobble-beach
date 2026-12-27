@@ -251,7 +251,6 @@ export const frScreens = {
   "screens.inv.default": "Par défaut",
   "screens.inv.categories": "Catégories",
   "screens.inv.seasons": "Saisons",
-  "screens.inv.wobble": "Wobble",
   "screens.inv.subcategories": "Sous-catégories",
   "screens.inv.cat.hair": "Cheveux",
   "screens.inv.cat.head-top": "Tête",

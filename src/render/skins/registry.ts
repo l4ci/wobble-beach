@@ -99,6 +99,7 @@ export function partForItem(id: string): SkinPart | undefined {
   const tint = item.tint;
   const part: SkinPart = tint ? { ...base, tint,
     draw: (ctx, f) => base.draw(ctx, { ...f, tint }),
+    ...(base.drawOver ? { drawOver: (ctx: CanvasRenderingContext2D, f: PartFrame) => base.drawOver!(ctx, { ...f, tint }) } : {}),
     ...(base.drawBehind ? { drawBehind: (ctx: CanvasRenderingContext2D, f: PartFrame) => base.drawBehind!(ctx, { ...f, tint }) } : {}),
   } : base;
   ITEM_PARTS.set(id, part);

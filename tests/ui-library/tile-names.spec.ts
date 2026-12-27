@@ -18,6 +18,9 @@ async function open(page: Page, id: string, locale: string, viewport: string): P
   await navigateCase(page, id, { frame: true, query: `&locale=${locale}&verify=off` });
 }
 
+/** Every category of the wardrobe: one list at every size (#2934). */
+const categories = (page: Page) => page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+
 /** Every tile of `grid`: its name, whether the name is cut, and the row facts. */
 const tiles = (page: Page, grid: string, tile: string, price: string) => page.locator(grid).evaluate((el, [tile, price]) => {
   return [...el.querySelectorAll<HTMLElement>(tile)].filter(t => t.getClientRects().length).map((t): Tile => {
@@ -61,15 +64,11 @@ for (const locale of ['en', 'de']) for (const viewport of VIEWPORTS) {
 
   test(`wardrobe grid names are readable in full in every category at ${viewport} (${locale})`, async ({ page }) => {
     await open(page, 'wardrobe-categories', locale, viewport);
-    const ids = (row: string) => page.locator(`${row} [data-chip]`).evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
-    // Level 1 entries (Wobble itself opens its second row), then every Wobble category (#2608).
-    const first = (await ids('#inv-cats')).filter(id => id !== 'wobble');
-    await pickTab(page, 'wobble');
-    const chips = [...first, ...await ids('#inv-subcats')];
+    const chips = await categories(page);
     expect(chips.length, 'wardrobe categories').toBeGreaterThan(1);
     for (const chip of chips) {
       await pickTab(page, chip);
-      await expect(page.locator(`#inv-cats [data-chip="${chip}"], #inv-subcats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator(`#inv-cats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
       check(await tiles(page, '#inv-grid', '.inv-tile', '.inv-lock'), `wardrobe ${chip} ${viewport} ${locale}`);
     }
   });
@@ -121,15 +120,14 @@ const nameFaults = (page: Page) => page.locator('#inv-grid').evaluate((grid, min
 
 for (const locale of LANGS) test(`every wardrobe name is whole and the prices of a row share one baseline (${locale})`, async ({ page }) => {
   await open(page, 'wardrobe-categories', locale, '1280x800');
-  await pickTab(page, 'wobble');
-  const chips = await page.locator('#inv-cats [data-chip]:not([data-chip="wobble"]), #inv-subcats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+  const chips = await categories(page);
   expect(chips.length, 'wardrobe tabs').toBeGreaterThan(8);
   for (const viewport of ['1280x800', '844x390', '390x844']) {
     const [width, height] = viewport.split('x').map(Number) as [number, number];
     await page.setViewportSize({ width, height });
     for (const chip of chips) {
       await pickTab(page, chip);
-      await expect(page.locator(`#inv-cats [data-chip="${chip}"], #inv-subcats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator(`#inv-cats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
       // The grid sizes its names once the resize reaches it.
       await expect.poll(async () => (await nameFaults(page)).faults, { message: `${chip} ${viewport} ${locale}`, timeout: 1500 }).toEqual([]);
       expect((await nameFaults(page)).names, `${chip} ${viewport} ${locale}: names`).toBeGreaterThan(0);
@@ -159,12 +157,11 @@ const nameLines = (page: Page) => page.locator('#inv-grid .inv-tile .cosmetic-na
 // #2866: a German compound breaks between its parts, not at any syllable ("Superheldenum-hang").
 test('long German names break between their parts at 390x844', async ({ page }) => {
   await open(page, 'wardrobe-categories', 'de', '390x844');
-  await pickTab(page, 'wobble');
-  const chips = await page.locator('#inv-cats [data-chip]:not([data-chip="wobble"]), #inv-subcats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+  const chips = await categories(page);
   const seen: string[] = [];
   for (const chip of chips) {
     await pickTab(page, chip);
-    await expect(page.locator(`#inv-cats [data-chip="${chip}"], #inv-subcats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator(`#inv-cats [data-chip="${chip}"]`)).toHaveAttribute('aria-selected', 'true');
     await expect.poll(async () => (await nameLines(page)).filter(name => name.includes('!/')), { message: `${chip}: names broken inside a part`, timeout: 1500 }).toEqual([]);
     seen.push(...await nameLines(page));
   }

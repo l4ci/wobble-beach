@@ -63,7 +63,7 @@ function mountSetup(w: World, gamepads = 2) {
   const startButton = new ElementFake();
   const ctx = fakePorts<MatchSetupPorts>({
     session: w.s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads }), padClaim: w.padClaim,
-    query: { twoHumans: () => twoHumans(w.app), menuMode: 'start', phase: 'menu', tiltDenied: false, profileAt: () => null, inputSelection: () => ['gamepad', 'gamepad'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
+    query: { twoHumans: () => twoHumans(w.app), menuMode: 'start', phase: 'menu', tiltDenied: false, profileAt: () => null, inputSelection: () => ['gamepad', 'gamepad'], botName: (i: number) => `BOT ${i + 1}`, sideColor: () => '#000' },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings: w.saveSettings, startMatch: vi.fn() },
   });
   const screen = mountMatchSetup(dom.root, ctx);

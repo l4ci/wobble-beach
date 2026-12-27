@@ -107,7 +107,7 @@ const fitFacts = (frame: FrameLocator): Promise<Fit> => frame.locator('body').ev
     const cs = getComputedStyle(e), r = e.getBoundingClientRect();
     if (hasText(e) && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || cs.webkitLineClamp !== 'none')
       && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) clipped.push(label(e));
-    // Wardrobe chips scroll horizontally; their reachability is checked individually below.
+    // Wardrobe chips scroll in their row or column; their reachability is checked individually below.
     if ((r.right > vw + 0.5 || r.left < -0.5) && !e.closest('#inv-cats > .chip')) outside.push(label(e));
   }
   const c = card.getBoundingClientRect();
@@ -130,7 +130,8 @@ test.describe('AC-4 screens fit at a 130% root', () => {
             await chip.scrollIntoViewIfNeeded();
             const fit = await chip.evaluate(el => {
               const box = el.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect();
-              return { reachable: box.left >= Math.max(0, row.left) - 0.5 && box.right <= Math.min(innerWidth, row.right) + 0.5,
+              return { reachable: box.left >= Math.max(0, row.left) - 0.5 && box.right <= Math.min(innerWidth, row.right) + 0.5
+                && box.top >= Math.max(0, row.top) - 0.5 && box.bottom <= Math.min(innerHeight, row.bottom) + 0.5,
                 textFits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 };
             });
             expect(fit, `${root} ${await chip.textContent()}`).toEqual({ reachable: true, textFits: true });

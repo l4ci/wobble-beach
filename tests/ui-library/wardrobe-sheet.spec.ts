@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { pickTab } from '../visual/wardrobe-tabs';
 
-// The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, ribbon, X, gold, the 180px grid.
+// The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, X, gold, the grid's minimum.
 async function open(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await navigateCase(page, 'wardrobe-sheet', { frame: true, query: '&verify=off' });
@@ -31,30 +31,38 @@ test('portrait: a bottom sheet with sand fill; gold, arrow, filter and X on its 
   }
 });
 
-test('landscape: a side panel on the right that leaves room for its ribbon', async ({ page }) => {
+test('landscape 844x390: a side panel on the right; gold, filter and X on its edge, no ribbon', async ({ page }) => {
   await open(page, 844, 390);
   const panel = await box(page, '.cardwrap');
   expect(Math.round(panel.right)).toBe(844);
-  expect(panel.w / 844).toBeCloseTo(0.43, 1);
-  const ribbon = await box(page, '.cardwrap > .ptitle');
-  expect(ribbon.y, 'the ribbon is not cut off at the top').toBeGreaterThanOrEqual(0);
-  expect((await box(page, '#inv-back')).y).toBeGreaterThanOrEqual(0);
+  // #2934: 43 % of the screen for the items and 62px for the category column.
+  expect(panel.w).toBeCloseTo(844 * 0.43 + 62, 0);
+  await expect(page.locator('.cardwrap > .ptitle')).toBeHidden();
+  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-rarity-help .helpbtn', '#inv-back.pclose']) {
+    const b = await box(page, selector);
+    expect(b.y, `${selector} is not cut off at the top`).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(b.y + b.h / 2 - panel.y), `${selector} stands on the edge`).toBeLessThanOrEqual(4);
+  }
   // #2607: the title row is on the panel, not in the area beside it.
   expect((await box(page, '#inv-rarity-help')).x, 'the title row is on the panel').toBeGreaterThanOrEqual(panel.x);
   expect((await box(page, '#m-inventory > .ov-head > .gold-chip')).x, 'gold is on the panel').toBeGreaterThanOrEqual(panel.x);
 });
 
-test('the item grid keeps 180px at 390px height; below that the sheet scrolls instead', async ({ page }) => {
+test('landscape 844x390 does not scroll the sheet, with or without the item bar; a lower screen scrolls it instead of squeezing the grid', async ({ page }) => {
   await open(page, 844, 390);
+  const scrolls = () => page.locator('#m-inventory').evaluate(el => el.scrollHeight > el.clientHeight);
   expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
-  await page.locator('#inv-grid .inv-main[data-part="cap"]').click();   // opens the variant row: the footer grows
+  expect(await scrolls()).toBe(false);
+  await page.locator('#inv-grid .inv-main[data-part="cap"]').click();   // opens the item bar
   await expect(page.locator('#inv-vbar')).toBeVisible();
-  const grid = (await box(page, '#inv-grid')).h;
-  expect(grid).toBeGreaterThanOrEqual(180);
-  const card = await page.locator('#m-inventory').evaluate(el => ({ scrolls: el.scrollHeight > el.clientHeight, client: el.clientHeight }));
-  expect(card.client).toBeGreaterThan(0);
+  expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
+  expect(await scrolls(), 'the item bar leaves the sheet in place').toBe(false);
   // The footer stays reachable at the panel's bottom edge, whether the card scrolls or not.
   expect((await box(page, '.inv-foot')).bottom).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 568, height: 260 });
+  expect((await box(page, '#inv-grid')).h, 'the grid keeps its minimum').toBeGreaterThanOrEqual(136);
+  expect(await scrolls()).toBe(true);
+  expect((await box(page, '.inv-foot')).bottom).toBeLessThanOrEqual(260);
 });
 
 for (const [width, height] of [[390, 844], [390, 700]] as const) {
@@ -80,7 +88,7 @@ test('the sheet leaves the same share of the beach on every upright screen, and 
   }
 });
 
-test('landscape 844x390: a one-row category keeps a full row of items above the footer', async ({ page }) => {
+test('landscape 844x390: a category keeps a full row of items above the footer', async ({ page }) => {
   await open(page, 844, 390);
   await pickTab(page, 'ball');
   expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
@@ -130,7 +138,7 @@ const SIZES = [
   { state: 'size-390x844-inset', width: 390, height: 844, inset: 34 }, { state: 'size-844x390-inset', width: 844, height: 390, inset: 21 },
 ] as const;
 for (const size of SIZES) {
-  test(`${size.state}: one full row of items (portrait), the strip and both buttons show`, async ({ page }) => {
+  test(`${size.state}: one full row of items, the strip and both buttons show`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openVerifiedFrame(page, 'wardrobe-sizes', size.state);
     const facts = await page.evaluate(() => {
@@ -145,9 +153,9 @@ for (const size of SIZES) {
       return { rows: rows.size, scrolls, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
     });
     const portrait = size.height > size.width;
-    // Upright (#2934) a full row always shows above the footer. In the landscape panel the grid keeps its 180px minimum and a two-row category scrolls.
-    if (portrait) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
-    else expect(facts.scrolls, 'a two-row category scrolls the sheet').toBe(true);
+    // #2934: a full row always shows above the footer, and the side panel does not scroll for it.
+    expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
+    if (!portrait) expect(facts.scrolls, 'the sheet scrolls').toBe(false);
     expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     if (portrait) {
       // The beach is a share of the room inside the safe area, and the room for the home bar is in the sheet (#2933).
@@ -175,7 +183,9 @@ for (const { state, width, height, bottom, side } of [
     const flush = { bottom: height, right: width, coversBottom: true, coversRight: true };
     expect(await edges(), 'with the footer').toEqual(flush);
     for (const selector of ['#inv-buy', '#inv-no', '#inv-vbar .inv-sw.on']) expect((await box(page, selector)).bottom, `${selector} is above the home bar`).toBeLessThanOrEqual(height - bottom);
-    for (const selector of ['#inv-no', '#inv-back', '#inv-rarity-help', '#inv-cats', '#inv-grid']) expect((await box(page, selector)).right, `${selector} clears the right inset`).toBeLessThanOrEqual(width - side);
+    for (const selector of ['#inv-no', '#inv-back', '#inv-rarity-help', '#inv-cats']) expect((await box(page, selector)).right, `${selector} clears the right inset`).toBeLessThanOrEqual(width - side);
+    // The list itself reaches the edge, its items do not (#2934).
+    expect(await page.locator('#inv-grid .inv-tile').evaluateAll(tiles => Math.max(...tiles.map(tile => tile.getBoundingClientRect().right))), 'the items clear the right inset').toBeLessThanOrEqual(width - side);
 
     await pickTab(page, 'ball');   // a new tab has nothing picked, so no footer
     await expect(page.locator('#inv-foot')).toBeHidden();
@@ -269,16 +279,14 @@ test('320x568 in German (long labels): every footer state keeps its content heig
   }
 });
 
-test('keyboard order: both tab rows, items, colours, then the buttons', async ({ page }) => {
+test('keyboard order: categories, items, colours, then the buttons', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'owned-386x534');
   const order = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#m-inventory :is(#inv-cats, #inv-subcats, #inv-grid, #inv-vbar, #inv-buybar) button')]
     .filter(b => b.tabIndex >= 0 && b.getClientRects().length && getComputedStyle(b).visibility === 'visible')
     .map(b => b.closest('#inv-cats, #inv-subcats, #inv-grid, #inv-vbar, #inv-buybar')!.id));
-  // #2608: the second row, when it shows, sits between level 1 and the grid.
-  const seen = [...new Set(order)];
-  expect(seen.filter(id => id !== 'inv-subcats')).toEqual(['inv-cats', 'inv-grid', 'inv-vbar', 'inv-buybar']);
-  if (seen.includes('inv-subcats')) expect(seen.indexOf('inv-subcats')).toBe(1);
+  // No season runs here, so the row of seasons is not among them.
+  expect([...new Set(order)]).toEqual(['inv-cats', 'inv-grid', 'inv-vbar', 'inv-buybar']);
 });
 
 // AC-6: a real touch swipe through the browser's gesture handling (Chromium's touch input), so pan-y and pointercancel apply.

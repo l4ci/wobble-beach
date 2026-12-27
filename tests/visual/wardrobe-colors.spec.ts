@@ -56,13 +56,11 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 43 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        // Level 1: New, winter, Sets, Ball and Wobble; Wobble's eight categories are the second row (#2608). Upright one row holds all (#2934).
-        const upright = height > width;
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(upright ? 12 : 5);
-        await expect(page.locator('#inv-subcats .chip')).toHaveCount(upright ? 0 : 8);
+        // #2934: one list holds every category, Seasons for the running winter included.
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(12);
+        await expect(page.locator('#inv-subcats .chip')).toHaveCount(0);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
-        const cats = page.locator(upright ? '#inv-cats' : '#inv-subcats');
-        expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
+        expect(await page.locator('#inv-cats').evaluate(el => { const css = getComputedStyle(el); return (el.scrollWidth <= el.clientWidth || css.overflowX === 'auto') && (el.scrollHeight <= el.clientHeight || css.overflowY === 'auto'); }), 'every category can be reached').toBe(true);
         await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(43);   // Random + 29 colours + 13 permanent pattern skins; seasonal colours are hidden until owned (#1045, #1236, #1273)
         await expect(page.locator('#inv-grid .inv-color')).toHaveCount(43);
@@ -185,3 +183,35 @@ for (const locale of ['de-DE', 'en-US']) {
   });
 });
 }
+
+test('390x844 saved mode Bot vs Bot: the figure keeps the equipped colour (#2965) @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: new Date('2026-12-01T12:00:00Z') }, () => {
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), mode: 'bots' }));
+  });
+  /** The colour on the canvas once the frames after the last action are drawn: a frame of the preview must not count. */
+  const shows = async (rgb: readonly number[]) => {
+    await page.evaluate(() => new Promise<void>(done => { let n = 10; const next = (): void => { if (n--) requestAnimationFrame(next); else done(); }; next(); }));
+    return canvasHasColor(page, rgb);
+  };
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  await settleHome(page);
+  expect(await shows(BLUE)).toBe(true);
+  await page.locator('#m-inv1').tap();
+  await page.locator('[data-chip="color"]').tap();
+  await page.locator('.inv-main[data-part="Rot"]').tap();
+  await page.locator('#inv-buy').tap();
+  await expect(page.locator('#inv-foot')).toBeHidden();
+  await expect.poll(async () => (await stored(page)).color).toBe('Rot');
+  expect(await shows(RED)).toBe(true);
+  await page.locator('#inv-back').tap();
+  await settleHome(page);
+  expect(await shows(RED)).toBe(true);
+  await page.reload();
+  await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  await settleHome(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).mode)).toBe('bots');
+  expect(await shows(RED)).toBe(true);
+});

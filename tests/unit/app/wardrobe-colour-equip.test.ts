@@ -36,6 +36,7 @@ function wardrobe(inventory: string[]) {
   p.inventory.push(...inventory);
   S.stats[p.id]!.gold = 5000; S.stats[p.id]!.xp = thresholdFor(30);
   const { get } = fakeDom();
+  vi.stubGlobal('CSS', { escape: (id: string) => id });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
@@ -51,7 +52,7 @@ function wardrobe(inventory: string[]) {
   return { S, p, repo, screen, service,
     tapSet: (id: string, complete = false) => get('inv-grid').fire('click', target(complete ? { wearSet: id } : { buySet: id })),
     // Level 1 holds the groups (#2608); a Wobble category such as `color` sits in the second row under `wobble`.
-    select: (id: string) => { if (id === 'sets') { get('inv-cats').fire('click', target({ chip: id })); return; } get('inv-cats').fire('click', target({ chip: 'wobble' })); get('inv-subcats').fire('click', target({ chip: id })); },
+    select: (id: string) => { get('inv-cats').fire('click', target({ chip: id })); },
     buy: () => get('inv-foot').fire('click', { target: { closest: (s: string) => s === 'button' ? { id: 'inv-buy', dataset: {} } : null } }),
     tap: (part: string) => get('inv-grid').fire('click', target({ part })),
     equip: () => get('inv-foot').fire('click', { target: { closest: (s: string) => s === 'button' ? { id: 'inv-buy', dataset: {} } : null } }) };

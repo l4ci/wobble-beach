@@ -183,7 +183,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get matchScore() { return matchScoreOf(S); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, sideColor: i => G.sideColor(app, i), botName: nameOf,
       figureCategoryAt: (x, y) => figureCategory((x - view.ox) / view.s - blobs[0].x, (y - view.oy) / view.s - GROUND),
     },
     actions: actionsContext(h, setLanguage),

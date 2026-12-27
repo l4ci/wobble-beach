@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { drawPart, partFrame } from './part-calls';
+
+/** Half width of the resting body at a height in body coordinates: a circle of radius 31 around y 11. */
+const bodyHalfWidth = (y: number): number => Math.sqrt(Math.max(0, 31 ** 2 - (y - 11) ** 2));
+
+// #2969: arms, wings, tentacles and tails end outside the body, on both sides of the court.
+describe.each(['pandabody', 'octopusbody', 'seagullbody', 'penguincostume'])('%s', (id) => {
+  it.each([0, 1] as const)('reaches past the body at the back and at the front and stays below the neck (side %i)', (side) => {
+    const f = partFrame(id, side);
+    // Body coordinates with +x = front
+    const pts = drawPart(id, f, true).pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const);
+    const past = pts.map(([x, y]) => (Math.abs(x) - bodyHalfWidth(y)) * Math.sign(x));
+    expect(Math.min(0, ...past), 'back').toBeLessThan(-5);
+    expect(Math.max(0, ...past), 'front').toBeGreaterThan(5);
+    expect(Math.min(...pts.map(([, y]) => y)), 'neck').toBeGreaterThanOrEqual(-4);
+  });
+});

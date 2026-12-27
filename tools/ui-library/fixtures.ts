@@ -58,7 +58,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     get features() { return visibleFeatures(session); },
     tiltDenied: false, tiltReady: false, inputSelection: () => selection,
     twoHumans: () => paused, profileById: () => null, profileAt: () => null,
-    blobColor: i => i ? '#2f8cff' : '#ff7a1a', botName: () => 'Bo',
+    blobColor: i => i ? '#2f8cff' : '#ff7a1a', sideColor: i => i ? '#2f8cff' : '#ff7a1a', botName: () => 'Bo',
     online: unavailable<SessionQuery['online']>('query.online'),
   };
   const actions: UiActions = {

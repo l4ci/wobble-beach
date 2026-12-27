@@ -16,36 +16,34 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.goto('/dist/index.html');
         await settleHome(page);
         await page.click('#m-inv1');
-        const upright = height > width;
+        const upright = height > width, phone = width < 600 || height < 600, ribboned = !upright && width >= 1000;   // a narrower side panel has no ribbon (#2934)
         const layout = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect();
           const cats = [...document.querySelectorAll('#inv-cats .chip')];
           const ribbon = box(document.querySelector('.cardwrap > .ptitle')!), card = box(document.querySelector('#cardwrap')!);
           const gold = box(document.querySelector('#m-inventory > .ov-head > .gold-chip')!), grid = box(document.querySelector('#inv-grid')!);
           const strip = document.querySelector('#inv-cats')!, edge = box(strip);
-          const sub = [...document.querySelectorAll('#inv-subcats .chip')];
-          return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, count: cats.length,
-            subRows: new Set(sub.map(c => Math.round(box(c).top))).size, subCount: sub.length, subBelow: sub.every(c => box(c).top >= edge.bottom - 0.5),
-            catsScroll: strip.scrollWidth > strip.clientWidth, catsCut: cats.some(c => box(c).left < edge.left - 0.5 || box(c).right > edge.right + 0.5),
-            ribbonTop: ribbon.top, ribbonBottom: ribbon.bottom, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
-            goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,
+          return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, columns: new Set(cats.map(c => Math.round(box(c).left))).size, count: cats.length,
+            subCount: document.querySelectorAll('#inv-subcats .chip').length, beside: box(document.querySelector('#inv-grid')!).left >= edge.right - 0.5,
+            scrollsAcross: strip.scrollWidth > strip.clientWidth, scrollsDown: strip.scrollHeight > strip.clientHeight + 1,
+            catsCut: cats.some(c => box(c).left < edge.left - 0.5 || box(c).right > edge.right + 0.5 || box(c).top < edge.top - 0.5 || box(c).bottom > edge.bottom + 0.5),
+            ribbonTop: ribbon.top, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
+            goldLeft: gold.left, goldRight: gold.right, gridHeight: grid.height,
             overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
-        // #2608: level 1 is one row that needs no scrolling at any viewport; Wobble's categories are one row below it, which may scroll.
-        // Upright (#2934) one row holds all twelve categories; a phone scrolls it, a tablet shows them all.
-        expect(layout.rows).toBe(1);
-        expect(layout.catsScroll, 'only the upright phone row scrolls').toBe(upright && width < 600);
-        expect(layout.catsCut, 'no other chip is cut').toBe(upright && width < 600);
-        expect(layout.subRows).toBe(upright ? 0 : 1);
-        expect(layout.subBelow).toBe(true);
+        // #2934: one list holds all twelve categories (winter runs, so Seasons is one of them): a row when upright, else a column beside the items.
+        // A phone scrolls it, a larger screen shows them all.
+        expect(layout.count).toBe(12);
+        expect([layout.rows, layout.columns]).toEqual(upright ? [1, 12] : [12, 1]);
+        expect(layout.beside).toBe(!upright);
+        expect([layout.scrollsAcross, layout.scrollsDown], 'only a phone scrolls the list').toEqual([phone && upright, phone && !upright]);
+        expect(layout.catsCut, 'no button is cut where all fit').toBe(phone);
+        expect(layout.subCount, 'one season needs no row of its own').toBe(0);
         // The ribbon on the panel edge, the gold small beside it.
-        // Level 1: New, Seasons (winter runs), Sets, Ball and Wobble; the second row holds the eight Wobble categories.
-        expect(layout.count).toBe(upright ? 12 : 5);
-        expect(layout.subCount).toBe(upright ? 0 : 8);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
-        await expect(page.locator('#m-title')).toBeVisible({ visible: !upright });   // upright the arrow stands in its place
-        if (!upright) {
+        await expect(page.locator('#m-title')).toBeVisible({ visible: ribboned });   // upright the arrow stands in its place
+        if (ribboned) {
           expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
           expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);
           expect(layout.ribbonRight).toBeLessThanOrEqual(layout.cardRight + 1);
@@ -53,10 +51,10 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(layout.overflowX).toBe(false);
         await expect(page.locator('#inv-gold')).toHaveText('130');
         await expect(page.locator('#inv-gold')).toHaveCount(1);
-        // #2607: the balance is on the sheet in the title row, left of the ribbon on a wide card, on the line under it on a narrow one.
+        // #2607: the balance is on the sheet's edge, left of the ribbon where one shows.
         expect(layout.goldLeft).toBeGreaterThanOrEqual(layout.cardLeft);
         expect(layout.goldRight).toBeLessThanOrEqual(layout.cardRight);
-        if (!upright) expect(layout.goldRight <= layout.ribbonX || layout.goldTop >= layout.ribbonBottom).toBe(true);
+        if (ribboned) expect(layout.goldRight).toBeLessThanOrEqual(layout.ribbonX);
         expect(layout.gridHeight).toBeGreaterThanOrEqual(upright ? 136 : 180);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('#inv-cats .chip').all()) {
@@ -68,11 +66,11 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.click('#inv-back');
         await expect(page.locator('#m-playbig')).toBeVisible();
         await page.click('#m-inv1');
-        const active = await page.locator('#inv-cats .chip.on, #inv-subcats .chip.on').evaluateAll(chips => chips.map(e => {
+        const active = await page.locator('#inv-cats .chip.on').evaluateAll(chips => chips.map(e => {
           const a = e.getBoundingClientRect(), row = e.parentElement!.getBoundingClientRect();
-          return a.left >= row.left && a.right <= row.right;
+          return a.left >= row.left && a.right <= row.right && a.top >= row.top && a.bottom <= row.bottom;
         }));
-        expect(active, 'reopening reveals the selected tab of each row').toEqual(upright ? [true] : [true, true]);
+        expect(active, 'reopening reveals the selected category').toEqual([true]);
       });
     }
   });
@@ -180,8 +178,8 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
     expect(hat.x1 - hat.x0).toBeGreaterThan(30);
-    // #1122: the title is the panel's ribbon, upright the arrow (#2934) stands there; the hat has to stay on screen and clear both.
-    await expect(page.locator(height > width ? '#inv-pull' : '#m-title')).toBeVisible();
+    // #1122: the title is the panel's ribbon, upright the arrow (#2934) stands there; the hat has to stay on screen and clear both. A narrow side panel has neither.
+    await expect(page.locator(height > width ? '#inv-pull' : width >= 1000 ? '#m-title' : '#inv-back')).toBeVisible();
     expect(hat.y0).toBeGreaterThan(0);
     expect(hat.y1).toBeLessThan(hat.height > hat.width ? hat.ribbonTop : hat.height);
     if (hat.height <= hat.width) expect(hat.x1).toBeLessThan(hat.panelX - 8);

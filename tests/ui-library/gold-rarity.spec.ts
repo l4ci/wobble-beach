@@ -7,7 +7,7 @@ async function open(page: Page, id: string, viewport = '1280x800', locale = ''):
 }
 
 const OVERLAYS = [
-  // The header is the title row of the sheet (#2607): beside the ribbon on a wide card, on the line under it on a narrow one.
+  // The header is the title row on the sheet's edge (#2607): beside the ribbon, which a side panel under 1000px does not have (#2934).
   { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: false },
 ] as const;
 
@@ -104,9 +104,9 @@ for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing o
     const frame = await open(page, id, viewport, locale);
     const measure = () => frame.locator('body').evaluate(() => {
       const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
-      // Upright (#2934) the arrow stands in the place of the title.
+      // Upright (#2934) the arrow stands in the place of the title; a side panel under 1000px has none.
       const title = document.querySelector<HTMLElement>(innerHeight > innerWidth ? '#inv-pull' : '#m-title')!;
-      return { title: r(title), clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
+      return { title: title.getClientRects().length ? r(title) : null, clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
         help: r(document.querySelector('#inv-rarity-help .helpbtn')), close: r(document.querySelector('#inv-back')), panel: r(document.querySelector('.rarity-filter:not([hidden])')), vw: innerWidth, vh: innerHeight };
     });
     for (const open of [false, true]) {
@@ -114,10 +114,13 @@ for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing o
       const m = await measure(), where = `${id} ${locale} ${viewport}${open ? ' open' : ''}`;
       type Box = NonNullable<typeof m.gold>;
       const apart = (a: Box, b: Box) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
-      expect(m.clipped, `${where}: the title is not cut`).toBe(false);
-      expect(Math.abs((m.title!.l + m.title!.r) / 2 - (m.card!.l + m.card!.r) / 2), `${where}: the title is centred on the card`).toBeLessThanOrEqual(1.5);
-      expect(apart(m.gold!, m.title!), `${where}: gold clear of the title`).toBe(true);
-      expect(apart(m.help!, m.title!), `${where}: filter clear of the title`).toBe(true);
+      expect(!!m.title, `${where}: the title or the arrow shows where it has room`).toBe(m.vh > m.vw || m.vw >= 1000);
+      if (m.title) {
+        expect(m.clipped, `${where}: the title is not cut`).toBe(false);
+        expect(Math.abs((m.title.l + m.title.r) / 2 - (m.card!.l + m.card!.r) / 2), `${where}: the title is centred on the card`).toBeLessThanOrEqual(1.5);
+        expect(apart(m.gold!, m.title), `${where}: gold clear of the title`).toBe(true);
+        expect(apart(m.help!, m.title), `${where}: filter clear of the title`).toBe(true);
+      }
       expect(apart(m.gold!, m.help!), `${where}: gold clear of the filter`).toBe(true);
       expect(apart(m.gold!, m.close!) && apart(m.help!, m.close!), `${where}: clear of the close X`).toBe(true);
       expect(m.gold!.l >= 0 && m.help!.r <= m.vw && m.gold!.t >= 0, `${where}: on screen`).toBe(true);

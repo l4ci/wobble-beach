@@ -18,8 +18,8 @@ export const order = 11.5;
 export const caseDecls = [
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
-  kase('wardrobe-seasonal', 'christmas-tab', 'selected-tab-named', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
-  kase('wardrobe-season-overlap', 'level-one', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
+  kase('wardrobe-seasonal', 'christmas-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
+  kase('wardrobe-season-overlap', 'seasons-button', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),
@@ -28,7 +28,7 @@ export const caseDecls = [
   kase('wardrobe-buy-pending', 'buy-pending'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-footer-states', 'footer-equipped', 'footer-owned', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive'),
-  kase('wardrobe-categories', 'ball', 'color', 'chip-order', 'second-row-order', 'wobble-selected', 'no-second-row', 'whole-names', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
+  kase('wardrobe-categories', 'ball', 'color', 'chip-order', 'whole-names', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
   kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(colorTierState)),
@@ -43,6 +43,7 @@ export const caseDecls = [
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-390x844-inset', 'size-844x390-inset', 'size-768x1024', 'size-1280x800'),
   kase('wardrobe-upright', 'row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons', 'sheet-raised', 'sheet-lowered', 'list-returns'),
+  kase('wardrobe-side', 'column-worn', 'column-chosen', 'column-bar', 'column-tablet', 'column-seasons', 'column-cut-off', 'column-phone-bar', 'column-small-phone'),
   kase('wardrobe-foot-line', ...['worn', 'owned', 'lock-price', 'level-lock', 'purchase'].flatMap(kind => [`${kind}-386x534`, `${kind}-382x678`])),
   kase('item-bar', ...ITEM_BAR_STATES),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
@@ -75,8 +76,8 @@ export const obligations: readonly Obligation[] = [
   at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   ...([['inventory', 'wardrobe-owned', 'owned'], ['inventory-model', 'wardrobe-owned', 'owned']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   at(`${C}gold-chip.ts`, 'ui-module', 'component module', ['sheet-gold'], ['wardrobe-sheet']),
-  // #2934: the one category row and the two heights of the upright wardrobe.
-  at(`${C}category-nav.ts`, 'ui-module', 'component module', ['row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons'], ['wardrobe-upright']),
+  // #2934: the category buttons in both forms, and the two heights of the upright wardrobe.
+  at(`${C}category-nav.ts`, 'ui-module', 'component module', ['row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons', 'column-worn', 'column-chosen', 'column-bar', 'column-tablet', 'column-seasons', 'column-cut-off', 'column-phone-bar', 'column-small-phone'], ['wardrobe-upright', 'wardrobe-side']),
   at(`${C}pull-sheet.ts`, 'ui-module', 'component module', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
   at(`${U}inventory.ts`, 'control:button#inv-pull', 'arrow on the upper edge of the upright wardrobe', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
   at('src/ui/screens/defs.ts', 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
@@ -89,10 +90,7 @@ export const obligations: readonly Obligation[] = [
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random', 'lock-buyable', 'lock-short', 'lock-level', 'lock-season'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states', 'wardrobe-lock-states']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
-  // #2608: the five level-1 entries; Seasons shows only while a season runs, so its case is the one with two seasons.
-  ...(['featured', 'seasons', 'sets', 'ball', 'wobble'] as const).flatMap(group => [`state:WardrobeGroup.${group}`, `registry:WARDROBE_GROUPS.${group}`].map(id =>
-    at(`${U}inventory-model.ts`, id, 'wardrobe level-1 entry', group === 'seasons' ? ['level-one'] : ['chip-order'], group === 'seasons' ? ['wardrobe-season-overlap'] : ['wardrobe-categories']))),
-  at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order', 'second-row-order'], ['wardrobe-categories']),
+  at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
   ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set, visible through ownership in every season', ['all-set-cards'], ['wardrobe-all-owned'])),
   // #1734: every category has a heading in the December case, where a set of each is on sale.
