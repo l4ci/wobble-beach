@@ -23,6 +23,9 @@ const DROPOUTS: readonly Case[] = [
   { name: 'very few packets for 15 s', gapMs: 15_000, loss: 0.9 }, { name: 'very few packets for 28 s', gapMs: 28_000, loss: 0.9 },
   { name: 'nothing from the guest for 5 s', gapMs: 5000, loss: [0, 1] }, { name: 'nothing at all for 28 s', gapMs: 28_000, loss: 1 },
 ];
+/** #2970: how long the match still stands once the path carries again, by length and direction of the dropout. The 3 and 6 s fall between two resends of the browser. */
+const RETURNS: readonly (readonly Case[])[] = [2000, 3000, 5000, 6000, 15_000, 28_000].map(gapMs => ([['both ways', 1], ['from the host', [1, 0]], ['from the guest', [0, 1]]] as const)
+  .map(([way, loss]) => ({ name: `nothing ${way} for ${gapMs / 1000} s`, gapMs, loss })));
 
 /** A way to the signaling server whose client end can die alone: the server gets no close and no pong any more. */
 async function tcpProxy(target: number) {
@@ -74,9 +77,11 @@ const trace = (page: Page) => page.evaluate(() => {
 function recovery(traces: readonly Trace[], from: number, back: number): string {
   const at = (t: Trace, ms: number) => t.filter(r => r.at <= ms).at(-1) ?? t[0]!;
   const stands = traces.map(t => { let since = t[0]!, last = 0; for (const r of t) { if (r.ticks === since.ticks) continue; if (r.at > back && r.at - since.at >= 100) last = r.at - back; since = r; } return last; });
+  /** Every standstill that ended after the return: when it ended and how long it was. */
+  const all = traces.map(t => { let since = t[0]!; const out: string[] = []; for (const r of t) { if (r.ticks === since.ticks) continue; if (r.at > back && r.at - since.at >= 100) out.push(`${r.at - back} (${r.at - since.at})`); since = r; } return out.join(', ') || 'none'; });
   const lead = (ms: number) => at(traces[0]!, ms).ticks - at(traces[1]!, ms).ticks;
   const rate = (a: number, b: number) => traces.map(t => Math.round((at(t, b).corrections - at(t, a).corrections) / (b - a) * 1000)).join(' / ');
-  return `runs again after ${stands.join(' / ')} ms, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[1, 2, 3, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
+  return `runs again after ${stands.join(' / ')} ms, standstills by end (length) ${all.join(' / ')}, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[1, 2, 3, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
 }
 
 async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Promise<string> {
@@ -129,7 +134,8 @@ async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Pro
 }
 
 test.afterEach(closeOpenedPages);
-for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES], ['few packets for seconds', DROPOUTS.slice(0, 2)], ['no packets for seconds', DROPOUTS.slice(2)]] as const) {
+for (const [title, cases] of [['a gap in the path', GAPS], ['a long gap in the path', LONG_GAPS], ['the path is gone', LOSSES], ['few packets for seconds', DROPOUTS.slice(0, 2)], ['no packets for seconds', DROPOUTS.slice(2)],
+  ...RETURNS.map(cases => [`${cases[0]!.gapMs! / 1000} s without packets`, cases] as const)] as const) {
   test(`standstill after ${title}`, async ({ browser }) => {
     test.setTimeout(150_000);
     // Three matches side by side: the times are network times, not processor times.
