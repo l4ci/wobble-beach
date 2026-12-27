@@ -201,9 +201,9 @@ test('rotation keeps the focus on the chosen category @desktop', async ({ page }
   await pickTab(page, 'neck');
   await page.locator('#inv-cats [data-chip="neck"]').focus();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator('#inv-subcats [data-chip="neck"]')).toBeFocused();
+  await expect(page.locator('#inv-cats[aria-orientation="vertical"] [data-chip="neck"]')).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#inv-cats [data-chip="neck"]')).toBeFocused();
+  await expect(page.locator('#inv-cats[aria-orientation="horizontal"] [data-chip="neck"]')).toBeFocused();
 });
 
 test('rotation shows the shape of the other side and keeps the category @desktop', async ({ page }) => {
@@ -211,10 +211,10 @@ test('rotation shows the shape of the other side and keeps the category @desktop
   await pickTab(page, 'neck');
   await page.click('#inv-pull');
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator('#inv-subcats [data-chip="neck"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#inv-cats[aria-orientation="vertical"] [data-chip="neck"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#inv-pull')).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#inv-cats [data-chip="neck"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#inv-cats[aria-orientation="horizontal"] [data-chip="neck"]')).toHaveAttribute('aria-selected', 'true');
   await expect(tall(page)).toHaveCount(0);
 });
 

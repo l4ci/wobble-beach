@@ -376,12 +376,8 @@ const wardrobe: LibraryCase[] = [
         state: `offer-${cat}`, selector: '#inv-grid .inv-tile.locked .inv-main .inv-lock', act: () => { pickTab(cat); },
       })),
       { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { pickTab('eyes'); } },
-      // #2296: New leads the row, before the existing category order.
       // #2934: one list with every category once; Seasons only while one runs.
       { state: 'chip-order', selector: ['featured', 'sets', 'ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') + ':last-child', absent: '#inv-subcats:not([hidden])' },
-      { state: 'second-row-order', selector: ['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `:is(#inv-subcats:not([hidden]), #inv-cats.cat-nav) > ${sel}`), '') + ':last-child', act: () => pickTab('hair') },
-      { state: 'wobble-selected', selector: '#inv-cats [data-chip="wobble"].on[aria-selected="true"]', act: () => pickTab('hair') },
-      { state: 'no-second-row', selector: '#inv-cats [data-chip="ball"].on', absent: '#inv-subcats:not([hidden])', act: () => pickTab('ball') },
       // #2814: once the grid is sized, no name is still being measured and none has a style that cuts it.
       { state: 'whole-names', selector: '#inv-grid:not(.fit-words) .inv-main .cosmetic-name > b', act: () => pickTab('body') },
     ],
