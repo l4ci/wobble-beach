@@ -19,6 +19,19 @@ describe('a match after a dropout without a pause', () => {
     expect(Math.abs(r.after.apart)).toBeLessThanOrEqual(1);
   });
 
+  // #2972 review: after a new link the host can hear inputs while it still waits for the guest to answer, and is held once more after them.
+  it.each([0, 70, 140, 210])('over a new link, the guest cut off %i ms after the host, both are in step at most 2 s after play runs again', guestLaterMs => {
+    const r = dropoutMatch({ gapMs: 6000, loss: 1, who: 'host', guestLaterMs, relinkAfterMs: 6000, align: true });
+    expect(r.peers.map(p => p.phases.map(x => x.phase))).toEqual([['playing', 'reconnecting', 'playing'], ['playing', 'reconnecting', 'playing']]);
+    expect(r.inStepAfterMs - Math.max(...r.smoothAfterMs)).toBeLessThanOrEqual(2000);
+    for (const p of r.peers) expect(p.slowMs.get(1 - CATCH_UP) ?? 0).toBeLessThanOrEqual(3000);
+  });
+
+  it.each(CASES)('loss $loss from $who for $gapMs ms, the host pauses meanwhile: in step at most 2 s after play runs again', c => {
+    const r = dropoutMatch({ ...c, align: true, pauseUntilAfterMs: 0 });
+    expect(r.inStepAfterMs - Math.max(...r.smoothAfterMs)).toBeLessThanOrEqual(2000);
+  });
+
   // The way swings by up to 40 ms and one packet in a hundred is lost; every run has the start of a match in it.
   it.each([20, 60, 120].flatMap(rttMs => [0, 40].flatMap(jitterMs => [false, true].flatMap(turbo => [0, 0.01].map(strayLoss => ({ rttMs, jitterMs, turbo, strayLoss }))))))(
     'without a dropout nobody runs more than 2 % slower: $rttMs ms, up to $jitterMs ms more, Turbo $turbo, stray loss $strayLoss', c => {

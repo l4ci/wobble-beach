@@ -29,6 +29,10 @@ export interface Dropout {
   seed?: number;
   /** The browser gives the link up this long after the gap began, and no new one is found. */
   linkLostAfterMs?: number;
+  /** The packets of the guest are lost as well, but only from this long after the gap began. */
+  guestLaterMs?: number;
+  /** The link counts as lost after 4 s and the match goes on over a new one, this long after the gap began. */
+  relinkAfterMs?: number;
   turbo?: boolean;
   /** Share of single packets lost all the time, as on any mobile connection. */
   strayLoss?: number;
@@ -41,12 +45,13 @@ export const DROP_AT_MS = 6000, WATCH_MS = 12_000;
  * Two real online matches (#2968) on a 1 ms clock, each with its own 60 Hz screen, over `resendingLink`. A frame that owes a tick
  * and runs none is a stall: the picture stands. Nothing knows of the dropout but the link.
  */
-export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs = 60, jitterMs = 5, seed = 1, linkLostAfterMs, turbo = false, strayLoss = 0, points }: Dropout) {
+export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs = 60, jitterMs = 5, seed = 1, relinkAfterMs, linkLostAfterMs = relinkAfterMs === undefined ? undefined : 4000, guestLaterMs = Infinity, turbo = false, strayLoss = 0, points }: Dropout) {
   let now = 0;
   const rules: RuleInputs = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, ...(points ? { on: true, points } : {}) } };
   const tickMs = FRAME_MS / speedFactor(rules), delay = delayFor(rttMs, tickMs), back = DROP_AT_MS + gapMs, noise = seededRng(seed + 100);
-  const link = resendingLink({ seed, wayMs: () => rttMs / 2 + noise.next() * jitterMs,
-    loss: (at, from) => (at >= DROP_AT_MS && at < back && (who === 'both' || who === (from === 0 ? 'host' : 'guest')) ? loss : strayLoss) });
+  const wayMs = () => rttMs / 2 + noise.next() * jitterMs, fresh = resendingLink({ seed: seed + 1, loss: () => 0, wayMs });
+  const link = resendingLink({ seed, wayMs,
+    loss: (at, from) => (at >= DROP_AT_MS && at < back && (who === 'both' || who === (from === 0 ? 'host' : 'guest') || (from === 1 && at >= DROP_AT_MS + guestLaterMs)) ? loss : strayLoss) });
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ createFxState, rng: seededRng(side + 1) }), m = onlineMatch(app), o = app.session.online, finger = movingFinger(side, seed * 63);
     const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => 'online', rand: () => 0.5, blobColor: () => '#fff', nameOf: () => 'x' }, { get: (own, k) => Reflect.get(own, k) ?? (() => {}) });
@@ -82,7 +87,8 @@ export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs
     now++;
     if (linkLostAfterMs !== undefined && now === DROP_AT_MS + linkLostAfterMs) for (const p of peers) p.m.linkLost();
     if (pauseUntilAfterMs !== undefined) { if (now === DROP_AT_MS + gapMs / 2) host.m.pause('menu'); if (now === back + pauseUntilAfterMs) host.m.resume(); }
-    link.advance();
+    if (relinkAfterMs !== undefined && now === DROP_AT_MS + relinkAfterMs) for (const [i, p] of peers.entries()) p.m.linkRestored(fresh.ends[i]!);
+    link.advance(); fresh.advance();
     for (const p of peers) p.step();
     if (now >= from && Math.abs(apart()) > 2) apartAt = now;
   } };
