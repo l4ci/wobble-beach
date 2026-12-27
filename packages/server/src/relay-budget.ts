@@ -1,16 +1,19 @@
 import { RELAY_BUDGET_BYTES, RELAY_BYTES_PER_SECOND } from './config';
 import { relayMonthOf, type RelayMonthStore } from './relay-month-store';
 
-/** How often the sum is written; a crash loses what came after the last write. */
+/** How often the sum is written, and how soon after new access was handed out. */
 const WRITE_EVERY_MS = 60_000;
+const WRITE_SOON_MS = 10_000;
 
 /**
- * Estimate of this month's relay traffic (#3004), high on purpose: the time of every seat with relay access counts, also when its match
- * runs directly. Until the stored sum was read once, nothing is known, so no access is given. Writes run beside the matches: a failed one
- * keeps its bytes for the next. Formula and reasons: docs/deploy.md, "Free traffic".
+ * This month's relay traffic (#3004), high on purpose. The sum holds what every seat with relay access used at the assumed rate, whichever path
+ * its match takes, and a reserve: what the access of each seat may still use until it runs out. The reserve is stored too, so matches that
+ * outlast this process stay counted. Until the stored sum was read once there is no access. Writes run
+ * beside the matches: a failed one keeps its bytes for the next. Formula and reasons: docs/deploy.md, "Free traffic".
  */
 export function createRelayBudget(now: () => number, store: RelayMonthStore) {
   let month = relayMonthOf(now()), known: number | undefined;
+  let reserved = 0, soon = false;
   let open = 0, writing = 0, wroteAt = -Infinity, countedAt = now(), stopped = false, failed = false;
   let write: Promise<void> | undefined;
 
@@ -24,6 +27,7 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
     if (write) return write;
     const at = now(), into = relayMonthOf(at);
     wroteAt = at;
+    soon = false;
     writing = Math.ceil(open);
     open = 0;
     write = store.add(at, writing, RELAY_BUDGET_BYTES).then(stored => {
@@ -42,17 +46,19 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
   return {
     /** Undefined: the stored sum is not known yet. */
     stopped: () => known === undefined ? undefined : stopped,
-    /** From the room sweep: `seats` had relay access since the last call. */
-    count(seats: number): void {
+    /** From the room sweep: `seats` had relay access since the last call, and `reserve` bytes may still follow. */
+    count(seats: number, reserve: number): void {
       const time = now();
       // A month that turns while bytes wait puts them into the new one. A new month starts at zero without a read.
-      if (relayMonthOf(time) !== month) { month = relayMonthOf(time); if (known !== undefined) known = 0; }
-      open += seats * Math.max(0, time - countedAt) / 1000 * RELAY_BYTES_PER_SECOND;
+      if (relayMonthOf(time) !== month) { month = relayMonthOf(time); if (known !== undefined) known = 0; reserved = 0; }
+      if (reserve > reserved) soon = true;
+      open += seats * Math.max(0, time - countedAt) / 1000 * RELAY_BYTES_PER_SECOND + reserve - reserved;
+      reserved = reserve;
       countedAt = time;
       update();
-      if (time - wroteAt >= WRITE_EVERY_MS) void flush();
+      if (time - wroteAt >= (soon ? WRITE_SOON_MS : WRITE_EVERY_MS)) void flush();
     },
     /** The last write, when the server stops. */
-    async close(): Promise<void> { await write; if (open > 0) await flush(); },
+    async close(): Promise<void> { await write; if (open !== 0) await flush(); },
   };
 }

@@ -11,6 +11,9 @@ const RETRY_MS = 30_000;
 /** Calls at the same time, however many players wait. */
 const CALLS_MAX = 8;
 
+/** Failed revocations in a row until the log says so, once. */
+const REVOKE_FAILURES_LOGGED = 3;
+
 export interface RelayAccess { username: string; credential: string; expiresAt: number }
 
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128;
@@ -32,6 +35,7 @@ export function createCloudflareAccess({ keyId, keySecret, endpoint = API }: Clo
   const spares: RelayAccess[] = [];
   const waiting: (() => void)[] = [];
   const revoking = new Map<string, { expiresAt: number; busy: boolean }>();
+  let revokeFailures = 0;
   let calls = 0, failedAt = 0, state: 'starting' | 'ok' | 'failing' = 'starting';
 
   const report = (next: 'ok' | 'failing', reason?: string) => {
@@ -98,7 +102,7 @@ export function createCloudflareAccess({ keyId, keySecret, endpoint = API }: Clo
       refill();
     },
     /** Ends an access at Cloudflare before it runs out. */
-    revoke({ username, expiresAt }: RelayAccess): void { revoking.set(username, { expiresAt, busy: false }); },
+    revoke({ username, expiresAt }: Pick<RelayAccess, 'username' | 'expiresAt'>): void { if (!revoking.has(username)) revoking.set(username, { expiresAt, busy: false }); },
     /** From the room sweep: sends open revocations again until Cloudflare takes them, and tries again after a failure. */
     tick(): void {
       if (state === 'failing') refill();
@@ -108,8 +112,13 @@ export function createCloudflareAccess({ keyId, keySecret, endpoint = API }: Clo
         entry.busy = true;
         post(`${encodeURIComponent(username)}/revoke`).then(async res => {
           await res.body?.cancel();
-          if (res.ok || res.status === 404) revoking.delete(username); else entry.busy = false;
-        }).catch(() => { entry.busy = false; });
+          if (!res.ok && res.status !== 404) throw new Error('not revoked');
+          revoking.delete(username);
+          revokeFailures = 0;
+        }).catch(() => {
+          entry.busy = false;
+          if (++revokeFailures === REVOKE_FAILURES_LOGGED) console.error(JSON.stringify({ event: 'relay-access', state: 'not-ended' }));
+        });
       }
     },
   };

@@ -1,16 +1,18 @@
 import { createHmac } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
-import { CLOUDFLARE_REUSE_SECONDS, TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_RELAY_ALLOCATIONS_MAX, TURN_REQUESTS_PER_ADDRESS, type TurnConfig } from './config';
+import { CLOUDFLARE_REUSE_SECONDS, RELAY_BYTES_PER_SECOND, TURN_SEATS_PER_ADDRESS, TURN_SEATS_TOTAL, TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_RELAY_ALLOCATIONS_MAX, TURN_REQUESTS_PER_ADDRESS, type TurnConfig } from './config';
 import { signalSocketKey } from './client-ip';
 import { createCloudflareAccess, type RelayAccess } from './cloudflare-turn';
 import { createRelayBudget } from './relay-budget';
 import { memoryRelayMonthStore, type RelayMonthStore } from './relay-month-store';
 
 export type TurnRefusal = 'address' | 'global';
-/** Which limit refused; `budget`: the free traffic of the month (`relay-budget.ts`). For the server log only, the client gets the reason alone. */
-export type TurnLimit = 'requests' | 'network' | 'budget';
-/** `heldAt`: when its address last had a seat in a paired room; read only for Cloudflare. */
+/** Which limit refused; `budget`: the traffic of the month (`relay-budget.ts`); `seats`: Cloudflare only. For the server log only, the client gets the reason alone. */
+export type TurnLimit = 'requests' | 'network' | 'budget' | 'seats';
+/** `heldAt`: when a seat last used it; read only for Cloudflare. */
 interface Issued extends RelayAccess { address: string; heldAt: number }
+/** A seat with relay access. `until`: a socket went while its match ran, so it stays as long as the match can last. */
+interface Seat { address: string; until?: number }
 
 /** Requests per address within the rolling window. One queue in time order holds all of them, so dropping the old ones reads only those and the oldest one that stays. */
 function requestLedger() {
@@ -46,6 +48,8 @@ function signedAccess(secret: string, address: string, time: number): RelayAcces
 export function createTurnCredentials(config: TurnConfig | undefined, now: () => number, onRefused?: (reason: TurnRefusal, count: number, limit?: TurnLimit) => void, occupancy?: () => number | undefined, months: RelayMonthStore = memoryRelayMonthStore()) {
   const cloudflare = config?.cloudflare && createCloudflareAccess(config.cloudflare, now);
   const budget = cloudflare && createRelayBudget(now, months);
+  const seats = new Map<string, Seat>();
+  const seatsOf = (address: string) => { let n = 0; for (const s of seats.values()) if (s.address === address) n++; return n; };
   const reuseMs = (cloudflare ? CLOUDFLARE_REUSE_SECONDS : TURN_TTL_SECONDS / 2) * 1000;
   const live = new Map<string, Issued>();
   const requests = requestLedger();
@@ -69,8 +73,13 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
     return undefined;
   }
   /** Why `address` gets nothing now; `found`: it already holds an access. */
-  function refusal(address: string, found: boolean): [TurnRefusal, ...TurnLimit[]] | undefined {
-    if (budget && budget.stopped() !== false) return ['global', 'budget'];
+  function refusal(address: string, found: boolean, seat?: string): [TurnRefusal, ...TurnLimit[]] | undefined {
+    if (cloudflare) {
+      if (budget?.stopped() !== false) return ['global', 'budget'];
+      const own = seat !== undefined && seats.get(seat)?.address === address ? 1 : 0;
+      if (seatsOf(address) - own >= TURN_SEATS_PER_ADDRESS) return ['address', 'seats'];
+      if (seats.size - own >= TURN_SEATS_TOTAL) return ['global', 'seats'];
+    }
     if (requests.count(address) >= TURN_REQUESTS_PER_ADDRESS) return ['address', 'requests'];
     const addresses = new Set([...live.values()].map(i => i.address)), network = networkOf(address);
     if (found || addresses.has(address)) return undefined;
@@ -83,30 +92,48 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
     prune,
     /** Cloudflare only: whether it gives access. */
     state: () => budget?.stopped() ? 'used-up' as const : budget && budget.stopped() === undefined ? 'starting' as const : cloudflare?.state(),
+    /** Seats with relay access from Cloudflare now. */
+    seats: () => seats.size,
     /** Stores what the estimate still holds, when the server stops. */
     close: async (): Promise<void> => { await budget?.close(); },
     /** Somebody is in a room: have access ready before a pair asks. */
     prepare(): void { cloudflare?.refill(); },
-    /** From the room sweep: the address of every seat in a paired room. */
-    held(addresses: readonly string[]): void {
+    /** The match of these seats is over, or their player left. */
+    leave(...keys: string[]): void { for (const key of keys) seats.delete(key); },
+    /** The room of these seats is gone; a seat whose match may still run stays. */
+    drop(...keys: string[]): void { for (const key of keys) if (seats.get(key)?.until === undefined) seats.delete(key); },
+    /** A socket went while the match of these seats runs: the connection between the players goes on without it, until `until` at the latest. */
+    lose(until: number, ...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat) seat.until ??= until; } },
+    /** Both players are in the room again. */
+    back(...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat) delete seat.until; } },
+    /** From the room sweep: counts the seats with access and what each may still use. */
+    count(): void {
       if (!cloudflare || !budget) return;
-      const time = now(), seated = new Set(addresses), withAccess = new Set<string>();
-      for (const issued of live.values()) if (seated.has(issued.address)) { issued.heldAt = time; withAccess.add(issued.address); }
-      budget.count(addresses.filter(a => withAccess.has(a)).length);
+      const time = now();
+      const byAddress = new Map<string, Issued[]>();
+      for (const issued of live.values()) byAddress.set(issued.address, [...byAddress.get(issued.address) ?? [], issued]);
+      for (const [key, { address, until }] of seats) {
+        if (until !== undefined && until <= time) seats.delete(key);
+        else for (const issued of byAddress.get(address) ?? []) issued.heldAt = time;
+      }
+      let reserve = 0;
+      for (const [address, own] of byAddress) reserve += Math.max(1, seatsOf(address)) * Math.max(0, ...own.map(i => i.expiresAt - time)) / 1000 * RELAY_BYTES_PER_SECOND;
+      budget.count(seats.size, reserve);
       cloudflare.tick();
     },
     /** Runs `then` when `issue` can answer: at once, unless a new access is on its way from Cloudflare. */
-    whenReady(address: string | undefined, then: () => void): void {
-      if (!cloudflare || !address || reusable(address) || refusal(address, false)) then(); else cloudflare.whenReady(then);
+    whenReady(address: string | undefined, seat: string, then: () => void): void {
+      if (!cloudflare || !address || reusable(address) || refusal(address, false, seat)) then(); else cloudflare.whenReady(then);
     },
-    issue(address: string | undefined, cached?: string, requested?: string): IceServerEntry[] | undefined {
+    issue(address: string | undefined, cached?: string, requested?: string, seat?: string): IceServerEntry[] | undefined {
       if (!address || !config?.urls.length || !(config.secret || cloudflare)) return undefined;
       prune();
-      const time = now(), found = reusable(address, cached, requested), refused = refusal(address, found !== undefined);
+      const time = now(), found = reusable(address, cached, requested), refused = refusal(address, found !== undefined, seat);
       if (refused) { const [reason, ...limit] = refused; onRefused?.(reason, ++refusals, ...limit); return undefined; }
       const access = found ?? (cloudflare ? cloudflare.take() : signedAccess(config.secret, address, time));
       if (!access) return undefined;
       if (!found) live.set(access.username, { ...access, address, heldAt: time });
+      if (cloudflare && seat !== undefined) seats.set(seat, { address });
       requests.add(address, time);
       return [{ urls: [...config.urls], username: access.username, credential: access.credential }];
     },

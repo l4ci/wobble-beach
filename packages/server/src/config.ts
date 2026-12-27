@@ -147,14 +147,17 @@ export const CLOUDFLARE_REUSE_SECONDS = 3 * 3600;
 /** Accesses kept ready while anyone is in a room: two matches that start together. */
 export const CLOUDFLARE_SPARES = 4;
 
+/** Seats with relay access at the same time, in total and per client address (an IPv4 address or an IPv6 /64). A seat is one player in one match. */
+export const TURN_SEATS_TOTAL = 200;
+export const TURN_SEATS_PER_ADDRESS = 5;
+
 /**
- * Relay access stops at this estimate for a calendar month (`relay-budget.ts`). Cloudflare's free amount is 1,000 GB a month, and its billing
- * month may start on any day, so it can hold parts of two calendar months: twice this limit, plus the matches still running at each stop, stays below it.
+ * Relay access stops at this sum for a calendar month (`relay-budget.ts`). Cloudflare's free amount is 1,000 GB a month, and its billing month may
+ * start on any day, so it can hold parts of two calendar months: twice this limit and twice the traffic of all seats still running at the stop stays below it.
  */
-export const RELAY_BUDGET_BYTES = 450e9;
+export const RELAY_BUDGET_BYTES = 350e9;
 /** What the relay sends to one player: 15.7 kB/s measured at the peak (docs/deploy.md), plus the relay's own headers and a margin. */
 export const RELAY_BYTES_PER_SECOND = 25_000;
-
 /** `TURN_PROVIDER`: which relay and STUN server players use. Unset is `own` (coturn). Anything else is a startup error. */
 function usesCloudflare(env: Readonly<Record<string, string | undefined>>): boolean {
   const value = env.TURN_PROVIDER?.trim().toLowerCase() ?? '';

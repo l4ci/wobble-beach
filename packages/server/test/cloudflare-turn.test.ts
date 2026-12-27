@@ -4,26 +4,30 @@ import { isIceReply, isStunUrls, type IceServerEntry, type ServerMsg } from '@wo
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testApp } from './test-app';
 import {
-  loadStunUrls, loadTurnConfig, CLOUDFLARE_REUSE_SECONDS, CLOUDFLARE_SPARES, CLOUDFLARE_TTL_SECONDS, RELAY_BUDGET_BYTES, RELAY_BYTES_PER_SECOND,
+  loadStunUrls, loadTurnConfig, CLOUDFLARE_REUSE_SECONDS, CLOUDFLARE_SPARES, CLOUDFLARE_TTL_SECONDS, RELAY_BUDGET_BYTES, RELAY_BYTES_PER_SECOND, TURN_SEATS_PER_ADDRESS, TURN_SEATS_TOTAL,
   TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_REQUESTS_PER_ADDRESS, TURN_TTL_SECONDS,
 } from '../src/config';
-import { memoryRelayMonthStore, type RelayMonthStore } from '../src/relay-month-store';
+import { memoryRelayMonthStore } from '../src/relay-month-store';
 import { createRooms, type Member, type RoomsOptions } from '../src/rooms';
 
 const KEY = 'test-key-id', SECRET = 'test-key-secret-0123456789';
 const env = { TURN_PROVIDER: 'cloudflare', CLOUDFLARE_TURN_KEY_ID: KEY, CLOUDFLARE_TURN_KEY_SECRET: SECRET };
 
 /** A local double of the Cloudflare endpoint: counts what it issued and revoked, and can fail or stay silent. */
-let double: { server: Server; url: string; issued: { ttl: number; body: Record<string, unknown> }[]; revoked: string[]; auth: Set<string | undefined>; mode: 'ok' | 'refuse' | 'silent' | 'garbage'; open: number };
+let double: { server: Server; url: string; issued: { ttl: number; body: Record<string, unknown> }[]; revoked: string[]; auth: Set<string | undefined>; mode: 'ok' | 'refuse' | 'silent' | 'garbage'; open: number; revokeFails: boolean; };
 let lines: string[];
+/** Calls the server has started and not finished, body included. */
+let calls = 0;
+const quiet = async () => { await vi.waitFor(() => { expect(calls).toBe(0); }, { interval: 1 }); await new Promise(done => { setTimeout(done, 0); }); };
 beforeEach(async () => {
   const server = createServer((req, res) => {
     let raw = '';
-    double.open++; res.on('close', () => { double.open--; });
+    const own = double; own.open++; res.on('close', () => { own.open--; });
     req.on('data', part => { raw += part; });
     req.on('end', () => {
       double.auth.add(req.headers.authorization);
       const revoke = /^\/v1\/turn\/keys\/test-key-id\/credentials\/([^/]+)\/revoke$/.exec(req.url!);
+      if (revoke && double.revokeFails) { res.writeHead(500).end(); return; }
       if (revoke) { double.revoked.push(decodeURIComponent(revoke[1]!)); res.writeHead(204).end(); return; }
       if (req.method !== 'POST' || req.url !== '/v1/turn/keys/test-key-id/credentials/generate-ice-servers') { res.writeHead(404).end(); return; }
       if (double.mode === 'silent') return;
@@ -38,8 +42,14 @@ beforeEach(async () => {
     });
   });
   await new Promise<void>(resolve => { server.listen(0, '127.0.0.1', resolve); });
-  double = { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, issued: [], revoked: [], auth: new Set(), mode: 'ok', open: 0 };
+  double = { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, issued: [], revoked: [], auth: new Set(), mode: 'ok', open: 0, revokeFails: false };
   lines = [];
+  calls = 0;
+  const send = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (...args) => {
+    calls++;
+    try { const res = await send(...args), body = await res.text(); return new Response(body || null, { status: res.status }); } finally { calls--; }
+  });
   for (const level of ['info', 'log', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation((...args) => { lines.push(args.map(String).join(' ')); });
 });
 afterEach(async () => {
@@ -69,7 +79,12 @@ async function setup(extra: Partial<RoomsOptions> = {}, settle = true) {
   const ask = (m: Member) => new Promise<IceServerEntry[] | undefined>(resolve => { rooms.whenTurnReady(m, () => { resolve(rooms.turn(m)); }); });
   /** Moves the clock in the 10 s steps of the server's own sweep. */
   const pass = (ms: number) => { for (let left = ms; left > 0; left -= 10_000) { time += Math.min(left, 10_000); rooms.sweep(); } };
-  return { rooms, refused, pair, ask, pass, advance: (ms: number) => { time += ms; } };
+  /** Like `pass`, and lets the calls to the double finish on the way. */
+  const live = async (ms: number, step = 120_000) => {
+    await quiet();
+    for (let left = ms; left > 0; left -= step) { pass(Math.min(left, step)); await quiet(); }
+  };
+  return { rooms, refused, pair, ask, pass, live, advance: (ms: number) => { time += ms; } };
 }
 const spares = () => vi.waitFor(() => { expect(double.issued.length).toBeGreaterThanOrEqual(CLOUDFLARE_SPARES); });
 
@@ -122,11 +137,11 @@ describe('relay access from Cloudflare (#3004)', () => {
     expect([...double.auth]).toEqual([`Bearer ${SECRET}`]);
   });
   it('outlasts the longest match: access that is handed out holds for at least three more hours', async () => {
-    const { rooms, ask, pair, pass } = await setup();
+    const { rooms, ask, pair, pass, live } = await setup();
     const a = member('a'), b = member('b');
     pair(a, b);
     const first = user(await ask(a));
-    pass((CLOUDFLARE_TTL_SECONDS - CLOUDFLARE_REUSE_SECONDS) * 1000);
+    await live((CLOUDFLARE_TTL_SECONDS - CLOUDFLARE_REUSE_SECONDS) * 1000, 300_000);
     expect(user(rooms.turn(a))).toBe(first);
     pass(10_000);
     const next = user(await ask(a));
@@ -145,6 +160,18 @@ describe('relay access from Cloudflare (#3004)', () => {
     expect(double.revoked).toEqual([]);
     pass(20_000);
     await vi.waitFor(() => { expect([...double.revoked].sort()).toEqual([...names].sort()); });
+  });
+  it('says once that an access cannot be ended, without its name, and goes on trying', async () => {
+    const { rooms, ask, pair, pass } = await setup();
+    const a = member('a'), b = member('b'); pair(a, b);
+    const name = user(await ask(a))!;
+    double.revokeFails = true;
+    rooms.leave(a); rooms.leave(b); pass(TURN_TTL_SECONDS * 1000);
+    for (let n = 0; n < 8; n++) { pass(10_000); await quiet(); }
+    expect(lines.filter(l => l.includes('not-ended'))).toEqual([JSON.stringify({ event: 'relay-access', state: 'not-ended' })]);
+    expect(lines.join()).not.toContain(name);
+    double.revokeFails = false; pass(10_000);
+    await vi.waitFor(() => { expect(double.revoked).toEqual([name]); });
   });
   it('gives nothing to a seat without a partner', async () => {
     const { rooms, ask } = await setup();
@@ -216,7 +243,8 @@ describe('Cloudflare gives no access (#3004)', () => {
   });
   it('works without a key: no call, and the state says it', async () => {
     const c = loadTurnConfig({ TURN_PROVIDER: 'cloudflare' });
-    const { rooms, pair, ask } = await setup({ turn: { ...c, cloudflare: { ...c.cloudflare!, endpoint: double.url } } });
+    const { rooms, pair, ask } = await setup({ turn: { ...c, cloudflare: { ...turnConfig().cloudflare, keyId: '', keySecret: '' } } });
+    await vi.waitFor(() => { expect(rooms.relayState()).toBe('failing'); });
     const a = member('a'); pair(a, member('b'));
     expect(await ask(a)).toBeUndefined();
     expect(rooms.relayState()).toBe('failing');
@@ -224,46 +252,55 @@ describe('Cloudflare gives no access (#3004)', () => {
   });
 });
 
-describe('the free traffic of the month (#3004)', () => {
+describe('the traffic of the month (#3004)', () => {
   const at = Date.UTC(2027, 0, 15, 8);   // the clock of `setup`
-  const usedUp = async () => { const months = memoryRelayMonthStore(); await months.add(at, RELAY_BUDGET_BYTES, RELAY_BUDGET_BYTES); return months; };
+  const stored = async (bytes: number) => { const months = memoryRelayMonthStore(); await months.add(at, bytes, RELAY_BUDGET_BYTES); return months; };
+  const SEAT = CLOUDFLARE_TTL_SECONDS * RELAY_BYTES_PER_SECOND;
 
-  it('counts every seat with access, keeps the sum over a restart and stops before the free amount', async () => {
-    const months = memoryRelayMonthStore();
-    await months.add(at, RELAY_BUDGET_BYTES - 60 * RELAY_BYTES_PER_SECOND, RELAY_BUDGET_BYTES);   // half a minute of two seats is left
+  it('books what an access may still use when it is handed out, and stops at the limit', async () => {
+    const months = await stored(RELAY_BUDGET_BYTES - 1.5 * SEAT);
     const { rooms, refused, pair, ask, pass } = await setup({ relayMonths: months });
     const a = member('a'), b = member('b'); pair(a, b);
-    expect(await ask(a)).toHaveLength(1); expect(await ask(b)).toHaveLength(1);
-    pass(20_000);
+    expect(await ask(a)).toHaveLength(1); pass(10_000);
     expect(rooms.relayState()).toBe('ok');
-    pass(10_000);
+    expect(await ask(b)).toHaveLength(1); pass(10_000);
     expect(rooms.relayState()).toBe('used-up');
     expect(rooms.turn(a)).toBeUndefined();
     expect(refused).toHaveBeenLastCalledWith('global', 1, 'budget');
     expect(rooms.relay(a, { kind: 'offer', sdp: 'v=0' })).toBe(true);   // the direct match goes on
-    expect(lines).toContain(JSON.stringify({ event: 'relay-budget', state: 'used-up', estimateGb: 450 }));
-    await rooms.close();
-    expect(await months.read(at)).toEqual({ month: '2027-01', bytes: RELAY_BUDGET_BYTES, limit: RELAY_BUDGET_BYTES });
-    const again = await setup({ relayMonths: months });
-    expect(again.rooms.relayState()).toBe('used-up');
   });
-  it('leaves room below 1,000 GB for a billing month that spans two calendar months', () => {
-    const running = TURN_ADDRESSES_TOTAL * CLOUDFLARE_TTL_SECONDS * RELAY_BYTES_PER_SECOND;   // every address plays on until its access runs out
-    expect(2 * RELAY_BUDGET_BYTES + running).toBeLessThan(1000e9);
-  });
-  it('writes at least once a minute, so a crash loses no more', async () => {
-    const months = memoryRelayMonthStore();
-    const { pair, ask, pass } = await setup({ relayMonths: months });
-    const a = member('a'), b = member('b'); pair(a, b); await ask(a); await ask(b);
-    for (let minute = 1; minute <= 5; minute++) {
-      pass(60_000); await Promise.resolve();
-      expect((await months.read(at))!.bytes).toBeGreaterThanOrEqual((minute - 1) * 60 * 2 * RELAY_BYTES_PER_SECOND);
+  it('keeps running matches in the sum over a stop and over a crash', async () => {
+    for (const crash of [false, true]) {
+      const months = memoryRelayMonthStore();
+      const first = await setup({ relayMonths: months });
+      const a = member('a'), b = member('b'); first.pair(a, b); await first.ask(a); await first.ask(b);
+      first.pass(20_000); await Promise.resolve(); await Promise.resolve();
+      if (!crash) await first.rooms.close();
+      const kept = (await months.read(at))!.bytes;
+      expect(kept).toBeGreaterThanOrEqual(2 * SEAT * 0.99);
+      const second = await setup({ relayMonths: months });
+      second.pass(60_000); await Promise.resolve();
+      expect((await months.read(at))!.bytes).toBeGreaterThanOrEqual(kept);
     }
   });
+  it('gives back what an ended access did not use', async () => {
+    const months = memoryRelayMonthStore();
+    const { rooms, pair, ask, pass } = await setup({ relayMonths: months });
+    const a = member('a'), b = member('b'); pair(a, b); await ask(a); await ask(b);
+    pass(240_000); rooms.leave(a); rooms.leave(b); pass(TURN_TTL_SECONDS * 1000 + 60_000);
+    await rooms.close();
+    const { bytes } = (await months.read(at))!;
+    expect(bytes).toBeGreaterThanOrEqual(240 * 2 * RELAY_BYTES_PER_SECOND);
+    expect(bytes).toBeLessThan(0.05 * SEAT);
+  });
+  it('leaves room below 1,000 GB for a billing month that spans two calendar months, for every seat', () => {
+    const running = TURN_SEATS_TOTAL * SEAT;
+    expect(2 * (RELAY_BUDGET_BYTES + running)).toBeLessThan(1000e9);
+  });
   it('starts again with a new month', async () => {
-    const { rooms, pair, ask, pass } = await setup({ relayMonths: await usedUp() });
+    const { rooms, pair, ask, live, pass } = await setup({ relayMonths: await stored(RELAY_BUDGET_BYTES) });
     expect(rooms.relayState()).toBe('used-up');
-    pass(17 * 24 * 3600_000);
+    pass(17 * 24 * 3600_000); await live(120_000);
     await vi.waitFor(() => { expect(rooms.relayState()).toBe('ok'); });
     const a = member('a'); pair(a, member('b'));
     expect(await ask(a)).toHaveLength(1);
@@ -275,21 +312,19 @@ describe('the free traffic of the month (#3004)', () => {
     const a = member('a'); pair(a, member('b'));
     expect(await ask(a)).toBeUndefined();
     expect(rooms.relayState()).toBe('starting');
-    expect(lines).toContain(JSON.stringify({ event: 'relay-budget', state: 'not-stored' }));
-    up = true;
-    pass(60_000);
+    up = true; pass(60_000);
     await vi.waitFor(() => { expect(rooms.relayState()).toBe('ok'); });
+    expect(lines).toContain(JSON.stringify({ event: 'relay-budget', state: 'not-stored' }));
     expect(await ask(a)).toHaveLength(1);
   });
   it('holds up nobody when a write hangs or fails, and loses no bytes', async () => {
     const real = memoryRelayMonthStore();
     let mode: 'ok' | 'hang' | 'fail' = 'ok', release = () => {};
-    const months: RelayMonthStore = { ...real, add: async (...args) => {
+    const { rooms, pair, ask, pass } = await setup({ relayMonths: { ...real, add: async (...args) => {
       if (mode === 'hang') await new Promise<void>(resolve => { release = resolve; });
       if (mode === 'fail') throw new Error('database down');
       return real.add(...args);
-    } };
-    const { rooms, pair, ask, pass } = await setup({ relayMonths: months });
+    } } });
     const a = member('a'), b = member('b'); pair(a, b); await ask(a); await ask(b);
     mode = 'hang'; pass(120_000);
     expect(rooms.turn(a)).toHaveLength(1);
@@ -297,13 +332,80 @@ describe('the free traffic of the month (#3004)', () => {
     pass(120_000); await new Promise(resolve => { setTimeout(resolve, 5); });
     expect(rooms.turn(b)).toHaveLength(1);
     mode = 'ok'; await rooms.close();
-    expect((await real.read(at))!.bytes).toBeGreaterThanOrEqual(240 * 2 * RELAY_BYTES_PER_SECOND);
+    expect((await real.read(at))!.bytes).toBeGreaterThanOrEqual(2 * SEAT * 0.99);
   });
   it('says which relay is in use', async () => {
     expect((await setup()).rooms.relayProvider).toBe('cloudflare');
     const own = { now: () => at, idleMs: 1 };
     expect(createRooms({ ...own, turn: { urls: ['turn:relay.example:3478'], secret: 'a'.repeat(32) } }).relayProvider).toBe('own');
     expect(createRooms(own).relayProvider).toBeNull();
+  });
+});
+
+describe('a seat keeps its access as long as its match can run (#3004)', () => {
+  async function running() {
+    const months = memoryRelayMonthStore(), all = await setup({ relayMonths: months });
+    const a = member('a'), b = member('b'); all.pair(a, b); all.rooms.setMatch(a, true);
+    const names = [user(await all.ask(a))!, user(await all.ask(b))!];
+    return { ...all, a, b, names };
+  }
+  it.each([1, 2])('%i lost sockets: the relayed match runs on, nothing ends', async lost => {
+    const { rooms, a, b, live } = await running();
+    rooms.leave(a, true); if (lost === 2) rooms.leave(b, true);
+    for (let n = 1; n <= 12; n++) { await live(300_000, 300_000); }
+    expect(double.revoked).toEqual([]);
+    expect(rooms.relaySeats()).toBe(2);
+  });
+  it('ends it after the longest match, and at once with a match that is over', async () => {
+    const long = await running();
+    long.rooms.leave(long.a, true); long.rooms.leave(long.b, true);
+    for (let n = 1; n <= 35; n++) { await long.live(300_000, 300_000); }
+    expect(long.rooms.relaySeats()).toBe(2);   // 2 h 55 min
+    for (let n = 36; n <= 38; n++) { await long.live(300_000, 300_000); }
+    expect(long.rooms.relaySeats()).toBe(0);
+    await vi.waitFor(() => { expect([...double.revoked].sort()).toEqual([...long.names].sort()); });
+    const over = await running();
+    over.rooms.setMatch(over.a, false); over.rooms.leave(over.b, true);
+    expect(over.rooms.relaySeats()).toBe(0);
+  });
+  it('frees the seats of a room that expires', async () => {
+    const { rooms, ask, pass } = await setup();
+    const a = member('a'), b = member('b'), created = rooms.create(a);
+    if ('error' in created) throw new Error(created.error);
+    rooms.join(created.code, b); pass(20_000);   // no signal: the pairing alone gives access after ten seconds
+    await ask(a); await ask(b);
+    expect(rooms.relaySeats()).toBe(2);
+    pass(60_000);
+    expect(rooms.has(a)).toBe(false);
+    expect(rooms.relaySeats()).toBe(0);
+  });
+  it('counts a player who comes back once', async () => {
+    const all = await setup();
+    const a = member('a'), b = member('b');
+    const created = all.rooms.create(a); if ('error' in created) throw new Error(created.error);
+    const joined = all.rooms.join(created.code, b); if ('error' in joined) throw new Error(joined.error);
+    all.rooms.relay(a, { kind: 'ready', listener: 0 }); all.rooms.setMatch(a, true);
+    await all.ask(a); await all.ask(b);
+    all.rooms.leave(b, true);
+    const back = member('b'); all.rooms.join(created.code, back, joined.seat); all.rooms.relay(back, { kind: 'ready', listener: 0 });
+    expect(await all.ask(back)).toHaveLength(1);
+    expect(all.rooms.relaySeats()).toBe(2);
+  });
+});
+
+describe('limits per address and in total (#3004)', () => {
+  it('serves the seats of one address up to the limit, and again when one is free', async () => {
+    const { rooms, refused, pair, ask } = await setup();
+    const seats: Member[] = [];
+    for (let n = 0; n <= TURN_SEATS_PER_ADDRESS; n++) { const m = member('same'); pair(m, member(`other${n}`)); seats.push(m); }
+    for (const m of seats.slice(0, -1)) expect(await ask(m)).toHaveLength(1);
+    expect(await ask(seats.at(-1)!)).toBeUndefined();
+    expect(refused).toHaveBeenLastCalledWith('address', 1, 'seats');
+    rooms.leave(seats[0]!);
+    expect(await ask(seats.at(-1)!)).toHaveLength(1);
+  });
+  it('keeps one address below the limit of the month', () => {
+    expect(TURN_SEATS_PER_ADDRESS * 31 * 24 * 3600 * RELAY_BYTES_PER_SECOND).toBeLessThan(RELAY_BUDGET_BYTES);
   });
 });
 

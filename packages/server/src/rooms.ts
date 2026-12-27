@@ -83,6 +83,8 @@ export interface Rooms {
   whenTurnReady(member: Member, then: () => void): void;
   /** Cloudflare's relay: whether it gives access. Undefined for our own relay. */
   relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | undefined;
+  /** Seats with access to Cloudflare's relay now. */
+  relaySeats(): number;
   /** The relay players get now (`TURN_PROVIDER`); null: none is set up. */
   readonly relayProvider: 'cloudflare' | 'own' | null;
   /** Stores the last of the traffic estimate, when the server stops. */
@@ -131,6 +133,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   /** Removes `code` from the rooms and from the challenge index. */
   function dropRoom(code: string, room: Room): void {
     rooms.delete(code);
+    credentials.drop(...seatKeys(room));
     onRoom?.(code, null);
     for (const account of room.challenge?.accounts ?? []) {
       const codes = challengeCodes.get(account);
@@ -186,7 +189,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   function enter(code: string, room: Room, role: SignalRole, member: Member, turnUser: string | undefined): { waiting: Member | null; ice?: IceServerEntry[] } {
     const waiting = room.host ?? room.guest;
     room[role] = member;
-    if (room.host && room.guest) { room.paired = true; room.pairedAt = now(); room.handshake = false; delist(code, room); }
+    if (room.host && room.guest) { room.paired = true; credentials.back(...seatKeys(room)); room.pairedAt = now(); room.handshake = false; delist(code, room); }
     roomOf.set(member, code);
     room.lastActivity = now();
     const waitingIce = waiting ? self.turn(waiting) : undefined;
@@ -194,6 +197,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     changed(code, room);
     return { waiting, ice: self.turn(member, turnUser) };
   }
+
+  /** Names a seat for the relay ledger, also after its room is gone. */
+  const roomIds = new WeakMap<Room, number>();
+  let nextRoomId = 0;
+  const seatKey = (room: Room, role: SignalRole): string => { let id = roomIds.get(room); if (id === undefined) roomIds.set(room, id = nextRoomId++); return `${id}:${role}`; };
+  const seatKeys = (room: Room): [string, string] => [seatKey(room, 'host'), seatKey(room, 'guest')];
 
   /** The seat of `member` if it may have relay access now: in a paired live room, after the first signal of the handshake or a short wait. */
   function turnSeat(member: Member): { room: Room; role: SignalRole } | undefined {
@@ -339,12 +348,13 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const seat = turnSeat(member);
       if (!seat) return undefined;
       const { room, role } = seat;
-      const ice = credentials.issue(member.address, room.turnUsers?.[role], turnUser);
+      const ice = credentials.issue(member.address, room.turnUsers?.[role], turnUser, seatKey(room, role));
       if (ice) (room.turnUsers ??= {})[role] = ice[0]!.username!;
       return ice;
     },
-    whenTurnReady(member, then) { if (turnSeat(member)) credentials.whenReady(member.address, then); else then(); },
+    whenTurnReady(member, then) { const seat = turnSeat(member); if (seat) credentials.whenReady(member.address, seatKey(seat.room, seat.role), then); else then(); },
     relayState() { return credentials.state(); },
+    relaySeats() { return credentials.seats(); },
     relayProvider: turn?.cloudflare ? 'cloudflare' : turn?.secret && turn.urls.length ? 'own' : null,
     close() { return credentials.close(); },
     card(code) {
@@ -366,6 +376,9 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       roomOf.delete(member);
       const room = rooms.get(code)!;
       const role: SignalRole = room.host === member ? 'host' : 'guest';
+      // Without the socket the match can go on between the two players: their access stays.
+      if (keepSeat && room.match !== false && (room.host && room.guest || room.reserved)) credentials.lose((room.matchAt ?? now()) + MATCH_LONGEST_MS, ...seatKeys(room));
+      else credentials.leave(...seatKeys(room));
       room[role] = null;
       room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
@@ -376,7 +389,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       changed(code, room);
     },
     sweep() {
-      credentials.held([...rooms.values()].flatMap(({ host, guest }) => host && guest ? [host.address, guest.address] : []).filter(a => a !== undefined));
+      credentials.count();
       credentials.prune();
       if (rooms.size) credentials.prepare();
       const expired: Member[] = [];
@@ -410,6 +423,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (room.match !== running) room.lastActivity = now();
       if (running && !room.match && room.guest) room.matchAt = now();
       room.match = running;
+      if (!running && !(room.host && room.guest)) credentials.leave(...seatKeys(room));
       if (running) room.started = true;
       if (!running && !room.playlist) room.reserved = undefined;
       changed(code, room);
