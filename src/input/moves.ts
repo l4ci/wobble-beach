@@ -14,10 +14,12 @@ const CROUCH_KEYS: Record<KeySet, string> = { wasd: 'KeyS', arrows: 'ArrowDown' 
 /** Standard-mapping pad buttons: B and D-pad down crouch, X is a second jump button (hold A, spike with X). */
 const PAD_CROUCH = [1, 13], PAD_SPIKE = 2;
 const PAD_DOWN_ON = 0.78, PAD_DOWN_OFF = 0.55;
+/** One more source crouches the side; only the first one is a press. */
+function press(s: SideState, by: By): void { if (s.down.size === 0) s.hits++; s.down.add(by); }
 /** What crouches a side at the moment; one entry per source, so letting go of one does not end the other. */
 type By = 'wasd' | 'arrows' | 'pad' | 'button' | 'stick';
-interface SideState { down: Set<By>; was: boolean; tap: number; push: boolean; stick: { id: number; oy: number; step: StickDown } | null; straight: boolean; padSpike: boolean }
-const newSide = (): SideState => ({ down: new Set(), was: false, tap: 0, push: false, stick: null, straight: false, padSpike: false });
+interface SideState { down: Set<By>; /** Presses since the last tick: a tap shorter than a frame still counts. */ hits: number; tap: number; push: boolean; stick: { id: number; oy: number; step: StickDown } | null; straight: boolean; padSpike: boolean }
+const newSide = (): SideState => ({ down: new Set(), hits: 0, tap: 0, push: false, stick: null, straight: false, padSpike: false });
 
 const ICON = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v13m-7-6 7 7 7-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="20" cy="30" rx="15" ry="5.5" fill="#fff"/></svg>';
 
@@ -34,10 +36,15 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
 
   // ---------- Keyboard ----------
   const ownerOf = (set: KeySet): number => [0, 1].find(i => usesKeys(host.env, i, set)) ?? -1;
+  /** One person at the keyboard or the mouse crouches with either key: a mouse has no key set, and no other hand needs it. */
+  const croucher = (set: KeySet): number => {
+    const alone = !host.env.twoHumans() && (['wasd', 'arrows', 'mouse'] as const).some(d => usesSource(host.env, 0, d));
+    return alone ? 0 : ownerOf(set);
+  };
   function keyOf(code: string): { set: KeySet; side: number; crouch: boolean; jump: boolean } | null {
     for (const set of ['wasd', 'arrows'] as const) {
       const b = host.bindings()[set], crouch = code === CROUCH_KEYS[set] && b.aimDown === code && ![b.left, b.right, b.jump, b.jump2].includes(code);
-      const jump = code === b.jump || code === b.jump2, side = ownerOf(set);
+      const jump = code === b.jump || code === b.jump2, side = crouch ? croucher(set) : ownerOf(set);
       if ((crouch || jump) && side >= 0) return { set, side, crouch, jump };
     }
     return null;
@@ -46,7 +53,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     if (!live() || e.repeat || (e.target as Element | null)?.closest?.('input,select,textarea')) return;
     const k = keyOf(e.code); if (!k) return;
     e.preventDefault();
-    if (k.crouch && !core.reactions?.[k.side as 0 | 1].held) sides[k.side]!.down.add(k.set);
+    if (k.crouch && !core.reactions?.[k.side as 0 | 1].held) press(sides[k.side]!, k.set);
     // The second jump key is a press of its own while the first is held (hold W, spike with Space).
     if (k.jump && sourceInputs(core, k.set)[k.side]!.jump) sourceInputs(core, k.set)[k.side]!.jumpPressed = true;
   });
@@ -69,7 +76,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     const x = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientX - from.ox)), y = e.clientY - from.oy;
     if (stickDownStep(s.stick.step, x, y, e.timeStamp)) { s.push = true; sources.touch[i]!.axis = Math.sign(x); }
     s.straight = s.stick.step.on && !s.push && Math.abs(x) < MIDDLE;
-    if (s.stick.step.on) s.down.add('stick'); else s.down.delete('stick');
+    if (s.stick.step.on) press(s, 'stick'); else s.down.delete('stick');
     if (y > 0) core.knobs[i]!.style.top = `calc(50% + ${Math.min(STICK_HALF, y)}px)`;
   });
 
@@ -79,7 +86,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     const el = document.createElement('div');
     el.className = 'crouchbtn'; el.id = i ? 'crouchbtn2' : 'crouchbtn'; el.innerHTML = ICON;
     const ids = new Set<number>();
-    const set = (): void => { el.classList.toggle('pressed', ids.size > 0); if (ids.size) sides[i]!.down.add('button'); else sides[i]!.down.delete('button'); };
+    const set = (): void => { el.classList.toggle('pressed', ids.size > 0); if (ids.size) press(sides[i]!, 'button'); else sides[i]!.down.delete('button'); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); ids.add(e.pointerId); set(); });
     el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     const up = (e: PointerEvent): void => { if (ids.delete(e.pointerId)) set(); };
@@ -95,10 +102,10 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
       return frames.map((frame, i): InputFrame => {
         const s = sides[i]!;
         if (core.sides[i]!.stickId === null && s.stick) { s.stick = null; s.straight = false; s.down.delete('stick'); }
-        const crouch = s.down.size > 0, press = crouch && !s.was; s.was = crouch;
+        const presses = s.hits, crouch = s.down.size > 0 || presses > 0; s.hits = 0;
         // A stick asks for its dive with the push into a corner; crouching twice with it is just that.
-        const twice = press && s.tap > 0 && !s.down.has('stick');
-        s.tap = press ? TAP_TICKS : Math.max(0, s.tap - 1);
+        const twice = (presses > 1 || (presses === 1 && s.tap > 0)) && !s.down.has('stick');
+        s.tap = twice ? 0 : presses > 0 ? TAP_TICKS : Math.max(0, s.tap - 1);
         const dive = twice || s.push; s.push = false;
         if (!crouch && !dive) return frame;
         return Object.freeze({ ...frame, ...(s.straight ? { axis: 0 } : {}), ...(crouch ? { crouch: true } : {}), ...(dive ? { dive: true } : {}) });
@@ -113,7 +120,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
       if (spike && !s.padSpike) inp.jumpPressed = true;
       if (spike) inp.jump = true;
       s.padSpike = spike;
-      if (PAD_CROUCH.some(free) || (pad.axes[1] ?? 0) > (s.down.has('pad') ? PAD_DOWN_OFF : PAD_DOWN_ON)) s.down.add('pad'); else s.down.delete('pad');
+      if (PAD_CROUCH.some(free) || (pad.axes[1] ?? 0) > (s.down.has('pad') ? PAD_DOWN_OFF : PAD_DOWN_ON)) press(s, 'pad'); else s.down.delete('pad');
     },
     sync(visible) {
       const show = visible && on();
