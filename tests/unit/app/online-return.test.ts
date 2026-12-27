@@ -6,6 +6,7 @@ import { createLockstep } from '../../../src/net/lockstep';
 import { createRunner } from '../../../src/net/runner';
 import { switchChannel } from '../../../src/net/switch-channel';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
+import { adoptPageCertificate, pageCertificate } from '../../../src/app/online/page-certificate';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
@@ -461,4 +462,17 @@ describe('two pages of one device (#2964)', () => {
     (await w.reopen('guest')).returns.go();
     await w.until(w.playing, 10_000);
   });
+});
+
+it('there is one page certificate: the one a returned page adopts is the one its links show (#2964)', () => {
+  const files = import.meta.glob<string>('../../../src/**/*.ts', { eager: true, query: '?raw', import: 'default' });
+  expect(Object.entries(files).filter(([, text]) => text.includes('.generateCertificate(')).map(([file]) => file.split('/src/')[1])).toEqual(['app/online/page-certificate.ts']);
+  const adopted = {} as RTCCertificate;
+  adoptPageCertificate(adopted);
+  return expect(pageCertificate()).resolves.toBe(adopted);
+});
+
+it('an online match loads its own code and the way back together (#2964)', () => {
+  const wire = Object.values(import.meta.glob<string>('../../../src/app/wire/online.ts', { eager: true, query: '?raw', import: 'default' }))[0]!;
+  expect(/matchCode: \(\) => Promise\.all\(\[([^\]]+)\]\)/.exec(wire)?.[1]).toBe('onlineCode.load(), h.returns.load()');
 });

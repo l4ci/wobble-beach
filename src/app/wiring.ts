@@ -133,7 +133,7 @@ export function wire(core: AppCore): Wired {
     core, context, router: routing.router, lazy, account, menuScreens, match,
     menu: menuSlot.ref, navigation: navigationCallbacksSlot.ref,
   }));
-  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));
+  const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, lazy, input: inputSlot.ref }));
   const menu = menuSlot.bind(buildMenu({
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));

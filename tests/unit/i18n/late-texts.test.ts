@@ -31,14 +31,14 @@ const ROOTS = ['src/main.ts', 'src/app/bootstrap.ts', 'src/app/wiring.ts'];
 /** Files the start loads: from the entry and the two chunks it asks for at once (`main.ts`). */
 const START = reached(ROOTS);
 /** The start, and the code that loads later without being a late screen: nothing makes it wait for the late texts. */
-const LATER = ['src/app/game-view.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
+const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
 /** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`). */
 const WAITS = 'src/ui/components/online-return-texts.ts';
 const NO_WAIT = reached([...ROOTS, ...LATER], file => file !== WAITS && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
 
-it('leaves the Settings, Account and match setup cards out of the start', () => {
+it('leaves the Settings, Account and match setup cards, the tournament and the connection code out of the start', () => {
   expect(START.size).toBeGreaterThan(300);
-  expect([...START.keys()].filter(f => /^src\/ui\/screens\/(settings|account|match-setup)\.ts$/.test(f))).toEqual([]);
+  expect([...START.keys()].filter(f => /^src\/(ui\/screens\/(settings|account|match-setup|tournament-setup|tournament-overlay)|net\/(webrtc|handshake|lockstep|runner))\.ts$/.test(f))).toEqual([]);
 });
 
 const LATE_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/late.ts', { eager: true });
@@ -61,10 +61,10 @@ describe('texts of the late screens', () => {
   });
 
   // Every page of the first load carries the start part, often in two languages (#2980).
-  it('keeps the texts of the wardrobe, the shop, the achievements and the pad claim out of the start', () => {
+  it('keeps the texts of the wardrobe, the shop, the achievements, the pad claim and the tournament out of the start', () => {
     const start = Object.keys(table(START_TEXTS, 'de'));
     expect(start.length).toBeGreaterThan(400);
-    expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.news\.(title|prev|next))$/.test(key))).toEqual([]);
+    expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.(news\.(title|prev|next)|tour\.\w+|tsetup\.(title|format|start|addPlayer)))$/.test(key))).toEqual([]);
   });
 
   // A late key on the first screen would show its name until the late part is there.

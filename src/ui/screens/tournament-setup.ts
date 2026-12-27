@@ -1,11 +1,12 @@
-import { screenDef } from './defs';
+import { TOURNAMENT_SETUP_DEF } from './defs';
+import { tournamentPlayers } from './tournament-setup-model';
 import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
-import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';
+import { effectiveDevice } from '../../profile/player-slots';
 import type { TourFormat, TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';
-import { dedupeTourColors, tourRandomColors, type ColorPoolOf } from '../../tournament/bracket';
+import { dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
 import { ownedColors } from '../../profile/colors';
 import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
@@ -54,7 +55,7 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     </div>
   </div>`;
 
-export const TOURNAMENT_SETUP_DEF: ScreenDef = screenDef('m-tour');
+export { TOURNAMENT_SETUP_DEF } from './defs';
 
 export interface TournamentSetupHandle extends ScreenHandle {
   addPlayer(persist?: boolean): void;
@@ -91,21 +92,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   const el = insertCard(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
 
-  const poolOf: ColorPoolOf = pl => ownedColors((pl.profileId ? ctx.query.profileById(pl.profileId) : null) ?? s.profile);
-  function tourProfilePlayer(p?: Profile): TourPlayer {
-    const q = p || s.profile!;
-    return { name: q.name, color: q.color, device: effectiveDevice(ctx.query.inputSelection(q.id)[0], ctx.query.tiltDenied), stats: newPlayerStats(), profileId: q.id };
-  }
-  function syncTourProfile(): void {   // sync profile slots with the current profile data; deleted profiles release
-    for (const pl of tour.players) {
-      pl.profileId = resolveActiveRef(pl.profileId, s.profile ? s.profile.id : null);
-      if (!pl.profileId) continue;
-      const p = ctx.query.profileById(pl.profileId);
-      if (!p) { pl.profileId = null; continue; }
-      pl.name = p.name; pl.color = p.color; if (!pl.device || pl.device === 'auto') pl.device = tourProfilePlayer(p).device;
-    }
-    dedupeTourColors(tour.players, poolOf);
-  }
+  const { poolOf, profilePlayer: tourProfilePlayer, syncProfiles: syncTourProfile } = tournamentPlayers(ctx);
   function addTourPlayer(persist = true): void {
     const keys = ownedColors(s.profile);
     const used = new Set(tour.players.map(p => p.color));

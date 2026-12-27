@@ -1,5 +1,4 @@
 import { loadLateTexts } from '../../i18n';
-import { adoptPageCertificate, pageCertificate } from '../../net/webrtc';
 import { KEYS } from '../../storage/keys';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import type { OnlineReturnState, OnlineReturnTexts, OnlineReturnUi } from '../../ui/contracts/open-match';
@@ -8,6 +7,7 @@ import type { OnlineInputs } from '../wire/online';
 import { sendHistory } from '../../game/online-history';
 import { installMatchLate } from './match-late';
 import { createWatchBudget, createWatchStream } from './watch-stream';
+import { adoptPageCertificate, pageCertificate } from './page-certificate';
 import { createOnlineReturns, type OnlineReturns } from './return';
 import { browserReturnKeys, browserReturnLock } from './return-keys';
 
