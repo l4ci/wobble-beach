@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
+import { newProfileStats } from '../../../src/profile/model';
+import type { Profile } from '../../../src/config/types';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
 import { createOnlineReturns, type OnlineReturns } from '../../../src/app/online/return';
@@ -22,7 +24,7 @@ const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as const, cust
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TICK = 1000 / 60;
 
-interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean }
+interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number }
 interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string }
 
 function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
@@ -30,12 +32,13 @@ function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
   let hide = (): void => {}, sampled = 0;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, blobColor: () => '#fff', nameOf: () => '' } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => undefined) }) as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(5), updateDecor() {}, sinks, controls: () => { const right = (sampled++ + seed * 7) % 90 < 45; return [{ ...IDLE, right, left: !right, axis: right ? 1 : -1, jump: sampled % 70 === 0, jumpPressed: sampled % 70 === 0 }, IDLE]; } };
+  if (dev.held !== undefined) { app.session.profile = { id: 'p' } as Profile; app.session.stats = { p: { ...newProfileStats(), rewardStreak: 0 } }; }   // the store holds the streak as lost while the match runs
   const cert = { print: dev.side === 'host' ? `01:${seed}` : `02:${seed}` } as unknown as RTCCertificate;
   let own = cert;
   const page: Page = { app, opened, build, alive: true, svc: null!, returns: null!, hide: () => hide(), tick: () => { if (page.alive) tickGame(app, deps); } };
   const silent: Signaling = { send() {}, onMessage: () => () => {}, onClose: () => () => {}, onOpen: () => () => {}, close() {} } as unknown as Signaling;
   page.returns = createOnlineReturns({
-    app, build: () => page.build, wallNow: () => Date.now(), account: () => null, heldStreak: () => null, onHide: run => { hide = run; }, changed() {},
+    app, build: () => page.build, wallNow: () => Date.now(), account: () => null, heldStreak: () => dev.held ?? null, onHide: run => { hide = run; }, changed() {},
     kv: { get: k => dev.kv.get(k) ?? null, set: (k, v) => { if (page.alive) dev.kv.set(k, v); }, remove: k => { if (page.alive) dev.kv.delete(k); } },
     keys: { put: c => { if (dev.storeWorks) dev.key = c; return Promise.resolve(dev.storeWorks); }, get: () => Promise.resolve(dev.key), drop: () => { if (page.alive) dev.key = null; } },
     lock: { take: () => { if (dev.locked) return Promise.resolve(null); dev.locked = page; return Promise.resolve(() => { if (dev.locked === page) dev.locked = null; }); }, free: () => Promise.resolve(!dev.locked) },
@@ -48,10 +51,10 @@ function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
   return page;
 }
 
-async function world() {
+async function world(guest: Pick<Device, 'held'> = {}) {
   const net = new Net();
   vi.stubGlobal('RTCPeerConnection', netPeerConnection(net));
-  const devs: Record<Side, Device> = { host: { side: 'host', kv: new Map(), key: null, locked: null, storeWorks: true }, guest: { side: 'guest', kv: new Map(), key: null, locked: null, storeWorks: true } };
+  const devs: Record<Side, Device> = { host: { side: 'host', kv: new Map(), key: null, locked: null, storeWorks: true }, guest: { side: 'guest', kv: new Map(), key: null, locked: null, storeWorks: true, ...guest } };
   const pages: Record<Side, Page> = { host: open(net, devs.host, 1), guest: open(net, devs.guest, 11) };
   const run = async (ms: number, step = TICK) => { for (let t = 0; t < ms; t += step) { await vi.advanceTimersByTimeAsync(step); pages.host.tick(); pages.guest.tick(); } };
   const until = async (done: () => boolean, ms = 120_000) => { for (let t = 0; t < ms && !done(); t += TICK) await run(1); expect(done()).toBe(true); };
@@ -133,6 +136,19 @@ describe('a new page offers the match of the closed one (#2964)', () => {
     await w.run(1_000);
     (await w.reopen(s)).returns.go();
     await w.until(() => w.o(s).phase === 'paused-remote' && w.o(stay).phase === 'paused-local', 10_000);
+  });
+
+  it('the win streak that the closed page held back is there again, and the stored one stays lost until then', async () => {
+    const w = await world({ held: 7 });
+    await w.until(() => w.score('host').some(n => n > 0));
+    await w.run(3_000);
+    w.close('guest', 'crash');
+    await w.run(3_000);
+    const p = await w.reopen('guest');
+    expect(p.app.session.stats.p!.rewardStreak).toBe(0);
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(p.app.session.stats.p!.rewardStreak).toBe(7);
   });
 
   it('twice in a row, from the record that the returned page keeps', async () => {
