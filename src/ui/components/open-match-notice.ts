@@ -51,6 +51,7 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
   function render(): void {
     const away = online(), view = away ? null : ports.view(), shown = away ?? view;
     el.hidden = shown === null;
+    q('[data-om-continue]').classList.toggle('primary', !!away && away.state !== 'over');   // the wait is short: the way back stands out
     if (asking && (away ? away.state !== 'away' || asking !== 'online' : !view || asking !== 'bot')) ask(false);
     if (!shown) return;
     write('[data-om-line]', t('screens.menu.openMatchScore', { name: shown.opponent, sets: `${shown.sets[0]}:${shown.sets[1]}`, points: `${shown.score[0]}:${shown.score[1]}` }));
