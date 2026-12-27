@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
+import { DROP_AT_MS, dropoutMatch, type Dropout } from './dropout-model';
+import { RESEND_MAX_MS } from './resending-link';
+
+/** #2968: does a match recover by itself when the path of one player was bad for seconds and nobody pauses? */
+const WHO = ['both', 'host', 'guest'] as const, GAPS_MS = [2000, 5000, 15_000, 28_000] as const;
+const CASES = ([1, 0.9] as const).flatMap(loss => WHO.flatMap(who => GAPS_MS.map(gapMs => ({ loss, who, gapMs }))));
+const seconds = (ms: number) => +(ms / 1000).toFixed(1);
+
+describe('a match after a dropout without a pause', () => {
+  it.each(CASES)('loss $loss from $who for $gapMs ms: both run again after one resend wait and are in step at most 2 s later', c => {
+    const r = dropoutMatch({ ...c, align: true }), runsAgain = Math.max(...r.smoothAfterMs);
+    expect(r.stallsBefore).toEqual([0, 0]);
+    expect(runsAgain).toBeLessThanOrEqual(RESEND_MAX_MS + 200);   // the browser's own wait, no message can shorten it
+    expect(r.inStepAfterMs - runsAgain).toBeLessThanOrEqual(2000);
+  });
+
+  it.each(CASES.filter(c => c.gapMs === 5000 || c.gapMs === 28_000))('loss $loss from $who for $gapMs ms: the match ends with one agreed result', c => {
+    const [host, guest] = dropoutMatch({ ...c, align: true }).finish();
+    expect(host!.end).toBe('over');
+    expect(host!.sum).toBeDefined();
+    expect(guest).toEqual(host);
+  });
+
+  it('a link that stays lost shows the notice at once and ends the match after the same time as before', () => {
+    const lost = 4000, r = dropoutMatch({ gapMs: 200_000, loss: 1, who: 'both', align: true, linkLostAfterMs: lost });
+    for (const p of r.peers) {
+      const at = (phase: string) => p.phases.find(x => x.phase === phase)!.at - DROP_AT_MS - lost;
+      expect(at('reconnecting')).toBeLessThan(50);
+      const wait = p.app.session.match.score.some(n => n > 0) ? RECONNECT_MS : SCORELESS_ABANDON_MS;
+      expect(Math.abs(at('ended') - wait)).toBeLessThan(50);
+      expect(p.o.endReason).toBe('disconnected');
+    }
+  });
+
+  // The figures of the PR table: WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/dropout.test.ts --disable-console-intercept
+  it.runIf(process.env.WB_EXPERIENCE)('measures the table', () => {
+    const ways: Record<string, Partial<Dropout>> = { on: { align: true }, off: { align: false }, pause: { align: true, pauseUntilAfterMs: 0 } };
+    for (const rttMs of [60, 180]) for (const c of CASES) {
+      const cells = Object.entries(ways).map(([name, way]) => { const r = dropoutMatch({ align: true, ...c, rttMs, ...way }); return `${name} ${seconds(Math.max(...r.smoothAfterMs))} / ${seconds(r.inStepAfterMs)}`; });
+      console.info(`[#2968] ${rttMs} ms, loss ${c.loss}, ${c.who}, ${c.gapMs / 1000} s: ${cells.join(', ')}`);
+    }
+  }, 120_000);
+});
