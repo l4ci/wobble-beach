@@ -79,11 +79,12 @@ const W = 1000, H = 100;
 /** One curve over the time of the match with the events behind it. The sentences below say the same, so the picture has no text of its own. */
 function curve(h: PerfHistory, pick: (s: PerfSample) => number | null, floor: number, kinds: readonly PerfEvent['kind'][]): string {
   const length = Math.max(1, h.length), x = (at: number): string => (at / length * W).toFixed(1);
-  const top = Math.max(floor, Math.ceil(Math.max(0, ...h.samples.map(s => pick(s) ?? 0)) / floor * 2) / 2 * floor);
+  // A 60 Hz screen counts 61 now and then: that alone does not stretch the scale.
+  const top = Math.max(floor, Math.ceil(Math.max(0, ...h.samples.map(s => pick(s) ?? 0)) * .95 / floor * 2) / 2 * floor);
   let line = '', pen = false;
   for (const s of h.samples) {
     const v = pick(s);
-    if (v !== null) line += `${pen ? 'L' : 'M'}${x(s.at)} ${(H - v / top * (H - 6) - 3).toFixed(1)}`;
+    if (v !== null) line += `${pen ? 'L' : 'M'}${x(s.at)} ${(H - Math.min(1, v / top) * (H - 6) - 3).toFixed(1)}`;
     pen = v !== null;
   }
   const bands = h.events.filter(e => kinds.includes(e.kind)).map(e => `<rect data-event="${e.kind}" x="${x(e.at)}" y="0" width="${Math.max(8, e.ms / length * W).toFixed(1)}" height="${H}"/>`).join('');
