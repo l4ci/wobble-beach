@@ -1,0 +1,21 @@
+/* One friend in one line (#2987): wobble, flag, name, score over level, a round icon and quiet dots. Loaded with the friends screen. */
+.fr-row .lb-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
+.fr-act:has(.fr-icon){gap:4px}
+.fr-act .fr-icon{flex:none;width:44px;height:44px;min-height:44px;padding:0}
+.fr-icon svg{display:block;width:26px;height:26px;pointer-events:none}
+.fr-act .fr-icon.primary{background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
+.fr-act .fr-icon:disabled{opacity:.45;cursor:default}
+.fr-act .fr-dots{border-color:transparent;background:none;box-shadow:none}
+.fr-act .fr-dots:active{transform:none}
+@media (hover:hover){.fr-act .fr-dots:not(:disabled):hover{background:rgba(29,35,64,.1)}}
+.fr-act .fr-dots[aria-expanded="true"]{background:rgba(29,35,64,.14)}
+@media (max-width:520px){
+  /* The list uses the side room of the card, so the name keeps a readable part beside both buttons. */
+  .fr-list:has(.fr-icon,[data-act="remove-go"]){margin-inline:-12px}
+  .lb-row.fr-row:has(.fr-icon,[data-act="remove-go"]){grid-template-columns:36px 20px minmax(0,1fr) auto auto;gap:4px;padding:4px}
+  .fr-act:has(.fr-icon){gap:0}
+  /* The question takes a line of its own under the friend. */
+  .lb-row.fr-row:has([data-act="remove-go"]){grid-template-columns:36px 20px minmax(0,1fr) auto;row-gap:8px;padding-bottom:8px}
+  .fr-row:has([data-act="remove-go"]) .fr-act{grid-column:1 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
+  .fr-row [data-act^="remove-"].btn{min-height:44px}
+}
