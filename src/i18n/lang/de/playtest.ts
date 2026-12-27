@@ -17,6 +17,7 @@ export const dePlaytest = {
   'playtest.or': '{a} oder {b}',
   'playtest.button': 'Pfeil-Knopf',
   'playtest.stickHold': 'Stick nach unten ziehen',
+  'playtest.stickTwice': 'Stick zweimal nach oben drücken',
   'playtest.stickDive': 'Stick schnell in eine untere Ecke drücken',
   'playtest.noKey': 'Keine freie Taste: Zielen nach unten ist geändert',
   'playtest.bot': 'Gegen den Bot',

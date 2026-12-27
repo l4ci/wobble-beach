@@ -17,6 +17,7 @@ export const trPlaytest = {
   'playtest.or': '{a} veya {b}',
   'playtest.button': 'ok düğmesi',
   'playtest.stickHold': 'Çubuğu aşağı çek',
+  'playtest.stickTwice': 'Çubuğu iki kez yukarı it',
   'playtest.stickDive': 'Çubuğu hızla alt köşeye it',
   'playtest.noKey': 'Boş tuş yok: aşağı nişan değiştirilmiş',
   'playtest.bot': 'Bota karşı',

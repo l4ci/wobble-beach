@@ -29,8 +29,8 @@ const moveHtml = (move: PlaytestMove): string => `<li class="pt-move" id="pt-${m
 const HTML = `<div id="m-playtest" class="cv" hidden>
   <p class="pt-lead" data-i18n="playtest.lead"></p>
   <ul class="pt-moves">${PLAYTEST_MOVES.map(moveHtml).join('')}</ul>
-  <p class="pt-count"><span data-i18n="playtest.count"></span> <button type="button" class="linkbtn" id="pt-rate" aria-haspopup="dialog" data-i18n="playtest.rate"></button></p>
   <div class="actions pt-start">
+    <p class="pt-count"><span data-i18n="playtest.count"></span> <button type="button" id="pt-rate" aria-haspopup="dialog" data-i18n="playtest.rate"></button></p>
     <span class="chips" id="pt-level"></span>
     <button type="button" class="btn primary" id="pt-bot" data-i18n="playtest.bot"></button>
     <button type="button" class="btn" id="pt-quick" data-i18n="menu.online.quick"></button>

@@ -17,6 +17,7 @@ export const frPlaytest = {
   'playtest.or': '{a} ou {b}',
   'playtest.button': 'le bouton flèche',
   'playtest.stickHold': 'Tire le stick vers le bas',
+  'playtest.stickTwice': 'Pousse deux fois le stick vers le haut',
   'playtest.stickDive': 'Pousse vite le stick dans un coin du bas',
   'playtest.noKey': 'Aucune touche libre\u00a0: viser en bas a changé',
   'playtest.bot': 'Contre le bot',

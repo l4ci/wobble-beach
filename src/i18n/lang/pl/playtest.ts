@@ -17,6 +17,7 @@ export const plPlaytest = {
   'playtest.or': '{a} lub {b}',
   'playtest.button': 'przycisk ze strzałką',
   'playtest.stickHold': 'Pociągnij drążek w dół',
+  'playtest.stickTwice': 'Pchnij drążek dwa razy w górę',
   'playtest.stickDive': 'Pchnij szybko drążek w dolny róg',
   'playtest.noKey': 'Brak wolnego klawisza: celowanie w dół zmienione',
   'playtest.bot': 'Z botem',

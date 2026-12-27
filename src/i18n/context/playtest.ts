@@ -15,6 +15,7 @@ export const ctxPlaytest = {
   'playtest.or': 'Two keys that do the same, for example "S or ↓"; {a} and {b} are key names.',
   'playtest.button': 'The round touch button with a down arrow, used as {key}.',
   'playtest.stickHold': 'Touch control without a jump button: pull the on-screen stick down to crouch. Keep under 30 characters.',
+  'playtest.stickTwice': 'Touch control without a jump button: push the on-screen stick up two times, the second time in the air. Keep under 42 characters.',
   'playtest.stickDive': 'Touch control without a jump button: a quick push of the on-screen stick into a lower corner. Keep under 50 characters.',
   'playtest.noKey': 'Shown instead of a key when the player gave the reaction wheel\'s "aim down" another key, so crouching has none. Keep under 55 characters.',
   'playtest.bot': 'Button: starts a playtest match against the bot. Keep under 20 characters.',

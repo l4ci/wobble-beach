@@ -110,10 +110,10 @@ const finger = (page: Page, moves: readonly (readonly [number, number])[]) => pa
 }, moves);
 const lift = (page: Page) => page.evaluate(() => { dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', bubbles: true })); });
 
-test('@mobile with the stick alone down crouches and a quick push into a corner dives; there is no crouch button', async ({ page }) => {
+test('@mobile with the stick alone down crouches, a quick push into a corner dives and up twice spikes; there is no crouch button', async ({ page }) => {
   await boot(page, { touchJump: 'stick' });
   await page.locator('#playtest-strip').click();
-  await expect(page.locator('#pt-crouch [data-device="touch"]')).toContainText('stick');
+  for (const move of ['crouch', 'spike', 'dive']) await expect(page.locator(`#pt-${move} [data-device="touch"]`)).toContainText('stick');
   await page.locator('#pt-bot').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
   await holdBall(page);
@@ -125,5 +125,10 @@ test('@mobile with the stick alone down crouches and a quick push into a corner 
   await expect.poll(async () => (await seen(page)).low).toBe(0);
   await finger(page, [[14, 14], [30, 32], [44, 44]]);
   await expect.poll(async () => (await seen(page)).dive).toBe(true);
+  await lift(page);
+  await expect.poll(async () => (await seen(page)).dive).toBe(false);
+  // Up, back to the middle, and up again while the wobble is in the air.
+  await finger(page, [[0, -20], [0, -46], ...Array.from({ length: 14 }, () => [0, -46] as const), [0, 0], [0, 0], [0, -46]]);
+  await expect.poll(async () => (await seen(page)).spike).toBe(true);
   await lift(page);
 });

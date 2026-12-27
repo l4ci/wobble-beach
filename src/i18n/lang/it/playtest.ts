@@ -17,6 +17,7 @@ export const itPlaytest = {
   'playtest.or': '{a} o {b}',
   'playtest.button': 'il pulsante freccia',
   'playtest.stickHold': 'Tira giù lo stick',
+  'playtest.stickTwice': 'Spingi su lo stick due volte',
   'playtest.stickDive': 'Spingi veloce lo stick in un angolo in basso',
   'playtest.noKey': 'Nessun tasto libero: mira in basso è cambiato',
   'playtest.bot': 'Contro il bot',

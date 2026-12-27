@@ -17,9 +17,9 @@ export const touchLayout = (jump: TouchJump, inputs: readonly Device[]): TouchJu
 
 /** How one device does one move, in the player's own keys and with the touch jump they chose. */
 export function controlText(move: PlaytestMove, device: Shown, s: { bindings: Controls['bindings']; touchJump: TouchJump }): string {
+  if (device === 'touch' && s.touchJump === 'stick') return t(({ crouch: 'playtest.stickHold', spike: 'playtest.stickTwice', dive: 'playtest.stickDive' } as const)[move]);
   if (move === 'spike') return t('playtest.twice', { key: t('playtest.jump') });
   if (device === 'touch') {
-    if (s.touchJump === 'stick') return t(move === 'crouch' ? 'playtest.stickHold' : 'playtest.stickDive');
     return t(move === 'crouch' ? 'playtest.hold' : 'playtest.dirTwice', { key: t('playtest.button') });
   }
   // Crouch is the reaction menu's "down" key, as long as it is one of the two the moves use.

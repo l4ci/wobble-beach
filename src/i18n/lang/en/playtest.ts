@@ -17,6 +17,7 @@ export const enPlaytest = {
   'playtest.or': '{a} or {b}',
   'playtest.button': 'the arrow button',
   'playtest.stickHold': 'Pull the stick down',
+  'playtest.stickTwice': 'Push the stick up twice',
   'playtest.stickDive': 'Push the stick quickly into a lower corner',
   'playtest.noKey': 'No free key: aim down is changed',
   'playtest.bot': 'Against the bot',

@@ -17,6 +17,7 @@ export const daPlaytest = {
   'playtest.or': '{a} eller {b}',
   'playtest.button': 'pileknappen',
   'playtest.stickHold': 'Træk sticken ned',
+  'playtest.stickTwice': 'Skub sticken op to gange',
   'playtest.stickDive': 'Skub sticken hurtigt ned i et hjørne',
   'playtest.noKey': 'Ingen ledig tast: Sigt ned er ændret',
   'playtest.bot': 'Mod botten',
