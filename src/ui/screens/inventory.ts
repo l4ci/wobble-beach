@@ -1,3 +1,6 @@
+import '../../styles/components/category-nav.css';
+import '../../styles/screens/wardrobe-upright.css';
+
 import { RARITY_LEVEL, type Rarity } from '../../data/rarity';
 import { levelFor } from '../../profile/level';
 import { icon } from '../components/icon';

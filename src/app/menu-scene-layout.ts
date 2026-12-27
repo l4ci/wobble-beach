@@ -21,7 +21,7 @@ export function homeScale(k: number, m: { width: number; height: number }, brand
   return lo;
 }
 
-/** In a lower upright window the pulled-up wardrobe leaves 26px of beach (profile-credits.css, `max-height:599px`), no room for a figure (#2934). */
+/** In a lower upright window the pulled-up wardrobe leaves 26px of beach (wardrobe-upright.css, `max-height:599px`), no room for a figure (#2934). */
 const FIGURE_WINDOW = 600;
 
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */

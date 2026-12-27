@@ -1,0 +1,44 @@
+/* The wardrobe held upright (#2934). Loaded with the wardrobe (ui/screens/inventory.ts), so it stays out of the first load;
+   the side panel and the parts both layouts share are in profile-credits.css. */
+  /* Upright (#2934): a bottom sheet with two heights. --inv-beach is the room it leaves for the figure, a share of the room inside the safe
+     area; .inv-tall (the arrow or a drag) gives most of it to the list, and a choice lowers the sheet again. During a drag --pull-h is the
+     height. No ribbon: gold, arrow, filter and X stand on the edge, 22px above it, and so --inv-top keeps that room under the search pill. */
+  @media (orientation:portrait){
+    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-beach:max(186px,calc((100% - var(--safe-area-bottom)) * .5 - 146px));--inv-top:max(26px,calc(var(--panel-floor,0px) - var(--safe-area-top) + 22px));flex:none;width:100%;height:max(240px,var(--pull-h,calc(100% - var(--inv-beach))));padding-top:24px;border-radius:var(--radius-card) var(--radius-card) 0 0;transition:height .28s cubic-bezier(.2,0,0,1)}
+    #menu:has(#m-inventory.inv-tall:not([hidden])) .cardwrap{--inv-beach:max(110px,calc((100% - var(--safe-area-bottom)) * .155))}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap.pulling{transition:none}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{display:none}
+  }
+  @media (orientation:portrait) and (min-width:600px){#menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap{--inv-beach:44%}}
+  @media (orientation:portrait) and (max-height:599px){#menu:has(#m-inventory.inv-tall:not([hidden])) .cardwrap{--inv-beach:26px}}
+  @media (prefers-reduced-motion:reduce){#menu:has(#m-inventory:not([hidden])) .cardwrap{transition:none}}
+  /* Upright (#2934): gold, arrow, filter and X in one line on the sheet's edge, 44px targets. A drag of that line pulls the sheet. */
+  @media (orientation:portrait){
+    #m-inventory > .ov-head{top:-22px;left:0;right:0;height:44px;padding:0 calc(60px + var(--safe-area-right)) 0 12px;gap:6px;pointer-events:auto;touch-action:none}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{top:-22px;width:44px;height:44px}
+    #m-inventory .gold-chip{height:36px}
+    #m-inventory .rarity-filter-trigger{height:44px}
+    .inv-pull{position:absolute;left:calc(50% - var(--safe-area-right) / 2);top:0;display:grid;place-items:center;box-sizing:border-box;width:64px;height:44px;margin-left:-32px;padding:0;border:var(--edge-w) solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);cursor:pointer;touch-action:none;box-shadow:0 3px 0 var(--ink)}
+    .inv-pull:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+    .inv-pull:is(:focus-visible,.focus),#menu.kb .cv .inv-pull:focus{outline:none;border-color:var(--focus)}
+    .inv-pull svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .28s cubic-bezier(.2,0,0,1)}
+    .inv-tall .inv-pull svg{transform:rotate(180deg)}
+    /* The row runs to both edges of the sheet; its first and last button stand in line with the items (the grid has 3px of its own padding). */
+    #m-inventory{--inv-grid-min:136px;margin-inline:calc(-1 * var(--inv-pad));padding-inline:var(--inv-pad)}   /* it clips, so it must reach the edges */
+    #m-inventory > .cat-nav{margin:0 calc(-1 * var(--inv-pad));padding:11px calc(var(--inv-pad) + 3px) 9px;scroll-padding-inline:34px}
+    /* Item bar with 44px targets; the painted swatch keeps its 32px. */
+    .cardwrap > .cv > .inv-foot.item-bar{--item-bar-row:50px}
+    .inv-foot.item-bar .item-bar-row button{min-height:44px}
+    .inv-foot.item-bar .item-bar-strip{gap:var(--ctl-gap)}
+    .inv-foot.item-bar .item-bar-strip .inv-sw{width:44px;height:44px;margin-top:2px}
+    .inv-foot .inv-sw::before,.inv-foot .inv-sw::after{inset:3px 6px 9px}
+    .inv-foot .inv-sw.dim::before,.inv-foot .inv-sw.dim::after{inset:2px 8px 14px}
+    .inv-foot .vsw small{position:relative;margin-top:-14px;pointer-events:none}
+  }
+  /* A phone shows the filter as a funnel; its name stays as the button's text. */
+  @media (orientation:portrait) and (max-width:599px){
+    #m-inventory .rarity-filter-trigger{width:44px;padding:0;border-radius:50%;font-size:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7.5V19l-4-2v-4.5z'/%3E%3C/svg%3E") center/24px no-repeat}
+    #m-inventory .rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
+  }
+  @media (prefers-reduced-motion:reduce){.inv-pull svg{transition:none}}
