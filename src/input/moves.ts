@@ -63,7 +63,15 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
   // ---------- Touch: the lower half of the stick, only without a jump button ----------
   const stickMode = (): boolean => host.touchJump() === 'stick';
   addEventListener('pointerdown', e => {
-    if (!live() || e.pointerType !== 'touch' || !stickMode() || host.env.twoHumans() || (e.target as Element | null)?.closest?.('.crouchbtn,button,dialog')) return;
+    if (!live() || e.pointerType !== 'touch') return;
+    // The clock of a push starts with the finger, not with its first move.
+    const steers = core.sides.findIndex(s => s.stickId === e.pointerId);
+    if (steers >= 0) { sides[steers]!.stick = { id: e.pointerId, oy: core.sides[steers]!.oy, step: newStickDown(e.timeStamp) }; return; }
+    if ((e.target as Element | null)?.closest?.('.crouchbtn,button,dialog')) return;
+    // One finger holds the jump: a second one beside it is the second press, the spike.
+    const side = host.env.twoHumans() && e.clientX > innerWidth / 2 ? 1 : 0;
+    if (sources.touch[side].jump) sources.touch[side].jumpPressed = true;
+    if (!stickMode() || host.env.twoHumans()) return;
     const held = core.sides[0].stickId;
     // The stick is held and up jumps: a tap of a second finger is the spike.
     if (held !== null && held !== e.pointerId && usesSource(host.env, 0, 'touch')) sources.touch[0].jumpPressed = true;

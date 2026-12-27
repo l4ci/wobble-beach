@@ -7,6 +7,8 @@ export const SPIKE_POWER = 1.6, SPIKE_WEAK = 0.55;
 export const SPIKE_WINDOW = 8, SPIKE_COOLDOWN = 180, SPIKE_MIN_AIR = 8;
 /** Slide length in px, ticks it takes, ticks without control after it. */
 export const DIVE_LENGTH = 200, DIVE_TICKS = 20, DIVE_RECOVERY = 30;
+/** Ticks a dive asked for in the air waits for the landing (0.17 s). */
+export const DIVE_WAIT = 10;
 /** Chance per ball that a bot of the level (Easy, Medium, Hard) uses a spike, a crouch or a dive. */
 export const BOT_SPIKE = [0, 0.5, 0.9], BOT_CROUCH = [0, 0.5, 0.9], BOT_DIVE = [0, 0.5, 0.9];
 /** Px a bot dives before it would really miss the ball: it shows the move more often and keeps the bots as strong as without the moves. */

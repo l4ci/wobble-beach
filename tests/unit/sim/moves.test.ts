@@ -208,3 +208,20 @@ describe('only a playtest has the moves', () => {
     expect(m.blobs[0]).not.toHaveProperty('mv'); expect(m.blobs[0].cos).not.toHaveProperty('low');
   });
 });
+
+describe('a dive asked for just before landing (#2975)', () => {
+  /** Lands the wobble from `height` px and asks for a dive in tick `at`. Returns the ticks from the wish to the slide, or null. */
+  function late(height: number, at: number): number | null {
+    const m = ready(), b = m.blobs[0]; b.x = 200; b.y -= height; b.vy = 6; b.onGround = false;
+    let slid: number | null = null;
+    run(m, cfgOf(), 60, i => ({ ...dirs(1), ...(i >= at ? { crouch: true } : {}), ...(i === at ? { dive: true } : {}) }),
+      (e, i) => { if (e.some(x => x.kind === 'move' && x.move === 'dive')) { slid = i - at; return true; } return false; });
+    return slid;
+  }
+  it('starts with the landing', () => {
+    const wait = late(40, 1);
+    expect(wait).not.toBeNull();
+    expect(wait).toBeGreaterThan(0);
+  });
+  it('is forgotten when the wobble is still high', () => { expect(late(260, 1)).toBeNull(); });
+});

@@ -1,10 +1,8 @@
 import '../../styles/screens/playtest.css';
-import { buttonLabel, keyLabel } from '../../config/binding-labels';
-import { DEFAULT_BINDINGS } from '../../config/bindings';
 import { SPIKE_COOLDOWN } from '../../config/moves';
 import { TICK_HZ } from '../../config/constants';
-import type { Device, TouchJump } from '../../config/types';
 import { t, type TextKey } from '../../i18n';
+import { preferredInputs } from '../../profile/input-selection';
 import { chips } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { deviceIcon } from '../components/device-icons';
@@ -14,32 +12,13 @@ import { mountPlaytestQuestion } from '../components/playtest-question';
 import type { SessionView } from '../context';
 import { PLAYTEST_MOVES, type PlaytestMove, type PlaytestPorts } from '../contracts/playtest';
 import { esc, replay } from '../dom';
+import { localInputCapabilities } from '../device';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { PLAYTEST_DEF } from './defs';
+import { controlText, DEVICES, touchLayout, type Controls } from '../playtest-controls';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
-
-/** The devices of the control list. Mouse players use the keys, tilt players the button. */
-const DEVICES = ['wasd', 'touch', 'gamepad'] as const satisfies readonly Device[];
-type Shown = typeof DEVICES[number];
-
-/** The slice of the session the control texts read. */
-type Controls = Pick<SessionView, 'bindings' | 'touchJump'>;
-
-/** How one device does one move, in the player's own keys and with the touch jump they chose. */
-export function controlText(move: PlaytestMove, device: Shown, s: { bindings: Controls['bindings']; touchJump: TouchJump }): string {
-  if (move === 'spike') return t('playtest.twice', { key: t('playtest.jump') });
-  if (device === 'touch') {
-    if (s.touchJump === 'stick') return t(move === 'crouch' ? 'playtest.stickHold' : 'playtest.stickDive');
-    return t(move === 'crouch' ? 'playtest.hold' : 'playtest.dirTwice', { key: t('playtest.button') });
-  }
-  // Crouch is the reaction menu's "down" key, as long as it is one of the two the moves use.
-  const keys = [s.bindings.wasd.aimDown, s.bindings.arrows.aimDown].filter(k => k === DEFAULT_BINDINGS.wasd.aimDown || k === DEFAULT_BINDINGS.arrows.aimDown) as string[];
-  if (device === 'wasd' && keys.length === 0) return t('playtest.noKey');
-  const key = device === 'gamepad' ? buttonLabel(1) : keys.length === 2 ? t('playtest.or', { a: keyLabel(keys[0]!), b: keyLabel(keys[1]!) }) : keyLabel(keys[0]!);
-  return t(move === 'crouch' ? 'playtest.hold' : 'playtest.dirTwice', { key });
-}
 
 const moveHtml = (move: PlaytestMove): string => `<li class="pt-move" id="pt-${move}">
     ${modeScene(move)}
@@ -64,7 +43,7 @@ const HTML = `<div id="m-playtest" class="cv" hidden>
 export interface PlaytestScreenPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  session: Controls & Pick<SessionView, 'level'>;
+  session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile'>;
   playtest?: PlaytestPorts;
 }
 
@@ -77,10 +56,11 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   function render(): void {
     applyI18n(el);
     if (!el.hidden) { setCardTitle(t('menu.mode.playtest')); paintModeScenes(el, null); }
+    const touchJump = touchLayout(ctx.session.touchJump, preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities()));
     for (const move of PLAYTEST_MOVES) {
       const row = $(`pt-${move}`), how: TextKey = `playtest.${move}How`;
       row.querySelector('.pt-how')!.textContent = t(how, { seconds: SPIKE_COOLDOWN / TICK_HZ });
-      for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, ctx.session));
+      for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
     $('pt-quick').hidden = $('pt-friend').hidden = !port?.online;

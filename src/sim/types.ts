@@ -24,9 +24,10 @@ export interface BlobCosmetic {
  * `low`/`long` 0-1 shape, `dir` slide direction, `spikeT` ticks left of the spike window, `spent` the one try of this jump is used,
  * `cool` ticks until the next try, `air` ticks since the take-off, `late` pressed in this tick, `press`/`push` jump press and dive kept
  * during a hit-stop, `passT` ticks the ball ignores the body, `diveT` ticks of slide left, `rec` ticks without control,
- * `botRoll` the bot decided about this ball, `botLow` ticks it stays down, `botSave` it decided about a dive for this ball.
+ * `botRoll` the bot decided about this ball, `botLow` ticks it stays down, `botSave` it decided about a dive for this ball,
+ * `wish` ticks a dive asked for in the air still waits for the landing, `wishDir` its direction.
  */
-export interface MoveState { low: number; long: number; dir: number; spikeT: number; spent: number; cool: number; air: number; late: number; press: number; push: number; passT: number; diveT: number; rec: number; botRoll: number; botLow: number; botSave: number }
+export interface MoveState { low: number; long: number; dir: number; spikeT: number; spent: number; cool: number; air: number; late: number; press: number; push: number; passT: number; diveT: number; rec: number; botRoll: number; botLow: number; botSave: number; wish: number; wishDir: number }
 
 export interface BlobState {
   mv?: MoveState;

@@ -1,5 +1,5 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_SPEED, BLOB_UP_Y, GROUND, HIT_SPEED, NET_X, RALLY_MAX, W } from '../config/constants';
-import { BOT_CROUCH, BOT_DIVE, BOT_DIVE_EARLY, BOT_SPIKE, CROUCH_BALL, CROUCH_RUN, DIVE_LENGTH, DIVE_RECOVERY, DIVE_TICKS, SPIKE_COOLDOWN, SPIKE_MIN_AIR, SPIKE_POWER, SPIKE_WEAK, SPIKE_WINDOW } from '../config/moves';
+import { BOT_CROUCH, BOT_DIVE, BOT_DIVE_EARLY, BOT_SPIKE, CROUCH_BALL, CROUCH_RUN, DIVE_LENGTH, DIVE_RECOVERY, DIVE_TICKS, DIVE_WAIT, SPIKE_COOLDOWN, SPIKE_MIN_AIR, SPIKE_POWER, SPIKE_WEAK, SPIKE_WINDOW } from '../config/moves';
 import { ballG } from './ball';
 import type { SimEvent } from './events';
 import { hypot } from './math';
@@ -23,7 +23,7 @@ const SEPARATE = 2.5;
 /** Share of the usual hit speed of a dive save, and of a ball that falls on a lying wobble. */
 const DIVE_SAVE = 0.95, LYING_BALL = 0.7;
 
-const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0, botSave: 0 });
+const mkMoves = (): MoveState => ({ low: 0, long: 0, dir: 1, spikeT: 0, spent: 0, cool: 0, air: 0, late: 0, press: 0, push: 0, passT: 0, diveT: 0, rec: 0, botRoll: 0, botLow: 0, botSave: 0, wish: 0, wishDir: 0 });
 
 function reset(b: BlobState): void {
   b.mv = mkMoves();
@@ -60,11 +60,13 @@ function control(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control, input
   if (s.passT > 0) s.passT--;
   if (s.spikeT > 0) s.spikeT--;
   if (s.cool > 0) s.cool--;
+  if (s.wish > 0) s.wish--;
   if (b.onGround) s.spent = s.spikeT = s.botRoll = s.air = 0; else s.air++;
   let next = ctl, low = ask.crouch;
 
   if (s.diveT === 0 && s.rec === 0) {
-    if (ask.dive && b.onGround && Math.abs(ax) > 0.35) { s.dir = ax < 0 ? -1 : 1; s.diveT = DIVE_TICKS; cue('dive'); }
+    if (ask.dive && Math.abs(ax) > 0.35) { s.wish = DIVE_WAIT; s.wishDir = ax < 0 ? -1 : 1; }
+    if (s.wish > 0 && b.onGround) { s.dir = s.wishDir; s.diveT = DIVE_TICKS; s.wish = 0; cue('dive'); }
     if (ask.press && canSpike(b, s)) { s.spent = s.late = 1; s.cool = SPIKE_COOLDOWN; s.spikeT = SPIKE_WINDOW; b.wobV -= 0.12; cue('swing'); }
   }
   const still: Control = { axis: 0, jump: false, jumpHold: false, speed: 0 };
