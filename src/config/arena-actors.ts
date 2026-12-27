@@ -12,7 +12,10 @@ export interface ArenaActorDef {
 /** Decor ticks per second: the actors age with the decor, like every gimmick. */
 export const ACTOR_TICKS_PER_SECOND = 60;
 
-/** The least rest of the stadium crowd between two waves (#2942), from the scenery plan and from taps alike. */
+/**
+ * The least rest of the stadium crowd (#2942) between two waves of the scenery plan, and before a wave that a tap starts.
+ * The plan is the same on all devices and does not know the taps, so its next wave may follow soon after a wave of a tap.
+ */
 export const WAVE_BREAK_SECONDS = 60;
 
 /** The actors of each arena. An arena without a row has none. The turn lengths are those of the former endless loops, except for the calmer wave of the stadium. */

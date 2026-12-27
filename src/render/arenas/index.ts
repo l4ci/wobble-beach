@@ -10,7 +10,7 @@ import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';
 import { artTop } from './height';
-import { createIllustration } from './illustration';
+import { createIllustration, type CrowdRest } from './illustration';
 import { labelFontReady } from './lettering';
 import { visitorPainter } from './visitors';
 
@@ -24,14 +24,18 @@ type Stage = ReturnType<typeof makeStage>;
 const active = new WeakMap<FxState, Stage>();
 /** The match whose message bottle was opened. Only the match counts, so a new stage for the same match (resize, setting) keeps it. */
 const openedBottle = new WeakMap<FxState, number | string>();
+/** The rest of the stadium crowd, kept for the match in the same way. */
+const crowds = new WeakMap<FxState, CrowdRest & { identity: number | string }>();
 export const activeArena = (owner: FxState) => active.get(owner);
 export const forgetArena = (owner: FxState) => active.delete(owner);
 
 function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: BackgroundEnv, signature: string, width: number) {
   const { id, owner, identity } = scene;
   const bottle = { spent: () => openedBottle.get(owner) === identity, spend: () => openedBottle.set(owner, identity) };
+  let crowd = crowds.get(owner);
+  if (crowd?.identity !== identity) crowds.set(owner, crowd = { identity, lastWave: -Infinity });
   const scale = (env.view.x1 - env.view.x0) / 1000;
-  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle, artTop(env.view.y0));
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle, artTop(env.view.y0), crowd);
   const visitors = visitorPainter(ctx);
   // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
   let left = 0;

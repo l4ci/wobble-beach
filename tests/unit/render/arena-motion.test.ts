@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaActorId } from '../../../src/config/arena-actors';
 import type { Arena } from '../../../src/config/arenas';
+import { createFxState } from '../../../src/fx/state';
+import { activeArena, drawArena } from '../../../src/render/arenas';
 import { createIllustration } from '../../../src/render/arenas/illustration';
 import { recordingCanvas } from '../fx/recording-canvas';
 import { paintedBounds } from './painted-bounds';
@@ -54,6 +56,29 @@ describe('crowd wave of a tap', () => {
     front(62);
     art.tap(500, 330, false);
     expect(ovals(front(62.8))).toBeGreaterThan(FANS);
+  });
+
+  it('2942 keeps its rest for the match when the art is built again, and starts afresh in the next match', () => {
+    const owner = createFxState(), target = recordingCanvas({ width: 1000, height: 600 });
+    /** The ovals of one frame at `seconds`, on a screen that shows the scene from `y0`. */
+    const frame = (identity: number, seconds: number, y0: number) => {
+      const from = target.raw.length;
+      drawArena(target.ctx, { id: 'stadium', owner, identity, reduced: false }, {
+        view: { s: 1, ox: 0, oy: 0, dpr: 1, x0: 0, x1: 1000, y0, y1: 600 }, fx: FX, frame: seconds * 60, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], actors: [],
+        sandTex: target.canvas, rng: () => 0.5, daytime: 'noon',
+      } as unknown as Parameters<typeof drawArena>[2]);
+      return ovals(target.raw.slice(from));
+    };
+    const tapped = (identity: number, seconds: number, y0: number) => {
+      frame(identity, seconds, y0);
+      expect(activeArena(owner)!.tap(500, 330, false)).toBe('cheer');
+      return frame(identity, seconds + 0.8, y0);
+    };
+    expect(tapped(1, 1, 0)).toBeGreaterThan(FANS);
+    const before = activeArena(owner);
+    expect(tapped(1, 10, -300), 'the screen is turned').toBeLessThan(FANS);
+    expect(activeArena(owner), 'the art was built again').not.toBe(before);
+    expect(tapped(2, 12, -300), 'the next match').toBeGreaterThan(FANS);
   });
 
   it('2942 does not follow a wave of the scenery plan', () => {

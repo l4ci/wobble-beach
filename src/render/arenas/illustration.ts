@@ -62,7 +62,10 @@ function surface(w: number, top = 0) {
 }
 
 /** One bounded set of cached passes per active court. Coordinates are in a 1000 × 600 illustration, which goes on `top` units above y = 0. */
-export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }, top = 0) {
+/** When the stadium crowd did its last wave, in seconds of the match. The match keeps it, because the art is built again for a turned screen, a zoom step or a new time of day. */
+export interface CrowdRest { lastWave: number }
+
+export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }, top = 0, crowd: CrowdRest = { lastWave: -Infinity }) {
   const selected = settings.indexOf(key),
     timeId = skyIds.indexOf(daytime),
     light = [0, 1, 2, 1, 0, 2][timeId];
@@ -2267,7 +2270,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         local(t * 126 - 134, 386, 1, train);
         break;
       case 'wave':
-        lastWave = clock;
+        crowd.lastWave = clock;
         for (let j = 0; j < 3; j++)
           for (let x = 0; x < 1010; x += 13) {
             const y = 411 + j * 9 - (x - 500) ** 2 * 0.000216,
@@ -2566,8 +2569,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   }
   /** The crowd does one wave, then rests: a tap in the break gets its ring, the bear and the camera flashes, but no wave. */
   function crowdRested() {
-    if (clock - lastWave < WAVE_BREAK_SECONDS) return false;
-    lastWave = clock;
+    if (clock - crowd.lastWave < WAVE_BREAK_SECONDS) return false;
+    crowd.lastWave = clock;
     return true;
   }
   function drawTouches() {
@@ -2717,11 +2720,12 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     const at = (y: number) => Math.max(0, Math.min(1, (y + top) / (600 + top)));
     fadeMask(layers.sky!.canvas.getContext('2d')!, [[0, Math.max(0, (SKY_TOP - top) / (SKY_TOP - SKY_FADE))], [at(-0.6 * SKY_TOP - 0.4 * SKY_FADE), 0.42], [at(-SKY_FADE), 1], [1, 1]]);
   }
+  // Every pass is copied. A canvas of no size gives its memory back at once, 5 to 12 MB on phones and tablets.
+  work.width = work.height = 0;
   ctx = target;
   ({ local, alpha, paint, rect, oval, dot, path, poly, line, grad, glow, star } = brushes(ctx));
   let viewTop = 0,
     clock = 0,
-    lastWave = -Infinity,
     still = false;
   const extras = discoveries(ctx, key, light === 2, groundCast, bottle);
   const lower = surface(8);
