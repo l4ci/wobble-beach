@@ -1,9 +1,10 @@
-import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, MAX_FALL, W } from '../config/constants';
+import { GROUND, MAX_FALL, W } from '../config/constants';
 import { ballG, updateBall } from './ball';
 import { mkBlob, updateBlob } from './blob';
 import { botControl, botProfileOf, pickPlan, rubber } from './bot';
 import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
+import { STAND } from './moves-port';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
 import { catchUpFactor } from './side';
@@ -25,7 +26,7 @@ export function newMatchState(colors: [[string, string], [string, string]], name
 export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   const { blobs, ball } = m;
   blobs[0].x = 200; blobs[1].x = 600;
-  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; }
+  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; cfg.moves?.reset(b); }
   ball.x = m.server === 0 ? 200 : 600;
   ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
   m.touches = [0, 0];
@@ -66,10 +67,13 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
   const { blobs, ball } = m, BALL_R = cfg.ballR;
   const legacyCountdown = (cfg.simVersion ?? SIM_VERSION) < 5;
 
-  if (m.hitStop > 0) { m.hitStop--; return out; }   // hit-stop: short freeze on smashes
+  if (m.hitStop > 0) { cfg.moves?.latch(m, cfg, inputs); m.hitStop--; return out; }   // hit-stop: short freeze on smashes
   if ((m.phase === 'countdown' && legacyCountdown) || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
-    updateBlob(blobs[0], 0, caughtUp(m, 0, cfg, cfg.isBot[0] ? drive(m, 0, cfg, rng) : playerCtl), cfg, m.frame, out);
-    updateBlob(blobs[1], 1, caughtUp(m, 1, cfg, cfg.isBot[1] ? drive(m, 1, cfg, rng) : player2Ctl), cfg, m.frame, out);
+    const body = (i: Side, player: Control): void => {
+      const ctl = caughtUp(m, i, cfg, cfg.isBot[i] ? drive(m, i, cfg, rng) : player);
+      updateBlob(blobs[i], i, cfg.moves ? cfg.moves.control(m, i, cfg, ctl, inputs[i], rng, out) : ctl, cfg, m.frame, out);
+    };
+    body(0, playerCtl); body(1, player2Ctl);
   }
   if (m.phase === 'over' && --m.autoRestart <= 0) {
     if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }
@@ -93,9 +97,11 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     // the ball floats over the server until the timer runs out –
     // or until a blob touches it, then play starts at once
     ball.y = 200 + sin(m.frame * 0.1) * 4;
-    const touching = blobs.some(b =>
-      hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y * cfg.blobK)) < BLOB_R_UP * cfg.blobK + BALL_R ||
-      hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y * cfg.blobK)) < BLOB_R_LOW * cfg.blobK + BALL_R);
+    const touching = blobs.some(b => {
+      const s = cfg.moves?.shape(b) ?? STAND;
+      return hypot(ball.x - b.x, ball.y - (b.y - s.upY * cfg.blobK)) < s.upR * cfg.blobK + BALL_R ||
+        hypot(ball.x - b.x, ball.y - (b.y - s.lowY * cfg.blobK)) < s.lowR * cfg.blobK + BALL_R;
+    });
     if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
   }
   if (m.phase === 'play') {

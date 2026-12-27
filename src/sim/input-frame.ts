@@ -21,9 +21,10 @@ const FIELDS = {
   jump: flag,
   jumpPressed: flag,
   dragX: { idle: null, num: v => v === null ? NaN : v + 0, canon: v => v === null ? null : v + 0 } as Field<number | null>,
-} satisfies { [K in keyof InputFrame]: Field<InputFrame[K]> };
-const KEYS = Object.keys(FIELDS) as (keyof InputFrame)[];
-const field = <K extends keyof InputFrame>(k: K): Field<InputFrame[K]> => FIELDS[k] as unknown as Field<InputFrame[K]>;
+} satisfies { [K in Exclude<keyof InputFrame, 'crouch' | 'dive'>]: Field<InputFrame[K]> };   // the playtest moves (#2982) are absent in every other match
+type Key = keyof typeof FIELDS;
+const KEYS = Object.keys(FIELDS) as Key[];
+const field = <K extends Key>(k: K): Field<InputFrame[K]> => FIELDS[k] as unknown as Field<InputFrame[K]>;
 
 /** What both sides play for the ticks before the first sampled frame arrives. */
 export const IDLE: Readonly<InputFrame> = Object.freeze(Object.fromEntries(KEYS.map(k => [k, FIELDS[k].idle]))) as InputFrame;

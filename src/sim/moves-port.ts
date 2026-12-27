@@ -1,0 +1,38 @@
+import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y } from '../config/constants';
+import type { SimEvent } from './events';
+import type { Rng } from './rng';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
+
+/** The two collision circles of a wobble, each stretched to a capsule by `half` px to both sides. */
+export interface Shape { lowY: number; lowR: number; upY: number; upR: number; half: number }
+export const STAND: Shape = { lowY: BLOB_LOW_Y, lowR: BLOB_R_LOW, upY: BLOB_UP_Y, upR: BLOB_R_UP, half: 0 };
+
+/**
+ * What the simulation asks of the playtest moves (#2982). The core knows only this interface: `sim/moves.ts` holds the code and
+ * loads with a playtest. A match without `MatchConfig.moves` takes none of these paths.
+ */
+export interface MovesSim {
+  /** Fresh move state at every serve. */
+  reset(b: BlobState): void;
+  /** Keeps presses that fall into a hit-stop. */
+  latch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame]): void;
+  /** One tick of the move state; returns the control the body follows. */
+  control(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control, input: InputFrame, rng: Rng, out: SimEvent[]): Control;
+  shape(b: BlobState): Shape;
+  /** Before the contact test: a slightly late spike. True while the ball passes the body. */
+  passes(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, out: SimEvent[]): boolean;
+  /** Reshapes the speed of a contact. `nx`, `ny` point from the wobble to the ball. */
+  hit(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void;
+}
+
+/** Version of the moves a match was played with, as its rules record it. */
+export const MOVES_VERSION = 1;
+
+let installed: MovesSim | null = null;
+/** Called by whoever plays or checks a playtest match, once `sim/moves.ts` is loaded. */
+export function installMoves(moves: MovesSim): void { installed = moves; }
+/** The moves of version `v`. Throws rather than play the match with the wrong rules. */
+export function movesOf(v: number): MovesSim {
+  if (v !== MOVES_VERSION || !installed) throw new Error(`moves ${v} are not loaded`);
+  return installed;
+}

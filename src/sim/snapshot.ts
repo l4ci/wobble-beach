@@ -77,5 +77,6 @@ export function copyMatch(to: MatchState, from: MatchState): void {
  */
 export function resetMatchInPlace(m: MatchState): void {
   const [a, b] = m.blobs;
+  for (const x of m.blobs) { delete x.mv; delete x.cos.low; delete x.cos.long; delete x.cos.cool; }   // a playtest match before this one (#2982)
   copyMatch(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }
