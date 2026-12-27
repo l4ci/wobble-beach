@@ -12,5 +12,6 @@
 /* A column: the buttons share the height, from 44 to 56px. In a low column --cat-cut (category-nav.ts) leaves the last button in view cut in half. */
 .cat-nav[aria-orientation=vertical]{--cat-gap:4px;flex-direction:column;justify-content:flex-start;padding:3px 0 8px;margin:0;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y}
 .cat-nav[aria-orientation=vertical] .chip{flex:1 0 var(--cat-cut,44px);width:68px;height:auto;min-width:0;max-height:56px}
+.cat-nav[aria-orientation=vertical] .chip.on{-webkit-text-stroke-width:.3px}   /* at 11px a wider outline counts as the text colour, too dark on the fill */
 .cat-nav[aria-orientation=vertical]::after{content:"";flex:0 1 6px;margin-top:calc(-1 * var(--cat-gap))}   /* 14px below the last button; 8px where that lets all twelve fit */
 .cat-nav ~ .scroll-fade-edge:is([data-edge="l"],[data-edge="r"]){width:34px}
