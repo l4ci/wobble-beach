@@ -84,6 +84,7 @@ export const daGame = {
   'ball.citrus': 'Citrusserv',
   'ball.compass': 'Kompasrose',
   'ball.golf': 'Golfbold',
+  'ball.robot': 'Robotkerne',
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",

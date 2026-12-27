@@ -49,9 +49,9 @@ describe('shopItems', () => {
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
     ]);
   });
-  it('sells all nine permanent eye styles in blue, green, brown and purple', () => {
+  it('sells ten permanent eye styles, nine of them in blue, green, brown and purple', () => {
     const eyes = bodyItems().filter(i => i.slot === 'eyes');
-    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']);
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes', 'roboteyes']);
     for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']) {
       expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
         part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
@@ -213,12 +213,12 @@ describe('buy', () => {
   });
 });
 
-it('offers all twenty-four permanent paid balls through the shared purchase catalogue', () => {
+it('offers all twenty-five permanent paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(24);
+  expect(balls).toHaveLength(25);
   const paid = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:football', 'ball:basketball', 'ball:tennis',
     'ball:sunset', 'ball:watermelon', 'ball:smiley', 'ball:donut', 'ball:coconut', 'ball:eight', 'ball:pizza', 'ball:moon',
-    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass', 'ball:golf'];
+    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass', 'ball:golf', 'ball:robot'];
   expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual(Object.fromEntries(paid.map(id => [id, priceOf(id)])));
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });

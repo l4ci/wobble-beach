@@ -1,7 +1,7 @@
 // Dev server without Postgres: in-memory store, same routes. `pnpm -F @wobble/server dev`.
 import { createHash, randomBytes } from 'node:crypto';
 import { buildApp } from './app';
-import { loadLimits, loadPort, loadTurnConfig } from './config';
+import { loadLimits, loadPort, loadStunUrls, loadTurnConfig } from './config';
 import { parseTrustProxy } from './client-ip';
 import { memoryWorld } from './memory-world';
 
@@ -11,6 +11,7 @@ const app = await buildApp({
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),
   turn: loadTurnConfig(process.env),
+  stunUrls: loadStunUrls(process.env),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 

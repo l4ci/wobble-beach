@@ -63,8 +63,6 @@ export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
 export interface OnlineDeps {
   app: AppState;
   signalUrl: string;
-  /** Static base list; the transport adds member credentials from signaling. */
-  iceServers: readonly IceServer[];
   /**
    * The match code (game-view chunk, #2088), awaited before a new attempt opens its transport: no peer meets this side before
    * it can start a match, so both peers start or neither does. A rejection fails the attempt like any connect failure.
@@ -384,7 +382,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
-      run: c => { try { resolve(start(d.iceServers, c ?? undefined)); } catch (e) { reject(e); } },
+      run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
       failed: reject,
       superseded: () => reject(new ConnectError('signaling-closed')),
     }));

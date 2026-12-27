@@ -84,6 +84,7 @@ export const deGame = {
   'ball.citrus': 'Zitrusaufschlag',
   'ball.compass': 'Windrose',
   'ball.golf': 'Golfball',
+  'ball.robot': 'Roboterkern',
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

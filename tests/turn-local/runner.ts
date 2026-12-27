@@ -23,6 +23,7 @@ async function main(): Promise<void> {
     newSecret: () => randomBytes(32).toString('base64url'),
     // Deliberately literal and local. Neither environment nor deployment config can select a production relay.
     turn: { urls: [`turn:203.0.113.2:${turnPort}?transport=udp`], secret: process.env.TURN_TEST_SECRET },
+    ...(direct ? { stunUrls: [`stun:203.0.113.2:${turnPort}`] } : {}),
   });
   const bundle = await readFile(process.env.TURN_TEST_BROWSER_BUNDLE!, 'utf8');
   app.get('/', async (_, reply) => reply.type('text/html').send('<script src="/browser.js"></script>'));
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
     const guest = await context.newPage();
     host.on('console', message => console.log('host:', message.text()));
     guest.on('console', message => console.log('guest:', message.text()));
-    const url = `http://${httpHost}:${port}/${direct ? `?direct=1&turnPort=${turnPort}` : ''}`;
+    const url = `http://${httpHost}:${port}/${direct ? `?direct=1${process.env.TURN_TEST_FIXED_STUN === '1' ? `&stun=stun:203.0.113.2:${turnPort}` : ''}` : ''}`;
     await Promise.all([host.goto(url), guest.goto(url)]);
     await host.evaluate(() => window.turnHarness.start('host'));
     await host.waitForFunction(() => !!window.turnHarness.status().code);

@@ -61,6 +61,7 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   astronaut: ['ball:moon'],
   golfer: ['ball:golf'],
   soldier: ['color:Tarnfarbe'],
+  robot: ['ball:robot'],
 };
 
 it('gives the approved sets their matching colour and ball, after the wearable parts, and no other set either (#1944)', () => {
@@ -144,6 +145,11 @@ const COSTUMES: Record<string, string[]> = {
   maskedavenger: ['avengerhat', 'avengermask', 'avengercape'],
   musketeer: ['musketeerhat', 'musketeerbeard', 'musketeertabard'],
   soldier: ['soldierhelmet', 'camouniform', 'dogtags'],
+  // Third group. The wizard hat is the existing item.
+  robot: ['robothead', 'roboteyes', 'robotbody'],
+  dinosaur: ['dinohood', 'dinobody'],
+  wizard: ['wizard', 'wizardbeard', 'wizardrobe'],
+  flamingo: ['flamingohood', 'flamingobody'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -242,6 +248,15 @@ it('ships the golfer, masked avenger, musketeer and soldier sets in their catego
   expect(slots('maskedavenger')).toEqual(['head-top', 'eye-line', 'body']);
   expect(slots('musketeer')).toEqual(['head-top', 'mouth', 'body']);
   expect(slots('soldier')).toEqual(['head-top', 'body', 'neck']);
+});
+
+it('ships the robot, dinosaur, wizard and flamingo sets in their categories, one item per slot', () => {
+  expect(['robot', 'dinosaur', 'wizard', 'flamingo'].map(id => cosmeticSetById(id)?.category)).toEqual(['heroes', 'animals', 'heroes', 'animals']);
+  const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
+  expect(slots('robot')).toEqual(['head-top', 'eyes', 'body']);
+  expect(slots('dinosaur')).toEqual(['head-top', 'body']);
+  expect(slots('wizard')).toEqual(['head-top', 'mouth', 'body']);
+  expect(slots('flamingo')).toEqual(['head-top', 'body']);
 });
 
 it('ships the unicorn, bodybuilder, astronaut and fighter pilot sets as permanent items, one per slot', () => {

@@ -58,7 +58,7 @@ function netPeerConnection(net: Net) {
     /** The DTLS fingerprint this connection shows: its side's page certificate, else a fresh one per connection. */
     readonly print: string;
     readonly relay: boolean;
-    constructor(config?: { certificates?: Array<{ print?: string }>; iceServers?: Array<{ urls: string | string[] }> }) {
+    constructor(readonly config?: { certificates?: Array<{ print?: string }>; iceServers?: Array<{ urls: string | string[] }> }) {
       super(); this.relay = config?.iceServers?.some(s => [s.urls].flat().includes(RELAY)) ?? false;
       NetPC.byId.set(this.id, this);
       this.print = config?.certificates?.[0]?.print ?? `FF:${this.id.toString(16).toUpperCase()}`;
@@ -122,7 +122,7 @@ class Net {
   waiting: Array<() => void> = [];
   openIce(): void { this.iceOpen = true; for (const go of this.waiting.splice(0)) go(); }
   pair: Record<Side, NetChannel> | null = null;
-  ends: Record<Side, { closed: boolean; relay: boolean; setIce(state: RTCIceConnectionState): void }> | null = null;
+  ends: Record<Side, { config?: { iceServers?: Array<{ urls: string | string[] }> }; closed: boolean; relay: boolean; setIce(state: RTCIceConnectionState): void }> | null = null;
   rooms = createRooms({ now: () => Date.now(), idleMs: 5 * 60_000, turn: { urls: [RELAY], secret: 'a'.repeat(32) } });
   /** Every request for relay credentials, in order. */
   turnAsks: Array<{ side: Side; served: boolean }> = [];
@@ -135,6 +135,8 @@ class Net {
   closeAfter = 0;
   /** How long a new socket of a side takes to open. */
   openAfter: Partial<Record<Side, number>> = {};
+  /** What the server names first on every socket (#2935). */
+  stun: string[] | null = null;
   connectSignaling(side: Side): Signaling {
     const messageCbs = new Set<(m: ServerMsg) => void>();
     const closeCbs = new Set<() => void>();
@@ -168,6 +170,7 @@ class Net {
     };
     (s as NetSocket & { end(): void }).end = end;
     this.sockets.push(s);
+    if (this.stun) member.send({ t: 'stun', urls: this.stun });
     return s;
   }
   /** What `routes/signal.ts` does with a message. */
@@ -217,13 +220,14 @@ class Net {
 
 const RULES = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
 
-async function match() {
+async function match(stun: string[] | null = null) {
   const net = new Net();
+  net.stun = stun;
   vi.stubGlobal('RTCPeerConnection', netPeerConnection(net));
   const make = (side: Side, seed: number) => {
     const app: AppState = createAppState({ createFxState, rng: seededRng(seed) });
     const svc: OnlineService = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
       net: { connectSignaling: () => net.connectSignaling(side), connectPeer, certificate: () => Promise.resolve({ print: side === 'host' ? '01' : '02' } as unknown as RTCCertificate) },
     });
     return { app, svc, o: app.session.online, c: app.session.online.conn };
@@ -260,6 +264,41 @@ async function match() {
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('a reconnect keeps the STUN server (#2935)', () => {
+  const one = ['stun:one.test:3478', 'stun:two.test:3478'];
+  /** The STUN entry of the connection each side plays on. */
+  const used = (net: Net) => [net.ends!.host, net.ends!.guest].map(end => end.config?.iceServers?.map(s => s.urls).filter(urls => /^stun:/.test(String(urls))));
+  it('on the open sockets, which hear it only once', async () => {
+    const { net, advance, phases } = await match(one);
+    const first = net.ends, sockets = net.sockets.length;
+    expect(used(net)).toEqual([[one], [one]]);
+    net.cut('host'); net.cut('guest');
+    await advance(3000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(net.ends!.host).not.toBe(first!.host);
+    expect(net.sockets).toHaveLength(sockets);
+    expect(used(net)).toEqual([[one], [one]]);
+  });
+  it('on a new socket, which names the one in force now', async () => {
+    const { net, advance, phases } = await match(one);
+    net.stun = ['stun:new.test'];
+    net.killSocket('host');
+    net.cut('host'); net.cut('guest');
+    await advance(3000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(used(net)).toEqual([[['stun:new.test']], [one]]);
+  });
+  it('on a new socket of a server that names none: the page keeps the one it knows', async () => {
+    const { net, advance, phases } = await match(one);
+    net.stun = null;
+    net.killSocket('host');
+    net.cut('host'); net.cut('guest');
+    await advance(3000);
+    expect(phases()).toEqual(['playing', 'playing']);
+    expect(used(net)).toEqual([[one], [one]]);
+  });
+});
 
 describe('the host tells the server when the match runs (issue 919)', () => {
   it('says lobby when the room opens and running when the match begins', async () => {

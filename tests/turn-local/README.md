@@ -34,3 +34,13 @@ rota proof record 1049 -- bash tests/turn-local/quota-normalization.sh
 ```
 
 The fixture uses the assigned block's base for TURN and the remaining ports for relay listeners (a block of at least six ports), on a disposable internal Docker network. A first timestamp obtains two allocations, a renewed timestamp with the same quota suffix gets error 486, and a different suffix obtains two allocations. This verifies that changing the credential timestamp cannot accumulate extra allocation quota when the address suffix stays stable. Logs remain under the ignored `tests/visual/__out__/turn-quota${ROTA_DB_SUFFIX}` directory. It does not measure current production occupancy or test five-minute expiry.
+
+## Direct connections through our STUN server
+
+```sh
+rota proof record 2935 -- env TURN_TEST_STUN=1 bash tests/turn-local/run.sh
+```
+
+`stun-runner.ts` pairs two Chromium pages through the same local coturn. The pages do not exchange their local addresses, so STUN has to carry each connection, and no case can use the relay. The cases are: address fixed in the client (before #2935) and named by the server, no free relay place, refused relay login, and a silent server. Two more cases replace coturn with a responder 23 ms and 46 ms away and compare the connection times.
+
+An older client against the current server: `TURN_CLIENT_REF=v0.36.0 TURN_TEST_DIRECT=1`. It brings a fixed local STUN address in place of its own.
