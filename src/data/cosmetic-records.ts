@@ -272,6 +272,16 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'musketeertabard', slot: 'body', rarity: 'starfish', release: '0.37.0' },
   { kind: 'part', id: 'camouniform', slot: 'body', rarity: 'starfish', release: '0.37.0' },
   { kind: 'part', id: 'dogtags', slot: 'neck', rarity: 'shell', release: '0.37.0' },
+  // #2924, third group: robot, dinosaur, wizard and flamingo.
+  { kind: 'part', id: 'robothead', slot: 'head-top', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'roboteyes', slot: 'eyes', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'robotbody', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'dinohood', slot: 'head-top', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'dinobody', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'wizardbeard', slot: 'mouth', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'wizardrobe', slot: 'body', rarity: 'starfish', release: '0.37.0' },
+  { kind: 'part', id: 'flamingohood', slot: 'head-top', rarity: 'shell', release: '0.37.0' },
+  { kind: 'part', id: 'flamingobody', slot: 'body', rarity: 'starfish', release: '0.37.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },
@@ -304,6 +314,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'ball', id: 'ball:citrus', rarity: 'pebble', release: '0.32.0' },
   { kind: 'ball', id: 'ball:compass', rarity: 'starfish', release: '0.32.0' },
   { kind: 'ball', id: 'ball:golf', rarity: 'pebble', release: '0.37.0' },
+  { kind: 'ball', id: 'ball:robot', rarity: 'starfish', release: '0.37.0' },
   // Colours, in COLOR_NAMES order.
   { kind: 'color', id: 'color:Bordeaux', rarity: 'shell', release: '0.12.0' },
   { kind: 'color', id: 'color:Rot', release: '0.2.0' },
