@@ -173,6 +173,18 @@ describe('clock alignment', () => {
     const short = setup(0); short.wait(DROPOUT_MS - 50); short.hear(8, 31);
     expect(short.clock.pace()).toBe(1 - SLOWDOWN);
   });
+  it('a hold keeps what is left of the three seconds, and no more', () => {
+    const { clock, hear, answer, wait } = setup(8);
+    wait(DROPOUT_MS); hear(8, 60);   // one second of the three
+    clock.reset(); wait(60_000); clock.reset();
+    hear(8, 110); answer(100); expect(clock.pace()).toBe(1 - CATCH_UP);
+    hear(8, 15); expect(clock.pace()).toBe(1 - SLOWDOWN);
+  });
+  it('a pause that begins in the dropout does not hide it', () => {
+    const { clock, hear, answer, wait } = setup(8);
+    wait(DROPOUT_MS); clock.reset(); wait(5000); clock.reset(); hear(8, 31); answer(100);
+    expect(clock.pace()).toBe(1 - CATCH_UP);
+  });
   it('waits for half a second of inputs and a round trip', () => {
     expect(setup(2, 29).clock.pace()).toBe(1);
     expect(setup(2, 30, null).clock.pace()).toBe(1);

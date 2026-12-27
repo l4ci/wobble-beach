@@ -61,18 +61,27 @@ export function createClockAlign({ now, ...timing }: TickTiming & { now: () => n
    */
   let rttMs: number | null = null;
   let tickedAt = 0, resetAt = -Infinity, slow = false;
-  /** The last new input; null at the start and in a pause, whose silence is no dropout. */
-  let heardAt: number | null = null, relinkedNow = false;
+  /** The last new input; null at the start and while the match is held, whose silence is no dropout. */
+  let heardAt: number | null = null;
   let catchUpUntil = -Infinity, catchingUp = false;
-  const reset = (): void => { past = []; rttMs = null; resetAt = now(); heardAt = null; slow = catchingUp = false; catchUpUntil = -Infinity; };
+  /**
+   * How much of `CATCH_UP_MS` begins with the next input. A match that is held (a pause, or a new link whose other side has not answered
+   * yet) resets on every tick while inputs still arrive, so the part not used yet waits here until play goes on.
+   */
+  let catchUpLeftMs = 0;
+  const silent = (at: number): boolean => heardAt !== null && at - heardAt >= DROPOUT_MS;
+  const reset = (): void => {
+    const at = now();
+    catchUpLeftMs = silent(at) ? CATCH_UP_MS : Math.max(catchUpLeftMs, catchUpUntil - at);
+    past = []; rttMs = null; resetAt = at; heardAt = null; slow = catchingUp = false; catchUpUntil = -Infinity;
+  };
   return {
     ticked() { tickedAt = now(); },
     heard(remoteTick, ticks) {
       const at = now();
-      if (relinkedNow || (heardAt !== null && at - heardAt >= DROPOUT_MS)) {
-        // The way is the one of before, so its round trip stays; a ping that lay in the dropout measured the dropout.
-        past = []; resetAt = at; catchUpUntil = at + CATCH_UP_MS; relinkedNow = false;
-      }
+      // The way is the one of before, so its round trip stays; a ping that lay in the dropout measured the dropout.
+      if (silent(at)) { past = []; resetAt = at; catchUpLeftMs = CATCH_UP_MS; }
+      if (catchUpLeftMs > 0) { catchUpUntil = at + catchUpLeftMs; catchUpLeftMs = 0; }
       heardAt = at;
       past.push(ticks + Math.min(1, (at - tickedAt) / tickMs) - (remoteTick + 1));
       if (past.length > HEARD) past.shift();
@@ -81,7 +90,7 @@ export function createClockAlign({ now, ...timing }: TickTiming & { now: () => n
       if (sentAt >= resetAt) rttMs = now() - sentAt;   // an earlier one went over the old link, or lay in the pause
     },
     reset,
-    relinked() { reset(); relinkedNow = true; },
+    relinked() { reset(); catchUpLeftMs = CATCH_UP_MS; },
     pace() {
       if (rttMs === null || past.length < HEARD || !covered(rttMs, timing)) { slow = catchingUp = false; return 1; }
       const lead = Math.min(...past) - rttMs / 2 / tickMs;
