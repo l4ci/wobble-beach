@@ -53,7 +53,10 @@ export interface SessionQuery {
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
+  /** The drawn colour of a side; in the menus side 0 is the menu figure in the profile's colour. */
   blobColor(i: number): string;
+  /** The colour a side plays in, as the match setup shows it (#2965). */
+  sideColor(i: 0 | 1): string;
   /** Wardrobe category of the menu figure's part at a window position (#2934); null beside the figure. */
   figureCategoryAt?(x: number, y: number): CosmeticCategory | null;
   /** Raw bot identity from the prepared or active match (never generates). */

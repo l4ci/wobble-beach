@@ -60,7 +60,7 @@ function fixture() {
     query: {
       twoHumans: () => G.twoHumans(app), menuMode: 'start', phase: 'menu', tiltDenied: false,
       profileAt: (i: number) => ps.profileAt(i), profileById: (id: string) => ps.profileById(id),
-      inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000',
+      inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, sideColor: () => '#000',
     },
     actions: { applyCoopProfiles: () => ps.applyCoopProfiles(), applyColors, saveSettings() {}, startMatch() {}, showProfile() {} },
     profileActions: { setInputs() {} },
