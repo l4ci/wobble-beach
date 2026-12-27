@@ -415,7 +415,7 @@ Cloudflare offers more addresses. The browser asks every one of them before a ma
 
 Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last seat in a room with two players. An API restart forgets which accesses are out; those run until their six hours end.
 
-The limits per address, per network and in total are those of our relay ([Relay limits in force and capacity](#relay-limits-in-force-and-capacity)). The quotas and rates in the coturn rows of that table apply to coturn only. Cloudflare receives the lifetime of an access and nothing about the player who gets it.
+The limits per address, per network and in total are those of our relay ([Relay limits in force and capacity](#relay-limits-in-force-and-capacity)). Cloudflare receives the lifetime of an access and nothing about the player who gets it.
 
 ### State and failures
 
