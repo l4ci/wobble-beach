@@ -58,6 +58,13 @@ describe('texts of the late screens', () => {
     }
   });
 
+  // Every page of the first load carries the start part, often in two languages (#2980).
+  it('keeps the texts of the wardrobe, the shop, the achievements and the pad claim out of the start', () => {
+    const start = Object.keys(table(START_TEXTS, 'de'));
+    expect(start.length).toBeGreaterThan(400);
+    expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.news\.(title|prev|next))$/.test(key))).toEqual([]);
+  });
+
   // A late key on the first screen would show its name until the late part is there.
   it('holds no text the start, or later code that is no late screen, can show', () => {
     for (const file of LATER) expect(START.has(file), file).toBe(false);

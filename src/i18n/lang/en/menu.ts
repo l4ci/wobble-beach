@@ -4,7 +4,6 @@ import type { Msg } from '../../types';
 export const enMenu = {
   // shared
   'menu.back': '← Back',
-  'menu.you': 'You',
   'menu.player': 'Player',
   'menu.playerN': 'Player {n}',
   'menu.chip.taken': ' (taken by the other player)',
@@ -44,18 +43,12 @@ export const enMenu = {
   'menu.main.play': 'PLAY',
   'menu.main.nav': 'Main menu',
   'menu.main.quickBot': 'Vs Bot',
-  'menu.main.quickTour': 'Tournament',
   'menu.main.online': 'Online',
-  'menu.main.credits': 'Credits',
   'menu.main.puristEdition': 'Purist Edition',
 
   // news (#509)
-  'menu.news.title': 'News',
   'menu.news.icon': 'News',
   'menu.news.iconUnread': 'News, {n} unread',
-  'menu.news.article': 'News article',
-  'menu.news.prev': 'Older',
-  'menu.news.next': 'Newer',
   'menu.main.settings': 'Settings',
   'menu.main.inventory': 'Wardrobe',
   'menu.main.wardrobe': 'Wardrobe',
@@ -86,7 +79,6 @@ export const enMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',
-  'menu.online.rankedTurboMatch': 'Ranked Turbo',
   'menu.online.rankedSignIn': 'Sign in for Ranked',
   'menu.online.unreachable': 'Server unreachable',
   'menu.online.offline': 'No internet connection',

@@ -52,6 +52,8 @@ export function resolveSaves(local: AccountCollection, account: AccountCollectio
 const bad: SaveResult = { ok: false, reason: 'local' };
 /** Each document's body as JSON, by key. */
 const bodies = (c: AccountCollection): Map<string, string> => new Map(c.map(doc => [doc.key, JSON.stringify(doc.body)]));
+/** Each profile's synced content as JSON, by id. */
+const profileBodies = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
 /** Keys whose body differs between two `bodies` maps; a document on one side only counts. */
 const changedKeys = (was: Map<string, string>, now: Map<string, string>): string[] =>
   [...new Set([...was.keys(), ...now.keys()])].filter(key => was.get(key) !== now.get(key));
@@ -71,7 +73,8 @@ export class AccountRepository implements SaveRepository {
   private inputMigrationFailed = false;
   /** Capabilities of this device, known once input migration ran; dormant accounts are reduced with them on activation. */
   private caps: InputCapabilities | null = null;
-  private profilesBefore = new Map<string, string>();
+  /** The profiles as this tab last loaded or saved them, by id; null before the first of either. */
+  private profilesBefore: Map<string, string> | null = null;
   private baseline: AccountCollection = [];
   private baselineGeneration = 0;
   private pendingId: string | null = null;
@@ -229,7 +232,8 @@ export class AccountRepository implements SaveRepository {
     this.baseline = [...this.baseline.filter(doc => !touched.has(doc.key)), ...after.filter(doc => touched.has(doc.key))];
     if (collectionsEqual(normalizeCollection(this.baseline)!, current)) this.baselineGeneration = generation;
   }
-  private async write(run: (repo: SaveRepository) => Promise<SaveResult>): Promise<SaveResult> {
+  /** `committed` runs under the lock once an account write is stored, before the next queued write starts. */
+  private async write(run: (repo: SaveRepository) => Promise<SaveResult>, committed: () => void = () => {}): Promise<SaveResult> {
     try {
       if (!this.writable || !this.matches(this.root())) return bad;
       if (this.root().selection) return await this.d.exclusive(async () => {
@@ -237,7 +241,7 @@ export class AccountRepository implements SaveRepository {
         if (!this.writable || !this.matches(r) || !selection || selection.local.generation !== this.baselineGeneration || !collectionsEqual(selection.local.collection, normalizeCollection(this.baseline)!)) return bad;
         const { repo, map } = this.virtual(selection.local), result = await run(repo); if (!result.ok) return result;
         const local = commitSelectionWrite(this.d.kv, r, map); if (!local) return bad;
-        this.baseline = clone(local.collection); this.baselineGeneration = local.generation; this.d.onWrite(); return result;
+        this.baseline = clone(local.collection); this.baselineGeneration = local.generation; committed(); this.d.onWrite(); return result;
       });
       if (this.scope === null) {
         return await this.d.guest.withWriteLock(async writer => {
@@ -260,6 +264,7 @@ export class AccountRepository implements SaveRepository {
         const { repo, map } = this.virtual(own);
         const result = await run(repo); if (!result.ok) return result;
         const commit = commitAccountWrite(this.d.kv, r, this.scope, this.pendingId, map, this.baseline, this.d.genId); if (!commit) return bad;
+        committed();
         if (commit.conflict) { this.pendingId = commit.id; this.baseline = clone(commit.attempted); return result; }
         this.trackWrite(commit.before, commit.collection, commit.generation);
         return result;
@@ -291,14 +296,17 @@ export class AccountRepository implements SaveRepository {
     // advance our baseline to data this tab has not loaded.
     try { const r = this.root(), local = r.selection?.local ?? (this.scope === null ? this.guestCapture() : r.accounts[this.scope]!); this.baseline = clone(local.collection); this.baselineGeneration = local.generation; } catch { /* reads stay empty on corrupt state */ }
     const loaded = await this.read(r => r.loadProfiles(), { profiles: [], activeId: null });
-    this.profilesBefore = new Map(loaded.profiles.map(p => [p.id, JSON.stringify(projectProfile(p))])); return loaded;
+    this.profilesBefore = profileBodies(loaded.profiles); return loaded;
   }
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
-    const before = this.profilesBefore, mine = new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
+    let mine: Map<string, string> | null = null;
     return this.write(async r => {
-      if (this.scope === null || before.size === 0) return r.saveProfiles(profiles, activeId);
-      return r.saveProfiles(rebase((await r.loadProfiles()).profiles, profiles, before, mine), activeId);
-    });
+      if (this.scope === null) return r.saveProfiles(profiles, activeId);
+      const stored = (await r.loadProfiles()).profiles, before = this.profilesBefore;
+      // Compared under the lock: an earlier save may still have been queued when this one was called.
+      mine = profileBodies(profiles);
+      return r.saveProfiles(before ? rebase(stored, profiles, before, mine) : profiles, activeId);
+    }, () => { if (mine) this.profilesBefore = mine; }); // what the caller has seen, not what is stored
   }
   loadStats(id: string): Promise<ProfileStats> { return this.read(r => r.loadStats(id), { ...newStatsFallback() }); }
   saveStats(id: string, s: ProfileStats): Promise<SaveResult> { return this.write(r => r.saveStats(id, s)); }
