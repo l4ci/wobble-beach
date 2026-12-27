@@ -2,7 +2,7 @@
 .reaction-wheel{position:fixed;width:0;height:0;z-index:7;pointer-events:none}
 .reaction-wheel[hidden]{display:none}
 .reaction-slot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);color:#fff;font:28px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);pointer-events:none;transition:transform .08s}
-.reaction-slot.sign{font:20px/1 "Luckiest Guy","Arial Black",Impact,sans-serif}
+.reaction-slot.sign{font:20px/1 "Luckiest Guy","Luckiest Guy Fallback","Arial Black",Impact,sans-serif}
 .reaction-wheel.touch .reaction-slot{pointer-events:auto}
 .reaction-slot.on{background:rgba(255,255,255,.85);color:var(--ink);transform:scale(1.2)}
 .reaction-wheel.locked .reaction-slot{opacity:.35;filter:grayscale(1)}
