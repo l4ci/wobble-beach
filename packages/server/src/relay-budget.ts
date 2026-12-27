@@ -35,8 +35,8 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
       if (failed) console.info(JSON.stringify({ event: 'relay-budget', state: 'stored' }));
       failed = false;
     }, () => {
-      // It may have been stored all the same: counting it twice is the safe side.
-      open += writing;
+      // It may have been stored all the same: counting it twice is the safe side, giving it back twice is not.
+      open += Math.max(0, writing);
       if (!failed) console.error(JSON.stringify({ event: 'relay-budget', state: 'not-stored' }));
       failed = true;
     }).finally(() => { writing = 0; write = undefined; update(); });
@@ -50,7 +50,7 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
     count(seats: number, reserve: number): void {
       const time = now();
       // A month that turns while bytes wait puts them into the new one. A new month starts at zero without a read.
-      if (relayMonthOf(time) !== month) { month = relayMonthOf(time); if (known !== undefined) known = 0; reserved = 0; }
+      if (relayMonthOf(time) !== month) { month = relayMonthOf(time); open = Math.max(0, open); if (known !== undefined) known = 0; reserved = 0; }
       if (reserve > reserved) soon = true;
       open += seats * Math.max(0, time - countedAt) / 1000 * RELAY_BYTES_PER_SECOND + reserve - reserved;
       reserved = reserve;

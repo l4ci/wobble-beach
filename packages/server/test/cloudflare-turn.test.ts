@@ -4,7 +4,7 @@ import { isIceReply, isStunUrls, type IceServerEntry, type ServerMsg } from '@wo
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testApp } from './test-app';
 import {
-  loadStunUrls, loadTurnConfig, CLOUDFLARE_REUSE_SECONDS, CLOUDFLARE_SPARES, CLOUDFLARE_TTL_SECONDS, RELAY_BUDGET_BYTES, RELAY_BYTES_PER_SECOND, TURN_SEATS_PER_ADDRESS, TURN_SEATS_TOTAL,
+  loadStunUrls, loadTurnConfig, CLOUDFLARE_REUSE_SECONDS, CLOUDFLARE_SPARES, CLOUDFLARE_TTL_SECONDS, RELAY_BUDGET_BYTES, RELAY_BYTES_PER_SECOND, SEAT_HOLD_MS, TURN_SEATS_PER_ADDRESS, TURN_SEATS_PER_NETWORK, TURN_SEATS_TOTAL,
   TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_REQUESTS_PER_ADDRESS, TURN_TTL_SECONDS,
 } from '../src/config';
 import { memoryRelayMonthStore } from '../src/relay-month-store';
@@ -334,6 +334,23 @@ describe('the traffic of the month (#3004)', () => {
     mode = 'ok'; await rooms.close();
     expect((await real.read(at))!.bytes).toBeGreaterThanOrEqual(2 * SEAT * 0.99);
   });
+  it('does not repeat a failed write that gives bytes back', async () => {
+    const real = memoryRelayMonthStore();
+    let fail = false;
+    const { rooms, pair, ask, pass } = await setup({ relayMonths: { ...real, add: async (...args) => {
+      const sum = await real.add(...args);   // stored, and the answer is lost
+      if (fail && args[1] < 0) { fail = false; throw new Error('connection lost'); }
+      return sum;
+    } } });
+    const others = [member('c'), member('d')] as const; pair(...others); for (const m of others) await ask(m);
+    const a = member('a'), b = member('b'); pair(a, b); await ask(a); await ask(b);
+    pass(70_000); await new Promise(done => { setTimeout(done, 5); });
+    fail = true; rooms.leave(a); rooms.leave(b);
+    for (let n = 0; n < 5; n++) { pass(60_000); await new Promise(done => { setTimeout(done, 5); }); }
+    expect(fail).toBe(false);
+    await rooms.close();
+    expect((await real.read(at))!.bytes).toBeGreaterThanOrEqual(2 * SEAT * 0.98);   // the two seats that are still there
+  });
   it('says which relay is in use', async () => {
     expect((await setup()).rooms.relayProvider).toBe('cloudflare');
     const own = { now: () => at, idleMs: 1 };
@@ -349,24 +366,55 @@ describe('a seat keeps its access as long as its match can run (#3004)', () => {
     const names = [user(await all.ask(a))!, user(await all.ask(b))!];
     return { ...all, a, b, names };
   }
-  it.each([1, 2])('%i lost sockets: the relayed match runs on, nothing ends', async lost => {
+  it('one lost socket: both seats count while the other player is in the room, and the access stays', async () => {
     const { rooms, a, b, live } = await running();
-    rooms.leave(a, true); if (lost === 2) rooms.leave(b, true);
-    for (let n = 1; n <= 12; n++) { await live(300_000, 300_000); }
-    expect(double.revoked).toEqual([]);
+    rooms.leave(b, true);
+    for (let n = 1; n <= 12; n++) { rooms.playing(a); await live(50_000, 50_000); }
+    expect(rooms.has(a)).toBe(true);
     expect(rooms.relaySeats()).toBe(2);
+    expect(double.revoked).toEqual([]);
   });
-  it('ends it after the longest match, and at once with a match that is over', async () => {
-    const long = await running();
-    long.rooms.leave(long.a, true); long.rooms.leave(long.b, true);
-    for (let n = 1; n <= 35; n++) { await long.live(300_000, 300_000); }
-    expect(long.rooms.relaySeats()).toBe(2);   // 2 h 55 min
-    for (let n = 36; n <= 38; n++) { await long.live(300_000, 300_000); }
-    expect(long.rooms.relaySeats()).toBe(0);
-    await vi.waitFor(() => { expect([...double.revoked].sort()).toEqual([...long.names].sort()); });
-    const over = await running();
-    over.rooms.setMatch(over.a, false); over.rooms.leave(over.b, true);
-    expect(over.rooms.relaySeats()).toBe(0);
+  it('both sockets lost: the seats count for 15 minutes more, the access stays', async () => {
+    const { rooms, a, b, live } = await running();
+    rooms.leave(a, true); rooms.leave(b, true);
+    await live(SEAT_HOLD_MS - 60_000);
+    expect(rooms.relaySeats()).toBe(2);
+    await live(120_000);
+    expect(rooms.relaySeats()).toBe(0);
+    await live(3600_000, 300_000);
+    expect(double.revoked).toEqual([]);
+  });
+  it('a room that expires with one player in it starts the same 15 minutes', async () => {
+    const { rooms, a, b, live } = await running();
+    rooms.leave(a, true); await live(120_000);
+    expect(rooms.has(b)).toBe(false);
+    expect(rooms.relaySeats()).toBe(2);
+    await live(SEAT_HOLD_MS);
+    expect(rooms.relaySeats()).toBe(0);
+    expect(double.revoked).toEqual([]);
+  });
+  it.each(['during the match', 'on the result screen'])('a rematch after a socket was lost %s stays counted and keeps its access', async when => {
+    const { rooms, a, b, live } = await running();
+    if (when === 'during the match') { rooms.leave(b, true); rooms.setMatch(a, false); } else { rooms.setMatch(a, false); rooms.leave(b, true); }
+    rooms.setMatch(a, true);
+    for (let n = 1; n <= 12; n++) { rooms.playing(a); await live(50_000, 50_000); }
+    expect(rooms.relaySeats()).toBe(2);
+    expect(double.revoked).toEqual([]);
+  });
+  it('a player who leaves frees both seats at once, also after the other one lost the socket', async () => {
+    const plain = await running();
+    plain.rooms.leave(plain.a); expect(plain.rooms.relaySeats()).toBe(0);
+    const lost = await running();
+    lost.rooms.leave(lost.a, true); expect(lost.rooms.relaySeats()).toBe(2);
+    lost.rooms.leave(lost.b); expect(lost.rooms.relaySeats()).toBe(0);
+  });
+  it('ends the access after the longest match', async () => {
+    const { rooms, a, b, names, live } = await running();
+    rooms.leave(a, true); rooms.leave(b, true);
+    for (let n = 1; n <= 35; n++) await live(300_000, 300_000);
+    expect(double.revoked).toEqual([]);   // 2 h 55 min
+    for (let n = 36; n <= 38; n++) await live(300_000, 300_000);
+    await vi.waitFor(() => { expect([...double.revoked].sort()).toEqual([...names].sort()); });
   });
   it('frees the seats of a room that expires', async () => {
     const { rooms, ask, pass } = await setup();
@@ -404,8 +452,20 @@ describe('limits per address and in total (#3004)', () => {
     rooms.leave(seats[0]!);
     expect(await ask(seats.at(-1)!)).toHaveLength(1);
   });
-  it('keeps one address below the limit of the month', () => {
-    expect(TURN_SEATS_PER_ADDRESS * 31 * 24 * 3600 * RELAY_BYTES_PER_SECOND).toBeLessThan(RELAY_BUDGET_BYTES);
+  it('limits a wider network too', async () => {
+    const { rooms, refused, pair, ask } = await setup();
+    const seats: Member[] = [];
+    for (let n = 0; n <= TURN_SEATS_PER_NETWORK; n++) { const m = member(`2001:db8:1:${(n % 4).toString(16)}::/64`); pair(m, member(`other${n}`)); seats.push(m); }
+    for (const m of seats.slice(0, -1)) expect(await ask(m)).toHaveLength(1);
+    expect(await ask(seats.at(-1)!)).toBeUndefined();
+    expect(refused).toHaveBeenLastCalledWith('address', 1, 'seats');
+    const next = member('2001:db8:2::/64'); pair(next, member('x'));
+    expect(await ask(next)).toHaveLength(1);
+    rooms.leave(seats[0]!);
+    expect(await ask(seats.at(-1)!)).toHaveLength(1);
+  });
+  it('lets a school play six hours on 22 days below the limit of the month', () => {
+    for (const seats of [TURN_SEATS_PER_ADDRESS, TURN_SEATS_PER_NETWORK]) expect(seats * 22 * 6 * 3600 * RELAY_BYTES_PER_SECOND).toBeLessThan(RELAY_BUDGET_BYTES);
   });
 });
 

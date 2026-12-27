@@ -376,10 +376,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       roomOf.delete(member);
       const room = rooms.get(code)!;
       const role: SignalRole = room.host === member ? 'host' : 'guest';
-      // Without the socket the match can go on between the two players: their access stays.
-      if (keepSeat && room.match !== false && (room.host && room.guest || room.reserved)) credentials.lose((room.matchAt ?? now()) + MATCH_LONGEST_MS, ...seatKeys(room));
-      else credentials.leave(...seatKeys(room));
       room[role] = null;
+      if (keepSeat) credentials.lost(!!(room.host ?? room.guest), MATCH_LONGEST_MS, ...seatKeys(room)); else credentials.leave(...seatKeys(room));
       room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
       if (!left && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); dropRoom(code, room); return; }
@@ -423,7 +421,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (room.match !== running) room.lastActivity = now();
       if (running && !room.match && room.guest) room.matchAt = now();
       room.match = running;
-      if (!running && !(room.host && room.guest)) credentials.leave(...seatKeys(room));
+      if (running && !room.guest) credentials.lost(true, MATCH_LONGEST_MS, ...seatKeys(room));   // a rematch over the open link
       if (running) room.started = true;
       if (!running && !room.playlist) room.reserved = undefined;
       changed(code, room);

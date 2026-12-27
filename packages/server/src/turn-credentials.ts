@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { IceServerEntry } from '@wobble/shared';
-import { CLOUDFLARE_REUSE_SECONDS, RELAY_BYTES_PER_SECOND, TURN_SEATS_PER_ADDRESS, TURN_SEATS_TOTAL, TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_RELAY_ALLOCATIONS_MAX, TURN_REQUESTS_PER_ADDRESS, type TurnConfig } from './config';
+import { CLOUDFLARE_REUSE_SECONDS, RELAY_BYTES_PER_SECOND, SEAT_HOLD_MS, TURN_SEATS_PER_ADDRESS, TURN_SEATS_PER_NETWORK, TURN_SEATS_TOTAL, TURN_ADDRESS_WINDOW_MS, TURN_TTL_SECONDS, TURN_ADDRESSES_PER_NETWORK, TURN_ADDRESSES_TOTAL, TURN_RELAY_ALLOCATIONS_MAX, TURN_REQUESTS_PER_ADDRESS, type TurnConfig } from './config';
 import { signalSocketKey } from './client-ip';
 import { createCloudflareAccess, type RelayAccess } from './cloudflare-turn';
 import { createRelayBudget } from './relay-budget';
@@ -11,8 +11,11 @@ export type TurnRefusal = 'address' | 'global';
 export type TurnLimit = 'requests' | 'network' | 'budget' | 'seats';
 /** `heldAt`: when a seat last used it; read only for Cloudflare. */
 interface Issued extends RelayAccess { address: string; heldAt: number }
-/** A seat with relay access. `until`: a socket went while its match ran, so it stays as long as the match can last. */
-interface Seat { address: string; until?: number }
+/**
+ * A seat with relay access. A socket that went without a `leave` says nothing about the match between the two players, so such a seat has two ends:
+ * `countUntil`, when it stops counting for the limits and the month, and `until`, when its access may be ended.
+ */
+interface Seat { address: string; countUntil?: number; until?: number }
 
 /** Requests per address within the rolling window. One queue in time order holds all of them, so dropping the old ones reads only those and the oldest one that stays. */
 function requestLedger() {
@@ -49,7 +52,9 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
   const cloudflare = config?.cloudflare && createCloudflareAccess(config.cloudflare, now);
   const budget = cloudflare && createRelayBudget(now, months);
   const seats = new Map<string, Seat>();
-  const seatsOf = (address: string) => { let n = 0; for (const s of seats.values()) if (s.address === address) n++; return n; };
+  const counts = (seat: Seat) => (seat.countUntil ?? Infinity) > now();
+  /** The addresses of the seats that count, without seat `except`. */
+  const counted = (except?: string) => [...seats].filter(([key, seat]) => key !== except && counts(seat)).map(([, seat]) => seat.address);
   const reuseMs = (cloudflare ? CLOUDFLARE_REUSE_SECONDS : TURN_TTL_SECONDS / 2) * 1000;
   const live = new Map<string, Issued>();
   const requests = requestLedger();
@@ -76,9 +81,9 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
   function refusal(address: string, found: boolean, seat?: string): [TurnRefusal, ...TurnLimit[]] | undefined {
     if (cloudflare) {
       if (budget?.stopped() !== false) return ['global', 'budget'];
-      const own = seat !== undefined && seats.get(seat)?.address === address ? 1 : 0;
-      if (seatsOf(address) - own >= TURN_SEATS_PER_ADDRESS) return ['address', 'seats'];
-      if (seats.size - own >= TURN_SEATS_TOTAL) return ['global', 'seats'];
+      const taken = counted(seat), network = networkOf(address);
+      if (taken.filter(a => a === address).length >= TURN_SEATS_PER_ADDRESS || taken.filter(a => networkOf(a) === network).length >= TURN_SEATS_PER_NETWORK) return ['address', 'seats'];
+      if (taken.length >= TURN_SEATS_TOTAL) return ['global', 'seats'];
     }
     if (requests.count(address) >= TURN_REQUESTS_PER_ADDRESS) return ['address', 'requests'];
     const addresses = new Set([...live.values()].map(i => i.address)), network = networkOf(address);
@@ -92,33 +97,36 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
     prune,
     /** Cloudflare only: whether it gives access. */
     state: () => budget?.stopped() ? 'used-up' as const : budget && budget.stopped() === undefined ? 'starting' as const : cloudflare?.state(),
-    /** Seats with relay access from Cloudflare now. */
-    seats: () => seats.size,
+    /** Seats with relay access from Cloudflare that count now. */
+    seats: () => counted().length,
     /** Stores what the estimate still holds, when the server stops. */
     close: async (): Promise<void> => { await budget?.close(); },
     /** Somebody is in a room: have access ready before a pair asks. */
     prepare(): void { cloudflare?.refill(); },
-    /** The match of these seats is over, or their player left. */
+    /** A player left the room of these seats. */
     leave(...keys: string[]): void { for (const key of keys) seats.delete(key); },
-    /** The room of these seats is gone; a seat whose match may still run stays. */
-    drop(...keys: string[]): void { for (const key of keys) if (seats.get(key)?.until === undefined) seats.delete(key); },
-    /** A socket went while the match of these seats runs: the connection between the players goes on without it, until `until` at the latest. */
-    lose(until: number, ...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat) seat.until ??= until; } },
+    /** The room of these seats is gone; a lost seat keeps its access and stops counting soon. */
+    drop(...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat?.until === undefined) seats.delete(key); else seat.countUntil ??= now() + SEAT_HOLD_MS; } },
+    /** A socket of these seats is gone and the match may go on, for `longestMs` at most. They count while a player is still `connected`, or for `SEAT_HOLD_MS`. */
+    lost(connected: boolean, longestMs: number, ...keys: string[]): void {
+      const time = now();
+      for (const key of keys) { const seat = seats.get(key); if (seat) { seat.until = time + longestMs; seat.countUntil = connected ? undefined : time + SEAT_HOLD_MS; } }
+    },
     /** Both players are in the room again. */
-    back(...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat) delete seat.until; } },
+    back(...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat) { delete seat.until; delete seat.countUntil; } } },
     /** From the room sweep: counts the seats with access and what each may still use. */
     count(): void {
       if (!cloudflare || !budget) return;
       const time = now();
-      const byAddress = new Map<string, Issued[]>();
-      for (const issued of live.values()) byAddress.set(issued.address, [...byAddress.get(issued.address) ?? [], issued]);
-      for (const [key, { address, until }] of seats) {
-        if (until !== undefined && until <= time) seats.delete(key);
-        else for (const issued of byAddress.get(address) ?? []) issued.heldAt = time;
-      }
+      for (const [key, { until }] of seats) if (until !== undefined && until <= time) seats.delete(key);
       let reserve = 0;
-      for (const [address, own] of byAddress) reserve += Math.max(1, seatsOf(address)) * Math.max(0, ...own.map(i => i.expiresAt - time)) / 1000 * RELAY_BYTES_PER_SECOND;
-      budget.count(seats.size, reserve);
+      for (const issued of live.values()) {
+        const own = [...seats.values()].filter(seat => seat.address === issued.address);
+        if (own.length) issued.heldAt = time;
+        const ends = own.length ? own.map(seat => seat.until ?? Infinity) : [issued.heldAt + TURN_TTL_SECONDS * 1000];
+        for (const end of ends) reserve += Math.max(0, Math.min(end, issued.expiresAt) - time) / 1000 * RELAY_BYTES_PER_SECOND;
+      }
+      budget.count(counted().length, reserve);
       cloudflare.tick();
     },
     /** Runs `then` when `issue` can answer: at once, unless a new access is on its way from Cloudflare. */
