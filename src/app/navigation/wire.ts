@@ -1,3 +1,4 @@
+import { hasRankedModes } from '../../ui/components/profile-rank';
 import { createUrlNavigation } from './url-navigation';
 import { holdUiSounds, releaseUiSounds } from '../../audio/ui-sounds';
 import { createScreenRoutes } from './screen-routes';
@@ -95,6 +96,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     openReplays: h.screenNav.openReplays, watching: () => h.uiCtx.live?.match != null,
     cup: { room: () => h.uiCtx.cup?.view().token ?? null, join: room => { h.uiCtx.cup?.join(room); } },
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
+    rankedModes: () => hasRankedModes(h.uiCtx.cloud?.leaderboard.view()),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
     focusPauseStats: () => $('p-stats').focus(),

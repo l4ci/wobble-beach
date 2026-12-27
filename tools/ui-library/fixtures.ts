@@ -58,7 +58,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     get features() { return visibleFeatures(session); },
     tiltDenied: false, tiltReady: false, inputSelection: () => selection,
     twoHumans: () => paused, profileById: () => null, profileAt: () => null,
-    blobColor: i => i ? '#2f8cff' : '#ff7a1a', botName: () => 'Bo',
+    blobColor: i => i ? '#2f8cff' : '#ff7a1a', sideColor: i => i ? '#2f8cff' : '#ff7a1a', botName: () => 'Bo',
     online: unavailable<SessionQuery['online']>('query.online'),
   };
   const actions: UiActions = {
@@ -71,7 +71,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from), openFriends: () => emit('friends.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
-    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'),
+    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'), openRankedChoice: () => emit('ranked.choice'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), giveUp: unsupported('giveUp'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),

@@ -123,19 +123,20 @@ describe('endModel: "Nochmal Ranked" (#1425)', () => {
 describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const SESSION = { accountId: 'a', isAdmin: false, csrfToken: 'x' };
-  function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok') {
+  function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok', rankedMode: 'classic' | 'turbo' | null = null) {
+    const searched: unknown[] = [];
     const listeners: Record<string, Record<string, () => void>> = {};
     const button = (id: string) => ({ hidden: false, disabled: false, textContent: '', addEventListener: (type: string, fn: () => void) => { (listeners[id] ??= {})[type] = fn; } });
     const rematch = button('rematch');
-    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': { replaceChildren: vi.fn() } };
+    const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-mode': { hidden: true, textContent: '' }, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': { replaceChildren: vi.fn() } };
     const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
     stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     const calls: string[] = [];
     const note = (name: string) => () => { calls.push(name); };
     const ctx = fakePorts<OnlineEndPorts>({
       session: { mode: 'online', lastAwards: [null, null] },
-      query: { features: { progression: true }, online: view({ policy: RANKED, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
-      actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
+      query: { features: { progression: true }, online: view({ policy: RANKED, quick: true, rankedMode }, { phase: 'ended', connectionAlive: true, reach }) },
+      actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: (mode?: string) => { calls.push('ranked'); searched.push(mode); }, leave: note('leave'), host: note('host') } },
       router: { show: (id: string) => { calls.push(`show:${id}`); } },
       screens: { onlineStatus: { open: (how: string) => { calls.push(`status.open:${how}`); } } },
       cloud: {
@@ -144,13 +145,19 @@ describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
       },
     });
     mountOnlineEnd(ctx).render();
-    return { rematch, click: () => listeners.rematch.click(), calls };
+    return { rematch, click: () => listeners.rematch.click(), calls, searched };
   }
   it('signed in, server reachable: Nochmal Ranked starts a new ranked search, never a rematch', () => {
     const { rematch, click, calls } = mount({ signedIn: true });
     expect(rematch).toMatchObject({ textContent: 'Nochmal Ranked', disabled: false, hidden: false });
     click();
     expect(calls).toEqual(['leave', 'exitToMenu', 'ranked', 'status.open:again']);
+  });
+  it.each([['classic', 'Nochmal Classic'], ['turbo', 'Nochmal Turbo'], [null, 'Nochmal Ranked']] as const)('after a match in %s it searches in the same mode (#2926)', (mode, label) => {
+    const { rematch, click, searched } = mount({ signedIn: true }, 'ok', mode);
+    expect(rematch.textContent).toBe(label);
+    click();
+    expect(searched).toEqual([mode ?? undefined]);
   });
   it.each([
     ['signed out', { signedIn: false }, 'ok'],
@@ -423,8 +430,8 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
     menu.insertAdjacentHTML('beforeend', '<div id="m-title"></div><div id="m-online" hidden></div><div id="m-sub" hidden></div>');   // the board ribbon (#1623)
     let online = view();
-    const reads: { signal: AbortSignal; answer(r: RatingRead): void }[] = [];
-    const rating = { read: (signal: AbortSignal) => new Promise<RatingRead>(answer => { reads.push({ signal, answer }); }) };
+    const reads: { signal: AbortSignal; mode: string; answer(r: RatingRead): void }[] = [];
+    const rating = { read: (signal: AbortSignal, mode: string) => new Promise<RatingRead>(answer => { reads.push({ signal, mode, answer }); }) };
     const leave = vi.fn(() => { online = view(); });
     const home = { to: vi.fn(), title: vi.fn(), back: vi.fn() };
     const ctx = {
@@ -437,6 +444,27 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const show = (v: OnlineView) => { online = v; handle.render(); };
     return { reads, line, show, home, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
   }
+
+  it.each(['classic', 'turbo'] as const)('a %s search reads and names the rating of this mode (#2926)', async rankedMode => {
+    const s = screen();
+    s.show(view({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, searchSince: 1 }));
+    expect(s.reads.map(r => r.mode)).toEqual([rankedMode]);
+    s.reads[0]!.answer({ state: 'rated', rating: 1031, provisional: false });
+    await flush();
+    expect(s.line().textContent).toBe(`Deine ${rankedMode === 'turbo' ? 'Turbo' : 'Classic'}-Wertung: 1031`);
+  });
+  it('the pass reply names another mode than the search began with: title and rating line follow it (#2926)', async () => {
+    const s = screen();
+    s.show(view({ phase: 'waiting', quick: true, policy: RANKED, rankedMode: 'classic', searchSince: 1 }));
+    s.show(view({ phase: 'waiting', quick: true, policy: RANKED, rankedMode: null, searchSince: 1 }));
+    expect(s.title()).toBe('Suche einen Ranked-Gegner …');
+    expect(s.reads).toHaveLength(2);
+    expect(s.reads[0]!.signal.aborted).toBe(true);
+    s.reads[0]!.answer({ state: 'rated', rating: 1, provisional: false });
+    s.reads[1]!.answer({ state: 'rated', rating: 1204, provisional: false });
+    await flush();
+    expect(s.line().textContent).toBe('Deine Wertung: 1204');
+  });
 
   it('stops the spinner timer once the board is hidden or left; render starts it again (#1623)', () => {
     vi.useFakeTimers();

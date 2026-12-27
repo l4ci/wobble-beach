@@ -206,8 +206,9 @@ const modesCase: LibraryCase = {
     { state: 'turbo', selector: '.lb-board .lb-row.you .lb-rating', text: '1031' },
     { state: 'turbo-loading', selector: '#lb-body .lb-status', text: key('screens.leaderboard.loading'), also: `${MODES} #lb-mode-turbo[aria-selected="true"]`, absent: '.lb-stage, #lb-foot:not([hidden])', act: async () => { await pickMode('classic', inMode('classic'))(); await pickMode('turbo', null)(); } },
     { state: 'turbo-empty', selector: '#lb-body .lb-status', text: named('screens.leaderboard.emptyIn', 'menu.online.rankedTurbo'), absent: '.lb-row, .lb-stage, #lb-scopes:not([hidden])', act: pickMode('turbo', inMode('turbo', { state: 'unrated' }, CLASSIC_ME, [])) },
-    { state: 'turbo-empty', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meUnratedIn', 'menu.online.rankedTurbo'), absent: '#lb-foot button' },
-    { state: 'turbo-inactive', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meIdleIn', 'menu.online.rankedTurbo', { days: 30 }), absent: '#lb-foot button', act: pickMode('turbo', inMode('turbo', { state: 'inactive', rating: 1031, games: 4, provisional: true, hidden: false }, CLASSIC_ME, TURBO_TOP.filter(r => !r.you))) },
+    { state: 'turbo-empty', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meUnratedIn', 'menu.online.rankedTurbo') },
+    { state: 'turbo-empty', selector: '#lb-foot #lb-play', text: key('screens.leaderboard.play') },
+    { state: 'turbo-inactive', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meIdleIn', 'menu.online.rankedTurbo', { days: 30 }), also: '#lb-foot #lb-play', act: pickMode('turbo', inMode('turbo', { state: 'inactive', rating: 1031, games: 4, provisional: true, hidden: false }, CLASSIC_ME, TURBO_TOP.filter(r => !r.you))) },
   ],
   mount: fixture => mount(fixture, 'public', { status: 'ready', reply: { ...inMode('classic'), regional: REGIONAL } }),
 };

@@ -19,12 +19,14 @@ import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import { mountQrCode, preloadQr } from '../components/qr-code';
+import type { RankedMode } from '@wobble/shared/protocol';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { matchLengthLabel } from '../components/rule-icons';
 import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
+import { modeName } from '../components/profile-rank';
 import { turnRefusalKey } from '../text-keys';
 
 /** What a failed connection says; follows the active language. */
@@ -82,6 +84,8 @@ export interface StatusModel {
   spinning: boolean;
   /** Quick match after a failed attempt, or from 30 s of Ranked search (an explicit choice). */
   canQuickInstead: boolean;
+  /** The server does not offer Ranked Turbo (#2926): Classic instead, an explicit choice. */
+  canClassicInstead: boolean;
   /** Ranked needs an account: the way to sign in. */
   canSignIn: boolean;
   /** Retry runs the same search, room or join again after a failed attempt. */
@@ -98,7 +102,8 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
     const elapsed = Math.max(0, (now ?? v.conn.searchSince) - v.conn.searchSince);
     model.detail = [formatSeconds(elapsed / 1000), model.detail].filter(Boolean).join(' · ');
     if (v.conn.policy.rated) {
-      model.title = t('online.status.rankedSearching');
+      const mode = v.conn.rankedMode;
+      model.title = mode ? t('online.status.rankedSearchingIn', { mode: modeName(mode) }) : t('online.status.rankedSearching');
       model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
     }
   }
@@ -114,7 +119,7 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
 
 function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, spinning: false, canQuickInstead: false, canSignIn: false, canRetry: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, spinning: false, canQuickInstead: false, canClassicInstead: false, canSignIn: false, canRetry: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -122,6 +127,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
         ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin',
         canRetry: ['unreachable', 'no-direct', 'queue-full', 'other', 'ranked'].includes(error),
         canQuickInstead: ['not-found', 'full', 'closed', 'room-expired', 'nobody', 'event-expired', 'event-unavailable', 'signin'].includes(error),
+        canClassicInstead: error === 'ranked-turbo',
         canBot: error === 'no-direct' || error === 'nobody',
       };
     }
@@ -137,7 +143,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
     case 'found':
       return {
         ...base, title: t('online.status.found'),
-        detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
+        detail: conn.policy.rated && conn.rankedMode ? `${t('menu.online.ranked')} ${modeName(conn.rankedMode)}` : host || conn.quick || conn.privateRoom ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
         code: host && !conn.quick && !conn.privateRoom ? conn.code || null : null,
         players: v.cosmetics.map(c => {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
@@ -171,6 +177,7 @@ const HTML = `<div id="m-online-status" class="cv" hidden>
       <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
       <button class="btn" id="os-bot" data-i18n="online.status.bot" hidden></button>
       <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
+      <button class="btn" id="os-classic" data-i18n="online.status.classicInstead" hidden></button>
       <button class="btn primary" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
       <button class="btn primary" id="os-share" data-i18n="online.status.share" hidden></button>
       <button class="btn primary" id="os-reload" data-i18n="online.status.reload" hidden></button>
@@ -197,11 +204,14 @@ export interface OnlineStatusPorts {
   } | null;
 }
 
-/** The rating line of a Ranked search; null hides it (a failed read never blocks the search). */
-export function ratingLine(r: RatingRead): string | null {
-  if (r.state === 'unrated') return t('online.rating.unrated');
+/** The rating line of a Ranked search, with the name of its mode when the server has two (#2926); null hides it (a failed read never blocks the search). */
+export function ratingLine(r: RatingRead, mode: RankedMode | null = null): string | null {
   if (r.state === 'error') return null;
-  return t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating: formatRating(r.rating) });
+  const named = mode && { mode: modeName(mode) };
+  if (r.state === 'unrated') return named ? t('online.rating.unratedIn', named) : t('online.rating.unrated');
+  const rating = formatRating(r.rating);
+  return named ? t(r.provisional ? 'online.rating.provisionalIn' : 'online.rating.ratedIn', { ...named, rating })
+    : t(r.provisional ? 'online.rating.provisional' : 'online.rating.rated', { rating });
 }
 
 /** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
@@ -266,18 +276,18 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
   };
   /** One rating read per Ranked search: a new search, its end, Cancel or "Quick match instead" abort the read in flight. */
-  let ratingFor: number | null = null, ratingRead: AbortController | null = null;
+  let ratingFor: number | null = null, ratingMode: RankedMode | null = null, ratingRead: AbortController | null = null;
   function syncRating(): void {
-    const search = rankedSearch(ctx.query.online);
-    if (search === ratingFor) return;
+    const search = rankedSearch(ctx.query.online), mode = ctx.query.online.conn.rankedMode ?? null;
+    if (search === ratingFor && (search === null || mode === ratingMode)) return;   // the pass reply may name another mode than the search began with
     ratingRead?.abort(); ratingRead = null;
-    ratingFor = search;
+    ratingFor = search; ratingMode = mode;
     set('os-rating', null);
     if (search === null || !ctx.cloud?.rating) return;
     const read = ratingRead = new AbortController();
     // A late answer paints only into the search it was asked for, never into a later one.
-    void ctx.cloud?.rating.read(read.signal).then(r => {
-      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r));
+    void ctx.cloud?.rating.read(read.signal, mode ?? 'classic').then(r => {
+      if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, mode));
     }, () => {});
   }
   function render(): void {
@@ -299,11 +309,12 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-bot').hidden = !m.canBot;
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
+    $('os-classic').hidden = !m.canClassicInstead;
     $('os-signin').hidden = !m.canSignIn || !ctx.cloud?.account;
     $('os-retry').hidden = !m.canRetry;
     // One next step leads each failure; secondary ways out remain available.
     const primaryActions = m.kind === 'failed'
-      ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : 'os-quick-instead']
+      ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : m.canClassicInstead ? 'os-classic' : 'os-quick-instead']
       : ['os-start', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
     const link = m.showLink ? roomLink(location, ctx.query.online.conn.code) : null;
@@ -347,6 +358,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   $('os-quick-instead').addEventListener('click', () => {
     if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()).canQuickInstead) ctx.actions.online.quick();
   });
+  // Hides itself with the new search, like Retry below.
+  $('os-classic').addEventListener('click', () => { ctx.actions.online.ranked('classic'); $('os-back').focus(); });
   $('os-signin').addEventListener('click', () => ctx.cloud?.account.open());
   // Retry hides itself with the new search: the focus moves to Cancel, which stays.
   $('os-retry').addEventListener('click', () => { ctx.actions.online.retry(); $('os-back').focus(); });

@@ -1,7 +1,9 @@
+import type { RankedMode } from '@wobble/shared/protocol';
 import type { OnlineRating } from '../../config/online-view';
 import { formatRating } from '../../config/display-format';
 import { t } from '../../i18n';
 import { esc } from '../dom';
+import { modeName } from './profile-rank';
 
 /**
  * The rating change at the end of a ranked online match (#1424): ONE element, so a restyle of the end screen only restyles this.
@@ -19,8 +21,8 @@ const deltaOf = (before: number, after: number): RatingDelta => {
   return d > 0 ? { text: `+${formatRating(d)}`, tone: 'gain' } : d < 0 ? { text: `−${formatRating(-d)}`, tone: 'loss' } : { text: '±0', tone: 'even' };
 };
 
-/** `none` in an unrated match (`MatchPolicy.rated`); `pending` until the seat reports; the digits only appear in `rated` and `first`. */
-export function ratingRowModel(rated: boolean, rating: OnlineRating | null | undefined): RatingRowModel {
+/** `none` in an unrated match (`MatchPolicy.rated`); `pending` until the seat reports; the digits only appear in `rated` and `first`. `mode` (#2926): the ranked mode the label names, on a server with two. */
+export function ratingRowModel(rated: boolean, rating: OnlineRating | null | undefined, mode: RankedMode | null = null): RatingRowModel {
   if (!rated) return { kind: 'none' };
   switch (rating?.kind) {
     case undefined: case 'pending': return { kind: 'pending', text: t('online.rating.pending') };
@@ -28,7 +30,7 @@ export function ratingRowModel(rated: boolean, rating: OnlineRating | null | und
     case 'unknown': return { kind: 'unknown', text: t('online.rating.unknown') };
     case 'rated': {
       const first = rating.before === null;
-      const label = t(first ? 'online.rating.first' : 'online.rating.label');
+      const label = mode ? t(first ? 'online.rating.firstIn' : 'online.rating.labelIn', { mode: modeName(mode) }) : t(first ? 'online.rating.first' : 'online.rating.label');
       const before = first ? null : formatRating(rating.before!), after = formatRating(rating.after);
       const delta = first ? null : deltaOf(rating.before!, rating.after);
       const text = [label, ...(before === null ? [after] : [before, '→', after]), ...(rating.provisional ? ['?'] : [])].join(' ') + (delta ? ` ${delta.text}` : '');

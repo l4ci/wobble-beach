@@ -1,7 +1,7 @@
 import { decl } from './online.decl';
 import { cloudOf } from '../cloud-fixture';
 export { order } from './online.decl';
-import { weeklyEventAt } from '@wobble/shared/protocol';
+import { weeklyEventAt, type RankedMode } from '@wobble/shared/protocol';
 import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
@@ -26,11 +26,11 @@ const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 // `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 /** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
 const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };
-const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -138,6 +138,7 @@ const statusCases: LibraryCase[] = [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
       { state: error, selector: '#os-actions .primary:not([hidden])' },
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
+      ...(error === 'ranked-turbo' ? [{ state: error, selector: '#os-classic.primary:not([hidden])', text: key('online.status.classicInstead') }] : [{ state: error, selector: '#os-classic[hidden]' }]),
       ...(error === 'signin' ? [{ state: error, selector: '#os-signin:not([hidden])', text: key('online.status.signIn') }] : [{ state: error, selector: '#os-signin[hidden]' }]),
       ...(['unreachable', 'no-direct', 'queue-full', 'other', 'ranked'].includes(error) ? [{ state: error, selector: '#os-retry:not([hidden])', text: key('online.status.retry') }] : [{ state: error, selector: '#os-retry[hidden]' }]),
     ])),
@@ -175,6 +176,21 @@ const ranked = (ms: number) => setConn({ phase: 'waiting', quick: true, policy: 
  * two acts in a row can read the same coarse `performance.now()`, and the screen reads the rating only once per search start.
  */
 const rankedRating = (r: RatingRead, ms = 5_000) => (): void => { cur().setRating(r); setConn({})(); ranked(ms)(); };
+/** The same search on a server with both ranked modes (#2926): the title and the rating line name the mode. */
+const inMode = (rankedMode: RankedMode, r: RatingRead) => (): void => {
+  cur().setRating(r); setConn({})();
+  setConn({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, searchSince: performance.now() - 5_000 })();
+};
+const named = (path: TextKey, mode: 'Classic' | 'Turbo', params: Record<string, string> = {}) => () => t(path, { mode: t(`menu.online.ranked${mode}`), ...params });
+const rankedModeCase = status('online-status-ranked-mode', 'Online status · Ranked Classic and Turbo', 'While the server has two ranked modes (#2926), the search names its mode and shows the rating of that mode only. A server that has no Turbo any more says so and offers Classic (online-status-failures, ranked-turbo).', [
+  { state: 'search-classic', selector: '#os-title', text: named('online.status.rankedSearchingIn', 'Classic'), act: inMode('classic', { state: 'rated', rating: 1204, provisional: false }) },
+  { state: 'search-classic', selector: '#os-rating:not([hidden])', text: named('online.rating.ratedIn', 'Classic', { rating: '1204' }) },
+  { state: 'search-turbo', selector: '#os-title', text: named('online.status.rankedSearchingIn', 'Turbo'), act: inMode('turbo', { state: 'rated', rating: 1031, provisional: true }) },
+  { state: 'search-turbo', selector: '#os-rating:not([hidden])', text: named('online.rating.provisionalIn', 'Turbo', { rating: '1031' }) },
+  { state: 'turbo-unrated', selector: '#os-rating:not([hidden])', text: named('online.rating.unratedIn', 'Turbo'), act: inMode('turbo', { state: 'unrated' }) },
+  { state: 'found-turbo', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', quick: true, policy: RANKED, rankedMode: 'turbo' }) },
+  { state: 'found-turbo', selector: '#os-detail', text: () => `${t('menu.online.ranked')} ${t('menu.online.rankedTurbo')}` },
+]);
 const rankedCase = status('online-status-ranked', 'Online status · Ranked search', 'A Ranked search shows the elapsed time, the own rating under it (or "no rating yet"; hidden when the read fails) and no bot or share offer; from 30 s it offers Quick match as an explicit choice.', [
   { state: 'ranked-waiting', selector: '#os-title', text: key('online.status.rankedSearching'), act: ranked(5_000) },
   { state: 'ranked-waiting', selector: '#os-detail', text: '0:0' },
@@ -326,6 +342,12 @@ const overlayCases: LibraryCase[] = [
       { state: 'ranked-rated', selector: '#oe-rating .rv[data-n="after"]', text: '1030' },
       { state: 'ranked-rated', ...title('online.end.title.win') },
     ], 'online-end.ts'),
+  overlay('online-end-ranked-mode', 'Online end · Ranked Classic and Turbo', 'The result of a ranked match on a server with two ranked modes (#2926): a pill names the mode, the row shows the rating change of this mode only, and the button starts another search in it.', ['end'],
+    { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', rating: { kind: 'rated', before: 1012, after: 1031, provisional: false }, conn: { policy: RANKED, rankedMode: 'classic' } } }, (['Classic', 'Turbo'] as const).flatMap(name => [
+      { state: name.toLowerCase(), selector: '#oe-mode:not([hidden])', text: () => `${t('menu.online.ranked')} ${t(`menu.online.ranked${name}`)}`, act: () => patchOnline({}, { rankedMode: name.toLowerCase() as RankedMode }) },
+      { state: name.toLowerCase(), selector: '#oe-rating .delta', text: '+19' },
+      { state: name.toLowerCase(), selector: '#oe-rematch:not(:disabled)', text: named('online.end.againIn', name) },
+    ]), 'online-end.ts'),
   overlay('online-end-ranked', 'Online end · Nochmal Ranked', 'After a ranked match, signed in: the locked Rematch becomes Nochmal Ranked, which leaves the pairing and starts a new ranked search (emits online.leave, online.ranked). The no-rematch note is hidden then (maintainer, #1425). Signed out it stays the locked Rematch with the note (online-end, ranked-no-rematch).', ['end'],
     { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: RANKED } } }, [
       { state: 'ranked-again', selector: '#oe-rematch:not(:disabled):not([hidden])', text: key('online.end.rankedAgain') },
@@ -652,7 +674,7 @@ const rulePillsCase: LibraryCase = {
   },
 };
 
-export const online: LibraryCase[] = [lobby, lobbySpectators, relayCase, ...statusCases, rankedCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...giveUpOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
+export const online: LibraryCase[] = [lobby, lobbySpectators, relayCase, ...statusCases, rankedCase, rankedModeCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...giveUpOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void }; __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } } }
 

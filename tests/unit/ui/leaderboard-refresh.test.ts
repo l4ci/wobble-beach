@@ -23,7 +23,7 @@ function screen(view: unknown = { status: 'ready', reply: reply({ state: 'unrate
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {}, mode: () => 'classic' },
+    cloud: { leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {}, mode: () => (view as { reply?: { mode?: string } }).reply?.mode ?? 'classic' },
       board: { view: () => ({ visibility: 'public', boardProfileId: more.boardProfileId ?? null }) }, account: { open: account, ready: true, view: { enabled: true, session: {} } } },
     session: { profile: look('p-ada', 'Orange'), profiles: [look('p-ada', 'Orange'), look('p-bo', 'Blau')] },
     query: { features: { skins: true }, phase: more.phase ?? 'menu', online }, actions, screens: { onlineStatus: { open: status }, modeSelect: { returnFocus } },
@@ -70,6 +70,11 @@ describe('the bar and its buttons (#2882)', () => {
     const r = screen({ status: 'ready', reply: reply({ state: 'unrated' }, { regional: [{ scope: 'country', region: 'DE', top: [], me: { state: 'unrated' } }] }) });
     r.handle.show();
     expect(r.get('lb-scopes').hidden).toBe(false);
+  });
+  it.each(['classic', 'turbo'] as const)('Play on the %s board searches in this mode (#2926)', mode => {
+    const me = { state: 'unrated' }, s = screen({ status: 'ready', reply: reply(me, { mode, modes: { classic: me, turbo: me } }) }); s.handle.show();
+    s.get('lb-play').click();
+    expect(s.actions.online.ranked).toHaveBeenCalledExactlyOnceWith(mode);
   });
   it('Play Ranked starts the search as the Play menu does', () => {
     const s = screen(); s.handle.show();

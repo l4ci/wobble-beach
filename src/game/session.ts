@@ -137,9 +137,24 @@ export function startSkins(app: AppState, deps: Pick<MatchStartDeps, 'profileOf'
 
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
 
-/** Colours of the menu figures from the picks. Does nothing outside the menu phase: a match keeps the colours it started with (#2739). */
+/**
+ * Colours of the two sides from the picks. Does nothing outside the menu phase: a match keeps the colours it started with (#2739).
+ * The menu figure is the active profile itself, so it wears the profile's colour in every mode (#2965); `resolvedColor` keeps the side's own.
+ */
 export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
-  if (showsMenuFigure(app)) resolveColors(app, reroll, rng);
+  if (!showsMenuFigure(app)) return;
+  resolveColors(app, reroll, rng);
+  const { profile, resolvedColor: [side0, side1], match: { blobs } } = app.session;
+  if (!profile) return;
+  paintBlob(blobs[0], profile.color);
+  if (side1 === profile.color) paintBlob(blobs[1], side0 as ColorName);   // still never the same colour for both
+}
+const paintBlob = (b: { color: string; light: string }, c: ColorName): void => { [b.color, b.light] = COLORS[c]; };
+
+/** The colour a side plays in: in the menu phase the resolved pick, which the menu figure need not wear (#2965). */
+export function sideColor(app: AppState, side: Side): string {
+  const s = app.session, c = showsMenuFigure(app) ? s.resolvedColor[side] : null;
+  return c ? COLORS[c][0] : s.match.blobs[side].color;
 }
 
 // resolved colours ("random" rolls again only at game start, never the same colour for both)
@@ -170,7 +185,7 @@ function resolveColors(app: AppState, reroll: boolean, rng: Rng): void {
   if (resolvedColor[0] === resolvedColor[1]) {   // can only happen when both are random
     const pool = keys.filter(k => k !== resolvedColor[0]); resolvedColor[1] = pool[Math.floor(rng.next() * pool.length)];
   }
-  for (let i = 0; i < 2; i++) { const c = COLORS[resolvedColor[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
+  for (let i = 0; i < 2; i++) paintBlob(blobs[i], resolvedColor[i] as ColorName);
 }
 
 /** Set start: new time of day (or the test pin); stays fixed until the set ends. */
