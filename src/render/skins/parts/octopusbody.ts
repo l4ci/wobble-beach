@@ -1,5 +1,6 @@
+import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
-import { beginBody, tentacle, tentaclePoint, type TentacleLine } from './limbs';
+import { tentacle, type TentacleLine, tentaclePoint } from './limbs';
 
 const FILL = '#e8628a', EDGE = '#7a1f3d', SUCKER = '#f8c6d4';
 
