@@ -69,7 +69,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).timer).toBe(remaining);
     await page.click('#p-resume');
     // 3, 2, 1 (#2966) stands in for the announcement and takes none of its time.
-    await page.evaluate(() => window.__tick(120));
+    await page.evaluate(() => window.__tick(119));   // at Turbo a frame holds more than one tick: frame 120 already plays
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).timer).toBe(remaining);
     await page.evaluate(() => window.__tick(225)); // 3.75 active seconds: still readable at Turbo.
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).text).toBe(start.text);
