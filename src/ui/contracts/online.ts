@@ -1,5 +1,5 @@
 import type { RuleInputs } from '../../config/rules';
-import type { EventPlaylist, WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { EventPlaylist, RankedMode, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** Online flow (app/online-service.ts). The screens only call these and read `query.online`. */
 export interface OnlineActions {
@@ -11,8 +11,10 @@ export interface OnlineActions {
   challenge?(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; /** A match of a tournament between devices (#2892). */ bracket?: 'paid' | 'unpaid' }): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(playlist?: EventPlaylist): void;
-  /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself. */
-  ranked(): void;
+  /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself.
+   * `mode` (#2926): the player's choice; a server without Turbo ends a Turbo search in `failed('ranked-turbo')`, never in a Classic one. Without `mode`, a server
+   * that has both ends the search and the choice board opens. */
+  ranked(mode?: RankedMode): void;
   /** The search screen's Retry after a failed attempt: runs the last search, room or join again with the same arguments. */
   retry(): void;
   /** The Online card's Retry: forgets an unreachable server and asks the browser again; `query.online.reach` shows the result. */
@@ -37,7 +39,7 @@ export interface OnlineActions {
 /** The own rating as the ranked search shows it: `unrated` before the first rated game; `error` hides the line (no session, network, 5xx, 401, timeout, invalid reply). */
 export type RatingRead = { state: 'rated'; rating: number; provisional: boolean } | { state: 'unrated' } | { state: 'error' };
 
-/** The signed-in account's rating (`GET /account/rating`, app/rating.ts); never rejects. An aborted read may still resolve: the caller ignores it. */
+/** The signed-in account's rating (`GET /account/rating`, app/rating.ts) in one ranked mode; never rejects. An aborted read may still resolve: the caller ignores it. */
 export interface RatingPorts {
-  read(signal: AbortSignal): Promise<RatingRead>;
+  read(signal: AbortSignal, mode: RankedMode): Promise<RatingRead>;
 }

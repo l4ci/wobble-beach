@@ -41,7 +41,7 @@ describe('#2886: the ticket belongs to the profile that plays', () => {
     const wait = t.tickets.rankedWait();
     await t.tickets.issue(RULES);
     await t.tickets.forGuest(preview());
-    await expect(t.tickets.pass(wait)).resolves.toBe('PASS1');
+    await expect(t.tickets.pass(wait)).resolves.toMatchObject({ pass: 'PASS1' });
     expect(t.issuer!.issue).toHaveBeenCalledWith(named);
     expect(t.issuer!.join).toHaveBeenCalledWith(named, expect.anything());
     expect(t.issuer!.pass).toHaveBeenCalledWith(named);

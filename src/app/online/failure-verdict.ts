@@ -1,7 +1,7 @@
 import type { OnlineFailure } from '../../config/online-view';
 import { HandshakeError } from '../../net/handshake';
 import { ConnectError, EventConnectError } from '../../net/webrtc';
-import { QuickNobody, RankedFailed } from './quick-match';
+import { QuickNobody, RankedFailed, RankedTurboRefused } from './quick-match';
 
 /** What the player sees for a way the connection or handshake ended. */
 export function failureOf(e: unknown): OnlineFailure {
@@ -19,6 +19,7 @@ export function failureOf(e: unknown): OnlineFailure {
   }
   if (e instanceof QuickNobody) return 'nobody';
   if (e instanceof RankedFailed) return 'ranked';
+  if (e instanceof RankedTurboRefused) return 'ranked-turbo';
   if (e instanceof HandshakeError) return e.reason === 'version' ? 'version' : e.reason === 'closed' ? 'closed' : 'other';
   return 'other';
 }
@@ -53,7 +54,7 @@ export function failureVerdict(facts: FailureFacts): FailureVerdict {
   const closed = failure === 'unreachable', neverOpened = closed && !facts.opened;
   const unreachable = closed && (!facts.searching || facts.paired || neverOpened);
   // Ranked conversion precedes lonely/retry classification, just as replacing the error did.
-  if (facts.ranked && !unreachable) {
+  if (facts.ranked && !unreachable && failure !== 'ranked-turbo') {
     failure = 'ranked'; errorKind = 'other';
   }
   const textKind = errorKind === 'unanswered' ? 'unanswered' : 'failure';

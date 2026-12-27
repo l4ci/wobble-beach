@@ -21,8 +21,8 @@ describe('2926 leaderboard bar and empty board', () => {
     expect(words(bar(listed))).toContain(t('screens.leaderboard.rank'));
     expect(words(bar({ state: 'unrated' }))).toContain(t('screens.leaderboard.meUnrated'));
   });
-  it('offers no Ranked search from the Turbo board: that button starts a Classic search', () => {
-    expect(bar({ state: 'unrated' }, 'turbo')).not.toContain('lb-play');
+  it('offers a Ranked search from both boards: it searches in the mode of the board', () => {
+    expect(bar({ state: 'unrated' }, 'turbo')).toContain('lb-play');
     expect(bar({ state: 'unrated' }, 'classic')).toContain('lb-play');
   });
   it('an empty board says which mode nobody has a rank in', () => {
