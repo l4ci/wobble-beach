@@ -649,10 +649,10 @@ export const underLock = <T extends { now: number; clock?: () => number }>(input
 /**
  * Whether a ticket counts in the score of its two accounts (#2329): a settled online ticket, whose result names the winning seat
  * (an early ending too, as the server settled it), with both seats still set. Ranked, quick, room and challenge matches are all
- * online; bot, local and tournament tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
+ * online; bot, local, tournament and playtest (#2982) tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
  */
 export const countsInScore = (t: StoredTicket): t is StoredTicket & { accountId: string; opponentAccountId: string; result: VerifiedResult } =>
-  t.mode === 'online' && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
+  t.mode === 'online' && t.rules.moves === undefined && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
 
 /** The memory match store with its memory-only reads. */
 export interface MemoryMatches extends MatchStore {
