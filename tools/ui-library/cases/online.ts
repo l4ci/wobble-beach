@@ -56,11 +56,11 @@ const lobby: LibraryCase = {
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
     { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],
-  mount: fixture => mountLobby(fixture),
+  mount: fixture => mountLobby(fixture, { none: () => false, choose() {} }),
 };
-async function mountLobby(fixture: Parameters<LibraryCase['mount']>[0], spectators?: SpectatorChoice): Promise<void> {
+async function mountLobby(fixture: Parameters<LibraryCase['mount']>[0], spectators: SpectatorChoice): Promise<void> {
   const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
-  const handle = mountOnlineLobby(document.getElementById('cardwrap')!, spectators ? { ...svc.ctx, spectators: spectatorChoice(spectators) } : svc.ctx);
+  const handle = mountOnlineLobby(document.getElementById('cardwrap')!, { ...svc.ctx, spectators: spectatorChoice(spectators) });
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-online');
   handle.render();
