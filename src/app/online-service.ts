@@ -13,7 +13,7 @@ import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
-import { isLive, onlineMatch } from '../game/online-match';
+import { isLive, onlineMatch, type OnlineReturn } from '../game/online-match';
 import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
@@ -32,7 +32,7 @@ import { createOnlineSession } from './online/session';
 import { startGate } from './start-gate';
 import { createQuickMatch, QuickUnanswered, RankedFailed, RankedTurboRefused, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
-import { createReconnect } from './online/reconnect';
+import { createReconnect, type ReconnectPorts } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
@@ -44,6 +44,7 @@ import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket, Spectators, WatchLook, WatchRules } from '@wobble/shared/protocol';
 import type { Cosmetics } from '../net/protocol';
 import type { PlayedTicket } from './local-tickets';
+import type { ReturnMatch, ReturnOrder } from './online/return';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { estimateFor, matchAwards, type MatchAwards } from './settlement';
 import type { HandshakePreview } from '../net/handshake';
@@ -89,8 +90,10 @@ export interface OnlineDeps {
   seasons?(): readonly SeasonId[];
   /** Same optional device recorder destination as local matches. */
   replay?: SessionDeps['replay'];
-  /** The match begins: close the menu, hide the screens. */
-  openMatch(): void;
+  /** The match begins, or goes on after its page was closed (`resumed`, #2964): close the menu, hide the screens. */
+  openMatch(resumed: boolean): void;
+  /** Keeps the running match for a page that is closed or crashes (#2964). Absent: no match can be taken up again. */
+  returns?: { began(m: ReturnMatch): void; left(): void };
   /** Persist a running local departure before the service restores local mode. */
   leaving?(): void;
   /** A rematch handshake succeeded and its match begins (not the first match of a link); the rematch achievement counts it. */
@@ -159,6 +162,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   peerPublicId(): string | null;
   /** How many people watch the running match (#2895). */
   viewers(): number;
+  /** Takes up the match of a closed page (#2964). True once it runs here; false when the time is over or the player went on to something else. */
+  comeBack(r: ReturnOrder): Promise<boolean>;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
@@ -237,10 +242,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
+  /** This page looks for the match of a closed one: for the server that match runs. */
+  let returning = false;
   const { attempts, signalLife } = createOnlineSession({
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
-    running: () => isLive(o.phase),
+    running: () => returning || isLive(o.phase),
     ...(FRIENDS_CAN_WATCH ? { spectators: () => chosen() } : {}),
     freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
@@ -293,7 +300,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The last search, room or join the player started: what Retry on the search screen runs again. */
   let lastStart: (() => void) | null = null;
 
+  /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
+    returning = false; d.returns?.left();
+    clearAttempt();
+  }
+  function clearAttempt(): void {
     // A new attempt is the new "last online attempt": an earlier unreachable server no longer counts. Offline stays the browser's.
     if (o.reach === 'unreachable') match.setReach('ok');
     stopSearchTicker();
@@ -358,7 +370,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.linkState = 'down'; match.setLink(false);
       if (isLive(o.phase) || match.holdsResult()) { match.linkLost(); void reconnector.reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
-      else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
+      else if (!returning && (c.phase === 'connecting' || c.phase === 'found')) fail(g, new HandshakeError('closed'));
     }));
   }
 
@@ -404,7 +416,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.apply({ type: 'turnUnavailable', reason });
     d.notify(t(turnRefusalKey(reason)));
   }
-  const reconnector = createReconnect<OnlineAttemptState>({
+  const relinkPorts: ReconnectPorts<OnlineAttemptState> = {
     linkNeeded: () => isLive(o.phase) || match.holdsResult(),
     playlist: () => o.playlist ?? undefined,
     onPlaylist: (g, event, serverTime) => { g.run(r => r.event.setRoom(event, serverTime)); },
@@ -419,7 +431,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     adopt,
     changed: () => d.changed(),
     now: () => d.now(),
-  });
+  };
+  const reconnector = createReconnect(relinkPorts);
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: OnlineAttempt, l: PeerLink): void {
     void l.pairType().then(t => g.run(() => { match.conn.apply({ type: 'pairType', value: t }); console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); }), () => {});
@@ -441,14 +454,57 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
-    const seat = seatFor(g, result, side);
-    const ticket = seat?.ticket;
+    play(g, result, side, l, { startDelayMs: signal.align ? startDelayMs : 0 });
+  }
+  /** The match runs over `l` from now on: from its start, or from where a closed page left it. */
+  function play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { startDelayMs: number } | { resume: OnlineReturn; weekendFactor: number }): void {
+    const seat = seatFor(g, result, side), resumed = 'resume' in from;
+    const ticket = seat?.ticket ?? null;
     if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
-    const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
-    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
+    const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : resumed ? from.weekendFactor : weekendBonusAt(events.now()).factor;
+    match.start({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
-    d.openMatch();
+    d.returns?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
+    d.openMatch(resumed);
+  }
+  /** Looks for the player who waits, asks for the inputs, and goes on with the match (#2964). Never past the time that is left. */
+  async function comeBack({ side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
+    lastStart = null;
+    returning = true; clearAttempt();
+    const g = attempts.current(), policy = was.ranked ? RANKED : UNRATED, since = d.now();
+    let until = since + leftMs, missing = 0;
+    if (was.quick) match.conn.apply({ type: 'quick', policy, rankedMode: was.rankedMode, since });
+    if (side === 0) { match.conn.apply({ type: 'hosting', privateRoom: was.privateRoom, policy }); match.conn.apply({ type: 'roomCode', code: was.code }); match.conn.apply({ type: 'connecting' }); }
+    else match.conn.apply({ type: 'joining', code: was.code, privateRoom: was.privateRoom, policy });
+    signal.holdSeat(was.seat);
+    g.run(r => { r.pinned = was.peer; r.ticket = was.ticket; if (was.challenge) r.challengeRules = was.result.rules; });
+    const finder = createReconnect<OnlineAttemptState>({
+      ...relinkPorts, linkNeeded: () => true, playlist: undefined, phase: () => 'reconnecting', reconnectSince: () => since,
+      match: { checkDeadlines() {}, reconnectDeadline: () => until, holdsResult: () => false, linkLost() {}, linkRestored() {} },
+      // The room is gone: the other player ended the match or left too.
+      connectPeer: x => d.net.connectPeer(x).catch(e => { if (e instanceof ConnectError && e.reason === 'not-found' && ++missing === 3) until = 0; throw e; }),
+    });
+    // The socket closes with the attempt at the latest here, so the other player's wait ends as it does for a page that never came back.
+    const over = (): void => { if (returning && g.isCurrent()) { returning = false; clearAttempt(); d.changed(); } };
+    const limit = timers.set(over, leftMs);
+    while (g.isCurrent() && d.now() < until) {
+      await finder.reconnect(g);
+      const l = g.run(r => (r.linkState === 'up' ? r.link : null));
+      if (!l) break;
+      try {
+        const got = await past(l);
+        if (!g.isCurrent()) return false;
+        if (d.now() >= until || g.run(r => r.link) !== l) { l.close(); continue; }
+        returning = false; timers.clear(limit);
+        const now = d.now(), gone: [number, number] = [...away];
+        gone[side]! += now - since;
+        play(g, was.result, side, l, { weekendFactor: was.weekendFactor, resume: { past: got, pause: was.pause, away: gone, leftMs: until - now } });
+        return true;
+      } catch (e) { l.close(); if (e instanceof Error && e.name === 'OtherMatch') break; }   // asked again, they are the same
+    }
+    timers.clear(limit); over();
+    return false;
   }
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
@@ -648,6 +704,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     dropLink() { attempts.current().run(r => r.link?.close()); },
     peerPublicId: () => peerPublicId.confirmed(),
     look: () => lookOf(own()),
+    comeBack,
     viewers: () => signal.viewers,
     retry() { lastStart?.(); },
     host(rules, playlist) {

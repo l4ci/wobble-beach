@@ -167,6 +167,9 @@ export function pageCertificate(): Promise<RTCCertificate | null> {
   return pageCert;
 }
 
+/** The page goes on with the certificate of a page that was closed (#2964): the other side knows its fingerprint. */
+export function adoptPageCertificate(c: RTCCertificate): void { pageCert = Promise.resolve(c); }
+
 /** Every `a=fingerprint` line of a description, normalised and sorted; null when there is none. */
 export function fingerprintOf(sdp: string | undefined): string | null {
   const prints = [...(sdp ?? '').matchAll(/^a=fingerprint:(\S+) ([0-9A-Fa-f:]+)\s*$/gm)].map(m => `${m[1]!.toLowerCase()} ${m[2]!.toUpperCase()}`);
