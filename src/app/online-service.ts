@@ -7,6 +7,7 @@ import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, type LinkPath } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, searchRules, type RuleInputs } from '../config/rules';
+import { PLAYTEST_RULES } from '../game/playtest';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
@@ -74,6 +75,8 @@ export interface OnlineDeps {
    * it can start a match, so both peers start or neither does. A rejection fails the attempt like any connect failure.
    */
   matchCode?(): Promise<unknown>;
+  /** The moves of a playtest and their controls (#2982): only a match with them waits for this. */
+  playtestCode?(): Promise<unknown>;
   /** False keeps debug fixtures STUN-only even when signaling offers TURN. Default: true. */
   allowTurn?: boolean;
   /** The build id both sides compare; a function so the debug hook can override it. */
@@ -308,9 +311,18 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** The last search, room or join the player started: what Retry on the search screen runs again. */
   let lastStart: (() => void) | null = null;
+  /** This side asked for a playtest (#2982): a search among playtest players, or a room with the moves. */
+  let playtest = false;
+  const sought = (): RuleInputs => playtest ? PLAYTEST_RULES : searchRules(c.rankedMode);
+  const movesFor = async (rules: RuleInputs): Promise<void> => {
+    if (rules.moves === undefined) return;
+    if (!d.playtestCode) throw new HandshakeError('invalid');
+    await d.playtestCode();
+  };
 
   /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
+    playtest = false;
     returning = false; d.returns?.()?.left();
     clearAttempt();
   }
@@ -400,7 +412,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-    const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const late = d.matchCode?.() ?? null, code = playtest ? Promise.all([late, movesFor(PLAYTEST_RULES)]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
       run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
@@ -472,20 +484,20 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : resumed ? from.weekendFactor : weekendBonusAt(events.now()).factor;
-    (resumed ? from.start : match.start)({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
+    (resumed ? from.start : match.start)({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side, result.rules), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
     d.returns?.()?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
     d.openMatch(resumed);
   }
   /** What the search for a match of a closed page works on; the search itself is late code (`online/come-back.ts`, #2964). */
   const comeBack = (run: ReturnSearch): Promise<boolean> => run({
-    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play,
+    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play, movesFor,
   });
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
   let watchBudget: WatchBudget | null = null;   // one for the page: a rematch does not refill it
   let stream: WatchStream | undefined;
-  const watchStream = (side: 0 | 1): WatchStream | undefined => { stream?.stop(); signal.forgetViewers(); const late = matchLate(); return stream = late?.createWatchStream({
+  const watchStream = (side: 0 | 1, rules: RuleInputs): WatchStream | undefined => { stream?.stop(); stream = undefined; signal.forgetViewers(); if (rules.moves !== undefined) return undefined; const late = matchLate(); return stream = late?.createWatchStream({
     side, now: d.now, budget: watchBudget ??= late.createWatchBudget(d.now), later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
       return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
@@ -583,13 +595,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? searchRules(c.rankedMode) : undefined) });
+      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? sought() : undefined) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
     });
     if (!guest) { l.close(); return; }
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
+    if (preview.rules.moves !== undefined) { await movesFor(preview.rules); if (!g.isCurrent()) return; }   // a friend's code led here; the host starts only after our `accept`
     match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: preview.spectators } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
@@ -633,7 +646,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     withCertificate(g, (iceServers, certificate) => {
       const common = connectCommon(g, iceServers, certificate, GUEST_CONNECT_MS);
       const search = {
-        build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
+        build: d.build(), ...(playtest ? { playtest: true as const } : {}), pairedTimeoutMs: GUEST_CONNECT_MS,
         onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
           if (c.policy.rated || role === 'guest') stopSearchTicker();
           match.conn.apply({ type: 'seated', role, code });
@@ -644,7 +657,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       return d.net.connectPeer(pass !== undefined
         ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); } } }
         : { ...common, role: 'quick', playlist: event ?? undefined, quick: search });
-    }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : searchRules(c.rankedMode)) : guestLink(g, l))).catch(e => fail(g, e));
+    }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : sought()) : guestLink(g, l))).catch(e => fail(g, e));
   }
 
   function learnPlaylist(g: OnlineAttempt, event: WeeklyEventDescriptor | null, serverTime?: number): void {
@@ -687,12 +700,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);
       reset();
+      playtest = rules.moves !== undefined;
       const g = attempts.current();
       match.conn.apply({ type: 'hosting' });
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         const r: RuleInputs = event ? eventRuleInputs(event, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
-        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = event ? undefined : d.spectators?.(); });
+        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = event ? undefined : playtest ? 'none' : d.spectators?.(); });
         match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
@@ -717,14 +731,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         .then(l => reserved.role === 'host' ? hostLink(g, l, rules) : guestLink(g, l))
         .catch(e => fail(g, e));
     },
-    quick(playlist) {
-      lastStart = () => api.quick(playlist);
+    quick(playlist, moves = false) {
+      lastStart = () => api.quick(playlist, moves);
       reset();
+      playtest = moves;
       const g = attempts.current();
       match.conn.apply({ type: 'quick', since: d.now() }); quick.startSearch(c.policy.alternatives);   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
-        match.preview({ rules: event ? eventRuleInputs(event, 'online') : QUICK_RULES, cosmetics: [own(), own()], playlist: event });
+        match.preview({ rules: event ? eventRuleInputs(event, 'online') : sought(), cosmetics: [own(), own()], playlist: event });
         startQuickAttempt(g);
       });
     },
@@ -812,7 +827,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       }).catch(error => g.run(r => { if (r.rematchToken === token) { match.conn.apply({ type: 'rematchFailed', error: failureOf(error) }); } }));
     },
     recordReplay() {
-      if (!d.replay || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
+      if (!d.replay || o.rules.moves !== undefined || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
       recordedRunner = o.runner;
       try {
         const log = onlineMatchLog(app);

@@ -170,7 +170,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: finished => { h.profileScreens.playtestScreen.left(finished); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),

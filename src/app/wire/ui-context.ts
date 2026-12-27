@@ -6,7 +6,8 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { playtestLevel, selectPlaytest } from '../../game/playtest';
+import { PLAYTEST_RULES, selectPlaytest } from '../../game/playtest';
+import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -137,9 +138,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: from => h.profileScreens.career.open(from),
     },
     playtest: {
+      // The board opens as from the lobby: both lead back to the play screens.
+      online: {
+        quick: () => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); },
+        friend: () => { h.online.onlineActions.host(PLAYTEST_RULES); h.menuScreens.onlineStatus.open('lobby'); },
+      },
       load: async () => {
-        const m = await import('../playtest');
-        m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null);
+        const m = await loadPlaytestCode(h.input.inputApi, S);
         const feedback = m.playtestFeedback(S);
         if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },

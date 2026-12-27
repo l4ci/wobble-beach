@@ -35,7 +35,7 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
   const kept = read();
   let ask = false;
   /** The server's word; null until it came. */
-  let open: boolean | null = null, asking: Promise<void> | null = null;
+  let open: boolean | null = null, online = false, asking: Promise<void> | null = null;
   function read(): Kept {
     const none: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot' };
     try {
@@ -52,12 +52,15 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
         const res = await d.fetch(d.origin + ROUTES.playtest.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
         if (res.status === 404) return false;   // a server from before the votes
         const state: unknown = res.ok ? await res.json() : null;
-        return isPlaytestState(state) ? state.votes : null;
+        if (!isPlaytestState(state)) return null;
+        online = state.online === true;
+        return state.votes;
       }, ASK_MS);
     } catch { /* no answer: the next visit asks again */ }
   }
   return {
     refresh: () => open !== null ? Promise.resolve() : asking ??= askServer().finally(() => { asking = null; }),
+    playsOnline: () => online,
     offers: () => open ? 'vote' : open === false && kept.id !== null ? 'delete' : null,
     finished(mode) {
       kept.mode = mode; kept.played++; keep();

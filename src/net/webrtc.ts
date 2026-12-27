@@ -92,6 +92,8 @@ export interface QuickOptions {
   build: string;
   onSeat: (role: 'host' | 'guest', code: string) => void;
   pairedTimeoutMs: number;
+  /** Search among playtest players only (#2982). */
+  playtest?: true;
 }
 
 /**
@@ -583,7 +585,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
       signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
-    } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}), ...(options.quick.playtest ? { playtest: true } : {}) });
     else if (options.reserved) signaling.send({ t: 'join', code: options.code, seat: options.reserved.seat, ...reuseHint });
     else if (options.rejoin) {
       if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });

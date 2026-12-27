@@ -24,6 +24,8 @@ export interface SearchTools {
   holdSeat(token: string): void;
   now(): number;
   timers: SeatTimers;
+  /** Loads the moves when the rules carry them (#2982): the past of a playtest cannot be played without them. */
+  movesFor(rules: HandshakeResult['rules']): Promise<void>;
   play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { start(s: OnlineStart): void; weekendFactor: number }): void;
 }
 export type ReturnSearch = (tools: SearchTools) => Promise<boolean>;
@@ -53,6 +55,7 @@ async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, aw
   // The socket closes with the attempt at the latest here, so the other player's wait ends as it does for a page that never came back.
   const over = (): void => { if (x.isSearching() && g.isCurrent()) { x.searching(false); clearAttempt(); } };
   const limit = timers.set(over, leftMs);
+  try { await x.movesFor(was.result.rules); } catch { timers.clear(limit); over(); return false; }
   while (g.isCurrent() && now() < until) {
     await finder.reconnect(g);
     const l = g.run(r => (r.linkState === 'up' ? r.link : null));
