@@ -80,7 +80,7 @@ test('a reload in a code match offers the way back and does not join the room as
   await recorded(b.page);
   const second = await b.page.context().newPage();
   await second.goto(appUrl());
-  await expect(second.locator('#m-step1')).toBeVisible();
+  await expect(second.locator('#m-playbig')).toBeVisible();
   await second.waitForTimeout(1_500);   // longer than one look at the record
   await expect(notice(second)).toHaveCount(0);
   await second.close();
