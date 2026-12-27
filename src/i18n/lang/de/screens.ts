@@ -2,10 +2,11 @@ import type { Msg } from '../../types';
 /** Profile, shop, settings and game-end screens with shared building blocks (input chips, slots, toasts). */
 export const deScreens = {
   'screens.weekend.title': 'Wochenendbonus',
-  'screens.weekend.rewards': '×{factor} XP + Gold',
-  'screens.weekend.badge': 'Wochenende ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} Gold',
+  'screens.weekend.badge': 'Wochenende',
   'screens.weekend.open': 'Details zum Wochenendbonus anzeigen',
-  'screens.weekend.rule': 'Samstag und Sonntag (UTC) bringt jedes Match ×{factor} XP und Gold.',
+  'screens.weekend.rule': 'Jedes Match, Samstag und Sonntag (UTC).',
   "screens.fullscreen.homeHint": "Füge diese Seite zum Home-Bildschirm hinzu, um ohne Browserleisten zu spielen.",
   "screens.settings.fullscreen": "Vollbild",
   "screens.fullscreen.title": "Im Vollbild spielen?",

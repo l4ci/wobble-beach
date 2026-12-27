@@ -76,7 +76,7 @@
   .home-quick button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   @media (hover:hover){.home-quick button:hover{background:#fff4dc}}
   .home-quick button .mode-icon{font-size:1.15em}
-  .home-quick .event-chip{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 16px 0 8px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffb066,#ff7a1a);text-align:left}
+  .home-quick .event-chip{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 12px 0 8px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffb066,#ff7a1a);text-align:left}
   @media (hover:hover){.home-quick .event-chip:hover{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffc58a,#ff8a36)}}
   .event-chip[hidden]{display:none}
   .event-chip-icon{display:grid;place-items:center;flex:none}
@@ -84,6 +84,10 @@
   .event-chip-text{display:flex;flex-direction:column;gap:3px;min-width:0}
   .event-chip-text b{font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .event-chip-text small{font:600 12.5px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* A clock and the short time (#2989): the event strip and the weekend popup. The clock is the quests' saving mark without its disc. */
+  .time-left{display:inline-flex;align-items:center;gap:3px;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:bottom}
+  .time-left svg{position:static;width:1.1em;height:1.1em;background:none;stroke-width:2}
 
   /* Bottom bar: entries left and right of a raised Play. A hidden entry leaves no gap: the rest moves up to Play, which stays centred. */
   .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-area-bottom));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--safe-area-bottom) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
@@ -147,23 +151,5 @@
   @media (max-width:359px){
     .home-nav-side>button{font-size:11px;margin:0}
   }
-
-/* #1968: the UTC weekend bonus is a small sun sticker (a 32px menu control, #1114), tilted, that opens its details popup (ui/components/weekend-bonus.ts).
-   It sits over free sky or sand and never takes a row of its own. The host-scoped selector outranks `.home-quick button`. */
-button.weekend-bonus,:is(.home-quick,.mode-heading) > button.weekend-bonus{position:absolute;z-index:1;box-sizing:border-box;display:block;height:32px;min-height:0;margin:0;padding:0 12px;border:2px solid var(--ink);border-radius:999px;
-  background:var(--sun);color:var(--ink);font:700 14px/28px Fredoka,"Fredoka Fallback",system-ui,sans-serif;white-space:nowrap;cursor:pointer;pointer-events:auto;
-  box-shadow:0 3px 0 var(--ink);transform:rotate(5deg);transition:transform .08s,box-shadow .08s}
-:is(.home-quick,.mode-heading) > button.weekend-bonus:active{transform:rotate(5deg) translateY(2px);box-shadow:0 1px 0 var(--ink)}
-@media (hover:hover){:is(.home-quick,.mode-heading) > button.weekend-bonus:hover{background:#ffe066}}
-/* Home: just above the right end of the event chip (its own row on phones, the middle cell of the one-row quick play). */
-.home-quick > button.weekend-bonus{grid-column:1/-1;grid-row:1/2;right:8px;bottom:calc(100% + 8px)}
-@media (min-width:601px){.home-quick > button.weekend-bonus{grid-column:2/3;right:4px}}
-/* Play: under the right end of the tilted heading, in the gap above the event banner whose badge sits at its left. */
-.mode-heading > button.weekend-bonus{right:0;top:calc(100% + 2px);transform:rotate(9deg)}   /* the heading turns -4deg: the sticker shows +5deg */
-.mode-heading > button.weekend-bonus:active{transform:rotate(9deg) translateY(2px)}
-@media (prefers-reduced-motion:reduce){:is(.home-quick,.mode-heading) > button.weekend-bonus{transition:none}}
-.weekend-pop .board-body p{margin:0 0 var(--space-2);font-weight:600;font-size:15px;line-height:1.4}
-.weekend-pop .board-body .weekend-rewards{font:400 26px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
-.weekend-pop .board-body .weekend-countdown{margin-bottom:0;color:var(--text-hint);font-variant-numeric:tabular-nums}
 
 .home-top .gold-chip:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

@@ -35,7 +35,7 @@ import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { eventRemaining } from '../components/weekly-event-entry';
+import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 import { escapeHtml as esc } from '@wobble/shared/text';
@@ -82,7 +82,7 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <div class="home-quick fly d1">
       <button type="button" data-quick="bot">${modeIcon('bot')}<span data-i18n="menu.main.quickBot"></span></button>
-      <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small id="m-event-time"></small></span></button>
+      <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small><span id="m-event-title"></span> · ${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" data-quick="online">${modeIcon('online')}<span data-i18n="menu.main.online"></span></button>
     </div>
     <nav class="home-nav fly d2" id="m-dock" data-i18n-aria-label="menu.main.nav">
@@ -345,10 +345,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const ports = ctx.weeklyEvent, chip = $('m-event');
     chip.hidden = !ports;
     if (!ports) return;
-    const event = weeklyEventAt(ports.now()), name = t(event.nameKey), remaining = eventRemaining(event.endsAt, ports.now());
+    const event = weeklyEventAt(ports.now()), name = t(event.nameKey), now = ports.now();
     $('m-event-name').textContent = name;
-    $('m-event-time').textContent = `${t('event.title')} · ${remaining}`;
-    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${remaining}`);
+    $('m-event-title').textContent = t('event.title');
+    $('m-event-time').textContent = eventTimeLeft(event.endsAt, now);
+    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);   // the full sentence, as on the play banner
   }
   /**
    * The Friends tile (#2326) in the left half of the bar, after the wardrobe: on every build with accounts. A signed-out player's

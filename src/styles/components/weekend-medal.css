@@ -1,0 +1,53 @@
+/* The weekend medal and its popup (#2992), loaded with ui/components/weekend-medal.ts on a UTC weekend only.
+   The medal is 100 x 108 px and stands on the free sand beside the wobble; it takes no row of its own.
+   The host-scoped selector outranks `.home-quick button`. */
+:is(.home-quick,.mode-heading) > button.weekend-bonus{--wk-violet:#7a45f0;position:absolute;z-index:1;box-sizing:border-box;display:block;width:100px;height:108px;min-height:0;margin:0;padding:0;border:0;border-radius:24px;
+  background:none;box-shadow:none;color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;transition:translate .08s}
+:is(.home-quick,.mode-heading) > button.weekend-bonus:active{transform:none;translate:0 2px}
+@media (hover:hover){:is(.home-quick,.mode-heading) > button.weekend-bonus:hover:not(:active){translate:0 -2px}}
+.wk-burst{position:absolute;left:2px;top:0;width:96px;height:96px;overflow:visible;fill:var(--wk-violet);stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;filter:drop-shadow(0 3px 0 var(--ink))}
+.wk-burst polygon{fill:#a878ff;stroke-width:3}
+.wk-burst .wk-dots{fill:none;stroke:#b18cff;stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round}
+.wk-x2{position:absolute;left:0;right:0;top:18px;text-align:center;font:400 38px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+.wk-pair{position:absolute;left:0;right:0;top:54px;display:flex;justify-content:center;gap:3px}
+.wk-pair svg{width:24px;height:24px;stroke-width:3}
+/* The ribbon is as wide as its word up to 98 px; a longer word shrinks (`data-fit`). Its two ends stand 11 px out. */
+.wk-ribbon{position:absolute;left:50%;bottom:2px;box-sizing:border-box;width:max-content;max-width:98px;height:24px;padding:0 9px;border:2.5px solid var(--ink);border-radius:5px;background:#fff;box-shadow:0 2px 0 var(--ink);transform:translateX(-50%);font:700 13.5px/19px Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+.wk-ribbon::before,.wk-ribbon::after{content:"";position:absolute;z-index:-1;top:5px;box-sizing:border-box;width:14px;height:19px;border:2.5px solid var(--ink);background:#cdb8ff}
+.wk-ribbon::before{left:-11px;border-radius:4px 0 0 4px}
+.wk-ribbon::after{right:-11px;border-radius:0 4px 4px 0}
+/* One shine in six seconds, then rest. */
+.wk-shine{position:absolute;left:16px;top:14px;width:68px;height:68px;border-radius:50%;overflow:hidden}
+.wk-shine::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:wk-shine 6s ease-in-out infinite}
+@keyframes wk-shine{0%,78%{left:-60%}96%,100%{left:130%}}
+
+/* Home: at the right edge on an upright phone, right of the wobble on a wide screen; on a very wide one the wobble outgrows the menu, so the medal keeps its distance. */
+.home-quick > button.weekend-bonus{right:8px;bottom:calc(100% + 6px)}
+@media (min-width:601px){.home-quick > button.weekend-bonus{right:auto;left:calc(50% + 60px);bottom:calc(100% + 2px)}}
+@media (min-width:601px) and (min-height:501px){.home-quick > button.weekend-bonus{bottom:calc(100% + 6px)}}
+@media (min-width:1000px) and (min-height:600px){.home-quick > button.weekend-bonus{left:calc(50% + max(90px,calc(6.5 * var(--vw))));scale:1.25;transform-origin:0 100%}}
+/* An upright tablet: the wobble grows with the width, so the medal moves out with it. */
+@media (min-width:601px) and (orientation:portrait){.home-quick > button.weekend-bonus{left:calc(50% + calc(19 * var(--vw)));scale:1.25;transform-origin:0 100%}}
+
+/* Play: a small medal without the ribbon, under the right end of the tilted heading; it turns back the heading's -4deg. */
+.mode-heading > button.weekend-bonus{right:0;top:calc(100% - 8px);width:56px;height:56px;transform:rotate(9deg)}
+.mode-heading > button.weekend-bonus:active{transform:rotate(9deg)}
+.mode-heading .wk-burst{left:0;width:56px;height:56px}
+.mode-heading .wk-shine{left:9px;top:8px;width:38px;height:38px}
+.mode-heading .wk-x2{top:11px;font-size:23px;-webkit-text-stroke-width:4px}
+.mode-heading .wk-pair{top:32px;gap:1px}
+.mode-heading .wk-pair svg{width:13px;height:13px}
+.mode-heading .wk-ribbon{display:none}
+/* A narrow phone leaves less room between the heading and the event banner. */
+@media (max-width:360px){.mode-heading > button.weekend-bonus{top:calc(100% - 6px);scale:.9;transform-origin:100% 100%}}
+@media (prefers-reduced-motion:reduce){.wk-shine::after{animation:none}:is(.home-quick,.mode-heading) > button.weekend-bonus{transition:none}}
+
+/* The title shrinks to its ribbon (`data-fit`) instead of an ellipsis: "Bonus del fine settimana" on a phone. */
+.weekend-pop .ptitle > h1{flex:none;max-width:100%}
+.weekend-pop .board-body{display:grid;gap:12px;text-align:center}
+.weekend-pop .board-body p{margin:0;font-weight:600;font-size:15px;line-height:1.35}
+.weekend-pop .wk-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.weekend-pop .wk-tiles p{display:grid;justify-items:center;gap:4px;padding:12px 6px 10px;border:3px solid var(--ink);border-radius:16px;background:linear-gradient(#935fff,#7a45f0);color:#fff;box-shadow:0 3px 0 var(--ink)}
+.weekend-pop .wk-tiles svg{width:52px;height:52px;stroke-width:3;color:var(--ink)}
+.weekend-pop .wk-tiles b{font-size:20px;line-height:1.1}
+.weekend-pop .board-body .wk-left{justify-self:center;padding:6px 14px;border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:17px;line-height:1.2}
