@@ -36,10 +36,12 @@ test('2942 screen catalog shows each arena up to the top edge of a wide, an upri
   const sheets = page.locator('canvas[data-arena-screen][data-drawn]');
   await expect(sheets).toHaveCount(ARENA_SCREEN_STATES.length);
   const open = await sheets.evaluateAll((nodes) => nodes.flatMap((node) => {
-    const canvas = node as HTMLCanvasElement, row = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, 1).data;
-    return row.every((v, i) => i % 4 !== 3 || v > 250) ? [] : [canvas.dataset.arenaScreen];
+    // Down to the end of the art: the passes behind the ground stop early, so a hole in the ground shows the page.
+    const canvas = node as HTMLCanvasElement, { width, height } = canvas, scale = Math.min(width / 800, height / 600);
+    const art = canvas.getContext('2d')!.getImageData(0, 0, width, Math.floor((height + 600 * scale) / 2) - 2).data;
+    return art.every((v, i) => i % 4 !== 3 || v > 250) ? [] : [canvas.dataset.arenaScreen];
   }));
-  expect(open, 'the page shows through at the top').toEqual([]);
+  expect(open, 'the page shows through').toEqual([]);
 });
 
 test('edge catalog fades the scene into the page without a line at the art edge', async ({ page }) => {

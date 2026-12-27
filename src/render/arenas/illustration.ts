@@ -43,6 +43,8 @@ const { sin, cos, PI, floor, abs, sqrt } = Math,
 const EXTEND_BOTTOM = 208;
 /** Water motion: every swell, ripple and foam edge moves this much more than the art drawn for the first look. */
 const SWELL = 1.65;
+/** The front pass of every arena is solid from y = 465 (the ground), so the passes behind it are painted only down to here. */
+const GROUND_FROM = 470;
 /** A wide, faint cloud at every so many units above y = 0. The lowest one drifts. */
 const HIGH_CLOUDS = 130;
 /** Clouds drift this much faster than in v0.32.0. */
@@ -2297,11 +2299,10 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     collecting[name] = name === 'sky' ? keepPass(top, top <= SKY_FADE) : keepPass(name === 'mid' ? midRise : 0);
     clearWork();
   }
-  /** Paints the part of a pass that the view shows. */
-  function drawPass({ canvas, top: up }: Pass) {
-    const from = Math.max(-up, 2 * floor(viewTop / 2));
-    if (from >= 0) ctx.drawImage(canvas, 0, up * unit, canvas.width, canvas.height - up * unit, 0, 0, 1000, 600);
-    else ctx.drawImage(canvas, 0, (up + from) * unit, canvas.width, (600 - from) * unit, 0, from, 1000, 600 - from);
+  /** Paints the part of a pass that the view shows, down to `to`. */
+  function drawPass({ canvas, top: up }: Pass, to = GROUND_FROM) {
+    const from = Math.max(-up, Math.min(0, 2 * floor(viewTop / 2)));
+    ctx.drawImage(canvas, 0, (up + from) * unit, canvas.width, (to - from) * unit, 0, from, 1000, to - from);
   }
   function movingClouds(t: number) {
     if (key === 'moon') {
@@ -2400,7 +2401,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   }
   /** The beach and the foreground, painted over the gimmicks of the sky and the sea. */
   function drawFront(t: number) {
-    drawPass(front);
+    drawPass(front, 600);
     if (fx.sea && layers.water) seashore(t);
     if (key === 'city') cityLights(t);
   }
