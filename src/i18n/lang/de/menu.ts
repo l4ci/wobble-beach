@@ -3,7 +3,6 @@ import type { Msg } from '../../types';
 export const deMenu = {
   // shared
   'menu.back': '← Zurück',
-  'menu.you': 'Du',
   'menu.player': 'Spieler',
   'menu.playerN': 'Spieler {n}',
   'menu.chip.taken': ' (vom anderen Spieler belegt)',
@@ -43,18 +42,12 @@ export const deMenu = {
   'menu.main.play': 'SPIELEN',
   'menu.main.nav': 'Hauptmenü',
   'menu.main.quickBot': 'Gegen Bot',
-  'menu.main.quickTour': 'Turnier',
   'menu.main.online': 'Online',
-  'menu.main.credits': 'Credits',
   'menu.main.puristEdition': 'Puristen-Edition',
 
   // News (#509)
-  'menu.news.title': 'News',
   'menu.news.icon': 'News',
   'menu.news.iconUnread': 'News, {n} ungelesen',
-  'menu.news.article': 'News-Artikel',
-  'menu.news.prev': 'Älter',
-  'menu.news.next': 'Neuer',
   'menu.main.settings': 'Einstellungen',
   'menu.main.inventory': 'Umkleide',
   'menu.main.wardrobe': 'Umkleide',
@@ -85,7 +78,6 @@ export const deMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',
-  'menu.online.rankedTurboMatch': 'Ranked Turbo',
   'menu.online.rankedSignIn': 'Für Ranked anmelden',
   'menu.online.unreachable': 'Server nicht erreichbar',
   'menu.online.offline': 'Keine Internetverbindung',

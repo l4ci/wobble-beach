@@ -4,7 +4,6 @@ import type { Msg } from '../../types';
 export const plMenu = {
   // shared
   'menu.back': "← Wróć",
-  'menu.you': "Ty",
   'menu.player': "Gracz",
   'menu.playerN': "Gracz {n}",
   'menu.chip.taken': " (używane przez drugiego gracza)",
@@ -44,18 +43,12 @@ export const plMenu = {
   'menu.main.play': "GRAJ",
   'menu.main.nav': "Menu główne",
   'menu.main.quickBot': "Przeciw botowi",
-  'menu.main.quickTour': "Turniej",
   'menu.main.online': "Online",
-  'menu.main.credits': "Twórcy",
   'menu.main.puristEdition': 'Edycja purysty',
 
   // news (#509)
-  'menu.news.title': "Aktualności",
   'menu.news.icon': "Aktualności",
   'menu.news.iconUnread': "Aktualności, nieprzeczytane: {n}",
-  'menu.news.article': "Wpis z aktualnościami",
-  'menu.news.prev': "Starsze",
-  'menu.news.next': "Nowsze",
   'menu.main.settings': "Ustawienia",
   'menu.main.inventory': "Szatnia",
   'menu.main.wardrobe': "Szatnia",
@@ -86,7 +79,6 @@ export const plMenu = {
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',
-  'menu.online.rankedTurboMatch': 'Ranked Turbo',
   'menu.online.rankedSignIn': 'Zaloguj się do Ranked',
   'menu.online.unreachable': 'Serwer niedostępny',
   'menu.online.offline': 'Brak połączenia z internetem',
