@@ -5,6 +5,7 @@
 body:has(#menu.hidden):has(#offline-indicator:not([hidden])) #perf-overlay{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 8px)}
 /* No room beside the score block: under it, and under the waiting notice that docks there (link-status.css). */
 #perf-overlay[data-dock]{top:var(--po-top)!important}
+#perf-overlay[data-tight]{padding:4px 5px;font-size:10.5px}
 #perf-overlay>span{display:block}
 #perf-overlay [data-rate=good]{color:#9f9}
 #perf-overlay [data-rate=fair]{color:var(--sun)}

@@ -46,10 +46,12 @@ export function mountPerfOverlay(root: HTMLElement, scoreBox: () => LinkScoreBox
     const key = box ? [box.left, box.bottom, innerWidth, innerHeight, el.dataset.link, path.textContent, delay.textContent!.length].join() : '';
     if (key === place) return;
     place = key;
-    mark(el, 'dock', undefined);
+    mark(el, 'dock', undefined); mark(el, 'tight', undefined);
     if (!box) return;
-    const own = el.getBoundingClientRect();
-    if (own.right + GAP <= box.left || own.top >= box.bottom) return;
+    const clear = (): boolean => { const own = el.getBoundingClientRect(); return own.right + GAP <= box.left || own.top >= box.bottom; };
+    if (clear()) return;
+    // A phone held sideways has its sticks close under the score: smaller letters beside the score come first there.
+    if (innerWidth > innerHeight) { mark(el, 'tight', ''); if (clear()) return; mark(el, 'tight', undefined); }
     el.style.setProperty('--po-top', `${Math.round(box.bottom + NOTICE_ROOM)}px`);
     mark(el, 'dock', '');
   }

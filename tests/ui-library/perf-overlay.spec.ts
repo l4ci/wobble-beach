@@ -10,6 +10,12 @@ const SIZES = [[320, 568], [568, 320], [390, 844], [844, 390], [1280, 800]] as c
 /** The widest values a bad match shows. */
 const WIDE: PerfView = { fps: 120, frameMs: 128.4, link: { active: true, rttMs: 1320, jitterMs: 1170, waiting: false, waitMs: 118_300, waitPhases: 1 }, path: { kind: 'relay', transport: 'tcp' } };
 
+/**
+ * Height of the fixed touch controls with their distance from the bottom edge (touch.css). The round stick of "jump with the stick"
+ * reaches up to the score of the smallest phone; with the offline icon over it the display meets its upper edge there.
+ */
+const STICK = 84 + 24, ROUND_STICK = 212 + 24;
+
 interface Box { x: number; y: number; width: number; height: number }
 const apart = (a: Box, b: Box): boolean => a.x + a.width <= b.x || a.x >= b.x + b.width || a.y + a.height <= b.y || a.y >= b.y + b.height;
 const box = async (page: Page, selector: string): Promise<Box> => (await page.locator(selector).boundingBox())!;
@@ -35,7 +41,7 @@ for (const [width, height] of SIZES) test(`performance overlay: clear of score a
       const own = await box(page, '#perf-overlay'), score = await page.evaluate(() => window.__perfScore!());
       expect(own.x, lang).toBeGreaterThanOrEqual(0);
       expect(own.x + own.width, lang).toBeLessThanOrEqual(width / 2 + 40);
-      expect(own.y + own.height, `${lang}: clear of the touch controls`).toBeLessThanOrEqual(height < 400 ? height * 0.62 : height * 0.5);
+      expect(own.y + own.height, `${lang}: clear of the touch controls`).toBeLessThanOrEqual(height - (offline ? STICK : ROUND_STICK));
       expect(apart(own, { x: score.left, y: score.top, width: score.right - score.left, height: score.bottom - score.top }), `${lang}: clear of the score`).toBe(true);
       await expect(page.locator('#link-wait')).toBeVisible();
       expect(apart(own, await box(page, '#link-wait')), `${lang}: clear of the notice`).toBe(true);
@@ -74,3 +80,26 @@ for (const [width, height] of SIZES) test(`last online match: fits ${width}x${he
     await expect(opener).toBeFocused();
   }
 });
+
+for (const [width, height, insets] of [[320, 568, { top: 47, bottom: 34 }], [568, 320, { left: 47, right: 47, bottom: 21 }], [844, 390, { left: 47, right: 47, bottom: 21 }]] as const) {
+  test(`performance overlay: clear of the notch, score and notice in every language at ${width}x${height}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the insets come from Chromium DevTools');
+    await page.setViewportSize({ width, height });
+    await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await openVerifiedFrame(page, 'perf-overlay', 'good-same-network');
+    for (const lang of LANGS) {
+      await page.evaluate(l => window.__perfLanguage!(l), lang);
+      await page.evaluate(view => {
+        window.__perfView!(view);
+        window.__perfView!({ ...view, link: { ...view.link, waiting: true, waitPhases: 2 } });
+        window.__perfView!({ ...view, link: { ...view.link, waiting: true, waitPhases: 2, waitMs: view.link.waitMs + 900 } });
+      }, WIDE);
+      const own = await box(page, '#perf-overlay'), score = await page.evaluate(() => window.__perfScore!());
+      if ('left' in insets) expect(own.x, lang).toBeGreaterThanOrEqual(insets.left);
+      if ('top' in insets) expect(own.y, lang).toBeGreaterThanOrEqual(insets.top);
+      expect(own.y + own.height, `${lang}: clear of the touch controls`).toBeLessThanOrEqual(height - insets.bottom - STICK);
+      expect(apart(own, { x: score.left, y: score.top, width: score.right - score.left, height: score.bottom - score.top }), `${lang}: clear of the score`).toBe(true);
+      expect(apart(own, await box(page, '#link-wait')), `${lang}: clear of the notice`).toBe(true);
+    }
+  });
+}
