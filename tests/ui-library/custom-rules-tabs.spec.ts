@@ -133,4 +133,20 @@ test.describe('rule tabs on a phone (#2986)', () => {
       }
     });
   }
+
+  test('tabs that find no room in one row stack without covering each other', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openVerifiedFrame(page, 'online-lobby', 'custom-rules', 'noon', { locale: 'pl' });
+    const row = page.locator('#rules-olcu- .tabrow');
+    await row.evaluate(el => { el.style.width = '114px'; el.scrollIntoView({ block: 'center' }); });   // the lobby in the game at 320x390
+    const areas = await row.getByRole('tab').evaluateAll(tabs => tabs.map(tab => {
+      const box = tab.getBoundingClientRect(), hit = getComputedStyle(tab, '::before'), top = box.top + parseFloat(hit.top);
+      return { top, bottom: top + parseFloat(hit.height) };
+    }));
+    expect(areas).toHaveLength(3);
+    for (const [i, area] of areas.entries()) {
+      expect(area.bottom - area.top, `tab ${i + 1} touch height`).toBeGreaterThanOrEqual(44);
+      if (i) expect(area.top, `tab ${i + 1} starts below tab ${i}`).toBeGreaterThanOrEqual(areas[i - 1].bottom - .5);
+    }
+  });
 });
