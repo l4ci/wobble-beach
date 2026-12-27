@@ -13,7 +13,11 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
     medal?.render(factor, end, ms);
     if (medal || end === null || load === 'running') return;
     load = 'running';
-    import('./weekend-medal').then(m => { medal = m.mountWeekendMedal(container, popupHost); render(); }, () => { load = 'failed'; });
+    import('./weekend-medal').then(m => {
+      load = 'idle';
+      if (!container.isConnected) return;   // the screen went away during the fetch
+      medal = m.mountWeekendMedal(container, popupHost); render();
+    }, () => { load = 'failed'; });
   }
   // Both screen hosts live for the page lifetime. Keep an open screen's UTC boundary and countdown current even when navigation
   // triggers no render. A failed fetch waits for the next render of the screen, not for the next second.
