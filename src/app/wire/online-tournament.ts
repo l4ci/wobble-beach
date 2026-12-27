@@ -112,5 +112,9 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
   document.addEventListener('visibilitychange', () => { cup.visible(!document.hidden); awake.want(cup.view().phase === 'running'); });
   addEventListener('online', () => { cup.visible(true); });
   const { leave } = cup;
-  return Object.assign(cup, { leave: () => { leave(); h.online().returns.at?.cupLeft(); }, resume: () => { const room = seats.room(); if (room) cup.join(room); } });
+  return Object.assign(cup, { leave: () => {
+    const { phase, token } = cup.view();
+    leave();   // also clears a screen whose place is gone, moved or not reached: nobody gave anything up then
+    if (token && (phase === 'room' || phase === 'running')) h.online().returns.at?.cupLeft(token);
+  }, resume: () => { const room = seats.room(); if (room) cup.join(room); } });
 }

@@ -92,14 +92,17 @@ function resultOf(v: unknown): HandshakeResult | null {
 function cupOf(v: unknown): CupPlace | null {
   return isObj(v) && text(v.room) && text(v.seat) && natural(v.run) && natural(v.match) ? { room: v.room, seat: v.seat, run: v.run, match: v.match } : null;
 }
-function roomOf(v: unknown): OnlineReturnRoom | null {
+/** A tournament match whose mark or place does not read is refused like an event: ordinary rules do not hold for it. Older records have no mark. */
+function roomOf(v: unknown, cup: CupPlace | null): OnlineReturnRoom | null {
   if (!isObj(v)) return null;
+  const bracket = v.bracket ?? null;
+  if (bracket !== null && ((bracket !== 'paid' && bracket !== 'unpaid') || !cup)) return null;
   const result = resultOf(v.result), pause = pauseOf(v.pause), c = v.check;
   if (!result || !pause || !text(v.code) || !text(v.seat) || !text(v.peer) || !flag(v.quick) || !flag(v.privateRoom) || !flag(v.ranked) || !flag(v.challenge)
     || !(v.rankedMode === null || v.rankedMode === 'classic' || v.rankedMode === 'turbo') || !amount(v.weekendFactor) || !orNull(isMatchTicket)(v.ticket)
     || !orNull(natural)(v.streak) || !amount(v.waitMs) || !pair(v.away) || !natural(v.ticks) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
   return {
-    code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, bracket: v.bracket === 'paid' || v.bracket === 'unpaid' ? v.bracket : null, challenge: v.challenge, result,
+    code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, bracket, challenge: v.challenge, result,
     weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, waitMs: Math.min(v.waitMs, RECONNECT_MS), away: [v.away[0], v.away[1]], ticks: v.ticks, pause,
     check: c === null ? null : { tick: c.tick as number, digest: c.digest as string },
   };
@@ -111,8 +114,9 @@ export function readOnlineReturn(kv: KeyValueStore): OnlineReturnRecord | null {
     const v: unknown = JSON.parse(kv.get(KEYS.onlineReturn) ?? 'null');
     if (!isObj(v) || !text(v.build) || !natural(v.sim) || !amount(v.at) || !orNull(text)(v.profileId) || !orNull(text)(v.account) || (v.side !== 0 && v.side !== 1)
       || typeof v.opponent !== 'string' || !pair(v.score) || !pair(v.sets) || !flag(v.counts)) return null;
-    return { build: v.build, sim: v.sim, at: v.at, profileId: v.profileId, account: v.account, side: v.side, opponent: v.opponent, score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], counts: v.counts, room: roomOf(v.room),
-      cup: cupOf(v.cup), ticket: text(v.ticket) ? v.ticket : null, end: v.end === 'lost' || v.end === 'won' || v.end === 'void' ? v.end : 'unknown', told: v.told === true };
+    const cup = cupOf(v.cup);
+    return { build: v.build, sim: v.sim, at: v.at, profileId: v.profileId, account: v.account, side: v.side, opponent: v.opponent, score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], counts: v.counts, room: roomOf(v.room, cup),
+      cup, ticket: text(v.ticket) ? v.ticket : null, end: v.end === 'lost' || v.end === 'won' || v.end === 'void' ? v.end : 'unknown', told: v.told === true };
   } catch { return null; }
 }
 /** False when the store refused the write. */
