@@ -56,6 +56,8 @@ export const daMenu = {
   "menu.main.friendsOnline": "{n} {n|ven online|venner online}",
   // mode choice
   'menu.mode.title': "Hvordan vil du spille?",
+  'menu.mode.playtest': 'Playtest',
+  'menu.mode.playtestSub': 'Prøv tre nye bevægelser',
   'menu.mode.groupSolo': 'Alene',
   'menu.mode.groupLocal': 'To på én enhed',
   'menu.mode.online': "Online",

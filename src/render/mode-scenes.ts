@@ -19,7 +19,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -36,7 +36,7 @@ const BEACH: BeachLayout = {
   palms: [[-232, SAND + 6, 1, 1.1], [240, SAND + 6, -1, 1]],
 };
 
-interface Pose { x: number; y?: number; size: number; side: 0 | 1; color?: ColorName; palette?: Palette; skin?: SkinRef; face?: FaceKind; wob?: number; sway?: number; gaze?: number }
+interface Pose { x: number; y?: number; size: number; side: 0 | 1; color?: ColorName; palette?: Palette; skin?: SkinRef; face?: FaceKind; wob?: number; sway?: number; gaze?: number; low?: number; long?: number }
 
 const PLAIN: SkinRef = { id: 'bumps', parts: [] };
 const CROWNED: SkinRef = { id: 'bumps', parts: ['crown'] };
@@ -46,7 +46,7 @@ function footShadow(c: Ctx, x: number, rx: number): void {
   c.beginPath(); c.ellipse(x, FEET + 1, rx, 3.4, 0, 0, Math.PI * 2); c.fill();
 }
 
-const geometry = (p: Pose) => blobGeometry({ wob: p.wob ?? 0, wobT: 0, sway: p.sway ?? 0, shrinkT: 0 }, 0, 0);
+const geometry = (p: Pose) => blobGeometry({ wob: p.wob ?? 0, wobT: 0, sway: p.sway ?? 0, shrinkT: 0, low: p.low, long: p.long }, 0, 0);
 
 function wobble(c: Ctx, p: Pose): void {
   const g = geometry(p), palette = p.palette ?? PALETTES[p.color ?? 'Orange'], skin = resolveSkin(p.skin ?? PLAIN), face = p.face ?? 'neutral';
@@ -76,6 +76,14 @@ function net(c: Ctx, top = 40): void {
 function dash(c: Ctx, x: number, y: number, dir: 1 | -1): void {
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 3; c.lineCap = 'round';
   c.beginPath(); for (const [dx, dy, l] of [[0, 0, 15], [-5, 9, 19], [1, 18, 13]] as const) { c.moveTo(x + dx * dir, y + dy); c.lineTo(x + (dx - l) * dir, y + dy + 4); } c.stroke();
+}
+
+/** The way the ball takes, with a head at its end. */
+function path(c: Ctx, [[x1, y1], [x2, y2]]: readonly [readonly [number, number], readonly [number, number]], head: boolean): void {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  c.strokeStyle = '#ffffff'; c.lineWidth = 3.6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2);
+  if (head) { c.moveTo(x2 - 9 * Math.cos(a - 0.6), y2 - 9 * Math.sin(a - 0.6)); c.lineTo(x2, y2); c.lineTo(x2 - 9 * Math.cos(a + 0.6), y2 - 9 * Math.sin(a + 0.6)); }
+  c.stroke();
 }
 
 /** A wooden block; the podium and the career steps are made of these. */
@@ -171,6 +179,23 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     ball(c, 4, 19, 13);
   } },
   tournament: { accent: 'local', paint: paintTournament },
+  // The three playtest moves (#2982), in the poses the match draws.
+  crouch: { accent: 'solo', paint(c) {
+    footShadow(c, 0, 34);
+    wobble(c, { x: 0, size: 0.8, side: 0, color: 'Orange', low: 1, gaze: -Math.PI / 2 });
+    ball(c, 4, 36, 12); path(c, [[-24, 14], [-10, 30]], false); path(c, [[16, 28], [30, 18]], true);
+  } },
+  spike: { accent: 'solo', paint(c) {
+    footShadow(c, -14, 18);
+    wobble(c, { x: -14, y: 82, size: 0.68, side: 0, color: 'Orange', face: 'smash', wob: -0.12, sway: 8, gaze: UP_RIGHT });
+    ball(c, 14, 28, 12); path(c, [[29, 35], [62, 52]], true);
+  } },
+  dive: { accent: 'solo', paint(c) {
+    footShadow(c, -4, 36);
+    dash(c, -48, 64, 1);
+    wobble(c, { x: -6, size: 0.8, side: 0, color: 'Orange', face: 'smash', low: 1, long: 1, gaze: 0 });
+    ball(c, 44, 66, 12); path(c, [[48, 50], [54, 26]], true);
+  } },
 };
 
 function skinOf(look: SceneLook): SkinRef {

@@ -20,7 +20,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   const reactions: ReactionIntents = [newReactionIntent(), newReactionIntent()];
   // Each poll also offers a pad press as the first gesture (#2304): a pad has no DOM event the page-wide unlock could hear.
   const pads = (): ArrayLike<Gamepad | null> => { const list = navigator.getGamepads?.() ?? []; unlockOnPadPress(list); return list; };
-  const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a), () => rawHost.padLostChanged?.());
+  const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a), () => rawHost.padLostChanged?.(), (side, p) => core.moves?.pad(side, p));
   let tilt: TiltAdapter;
   // The pad overlay applies to two humans; solo selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
@@ -37,7 +37,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
   core.resetAll = resetAll;
   function refresh(): void {
-    if (host.menuOpen()) { resetAll(); st.syncLayout(false); return; }
+    if (host.menuOpen()) { resetAll(); st.syncLayout(false); core.moves?.sync(false); return; }
     // Match over (#580): players cannot move any more, so only the touch controls go; other sources stay armed for rematch keys.
     const over = host.phase() === 'over';
     if (over) resetSource('touch');
@@ -49,9 +49,11 @@ export function attachInput(rawHost: InputHost): InputApi {
       if (!usesSource(host.env, 0, source) && !usesSource(host.env, 1, source)) core.resetSource[source]?.();
     }
     st.syncLayout(!over && usesSource(host.env, 0, 'touch') && !host.env.twoHumans());
+    core.moves?.sync(!over);
   }
   return {
-    sample() { refresh(); return sampleSources(sources); },
+    sample() { refresh(); const frames = sampleSources(sources); return core.moves?.sample(frames) ?? frames; },
+    installMoves(attach, on) { core.moves ??= attach(core, on); },
     look, reactions,
     // Per frame/tick from the game loop: poll gamepads and tilt (no timer)
     poll() { refresh(); pad.poll(); tilt.poll(); },

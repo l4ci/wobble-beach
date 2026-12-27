@@ -43,12 +43,12 @@ export async function purchased(client: Client, accountId: string, profileId: st
  * collation, the order `before` uses): the streak gap (`breaksStreak`).
  */
 async function gapTickets(client: Client, accountId: string, profileId: string, from: TicketKey, to: TicketKey): Promise<TicketGap[]> {
-  const r = await client.query<Pick<TicketGap, 'id' | 'status' | 'reason' | 'mode'> & { issued_at: string; started_at: string | null }>(
-    `SELECT id, issued_at, status, reason, mode, started_at FROM match_tickets
+  const r = await client.query<Pick<TicketGap, 'id' | 'status' | 'reason' | 'mode' | 'playtest'> & { issued_at: string; started_at: string | null }>(
+    `SELECT id, issued_at, status, reason, mode, started_at, rules->'moves' IS NOT NULL AS playtest FROM match_tickets
       WHERE ((account_id=$1 AND profile_id=$2) OR (opponent_account_id=$1 AND opponent_profile_id=$2))
         AND issued_at BETWEEN $3 AND $5 AND (issued_at, id COLLATE "C") > ($3, $4::text COLLATE "C") AND (issued_at, id COLLATE "C") < ($5, $6::text COLLATE "C")`,
     [accountId, profileId, from.at, from.id, to.at, to.id]);
-  return r.rows.map(x => ({ id: x.id, issuedAt: Number(x.issued_at), status: x.status, reason: x.reason, mode: x.mode, startedAt: x.started_at === null ? null : Number(x.started_at) }));
+  return r.rows.map(x => ({ id: x.id, issuedAt: Number(x.issued_at), status: x.status, reason: x.reason, mode: x.mode, playtest: x.playtest, startedAt: x.started_at === null ? null : Number(x.started_at) }));
 }
 
 /**

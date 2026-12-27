@@ -680,7 +680,7 @@ export function memoryMatchStore(
   /** The tickets of (account, profile) on either seat, for the streak gap of the achievement counters (#1481). */
   const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
     .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
-    .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason, mode: u.mode, startedAt: u.startedAt }));
+    .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason, mode: u.mode, startedAt: u.startedAt, playtest: u.rules.moves !== undefined }));
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
@@ -735,7 +735,7 @@ export function memoryMatchStore(
       const start = seriesStart(now);
       for (const t of tickets.values()) {
         // Local bot verification stores its result and closedAt together, matching match_results.verified_at.
-        if (t.mode !== 'bot' || t.status !== 'settled' || !t.result || t.accountId === null || fenced(t.accountId)
+        if (t.mode !== 'bot' || t.rules.moves !== undefined || t.status !== 'settled' || !t.result || t.accountId === null || fenced(t.accountId)
           || t.closedAt === null || t.closedAt < start || t.closedAt > now) continue;
         const day = utcDay(t.closedAt), personality = t.rules.personality?.[1] ?? 'classic', level = t.rules.level;
         const key = `${day}:${personality}:${level}`, row = days.get(key) ?? { day, personality, level, matches: 0, playerWins: 0 };

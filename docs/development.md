@@ -30,7 +30,7 @@ tools/ui-library/          interactive UI, asset and sound catalog (see ui-libra
 build/                     Vite build helpers: first-load budget, SEO files, language entries
 scripts/                   gate, asset, docs and check scripts
 deploy/                    production compose, Caddyfile, env template
-tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture
+tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture (`tests/unit/deploy/` runs after all others, see `vite.config.ts`)
 tests/visual/              Playwright: pixel comparisons and smoke specs
 tests/engines/             cross-engine sim and WebRTC harness
 tests/accounts/            Playwright specs for accounts against a live server

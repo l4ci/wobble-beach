@@ -1,6 +1,7 @@
 import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
+import { movesOf } from './moves-port';
 import { newMatchState, restartMatch, stepMatch } from './match';
 import { seededRng, type SeededRng } from './rng';
 import type { InputFrame, MatchConfig, MatchState, Side } from './types';
@@ -8,6 +9,7 @@ import type { InputFrame, MatchConfig, MatchState, Side } from './types';
 /**
  * `personality`: the bot personality per side (#1724); a replay or ticket from before it has none and plays `classic`.
  * `simVersion`: historic countdown (#1889), bot (#2158) and net behaviour (#2323). Raw logs default to current; decodeReplay normalizes old stored docs to 4.
+ * `moves`: version of the playtest moves (#2982); absent in every other match.
  */
 export interface ReplayRules extends R.RuleInputs { simVersion?: number; level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
 
@@ -30,6 +32,7 @@ export function configFromRules(r: ReplayRules, names: [string, string] = ['P1',
     ballR: r.ballR ?? R.effBallR(r), maxTouches: r.maxTouches ?? R.effMaxTouches(r),
     netTop: R.netTop(r), bounceK: R.bounceK(r), blobK: R.blobK(r), timeLimit: R.timeLimitTicks(r), catchUp: R.catchUpOn(r), speedUp: R.speedUpOn(r), jumpK: R.jumpK(r),
     isBot: [isBot(0), isBot(1)], difficulty: DIFF, names, personality: r.personality ? [r.personality[0], r.personality[1]] : CLASSIC_PAIR,
+    ...(r.moves ? { moves: movesOf(r.moves) } : {}),
   };
 }
 

@@ -1,4 +1,5 @@
 import type { DeviceEnv } from './devices';
+import type { AttachMoves, MovesInput } from './moves-port';
 import type { PadInfo, PadState } from './gamepad';
 import type { PadFallbackFacts, PadLossState } from '../profile/player-slots';
 import type { TouchJump } from '../config/types';
@@ -103,11 +104,15 @@ export interface InputCore {
   knobs: [HTMLElement, HTMLElement];
   /** Purely visual jump button (#344); absent in test fakes. */
   jumpBtn?: HTMLElement | null;
+  /** Controls of the playtest moves (#2982), once a playtest installed them. */
+  moves?: MovesInput;
 }
 
 export interface InputApi {
   /** Once per tick: snapshot of both sides, resets the `jumpPressed` edge. */
   sample(): readonly [InputFrame, InputFrame];
+  /** Installs the controls of the playtest moves (#2982), once. */
+  installMoves(attach: AttachMoves, on: () => boolean): void;
   look: { x: number; y: number };
   /** The reaction menu input per local player; the app turns it into sends. */
   reactions: ReactionIntents;

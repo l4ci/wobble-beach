@@ -101,7 +101,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
         groups: [...cards.children].filter(c => !(c as HTMLElement).hidden).map(c => c.id || c.className),
         sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
-    expect(facts).toEqual({ corner: { right: 12, top: 12, gearGap: 8, gearTop: 12 }, count: 9, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });
+    expect(facts).toEqual({ corner: { right: 12, top: 12, gearGap: 8, gearTop: 12 }, count: 9, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local', 'playtest-strip'], sideBySide });
     // #1968: the weekend badge is whole on screen and covers no other control.
     if (weekend) expect(await page.locator('#m-sub .weekend-bonus').evaluate(badge => {
       const b = badge.getBoundingClientRect();

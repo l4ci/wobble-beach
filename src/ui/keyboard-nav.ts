@@ -91,8 +91,10 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     if (!cur) { const p0 = primaryOf(v); (p0 && items.includes(p0) ? p0 : items[0]).focus(); menuEl.classList.add('kb'); return; }
     const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
     let best: HTMLElement | null = null, bestScore = Infinity;
+    // Left and right stay in a row of such a list (#2987): with buttons of different widths the next row's centre can be nearer.
+    const row = d[0] ? cur.closest('[data-pad-rows] > *') : null;
     for (const el of items) {
-      if (el === cur) continue;
+      if (el === cur || (row && !row.contains(el))) continue;
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       const dx = x - cx, dy = y - cy;
       const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);

@@ -1,6 +1,7 @@
 import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
 import type { ReferralOfferUi } from './contracts/referral-offer';
+import type { PlaytestPorts } from './contracts/playtest';
 import type { WeeklyEventPorts } from './contracts/weekly-event';
 import type { OpenMatchPorts } from './contracts/open-match';
 import type { HomeReturn, ScreenRouter } from './router';
@@ -44,6 +45,8 @@ export interface UiContext extends DevicePorts {
   outfits?: OutfitUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;
+  /** The running playtest (#2982). Absent: none, and no entry. */
+  playtest?: PlaytestPorts;
   /** The open bot match of the shown profile (#2407): the notice on the home and play screens. Absent: none. */
   openMatch?: OpenMatchPorts;
   /** Starts a career match (#1725); absent, the career screen offers no Play. */

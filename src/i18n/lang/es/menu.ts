@@ -52,6 +52,8 @@ export const esMenu = {
   "menu.main.friendRequests": "{n} {n|solicitud de amistad|solicitudes de amistad}",
   "menu.main.friendsOnline": "{n} {n|amigo en línea|amigos en línea}",
   'menu.mode.title': '¿Cómo quieres jugar?',
+  'menu.mode.playtest': 'Playtest',
+  'menu.mode.playtestSub': 'Prueba tres acciones nuevas',
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': 'Dos en un dispositivo',
   'menu.mode.online': 'En línea',

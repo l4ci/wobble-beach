@@ -52,6 +52,10 @@ export const ICON_GROUPS = {
     { id: 'right', iconId: 'mark:right' },
     { id: 'fullscreen', iconId: 'mark:fullscreen' },
   ],
+  action: [
+    { id: 'challenge', iconId: 'action:challenge' },
+    { id: 'watch', iconId: 'action:watch' },
+  ],
   flag: [
     { id: 'DE', iconId: 'flag:DE' },
     { id: 'AT', iconId: 'flag:AT' },

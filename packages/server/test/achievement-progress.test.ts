@@ -185,13 +185,14 @@ describe('1481 achievement progress: seats', () => {
 });
 
 describe('1481 achievement progress: the streak and tickets that never settle', () => {
-  const gap = (id: string, issuedAt: number, status: TicketGap['status'], reason: TicketGap['reason'] = null): TicketGap => ({ id, issuedAt, status, reason, mode: 'bot', startedAt: issuedAt });
+  const gap = (id: string, issuedAt: number, status: TicketGap['status'], reason: TicketGap['reason'] = null): TicketGap => ({ id, issuedAt, status, reason, mode: 'bot', startedAt: issuedAt, playtest: false });
 
   it('breaks the streak when a ticket issued between the last counted one and this one did not settle (a dropped losing log)', () => {
     const two = count(2, () => won()); // through 101
     const t = ticketOf('t9', { issuedAt: 120 });
     expect(breaksStreak(two, t, [gap('open', 110, 'open')], 0)).toBe(true);
     expect(breaksStreak(two, t, [gap('rej', 110, 'rejected')], 0)).toBe(true);
+    expect(breaksStreak(two, t, [{ ...gap('playtest', 110, 'open'), playtest: true }], 0), 'a left playtest (#2982)').toBe(false);
     expect(breaksStreak(two, t, [gap('void', 110, 'void', 'diverged')], 0)).toBe(true);
     const broken = advanceProgress(two, t, 0, won(), null, true);
     expect(broken!.counters.streak).toBe(1);

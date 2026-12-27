@@ -77,7 +77,7 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
   test(`2328 challenge friend eligibility ${state} (${locale} ${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openVerifiedFrame(page, 'friends', state, 'noon', { locale });
-    const rows = page.locator('#fr-body .fr-row:has(button:is([data-act="challenge"], [data-act="watch"]))');
+    const rows = page.locator('#fr-body .fr-row:has(button[data-act="menu"])');
     await expect(rows).toHaveCount(3);
     const boxes = await rows.evaluateAll(items => items.map(row => {
       const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
@@ -97,6 +97,7 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
       await challenge.click();
       await expect(challenge).toBeDisabled();
     } else if (state === 'watch-match') await expect(page.locator('button[data-act="watch"]')).toBeEnabled();   // #2895: Watch in the place of Challenge
+    else if (state === 'challenge-offline' || state === 'challenge-hidden') await expect(challenge).toHaveCount(0);   // #2987: an offline friend has only the dots
     else await expect(challenge).toBeDisabled();
   });
 }

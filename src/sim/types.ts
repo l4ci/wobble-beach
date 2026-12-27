@@ -1,20 +1,37 @@
 import type { BotPersonalityId } from '../config/bot-personality';
 import type { Difficulty } from '../config/difficulty';
 import type { GameMode } from '../config/rules';
+import type { MovesSim } from './moves-port';
 
 export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend' | 'over' | 'paused' | 'tourney';
 
 /** One side's input for one tick. Plain booleans and numbers: a log can hold it and a channel can carry it. */
-export type InputFrame = Readonly<{ left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null }>;
+export type InputFrame = Readonly<{ left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null;
+  /** Playtest moves only (#2982), present only while true: crouch is held; the one tick that asks for a dive. */
+  crouch?: boolean; dive?: boolean }>;
 
 /** Render cosmetics, kept separate from network state (D21). Updated in the physics pass
  *  to preserve legacy order. Legacy left shrinkT/landT/atWall undefined in `mkBlob`;
  *  0/-1/false behave identically in every legacy comparison. */
 export interface BlobCosmetic {
   wob: number; wobT: number; sway: number; shrinkT: number; landT: number; atWall: boolean;
+  /** Playtest moves (#2982): 0-1 flat, -1..1 long (signed by the slide direction), share of the spike cooldown still to run. */
+  low?: number; long?: number; cool?: number;
 }
 
+/**
+ * Playtest moves (#2982): state per wobble, exists only in a match with `MatchConfig.moves`. Numbers only: the checksum reads them all.
+ * `low`/`long` 0-1 shape, `dir` slide direction, `spikeT` ticks left of the spike window, `spent` the one try of this jump is used,
+ * `cool` ticks until the next try, `air` ticks since the take-off, `late` pressed in this tick, `press`/`push` jump press and dive kept
+ * during a hit-stop, `passT` ticks the ball ignores the body, `diveT` ticks of slide left, `rec` ticks without control,
+ * `botRoll` the bot decided about this ball, `botLow` ticks it stays down, `botSave` it decided about a dive for this ball,
+ * `wish` ticks a dive asked for in the air still waits for the landing, `wishDir` its direction,
+ * `smashes` the side's smash count before the last contact, so a late spike does not count that contact again.
+ */
+export interface MoveState { low: number; long: number; dir: number; spikeT: number; spent: number; cool: number; air: number; late: number; press: number; push: number; passT: number; diveT: number; rec: number; botRoll: number; botLow: number; botSave: number; wish: number; wishDir: number; smashes: number }
+
 export interface BlobState {
+  mv?: MoveState;
   x: number; y: number; vx: number; vy: number; onGround: boolean; cd: number;
   wobV: number; swayV: number;
   cos: BlobCosmetic;
@@ -55,6 +72,8 @@ export interface MatchConfig {
   timeLimit: number; catchUp: boolean;
   /** Whether each touch of a rally speeds the ball up (#1697); factor on the jump take-off speed (#1698). */
   speedUp: boolean; jumpK: number;
+  /** The playtest moves (#2982); absent in every other match. */
+  moves?: MovesSim;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: readonly [BotPersonalityId, BotPersonalityId];
@@ -63,6 +82,6 @@ export interface MatchConfig {
 }
 
 /** Human control (`axis`) or bot control (`left`/`right`); updateBlob prefers `axis` when defined. */
-export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number }
+export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number }
 
 export type Side = 0 | 1;

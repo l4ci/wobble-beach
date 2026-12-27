@@ -295,8 +295,8 @@ export function parseStepLog(rawLog, exitCode = 0) {
     if (section && /^\s+\S/.test(line) && / › /.test(line)) { const id = playwrightId(line); if (id) section.add(id); continue; }
     if (section && line.trim() !== '') section = null;
     if (/^\s+\d+\) .* › .*:\d+:\d+ › /.test(line)) { const id = playwrightId(line); if (id) numbered.add(id); }
-    // Vitest.
-    const vt = /^\s*FAIL\s+(\S.*?)\s*$/.exec(line);
+    // Vitest. `|deploy| ` before the file is the project label, not part of the test's name.
+    const vt = /^\s*FAIL\s+(?:\|[^|]+\|\s+)?(\S.*?)\s*$/.exec(line);
     if (vt) { failed.add(vt[1].replace(/\s*\[ .* \]$/, '').trim()); continue; }
     const vtCount = /^\s*Tests\s+(\d.*)$/.exec(line);
     if (vtCount) { for (const m of vtCount[1].matchAll(/(\d+) (failed|passed|skipped)/g)) add(m[2], m[1]); continue; }

@@ -44,6 +44,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
       if (p.status === 'settled' && p.result) {
         const held = heldSeats(pair, t, p, lim);
         effects.push({ kind: 'book', result: p.result, held, preopen });
+        if (t.rules?.moves !== undefined) return effects;   // a playtest match (#2982) pays gold and XP and counts nowhere else
         // Preopen seats credit neither store. Each effect carries the decision, independent of the credit order.
         for (const kind of ['progress', 'quests'] as const) effects.push({ kind, result: p.result, held: preopen ? [true, true] : held });
         if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });
