@@ -152,6 +152,7 @@ mode-select composition
 mode-select-career-complete composition
 mode-select-event-long-name composition
 mode-select-live composition
+mode-select-playtest composition
 mode-select-purist composition
 mode-select-ranked composition
 mode-select-two-player-locked composition
@@ -224,6 +225,8 @@ player-friends composition
 player-modes composition
 player-own composition
 player-row per-state-atom
+playtest-card composition
+playtest-question composition
 profile-board composition
 profile-board-country-locked composition
 profile-board-country-refused composition

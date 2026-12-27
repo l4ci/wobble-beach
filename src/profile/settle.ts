@@ -101,19 +101,20 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
  * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
  * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
+ * `ctx.playtest` true (#2982): gold and XP as usual, and nothing else: no stats, streak, first-win bonus or career step.
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean }): Settlement {
-  const mode = modeOf(o), streaming = streakEligible(mode, o.full);
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean; playtest?: boolean }): Settlement {
+  const mode = modeOf(o), counts = !ctx.playtest, streaming = counts && streakEligible(mode, o.full);
   const winner = winnerOf(o), won = winner === o.side;
 
   const { result, unlocks } = mutateWithUnlocks(
     { stats: () => st, owned: () => ownedCounts(ctx.inventory), name: o.name, withName: toastNamesProfile(o) },
     () => {
       if (o.kind === 'forfeit') {
-        recordForfeitSide(st, o.side, o.winner);
-        if (won) recordOnlineWin(st);
+        if (counts) recordForfeitSide(st, o.side, o.winner);
+        if (counts && won) recordOnlineWin(st);
         // A forfeit pays no reward, but the winner's streak advances and the loser's breaks, as for a played online game.
         if (streaming) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, won));
         return { award: null, view: null };
@@ -121,11 +122,12 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
 
       if (ctx.unpaid) return { award: null, view: null };
       const xpBefore = st.xp;
-      if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
+      if (!counts) { /* a playtest leaves the records alone */ }
+      else if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
       else if (o.kind === 'giveup') { if (o.counted) recordGiveUpSide(st, o.side, o.result); }
       else recordAfkSide(st, o.side, { winner: o.winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
-      if (mode === 'online' && won) recordOnlineWin(st);
-      if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
+      if (counts && mode === 'online' && won) recordOnlineWin(st);
+      if (counts && o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
 
       const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
       const boosted = streaming && won ? streakAward(o.base, next) : null, beforeWeekend = boosted?.award ?? o.base;
@@ -133,10 +135,10 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor) };
       const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
-      const firstWinGold = ctx.firstWinGold !== false && st.firstWinGold !== true && o.kind === 'game' && won
+      const firstWinGold = counts && ctx.firstWinGold !== false && st.firstWinGold !== true && o.kind === 'game' && won
         && (mode === 'online' || (mode === 'bot' && o.side === 0)) ? FIRST_WIN_GOLD : 0;
       if (firstWinGold) { applyAward(st, { gold: firstWinGold, xp: 0 }); st.firstWinGold = true; }
-      const careerGold = o.kind === 'game' && mode === 'bot' && ctx.career && ctx.careerProgress !== false ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
+      const careerGold = counts && o.kind === 'game' && mode === 'bot' && ctx.career && ctx.careerProgress !== false ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
       if (streaming) setRewardStreak(st, next);
       if (o.kind === 'afk' || o.kind === 'departure') addAfkReceipt(st, o.receiptId);

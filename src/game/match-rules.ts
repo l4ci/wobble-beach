@@ -26,7 +26,7 @@ export function ruleInputs(s: Session): R.RuleInputs {
   if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
   // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
-  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1 };
+  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION };
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   // The attract match behind onboarding is scenery: it never plays by the saved Custom rules.
@@ -73,7 +73,7 @@ export function matchReplayRules(s: Session): ReplayRules {
   // The pair fixed at the match start (`newGame`); online has no bot and always plays Classic.
   const personality = s.mode === 'bot' || s.mode === 'bots' ? s.personality : CLASSIC_PAIR;
   return { ...inputs, custom: { ...inputs.custom }, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s),
-    ballR: R.effBallR(inputs), maxTouches: R.effMaxTouches(inputs), ...personalityField(personality), ...(playtestLevel(s) === null ? {} : { moves: MOVES_VERSION }) };
+    ballR: R.effBallR(inputs), maxTouches: R.effMaxTouches(inputs), ...personalityField(personality) };
 }
 /** Simulation inputs for this tick: the config a replay of this match builds from its rules. */
 export function matchConfig(app: AppState): MatchConfig {

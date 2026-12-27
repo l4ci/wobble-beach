@@ -114,3 +114,10 @@ describe('ticket closing: career gold (#1725)', () => {
     expect(kinds({ ...career, career: null }, { seat: 0, status: 'settled', result: { winner: 0 } as TicketPatch['result'] })).not.toContain('career');
   });
 });
+
+it('a playtest match books gold and XP and gives no progress, quest, career or referral credit (#2982)', () => {
+  const bot = { mode: 'bot', accountId: 'a', opponentAccountId: null, ranked: false, career: 'sunny', rules: { moves: 1 } } as unknown as StoredTicket;
+  const kinds = (t: StoredTicket) => ticketClosing(t, settled(0), DEFAULT_ENDINGS).effects(null).map(e => e.kind).filter(k => k !== 'log');
+  expect(kinds(bot)).toEqual(['write-ticket', 'book']);
+  expect(kinds({ ...bot, rules: {} } as unknown as StoredTicket)).toEqual(['write-ticket', 'book', 'progress', 'quests', 'career', 'referral']);
+});

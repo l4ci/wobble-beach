@@ -1,3 +1,4 @@
+import { playtestLevel } from './playtest';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -264,7 +265,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
   pickSetDaytime(app);
   s.replayRecorder = null;
-  if (recorder && deps.replay) try {
+  if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
     recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
@@ -336,6 +337,7 @@ function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
   const s = app.session, level = effectiveBotLevel(s), st = s.streaks[level];
+  if (playtestLevel(s) !== null) return;   // a playtest win is no record (#2982)
   if (winner === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
   deps.saveStreak(level, st);
 }

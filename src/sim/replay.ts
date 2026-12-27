@@ -11,7 +11,7 @@ import type { InputFrame, MatchConfig, MatchState, Side } from './types';
  * `simVersion`: historic countdown (#1889), bot (#2158) and net behaviour (#2323). Raw logs default to current; decodeReplay normalizes old stored docs to 4.
  * `moves`: version of the playtest moves (#2982); absent in every other match.
  */
-export interface ReplayRules extends R.RuleInputs { simVersion?: number; level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId]; moves?: number }
+export interface ReplayRules extends R.RuleInputs { simVersion?: number; level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
 
 /** A match as data: everything `replayMatch` needs to reproduce it bit for bit. */
 export interface InputLog {
