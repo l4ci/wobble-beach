@@ -5,6 +5,7 @@ export const deWatch = {
   'watch.full': 'Voll',
   'watch.fullText': 'Bei diesem Match sind alle Plätze belegt. Such dir ein anderes aus.',
   'watch.open': 'Ansehen',
+  'watch.private': 'Privat · befreundet',
   'watch.live': 'Live',
   'watch.connecting': 'Verbinde mit dem Match …',
   'watch.waiting': 'Warte auf die Spieler …',

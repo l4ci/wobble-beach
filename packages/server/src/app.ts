@@ -220,13 +220,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
-  accountsRoutes(app, deps, (accountId, kept) => presence?.dropOtherSessions(accountId, kept));
+  accountsRoutes(app, deps, (accountId, kept) => presence?.dropOtherSessions(accountId, kept), session => presence?.signedOut(session));
   accountDeletionRoutes(app,deps,()=>{runtimeReady=false;},accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
-  const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, async account => (await deps.store.friends.presence(account))?.showStatus === true, deps.watch);
+  const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, account => deps.store.friends.presence(account), deps.watch);
   const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign, stunUrls: deps.stunUrls }, metrics.observe, deps.turn, ranked, watch);
   tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);

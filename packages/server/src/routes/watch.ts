@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { parseWatchClientMsg, ROUTES, type WatchServerMsg } from '@wobble/shared';
+import { parseWatchClientMsg, ROUTES, WATCH_PASS_SCHEME, type WatchServerMsg } from '@wobble/shared';
 import { clientKey, signalSocketKey } from '../client-ip';
 import { createSignalAdmission } from '../signal-admission';
 import { guarded } from '../socket-guard';
@@ -12,10 +12,10 @@ const PUMP_MS = 250, MAX_MESSAGE_BYTES = 256;
 /** Reads of the list per address and minute: an open list reads every 10 s, and many phones can share one address. */
 const LISTS_PER_MINUTE = 240;
 
-/** `GET /watch/matches`: the running matches, for everybody. `GET /watch` (WebSocket): `open` names a running match, then the server sends what it is built from and its inputs, 5 s late. A spectator has nothing else to say. */
-export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs: number }, showsStatus: WatchHubOptions['showsStatus'], limits: Partial<WatchLimits> = {}): WatchHub {
+/** `GET /watch/matches`: the running matches the caller may watch. `GET /watch` (WebSocket): `open` names one of them, then the server sends what it is built from and its inputs, 5 s late. A spectator has nothing else to say. Both work without an account; a signed-in player names the pass of the presence socket. */
+export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs: number }, player: WatchHubOptions['player'], limits: Partial<WatchLimits> = {}): WatchHub {
   const { perMatch, total, perIp, connectsPerMinute, openMs, lingerMs } = { ...DEFAULT_WATCH_LIMITS, ...limits };
-  const hub = createWatchHub({ now: clock.now, perMatch, total, showsStatus, lingerMs });
+  const hub = createWatchHub({ now: clock.now, perMatch, total, player, lingerMs });
   const admission = createSignalAdmission({ signalSocketsTotal: total, signalSocketsPerIp: perIp }, null);
   const live = new Map<{ terminate(): void; ping(): void }, boolean>();
   const pump = setInterval(() => hub.pump(), PUMP_MS);
@@ -29,7 +29,8 @@ export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs
     config: { rateLimit: { max: LISTS_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `watch-list:${clientKey(req.ip)}` } },
   }, async (req, reply) => {
     if (!/^\d{1,6}$/.test(req.query.sim ?? '')) return reply.code(400).send({ error: 'invalid-sim' });
-    return reply.header('Cache-Control', 'no-store').send(hub.list(Number(req.query.sim)));
+    const named = req.headers.authorization;
+    return reply.header('Cache-Control', 'no-store').send(hub.list(Number(req.query.sim), named?.startsWith(WATCH_PASS_SCHEME) ? named.slice(WATCH_PASS_SCHEME.length) : undefined));
   });
 
   app.get('/watch', {
@@ -52,7 +53,7 @@ export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs
       const msg = isBinary || opened || raw.length > MAX_MESSAGE_BYTES ? null : parseWatchClientMsg(raw.toString('utf8'));
       if (!msg) { fail('bad-request'); return; }
       opened = true; clearTimeout(silent);
-      const result = hub.open(msg.id, viewer);
+      const result = hub.open(msg.id, viewer, msg.pass);
       if (result !== 'ok') fail(result);
     }));
     socket.on('close', () => { clearTimeout(silent); live.delete(socket); hub.leave(viewer); free(); closed(); });

@@ -56,21 +56,20 @@ const lobby: LibraryCase = {
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
     { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],
-  mount: fixture => mountLobby(fixture),
+  mount: fixture => mountLobby(fixture, { none: () => false, choose() {} }),
 };
-async function mountLobby(fixture: Parameters<LibraryCase['mount']>[0], spectators?: SpectatorChoice): Promise<void> {
+async function mountLobby(fixture: Parameters<LibraryCase['mount']>[0], spectators: SpectatorChoice): Promise<void> {
   const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
-  const handle = mountOnlineLobby(document.getElementById('cardwrap')!, spectators ? { ...svc.ctx, spectators: spectatorChoice(spectators) } : svc.ctx);
+  const handle = mountOnlineLobby(document.getElementById('cardwrap')!, { ...svc.ctx, spectators: spectatorChoice(spectators) });
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-online');
   handle.render();
   setCurrent({ ...svc, render: () => handle.render() });
 }
 const watchers = (index: 0 | 1) => (): void => { customOn(); document.querySelectorAll<HTMLButtonElement>('#ol-spectators button')[index].click(); };
-const SPECTATORS_NOTE = 'The game does not show it yet: it waits for the switch FRIENDS_CAN_WATCH (src/config/net.ts), because friends cannot watch a private match today.';
 const lobbySpectators: LibraryCase = {
   ...decl('online-lobby-spectators'), title: 'Online lobby · who may watch', group: 'Screens',
-  description: `The host of a custom match chooses who may watch it: friends or nobody (#2895). The choice is saved for the next custom match; Standard rules have no such row. ${SPECTATORS_NOTE} ${NOTE}`,
+  description: `The host of a custom match chooses who may watch it: friends or nobody (#2895). The choice is saved and counts for every private match; Standard rules have no such row. ${NOTE}`,
   sources: [{ file: 'src/ui/components/spectator-choice.ts', symbol: 'spectatorChoice', selector: '#ol-watch' }], owners: ['m-online'], obligations,
   capabilities: 'Real lobby factory; the choice is kept in the frame and reported as an event.',
   expectations: [
@@ -110,7 +109,7 @@ const relayCase = status('online-turn-unavailable', 'Online status · no relay',
 ], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });
 const CUSTOM_RULES = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 21 } } };
 const statusCases: LibraryCase[] = [
-  status('online-status-spectators', 'Online status · who may watch', `Before a custom match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses. ${SPECTATORS_NOTE}`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (
+  status('online-status-spectators', 'Online status · who may watch', `Before a private match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses.`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (
     { state: `${role}-${who}`, selector: '#os-rules .pill:last-child', text: () => t('online.rule.spectators', { who: t(`online.spectators.${who}`) }), absent: '#os-rules button', act: setConn({ phase: 'found', role, code: CODE }, { ...CUSTOM_RULES, spectators: who }) })))),
   status('online-status-phases', 'Online status · every connection phase', 'The board "Online" with its X (#1623): Ranked search with the ball spinner and clock, room with code, waiting, connecting, found with the rule pills, and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },

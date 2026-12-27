@@ -21,7 +21,7 @@
 .fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
 .fr-act .btn{min-height:36px;padding:4px 10px;font-size:14px}
-.fr-act [data-act="challenge"].primary{background:linear-gradient(#fff09a,var(--sun))}
+.fr-act :is([data-act="challenge"],[data-act="watch"]).primary{background:linear-gradient(#fff09a,var(--sun))}
 .fr-act [data-act="challenge"]:disabled{opacity:.45;cursor:default}
 /* The friend action on a profile page and on the online end board (`friendActionHtml`). */
 .pl-friend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0}
@@ -46,9 +46,9 @@
 .friend-challenge .board-foot{flex-wrap:wrap}
 .friend-challenge .btn{min-height:44px}
 @media (max-width:520px){
-  .fr-row:has([data-act="challenge"]){grid-template-columns:36px 1.6em minmax(0,1fr) auto}
-  .fr-row:has([data-act="challenge"]) .fr-act{grid-column:3 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
-  .fr-row:has([data-act="challenge"]) .fr-act .btn{min-height:44px}
+  .fr-row:has([data-act="challenge"],[data-act="watch"]){grid-template-columns:36px 1.6em minmax(0,1fr) auto}
+  .fr-row:has([data-act="challenge"],[data-act="watch"]) .fr-act{grid-column:3 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
+  .fr-row:has([data-act="challenge"],[data-act="watch"]) .fr-act .btn{min-height:44px}
 }
 
 /* The chooser uses the canonical rule controls inside the same scrolling modal body. */

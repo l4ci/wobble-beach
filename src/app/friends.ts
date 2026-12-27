@@ -1,5 +1,6 @@
-import { ROUTES, isFriendRefusal, type FriendsReply, type OwnPresence, type PresenceState } from '@wobble/shared/protocol';
+import { ROUTES, isFriendRefusal, type FriendMatch, type FriendsReply, type OwnPresence, type PresenceState } from '@wobble/shared/protocol';
 import type { AccountReply, AccountRequests } from './account-request';
+import { SIM_VERSION } from '../sim/version';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../ui/contracts/friends';
 
 export interface FriendsDeps {
@@ -15,6 +16,8 @@ export interface FriendsService extends FriendsUi {
   connect(): void;
   /** A friend's state arrived over the presence socket (#2327). */
   setPresence(publicId: string, state: PresenceState): void;
+  /** The match of a friend that this player can watch, or null (#2895). */
+  setMatch(publicId: string, match: FriendMatch | null): void;
   /** The presence socket closed for good (hidden page, signed out): every friend reads offline until it reconnects. */
   clearPresence(): void;
   /** Own aggregate status from the authenticated presence socket; undefined when that socket ends. */
@@ -41,10 +44,13 @@ export function createFriends(deps: FriendsDeps): FriendsService {
   const pending = new Set<string>();
   /** Friends' states by public id; offline ones are left out. */
   let presence: Record<string, PresenceState> = {};
+  /** The match to watch of each friend, by public id. */
+  let watch: Record<string, string> = {};
   let ownPresence: OwnPresence | undefined;
   /** When each entry's state last arrived (a counter): a read prunes only entries older than its own start. */
   const stamps = new Map<string, number>();
   let seq = 0;
+  const without = (publicId: string): Record<string, string> => Object.fromEntries(Object.entries(watch).filter(([id]) => id !== publicId));
   const on = (): boolean => deps.api !== null && deps.signedIn();
   const set = (s: FriendsView['status'], r: FriendsReply | null): void => { status = s; reply = r; deps.changed(); };
 
@@ -72,7 +78,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     act(publicId, api => api.send(route, { params: { publicId }, errorBody: true }), () => DONE);
 
   const svc: FriendsService = {
-    view: () => (on() ? { status, reply: reply && ownPresence ? { ...reply, showStatus: ownPresence.showStatus } : reply, pending: [...pending], presence, ...(ownPresence ? { ownPresence } : {}) } : { status: 'off', reply: null, pending: [] }),
+    view: () => (on() ? { status, reply: reply && ownPresence ? { ...reply, showStatus: ownPresence.showStatus } : reply, pending: [...pending], presence, watch, ...(ownPresence ? { ownPresence } : {}) } : { status: 'off', reply: null, pending: [] }),
     async refresh(opts) {
       const api = deps.api, background = opts?.background === true;
       if (!api || !deps.signedIn() || (background && reading === generation)) return;
@@ -92,6 +98,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
             presence = Object.fromEntries(Object.entries(presence).filter(([id]) => keep(id)));
             for (const id of [...stamps.keys()]) if (!(id in presence)) stamps.delete(id);
           }
+          watch = Object.fromEntries(Object.entries(watch).filter(([id]) => keep(id)));
           set('ready', res.body);
         }
         else if (!background || reply === null) set('error', reply);
@@ -121,8 +128,15 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       if (state === 'offline') stamps.delete(publicId); else stamps.set(publicId, ++seq);
       if ((presence[publicId] ?? 'offline') === state) return;
       const next = { ...presence };
-      if (state === 'offline') delete next[publicId]; else next[publicId] = state;
+      if (state === 'offline') { delete next[publicId]; watch = without(publicId); } else next[publicId] = state;
       presence = next;
+      deps.changed();
+    },
+    setMatch(publicId, match) {
+      // A match of another version cannot be played here.
+      const id = match?.sim === SIM_VERSION ? match.id : undefined;
+      if (watch[publicId] === id) return;
+      watch = id === undefined ? without(publicId) : { ...watch, [publicId]: id };
       deps.changed();
     },
     setOwnPresence(value) {
@@ -132,13 +146,13 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     },
     clearPresence() {
       stamps.clear();
-      if (Object.keys(presence).length === 0 && ownPresence === undefined) return;
-      presence = {}; ownPresence = undefined;
+      if (Object.keys(presence).length === 0 && Object.keys(watch).length === 0 && ownPresence === undefined) return;
+      presence = {}; watch = {}; ownPresence = undefined;
       deps.changed();
     },
     connect() {
       epoch++; generation++;
-      reading = null; lastRead = -Infinity; pending.clear(); presence = {}; ownPresence = undefined; stamps.clear();
+      reading = null; lastRead = -Infinity; pending.clear(); presence = {}; watch = {}; ownPresence = undefined; stamps.clear();
       set('loading', null);
     },
   };

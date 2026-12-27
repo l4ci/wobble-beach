@@ -54,6 +54,15 @@ describe('2326 friends body', () => {
     expect(html).toContain(`data-act="remove" data-id="${A}"`);
     expect(html).toContain(`id="fr-remove-${A}"`);
   });
+  it('2895 a friend in a match that can be watched has Watch in the place of Challenge; one in another match keeps the grey Challenge', () => {
+    const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'match', [B]: 'match', [C]: 'online' }, watch: { [A]: 'm1', [C]: 'late' } } as FriendsView;
+    const html = friendsBody(v, 'friends', null, { canChallenge: () => false }, true);
+    expect(html).toContain(`<button class="btn primary fr-btn" id="fr-watch-${A}" type="button" data-act="watch" data-id="${A}">${t('screens.friends.watch')}</button>`);
+    expect(html).not.toContain(`id="fr-challenge-${A}"`);
+    for (const id of [B, C]) { expect(html).toContain(`data-act="challenge" data-id="${id}" disabled>`); expect(html).not.toContain(`id="fr-watch-${id}"`); }
+    expect(friendsBody(v, 'friends', null, { canChallenge: () => false }), 'a game without live watching').not.toContain('data-act="watch"');
+    expect(friendsBody(v, 'friends', A, { canChallenge: () => false }, true), 'while Remove asks').not.toContain('data-act="watch"');
+  });
   it('2328 friend requests never expose a challenge action', () => {
     const html = friendsBody(ready(reply({ incoming: [{ player: p('Ada', A), at: 1 }] })), 'requests', null, { canChallenge: () => true });
     expect(html).not.toContain('data-act="challenge"');

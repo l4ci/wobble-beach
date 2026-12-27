@@ -6,6 +6,7 @@ export const daWatch = {
   'watch.full': 'Fuld',
   'watch.fullText': 'Alle pladser til denne kamp er optaget. Vælg en anden.',
   'watch.open': 'Se',
+  'watch.private': 'Privat · ven',
   'watch.live': 'Live',
   'watch.connecting': 'Forbinder til kampen …',
   'watch.waiting': 'Venter på spillerne …',
