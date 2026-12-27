@@ -50,9 +50,9 @@ export interface WatchMatch { id: string; kind: WatchKind; turbo?: true; score: 
 export interface WatchList { running: number; matches: WatchMatch[] }
 export const WATCH_LIST_MAX = 40;
 
-/** Names the pass of a signed-in player (`watch-pass` on the presence socket) when it asks for the list. Without one, or with one that is not valid any more, the answer is that for a person without an account. */
-export const WATCH_PASS_HEADER = 'x-watch-pass';
-/** `pass`: as in `WATCH_PASS_HEADER`; only a server that gave one hears it. */
+/** The scheme in `Authorization` with which a signed-in player names its pass (`watch-pass` on the presence socket) when it asks for the list. Without one, or with one that is not valid any more, the answer is that for a person without an account. */
+export const WATCH_PASS_SCHEME = 'Watch ';
+/** `pass`: as after `WATCH_PASS_SCHEME`; only a server that gave one hears it. */
 export type WatchClientMsg = { t: 'open'; id: string; pass?: string };
 export type WatchServerMsg =
   /** `to`: how far the log goes that follows at once; the spectator joins there. A second one on the same socket is the rematch. */

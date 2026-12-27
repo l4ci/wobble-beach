@@ -12,7 +12,7 @@ describe('who asks to watch (#2895)', () => {
     connectWatch('ws://x/watch', 'm1', pass); sockets[0]!.dispatchEvent(new Event('open'));
     expect(out).toEqual([sent]);
   });
-  it.each([[null, undefined], ['w1', { 'x-watch-pass': 'w1' }]] as const)('is named for the list only with a pass, and no cache keeps the answer (%s)', async (pass, headers) => {
+  it.each([[null, undefined], ['w1', { authorization: 'Watch w1' }]] as const)('is named for the list only with a pass, and no cache keeps the answer (%s)', async (pass, headers) => {
     const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
     vi.stubGlobal('fetch', fetched);
     await readWatchList('http://x/watch/matches?sim=1', pass);

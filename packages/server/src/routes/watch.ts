@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { parseWatchClientMsg, ROUTES, WATCH_PASS_HEADER, type WatchServerMsg } from '@wobble/shared';
+import { parseWatchClientMsg, ROUTES, WATCH_PASS_SCHEME, type WatchServerMsg } from '@wobble/shared';
 import { clientKey, signalSocketKey } from '../client-ip';
 import { createSignalAdmission } from '../signal-admission';
 import { guarded } from '../socket-guard';
@@ -29,8 +29,8 @@ export function watchRoutes(app: FastifyInstance, clock: { now(): number; pingMs
     config: { rateLimit: { max: LISTS_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `watch-list:${clientKey(req.ip)}` } },
   }, async (req, reply) => {
     if (!/^\d{1,6}$/.test(req.query.sim ?? '')) return reply.code(400).send({ error: 'invalid-sim' });
-    const pass = req.headers[WATCH_PASS_HEADER];
-    return reply.header('Cache-Control', 'no-store').send(hub.list(Number(req.query.sim), typeof pass === 'string' ? pass : undefined));
+    const named = req.headers.authorization;
+    return reply.header('Cache-Control', 'no-store').send(hub.list(Number(req.query.sim), named?.startsWith(WATCH_PASS_SCHEME) ? named.slice(WATCH_PASS_SCHEME.length) : undefined));
   });
 
   app.get('/watch', {

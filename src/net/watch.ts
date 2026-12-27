@@ -1,4 +1,4 @@
-import { WATCH_PASS_HEADER, parseWatchServerMsg, type WatchServerMsg } from '@wobble/shared/protocol';
+import { WATCH_PASS_SCHEME, parseWatchServerMsg, type WatchServerMsg } from '@wobble/shared/protocol';
 
 /** The socket of one spectator (#2895). It asks for its match once and only listens from then on. */
 export interface WatchSocket {
@@ -31,6 +31,6 @@ export function connectWatch(url: string, id: string, pass: string | null): Watc
 const LIST_TIMEOUT_MS = 8_000;
 /** The running matches this player may watch: the public ones and, with a `pass`, those of friends. No cookie. */
 export async function readWatchList(url: string, pass: string | null): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(url, { cache: 'no-store', credentials: 'omit', ...(pass === null ? {} : { headers: { [WATCH_PASS_HEADER]: pass } }), signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+  const res = await fetch(url, { cache: 'no-store', credentials: 'omit', ...(pass === null ? {} : { headers: { authorization: WATCH_PASS_SCHEME + pass } }), signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
   return { status: res.status, body: res.ok ? await res.json() as unknown : null };
 }
