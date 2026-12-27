@@ -110,7 +110,7 @@ export async function world(guest: Pick<Device, 'held' | 'ticketEnd'> = {}, kind
   const devs: Record<Side, Device> = { host: { side: 'host', kv: new Map(), key: null, locked: null, storeWorks: true }, guest: { side: 'guest', kv: new Map(), key: null, locked: null, storeWorks: true, ...guest } };
   const halls = kind === 'cup' ? createHalls(net) : null;
   const pages: Record<Side, Page> = { host: open(net, devs.host, 1, 'b', halls), guest: open(net, devs.guest, 11, 'b', halls) };
-  const run = async (ms: number, step = TICK) => { for (let t = 0; t < ms; t += step) { await vi.advanceTimersByTimeAsync(step); pages.host.tick(); pages.guest.tick(); halls?.rooms.sweep(); } };
+  const run = async (ms: number, step = TICK) => { for (let t = 0; t < ms; t += step) { await vi.advanceTimersByTimeAsync(step); await digested(); pages.host.tick(); pages.guest.tick(); halls?.rooms.sweep(); } };
   const until = async (done: () => boolean, ms = 120_000) => { for (let t = 0; t < ms && !done(); t += TICK) await run(1); expect(done()).toBe(true); };
   if (halls) {
     const { custom, turbo, setsMode } = RULES;
@@ -155,5 +155,13 @@ installOnlineKit({
   createRunner: ports => { const r = createRunner(ports), replay = r.replayPast.bind(r); r.replayPast = n => { replay(n); vi.setSystemTime(Date.now() + slowReplay.ms); slowReplay.ms = 0; }; return r; },
 });
 
+/** The digests of the match chain run on real threads: the test clock waits for them, or a busy machine lets the waiting time run out first (#2964). */
+const realTurn = globalThis.setImmediate, digest = crypto.subtle.digest.bind(crypto.subtle);
+let digesting = 0;
+async function digested(): Promise<void> { while (digesting > 0) await new Promise<void>(done => { realTurn(done); }); }
+beforeEach(() => {
+  digesting = 0;
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args) => { digesting++; try { return await digest(...args); } finally { digesting--; } });
+});
 beforeEach(() => { vi.useFakeTimers({ now: 1_800_000_000_000 }); vi.spyOn(console, 'info').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
