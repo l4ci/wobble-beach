@@ -92,6 +92,18 @@ Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, s
 A real change of networks can only be measured on a phone.
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
+### When a page is closed or crashes (#2964)
+
+A closed tab, a reload or a crash loses the page, not the seat. A new page of the same browser can go on with the match while the other player still waits. This works for quick, code and Ranked matches. Weekly event and tournament matches are not offered yet, because their rooms also hold series and bracket state that a new page would have to take up.
+
+- **What the browser keeps.** While a match runs, `src/app/online/return.ts` writes one record to `bv.onlineReturn.v1` every 2 seconds: room code, seat, the agreed start, rules, pause time, time spent away and the last checked state. The page certificate goes to IndexedDB, not to local storage. Both go when the match ends. After a missed return only the opponent's name, the score and the outcome stay, for 24 hours or until the player closes the notice.
+- **Who may return.** The playing tab holds a Web Lock, so a second tab offers nothing. A browser without Web Locks or IndexedDB offers no return. Neither does a page of another build.
+- **How the match goes on.** The new page joins its old seat and sends `sync` with `next: 0`. The other side answers with `history`: the inputs of both players since the first tick. The new page checks them against its last stored checkpoint, plays them without sound or picture, and both sides go on from the same tick. A page of an older build is never paired with a newer one, so it never gets this message.
+- **The message.** `{ t: 'history', match, from, n, host, guest, verified, body }`, one part at a time. `match` is the number of the match in the room, `from` and `n` are the first tick and the count of ticks in this part, `host` and `guest` are how many inputs each side has made, `verified` is the last tick both sides agreed on, and `body` holds the inputs. It has no personal data, and it goes only between the two players.
+- **How long.** The wait is the usual one: 60 seconds, or 15 seconds in an unranked match without a confirmed point. Time that a player spent away with a closed page counts against the same 60 seconds, so closing the page again gives no new time. The new page stops looking 2 seconds before the wait ends.
+- **Afterwards.** Loss, rating, gold and XP follow the rules above. When the time is over, the menu says how the match ended, or only that it ended when the page cannot know.
+- **Where the code is.** All of it loads with the match code, or at the start when a record exists (`src/app/online/return-app.ts`). The first load has no room for it.
+
 ## Live watching (#2895)
 
 A player can watch a running quick, ranked or event match of others, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). Private matches (room codes, challenges) are not listed. The server does not see the inputs of a match, so the players send them.
