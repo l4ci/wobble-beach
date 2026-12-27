@@ -27,6 +27,11 @@ describe('parseStepLog', () => {
     expect(r.failed).toContain('desktop › tmpfx/q.spec.ts:3 › boom happens @desktop');
   });
 
+  it('names a failed Vitest test without its project label', () => {
+    const r = parseStepLog(' FAIL  |deploy| tests/unit/deploy/a.test.ts > runs > once\n', 1);
+    expect(r.failed).toEqual(['tests/unit/deploy/a.test.ts > runs > once']);
+  });
+
   it('reads Vitest failures as file > suite > name, once each, and the Tests counts', () => {
     const r = parseStepLog(fx('vitest-failed.txt'), 1);
     expect(r.failed).toEqual(['tests/unit/tmp-gate-fixture.test.ts > suite a > does b', 'tests/unit/tmp-gate-fixture.test.ts > suite c > does d']);
