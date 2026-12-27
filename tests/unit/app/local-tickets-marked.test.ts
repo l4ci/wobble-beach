@@ -75,7 +75,7 @@ function rig() {
   /** The server settles a won match and moves the win streak, by its own rule. */
   const win = (id: string): number => {
     const t = row(id);
-    streak = breaksStreak(progress, t, rows.filter(r => r !== t), START_MARK_SINCE) ? 1 : streak + 1;
+    streak = breaksStreak(progress, t, rows.filter(r => r !== t).map(r => ({ ...r, playtest: false })), START_MARK_SINCE) ? 1 : streak + 1;
     t.status = 'settled'; progress = { through: { at: t.issuedAt, id } } as AchievementProgress;
     return streak;
   };
