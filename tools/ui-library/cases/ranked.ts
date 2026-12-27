@@ -24,7 +24,7 @@ const set = (last: RankedMode | null, next: LeaderboardReply) => (): void => {
 };
 async function model(fixture: FixtureContext, first: LeaderboardReply) {
   const view = { status: 'ready' as const, reply: first } satisfies LeaderboardView;
-  const svc = await serviceModel(fixture, { account: 'signed-in', profile: true, leaderboard: view });
+  const svc = await serviceModel(fixture, { account: 'signed-in', profile: true, board: {}, leaderboard: view });
   const state = { last: null as RankedMode | null, view, render: (): void => {} };
   svc.ctx.cloud!.leaderboard.lastMode = () => state.last;
   svc.ctx.actions.openRankedChoice = () => fixture.emit({ name: 'ranked.choice' });
