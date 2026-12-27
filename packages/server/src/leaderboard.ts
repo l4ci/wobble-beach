@@ -1,5 +1,5 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
-import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared';
+import { BOARD_CONTINENT, LEADERBOARD_PODIUM, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow, type ProfileLook, type RankedMode } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { DEFAULT_LEADERBOARD_CONFIG, type LeaderboardConfig } from './config';
 import type { Rating } from './rating';
@@ -125,19 +125,26 @@ export function guestReply(ranked: readonly Listed[], country: string | null, as
   return { ...reply, me: guest, regional: reply.regional.map(b => ({ ...b, me: guest })) };
 }
 
+type Looks = Map<string, Promise<ProfileLook | null>>;
+/** The looks a stranger may see, by public id (#2936): `PublicProfileStore.strangerLooks`. */
+export interface LookSource { strangerLooks(publicIds: readonly string[]): Promise<ReadonlyMap<string, ProfileLook>> }
+
 /**
  * The boards as the routes serve them. One ranking per mode (`store.listed()`, sorted) serves every caller for `ttlMs` from the time it was
  * taken; concurrent reads share one ranking in flight, and a failed ranking is not kept. Time is the caller's `proof.now()`, the
  * clock every account read already uses. `ttlMs` 0 ranks on every read. `asOf` is the time the ranking was taken, and activity is
  * measured at it (#1699).
  */
-export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, config: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG) {
-  /** `guests`: the guest reply per country of this ranking, so a guest read costs a map lookup inside the window (#2322). */
-  const kept: Partial<Record<RankedMode, { at: number; ranked: Promise<Listed[]>; guests: Map<string, Promise<LeaderboardReply>> }>> = {};
+export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, config: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG, source: LookSource | null = null) {
+  /**
+   * `guests`: the guest reply per country of this ranking, so a guest read costs a map lookup inside the window (#2322).
+   * `looks`: what `dress` read for this ranking by public id, null for a player without a look to show; it goes with the ranking.
+   */
+  const kept: Partial<Record<RankedMode, { at: number; ranked: Promise<Listed[]>; guests: Map<string, Promise<LeaderboardReply>>; looks: Looks }>> = {};
   const ranking = (now: number, mode: RankedMode) => {
     const cached = kept[mode];
     if (cached && now >= cached.at && now - cached.at < ttlMs) return cached;
-    const entry = { at: now, ranked: store.listed(mode).then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)), guests: new Map<string, Promise<LeaderboardReply>>() };
+    const entry = { at: now, ranked: store.listed(mode).then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)), guests: new Map<string, Promise<LeaderboardReply>>(), looks: new Map() as Looks };
     entry.ranked.catch(() => { if (kept[mode] === entry) delete kept[mode]; });
     return (kept[mode] = entry);
   };
@@ -166,6 +173,29 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       let reply = entry.guests.get(key);
       if (!reply) entry.guests.set(key, reply = entry.ranked.then(ranked => guestReply(ranked, country, entry.at, config)));
       return reply;
+    },
+    /**
+     * `reply`, read from `mode`'s board, with the looks of its podium places (#2936), global and regional: one read for all of them, and only
+     * for players this ranking has not asked for yet. A look lives as long as the ranking, so a changed outfit or a closed profile shows
+     * no longer than its row does.
+     */
+    async dress(reply: LeaderboardReply, mode: RankedMode = 'classic'): Promise<LeaderboardReply> {
+      if (!source) return reply;
+      const looks: Looks = kept[mode]?.at === reply.asOf ? kept[mode].looks : new Map();
+      const missing = [...new Set([reply, ...reply.regional].flatMap(b => b.top.slice(0, LEADERBOARD_PODIUM)).flatMap(r => r.publicId ?? []))].filter(id => !looks.has(id));
+      if (missing.length) {
+        const read = source.strangerLooks(missing);
+        for (const id of missing) {
+          const look = read.then(found => found.get(id) ?? null);
+          looks.set(id, look);
+          look.catch(() => { if (looks.get(id) === look) looks.delete(id); });
+        }
+      }
+      const dressed = async (top: LeaderboardRow[]): Promise<LeaderboardRow[]> => [...await Promise.all(top.slice(0, LEADERBOARD_PODIUM).map(async r => {
+        const look = r.publicId === undefined ? null : await looks.get(r.publicId);
+        return look ? { ...r, look } : r;
+      })), ...top.slice(LEADERBOARD_PODIUM)];
+      return { ...reply, top: await dressed(reply.top), regional: await Promise.all(reply.regional.map(async b => ({ ...b, top: await dressed(b.top) }))) };
     },
   };
 }
