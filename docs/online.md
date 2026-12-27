@@ -89,6 +89,14 @@ Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, s
 A real change of networks can only be measured on a phone.
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
+## Performance overlay (#2967)
+
+The switch in Settings, Display (stored as `fx.fps`) shows the frame rate everywhere, and in an online match also the connection step, delay, variation, connection type and the time waited. The small connection mark is then part of it. With the switch off, `app/fps-overlay.ts` asks one flag per frame and nothing else loads or measures.
+
+- `app/perf-monitor.ts` reads the values at most twice a second and the connection type every two seconds, since not every browser reports a new path by itself. `PeerLink.path()` gives only a type and UDP or TCP, never an address.
+- `game/perf-recorder.ts` keeps the history: a loss from 1.2 s without a packet, a frame rate under 45 for 3.5 s, and a page that stood still for 0.7 s, which is not a loss. It holds at most 300 entries and halves them in a long match, keeping the worse values.
+- The last match is in `bv.perfHistory.v1`, on this device only and outside the account save. The next online match replaces it, and switching the overlay off deletes it.
+
 ## Live watching (#2895)
 
 A player can watch a running quick, ranked or event match of others, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). Private matches (room codes, challenges) are not listed. The server does not see the inputs of a match, so the players send them.
