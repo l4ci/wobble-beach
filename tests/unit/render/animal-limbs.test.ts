@@ -21,16 +21,20 @@ describe.each([
   });
 });
 
-// #2996: an arm, flipper or wing lies at the side, never across the belly. The octopus is left out: two of its tentacles
+// #2996: arms, flippers and wings are a pair that hangs beside the body, never across the belly. The octopus is left out: two of its tentacles
 // stand in the middle on purpose.
 describe.each([
   'pandabody', 'seagullbody', 'penguincostume',
   'catbody', 'lionbody', 'frogbody', 'beebody', 'crabbody', 'chickenbody', 'giraffebody',
 ])('%s', (id) => {
-  it.each([0, 1] as const)('keeps its limbs off the middle third of the belly (side %i)', (side) => {
+  it.each([0, 1] as const)('hangs its limbs as a pair, one on each side, with the ends outside the body (side %i)', (side) => {
     const f = partFrame(id, side);
-    const pts = drawPart(id, f, true).pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const);
-    // From the shoulder down to where the feet begin
-    expect(pts.filter(([x, y]) => y > 5 && y < 30 && Math.abs(x) < 11)).toEqual([]);
+    // From the shoulder down to where the feet begin; x 44 is the edge of the area that colours the paws
+    const pts = drawPart(id, f, 'over').pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const).filter(([x, y]) => y > 5 && y < 30 && Math.abs(x) < 43.9);
+    const back = pts.filter(([x]) => x < 0).map(([x]) => -x), front = pts.filter(([x]) => x > 0).map(([x]) => x);
+    expect(Math.min(...back, ...front), 'on the belly').toBeGreaterThan(14);
+    expect(Math.min(Math.max(...back), Math.max(...front)), 'end').toBeGreaterThan(34);
+    expect(Math.abs(Math.max(...back) - Math.max(...front)), 'same reach').toBeLessThan(2);
+    expect(Math.abs(Math.min(...back) - Math.min(...front)), 'same root').toBeLessThan(6);
   });
 });

@@ -7,7 +7,6 @@ const FILL = '#ecbf52', EDGE = '#7a5418', SPOT = '#b86e2a', INNER = '#f6d9a4', H
 
 /** Irregular spots (points clockwise), spread over back and sides, clear of the belly. */
 const PATCHES: readonly (readonly [number, number])[][] = [
-  [[-34, 2], [-24, 0], [-21, 9], [-29, 14], [-37, 10]],
   [[-17, 4], [-8, 6], [-9, 14], [-17, 15]],
   [[-30, 20], [-20, 18], [-16, 27], [-24, 32], [-33, 28]],
   [[-12, 22], [-4, 24], [-6, 33], [-13, 32]],
@@ -25,9 +24,9 @@ export const giraffebody: SkinPart = {
   drawBehind(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
-    tentacle(ctx, [[-22, 14], [-29, 10], [-36, 12], [-36.5, 19], [-37, 23], [-37, 25], [-37, 28]], 2.4, 1.8, f.tint?.fill ?? FILL, edge);
-    ctx.beginPath(); ctx.moveTo(-37, 25.5); ctx.quadraticCurveTo(-43, 32, -40.5, 40); ctx.lineTo(-38, 37.5); ctx.lineTo(-36, 41.5); ctx.lineTo(-34.5, 37); ctx.lineTo(-32.5, 39);
-    ctx.quadraticCurveTo(-31, 31, -37, 25.5); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
+    tentacle(ctx, [[-14, 30], [-20, 30], [-26, 29], [-30, 32], [-31, 33], [-32, 34], [-33, 35]], 2.2, 1.8, f.tint?.fill ?? FILL, edge);
+    ctx.beginPath(); ctx.moveTo(-31, 33); ctx.quadraticCurveTo(-39, 33.5, -41, 40); ctx.lineTo(-37.5, 39.5); ctx.lineTo(-37.5, 43); ctx.lineTo(-34, 41); ctx.lineTo(-31.5, 43.5);
+    ctx.quadraticCurveTo(-28, 38, -31, 33); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -56,9 +55,9 @@ export const giraffebody: SkinPart = {
       ctx.beginPath(); ctx.moveTo(x - 8.5, 42.3); ctx.quadraticCurveTo(x - 7.5, 34, x, 33.5); ctx.quadraticCurveTo(x + 7.5, 34, x + 8.5, 42.3); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
       ctx.beginPath(); ctx.moveTo(x, 42); ctx.lineTo(x, 37.5); ctx.stroke();
     }
-    arm(ctx, 'resting', fill, edge, HOOF); arm(ctx, 'front', fill, edge, HOOF);
+    arm(ctx, 'back', fill, edge, HOOF); arm(ctx, 'front', fill, edge, HOOF);
     ctx.fillStyle = SPOT;
-    for (const [x, y, r] of [[-27, 9.5, 2.2], [-27.5, 16, 1.9], [29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+    for (const [x, y, r] of [[-28.5, 8, 2.4], [-34, 14.5, 2.3], [29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   },
 };

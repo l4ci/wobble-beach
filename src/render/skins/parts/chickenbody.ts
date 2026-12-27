@@ -9,15 +9,15 @@ const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c
 
 /**
  * Chicken costume: white feather suit with scaled rows of feathers; a red wattle in comb red sits at the front of the
- * neckline (`facing`, +x = front). A fan of tail feathers rises at the back, one wing stands off at the front, the
- * other one hangs along the back edge, and two orange feet with three toes stand on the ground. The neckline stays below the face.
+ * neckline (`facing`, +x = front). A fan of tail feathers sticks out low at the back, a wing stands off on each side, and
+ * two orange feet with three toes stand on the ground. The neckline stays below the face.
  */
 export const chickenbody: SkinPart = {
   id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
     // Tail feathers: drops from the lower back to [x, y], lowest first
-    for (const [x, y] of [[-38, 31], [-41, 21.5], [-41, 11.5], [-37.5, 2]] as const) {
+    for (const [x, y] of [[-30, 41], [-37, 37], [-40.5, 30.5]] as const) {
       const dx = (x + 16) * 0.24, dy = (y - 26) * 0.24;
       ctx.beginPath(); ctx.moveTo(-16, 26); ctx.bezierCurveTo(x - dx + dy, y - dy - dx, x + dy, y - dx, x, y);
       ctx.bezierCurveTo(x - dy, y + dx, x - dx - dy, y - dy + dx, -16, 26); ctx.closePath(); fillStroke(ctx, TAIL, f.tint?.edge ?? EDGE);
@@ -52,9 +52,9 @@ export const chickenbody: SkinPart = {
       for (const x of [-9, 12]) { ctx.moveTo(x - 6.5, 40.3); ctx.lineTo(x, 35); ctx.lineTo(x + 6.5, 40.3); ctx.moveTo(x, 35); ctx.lineTo(x, 40.8); }
       ctx.stroke();
     }
-    // Front wing, spread from the shoulder, and the same one mirrored and slimmer along the back edge of the body
-    for (const [x0, sx, sy] of [[1, -0.8, 0.95], [0, 1, 1]] as const) {
-      ctx.save(); ctx.translate(x0, 0); ctx.scale(sx, sy); ctx.lineWidth = 1.8;
+    // Pair of wings, spread from the shoulder
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.scale(s, 1); ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, 0, 40, 7, 41, 23); ctx.quadraticCurveTo(38, 25.5, 35.5, 22.5);
       ctx.quadraticCurveTo(35.5, 27.5, 33, 29.5); ctx.quadraticCurveTo(29, 28.5, 28.5, 24.5); ctx.quadraticCurveTo(27, 27.5, 24.5, 27); ctx.bezierCurveTo(20, 20, 18, 12, 21, 6); ctx.closePath();
       fillStroke(ctx, fill, edge);

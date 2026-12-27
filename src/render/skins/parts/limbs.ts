@@ -29,13 +29,12 @@ export function tubes(ctx: CanvasRenderingContext2D, lines: readonly Tube[], fil
   ctx.lineWidth = 1.8;
 }
 
-/** Furry arms, open at the shoulder: two that hang beside the body, and a slim one along the back edge of it that leaves the tail free. */
+/** Pair of furry arms, open at the shoulder: they hang beside the body and end outside it. */
 const ARMS = {
   back: [-21, 3, -30, 2, -37, 9, -40, 19, -42.5, 29, -31, 32, -28.5, 24, -27, 19, -25, 16, -20, 12.5],
   front: [22, 3, 31, 2, 37, 9, 40, 19, 42.5, 29, 31.5, 32, 29, 24, 27.5, 19, 26, 16, 21, 12.5],
-  resting: [-25, 4, -31, 5, -33.5, 13, -32.5, 21, -31.5, 29, -23, 29, -22.5, 22, -22, 18, -21.5, 15, -20, 11],
 } as const;
-/** One arm of `ARMS`; `paw` colours its end, `toes` draws two toe lines there (not on the slim arm). */
+/** One arm of `ARMS`; `paw` colours its end, `toes` draws two toe lines there. */
 export function arm(ctx: CanvasRenderingContext2D, which: keyof typeof ARMS, fill: string, edge: string, paw?: string, toes = false): void {
   const p = ARMS[which], s = Math.sign(p[0]);
   const outline = (): void => {
@@ -49,7 +48,7 @@ export function arm(ctx: CanvasRenderingContext2D, which: keyof typeof ARMS, fil
     ctx.fillStyle = paw; ctx.fill(); ctx.restore();
     outline(); ctx.stroke();
   }
-  if (!toes || which === 'resting') return;
+  if (!toes) return;
   ctx.save(); ctx.lineWidth = 1.3; ctx.beginPath();
   ctx.moveTo(s * 36.8, 28); ctx.lineTo(s * 36.2, 24.5); ctx.moveTo(s * 33, 28); ctx.lineTo(s * 33.2, 24.5);
   ctx.stroke(); ctx.restore();

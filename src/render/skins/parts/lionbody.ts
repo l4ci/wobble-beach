@@ -13,7 +13,7 @@ const STROKES = [
 
 /**
  * Lion costume: tawny fur suit with a cream belly toward the facing side (`facing`, +x = front), a few
- * fur strokes and a small chest tuft in the mane colour at the neckline. The tail rises behind the back and ends in a
+ * fur strokes and a small chest tuft in the mane colour at the neckline. The tail lies low behind the back arm and ends in a
  * tuft of the mane colour; arms and feet end in cream paws. The neckline stays below the face.
  */
 export const lionbody: SkinPart = {
@@ -21,9 +21,9 @@ export const lionbody: SkinPart = {
   drawBehind(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
-    tentacle(ctx, [[-16, 34], [-26, 40], [-38, 38], [-37, 25], [-36.5, 19], [-36, 15], [-36, 11]], 2.6, 2, f.tint?.fill ?? FILL, edge);
-    ctx.beginPath(); ctx.moveTo(-35.5, 15); ctx.quadraticCurveTo(-42.5, 13, -41, 4); ctx.lineTo(-38.8, 6.5); ctx.quadraticCurveTo(-38.5, 1, -35, -2.5);
-    ctx.quadraticCurveTo(-33.8, 1.5, -33.2, 5.5); ctx.lineTo(-31, 3.5); ctx.quadraticCurveTo(-28.5, 12, -35.5, 15); ctx.closePath(); fillStroke(ctx, FUR, edge);
+    tentacle(ctx, [[-12, 34], [-18, 40], [-24, 41], [-29, 39.5], [-31, 39], [-32, 38], [-33, 37]], 2.4, 2, f.tint?.fill ?? FILL, edge);
+    ctx.beginPath(); ctx.moveTo(-30, 39.5); ctx.quadraticCurveTo(-33, 45, -40, 42); ctx.lineTo(-38, 40.5); ctx.quadraticCurveTo(-42, 38, -42, 33);
+    ctx.quadraticCurveTo(-39, 34, -37, 35); ctx.lineTo(-37, 32); ctx.quadraticCurveTo(-29, 33, -30, 39.5); ctx.closePath(); fillStroke(ctx, FUR, edge);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -51,7 +51,7 @@ export const lionbody: SkinPart = {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
     pawFeet(ctx, BELLY, edge);
-    arm(ctx, 'resting', fill, edge, BELLY, true); arm(ctx, 'front', fill, edge, BELLY, true);
+    arm(ctx, 'back', fill, edge, BELLY, true); arm(ctx, 'front', fill, edge, BELLY, true);
     ctx.restore();
   },
 };

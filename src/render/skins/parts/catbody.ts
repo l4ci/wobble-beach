@@ -6,14 +6,14 @@ const FILL = '#2a2630', EDGE = '#0d0b12', CHEST = '#8a8494', CHEST_EDGE = '#5550
 
 /**
  * Cat costume: black fur suit with a light grey chest bib below the neck toward the facing side, shaggy at the bottom
- * (`facing`, +x = front); fine lighter fur strokes keep the dark suit readable. The tail rises behind the back, the arms
+ * (`facing`, +x = front); fine lighter fur strokes keep the dark suit readable. The tail curls low behind the back arm, the arms
  * and feet end in light grey paws. The neckline stays below the face.
  */
 export const catbody: SkinPart = {
   id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
-    tentacle(ctx, [[-16, 34], [-26, 40], [-39, 38], [-37, 24], [-35.5, 14], [-40, 9], [-37.5, 1]], 3.6, 2.8, f.tint?.fill ?? FILL, LIMB_EDGE);
+    tentacle(ctx, [[-12, 35], [-20, 41], [-28, 41.5], [-34, 40.5], [-38, 40], [-39.5, 38], [-39.3, 35]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -40,7 +40,7 @@ export const catbody: SkinPart = {
     const fill = f.tint?.fill ?? FILL;
     beginBody(ctx, f);
     pawFeet(ctx, CHEST, CHEST_EDGE);
-    arm(ctx, 'resting', fill, LIMB_EDGE, CHEST, true); arm(ctx, 'front', fill, LIMB_EDGE, CHEST, true);
+    arm(ctx, 'back', fill, LIMB_EDGE, CHEST, true); arm(ctx, 'front', fill, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
 };
