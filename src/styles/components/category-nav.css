@@ -1,0 +1,12 @@
+/* Category buttons (#2934): icon, or the worn item, over the name. The strip is a chip row; only the strip's own layout says whether
+   it is a row or a column, the buttons are the same. A row shows five and a half buttons, so the cut one tells that more follow. */
+.cat-nav{--cat-gap:6px;--cat-w:calc((100% - 5 * var(--cat-gap)) / 5.5);--cat-h:48px;gap:var(--cat-gap)}
+/* 4.2, not 4.5: with the chosen button in the middle, 4.5 ends exactly between two buttons. */
+@media (max-width:360px){.cat-nav{--cat-w:calc((100% - 3.2 * var(--cat-gap)) / 4.2)}}
+.cat-nav .chip{flex:none;flex-direction:column;justify-content:center;gap:0;box-sizing:border-box;width:var(--cat-w);min-width:max-content;height:var(--cat-h);padding:0 4px;border-width:2.5px;border-radius:13px;box-shadow:0 2px 0 var(--ink);font-size:11px;line-height:13px}
+/* A wide row holds all twelve: a short name gives room to a long one. */
+@media (min-width:600px){.cat-nav{--cat-h:54px;--cat-w:clamp(44px,calc((100% - 11 * var(--cat-gap)) / 12),84px);justify-content:safe center}.cat-nav .chip{flex:0 1 var(--cat-w)}}
+.cat-nav .ci{min-width:32px;display:flex;align-items:center;justify-content:center;height:26px;font-size:20px}
+.cat-art{position:static;display:block;flex:none;width:27px;height:27px}   /* the page's canvas rule is fixed to the screen */
+.cat-color{box-sizing:border-box;width:21px;height:21px;border:2.5px solid var(--ink);border-radius:50%}
+.cat-nav ~ .scroll-fade-edge:is([data-edge="l"],[data-edge="r"]){width:34px}

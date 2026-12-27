@@ -1,12 +1,12 @@
-/* Reactions: radial menu and touch button. Drawn symbols (#1107) in the --ink colour. */
+/* Reactions: radial menu and touch button. The slots show the device's emojis (#2940); .sign is the text for a device without them. */
 .reaction-wheel{position:fixed;width:0;height:0;z-index:7;pointer-events:none}
 .reaction-wheel[hidden]{display:none}
-.reaction-slot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);pointer-events:none;transition:transform .08s}
-.reaction-slot>svg{display:block;width:30px;height:30px;color:var(--ink)}
+.reaction-slot{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);color:#fff;font:28px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);pointer-events:none;transition:transform .08s}
+.reaction-slot.sign{font:20px/1 "Luckiest Guy","Luckiest Guy Fallback","Arial Black",Impact,sans-serif}
 .reaction-wheel.touch .reaction-slot{pointer-events:auto}
-.reaction-slot.on{background:rgba(255,255,255,.85);transform:scale(1.2)}
+.reaction-slot.on{background:rgba(255,255,255,.85);color:var(--ink);transform:scale(1.2)}
 .reaction-wheel.locked .reaction-slot{opacity:.35;filter:grayscale(1)}
-.reaction-wheel.locked .reaction-slot.on{transform:none;background:rgba(0,0,0,.45)}
+.reaction-wheel.locked .reaction-slot.on{transform:none;background:rgba(0,0,0,.45);color:#fff}
 .reaction-wait{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:14px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
 /* Touch picker of a single touch player (#1359): opens at the button as a grid below it (#2197), right edge flush with the button, so the same finger picks.
    Portrait two columns (narrow width), landscape three columns (little height). In local two-player it stays radial around the own wobble. */

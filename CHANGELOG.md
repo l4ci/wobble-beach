@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.37.0 — 2026-12-27
+
+Watch online matches live, play tournaments with your friends, and wear twelve new costumes.
+
+## New
+- Watch running online matches live. The Online section shows which matches are on, and an eye shows how many people are watching.
+- Play online tournaments with friends. Open a room for 4, 8 or 16 places, send the link, and everyone plays the same bracket on their own device.
+- Twelve costume sets: unicorn, bodybuilder, astronaut, fighter pilot, golfer, masked avenger, musketeer, soldier, robot, dinosaur, wizard and flamingo. The robot comes with its own ball.
+
+## Improved
+- After a lost network, an online match continues much sooner.
+- Both players see an online match more closely in step.
+- All nine arenas have taller backgrounds. The stadium is calmer, and the crowd wave comes less often.
+- The wardrobe shows more items at once on phones and upright tablets.
+- Reactions are normal emojis again.
+- The applause lasts longer and fades out.
+- The menu loads faster.
+
+## Fixed
+- A profile switch is kept when you reload the page right away.
+- The wardrobe panel reaches the edge of the screen on phones.
+- Security, performance and server optimisations.
+
+## Stats
+195 commits, 748 files changed, +20007 −4209 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.36.0...v0.37.0
+
 ## v0.36.0 — 2026-12-26
 
 Save your favourite outfits, and hear each arena.

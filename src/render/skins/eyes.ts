@@ -264,7 +264,33 @@ const pixeleyes = shapedEye('pixeleyes', ctx => {
   ctx.lineTo(-4.4, 6.2); ctx.lineTo(-4.4, 4); ctx.lineTo(-6.6, 4); ctx.lineTo(-6.6, -4); ctx.lineTo(-4.4, -4);
 }, true);
 
+const LAMP = { fill: '#19cfe8', edge: '#1d2340' };
+
+/** Robot lamps: bright cyan light in a dark round housing. The light changes its shape with the expression; no glow, no brow. */
+function lamp(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
+  const c = f.tint ?? LAMP;
+  ctx.beginPath(); ctx.arc(0, 0, 7.2, 0, TAU); ctx.fillStyle = c.edge; ctx.fill(); stroke(ctx, '#dfe7f6', 1.3);
+  if (kind === 'cheer') {
+    ctx.beginPath(); ctx.moveTo(-4, 2); ctx.quadraticCurveTo(0, -5.5, 4, 2); stroke(ctx, c.fill, 2.8);
+    ctx.beginPath(); ctx.moveTo(-3.6, 1.4); ctx.quadraticCurveTo(0, -5, 3.6, 1.4); stroke(ctx, '#eafcff', 0.9);
+  } else {
+    const r = kind === 'jump' ? 5.8 : 5;
+    ctx.save(); ctx.beginPath();
+    // the housing cuts the light: a slanted lid on a smash, a low half lamp on a lost point
+    if (kind === 'smash') { ctx.moveTo(-7, side > 0 ? -4.5 : 0.5); ctx.lineTo(7, side > 0 ? 0.5 : -4.5); ctx.lineTo(7, 7); ctx.lineTo(-7, 7); ctx.closePath(); }
+    else ctx.rect(-7, kind === 'lost' ? 0 : -7, 14, 14);
+    ctx.clip();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = c.fill; ctx.fill();
+    ctx.beginPath(); ctx.arc(gx * 0.7, gy * 0.7, r * 0.62, 0, TAU); ctx.fillStyle = '#8ff6ff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(gx * 0.9, gy * 0.9 + (kind === 'lost' ? 1.8 : 0), r * 0.32, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
+  roboteyes: { id: 'roboteyes', swatch: LAMP.fill, draw: lamp },
   stareyes, hearteyes, pixeleyes,
   candyeyes: { id: 'candyeyes', swatch: CANDY.fill, draw: candy },
   charcoaleyes: { id: 'charcoaleyes', swatch: CHARCOAL.fill, draw: charcoal },

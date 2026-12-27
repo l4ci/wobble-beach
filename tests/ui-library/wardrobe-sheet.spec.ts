@@ -11,31 +11,24 @@ async function open(page: Page, width: number, height: number): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 }
-// The second chip row (#2608) costs one control row: ctl-h plus its 19px of padding and margin.
-const secondRow = (page: Page) => page.locator('.cardwrap').evaluate(el => {
-  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;height:calc(var(--ctl-h) + 19px)'; el.append(probe);
-  const h = probe.getBoundingClientRect().height; probe.remove(); return h;
-});
-// The sheet grows by that row only on a phone from 840px of height; elsewhere the grid gives it up (--inv-chip-row is 0px).
-const sheetGain = (page: Page) => page.locator('.cardwrap').evaluate(el => getComputedStyle(el).getPropertyValue('--inv-chip-row').trim() !== '0px');
-const chipRow = async (page: Page) => (await sheetGain(page)) ? secondRow(page) : 0;
+/** The beach the lowered sheet leaves free (#2934): half the room inside the safe area less 146px, 44 % on a tablet, never under 186px. */
+const beach = (width: number, height: number, inset = 0) => Math.max(186, width >= 600 ? (height - inset) * 0.44 : (height - inset) / 2 - 146);
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
-test('portrait: a bottom sheet with sand fill, ribbon and X, gold and Rarity in its title row; the scene is not dimmed', async ({ page }) => {
+test('portrait: a bottom sheet with sand fill; gold, arrow, filter and X on its edge; the scene is not dimmed', async ({ page }) => {
   await open(page, 390, 844);
   const sheet = await box(page, '.cardwrap');
   expect(sheet.w).toBe(390);
   expect(Math.round(sheet.bottom)).toBe(844);
-  expect((sheet.h - 32 - await chipRow(page)) / 844, 'the sheet is 52 % plus the 32px title row of a narrow sheet plus one chip row').toBeCloseTo(0.52, 2);
+  expect(sheet.y, 'the lowered sheet').toBeCloseTo(beach(390, 844), 0);
   expect(await page.locator('#menu').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-  await expect(page.locator('.cardwrap > .ptitle')).toBeVisible();
-  await expect(page.locator('#inv-back.pclose')).toBeVisible();
-  // #2607: gold and "Rarity ?" are the sheet's title row, on the line under the ribbon of a narrow sheet.
-  const gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help'), ribbon = await box(page, '.cardwrap > .ptitle');
-  expect(Math.min(gold.y, help.y), 'the title row is on the sheet').toBeGreaterThanOrEqual(sheet.y);
-  expect(Math.min(gold.y, help.y), 'the title row is under the ribbon').toBeGreaterThanOrEqual(ribbon.bottom);
-  expect(gold.h, 'gold is small').toBeLessThanOrEqual(32);
+  await expect(page.locator('.cardwrap > .ptitle')).toBeHidden();
+  // #2934: the four stand in one line, their middle on the sheet's edge.
+  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-pull', '#inv-rarity-help .helpbtn', '#inv-back.pclose']) {
+    const b = await box(page, selector);
+    expect(Math.abs(b.y + b.h / 2 - sheet.y), `${selector} stands on the edge`).toBeLessThanOrEqual(4);
+  }
 });
 
 test('landscape: a side panel on the right that leaves room for its ribbon', async ({ page }) => {
@@ -65,7 +58,7 @@ test('the item grid keeps 180px at 390px height; below that the sheet scrolls in
 });
 
 for (const [width, height] of [[390, 844], [390, 700]] as const) {
-  test(`the sheet has one height for every category at ${width}x${height}; the grid is one chip row taller where there is no second row`, async ({ page }) => {
+  test(`the sheet has one height for every category at ${width}x${height}`, async ({ page }) => {
     await open(page, width, height);
     const sheets = new Set<number>(), grids = new Map<string, number>();
     for (const cat of ['head-top', 'color', 'ball', 'hair', 'body']) {
@@ -74,15 +67,16 @@ for (const [width, height] of [[390, 844], [390, 700]] as const) {
       grids.set(cat, Math.round((await box(page, '#inv-grid')).h));
     }
     expect([...sheets], 'one sheet height').toHaveLength(1);
-    expect(new Set(['head-top', 'color', 'hair', 'body'].map(c => grids.get(c))).size, 'Wobble categories share one grid height').toBe(1);
-    expect(grids.get('ball')! - grids.get('head-top')!, 'a category without a second row gets its room').toBeCloseTo(await secondRow(page), -1);
+    expect(new Set(grids.values()).size, 'one grid height: no category has a second row').toBe(1);
   });
 }
 
-test('the sheet grows by the second chip row only on a phone from 840px of height (#2608)', async ({ page }) => {
-  for (const [width, height, gain] of [[390, 844, true], [393, 852, true], [414, 840, true], [414, 836, false], [390, 700, false], [320, 568, false], [768, 1024, false]] as const) {
+test('the sheet leaves the same share of the beach on every upright screen, and little of it pulled up (#2934)', async ({ page }) => {
+  for (const [width, height, raised] of [[390, 844, 0.155 * 844], [414, 836, 0.155 * 836], [390, 664, 110], [320, 568, 26], [768, 1024, 0.155 * 1024]] as const) {
     await open(page, width, height);
-    expect(await sheetGain(page), `${width}x${height}`).toBe(gain);
+    expect((await box(page, '.cardwrap')).y, `${width}x${height}`).toBeCloseTo(beach(width, height), 0);
+    await page.locator('#inv-pull').click();
+    expect((await box(page, '.cardwrap')).y, `${width}x${height} pulled up`).toBeCloseTo(raised, 0);
   }
 });
 
@@ -111,16 +105,17 @@ test('freckles use the canonical thumbnail in the wardrobe sheet', async ({ page
   await thumb.screenshot({ path: info.outputPath('freckles-wardrobe.png') });
 });
 
-test('320px wide: nothing overflows sideways and the gold does not meet the ribbon', async ({ page }) => {
+test('320px wide: nothing overflows sideways and the gold does not meet the arrow', async ({ page }) => {
   await open(page, 320, 568);
   const card = await page.locator('#m-inventory').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   expect(card.sw).toBeLessThanOrEqual(card.cw);
   expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const sheet = await box(page, '.cardwrap'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help');
-  expect(Math.min(gold.y, help.y), 'the title row is on the sheet').toBeGreaterThanOrEqual(sheet.y);
-  expect(gold.right, 'gold and "Rarity ?" do not meet').toBeLessThan(help.x);
+  const sheet = await box(page, '.cardwrap'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help'), pull = await box(page, '#inv-pull');
+  expect(Math.min(gold.y, help.y), 'the controls are on the edge').toBeGreaterThanOrEqual(sheet.y - 22);
+  expect(gold.right, 'gold and the arrow do not meet').toBeLessThan(pull.x);
+  expect(pull.right, 'the arrow and the filter do not meet').toBeLessThan(help.x);
   expect(help.right).toBeLessThanOrEqual(320);
-  expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
+  expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(136);
   for (const tile of await page.locator('#inv-grid .inv-tile').all()) {
     const b = await tile.evaluate(el => { const r = el.getBoundingClientRect(), g = el.closest('#inv-grid')!.getBoundingClientRect(); return r.left >= g.left - 1 && r.right <= g.right + 1; });
     expect(b).toBe(true);
@@ -145,23 +140,21 @@ for (const size of SIZES) {
       const rows = new Set([...document.querySelectorAll('#inv-grid .inv-tile')].map(t => t.getBoundingClientRect())
         .filter(t => t.top >= top - 0.5 && t.bottom <= bottom + 0.5).map(t => Math.round(t.top)));
       const shown = (s: string) => { const b = r(s); return b.top >= 0 && b.bottom <= innerHeight && getComputedStyle(document.querySelector(s)!).visibility === 'visible'; };
-      const gain = getComputedStyle(document.querySelector('.cardwrap')!).getPropertyValue('--inv-chip-row').trim() !== '0px';
       const scrolls = document.querySelector('#m-inventory')!.scrollHeight > document.querySelector('#m-inventory')!.clientHeight;
       const sheet = r('.cardwrap'), head = r('#m-inventory > .ov-head');
-      return { rows: rows.size, scrolls, gain, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
+      return { rows: rows.size, scrolls, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
     });
     const portrait = size.height > size.width;
-    // #2608: from 840px of height the portrait sheet is one chip row taller, so a full row shows above the footer on a two-row category. Below that
-    // (and in the landscape panel) the grid keeps its 180px minimum and the sheet scrolls a little, as it did on main at 320x568.
-    if (portrait && facts.gain) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
+    // Upright (#2934) a full row always shows above the footer. In the landscape panel the grid keeps its 180px minimum and a two-row category scrolls.
+    if (portrait) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
     else expect(facts.scrolls, 'a two-row category scrolls the sheet').toBe(true);
     expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     if (portrait) {
-      // AC-4 and #2608: 60 % of the room inside the safe area up to 700 px of height, 52 % above, plus one chip row and the room for the home bar (#2933).
-      expect((facts.sheet - size.inset - 32 - await chipRow(page)) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
+      // The beach is a share of the room inside the safe area, and the room for the home bar is in the sheet (#2933).
+      expect(size.height - facts.sheet).toBeCloseTo(beach(size.width, size.height, size.inset), 0);
     }
     // #2607: the title row hangs on the sheet.
-    expect(facts.headTop, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetTop - 20);
+    expect(facts.headTop, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetTop - 22);
     expect(facts.headLeft, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetLeft);
   });
 }
@@ -210,10 +203,10 @@ test('one footer height with and without the colour strip, the same on showcase 
     withStrip.push(await footHeight(page, '.inv-foot'));
   }
   expect(new Set(withStrip).size, `strip footer heights ${STRIP_KINDS.map((k, i) => `${k} ${withStrip[i]}`).join(', ')}`).toBe(1);
-  expect(withStrip[0], 'with the strip: caption plus one row').toBe(82);
+  expect(withStrip[0], 'with the strip: caption plus one row of 44px targets (#2934)').toBe(90);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'purchase-386x534');
   const plain = await footHeight(page, '.inv-foot');
-  expect(plain, 'without the strip: the same caption above the buttons').toBe(82);
+  expect(plain, 'without the strip: the same caption above the buttons').toBe(90);
   // The showcase bar of the same content has the wardrobe's height (item-bar case: a part with colours, a part without).
   for (const [state, height] of [['showcase-part-colours-buyable', withStrip[0]], ['showcase-part-plain-buyable', plain]] as const) {
     await openVerifiedFrame(page, 'item-bar', state);
@@ -224,9 +217,7 @@ test('one footer height with and without the colour strip, the same on showcase 
   const colours = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
-    const gain = getComputedStyle(document.querySelector('.cardwrap')!).getPropertyValue('--inv-chip-row').trim() !== '0px';
-    const scrolls = document.querySelector('#m-inventory')!.scrollHeight > document.querySelector('#m-inventory')!.clientHeight;
-    return { foot: Math.round(foot.height), gain, scrolls, rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
+    return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
       oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2,
       // The bar stays a real box (catalog.spec.ts screenshots it, sizeGrid reads its offsetHeight) and holds the price and both buttons.
       barHolds: (() => { const bar = r('#inv-buybar'); return bar.width > 0 && bar.height > 0 && ['#inv-buy-price', '#inv-buy', '#inv-no'].every(s => {
@@ -236,10 +227,8 @@ test('one footer height with and without the colour strip, the same on showcase 
   });
   expect(colours.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
   expect(colours.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
-  expect(colours.foot, 'the footer of a part with colours: caption plus one row').toBe(82);
-  // #2608: a full row shows above the footer where the sheet has the chip row; on a shorter screen the grid keeps its 180px minimum and the sheet scrolls.
-  if (colours.gain) expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
-  else expect(colours.scrolls, 'a two-row category scrolls the sheet').toBe(true);
+  expect(colours.foot, 'the footer of a part with colours: caption plus one row').toBe(90);
+  expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
   expect(colours.oneRow, 'the strip and the buttons share one row').toBe(true);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
   const strip = await page.locator('#inv-vbar').evaluate(el => {
@@ -272,10 +261,10 @@ test('320x568 in German (long labels): every footer state keeps its content heig
       foot: Math.round(document.querySelector('.inv-foot')!.getBoundingClientRect().height),
       buttons: [...document.querySelectorAll<HTMLElement>('#inv-buy, #inv-no')].map(b => {
         const r = b.getBoundingClientRect();
-        return { one: r.height <= 36 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
+        return { one: r.height <= 46 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
-    expect(f.foot, `${kind}: footer height`).toBe(82);
+    expect(f.foot, `${kind}: footer height`).toBe(90);
     expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
   }
 });
@@ -304,13 +293,10 @@ test.describe('category swipe', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForTimeout(50);
     };
-    // The swipe walks the tabs in visual order: level 1, with Wobble replaced by its second row (#2608). The selected tab is the lowest row's.
-    const current = () => page.locator('#inv-subcats:not([hidden]) [aria-selected="true"], #inv-cats [aria-selected="true"]').last().getAttribute('data-chip');
-    const level1 = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
-    expect(level1, 'this case runs no season').not.toContain('seasons');
-    await pickTab(page, 'wobble');
-    const second = await page.locator('#inv-subcats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
-    const chips = level1.flatMap(id => id === 'wobble' ? second : [id]);
+    // The swipe walks the tabs in the order of the one upright row (#2934).
+    const current = () => page.locator('#inv-cats [aria-selected="true"]').getAttribute('data-chip');
+    const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    expect(chips, 'this case runs no season').not.toContain('seasons');
     await pickTab(page, chips[1]!);
     const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + Math.min(60, grid.h / 2);
     await swipe(x + 60, y, -120, 10);
@@ -337,9 +323,9 @@ test.describe('category swipe', () => {
   });
 });
 
-// Review of #1647: the header above the figure is part of the wardrobe; an outside tap on the beach still closes it.
+// Review of #1647: the header above the figure is part of the wardrobe; an outside tap on the beach still closes the side panel, and leaves the upright sheet open (#2934).
 for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 400]]] as const) {
-  test(`${width}x${height}: a tap on the gold or "Rarity ?" keeps the wardrobe open; a tap on the beach closes it`, async ({ page }) => {
+  test(`${width}x${height}: a tap on the gold or "Rarity ?" keeps the wardrobe open; a tap on the beach ${height > width ? 'does too' : 'closes it'}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await navigateCase(page, 'wardrobe-dismiss', { frame: true, query: '&verify=off' });
     await expect(page.locator('#m-inventory')).toBeVisible();
@@ -353,7 +339,8 @@ for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 4
     await expect(page.locator('#m-inventory'), '"Rarity ?" keeps the wardrobe').toBeVisible();
     await page.locator('#inv-rarity-help .helpbtn').click();
     await page.mouse.click(beach[0], beach[1]);
-    await expect(page.locator('#m-inventory'), 'a tap on the beach closes the wardrobe').toBeHidden();
+    await page.waitForTimeout(100);
+    await expect(page.locator('#m-inventory'), 'the tap on the beach').toBeVisible({ visible: height > width });
   });
 }
 
@@ -366,7 +353,7 @@ test('after a touch swipe the next keyboard activation of a tile is not swallowe
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 60, y }] });
   for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 60 - 15 * i, y }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(page.locator('#inv-subcats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
+  await expect(page.locator('#inv-cats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
   await page.waitForTimeout(600);
   const cap = page.locator('#inv-grid .inv-main[data-part="cap"]');
   await cap.focus();

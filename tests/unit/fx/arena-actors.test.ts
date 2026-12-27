@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_TICKS_PER_SECOND, ARENA_ACTORS } from '../../../src/config/arena-actors';
+import { ACTOR_TICKS_PER_SECOND, ARENA_ACTORS, WAVE_BREAK_SECONDS } from '../../../src/config/arena-actors';
 import { ARENAS, type Arena } from '../../../src/config/arenas';
 import { actorTurn } from '../../../src/fx/arena-actors';
 import { updateGimmicks } from '../../../src/fx/gimmicks';
@@ -25,8 +25,8 @@ function run(arena: Arena, seed: number, ticks: number, over: object = {}) {
 
 describe('arena actors take their turns from the scenery plan', () => {
   it('names an actor only in arenas that have one, and only for some entries', () => {
-    const draws = [...Array(400).keys()].map(i => ({ seed: (i * 2654435761) >>> 0 }));
-    for (const arena of ARENAS) {
+    const draws = [...Array(400).keys()].map(i => ({ index: i, seed: (i * 2654435761) >>> 0 }));
+    for (const arena of ARENAS.filter(a => a !== 'stadium')) {
       const turns = draws.map(d => actorTurn(arena, d));
       if (!ARENA_ACTORS[arena]) expect(turns.every(t => t === null), arena).toBe(true);
       else {
@@ -38,6 +38,29 @@ describe('arena actors take their turns from the scenery plan', () => {
     }
   });
 
+  it('2942 leaves a long break between two crowd waves, whatever the seed', () => {
+    const length = ARENA_ACTORS.stadium![0]!.seconds;
+    let waves = 0, seconds = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      let last = -Infinity;
+      for (const d of sceneryDraws(seed * 7919)) {
+        if (d.index >= 100) { seconds += d.atTick / ACTOR_TICKS_PER_SECOND; break; }
+        if (actorTurn('stadium', d) !== 'wave') continue;
+        const at = d.atTick / ACTOR_TICKS_PER_SECOND;
+        expect(at - last - length, `seed ${seed}, entry ${d.index}`).toBeGreaterThanOrEqual(WAVE_BREAK_SECONDS);
+        last = at; waves++;
+      }
+    }
+    expect(seconds / waves, 'mean seconds between two waves').toBeGreaterThan(150);
+    expect(seconds / waves, 'the wave still comes').toBeLessThan(300);
+  });
+
+  it('2942 answers for one entry alone, so a device that joins late shows the same wave', () => {
+    const all = [...Array(60)].map((_, i) => i), draws = sceneryDraws(4242), list = all.map(() => draws.next().value);
+    expect(list.slice(30).map(d => actorTurn('stadium', d))).toEqual(list.map(d => actorTurn('stadium', d)).slice(30));
+    expect(list.some(d => actorTurn('stadium', d) === 'wave')).toBe(true);
+  });
+
   it('covers the actors the first look called out', () => {
     const ids = Object.values(ARENA_ACTORS).flatMap(list => list!.map(a => a.id));
     for (const id of ['train', 'rover', 'wave', 'toucan', 'skier', 'cableCar', 'hayBale']) expect(ids).toContain(id);
@@ -45,7 +68,7 @@ describe('arena actors take their turns from the scenery plan', () => {
 
   it('keeps every arena with actors empty before the first plan entry and between turns', () => {
     for (const arena of ARENAS.filter(a => ARENA_ACTORS[a])) {
-      const { seen } = run(arena, 12345, 60 * 140);
+      const { seen } = run(arena, 12345, 60 * (arena === 'stadium' ? 600 : 140));
       expect(seen.slice(0, FIRST_SCENERY_TICK - 1).every(s => s.length === 0), `${arena} early`).toBe(true);
       const idle = seen.filter(s => s.length === 0).length;
       expect(idle / seen.length, `${arena} idle share`).toBeGreaterThan(0.3);

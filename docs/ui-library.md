@@ -205,7 +205,7 @@ These views use local data and safe action ports; they neither activate quests n
 
 ## Icon approval contact sheet
 
-`icon-set` enumerates the device, rule, cosmetic, mark and reaction drawings through the production `icon(id, registry)` adapter. It also shows the existing achievement wrapper and licensed country flags. Replacement emoji labels belong only to this catalog fixture. The flag adapter isolates each SVG in an image; its full MIT notice remains linked to `docs/licences.md` and `src/ui/components/FLAG-ICONS-LICENSE.txt`.
+`icon-set` enumerates the device, rule, cosmetic and mark drawings through the production `icon(id, registry)` adapter. It also shows the existing achievement wrapper and licensed country flags. Replacement emoji labels belong only to this catalog fixture. The flag adapter isolates each SVG in an image; its full MIT notice remains linked to `docs/licences.md` and `src/ui/components/FLAG-ICONS-LICENSE.txt`.
 
 The comparison columns show sand and day panel at 16/24/32px, including flag previews at 16×12, 24×18 and 32×24. UI panels stay light at night (the game night is only the match scene), so the sheet has no night surface; a future dark night panel brings its own case. The browser spec asserts the effective 2.2px achievement stroke and the classification counts above. It captures the device/rule screen cases at 320×568 and 844×390. This is not a canvas parity check.
 

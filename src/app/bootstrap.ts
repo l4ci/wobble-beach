@@ -77,8 +77,8 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   await applyLanguage(null, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   applyDocumentLanguage();
   // The robot and the neutral flag for the canvas HUD decode beside the storage loads; the flags of the stored profiles follow
-  // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags and
-  // the reaction drawings decode on demand, and the canvas holds a label or bubble back until its drawing is ready (#1460).
+  // once they are loaded. The start screen waits for them, so the first frames draw no name without its mark. Other flags
+  // decode on demand, and the canvas holds a label back until its drawing is ready (#1460).
   const bootMarks = prepareParticipantMarks([{ kind: 'bot' }, countryMark(null)]);
   const { step, draw, menu, tournamentSetup, openRoomLink, sweepOpenMatches, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible, syncBoard, sendReferral, warmScreens, preloadScreens, addressScreen } = wireApp(core);
   // Test builds mount the late screens before the start menu (below); their code loads meanwhile, beside the boot reads.

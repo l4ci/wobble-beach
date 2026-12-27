@@ -5,10 +5,10 @@ export const GOLD_COIN = '<svg class="gold-icon" viewBox="0 0 24 24" aria-hidden
 
 /**
  * Header row of the shop and wardrobe overlays (#1238): the gold balance at the ribbon's left, the rarity help ("Rarity ?") at its right.
- * `prefix` names the ids: `<prefix>-gold` for the amount, `<prefix>-rarity-help` for the help host.
+ * `prefix` names the ids: `<prefix>-gold` for the amount, `<prefix>-rarity-help` for the help host. `middle` is markup between the two.
  */
-export function overlayHeadHtml(prefix: string): string {
+export function overlayHeadHtml(prefix: string, middle = ''): string {
   const p = esc(prefix);
-  return `<div class="ov-head"><div class="gold-chip"><span class="sr-only" data-i18n="screens.common.yourGold"></span>${GOLD_COIN}<b id="${p}-gold" aria-live="polite">0</b></div>` +
+  return `<div class="ov-head"><div class="gold-chip"><span class="sr-only" data-i18n="screens.common.yourGold"></span>${GOLD_COIN}<b id="${p}-gold" aria-live="polite">0</b></div>${middle}` +
     `<div class="rarity-help" id="${p}-rarity-help"></div></div>`;
 }

@@ -24,6 +24,7 @@ back-control per-state-atom
 boot-error per-state-atom
 canvas-arena-actors single-sheet-atom
 canvas-arena-edges single-sheet-atom
+canvas-arena-screens single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
@@ -41,6 +42,7 @@ canvas-monocle single-sheet-atom
 canvas-octopus single-sheet-atom
 canvas-patterns single-sheet-atom
 canvas-present-ball single-sheet-atom
+canvas-reaction-bubbles single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
 canvas-seasons single-sheet-atom
@@ -389,6 +391,7 @@ wardrobe-snowman-owned composition
 wardrobe-tile-states composition
 wardrobe-title-row-few composition
 wardrobe-title-row-many composition
+wardrobe-upright composition
 wardrobe-variant-bar composition
 watch-list composition
 watch-list-empty composition

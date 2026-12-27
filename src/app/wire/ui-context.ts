@@ -12,7 +12,9 @@ import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
-import { currentCourtZoomFloor } from '../../render/view';
+import { currentCourtZoomFloor, view } from '../../render/view';
+import { GROUND } from '../../config/constants';
+import { figureCategory } from '../../game/wardrobe-figure';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { LiveWatchUi } from '../../ui/contracts/live-watch';
@@ -180,6 +182,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
+      figureCategoryAt: (x, y) => figureCategory((x - view.ox) / view.s - blobs[0].x, (y - view.oy) / view.s - GROUND),
     },
     actions: actionsContext(h, setLanguage),
     profileActions,

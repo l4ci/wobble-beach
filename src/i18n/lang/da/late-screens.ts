@@ -253,4 +253,5 @@ export const daLateScreens = {
   'screens.career.state.locked': "Låst",
   'screens.career.replay': "Spil igen",
   'screens.publicProfile.provisional': 'foreløbig',
+  'screens.inv.largerList': 'Større liste',
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

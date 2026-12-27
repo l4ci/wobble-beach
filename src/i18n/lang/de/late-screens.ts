@@ -247,4 +247,5 @@ export const deLateScreens = {
   "account.delete.rate-limited": "Zu viele Löschversuche. Bitte warte etwas.",
   "account.delete.deleted": "Konto und Online-Spielstand wurden gelöscht. Lokale Kopien bleiben; sie werden nicht automatisch erneut hochgeladen.",
   'screens.publicProfile.provisional': 'vorläufig',
+  'screens.inv.largerList': 'Größere Liste',
 } as const satisfies Record<string, Msg>;

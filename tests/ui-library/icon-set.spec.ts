@@ -45,7 +45,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
   await expect(frame.locator('[data-flag-licence]')).toContainText('Copyright (c) 2013 Panayiotis Lipiridis');
   // The atoms live alone; no cloned screen or live production controls sit behind the sheet.
   await expect(frame.locator('#library-specimen button, #library-specimen select')).toHaveCount(0);
-  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag']) {
+  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'achievement', 'flag']) {
     await frame.locator(`[data-icon-group="${group}"]`).screenshot({ path: test.info().outputPath(`icon-${group}.png`) });
   }
   await frame.locator('#library-specimen').screenshot({ path: test.info().outputPath('icon-contact-sheet.png') });

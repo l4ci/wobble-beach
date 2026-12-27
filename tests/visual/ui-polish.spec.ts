@@ -65,7 +65,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   }
 });
 
-test('inventory swatches have separate 32px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
+test('inventory swatches have separate full-size targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
   await page.click('[data-chip="head-top"]');
   // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
@@ -78,8 +78,9 @@ test('inventory swatches have separate 32px targets and taps reach their edges @
   }));
   expect(boxes.length).toBeGreaterThan(1);
   const swatch = await zoomAt(dots.locator('.inv-sw').first());   // 32 px in the menu's own lengths (#2584)
+  const size = info.project.use.hasTouch ? 44 : 32;   // the upright wardrobe has 44px touch targets (#2934)
   for (const [i, box] of boxes.entries()) {
-    expectPx(box.width, 32, swatch, 'swatch width'); expectPx(box.height, 32, swatch, 'swatch height');   // measured at 1280x800: 38.390625 for 32 x 1.2
+    expectPx(box.width, size, swatch, 'swatch width'); expectPx(box.height, size, swatch, 'swatch height');   // measured at 1280x800: 38.390625 for 32 x 1.2
     for (const other of boxes.slice(i + 1)) {
       expect(box.x + box.width <= other.x || other.x + other.width <= box.x ||
         box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true);
@@ -129,7 +130,7 @@ test('variant bar stays aligned with its action row and restores its position af
   expect(await geometry()).toEqual(owned);
 });
 
-test('menu controls are 32px and the buy buttons keep their pill shape @desktop @mobile', async ({ page }) => {
+test('menu controls are 32px and the buy buttons keep their pill shape @desktop @mobile', async ({ page }, info) => {
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);
@@ -147,7 +148,7 @@ test('menu controls are 32px and the buy buttons keep their pill shape @desktop 
   expect(buyButtons.length).toBeGreaterThan(0);
   // The purchase row is a docked footer; its controls retain pill shapes.
   for (const button of buyButtons) {
-    expectPx(button.height, 32, await menuFactor(page), 'buy button height');
+    expectPx(button.height, info.project.use.hasTouch ? 44 : 32, await menuFactor(page), 'buy button height');   // 44px upright (#2934)
     expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2 / await menuFactor(page));
   }
 });

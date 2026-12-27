@@ -1,5 +1,4 @@
 import { INK, LABEL_FONT } from '../config/constants';
-import type { View } from './view';
 import type { LabelMetrics } from './hud-layout';
 import { onLangChange } from '../i18n';
 
@@ -10,8 +9,6 @@ export function inkText(ctx: CanvasRenderingContext2D, t: string, x: number, y: 
   ctx.strokeText(t, x, y + sh); ctx.fillStyle = INK; ctx.fillText(t, x, y + sh);
   ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y);
 }
-// Portrait: the court is only screen-wide → scale in-game text up to match
-export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / view.s)); }
 /** Nominal height of a one-line label from `y`; the HUD hint line sits below it. */
 export const LABEL_LINE_H = 17;
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }

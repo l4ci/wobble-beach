@@ -16,6 +16,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.goto('/dist/index.html');
         await settleHome(page);
         await page.click('#m-inv1');
+        const upright = height > width;
         const layout = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect();
           const cats = [...document.querySelectorAll('#inv-cats .chip')];
@@ -31,28 +32,32 @@ for (const locale of ['de-DE', 'en-US']) {
             overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
         // #2608: level 1 is one row that needs no scrolling at any viewport; Wobble's categories are one row below it, which may scroll.
+        // Upright (#2934) one row holds all twelve categories; a phone scrolls it, a tablet shows them all.
         expect(layout.rows).toBe(1);
-        expect(layout.catsScroll, 'level 1 does not scroll').toBe(false);
-        expect(layout.catsCut, 'no level 1 chip is cut').toBe(false);
-        expect(layout.subRows).toBe(1);
+        expect(layout.catsScroll, 'only the upright phone row scrolls').toBe(upright && width < 600);
+        expect(layout.catsCut, 'no other chip is cut').toBe(upright && width < 600);
+        expect(layout.subRows).toBe(upright ? 0 : 1);
         expect(layout.subBelow).toBe(true);
         // The ribbon on the panel edge, the gold small beside it.
         // Level 1: New, Seasons (winter runs), Sets, Ball and Wobble; the second row holds the eight Wobble categories.
-        expect(layout.count).toBe(5);
-        expect(layout.subCount).toBe(8);
+        expect(layout.count).toBe(upright ? 12 : 5);
+        expect(layout.subCount).toBe(upright ? 0 : 8);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
-        expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
-        expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);
-        expect(layout.ribbonRight).toBeLessThanOrEqual(layout.cardRight + 1);
+        await expect(page.locator('#m-title')).toBeVisible({ visible: !upright });   // upright the arrow stands in its place
+        if (!upright) {
+          expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
+          expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);
+          expect(layout.ribbonRight).toBeLessThanOrEqual(layout.cardRight + 1);
+        }
         expect(layout.overflowX).toBe(false);
         await expect(page.locator('#inv-gold')).toHaveText('130');
         await expect(page.locator('#inv-gold')).toHaveCount(1);
         // #2607: the balance is on the sheet in the title row, left of the ribbon on a wide card, on the line under it on a narrow one.
         expect(layout.goldLeft).toBeGreaterThanOrEqual(layout.cardLeft);
         expect(layout.goldRight).toBeLessThanOrEqual(layout.cardRight);
-        expect(layout.goldRight <= layout.ribbonX || layout.goldTop >= layout.ribbonBottom).toBe(true);
-        expect(layout.gridHeight).toBeGreaterThanOrEqual(180);
+        if (!upright) expect(layout.goldRight <= layout.ribbonX || layout.goldTop >= layout.ribbonBottom).toBe(true);
+        expect(layout.gridHeight).toBeGreaterThanOrEqual(upright ? 136 : 180);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('#inv-cats .chip').all()) {
           await category.click();
@@ -67,7 +72,7 @@ for (const locale of ['de-DE', 'en-US']) {
           const a = e.getBoundingClientRect(), row = e.parentElement!.getBoundingClientRect();
           return a.left >= row.left && a.right <= row.right;
         }));
-        expect(active, 'reopening reveals the selected tab of each row').toEqual([true, true]);
+        expect(active, 'reopening reveals the selected tab of each row').toEqual(upright ? [true] : [true, true]);
       });
     }
   });
@@ -88,9 +93,9 @@ async function itemBounds(page: Page, color = [214, 47, 63]) {
     }
     const dpr = canvas.width / innerWidth;
     const panel = document.querySelector('#cardwrap')!.getBoundingClientRect();
-    const ribbon = document.querySelector('.cardwrap > .ptitle')!.getBoundingClientRect();
+    const edge = document.querySelector(innerHeight > innerWidth ? '#inv-pull' : '.cardwrap > .ptitle')!.getBoundingClientRect();
     return { x0: x0 / dpr, x1: x1 / dpr, y0: y0 / dpr, y1: y1 / dpr,
-      panelX: panel.left, panelY: panel.top, ribbonTop: ribbon.top,
+      panelX: panel.left, panelY: panel.top, ribbonTop: edge.top,
       width: innerWidth, height: innerHeight };
   }, color);
 }
@@ -122,8 +127,8 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
       }, { message: 'cape is painted at useful size' }).toBeGreaterThan(40);
       expect(b.x0).toBeGreaterThan(0);
       expect(b.y0).toBeGreaterThan(0);
-      // The ribbon sits on the sheet's top edge, so a portrait figure must clear the ribbon, not only the sheet.
-      expect(b.y1).toBeLessThan(b.height > b.width ? b.ribbonTop - 8 : b.height - 16);
+      // The arrow sits on the sheet's top edge, so an upright figure must clear the arrow, not only the sheet.
+      expect(b.y1).toBeLessThan(b.height > b.width ? b.ribbonTop : b.height - 16);
       expect(b.x1).toBeLessThan(b.height > b.width ? b.width - 8 : b.panelX - 8);
       await expect(page.locator('#inv-back')).toBeInViewport({ ratio: 1 });
       return b;
@@ -175,10 +180,10 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
     expect(hat.x1 - hat.x0).toBeGreaterThan(30);
-    // #1122: the title is the panel's ribbon now; the hat only has to stay on screen and clear the panel and its ribbon.
-    await expect(page.locator('#m-title')).toBeVisible();
+    // #1122: the title is the panel's ribbon, upright the arrow (#2934) stands there; the hat has to stay on screen and clear both.
+    await expect(page.locator(height > width ? '#inv-pull' : '#m-title')).toBeVisible();
     expect(hat.y0).toBeGreaterThan(0);
-    expect(hat.y1).toBeLessThan(hat.height > hat.width ? hat.ribbonTop - 8 : hat.height);
+    expect(hat.y1).toBeLessThan(hat.height > hat.width ? hat.ribbonTop : hat.height);
     if (hat.height <= hat.width) expect(hat.x1).toBeLessThan(hat.panelX - 8);
   });
 }

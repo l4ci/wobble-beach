@@ -253,4 +253,5 @@ export const esLateScreens = {
   'screens.career.state.locked': "Bloqueado",
   'screens.career.replay': "Otra vez",
   'screens.publicProfile.provisional': 'provisional',
+  'screens.inv.largerList': 'Lista más grande',
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

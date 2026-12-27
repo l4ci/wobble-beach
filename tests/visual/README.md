@@ -127,6 +127,9 @@ The spec originally expected pure menu scenes to stay on legacy comparisons. The
 ## Scenario options
 
 - `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
+- Reactions (#2940): test builds draw the plain text signs instead of the device's emojis, because an emoji looks different on each
+  system and system version. The signs are what a device without colour emojis shows. `?wbemoji=1` shows the real emojis:
+  `reaction-emoji.spec.ts` measures them in the wheel, `tests/ui-library/reaction-bubbles.spec.ts` in the bubble.
 - The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
 
@@ -200,7 +203,7 @@ The wrong-icon ratios below were measured when these crops were introduced. The 
 
 | Surface | Crop | Base | Wrong icon (desktop ratio) |
 |---|---|---|---|
-| Wardrobe category row (second row, #2608) | `#inv-subcats` | `inventory` | 0.005118 (second row, hair icon swapped for the clock) |
+| Wardrobe category row (second row, #2608; upright the one row `#inv-cats`, #2934) | `#inv-subcats` | `inventory` | 0.005118 (second row, hair icon swapped for the clock) |
 | Lock mark | `.inv-lock` | `inventory-hats` | 0.096552 |
 | Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
 | Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |
