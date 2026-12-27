@@ -154,7 +154,7 @@ export function wire(core: AppCore): Wired {
       h.frame.step(); audio.frame(); cup.update();
       account.presence.match(inMatch(core.host.app)); challenges.update();
     },
-    openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) cup.resume(); },
+    openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) { cup.resume(); if (h.returns.stored()) void h.returns.load(); } },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, rerenderVisible: () => { h.rerenderAllVisible(); }, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },

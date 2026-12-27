@@ -8,3 +8,6 @@ export function pageCertificate(): Promise<RTCCertificate | null> {
   pageCert ??= RTCPeerConnection.generateCertificate({ name: 'ECDSA', namedCurve: 'P-256' } as EcKeyGenParams).then(c => c, () => null);
   return pageCert;
 }
+
+/** The page goes on with the certificate of a page that was closed (#2964): the other side knows its fingerprint. */
+export function adoptPageCertificate(c: RTCCertificate): void { pageCert = Promise.resolve(c); }

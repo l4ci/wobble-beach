@@ -7,6 +7,7 @@
 .open-match .om-line{font-weight:700;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
 .open-match .om-time{font-weight:700;font-size:13px;line-height:1.2}
 .open-match .om-actions,#m-pause .om-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.open-match .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .open-match .om-actions[hidden],.open-match .om-sure[hidden],#m-pause .om-sure[hidden]{display:none}
 /* The give-up confirmation, shared with the pause screen (#2734, components/give-up-confirm.ts). */
 .open-match .om-sure,#m-pause .om-sure{display:flex;flex-direction:column;gap:var(--space-2);flex:1 1 100%}

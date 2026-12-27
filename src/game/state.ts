@@ -111,6 +111,8 @@ export interface OnlineMatchFields {
   runner: Runner | null;
   /** The host's tick wiring of the current tick: the runner samples and reports through it. */
   tickDeps: TickDeps | null;
+  /** The match ends, before its result is paid: from here on no page takes it up again (#2964). */
+  onEnd: (() => void) | null;
   /** First checkpoint tick at or after the tick the sim reached `over`, null before. The result counts once the checkpoints up to it agree. */
   settleAt: number | null;
   /** Events of the deciding tick held back until the result is verified (game over → statistics). */
@@ -156,6 +158,15 @@ export interface OnlineMatchFields {
   /** `now()` of the lost link, null while there is one. */
   reconnectSince: number | null;
   reconnectWindow: number;
+  /** `now()` of the last message of the other side, and when it went silent before the present loss of the link. */
+  heardAt: number;
+  goneSince: number;
+  /** The other side's page lost the match and asked for its inputs on this link (#2964); it is back once the pause control says so. */
+  returning: boolean;
+  /** This is the returned page and the other side has not answered yet: its window is already what is left. */
+  returned: boolean;
+  /** Milliseconds each side `[host, guest]` was away with a closed page; they shorten its next reconnect window. */
+  away: [number, number];
   /** Whole seconds left of the reconnect window; what the screen shows. */
   reconnectLeft: number;
   /** Stops listening for the control messages (pause, resume, leave, sync). */
@@ -197,10 +208,10 @@ export function freshOnlineConnection(): OnlineConnectionFields {
 export function freshOnlineMatch(): OnlineMatchFields {
   const afkProtocol = createAfkProtocol();
   return {
-    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, settleAt: null, held: [], checkpoints: new Map(),
+    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, onEnd: null, settleAt: null, held: [], checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: idleClock, present: alwaysPresent, peerGone: neverGone,
     control: null, connectionAlive: false, afkProtocol, afk: afkView(afkProtocol), terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
-    pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
+    pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, heardAt: 0, goneSince: 0, returning: false, returned: false, away: [0, 0], reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
   };
 }

@@ -13,7 +13,7 @@ import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
-import { isLive, onlineMatch } from '../game/online-match';
+import { isLive, onlineMatch, type OnlineStart } from '../game/online-match';
 import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { connectPeer, guestHandshake, hostHandshake } from '../net/connection';
@@ -35,18 +35,21 @@ import { pageCertificate } from './online/page-certificate';
 import { startGate } from './start-gate';
 import { createQuickMatch, QuickUnanswered, RankedFailed, RankedTurboRefused, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
-import { createReconnect } from './online/reconnect';
+import { createReconnect, type ReconnectPorts } from './online/reconnect';
 import { createEventSession } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
 import { createSeatTickets, TICKET_DEADLINE_MS } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
-import { createWatchBudget, createWatchStream, type WatchStream } from './online/watch-stream';
+import { matchLate } from './online/match-late';
+import type { WatchBudget, WatchStream } from './online/watch-stream';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket, Spectators, WatchLook, WatchRules } from '@wobble/shared/protocol';
 import type { Cosmetics } from '../net/protocol';
 import type { PlayedTicket } from './local-tickets';
+import type { ReturnMatch } from './online/return';
+import type { ReturnSearch } from './online/come-back';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { estimateFor, matchAwards, type MatchAwards } from './settlement';
 import type { HandshakePreview } from '../net/handshake';
@@ -92,8 +95,10 @@ export interface OnlineDeps {
   seasons?(): readonly SeasonId[];
   /** Same optional device recorder destination as local matches. */
   replay?: SessionDeps['replay'];
-  /** The match begins: close the menu, hide the screens. */
-  openMatch(): void;
+  /** The match begins, or goes on after its page was closed (`resumed`, #2964): close the menu, hide the screens. */
+  openMatch(resumed: boolean): void;
+  /** Keeps the running match for a page that is closed or crashes (#2964). Absent: no match can be taken up again. */
+  returns?(): { began(m: ReturnMatch): void; left(): void } | null;
   /** Persist a running local departure before the service restores local mode. */
   leaving?(): void;
   /** A rematch handshake succeeded and its match begins (not the first match of a link); the rematch achievement counts it. */
@@ -162,6 +167,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   peerPublicId(): string | null;
   /** How many people watch the running match (#2895). */
   viewers(): number;
+  /** Takes up the match of a closed page (#2964). True once it runs here; false when the time is over or the player went on to something else. */
+  comeBack(run: ReturnSearch): Promise<boolean>;
   /** The path of the link in use, asked now (#2967); null without a link. */
   linkPath(): Promise<LinkPath> | null;
   /** How long nothing came from the other side (#2967); 0 without a link. */
@@ -244,10 +251,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
+  /** This page looks for the match of a closed one: for the server that match runs. */
+  let returning = false;
   const { attempts, signalLife } = createOnlineSession({
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
-    running: () => isLive(o.phase),
+    running: () => returning || isLive(o.phase),
     ...(FRIENDS_CAN_WATCH ? { spectators: () => chosen() } : {}),
     freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
@@ -300,7 +309,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The last search, room or join the player started: what Retry on the search screen runs again. */
   let lastStart: (() => void) | null = null;
 
+  /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
+    returning = false; d.returns?.()?.left();
+    clearAttempt();
+  }
+  function clearAttempt(): void {
     // A new attempt is the new "last online attempt": an earlier unreachable server no longer counts. Offline stays the browser's.
     if (o.reach === 'unreachable') match.setReach('ok');
     stopSearchTicker();
@@ -365,7 +379,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.linkState = 'down'; match.setLink(false);
       if (isLive(o.phase) || match.holdsResult()) { match.linkLost(); void reconnector.reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
-      else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
+      else if (!returning && (c.phase === 'connecting' || c.phase === 'found')) fail(g, new HandshakeError('closed'));
     }));
   }
 
@@ -411,7 +425,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.apply({ type: 'turnUnavailable', reason });
     d.notify(t(turnRefusalKey(reason)));
   }
-  const reconnector = createReconnect<OnlineAttemptState>({
+  const relinkPorts: ReconnectPorts<OnlineAttemptState> = {
     linkNeeded: () => isLive(o.phase) || match.holdsResult(),
     playlist: () => o.playlist ?? undefined,
     onPlaylist: (g, event, serverTime) => { g.run(r => r.event.setRoom(event, serverTime)); },
@@ -426,7 +440,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     adopt,
     changed: () => d.changed(),
     now: () => d.now(),
-  });
+  };
+  const reconnector = createReconnect(relinkPorts);
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: OnlineAttempt, l: PeerLink): void {
     void l.pairType().then(t => g.run(() => { match.conn.apply({ type: 'pairType', value: t }); console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); }), () => {});
@@ -448,21 +463,30 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
-    const seat = seatFor(g, result, side);
-    const ticket = seat?.ticket;
+    play(g, result, side, l, { startDelayMs: signal.align ? startDelayMs : 0 });
+  }
+  /** The match runs over `l` from now on: from its start, or from where a closed page left it. */
+  function play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { startDelayMs: number } | { start(s: OnlineStart): void; weekendFactor: number }): void {
+    const seat = seatFor(g, result, side), resumed = 'start' in from;
+    const ticket = seat?.ticket ?? null;
     if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
-    const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
-    match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
+    const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : resumed ? from.weekendFactor : weekendBonusAt(events.now()).factor;
+    (resumed ? from.start : match.start)({ ...from, weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
-    d.openMatch();
+    d.returns?.()?.began({ side, result, seat: () => signal.seat, peer: l.remoteFingerprint, challenge: g.run(r => r.challengeRules !== null) ?? false, weekendFactor, ticket });
+    d.openMatch(resumed);
   }
+  /** What the search for a match of a closed page works on; the search itself is late code (`online/come-back.ts`, #2964). */
+  const comeBack = (run: ReturnSearch): Promise<boolean> => run({
+    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play,
+  });
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
-  const watchBudget = createWatchBudget(d.now);
-  let stream: WatchStream | null = null;
-  const watchStream = (side: 0 | 1): WatchStream => { stream?.stop(); signal.forgetViewers(); return stream = createWatchStream({
-    side, now: d.now, budget: watchBudget, later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
+  let watchBudget: WatchBudget | null = null;   // one for the page: a rematch does not refill it
+  let stream: WatchStream | undefined;
+  const watchStream = (side: 0 | 1): WatchStream | undefined => { stream?.stop(); signal.forgetViewers(); const late = matchLate(); return stream = late?.createWatchStream({
+    side, now: d.now, budget: watchBudget ??= late.createWatchBudget(d.now), later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
       return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
     },
@@ -655,6 +679,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     dropLink() { attempts.current().run(r => r.link?.close()); },
     peerPublicId: () => peerPublicId.confirmed(),
     look: () => lookOf(own()),
+    comeBack,
     viewers: () => signal.viewers,
     linkPath: () => attempts.current().run(r => r.link?.path()) ?? null,
     silentMs: () => attempts.current().run(r => r.link?.silentMs()) ?? 0,

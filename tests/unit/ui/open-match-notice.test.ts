@@ -1,6 +1,8 @@
 import { afterEach, expect, it } from 'vitest';
-import { setLang, type Lang } from '../../../src/i18n';
-import { openMatchLimit } from '../../../src/ui/components/open-match-notice';
+import { LANGS, setLang, type Lang } from '../../../src/i18n';
+import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
+import { openMatchLimit, openMatchReason } from '../../../src/ui/components/open-match-notice';
+import type { OnlineReturnState } from '../../../src/ui/contracts/open-match';
 
 const MIN = 60_000, HOUR = 60 * MIN;
 afterEach(() => { setLang('en'); });
@@ -24,4 +26,34 @@ it.each(Object.entries(LIMITS) as [Lang, string[]][])('the open card says until 
 it('counts a full day in hours and never shows less than a minute', () => {
   expect(openMatchLimit(24 * HOUR, 0)).toBe('Finish within 24 hours and 0 minutes');
   expect(openMatchLimit(1, 0)).toBe('Finish within 1 minute');
+});
+
+const ONLINE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;
+const STATES: OnlineReturnState[] = [
+  { ...ONLINE, state: 'away', seconds: 42, counts: true }, { ...ONLINE, state: 'away', seconds: 1, counts: false }, { ...ONLINE, state: 'joining' },
+  { ...ONLINE, state: 'over' },
+];
+
+it.each(LANGS)('every state of an online match of a closed page has its own words in %s (#2964)', lang => {
+  setLang(lang);
+  const texts = STATES.map(onlineReturnTexts);
+  for (const text of texts.flatMap(x => Object.values(x) as string[])) expect(text).not.toMatch(/^(screens|online|menu)\.|[{}]/);
+  expect(new Set(texts.map(x => x.line)).size).toBe(STATES.length);
+  expect(texts[0].line).toContain('42');
+  expect(texts[3].line).not.toContain('Mia');   // this device does not know who won
+});
+
+it('says what giving up costs only while the match can be given up (#2964)', () => {
+  const [loss, free, joining, over] = STATES.map(onlineReturnTexts);
+  expect(loss.sure).not.toBe(free.sure);
+  expect([joining.sure, over.sure]).toEqual([undefined, undefined]);
+});
+
+it('closes other starts while the online match waits, not after it ended (#2964)', () => {
+  const ports = (v: OnlineReturnState | null) => ({ view: () => null, online: () => ({ view: () => v && { ...v, texts: onlineReturnTexts(v) }, go() {}, dismiss() {} }) });
+  expect(openMatchReason(ports(STATES[0]))).not.toBeNull();
+  expect(openMatchReason(ports(STATES[2]))).not.toBeNull();
+  expect(openMatchReason(ports(STATES[3]))).toBeNull();
+  expect(openMatchReason(ports(null))).toBeNull();
+  expect(openMatchReason({ view: () => null, online: () => null })).toBeNull();
 });

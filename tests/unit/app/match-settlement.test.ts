@@ -115,6 +115,18 @@ describe('one counted result for the end board and streak tracking', () => {
     expect(await settlement.observe()).toBe(false);
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
   });
+
+  it('tells the streak it holds back, for this match only (#2964)', async () => {
+    const { S, mine, settlement } = fixture();
+    S.online.phase = 'playing'; S.stats[mine.id].rewardStreak = 7;
+    await settlement.observe();
+    expect(settlement.heldStreak()).toBeNull();   // no point yet, so nothing is held
+    S.match.score = [0, 1];
+    await settlement.observe();
+    expect(settlement.heldStreak()).toBe(7);
+    S.matchIdentity++;
+    expect(settlement.heldStreak()).toBeNull();
+  });
 });
 
 describe('AFK settlement through injected dependencies', () => {

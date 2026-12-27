@@ -199,5 +199,8 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
     return departure ? end({ kind: 'departure', outcome: departure }) : Promise.resolve('not-counted');
   }
 
-  return { end, leaving, observe, settled: (): boolean => settledMatchIdentity === S.matchIdentity };
+  /** The win streak the running match holds back; null while it holds none. A page that takes the match up again needs it (#2964). */
+  const heldStreak = (): number | null => (streakHold?.identity === S.matchIdentity ? streakHold.count ?? null : null);
+
+  return { end, leaving, observe, heldStreak, settled: (): boolean => settledMatchIdentity === S.matchIdentity };
 }

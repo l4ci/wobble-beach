@@ -71,7 +71,7 @@ const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => m
 });
 
 /** Dynamic entries of the game view (S2 in `build/first-load-budget.json`): match-only code behind the start wait (#2088). */
-const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/(game-view|online-match-code|online-connection)\.ts$/];
+const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/(game-view|online-match-code|online-connection|online\/return-app)\.ts$/];   // the way back into an online match (#2964) loads beside it
 
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
@@ -97,6 +97,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/app/perf-monitor.ts')) return { stage: 'screen', name: 'perf-monitor' };
     // The pictures of the play tiles (#2812): loaded when the Play screen opens.
     if (id.endsWith('/src/render/mode-scenes.ts')) return { stage: 'screen', name: 'mode-scenes' };
+    // The words of the way back into an online match (#2964): loaded with its card, only when a match waits.
+    if (id.endsWith('/src/ui/components/online-return-texts.ts')) return { stage: 'screen', name: 'online-return-texts' };
     // The beach pictures of the card screens (#2881): loaded when the first of them opens.
     if (id.endsWith('/src/render/beach-picture.ts')) return { stage: 'screen', name: 'beach-picture' };
     // What plays a watched match (#2895): loaded with the spectator screen.
