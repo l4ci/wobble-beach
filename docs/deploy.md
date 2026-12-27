@@ -385,7 +385,7 @@ Every online player contacts Cloudflare at the start of a match. The privacy pag
 
 ### Set up and switch
 
-1. In the Cloudflare dashboard, open **Realtime > TURN Server** and create a TURN app. Set a billing notification for the account: Cloudflare has no spending limit.
+1. In the Cloudflare dashboard, open **Realtime > TURN Server** and create a TURN app. Set a budget alert for the account under **Manage Account > Billing**: Cloudflare has no spending limit, and the alert is the second line behind the [monthly stop](#free-traffic).
 2. Enter both values in `deploy/.env` (mode 600). They have no effect yet. They never go into the repository, a ticket, a log or a `VITE_` variable.
    - `CLOUDFLARE_TURN_KEY_ID`: the ID of the key.
    - `CLOUDFLARE_TURN_KEY_SECRET`: its secret.
@@ -413,9 +413,19 @@ The API asks Cloudflare for access and sends the player the username, the creden
 
 Cloudflare offers more addresses. The browser asks every one of them before a match, so the API names one per case. The STUN address is `stun:stun.cloudflare.com:3478`; `STUN_URLS` replaces it.
 
-Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last seat in a room with two players. An API restart forgets which accesses are out; those run until their six hours end.
+Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last match. A match whose players lost the connection to our server keeps its access for as long as it can last.
 
-The limits per address, per network and in total are those of our relay ([Relay limits in force and capacity](#relay-limits-in-force-and-capacity)). Cloudflare receives the lifetime of an access and nothing about the player who gets it.
+Limits with Cloudflare (`packages/server/src/config.ts`):
+
+| Limit | Value |
+| --- | --- |
+| `TURN_REQUESTS_PER_ADDRESS` | 240 requests per address per hour |
+| `TURN_ADDRESSES_TOTAL` / `TURN_ADDRESSES_PER_NETWORK` | 100 addresses with access / 20 per IPv6 /56 network |
+| `TURN_SEATS_PER_ADDRESS` | 5 players with access at the same time per address |
+| `TURN_SEATS_TOTAL` | 200 players with access at the same time |
+| `RELAY_BUDGET_BYTES` | 350 GB per calendar month, see [Free traffic](#free-traffic) |
+
+An address is one IPv4 address or one IPv6 /64. The limits of our own relay are under [Relay limits in force and capacity](#relay-limits-in-force-and-capacity). Cloudflare receives the lifetime of an access and nothing about the player who gets it.
 
 ### State and failures
 
@@ -423,30 +433,31 @@ The limits per address, per network and in total are those of our relay ([Relay 
 
 | `relay` | Meaning | Log line |
 | --- | --- | --- |
-| `starting` | no answer from Cloudflare yet, or the stored traffic of the month is not read | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
+| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
 | `ok` | access is available | `{"event":"relay-access","state":"ok"}` after a failure |
 | `failing` | Cloudflare gives no access | `{"event":"relay-access","state":"failing","reason":"…"}` |
 | `used-up` | the free traffic is nearly used, see below | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
 
-Reasons: `no-key` (a value is missing), `http-403` and other status codes (Cloudflare refused; check the key), `answer` (unexpected content), `timeout` (over 3 s), `network`. The API tries again every 30 seconds.
+Reasons: `no-key` (a value is missing), `http-403` and other status codes (Cloudflare refused; check the key), `answer` (unexpected content), `timeout` (over 3 s), `network`. The API tries again every 30 seconds. The line `{"event":"relay-access","state":"not-ended"}` says that Cloudflare refused several times to end an access; the API keeps trying.
 
 ### Free traffic
 
-Cloudflare sends 1,000 GB a month free of charge and then takes $0.05 per GB, with no upper limit. STUN is free. Only the traffic from Cloudflare to the players counts. The API estimates it for each calendar month (UTC) and gives no more relay access from 450 GB on:
+Cloudflare sends 1,000 GB a month free of charge and then takes $0.05 per GB, with no upper limit. STUN is free. Only the traffic from Cloudflare to the players counts. The API gives no more relay access when the sum of a calendar month (UTC) reaches 350 GB. This stop is an estimate of our server; the budget alert at Cloudflare is the second line. When the alert comes, read the real number (below) and set `TURN_PROVIDER=own` if needed.
 
 ```text
 estimate = time of all seats with relay access x 25 kB/s
+         + time these accesses can still last x 25 kB/s for each seat
 ```
 
-A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s adds the relay's headers and a margin. The server cannot see whether a match runs through the relay, so it counts every seat that got access. The estimate is therefore far above the real number while most matches run directly. 450 GB is about 37,000 matches of four minutes.
+A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s adds the relay's headers and a margin. The first part counts matches on a direct path too. The second part is a reserve: at most 540 MB per seat when an access is handed out. It goes back when the access ends.
 
-The limit is less than half of the free amount because Cloudflare's billing month may start on any day and then holds parts of two calendar months: 2 x 450 GB, plus at most 54 GB for matches still running at the stop (100 addresses x 6 hours x 25 kB/s), is 954 GB.
+350 GB leaves room because Cloudflare's billing month may start on any day and then holds parts of two calendar months, and because matches that run at the stop go on. For each month that is 350 GB plus at most 108 GB (200 seats x 6 hours x 25 kB/s): 2 x 458 GB = 916 GB. One address with five players all month stays below the limit too (335 GB).
 
-The table `relay_month` keeps one row a month: `month`, `estimated_bytes` and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. A restart or deploy keeps the sum. The API writes it every minute and when it stops, beside the matches, so a crash loses at most one minute (1.5 MB per seat). A failed write is logged once as `not-stored` and its bytes go into the next write; a crash before that loses them. After a start the API gives no relay access until it has read the sum.
+The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
 
 At the stop, players see "Relay full" and direct matches go on. Access comes back with the next month.
 
-The estimate is not the bill. Read the real number at Cloudflare; its [analytics](https://developers.cloudflare.com/realtime/turn/analytics/) are up to date within about 30 seconds. Use an API token with the permission "Account Analytics", which you keep off the server:
+To read the real number at Cloudflare, use this query; its [analytics](https://developers.cloudflare.com/realtime/turn/analytics/) are up to date within about 30 seconds. Use an API token with the permission "Account Analytics", which you keep off the server:
 
 ```sh
 curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF_ANALYTICS" -H 'Content-Type: application/json' \
