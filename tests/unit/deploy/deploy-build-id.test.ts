@@ -12,8 +12,7 @@ const SECRET = 'hunter2-never-print-me';
 
 // Fake docker: `docker run ... cat /etc/wobble-build-id` answers FAKE_DOCKER_OUT with exit FAKE_DOCKER_EXIT.
 const FAKES = fakeCommands({
-  docker: `case "$1" in run) printf '%s' "$FAKE_DOCKER_OUT"; exit "\${FAKE_DOCKER_EXIT:-0}" ;; esac
-exit 0`,
+  docker: `case "$1" in run) printf '%s' "\${FAKE_DOCKER_OUT:-}"; return "\${FAKE_DOCKER_EXIT:-0}" ;; esac`,
 });
 
 function setup(envText: string) {

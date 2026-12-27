@@ -18,8 +18,7 @@ const dirs: string[] = [];
 // CONTAINERD_STORE=1 models Docker's containerd image store (checked on Docker 29.10, #1392):
 // a build that moves :latest deletes the running image unless it carries another tag, so
 // `image inspect` and `tag` by the id the container reports fail after the build.
-const DOCKER = `printf '%s\n' "$*" >> "$DOCKER_LOG"
-state="\${DOCKER_LOG%/*}"
+const DOCKER = `local svc="" line="" kept="" state="\${DOCKER_LOG%/*}"
 has_line() { # <file> <line>
   [ -f "$1" ] || return 1
   while IFS= read -r line; do [ "$line" != "$2" ] || return 0; done < "$1"
@@ -30,21 +29,21 @@ missing() {
   case " $MISSING_IMAGES " in *" \${1#sha256:old-} "*) return 0 ;; esac
   [ -n "$CONTAINERD_STORE" ] && [ -f "$state/built" ] && ! has_line "$state/tagged" "$1"
 }
+printf '%s\n' "$*" >> "$DOCKER_LOG"
 case "$1" in
   compose)
     shift 3
     case "$1" in
       ps) for svc do :; done; printf 'cid-%s\n' "$svc" ;;
-      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] || exit 1; : > "$state/built" ;;
+      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] || return 1; : > "$state/built" ;;
       config) printf 'wobble-beach-api\nwobble-beach-web\n' ;;
       up)
-        has_line "$ENV_FILE" 'SIGNAL_BUILD_IDS=${BUILD_ID}' || exit 91
+        has_line "$ENV_FILE" 'SIGNAL_BUILD_IDS=${BUILD_ID}' || return 91
         for svc do :; done
         if [ "$svc" = "$DEPLOY_TEST_FAIL_UP" ]; then
-          case " $* " in *" --force-recreate "*) ;; *) exit 1 ;; esac
-        fi
-        exit 0 ;;
-      *) exit 92 ;;
+          case " $* " in *" --force-recreate "*) ;; *) return 1 ;; esac
+        fi ;;
+      *) return 92 ;;
     esac ;;
   inspect)
     case "$3" in
@@ -54,23 +53,25 @@ case "$1" in
         if [ "\${4#cid-}" = "$DEPLOY_TEST_UNHEALTHY" ]; then printf 'unhealthy\n'; else printf 'healthy\n'; fi ;;
     esac ;;
   image)
-    if [ "$2" = prune ]; then [ "$DEPLOY_TEST_FAIL_PRUNE" != image ]; exit $?; fi
-    [ "$2" = inspect ] || exit 93
-    if missing "$3"; then printf 'No such image: %s\n' "$3" >&2; exit 1; fi ;;
+    if [ "$2" = prune ]; then [ "$DEPLOY_TEST_FAIL_PRUNE" != image ]; return $?; fi
+    [ "$2" = inspect ] || return 93
+    if missing "$3"; then printf 'No such image: %s\n' "$3" >&2; return 1; fi ;;
   tag)
-    if missing "$2"; then printf 'No such image: %s\n' "$2" >&2; exit 1; fi
+    if missing "$2"; then printf 'No such image: %s\n' "$2" >&2; return 1; fi
     printf '%s\n' "$2" >> "$state/tagged"
     printf '%s\n' "\${3##*:}" >> "$ROLLBACK_TAGS" ;;
   images) while IFS= read -r line; do printf '%s\n' "$line"; done < "$ROLLBACK_TAGS" ;;
   builder) [ "$2" = prune ] && [ "$DEPLOY_TEST_FAIL_PRUNE" != builder ] ;;
   rmi)
-    kept=$(while IFS= read -r line; do [ "$line" = "\${2##*:}" ] || printf '%s\n' "$line"; done < "$ROLLBACK_TAGS")
-    printf '%s' "\${kept:+$kept
-}" > "$ROLLBACK_TAGS" ;;
+    while IFS= read -r line; do
+      [ "$line" = "\${2##*:}" ] || kept="$kept$line
+"
+    done < "$ROLLBACK_TAGS"
+    printf '%s' "$kept" > "$ROLLBACK_TAGS" ;;
   run) printf '${BUILD_ID}\n' ;;
-  *) exit 94 ;;
+  *) return 94 ;;
 esac`;
-const FAKES = fakeCommands({ docker: DOCKER, curl: 'printf 200', flock: 'exit 0' });
+const FAKES = fakeCommands({ docker: DOCKER, curl: 'printf 200', flock: ':' });
 
 // Stands in for deploy/migrate.sh (dump + migrate), which has its own checks in runtime-image-commands.test.ts.
 const MIGRATE = `#!/bin/sh
@@ -151,16 +152,28 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
 
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
+// One start of the script for all tests that read the result of exactly the same run.
+const sharedRuns = new Map<string, { status: number; out: string; calls: string }>();
+function deployOnce(scenario: DeployScenario = {}, ...flags: string[]) {
+  const key = JSON.stringify([scenario, flags]);
+  let result = sharedRuns.get(key);
+  if (!result) {
+    const t = setup('', scenario);
+    result = { ...t.run('--no-pull', ...flags), calls: t.calls() };
+    sharedRuns.set(key, result);
+  }
+  return result;
+}
+
 // Each test runs the script and several real git and text commands; under a loaded
 // `pnpm check` that took over 5 s. The limit matches two spawnSync calls of SPAWN_TIMEOUT_MS each.
 const SPAWN_TESTS = { timeout: 2 * SPAWN_TIMEOUT_MS };
 
 describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   it('prunes old build cache and only Wobble dangling images after both health checks', () => {
-    const t = setup('');
-    const r = t.run('--no-pull');
+    const r = deployOnce();
     expect(r.status, r.out).toBe(0);
-    const calls = t.calls().trim().split('\n');
+    const calls = r.calls.trim().split('\n');
     const prunes = calls.filter(call => call.includes(' prune '));
     console.log('cleanup measurements:', JSON.stringify({ cachePrunes: prunes.filter(call => call.startsWith('builder ')).length,
       cacheAgeHours: prunes.find(call => call.startsWith('builder '))?.match(/until=(\d+)h/)?.[1] ?? null,
@@ -178,12 +191,11 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
 
   it.each<DeployScenario>([{ failBuild: true }, { failUp: 'api' }, { failUp: 'web' }, { unhealthy: 'api' }, { unhealthy: 'web' }])(
     'never prunes on a failed deploy or its automatic rollback: %j', scenario => {
-      const t = setup('', scenario);
-      const r = t.run('--no-pull');
+      const r = deployOnce(scenario);
       expect(r.status, r.out).toBe(1);
-      expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
+      expect(r.calls).not.toMatch(/^(builder prune|image prune|rmi) /m);
       expect(r.out).not.toContain('deployment done');
-      if (!scenario.failBuild) expect(t.calls()).toContain('--force-recreate');
+      if (!scenario.failBuild) expect(r.calls).toContain('--force-recreate');
     },
   );
 
@@ -264,11 +276,10 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   });
 
   it.each([[], ['--no-rollback']])('still tags both resolvable running images with flags %j', (...flags) => {
-    const t = setup('');
-    const r = t.run('--no-pull', ...flags);
+    const r = deployOnce({}, ...flags);
     expect(r.status, r.out).toBe(0);
     for (const svc of ['api', 'web']) {
-      expect(t.calls()).toMatch(new RegExp(`^tag sha256:old-${svc} wobble-beach-${svc}:rollback-`, 'm'));
+      expect(r.calls).toMatch(new RegExp(`^tag sha256:old-${svc} wobble-beach-${svc}:rollback-`, 'm'));
     }
     expect(r.out).not.toContain('no rollback image');
     expect(r.out).toContain('deployment done');
@@ -323,8 +334,7 @@ describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
   );
 
   it('says that applied migrations stay in the database after a health-check rollback', () => {
-    const t = setup('', { unhealthy: 'api' });
-    const r = t.run('--no-pull');
+    const r = deployOnce({ unhealthy: 'api' });
     expect(r.status).toBe(1);
     expect(r.out).toMatch(/rolled back.*migrations stay in the database/);
   });
