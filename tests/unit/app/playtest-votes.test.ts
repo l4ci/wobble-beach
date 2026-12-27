@@ -3,15 +3,15 @@ import { createPlaytestVotes } from '../../../src/app/playtest-votes';
 import { KEYS } from '../../../src/storage/keys';
 
 const ID = '11111111-1111-4111-8111-111111111111';
-function make(over: { state?: unknown; status?: number; kv?: Map<string, string>; blocked?: boolean } = {}) {
-  const kv = over.kv ?? new Map<string, string>(), sent: { url: string; body: unknown; credentials: unknown }[] = [];
+function make(over: { state?: unknown; status?: number; kv?: Map<string, string>; blocked?: boolean; offline?: boolean; newId?: string } = {}) {
+  const kv = over.kv ?? new Map<string, string>(), sent: { url: string; body: { id: string }; credentials: unknown }[] = [];
   let status = over.status ?? 204, device: 'mouse' | 'tilt' | 'gamepad' = 'mouse';
   const votes = createPlaytestVotes({
-    origin: 'https://api.test', newId: () => ID, device: () => device,
+    origin: 'https://api.test', newId: () => over.newId ?? ID, device: () => device, offline: () => over.offline ?? false,
     kv: { get: k => { if (over.blocked) throw new Error('blocked'); return kv.get(k) ?? null; }, set: (k, v) => { if (over.blocked) throw new Error('blocked'); kv.set(k, v); } },
     fetch: (url, init) => {
       if (init?.method === 'GET') return Promise.resolve(new Response(JSON.stringify('state' in over ? over.state : { votes: true }), { status: 200 }));
-      sent.push({ url: String(url), body: JSON.parse(init!.body as string), credentials: init!.credentials });
+      sent.push({ url: String(url), body: JSON.parse(init!.body as string) as { id: string }, credentials: init!.credentials });
       return Promise.resolve(new Response(null, { status }));
     },
   });
@@ -27,7 +27,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('asks the server again at the next visit when no answer came, and not after one', async () => {
     let up = false, asked = 0;
-    const votes = createPlaytestVotes({ origin: '', newId: () => ID, device: () => 'mouse', kv: { get: () => null, set: () => {} },
+    const votes = createPlaytestVotes({ origin: '', newId: () => ID, device: () => 'mouse', offline: () => false, kv: { get: () => null, set: () => {} },
       fetch: () => { asked++; return up ? Promise.resolve(new Response('{"votes":true}')) : Promise.reject(new Error('offline')); } });
     votes.finished('bot'); await votes.refresh();
     expect([votes.offers(), votes.due()]).toEqual([null, false]);
@@ -44,10 +44,41 @@ describe('playtest votes (#2982)', () => {
     expect(sent[0]!.body).toMatchObject({ id: ID, votes: {}, comment: '' });
     expect(votes.offers()).toBeNull();
   });
+  it('two tabs share one number: a match left in one tab keeps the vote of the other', async () => {
+    const kv = new Map<string, string>(), a = make({ kv }), b = make({ kv });
+    await b.votes.refresh();
+    await a.votes.send(opinion);
+    b.votes.finished('bot');
+    expect([b.votes.due(), b.votes.last()]).toEqual([false, opinion]);
+    const reloaded = make({ kv, newId: 'another-id' });
+    expect(reloaded.votes.last()).toEqual(opinion);
+    await b.votes.send({ votes: { dive: 'up' }, comment: '' });
+    await reloaded.votes.send({ votes: {}, comment: '' });
+    expect([...b.sent, ...reloaded.sent].map(s => s.body.id)).toEqual([ID, ID]);
+    expect(a.votes.last()).toEqual({ votes: {}, comment: '' });
+  });
+  it('a refusal in one tab does not take back what another tab sent since', async () => {
+    const kv = new Map<string, string>(), a = make({ kv, status: 429 }), b = make({ kv });
+    const refused = a.votes.send({ votes: { dive: 'down' }, comment: '' });
+    await b.votes.send(opinion);
+    await expect(refused).rejects.toThrow();
+    expect(b.votes.last()).toEqual(opinion);
+    expect(b.sent[0]!.body.id).toBe(a.sent[0]!.body.id);
+  });
+  it('a first vote that never left, offline or refused, lets the question come again', async () => {
+    for (const over of [{ offline: true }, { status: 429 }]) {
+      const { votes, sent } = make(over);
+      await votes.refresh(); votes.finished('bot'); expect(votes.due()).toBe(true);
+      await expect(votes.send(opinion)).rejects.toThrow();
+      expect(sent).toHaveLength(over.offline ? 0 : 1);
+      expect(votes.last()).toEqual({ votes: {}, comment: '' });
+      expect([1, 2, 3].map(() => { votes.finished('bot'); return votes.due(); })).toEqual([false, false, true]);
+    }
+  });
   it('a lost answer leaves one row: the second try and the deletion use the same number', async () => {
     const rows = new Map<string, unknown>(), kv = new Map<string, string>();
     let n = 0, lose = true;
-    const device = () => createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', kv: { get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); } },
+    const device = () => createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', offline: () => false, kv: { get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); } },
       fetch: (_url, init) => {
         const { id, votes, comment } = JSON.parse(init!.body as string) as { id: string; votes: object; comment: string };
         if (Object.keys(votes).length || comment) rows.set(id, votes); else rows.delete(id);
@@ -93,6 +124,15 @@ describe('playtest votes (#2982)', () => {
     answer(429);
     await expect(votes.send({ votes: { dive: 'down' }, comment: '' })).rejects.toThrow();
     expect(votes.last()).toEqual(opinion);
+  });
+  it('keeps its own copy when the storage can be read but not written', async () => {
+    const ids: string[] = [];
+    let n = 0;
+    const votes = createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', offline: () => false, kv: { get: () => '{"played":2}', set: () => { throw new Error('full'); } },
+      fetch: (_url, init) => { ids.push((JSON.parse(init!.body as string) as { id: string }).id); return Promise.resolve(new Response(null, { status: 204 })); } });
+    await votes.send(opinion); expect(votes.last()).toEqual(opinion);
+    await votes.send({ votes: {}, comment: '' });
+    expect(ids).toEqual(['id-1', 'id-1']);
   });
   it('works without storage and with broken storage', async () => {
     const { votes, sent } = make({ blocked: true });

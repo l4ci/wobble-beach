@@ -21,7 +21,7 @@ export function playtestFeedback(s: Pick<Session, 'inputPreferences' | 'profile'
   const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   if (origin === null) return null;
   return createPlaytestVotes({
-    origin, kv: localStorageKv(), fetch: (url, init) => fetch(url, { referrerPolicy: 'no-referrer', ...init }), newId: () => crypto.randomUUID(),
+    origin, kv: localStorageKv(), fetch: (url, init) => fetch(url, { referrerPolicy: 'no-referrer', ...init }), newId: () => crypto.randomUUID(), offline: () => !navigator.onLine,
     device: () => preferredInputs(s.inputPreferences, s.profile?.id ?? null, localInputCapabilities())[0],
   });
 }

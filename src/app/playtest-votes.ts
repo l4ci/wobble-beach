@@ -16,8 +16,10 @@ export interface PlaytestVotesDeps {
   newId(): string;
   /** What the player steers with now. */
   device(): InputDevice;
+  /** The browser knows that it has no network: a vote would not leave this device. */
+  offline(): boolean;
 }
-/** `id` exists only while the server holds, or may hold, an opinion of this device. */
+/** `id`: the number this device votes under, from its first try until its opinion is deleted. */
 interface Kept extends PlaytestFeedback { id: string | null; played: number; mode: PlaytestMatch }
 
 const kindOf = (d: InputDevice): PlaytestDevice => d === 'touch' || d === 'tilt' ? 'touch' : d === 'gamepad' ? 'gamepad' : 'keyboard';
@@ -32,20 +34,23 @@ const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/[\
 
 /** The player's opinion on the moves (#2982): when to ask, what this device said last, and the way to the server. Loads with the playtest card. */
 export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort {
-  const kept = read();
-  let ask = false;
+  let kept: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot' };
+  let ask = false, blocked = false;
   /** The server's word; null until it came. */
   let open: boolean | null = null, asking: Promise<void> | null = null;
-  function read(): Kept {
-    const none: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot' };
+  /** Other tabs write the same record, so every use starts from what is stored now; a page that cannot store keeps to its own copy. */
+  function now(): Kept {
+    if (blocked) return kept;
     try {
       const v = JSON.parse(d.kv.get(KEYS.playtest) ?? 'null') as Record<string, unknown> | null;
-      if (typeof v !== 'object' || v === null) return none;
+      if (typeof v !== 'object' || v === null) return kept;
       const played = Number.isSafeInteger(v.played) && (v.played as number) > 0 ? v.played as number : 0, mode = v.mode === 'online' ? 'online' : 'bot';
-      return typeof v.id === 'string' ? { id: v.id, votes: thumbsOf(v.votes), comment: typeof v.comment === 'string' ? clean(v.comment) : '', played, mode } : { ...none, played, mode };
-    } catch { return none; }
+      return kept = typeof v.id === 'string' ? { id: v.id, votes: thumbsOf(v.votes), comment: typeof v.comment === 'string' ? clean(v.comment) : '', played, mode } : { id: null, votes: {}, comment: '', played, mode };
+    } catch { return kept; }
   }
-  function keep(): void { try { d.kv.set(KEYS.playtest, JSON.stringify(kept)); } catch { /* blocked site storage: this page still knows it */ } }
+  const said = (v: PlaytestFeedback): boolean => Object.keys(v.votes).length > 0 || v.comment !== '';
+  function keep(change: Partial<Kept>): void { kept = { ...now(), ...change }; try { d.kv.set(KEYS.playtest, JSON.stringify(kept)); } catch { blocked = true; } }
+  const last = (): PlaytestFeedback => { const { votes, comment } = now(); return { votes: { ...votes }, comment }; };
   async function askServer(): Promise<void> {
     try {
       open = await requestDeadline(async signal => {
@@ -58,28 +63,32 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
   }
   return {
     refresh: () => open !== null ? Promise.resolve() : asking ??= askServer().finally(() => { asking = null; }),
-    offers: () => open ? 'vote' : open === false && kept.id !== null ? 'delete' : null,
+    offers: () => open ? 'vote' : open === false && said(now()) ? 'delete' : null,
     finished(mode) {
-      kept.mode = mode; kept.played++; keep();
-      ask = kept.id === null && kept.played % EVERY === 1;
+      keep({ mode, played: now().played + 1 });
+      ask = kept.played % EVERY === 1;
     },
-    last: () => ({ votes: { ...kept.votes }, comment: kept.comment }),
-    due() { const now = ask && open === true; if (now) ask = false; return now; },
+    last,
+    due() { const due = ask && open === true && !said(now()); if (due) ask = false; return due; },
     async send(feedback) {
-      const votes = thumbsOf(feedback.votes), comment = clean(feedback.comment), before = { id: kept.id, votes: kept.votes, comment: kept.comment };
-      const id = kept.id ?? d.newId(), empty = Object.keys(votes).length === 0 && !comment;
+      if (d.offline()) throw new Error('playtest vote: no network');
+      const votes = thumbsOf(feedback.votes), comment = clean(feedback.comment), before = now();
+      const id = before.id ?? d.newId(), empty = !said({ votes, comment });
       // The number is kept before the request goes out: when the answer is lost, the server may hold the opinion, and only this number changes or deletes it.
-      if (!empty) { Object.assign(kept, { id, votes, comment }); keep(); }
-      const body: PlaytestVoteMessage = { id, device: kindOf(d.device()), mode: kept.mode, votes, comment };
+      if (!empty) keep({ id, votes, comment });
+      const written = JSON.stringify(last());
+      /** Changes the record only while it still says what this request left there: another tab may have sent something since. */
+      const settle = (change: Partial<Kept>): void => { if (JSON.stringify(last()) === written) keep(change); };
+      const body: PlaytestVoteMessage = { id, device: kindOf(d.device()), mode: before.mode, votes, comment };
       await requestDeadline(async signal => {
         const res = await d.fetch(d.origin + ROUTES.playtestVote.path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
         if (res.ok) return;
-        // A plain refusal stored nothing. Any other error may come after the row was written.
-        if (res.status < 500 || res.status === 503) { Object.assign(kept, before); keep(); }
+        // A plain refusal stored nothing. Any other error may come after the row was written. The number stays: another tab may use it.
+        if (res.status < 500 || res.status === 503) settle({ votes: before.votes, comment: before.comment });
         throw new Error(`playtest vote refused: ${res.status}`);
       }, SEND_MS);
       ask = false;
-      if (empty) { Object.assign(kept, { id: null, votes: {}, comment: '' }); keep(); }
+      if (empty) settle({ id: null, votes: {}, comment: '' });
     },
   };
 }
