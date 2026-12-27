@@ -16,8 +16,8 @@ export const penguincostume: SkinPart = {
     beginBody(ctx, f);
     ctx.beginPath(); ctx.moveTo(-20, 24); ctx.quadraticCurveTo(-27, 34, -37, 39); ctx.quadraticCurveTo(-39, 42, -34, 42.4); ctx.quadraticCurveTo(-20, 43.5, -8, 38); ctx.closePath();
     fillStroke(ctx, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
-    // Back flipper, behind the body
-    ctx.beginPath(); ctx.moveTo(-20, 4); ctx.bezierCurveTo(-32, 3, -39, 13, -41, 26); ctx.bezierCurveTo(-33, 27, -21, 20, -18, 9); ctx.quadraticCurveTo(-17.5, 5, -20, 4); ctx.closePath();
+    // Far flipper, behind the body
+    ctx.beginPath(); ctx.moveTo(25, 4); ctx.bezierCurveTo(34, 3, 40, 12, 41, 25); ctx.bezierCurveTo(34, 26, 25, 19, 23, 9); ctx.quadraticCurveTo(22.5, 5, 25, 4); ctx.closePath();
     fillStroke(ctx, FLIPPER, FLIPPER_EDGE);
     ctx.restore();
   },
@@ -34,8 +34,8 @@ export const penguincostume: SkinPart = {
   drawOver(ctx, f) {
     beginBody(ctx, f);
     for (const x of [-9, 14]) webbedFoot(ctx, x, FEET, FEET_EDGE);
-    // Front flipper: a closed leaf shape from the shoulder out and down
-    ctx.beginPath(); ctx.moveTo(25, 4); ctx.bezierCurveTo(34, 3, 40, 12, 41, 25); ctx.bezierCurveTo(34, 26, 25, 19, 23, 9); ctx.quadraticCurveTo(22.5, 5, 25, 4); ctx.closePath();
+    // Near flipper: a closed leaf shape from the shoulder out and down
+    ctx.beginPath(); ctx.moveTo(-20, 4); ctx.bezierCurveTo(-32, 3, -39, 13, -41, 26); ctx.bezierCurveTo(-33, 27, -21, 20, -18, 9); ctx.quadraticCurveTo(-17.5, 5, -20, 4); ctx.closePath();
     fillStroke(ctx, FLIPPER, FLIPPER_EDGE);
     ctx.restore();
   },

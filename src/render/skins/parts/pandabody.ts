@@ -7,7 +7,7 @@ const FILL = '#f6f4ef', EDGE = '#5c5a60', BLACK = '#26242a';
 
 /**
  * Panda costume: white fur suit with the black band over the shoulders (`facing`, +x = front). The black arms end in
- * round paws beside the body, the back one behind it; two black feet stand on the ground, a round white tail sticks
+ * round paws beside the body, the far one (+x) behind it; two black feet stand on the ground, a round white tail sticks
  * out at the lower back. The neck edge stays below the face.
  */
 export const pandabody: SkinPart = {
@@ -15,7 +15,7 @@ export const pandabody: SkinPart = {
   drawBehind(ctx, f) {
     beginBody(ctx, f);
     ctx.beginPath(); ctx.arc(-29, 33.5, 8, 0, Math.PI * 2); fillStroke(ctx, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
-    arm(ctx, 'back', BLACK, f.tint?.edge ?? EDGE);
+    arm(ctx, 'front', BLACK, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -37,8 +37,8 @@ export const pandabody: SkinPart = {
     const edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
     for (const x of [-13, 14]) { ctx.beginPath(); ctx.ellipse(x, 38.2, 9.5, 4.8, 0, 0, Math.PI * 2); fillStroke(ctx, BLACK, edge); }
-    // Front arm: open at the shoulder, so it grows out of the band
-    arm(ctx, 'front', BLACK, edge);
+    // Near arm: open at the shoulder, so it grows out of the band
+    arm(ctx, 'back', BLACK, edge);
     ctx.restore();
   },
 };

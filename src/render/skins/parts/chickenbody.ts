@@ -7,7 +7,7 @@ import { fillStroke } from './hat';
 const STRENGTH = 0.6;
 const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c', WATTLE_EDGE = '#7a1412', TAIL = '#ece4d2', FEET = '#f5a623', FEET_EDGE = '#a35a0c';
 
-/** Wing spread from the shoulder with three feather tips; `s` is the side (-1 back, 1 front). */
+/** Wing spread from the shoulder with three feather tips; `s` is the side (-1 near, at the back; 1 far, in front). */
 function wing(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
   ctx.save(); ctx.scale(s, 1); ctx.lineWidth = 1.8;
   ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, 0, 40, 7, 41, 23); ctx.quadraticCurveTo(38, 25.5, 35.5, 22.5);
@@ -32,7 +32,7 @@ export const chickenbody: SkinPart = {
       ctx.beginPath(); ctx.moveTo(-16, 26); ctx.bezierCurveTo(x - dx + dy, y - dy - dx, x + dy, y - dx, x, y);
       ctx.bezierCurveTo(x - dy, y + dx, x - dx - dy, y - dy + dx, -16, 26); ctx.closePath(); fillStroke(ctx, TAIL, f.tint?.edge ?? EDGE);
     }
-    wing(ctx, -1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+    wing(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -63,7 +63,7 @@ export const chickenbody: SkinPart = {
       for (const x of [-9, 12]) { ctx.moveTo(x - 6.5, 40.3); ctx.lineTo(x, 35); ctx.lineTo(x + 6.5, 40.3); ctx.moveTo(x, 35); ctx.lineTo(x, 40.8); }
       ctx.stroke();
     }
-    wing(ctx, 1, fill, edge);
+    wing(ctx, -1, fill, edge);
     ctx.restore();
   },
 };

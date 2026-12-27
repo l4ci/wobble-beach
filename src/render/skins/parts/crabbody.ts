@@ -8,7 +8,7 @@ const FILL = '#e2452f', EDGE = '#7a1a0e', PLATE = '#f6a487', PLATE_EDGE = '#b854
 /** Legs of one side, from the shell to the pointed foot. */
 const LEGS: readonly Tube[] = [[3, 20, 20, 36, 21, 39.5, 30], [3, 18, 27, 32, 29.5, 36, 38.5], [3, 14, 34, 24, 36, 27, 40.3]];
 
-/** Big open claw on its arm; `s` is the side (-1 back, 1 front). */
+/** Big open claw on its arm; `s` is the side (-1 near, at the back; 1 far, in front). */
 function claw(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
   tubes(ctx, [[4.5, s * 26.5, 9.5, s * 32, 13, s * 34, 7]], fill, edge);
   // Claw like on the hat: thick lower finger, open notch, movable upper finger
@@ -27,7 +27,7 @@ export const crabbody: SkinPart = {
   drawBehind(ctx, f) {
     beginBody(ctx, f);
     for (const s of [-1, 1]) tubes(ctx, LEGS.map(([w, ...p]) => [w, ...p.map((v, i) => i % 2 ? v : v * s)] as const), f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
-    claw(ctx, -1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+    claw(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -49,7 +49,7 @@ export const crabbody: SkinPart = {
   drawOver(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
-    claw(ctx, 1, fill, edge);
+    claw(ctx, -1, fill, edge);
     ctx.restore();
   },
 };

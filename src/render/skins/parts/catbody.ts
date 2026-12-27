@@ -14,7 +14,7 @@ export const catbody: SkinPart = {
   drawBehind(ctx, f) {
     beginBody(ctx, f);
     tentacle(ctx, [[-12, 34], [-20, 40], [-28, 40.2], [-34, 39.6], [-38, 39.2], [-39.5, 37.5], [-39.3, 34.6]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE);
-    arm(ctx, 'back', f.tint?.fill ?? FILL, LIMB_EDGE, CHEST, true);
+    arm(ctx, 'front', f.tint?.fill ?? FILL, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -41,7 +41,7 @@ export const catbody: SkinPart = {
     const fill = f.tint?.fill ?? FILL;
     beginBody(ctx, f);
     pawFeet(ctx, CHEST, CHEST_EDGE);
-    arm(ctx, 'front', fill, LIMB_EDGE, CHEST, true);
+    arm(ctx, 'back', fill, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
 };

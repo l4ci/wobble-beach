@@ -21,20 +21,20 @@ describe.each([
   });
 });
 
-// #2996: the front arm, flipper or wing hangs before the body, the one on the side of the back hangs behind it, so only the
-// part outside the body shows. The octopus is left out: it has tentacles all around.
+// #2996: the figure stands half turned. The near limb, on the side of its back, hangs before the body; the far one, on the
+// side it looks to, hangs behind the body, so only the part outside shows. The octopus is left out: it has tentacles all around.
 describe.each([
   'pandabody', 'seagullbody', 'penguincostume',
   'catbody', 'lionbody', 'frogbody', 'beebody', 'crabbody', 'chickenbody', 'giraffebody',
 ])('%s', (id) => {
-  it.each([0, 1] as const)('hangs the front limb before the body and the back limb behind it (side %i)', (side) => {
+  it.each([0, 1] as const)('hangs the limb on the side of the back before the body and the one on the side it looks to behind it (side %i)', (side) => {
     const f = partFrame(id, side);
     // From the shoulder down to where the feet and folded legs begin; x 44 is the edge of the area that colours the paws
     const pts = (pass: 'over' | 'behind') => drawPart(id, f, pass).pts.map(([x, y]) => [(x - f.x) * f.facing, y - f.y] as const)
       .filter(([x, y]) => y > 5 && y < 25 && Math.abs(x) < 43.9);
     const over = pts('over').map(([x]) => x), behind = pts('behind').map(([x]) => x);
-    expect(Math.min(...over), 'front limb').toBeGreaterThan(14);
-    expect(Math.max(...over), 'front end').toBeGreaterThan(34);
-    expect(Math.min(...behind), 'back end').toBeLessThan(-34);
+    expect(Math.max(...over), 'near limb off the belly').toBeLessThan(-14);
+    expect(Math.min(...over), 'near end').toBeLessThan(-34);
+    expect(Math.max(...behind), 'far end').toBeGreaterThan(34);
   });
 });

@@ -14,7 +14,7 @@ const PATCHES: readonly (readonly [number, number])[][] = [
   [[-8, 37], [0, 38], [-2, 42], [-10, 42]],
 ];
 
-/** Two spots on the upper arm of a side (-1 back, 1 front). */
+/** Two spots on the upper arm of a side (-1 near, at the back; 1 far, in front). */
 function armSpots(ctx: CanvasRenderingContext2D, s: 1 | -1): void {
   ctx.fillStyle = SPOT;
   for (const [x, y, r] of [[29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(s * x, y, r, 0, Math.PI * 2); ctx.fill(); }
@@ -33,7 +33,7 @@ export const giraffebody: SkinPart = {
     tentacle(ctx, [[-14, 30], [-20, 30], [-26, 29], [-30, 32], [-31, 33], [-32, 34], [-33, 35]], 2.2, 1.8, f.tint?.fill ?? FILL, edge);
     ctx.beginPath(); ctx.moveTo(-31, 33); ctx.quadraticCurveTo(-39, 33.5, -41, 40); ctx.lineTo(-37.5, 39.5); ctx.lineTo(-37.5, 42); ctx.lineTo(-34, 40); ctx.lineTo(-31.5, 42.4);
     ctx.quadraticCurveTo(-28, 38, -31, 33); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
-    arm(ctx, 'back', f.tint?.fill ?? FILL, edge, HOOF); armSpots(ctx, -1);
+    arm(ctx, 'front', f.tint?.fill ?? FILL, edge, HOOF); armSpots(ctx, 1);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -62,8 +62,8 @@ export const giraffebody: SkinPart = {
       ctx.beginPath(); ctx.moveTo(x - 8.5, 42.3); ctx.quadraticCurveTo(x - 7.5, 34, x, 33.5); ctx.quadraticCurveTo(x + 7.5, 34, x + 8.5, 42.3); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
       ctx.beginPath(); ctx.moveTo(x, 42); ctx.lineTo(x, 37.5); ctx.stroke();
     }
-    arm(ctx, 'front', fill, edge, HOOF);
-    armSpots(ctx, 1);
+    arm(ctx, 'back', fill, edge, HOOF);
+    armSpots(ctx, -1);
     ctx.restore();
   },
 };

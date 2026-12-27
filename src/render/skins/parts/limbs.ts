@@ -29,7 +29,8 @@ export function tubes(ctx: CanvasRenderingContext2D, lines: readonly Tube[], fil
   ctx.lineWidth = 1.8;
 }
 
-/** Pair of furry arms, open at the shoulder: they hang beside the body and end outside it. */
+/** Pair of furry arms, open at the shoulder: they hang beside the body and end outside it. A figure stands half turned, so `back` is
+ * the near arm (`drawOver`) and `front`, on the side it looks to, the far one behind the body (`drawBehind`). */
 const ARMS = {
   back: [-21, 3, -30, 2, -37, 9, -40, 19, -42.5, 29, -31, 32, -28.5, 24, -27, 19, -25, 16, -20, 12.5],
   front: [22, 3, 31, 2, 37, 9, 40, 19, 42.5, 29, 31.5, 32, 29, 24, 27.5, 19, 26, 16, 21, 12.5],

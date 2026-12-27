@@ -8,7 +8,7 @@ const FILL = '#5cb34a', EDGE = '#265a1c', BELLY = '#d8eb9c', BELLY_EDGE = '#93b0
 /** Back spots: [x, y, radius], all behind the belly. */
 const SPOTS = [[-26, 10, 4.2], [-15, 4, 2.8], [-33, 24, 3.4], [-20, 20, 2.6], [-28, 36, 2.8]] as const;
 
-/** Arm with three round finger pads; `s` is the side (-1 back, 1 front). */
+/** Arm with three round finger pads; `s` is the side (-1 near, at the back; 1 far, in front). */
 function frogArm(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
   const x = s * 34.5;
   tubes(ctx, [[5.5, s * 23, 6, s * 31.5, 8, x - s, 15], [2.6, x, 14, x - s * 4.5, 20], [2.6, x, 14, x + s * 0.5, 21.5], [2.6, x, 14, x + s * 4, 18.5]],
@@ -23,7 +23,7 @@ function frogArm(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: s
 export const frogbody: SkinPart = {
   id: 'frogbody', anchor: 'body', swatch: FILL, clipToBody: true,
   drawBehind(ctx, f) {
-    beginBody(ctx, f); frogArm(ctx, -1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE); ctx.restore();
+    beginBody(ctx, f); frogArm(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE); ctx.restore();
   },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
@@ -47,7 +47,7 @@ export const frogbody: SkinPart = {
       ctx.beginPath(); ctx.ellipse(s * 27, 31, 11, 7, s * -0.65, 0, Math.PI * 2); fillStroke(ctx, fill, edge);
       webbedFoot(ctx, s * 29, fill, edge);
     }
-    frogArm(ctx, 1, fill, edge);
+    frogArm(ctx, -1, fill, edge);
     ctx.restore();
   },
 };

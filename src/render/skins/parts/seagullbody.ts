@@ -11,10 +11,11 @@ function wingOutline(ctx: CanvasRenderingContext2D): void {
   ctx.quadraticCurveTo(-26, 27, -23.5, 28); ctx.bezierCurveTo(-16, 23, -9, 15, -12, 5); ctx.closePath();
 }
 
-/** Wing pointing out and down from the shoulder, three black feather tips at the end; `s` is the side (-1 back, 1 front). */
+/** Wing pointing out and down from the shoulder, three black feather tips at the end; `s` is the side (-1 near, at the back; 1 far, in front). */
 function wing(ctx: CanvasRenderingContext2D, s: 1 | -1): void {
   ctx.save();
-  if (s === 1) { ctx.translate(8, 0); ctx.scale(-0.8, 0.95); } // the body covers the root of the back wing, so that one is larger
+  // The body covers the root of the far wing, so that one is larger
+  if (s === 1) ctx.scale(-1, 1); else { ctx.translate(-8, 0); ctx.scale(0.8, 0.95); }
   wingOutline(ctx); ctx.fillStyle = WING; ctx.fill();
   ctx.save(); ctx.clip();
   ctx.beginPath(); ctx.moveTo(-44, 15); ctx.quadraticCurveTo(-32, 17, -20, 27); ctx.lineTo(-20, 34); ctx.lineTo(-44, 34); ctx.closePath();
@@ -36,7 +37,7 @@ export const seagullbody: SkinPart = {
       ctx.beginPath(); ctx.moveTo(-14, 26); ctx.lineTo(x + 3, y - 4); ctx.quadraticCurveTo(x - 2, y - 1, x + 2, y + 1.5); ctx.lineTo(-10, 38); ctx.closePath();
       fillStroke(ctx, FILL, EDGE);
     }
-    wing(ctx, -1);
+    wing(ctx, 1);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -50,7 +51,7 @@ export const seagullbody: SkinPart = {
   drawOver(ctx, f) {
     beginBody(ctx, f);
     for (const x of [-9, 13]) webbedFoot(ctx, x, FEET, FEET_EDGE);
-    wing(ctx, 1);
+    wing(ctx, -1);
     ctx.restore();
   },
 };
