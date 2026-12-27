@@ -40,7 +40,7 @@ const cardCase: LibraryCase = {
   description: `The three moves under test with their controls for keyboard, touch and gamepad, and the ways to a match (#2982). Online and the votes show only while the server offers them. ${NOTE}`,
   sources: [src('playtest.ts', 'mountPlaytest', '#m-playtest')], obligations: ['Back and a started match are covered by tests/visual/playtest.spec.ts.'], capabilities: 'Real screen factory; controlled playtest port.',
   expectations: [
-    { state: 'bot-only', selector: '#pt-crouch h3', text: key('playtest.crouch'), absent: '#pt-quick:not([hidden])', act: act('bot-only') },
+    { state: 'bot-only', selector: '#pt-crouch h2', text: key('playtest.crouch'), absent: '#pt-quick:not([hidden])', act: act('bot-only') },
     { state: 'bot-only', selector: '#pt-bot', text: key('playtest.bot'), absent: '#pt-rate:not([hidden])' },
     { state: 'all-ways', selector: '#pt-friend:not([hidden])', text: key('playtest.friend'), act: act('all-ways') },
     { state: 'all-ways', selector: '#pt-rate:not([hidden])', text: key('playtest.rate') },
