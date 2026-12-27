@@ -1,6 +1,6 @@
 import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../net/protocol';
 import type { Side } from '../sim/types';
-import { initPause, pauseStep, pauseView, type PauseEvent } from './pause-machine';
+import { initPause, pauseStep, pauseView, rememberedPause, type PauseEvent, type PauseMemory } from './pause-machine';
 
 /** Control-plane ordering is separate from lockstep. Only the host proposes a result; the guest
  * validates its current intent before acknowledging. No peer persists an independent winner. */
@@ -19,6 +19,8 @@ export interface PauseControl {
   readonly point: boolean;
   readonly locked: boolean;
   readonly left: number;
+  /** What a returned page needs to go on with the pauses (#2964). */
+  readonly memory: PauseMemory;
   /** Both sides are paused: `left` is frozen and no automatic end can fire. */
   readonly held: boolean;
 }
@@ -27,10 +29,12 @@ export function createPauseControl(d: {
   send(msg: PauseWire): void; changed(reasons: [PauseReason | null, PauseReason | null]): void;
   ended(result: PauseTerminal): void;
   reconnected(): void;
+  /** The match goes on on a new page: the pauses of the page before. */
+  memory?: PauseMemory;
 }): PauseControl {
   // The protocol lives in `pause-machine.ts` as a pure transition function. This shell only feeds it the clock
   // and the point flag, keeps the state, and runs the returned effects in order.
-  let state = initPause(d.side, d.match, d.now());
+  let state = d.memory ? rememberedPause(d.side, d.match, d.now(), d.memory) : initPause(d.side, d.match, d.now());
   const dispatch = (event: PauseEvent): void => {
     const next = pauseStep(state, event, { now: d.now(), hasPoint: d.hasPoint() });
     state = next.state;
@@ -50,6 +54,7 @@ export function createPauseControl(d: {
     get point() { return state.point; },
     get playing() { return pauseView.playing(state); },
     get confirmedScoreless() { return pauseView.confirmedScoreless(state); },
+    get memory() { return pauseView.memory(state, d.now()); },
     get left() { return pauseView.left(state, d.now()); },
     get held() { return pauseView.held(state); },
     get locked() { return pauseView.locked(state); },

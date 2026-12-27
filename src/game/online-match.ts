@@ -4,7 +4,7 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/co
 import { DEPARTURE_VERIFIED, OVER_GRACE_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
-import type { createLockstep } from '../net/lockstep';
+import type { createLockstep, LockstepPast } from '../net/lockstep';
 import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
 import type { createRunner } from '../net/runner';
 import type { switchChannel } from '../net/switch-channel';
@@ -28,6 +28,8 @@ export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
 import type { createPauseControl } from './online-control';
+import type { PauseMemory } from './pause-machine';
+import type { sendHistory } from './online-history';
 import { onlineConn, type OnlineConnOps } from './online-conn';
 import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
 import { afkEndView, evidenceOf } from './online-terminal';
@@ -55,10 +57,14 @@ export interface OnlineKit {
   createRunner: typeof createRunner;
   createPauseControl: typeof createPauseControl;
   switchChannel: typeof switchChannel;
+  sendHistory: typeof sendHistory;
 }
 let kit: OnlineKit | null = null;
 /** Installs the game-view factories; `null` takes them away again (tests). */
 export function installOnlineKit(k: OnlineKit | null): void { kit = k; }
+
+/** The line of a returned page while it plays the past again: the other side needs none of it. */
+const MUTE: Channel = { send() {}, onMessage: () => () => {} };
 
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => fallbackColor([taken]) as ColorName;
@@ -73,6 +79,16 @@ export function onlineColors(c: readonly [Pick<Cosmetics, 'color'>, Pick<Cosmeti
 /** Which profile plays on `side`: only the one on this device, the opponent's belongs to their own statistics. */
 export function onlineProfileAt(s: Pick<Session, 'online' | 'profile'>, side: number): Profile | null {
   return s.online.side === side ? s.profile : null;
+}
+
+/** A running match that this page takes up again after its earlier page was closed or crashed (#2964). */
+export interface OnlineReturn {
+  past: LockstepPast;
+  pause: PauseMemory;
+  /** Time each side has been away with a closed page so far, this absence included. */
+  away: [number, number];
+  /** What is left of the reconnect window; the match counts as reconnecting until the other side answers. */
+  leftMs: number;
 }
 
 export interface OnlineStart {
@@ -95,6 +111,8 @@ export interface OnlineStart {
   startDelayMs?: number;
   /** Whether the leading side may run slower now (#2925); the server can switch it off, also in a running match. */
   aligned?: () => boolean;
+  /** The match goes on from here instead of its first tick. */
+  resume?: OnlineReturn;
 }
 
 /** The part of a match both sides have confirmed, as spectators may see it. */
@@ -239,15 +257,21 @@ function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
+  o.goneSince = o.phase === 'playing' ? Math.min(o.heardAt, o.now()) : o.now();
   o.reconnectWindow = o.endReason === 'over' ? OVER_GRACE_MS : o.control?.confirmedScoreless && !o.conn.policy.scorelessDepartureCounts ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
   setLink(o, false); o.control?.disconnect();
   refreshPhase(o);
 }
-/** Absolute local deadline, shared by the game tick and transport retry loop. */
+/**
+ * Absolute local deadline, shared by the game tick and transport retry loop. A side that is away gets what its closed pages left of
+ * the window (#2964), so closing the page again and again gives no extra time; the other side's losses of the link do not count there.
+ */
 function reconnectDeadline(app: AppState): number | null {
   const o = app.session.online;
-  return o.reconnectSince === null ? null : o.reconnectSince + o.reconnectWindow;
+  if (o.reconnectSince === null) return null;
+  const gone = !o.present() ? o.side : o.peerGone() ? 1 - o.side : null;
+  return o.reconnectSince + o.reconnectWindow - (gone === null || o.returned || o.endReason === 'over' ? 0 : Math.min(o.away[gone]!, o.reconnectWindow));
 }
 /**
  * A new link stands: from now on the runner talks over it. Both sides say where they are (`sync`) and, on hearing it,
@@ -259,6 +283,7 @@ function linkRestored(app: AppState, channel: Channel): void {
   if (o.phase !== 'reconnecting' && !holdsResult(o)) return;
   checkDeadlines(app);
   if (o.reconnectSince === null) return;
+  o.returning = false;
   o.channel.swap(channel); o.runner.relinked(); setLink(o, true);
   o.control?.reconnect();
   if (o.endReason === 'over') o.channel.send({ t: 'settled', match: o.seed });
@@ -268,7 +293,8 @@ function linkRestored(app: AppState, channel: Channel): void {
 function receive(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
-  if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
+  o.heardAt = o.now();
+  if (deadline !== null && o.heardAt >= deadline) checkDeadlines(app);
   if (msg.t === 'settled') {   // also after this side settled, and before: it only says the peer needs nothing more from us
     if (msg.match === o.seed && (isLive(o.phase) || o.phase === 'ended')) o.peerSettled = true;
     return;
@@ -296,6 +322,10 @@ function receive(app: AppState, msg: NetMsg): void {
       break;
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
+      if (msg.next === 0) {   // the page of the other side lost the match: it gets the inputs, once per link
+        if (!o.returning && o.channel) { o.returning = true; kit?.sendHistory(o.channel, o.lockstep, o.seed); }
+        if (o.lockstep.verifiedThrough >= 0) break;   // else it may as well be a page that has not run a tick yet
+      }
       // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.
       const checkpointsFrom = msg.verified + 1;
       o.syncPending = { from: Math.max(msg.remoteNext, checkpointsFrom - o.delay, 0), checkpointsFrom };
@@ -352,8 +382,9 @@ function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
   o.control?.tick();
   tickAfk(app);
-  if (o.reconnectSince !== null) {
-    const left = o.reconnectWindow - (now - o.reconnectSince);
+  const deadline = reconnectDeadline(app);
+  if (deadline !== null) {
+    const left = deadline - now;
     if (left <= 0) {
       if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
       else if (!o.present()) finishDeparture(app, 'disconnected', 'silent', (1 - o.side) as Side);
@@ -439,7 +470,7 @@ function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, watch, weekendFactor = 1, startDelayMs, aligned, resume }: OnlineStart): void {
   // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
   if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
   const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
@@ -453,7 +484,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  const rng = seededRng(result.seed), line = switchChannel(channel);
+  const rng = seededRng(result.seed), line = switchChannel(resume ? MUTE : channel);
   const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   // Every per-match field starts from its one definition; only the handshake's values differ from it.
   Object.assign(o, freshOnlineMatch(), {
@@ -466,7 +497,10 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   setLink(o, true);
   o.control = createPauseControl({
     side, match: result.seed, now,
+    ...(resume ? { memory: resume.pause } : {}),
     reconnected: () => {
+      if (o.returning) o.away[1 - side]! += now() - o.goneSince;
+      o.returning = false; o.returned = false;
       o.reconnectSince = null; refreshPhase(o);
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
       sendSync(o);
@@ -502,8 +536,9 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
   s.lastAwards = [null, null]; s.giveUp = null;   // the online board must not read the give-up of a local match before it (#2410)
   s.ballBySide = [o.cosmetics[0].ball, o.cosmetics[1].ball];
-  showZoom(s.hud, '3', '#ffffff');
+  if (!resume) showZoom(s.hud, '3', '#ffffff');
 
+  let replaying = false;   // the past of a returned page: it was shown before, so no sound and no effect
   o.runner = createRunner({
     match: s.match, cfg, rng, channel: line,
     lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
@@ -528,12 +563,24 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
         o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
       }
       o.held.push(...events.filter(e => e.kind === 'gameOver'));
-      handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
+      if (!replaying) handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
     },
     onDesync: tick => {
       endOnline(o, 'desync', t('online.msg.desync', { tick }));   // a late checksum after the result was settled is no news: not live
     },
   });
+  if (resume) {
+    lockstep.restore(resume.past);
+    replaying = true;
+    o.runner.replayPast(resume.past.frames[side].length);
+    replaying = false;
+    // The other side drops an order number it has seen: these go on above the ones of the page before.
+    o.afkProtocol.epoch = o.runner.ticks; o.afkProtocol.clock.serial = side === 0 ? o.runner.ticks : 0;
+    o.away = [...resume.away]; o.heardAt = now();
+    linkLost(app);
+    o.returned = true; o.reconnectWindow = resume.leftMs; o.reconnectLeft = Math.ceil(resume.leftMs / 1000);
+    linkRestored(app, channel);
+  }
   if (watch) startWatch(app, watch);
 }
 
