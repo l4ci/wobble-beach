@@ -8,7 +8,7 @@ import { bodyEdgeAnchors, raisedEdgeAnchors } from './body-contour';
 export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
 
 /** Blob deformation, identical to the earlier calculation in blob.ts. */
-export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'shrinkT'>, idx: number, frame: number): BlobGeom {
+export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'shrinkT' | 'low' | 'long'>, idx: number, frame: number): BlobGeom {
   const idle = Math.sin(b.wobT) * 0.035 + Math.sin(frame * 0.07 + idx) * 0.012;
   const wob = Math.max(-0.28, Math.min(0.3, b.wob + idle));
   const sway = Math.max(-12, Math.min(12, b.sway));
@@ -16,7 +16,10 @@ export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'sh
   const ux = sway, uy = -BLOB_UP_Y - (sway * sway) / 90;
   const mx = sway * 0.45;
   const shr = b.shrinkT > 0 ? 1 - 0.25 * Math.min(1, (110 - b.shrinkT) / 15, b.shrinkT / 15) : 1;
-  return { sx, sy, shr, ux, uy, mx };
+  if (!b.low && !b.long) return { sx, sy, shr, ux, uy, mx };
+  // Playtest moves (#2982): flat when crouched, long with the head in front during a slide.
+  const low = b.low ?? 0, long = b.long ?? 0;
+  return { sx: sx * (1 + 0.24 * low + 0.18 * Math.abs(long)), sy: sy * (1 - 0.46 * low), shr, ux: ux + long * 13, uy, mx: mx + long * 6 };
 }
 
 /** Screen frames of the anchor points for skin parts; `idx` is the player side (0 left, 1 right). */

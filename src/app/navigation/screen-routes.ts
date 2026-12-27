@@ -147,6 +147,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     // Classic or Turbo (#2926): a server without both modes has nothing to choose, so its address leads to the play screen.
     if (path === screenPath('m-ranked')) { show(d.rankedModes() ? 'm-ranked' : 'm-sub'); return; }
+    if (path === screenPath('m-playtest')) { show('m-playtest'); return; }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));
       if (!mode) notFound(path);

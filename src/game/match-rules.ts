@@ -1,6 +1,8 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
+import { MOVES_VERSION } from '../sim/moves-port';
 import { configFromRules, type ReplayRules } from '../sim/replay';
+import { playtestLevel } from './playtest';
 import type { MatchConfig, Side } from '../sim/types';
 import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
@@ -23,6 +25,8 @@ export function ruleInputs(s: Session): R.RuleInputs {
   const event = botEvent(s), career = careerMatch(s);
   if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
+  // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
+  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION };
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   // The attract match behind onboarding is scenery: it never plays by the saved Custom rules.
@@ -88,13 +92,13 @@ export function drawPersonalities(pick: PersonalityPick): PersonalityPair {
 }
 /**
  * The pair a match started now plays, from the session and one queued draw: versus a bot side 1 plays the draw (#1815: never
- * chosen), bot versus bot plays the draw on both sides, a career match its opponent's personality. A weekly event (kept comparable), the onboarding background match and
+ * chosen), bot versus bot plays the draw on both sides, a career match its opponent's personality. A weekly event and a playtest (kept comparable), the onboarding background match and
  * every match without a bot play Classic.
  */
 export function startPersonality(s: Session, draw: PersonalityPair): PersonalityPair {
   if (s.attract) return CLASSIC_PAIR;
   if (s.mode === 'bots') return [draw[0], draw[1]];
-  if (s.mode !== 'bot' || botEvent(s)) return CLASSIC_PAIR;
+  if (s.mode !== 'bot' || botEvent(s) || playtestLevel(s) !== null) return CLASSIC_PAIR;
   return ['classic', careerMatch(s)?.personality ?? draw[1]];   // a career opponent's own personality (#1725), never a draw
 }
 export const isClassicPair = (p: PersonalityPair): boolean => p[0] === 'classic' && p[1] === 'classic';

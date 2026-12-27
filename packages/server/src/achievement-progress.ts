@@ -24,7 +24,7 @@ export const before = (a: TicketKey, b: TicketKey): boolean => a.at < b.at || (a
 export interface AchievementProgress { counters: Stats; through: TicketKey | null }
 export interface ProgressRow { baseline: AchievementBaseline | null; progress: AchievementProgress | null }
 /** What `breaksStreak` reads of another ticket of the profile. */
-export type TicketGap = Pick<StoredTicket, 'id' | 'issuedAt' | 'status' | 'mode' | 'startedAt'> & { reason: string | null };
+export type TicketGap = Pick<StoredTicket, 'id' | 'issuedAt' | 'status' | 'mode' | 'startedAt'> & { reason: string | null; /** A playtest (#2982): no achievement counts it, so it breaks no streak either. */ playtest: boolean };
 
 /**
  * The achievements the server counts from verified tickets, and how a counter joins the baseline: a total adds, a best value
@@ -87,7 +87,7 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
   if (from === null) return false;
   const key = { at: t.issuedAt, id: t.id };
   if (before(key, from)) return true;
-  return others.some(u => before(from, { at: u.issuedAt, id: u.id }) && before({ at: u.issuedAt, id: u.id }, key)
+  return others.some(u => !u.playtest && before(from, { at: u.issuedAt, id: u.id }) && before({ at: u.issuedAt, id: u.id }, key)
     && !neverPlayable(u, startMarkSince) && (u.status === 'open' || u.status === 'rejected' || (u.status === 'void' && !(isMatchVoidReason(u.reason) && SERVER_VOID[u.reason]))));
 }
 

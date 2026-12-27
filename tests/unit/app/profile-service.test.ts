@@ -9,6 +9,7 @@ import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { selectCareer } from '../../../src/game/career';
+import { selectPlaytest } from '../../../src/game/playtest';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { clearMatchVariant } from '../../../src/game/match-variant';
 import { createFxState } from '../../../src/fx/state';
@@ -1217,6 +1218,15 @@ describe('AFK settlement wiring', () => {
 });
 
 describe('runningStats over a live match', () => {
+  it('leaves a paused playtest out of the preview (#2982)', () => {
+    const mine = createProfile({ name: 'Try', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'bot'; S.match.phase = 'paused'; S.pausedFrom = 'play'; S.match.score = [4, 2]; S.match.stats = ST;
+    clearMatchVariant(S);
+    expect(profileService.runningStats(mine.id)).not.toBeNull();
+    selectPlaytest(S, 1);
+    expect(profileService.runningStats(mine.id)).toBeNull();
+    clearMatchVariant(S);
+  });
   // Which phases are live is matchLiveness' table (tests/unit/game/match-liveness.test.ts); here only the wiring.
   afterEach(() => { S.mode = 'bot'; S.online.phase = 'idle'; S.online.pauseLocal = null; S.coopProf = [null, null]; S.match.phase = 'menu'; S.pausedFrom = null; });
   it.each(([

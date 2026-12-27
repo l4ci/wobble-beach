@@ -1,3 +1,4 @@
+import { playtestLevel } from '../game/playtest';
 import { itemSeasons } from './seasons';
 import { statsIn } from '../profile/model';
 import { settleEarlyEnd, settleGame, type EarlyEndOutcome, type Outcome, type Settlement } from '../profile/settle';
@@ -36,7 +37,7 @@ export interface Booked {
 }
 
 export interface SettlementDeps {
-  session: Pick<Session, 'arena' | 'stats' | 'weekendFactor' | 'lastAwards' | 'profile' | 'matchIdentity'>;
+  session: Pick<Session, 'arena' | 'stats' | 'weekendFactor' | 'lastAwards' | 'profile' | 'matchIdentity' | 'mode' | 'matchVariant'>;
   repo: Pick<SaveRepository, 'saveStats'>;
   /** The local hour of the result (hour feats); read once per seat, so each side keeps its own reading. */
   hour: () => number;
@@ -97,7 +98,7 @@ export function endUnpaid(session: Pick<Session, 'matchIdentity' | 'lastAwards'>
 export function createSettlement(d: SettlementDeps) {
   const S = d.session;
   function settleSeat(p: Profile, side: Side, input: SettleInput, seasons: ReturnType<typeof itemSeasons>, unpaid: boolean): Settlement {
-    const st = statsIn(S.stats, p.id), ctx = { weekendFactor: S.weekendFactor, hour: d.hour(), inventory: p.inventory, seasons };
+    const st = statsIn(S.stats, p.id), ctx = { weekendFactor: S.weekendFactor, hour: d.hour(), inventory: p.inventory, seasons, playtest: playtestLevel(S) !== null };
     const name = p.name;
     switch (input.kind) {
       case 'afk': case 'departure': return d.economy.settle(p, st, () => settleEarlyEnd(st, { ...input, name, side }, ctx));

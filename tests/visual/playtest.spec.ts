@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installMenuPad } from '../support/menu-pad';
+import { collectPageErrors } from '../support/page-errors';
+import { leaveFirstMatch } from '../support/first-match';
+import { seedPage } from './boot-page';
+import { openPlay } from './menu-entry';
+import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
+
+// #2982: the playtest from the play screen to a match with crouch, spike and dive, on each device, and back to a match without them.
+
+interface Seen { low: number; dive: boolean; spike: boolean; moves: boolean; phase: string }
+const seen = (page: Page): Promise<Seen> => page.evaluate(() => {
+  const s = window.__wbDebug!.session(), mv = s.match.blobs[0].mv;
+  return { low: mv?.low ?? 0, dive: (mv?.diveT ?? 0) > 0 || (mv?.rec ?? 0) > 0, spike: (mv?.cool ?? 0) > 0, moves: !!mv, phase: s.match.phase };
+});
+
+const plays = (device: string) => ({ inputPreferences: { version: 1, choices: { 'profile:prof0001': [device] }, recovery: {}, deleted: [] } });
+
+async function boot(page: Page, settings: Record<string, unknown> = {}): Promise<void> {
+  await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
+  }, { settings });
+  await page.goto('/dist/en/index.html?wbdebug=1#/play');
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+}
+async function startPlaytest(page: Page): Promise<void> {
+  await page.locator('#playtest-strip').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await page.locator('#pt-bot').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+}
+/** Keeps the ball high over the bot's side, so no point ends while a control is tried. */
+const holdBall = (page: Page) => page.evaluate(() => {
+  const m = window.__wbDebug!.session().match;
+  const keep = (): void => { if (m.phase === 'play') Object.assign(m.ball, { x: 700, y: 60, vx: 0, vy: 0 }); requestAnimationFrame(keep); };
+  keep();
+});
+
+test('@desktop keyboard: S crouches, twice with a direction dives, and a second jump press spikes', async ({ page }) => {
+  const errors = collectPageErrors(page);
+  await boot(page, plays('wasd')); await startPlaytest(page); await holdBall(page);
+  await page.keyboard.down('KeyS');
+  await expect.poll(async () => (await seen(page)).low).toBe(1);
+  await page.keyboard.up('KeyS');
+  await expect.poll(async () => (await seen(page)).low).toBe(0);
+
+  await page.keyboard.down('KeyD');
+  await page.keyboard.press('KeyS', { delay: 40 }); await page.keyboard.press('KeyS', { delay: 40 });
+  await expect.poll(async () => (await seen(page)).dive).toBe(true);
+  await page.keyboard.up('KeyD');
+  await expect.poll(async () => (await seen(page)).dive).toBe(false);
+
+  await page.keyboard.press('KeyW', { delay: 180 }); await page.keyboard.press('KeyW', { delay: 40 });
+  await expect.poll(async () => (await seen(page)).spike).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('@desktop gamepad: B crouches and D-pad down does the same', async ({ page }) => {
+  const pad = await installMenuPad(page);
+  await boot(page, plays('gamepad')); await startPlaytest(page); await holdBall(page);
+  for (const button of [1, 13]) {
+    await pad.set([button]);
+    await expect.poll(async () => (await seen(page)).low).toBe(1);
+    await pad.set([]);
+    await expect.poll(async () => (await seen(page)).low).toBe(0);
+  }
+});
+
+test('@desktop a mouse player crouches with S or arrow down', async ({ page }) => {
+  await boot(page, plays('mouse')); await startPlaytest(page); await holdBall(page);
+  for (const key of ['KeyS', 'ArrowDown']) {
+    await page.keyboard.down(key);
+    await expect.poll(async () => (await seen(page)).low).toBe(1);
+    await page.keyboard.up(key);
+    await expect.poll(async () => (await seen(page)).low).toBe(0);
+  }
+});
+
+test('@desktop a match against the bot after a playtest has no moves', async ({ page }) => {
+  await boot(page); await startPlaytest(page);
+  expect((await seen(page)).moves).toBe(true);
+  await leaveFirstMatch(page);
+  await openPlay(page);
+  await page.locator('.modebtn[data-mode="bot"]').click();
+  await page.locator('#m-play').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  expect((await seen(page)).moves).toBe(false);
+  await page.keyboard.down('KeyS');
+  await page.waitForTimeout(150);
+  expect((await seen(page)).low).toBe(0);
+});
+
+test('@mobile the crouch button shows with the jump button and crouches while held', async ({ page }) => {
+  await boot(page, { touchJump: 'button' }); await startPlaytest(page); await holdBall(page);
+  const button = page.locator('#crouchbtn');
+  await expect(button).toBeVisible();
+  await button.dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch', bubbles: true });
+  await expect.poll(async () => (await seen(page)).low).toBe(1);
+  await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 5, pointerType: 'touch' })));
+  await expect.poll(async () => (await seen(page)).low).toBe(0);
+});
+
+/** One finger on the left half: down, the moves in px from there within one frame each, and it stays. */
+const finger = (page: Page, moves: readonly (readonly [number, number])[]) => page.evaluate(async moves => {
+  const x = innerWidth * 0.25, y = innerHeight * 0.6, el = document.elementFromPoint(x, y)!;
+  const send = (type: string, dx: number, dy: number): void => { el.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy })); };
+  send('pointerdown', 0, 0);
+  for (const [dx, dy] of moves) { await new Promise(r => setTimeout(r, 12)); send('pointermove', dx, dy); }
+}, moves);
+const lift = (page: Page) => page.evaluate(() => { dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', bubbles: true })); });
+
+test('@mobile with the stick alone down crouches, a quick push into a corner dives and up twice spikes; there is no crouch button', async ({ page }) => {
+  await boot(page, { touchJump: 'stick' });
+  await page.locator('#playtest-strip').click();
+  for (const move of ['crouch', 'spike', 'dive']) await expect(page.locator(`#pt-${move} [data-device="touch"]`)).toContainText('stick');
+  await page.locator('#pt-bot').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  await holdBall(page);
+  await expect(page.locator('#crouchbtn.show')).toHaveCount(0);
+  await finger(page, [[0, 14], [1, 30], [2, 42]]);
+  await expect.poll(async () => (await seen(page)).low).toBe(1);
+  expect((await seen(page)).dive).toBe(false);
+  await lift(page);
+  await expect.poll(async () => (await seen(page)).low).toBe(0);
+  await finger(page, [[14, 14], [30, 32], [44, 44]]);
+  await expect.poll(async () => (await seen(page)).dive).toBe(true);
+  await lift(page);
+  await expect.poll(async () => (await seen(page)).dive).toBe(false);
+  // Up, back to the middle, and up again while the wobble is in the air.
+  await finger(page, [[0, -20], [0, -46], ...Array.from({ length: 14 }, () => [0, -46] as const), [0, 0], [0, 0], [0, -46]]);
+  await expect.poll(async () => (await seen(page)).spike).toBe(true);
+  await lift(page);
+});

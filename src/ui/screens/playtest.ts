@@ -1,0 +1,78 @@
+import '../../styles/screens/playtest.css';
+import { SPIKE_COOLDOWN } from '../../config/moves';
+import { TICK_HZ } from '../../config/constants';
+import { t, type TextKey } from '../../i18n';
+import { preferredInputs } from '../../profile/input-selection';
+import { chips } from '../components/chips';
+import { closeButton } from '../components/close-button';
+import { deviceIcon } from '../components/device-icons';
+import { icon } from '../components/icon';
+import { modeScene, paintModeScenes } from '../components/mode-icons';
+import { mountPlaytestQuestion } from '../components/playtest-question';
+import type { SessionView } from '../context';
+import { PLAYTEST_MOVES, type PlaytestMove, type PlaytestPorts } from '../contracts/playtest';
+import { esc, replay } from '../dom';
+import { localInputCapabilities } from '../device';
+import { applyI18n } from '../i18n-dom';
+import type { HomeReturn, ScreenRouter } from '../router';
+import { diffKey } from '../text-keys';
+import { PLAYTEST_DEF } from './defs';
+import { controlText, DEVICES, touchLayout, type Controls } from '../playtest-controls';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
+
+const moveHtml = (move: PlaytestMove): string => `<li class="pt-move" id="pt-${move}">
+    ${modeScene(move)}
+    <div class="pt-words"><h2 data-i18n="playtest.${move}"></h2><p class="pt-how"></p>
+    <ul class="pt-keys">${DEVICES.map(d => { const i = deviceIcon(d)!; return `<li data-device="${d}"><span class="inline-icon">${icon(i.id, i.registry)}</span><span></span></li>`; }).join('')}</ul></div>
+  </li>`;
+
+const HTML = `<div id="m-playtest" class="cv" hidden>
+  <p class="pt-lead" data-i18n="playtest.lead"></p>
+  <ul class="pt-moves">${PLAYTEST_MOVES.map(moveHtml).join('')}</ul>
+  <div class="actions pt-start">
+    <p class="pt-count"><span data-i18n="playtest.count"></span> <button type="button" id="pt-rate" aria-haspopup="dialog" data-i18n="playtest.rate"></button></p>
+    <span class="chips" id="pt-level"></span>
+    <button type="button" class="btn primary" id="pt-bot" data-i18n="playtest.bot"></button>
+    <button type="button" class="btn" id="pt-quick" data-i18n="menu.online.quick"></button>
+    <button type="button" class="btn" id="pt-friend" data-i18n="playtest.friend"></button>
+  </div>
+  ${closeButton('pt-back', 'screens.common.close')}
+</div>`;
+
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface PlaytestScreenPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
+  session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile'>;
+  playtest?: PlaytestPorts;
+}
+
+/** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void } {
+  const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
+  const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
+  const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
+  let level = ctx.session.level;
+  function render(): void {
+    applyI18n(el);
+    if (!el.hidden) { setCardTitle(t('menu.mode.playtest')); paintModeScenes(el, null); }
+    const touchJump = touchLayout(ctx.session.touchJump, preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities()));
+    for (const move of PLAYTEST_MOVES) {
+      const row = $(`pt-${move}`), how: TextKey = `playtest.${move}How`;
+      row.querySelector('.pt-how')!.textContent = t(how, { seconds: SPIKE_COOLDOWN / TICK_HZ });
+      for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
+    }
+    chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
+    $('pt-quick').hidden = $('pt-friend').hidden = !port?.online;
+    $('pt-rate').hidden = !question;
+  }
+  $('pt-bot').addEventListener('click', () => port?.startBot(level));
+  $('pt-quick').addEventListener('click', () => port?.online?.quick());
+  $('pt-friend').addEventListener('click', () => port?.online?.friend());
+  $('pt-rate').addEventListener('click', () => question?.open());
+  $('pt-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  return {
+    el, def: PLAYTEST_DEF, render,
+    open() { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); if (port?.feedback?.due()) question?.open(); },
+  };
+}

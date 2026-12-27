@@ -35,6 +35,10 @@ const FULL: FriendsReply = {
   outgoing: [{ player: JUNO, at: Date.parse('2026-12-10T10:00:00Z') }, { player: LEA, at: Date.parse('2026-12-09T10:00:00Z') }],
   allowRequests: true,
 };
+/** A list that scrolls on every screen: each action, a name of the longest kind and a last row under the fold (#2987). */
+const LONG: FriendsReply = { friends: [JUNO_F, ADA_F, friend(KENJI, 120, 118), MALIK_F, friend(BO, 1, 0), friend(LEA, 7, 7),
+  ...['Marta', 'Nils', 'Oskar', 'Pia', 'Rune', 'Zoe'].map((name, i) => friend(player(name, `Long${String(i).padStart(18, '0')}`, ['PL', 'DE', 'SE', 'IT', 'DK', 'ES'][i], 3 + i * 9, i % 2 ? BO.look : LEA.look), i, 5 - i))],
+  incoming: [], outgoing: [], allowRequests: true };
 const EMPTY: FriendsReply = { friends: [], incoming: [], outgoing: [], allowRequests: true };
 /** The received list at its most: older requests wait on the server (no outgoing, so the line ends the list). */
 const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQUESTS_IN_LIST_MAX }, (_, i) => ({
@@ -99,21 +103,34 @@ const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => 
   live.render(); click('#fr-tab-friends');
 };
 
+/** The long list: Juno online (Challenge), Ada and Kenji in a match (Watch, and nobody may watch), the rest offline (#2987). */
+const longList = (): void => {
+  if (!live) throw new Error('No friends case is mounted');
+  live.eligibility.value = true; live.ctx.cloud = noInvite(live.cloud);
+  Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: LONG, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match', [KENJI.publicId]: 'match' }, watch: { [ADA.publicId]: 'm1' } }); live.render();
+  click('#fr-tab-friends');
+};
+
 const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
-  viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), and Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  // So do the states that open the menu of a row: it closes at once when its button is outside the visible card.
+  viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 }, 'remove-confirm': { width: 390, height: 844 }, 'menu-open': { width: 390, height: 844 } },
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
+    { file: 'src/ui/components/popup-menu.ts', symbol: 'createPopupMenu', selector: '.popup-menu' },
     { file: 'src/ui/screens/referral.ts', symbol: 'mountReferralTab / inviteOffered', selector: '#fr-invite' },
     { file: 'src/ui/contracts/friends.ts', symbol: 'FriendsView' }, { file: 'packages/shared/src/protocol/friends.ts', symbol: 'FriendsReply' },
   ],
   obligations: ['The reads, the actions, the refusal mapping and the stale-reply guard are covered by tests/unit/app/friends.test.ts; the HTML per state by tests/unit/ui/friends-screen.test.ts; the /friends route and the guest redirect by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real friends screen factory, tab row, shared player rows, the game\'s wobble renderer, flags and close X; the friends port is the fixture one.',
   expectations: [
-    ...FRIEND_CHALLENGE_STATES.map(state => ({ state, selector: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
+    // #2987: an offline friend has only the dots; one that shows a state keeps the button, grey while a challenge is not possible.
+    ...FRIEND_CHALLENGE_STATES.map(state => (state === 'challenge-offline' || state === 'challenge-hidden'
+      ? { state, selector: `#fr-menu-${ADA.publicId}`, absent: `#fr-challenge-${ADA.publicId}`, act: friendChallengeState(state) }
+      : { state, selector: `#fr-challenge-${ADA.publicId}${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requestsCount', { n: 2 }) },
@@ -122,9 +139,9 @@ const friendsCase: LibraryCase = {
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:first-child .fr-level', text: key('screens.profile.level', { level: 12 }) },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:first-child .fr-score[role="img"]', text: '12 : 9' },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:nth-child(2) .fr-score', text: '0 : 0' },
-    { state: 'friends-list', selector: `#fr-body button[data-act="remove"][data-id="${ADA.publicId}"]`, role: 'button', text: key('screens.friends.remove') },
+    { state: 'friends-list', selector: `#fr-body button.fr-dots[data-act="menu"][data-id="${ADA.publicId}"]`, role: 'button', attribute: ['aria-label', key('screens.friends.more')] },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:nth-child(3) .fr-avatar:empty', absent: '#fr-retry' },
-    { state: 'remove-confirm', selector: `#fr-body button.danger[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: async () => { await set('ready', FULL)(); click(`#fr-body button[data-act="remove"][data-id="${ADA.publicId}"]`); } },
+    { state: 'remove-confirm', selector: `#fr-body button.danger[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: async () => { await set('ready', FULL)(); click(`#fr-menu-${ADA.publicId}`); click('.popup-menu [data-entry="remove"]'); }, absent: '.popup-menu' },
     { state: 'remove-confirm', selector: `#fr-body button[data-act="remove-cancel"][data-id="${ADA.publicId}"]`, text: key('screens.common.cancel') },
     { state: 'requests', selector: '#fr-tab-requests[aria-selected="true"]', act: set('ready', FULL, 'requests') },
     { state: 'requests', selector: '#fr-body .fr-head:first-of-type', text: key('screens.friends.incoming') },
@@ -176,6 +193,10 @@ const friendsCase: LibraryCase = {
       click('#fr-tab-friends');
     } },
     { state: 'watch-match', selector: `#fr-body button[data-act="challenge"][data-id="${MALIK.publicId}"]:disabled` },
+    { state: 'friends-long', selector: '#fr-body .fr-list:last-of-type .fr-row:last-child .lb-name', text: 'Zoe', act: longList },
+    // #2987: the dots of the first friend open the small menu; the profile entry is the link of the name.
+    { state: 'menu-open', selector: `#m-friends .popup-menu a[href="#/p/${JUNO.publicId}"]`, focused: true, text: key('screens.friends.visit'), also: `#fr-menu-${JUNO.publicId}[aria-expanded="true"]`, act: () => { longList(); click(`#fr-menu-${JUNO.publicId}`); } },
+    { state: 'menu-open', selector: '#m-friends .popup-menu a + button.danger', role: 'button', text: key('screens.friends.remove') },
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
     // #2542: signed out, the card holds the pitch and the sign-in action instead of the tabs; Back is the card's Close.
     { state: 'signed-out', selector: '#fr-body .fr-pitch .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row, #fr-tabs:not([hidden])', act: set('off', null) },
@@ -224,7 +245,7 @@ const rowCase: LibraryCase = {
       const list = document.createElement('ol'); list.className = state.startsWith('leaderboard') ? 'lb-list lb-board' : 'lb-list'; list.dataset.state = state; list.style.width = '340px';
       list.innerHTML = html; root.append(list);
     };
-    const action = `<button class="btn fr-btn" type="button">${t('screens.friends.remove')}</button>`;
+    const action = `<button class="btn fr-btn" type="button">${t('screens.friends.withdraw')}</button>`;
     add('leaderboard', leaderboardRow({ rank: 2, name: 'Malik', country: 'TR', rating: 1712, games: 40, provisional: false, you: false, publicId: MALIK.publicId }));
     add('leaderboard-you', leaderboardRow({ rank: 3, name: 'Ada', country: 'DE', rating: 1688, games: 4, provisional: true, you: true, publicId: ADA.publicId }));
     add('friend', friendRow(ADA_F, action));

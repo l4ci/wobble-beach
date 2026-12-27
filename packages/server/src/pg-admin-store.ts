@@ -18,7 +18,7 @@ export function pgAdminStore(pool:pg.Pool):AdminStore {
     coalesce(t.rules->'personality'->>1,'classic') AS personality,(t.rules->>'level')::integer AS level,
     count(*) AS matches,count(*) FILTER(WHERE r.winner=0) AS player_wins
     FROM match_tickets t JOIN match_results r ON r.ticket_id=t.id
-    WHERE t.mode='bot' AND t.status='settled' AND t.account_id IS NOT NULL AND ${liveAccount('t.account_id')}
+    WHERE t.mode='bot' AND t.rules->'moves' IS NULL AND t.status='settled' AND t.account_id IS NOT NULL AND ${liveAccount('t.account_id')}
     AND r.verified_at >= $1 AND r.verified_at <= $2 GROUP BY 1,2,3`,[seriesStart(now),now]);
    return r.rows.map(row=>({day:row.day,personality:row.personality,level:row.level,matches:Number(row.matches),playerWins:Number(row.player_wins)}));
   },
