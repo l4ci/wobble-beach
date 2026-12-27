@@ -1,19 +1,7 @@
-import { esRanked } from './ranked';
-import { esQuests } from './quests';
-import { esCareer } from './career';
-import { esWeeklyEvent } from './weekly-event';
-import { esWatch } from './watch';
-import { esCup } from './cup';
-import { esAdmin } from './admin';
-import { esLegal } from './legal';
-import { esAccount } from './account';
-import type { StartKey } from '../../keys';
+import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
-import { esMenu } from './menu';
-import { esScreens } from './screens';
-import { esGame } from './game';
-import { esData } from './data';
-import { esMeta } from './meta';
-import { esOnline } from './online';
+import { esLate } from './late';
+import { esStart } from './start';
 
-export const es = { ...esQuests, ...esRanked, ...esCareer, ...esWeeklyEvent, ...esWatch, ...esCup, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<StartKey, Msg>;
+/** The complete table, for the key types, tools and tests; the game loads the two parts (`src/i18n/index.ts`). */
+export const es = { ...esStart, ...esLate } satisfies Record<MsgKey, Msg>;

@@ -16,12 +16,12 @@ import { createHudPresentation, type HudPresentation } from '../hud-presentation
 import * as G from '../../game/session';
 import { ruleFlags } from '../../config/rules';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
-import { mountMatchSetup } from '../../ui/screens/match-setup';
+import type { mountMatchSetup } from '../../ui/screens/match-setup';
 import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
 import { mountGameOver } from '../../ui/screens/game-over';
 import { mountPause } from '../../ui/screens/pause';
 import { mountOnboarding } from '../../ui/screens/onboarding';
-import { mountAccount } from '../../ui/screens/account';
+import type { mountAccount } from '../../ui/screens/account';
 import { mountProfile } from '../../ui/screens/profile';
 import type { mountQuests } from '../../ui/screens/quests';
 import type { mountStats } from '../../ui/screens/stats';
@@ -49,10 +49,10 @@ import { mountControlHint } from '../../ui/screens/control-hint';
 import { mountRotateHint } from '../../ui/components/rotate-hint';
 import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
-import { mountSettings } from '../../ui/screens/settings';
+import type { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
 import { bindReplayOpener } from '../replay-playback';
-import { t } from '../../i18n';
+import { loadLateTexts, t } from '../../i18n';
 import { $ } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { mountSaveConflict } from '../../ui/components/save-conflict';
@@ -63,7 +63,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -115,6 +115,7 @@ interface MenuScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx'>;
   match: Pick<MatchGroup, 'debug'>;
   routing: Pick<RoutingGroup, 'menuBrandSlot'>;
+  lazy: LazyScreens;
 }
 
 export interface ProfileScreens {
@@ -148,13 +149,14 @@ export interface ProfileScreens {
   /** For a shared link. The replay list opens its replays through `replayService`. */
   openSharedReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
-  lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
+  lazy: Pick<LazyScreens, 'when' | 'ready' | 'warm' | 'preload'>;
 }
 
 interface ProfileScreensInputs {
   core: AppCore;
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
-  routing: Pick<RoutingGroup, 'router'>;
+  router: RoutingGroup['router'];
+  lazy: LazyScreens;
   account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -187,6 +189,12 @@ interface MatchScreensInputs {
   input: Pick<InputGroup, 'inputApi'>;
 }
 
+/** The loader of the late screens, shared by the menu and the profile area. */
+export function buildLazyScreens(h: { routing: Pick<RoutingGroup, 'router'> }): LazyScreens {
+  // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
+  return createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, texts: loadLateTexts, mounted: screen => { applyI18n(screen.el, true); } });
+}
+
 /** Menu area: the match-flow cards inside `#menu`, mounted in the DOM order of the old index.html. */
 export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const { app, canvas } = h.core.host;
@@ -196,7 +204,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const mainMenu = mountMainMenu(menuEl, h.context.uiCtx);
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
-  const matchSetup = mountMatchSetup($('cardwrap'), h.context.uiCtx);   // a card (#1441)
+  const matchSetup = h.lazy.screen(MATCH_SETUP_DEF, () => import('../../ui/screens/match-setup').then(m => () => m.mountMatchSetup($('cardwrap'), h.context.uiCtx)), { prepare: () => {} }).handle;   // a card (#1441)
   const onlineLobby = mountOnlineLobby($('cardwrap'), h.context.uiCtx);
   const onlineStatus = mountOnlineStatus($('cardwrap'), h.context.uiCtx);   // a board card (#1623)
   const tournamentSetup = mountTournamentSetup($('cardwrap'), h.context.uiCtx);
@@ -212,11 +220,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { uiCtx } = h.context;
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
-  // Mounted at boot: a sign-in link of a mail opens it before anything else (#2888).
-  const accountScreen = mountAccount(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
-  // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
-  const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, mounted: screen => { applyI18n(screen.el, true); } });
+  const { lazy } = h;
+  // Fetched before the start menu when the address asks for it: a sign-in link of a mail opens it before anything else (#2888).
+  const accountScreen = lazy.screen(ACCOUNT_DEF, () => import('../../ui/screens/account').then(m => () => m.mountAccount(cardwrap, uiCtx, () => h.navigation.closePlayer())), {}).handle;
   // The own profile card (#2325 T4): fetched on first open like the player profile, it draws the wobble the same way.
   const ownProfileScreen = lazy.screen(OWN_PROFILE_DEF, () => import('../../ui/screens/own-profile').then(m => () => m.mountOwnProfile(cardwrap, uiCtx)), {}).handle;
   const newProfileScreen = lazy.screen(NEW_PROFILE_DEF, () => import('../../ui/screens/new-profile').then(m => () => m.mountNewProfile(cardwrap, uiCtx)), {}).handle;
@@ -252,7 +259,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const openSharedReplay = bindReplayOpener({
     service: replayService, whenMounted: run => { lazy.when(REPLAY_VIEWER_DEF.id, run); }, session: h.core.host.S, state: h.context.replayState,
     yieldFrame: () => new Promise(resolve => requestAnimationFrame(() => resolve())),
-    show: () => { h.routing.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
+    show: () => { h.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
     failed: () => { replays.handle.open(); toast(t('screens.replayViewer.failed')); },
   });
   const watchList = lazy.screen(WATCH_LIST_DEF, () => withParts(import('../../ui/screens/watch-list')).then(m => () => m.mountWatchList(cardwrap, uiCtx)), {}).handle;
@@ -262,7 +269,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
-  const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
+  const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
+  const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
   // Back without a history entry to step onto: the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => uiCtx.home.back(from))), { from: () => 'direct' }).handle;

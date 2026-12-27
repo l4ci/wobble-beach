@@ -1,7 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { BOARD_TEXTS } from '../../../src/i18n/lang/board';
-import { TABLES } from './tables';
-import { addTexts, LANGS, loadLang, setLang, t, type Lang } from '../../../src/i18n';
+import { LANGS, loadLang, setLang, t, type Lang } from '../../../src/i18n';
 import { TEXT_KEY_FAMILIES } from '../../../src/ui/text-keys';
 import { COLOR_NAMES, colorLabel } from '../../../src/data/colors';
 import { ACH } from '../../../src/data/achievements';
@@ -11,10 +9,9 @@ import { COUNTRY_CODES, countryName } from '../../../src/data/countries';
 type Table = Record<string, unknown>;
 const tables = {} as Record<Lang, Table>;
 beforeAll(async () => {
-  addTexts(BOARD_TEXTS);   // as the leaderboard screen does
   for (const lang of LANGS) {
     await loadLang(lang);
-    tables[lang] = TABLES[lang];
+    tables[lang] = (await import(`../../../src/i18n/lang/${lang}/index.ts`) as Record<string, Table>)[lang];
   }
 });
 afterEach(() => setLang('de'));

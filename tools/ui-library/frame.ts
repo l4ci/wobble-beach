@@ -31,7 +31,7 @@ async function mount(): Promise<void> {
   installTextFit(document.getElementById('menu')!);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
-  const [{ loadLang, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
+  const [{ loadLang, loadLateTexts, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
     import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'), import('../../src/i18n/registry'),
   ]);
   const requestedLocale = params.get('locale');
@@ -40,7 +40,9 @@ async function mount(): Promise<void> {
   const skinParts = import('../../src/render/skins/registry').then(m => m.loadAllSkinParts());
   await loadLang(locale);
   await skinParts;
-  setLang(locale); document.documentElement.lang = locale; applyI18n(document);
+  setLang(locale);
+  await loadLateTexts();   // a case mounts any screen at once
+  document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
   // A device's safe-area insets (#1556, sides #2933): the browser cannot fake env(), so the frame sets the raw tokens the safe-area tokens (and the menu's divided copies, #2584) are built from.

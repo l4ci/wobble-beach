@@ -2,6 +2,15 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const trOnline = {
+  'cup.title': "Turnuva",
+  'cup.toBracket': "Turnuvaya dön",
+  'cup.waits': "Sıradaki turnuva maçın hazır.",
+  'watch.title': 'Canlı izle',
+  'watch.running': '{n}{n||} maç oynanıyor',
+  'watch.none': 'Şu an oynanan maç yok',
+  'watch.loading': 'Maçlar aranıyor …',
+  'watch.failed': 'Şu an kullanılamıyor',
+  'watch.viewers': '{n}{n||} kişi izliyor',
   "online.title": "Online",
   "online.create.title": "Oda kur",
   "online.create.go": "ODA KUR",
@@ -133,4 +142,7 @@ export const trOnline = {
   "online.msg.desync": "Skorlar uyuşmuyor (tick {tick}). Maç bitirildi.",
   "online.rule.time": "Süre {n} sn",
   "online.rule.jump": "Zıplama gücü ×{n}",
+  "screens.profile.rankIn": "{mode} #{rank}",
+  "screens.profile.inactiveIn": "{mode}: pasif",
+  "screens.leaderboard.meIdleIn": "{mode} sıralaması yok: {days} gündür {mode} maçı yok.",
 } as const satisfies Record<keyof typeof deOnline, Msg>;

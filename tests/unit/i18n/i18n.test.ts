@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
+import { deStart } from '../../../src/i18n/lang/de/start';
 import { en } from '../../../src/i18n/lang/en';
-import { TABLES } from './tables';
+import { enStart } from '../../../src/i18n/lang/en/start';
 import { COMPLETE_LANGS } from '../../../src/i18n/registry';
 import { LANGS, loadLang, detectLang, getLang, langLabel, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
@@ -58,18 +59,18 @@ describe('t / tList', () => {
   });
   it('interpolates {params}', () => {
     // keys are covered by the parity test; interpolation is exercised through a throwaway German entry
-    (de as Record<string, unknown>)['test.hello'] = 'Hallo {name}, {n} mal';
-    (en as Record<string, unknown>)['test.hello'] = 'Hello {name}, {n} times';
+    (deStart as Record<string, unknown>)['test.hello'] = 'Hallo {name}, {n} mal';
+    (enStart as Record<string, unknown>)['test.hello'] = 'Hello {name}, {n} times';
     try {
       expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hallo Ann, 2 mal');
       setLang('en');
       expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hello Ann, 2 times');
       expect(t('test.hello' as never)).toBe('Hello {name}, {n} times');
-    } finally { delete (de as Record<string, unknown>)['test.hello']; delete (en as Record<string, unknown>)['test.hello']; }
+    } finally { delete (deStart as Record<string, unknown>)['test.hello']; delete (enStart as Record<string, unknown>)['test.hello']; }
   });
   it('picks the singular or plural form from {n|one|other}', () => {
-    (de as Record<string, unknown>)['test.plural'] = '{n} {n|Spiel|Spiele}, {m} {m|Sieg|Siege}';
-    (en as Record<string, unknown>)['test.plural'] = '{n} {n|game|games}, {m} {m|win|wins}';
+    (deStart as Record<string, unknown>)['test.plural'] = '{n} {n|Spiel|Spiele}, {m} {m|Sieg|Siege}';
+    (enStart as Record<string, unknown>)['test.plural'] = '{n} {n|game|games}, {m} {m|win|wins}';
     try {
       const k = 'test.plural' as never;
       expect(t(k, { n: 0, m: 1 })).toBe('0 Spiele, 1 Sieg');
@@ -78,7 +79,7 @@ describe('t / tList', () => {
       expect(t(k, { n: 0, m: 1 })).toBe('0 games, 1 win');
       expect(t(k, { n: 1, m: 2 })).toBe('1 game, 2 wins');
       expect(t(k, { n: 2, m: 0 })).toBe('2 games, 0 wins');
-    } finally { delete (de as Record<string, unknown>)['test.plural']; delete (en as Record<string, unknown>)['test.plural']; }
+    } finally { delete (deStart as Record<string, unknown>)['test.plural']; delete (enStart as Record<string, unknown>)['test.plural']; }
   });
   it('renders five Polish referrals with the many form', async () => {
     await loadLang('pl'); setLang('pl');
@@ -105,7 +106,7 @@ describe('t / tList', () => {
   });
   it('keeps two-form compatibility alongside three forms, missing parameters and other categories', async () => {
     await loadLang('pl'); setLang('pl');
-    const pl = (await import('../../../src/i18n/lang/pl')).pl as Record<string, unknown>;   // the live table, not a copy
+    const pl = (await import('../../../src/i18n/lang/pl/start')).plStart as Record<string, unknown>;
     const key = 'test.plural-compatibility' as never;
     pl[key] = '{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}';
     try {
@@ -138,19 +139,20 @@ describe('t / tList', () => {
   });
   it('tries English before German when the chosen table lacks a key', () => {
     const key = 'test.only-en';
-    (en as Record<string, unknown>)[key] = 'English fallback';
+    (enStart as Record<string, unknown>)[key] = 'English fallback';
     try { expect(t(key as never)).toBe('English fallback'); }
-    finally { delete (en as Record<string, unknown>)[key]; }
+    finally { delete (enStart as Record<string, unknown>)[key]; }
   });
   it('falls back to German when a language lacks a key', () => {
-    (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
+    (deStart as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
     try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }
-    finally { delete (de as Record<string, unknown>)['test.only-de']; }
+    finally { delete (deStart as Record<string, unknown>)['test.only-de']; }
   });
 });
 
-const D = TABLES.de;
-const catalogue = (code: string) => TABLES[code];
+const D: Record<string, string | readonly string[]> = de;
+const catalogue = async (code: string): Promise<Record<string, string | readonly string[]>> =>
+  (await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, string | readonly string[]>>)[code];
 
 it.each([
   ['es', 'El oro y los objetos ganados como invitado no se transfieren a tu cuenta.'],
@@ -195,17 +197,17 @@ describe('English text guard (warning only)', () => {
   });
   // Maintainer decision on #2272: catalogue findings warn, never fail the suite.
   it.each(LANGS.filter(code => code !== 'en'))('reports remaining English text in %s', async code => {
-    warnEnglishText(code, catalogue(code), TABLES.en);
+    warnEnglishText(code, await catalogue(code), en);
   });
 });
 
 describe('dictionary parity', () => {
   it('registers all eight public languages', () => { expect([...LANGS]).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']); });
   it.each(COMPLETE_LANGS)('complete %s has exactly the German keys', async code => {
-    expect(Object.keys(catalogue(code)).sort()).toEqual(Object.keys(D).sort());
+    expect(Object.keys(await catalogue(code)).sort()).toEqual(Object.keys(de).sort());
   });
   it.each(COMPLETE_LANGS)('%s preserves text/list shape, list lengths, placeholders, plural forms and markup', async code => {
-    const E = catalogue(code);
+    const E = await catalogue(code);
     const params = (s: string) => [...s.matchAll(/\{(\w+)(?:\|[^{}]*)?\}/g)].map(m => m[1]).sort();
     for (const k of Object.keys(de) as string[]) {
       const d = D[k], e = E[k];

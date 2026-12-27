@@ -30,6 +30,9 @@ export function screenDef(id: ScreenId): ScreenDef {
  * Router entries of the screens fetched when first opened (#1878): the wiring registers them at boot, in precedence
  * order, without loading their modules. Each screen module re-exports its own.
  */
+export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
+export const SETTINGS_DEF: ScreenDef = screenDef('m-settings');
+export const ACCOUNT_DEF: ScreenDef = screenDef('m-account');
 export const INVENTORY_DEF: ScreenDef = screenDef('m-inventory');
 export const ADMIN_DEF: ScreenDef = screenDef('m-admin');
 export const LEADERBOARD_DEF: ScreenDef = screenDef('m-leaderboard');

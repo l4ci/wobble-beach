@@ -49,7 +49,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'watchView' | 'rankedChoice' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'watchView' | 'rankedChoice' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -162,6 +162,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get onboarding() { return h.profileScreens.onboarding; },
       get mainMenu() { return h.menuScreens.mainMenu; },
       get matchSetup() { return h.menuScreens.matchSetup; },
+      whenMatchSetup: then => { h.profileScreens.lazy.when('m-step2', then); },
       get tournamentSetup() { return h.menuScreens.tournamentSetup; },
       get modeSelect() { return h.menuScreens.modeSelect; },
       get onlineLobby() { return h.menuScreens.onlineLobby; },

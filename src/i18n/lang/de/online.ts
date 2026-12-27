@@ -1,6 +1,15 @@
 import type { Msg } from '../../types';
 /** Online match: lobby, waiting/status view, pause hint, game end and the error texts. */
 export const deOnline = {
+  'cup.title': "Turnier",
+  'cup.toBracket': "Zum Turnier",
+  'cup.waits': "Dein nächstes Turniermatch ist bereit.",
+  'watch.title': 'Live ansehen',
+  'watch.running': '{n} {n|Match läuft|Matches laufen}',
+  'watch.none': 'Gerade läuft kein Match',
+  'watch.loading': 'Suche laufende Matches …',
+  'watch.failed': 'Gerade nicht erreichbar',
+  'watch.viewers': '{n} {n|Person schaut|Personen schauen} zu',
   // ----- Lobby -----
   'online.title': 'Online',
   'online.create.title': 'Raum erstellen',
@@ -139,4 +148,7 @@ export const deOnline = {
   'online.msg.desync': 'Die Spielstände weichen ab (Tick {tick}). Das Match wurde beendet.',
   "online.rule.time": "Zeitlimit {n} s",
   "online.rule.jump": "Sprungkraft ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inaktiv',
+  'screens.leaderboard.meIdleIn': 'Kein {mode}-Rang: seit {days} Tagen kein {mode}-Match.',
 } as const satisfies Record<string, Msg>;

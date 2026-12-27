@@ -1,19 +1,7 @@
-import { frRanked } from './ranked';
-import { frQuests } from './quests';
-import { frCareer } from './career';
-import { frWeeklyEvent } from './weekly-event';
-import { frWatch } from './watch';
-import { frCup } from './cup';
-import { frAdmin } from './admin';
-import { frLegal } from './legal';
-import { frAccount } from './account';
-import type { StartKey } from '../../keys';
+import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
-import { frMenu } from './menu';
-import { frScreens } from './screens';
-import { frGame } from './game';
-import { frData } from './data';
-import { frMeta } from './meta';
-import { frOnline } from './online';
+import { frLate } from './late';
+import { frStart } from './start';
 
-export const fr = { ...frQuests, ...frRanked, ...frCareer, ...frWeeklyEvent, ...frWatch, ...frCup, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<StartKey, Msg>;
+/** The complete table, for the key types, tools and tests; the game loads the two parts (`src/i18n/index.ts`). */
+export const fr = { ...frStart, ...frLate } satisfies Record<MsgKey, Msg>;

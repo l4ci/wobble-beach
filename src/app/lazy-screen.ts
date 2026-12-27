@@ -25,6 +25,8 @@ export interface LazyScreensDeps {
   visible(): ScreenId | null;
   /** The module did not arrive; `retry` repeats the action that wanted it. `repeated`: a retry failed too. */
   failed(retry: () => void, repeated: boolean): void;
+  /** The late screens' texts (#2951): part of what a screen waits for, so none ever shows a key. */
+  texts(): Promise<void>;
   /** A screen just mounted, before any waiting action runs on it. */
   mounted(screen: ScreenHandle): void;
 }
@@ -42,6 +44,8 @@ export interface LazyScreens {
    * `arrived` runs once when the module first arrives, whatever fetched it.
    */
   part<T>(module: () => Promise<T>, arrived?: (module: T) => void): LazyPart<T>;
+  /** Mounts one screen ahead of its first open; settles without it when the fetch fails, which then waits for that open. */
+  ready(id: ScreenId): Promise<void>;
   /** Starts loading the code of every screen not mounted yet, all at once; mounts nothing. A failure waits for `preload` or the first open. */
   warm(): void;
   /** Fetches every screen's code at once, then mounts the screens not mounted yet in declaration order; a failed one is left for its first open. */
@@ -84,7 +88,7 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
     const placeholder = document.createElement('section');
     placeholder.hidden = true;
     let warming: Promise<() => H> | null = null;
-    const warm = (): Promise<() => H> => warming ??= module().catch((error: unknown) => { warming = null; throw error; });
+    const warm = (): Promise<() => H> => warming ??= Promise.all([module(), d.texts()]).then(([mount]) => mount).catch((error: unknown) => { warming = null; throw error; });
     const load = (): Promise<H> => loading ??= warm().then(mount => {
       const h = mount();
       d.mounted(h);
@@ -140,6 +144,7 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       if (!lazy || lazy.ready()) then();
       else after(lazy.load, then);
     },
+    async ready(id) { await loaders.get(id)?.load().catch(() => undefined); },
     warm() {
       for (const lazy of ahead()) lazy.warm();
     },

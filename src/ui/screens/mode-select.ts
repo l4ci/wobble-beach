@@ -72,7 +72,7 @@ export interface ModeSelectPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openWatchList'>;
-  screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
@@ -159,7 +159,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     }
     if (persist || changed) ctx.actions.applyModeDefaults();
     preparedMode = mode;
-    ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'));
+    const open = (): void => { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2')); };
+    if (ctx.screens.whenMatchSetup) ctx.screens.whenMatchSetup(open); else open();
     return true;
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
