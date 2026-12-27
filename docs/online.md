@@ -155,6 +155,8 @@ What the client does:
 
 ## TURN relay and shared addresses
 
+The server names its own STUN server in the first message of every signalling socket (`stun`). It needs no login and no relay place ([deploy.md](deploy.md#stun-for-direct-connections-2935)).
+
 Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests, one live credential and two relay allocations. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).
 
 ## Online inactivity (AFK)

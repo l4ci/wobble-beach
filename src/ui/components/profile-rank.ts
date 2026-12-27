@@ -7,6 +7,9 @@ export type ProfileRank = number | { idleDays: number };
 /** A rank and the ranked mode it names (#2926); `mode` null: the player has no Turbo rating, so Classic is just "the rank". */
 export interface ModeRank { readonly mode: RankedMode | null; readonly rank: ProfileRank }
 
+/** Whether the server has Ranked Turbo on (#2926): only then a leaderboard reply carries `modes`. False before the first reply. */
+export const hasRankedModes = (view: LeaderboardView | null | undefined): boolean => !!view?.reply?.modes;
+
 /** The name of a ranked mode, the same in every language. */
 export const modeName = (mode: RankedMode): string => t(mode === 'turbo' ? 'menu.online.rankedTurbo' : 'menu.online.rankedClassic');
 

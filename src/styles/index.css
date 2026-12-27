@@ -15,6 +15,7 @@
 @import './components/empty-state.css';
 @import './screens/main-menu.css';
 @import './screens/mode-select.css';
+@import './screens/ranked-choice.css';
 @import './screens/match-setup.css';
 @import './screens/online.css';
 @import './screens/pause.css';

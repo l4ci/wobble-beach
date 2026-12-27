@@ -50,7 +50,8 @@ const faults = (page: Page) => page.evaluate(() => {
 
 const STATES = [['leaderboard', 'long-name'], ['leaderboard', 'place-40'], ['leaderboard', 'ready'], ['leaderboard', 'scopes'], ['leaderboard', 'scopes-long'], ['leaderboard', 'tie-list'], ['leaderboard', 'guest'], ['leaderboard', 'unrated'],
   ['leaderboard', 'inactive'], ['leaderboard', 'no-entry'], ['leaderboard-hidden', 'hidden'], ['leaderboard', 'off'], ['leaderboard', 'loading'], ['leaderboard', 'error'], ['leaderboard', 'reload-error'], ['leaderboard', 'empty'],
-  ['leaderboard-modes', 'classic'], ['leaderboard-modes', 'turbo'], ['leaderboard-modes', 'turbo-empty'], ['leaderboard-modes', 'turbo-inactive']] as const;
+  ['leaderboard-modes', 'classic'], ['leaderboard-modes', 'turbo'], ['leaderboard-modes', 'turbo-empty'], ['leaderboard-modes', 'turbo-inactive'],
+  ['leaderboard-podium', 'outfits'], ['leaderboard-podium', 'tall-wide']] as const;
 for (const lang of LANGS) {
   test(`leaderboard keeps every text whole and apart in all sizes (${lang})`, async ({ page }) => {
     test.setTimeout(110_000);
@@ -77,8 +78,8 @@ test('2926 the mode switch stands before the regions, on an upright phone in its
 });
 
 test('leaderboard flags and wobbles stay inside the picture at any window size', async ({ page }) => {
-  for (const state of ['long-name', 'guest', 'scopes-long', 'tie-list', 'top', 'few']) {
-    await openVerifiedFrame(page, 'leaderboard', state);
+  for (const [id, state] of [...['long-name', 'guest', 'scopes-long', 'tie-list', 'top', 'few'].map(s => ['leaderboard', s] as const), ...['outfits', 'tall-wide', 'two'].map(s => ['leaderboard-podium', s] as const)]) {
+    await openVerifiedFrame(page, id, state);
     for (const [width, height] of [[320, 568], [360, 640], [412, 915], [568, 320], [640, 360], [667, 375], [768, 1024], [820, 1180], [899, 599], [1024, 768], [1366, 768], [1920, 1080], [2560, 1440]] as const) {
       await page.setViewportSize({ width, height });
       await settle(page);
@@ -97,4 +98,21 @@ test('tied players stand on equal steps', async ({ page }) => {
   expect(second).not.toBe(first);
   expect(new Set(await looks('tie-list')).size).toBe(1);
   expect(new Set(await looks('guest')).size).toBe(3);
+});
+
+test('2936 the podium takes the same room with flags, with wobbles and before their part files are there', async ({ page }) => {
+  const stage = () => page.locator('.lb-stage').evaluate(el => [el, ...el.querySelectorAll('.lb-block, .lb-plate')].map(part => { const r = part.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const seen = [];
+    for (const [id, state] of [['leaderboard-podium', 'outfits'], ['leaderboard-podium', 'no-look'], ['leaderboard-podium', 'you']] as const) {
+      await openVerifiedFrame(page, id, state);
+      await settle(page);
+      seen.push(await stage());
+    }
+    // An undrawn canvas keeps its box: the drawing alone arrives later.
+    await page.locator('.lb-step canvas').evaluateAll(canvases => { for (const c of canvases as HTMLCanvasElement[]) c.width = c.height = 1; });
+    seen.push(await stage());
+    for (const other of seen.slice(1)) expect.soft(other, `${width}x${height}`).toEqual(seen[0]);
+  }
 });

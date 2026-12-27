@@ -58,6 +58,8 @@ const SCREEN_META = {
   // Running matches of others (#2895), opened from the play screen, and the one on show; its court is the background.
   'm-watch': { group: 'menu', primary: { back: true }, path: '/watch', backButton: 'wl-back', zoom: true, emptyBeach: true, rerender: true },
   'm-watch-view': { group: 'menu', primary: { back: true }, path: '/watch/match', backButton: 'wv-back', emptyBeach: true, rerender: true },
+  // Classic or Turbo before a ranked search (#2926), opened by the Ranked tile while the server has both modes.
+  'm-ranked': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play/ranked', backButton: 'rk-back', zoom: true, emptyBeach: true, rerender: true },
   // Tournaments between devices (#2892): `route()` writes `/t`, or `/t/<token>` in a room; that address is the link friends get.
   'm-cup': { route: 'cup', group: 'menu', primary: { back: true }, backButton: 'cup-back', zoom: true, emptyBeach: true, rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.

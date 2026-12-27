@@ -6,9 +6,10 @@ import type { AccountUi } from '../contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { ScreenRegistry } from '../contracts/screen-registry';
 import type { SessionQuery, SessionView } from '../contracts/session';
-import { isPublicId, RANKED_MODES, type BoardContinent, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared/protocol';
-import { COLORS } from '../../data/colors';
+import { isPublicId, LEADERBOARD_PODIUM, RANKED_MODES, type BoardContinent, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared/protocol';
+import { COLOR_NAMES, COLORS, DEFAULT_COLOR } from '../../data/colors';
 import { countryName } from '../../data/countries';
+import { normSkinRef } from '../../data/items';
 import type { ResultFigure } from '../../render/skins/item-image';
 import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures } from '../components/beach-picture';
@@ -53,26 +54,29 @@ export function leaderboardRow(row: LeaderboardRow): string {
   });
 }
 
-/** The first three rows on their steps (#2882). The column follows the order (1 in the middle); height, colour and number follow the rank, so tied players stand equal. */
+/** Who stands on a step as a wobble: you, and a player whose look came with the row (#2936). Everybody else has the flag on a pole. */
+const stands = (r: LeaderboardRow): boolean => r.you || r.look !== undefined;
+
+/** The first three rows on their steps (#2882). The column follows the order (1 in the middle); height, colour and number follow the rank, so tied players stand equal. A wobble leaves the flag, if there is one, to the plate. */
 function podium(rows: readonly LeaderboardRow[]): string {
   const place = (r: LeaderboardRow, i: number): string => {
     const [tag, href] = r.publicId !== undefined && isPublicId(r.publicId) ? ['a', ` href="#/p/${r.publicId}"`] : ['span', ''];
     return `<li class="lb-at-${i + 1} ${medal(r.rank)}${r.you ? ' you' : ''}"${r.you ? ' aria-current="true"' : ''}>`
-      + `<span class="lb-step">${r.you ? beachFigure() : `<span class="lb-pole">${flagOf(r.country)}</span>`}<b class="lb-block">${r.rank}</b></span>`
+      + `<span class="lb-step">${stands(r) ? beachFigure() : `<span class="lb-pole">${flagOf(r.country)}</span>`}<b class="lb-block">${r.rank}</b></span>`
       + `<${tag} class="lb-plate"${href}><span class="lb-plate-name">${esc(r.name)}</span>${r.provisional ? `<small>${esc(t('screens.leaderboard.provisional'))}</small>` : ''}`
-      + `<b class="lb-plate-rating">${formatRating(r.rating)}</b></${tag}></li>`;
+      + `<span class="lb-plate-foot">${stands(r) && r.country !== 'XX' ? flagOf(r.country) : ''}<b class="lb-plate-rating">${formatRating(r.rating)}</b></span></${tag}></li>`;
   };
   return beachPicture({ frame: 'stage', sky: 'online', className: 'lb-stage', content: `<ol class="lb-steps">${rows.map(place).join('')}</ol>` });
 }
 
 /**
  * The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here.
- * `mode` (#2926), only from a server with both modes: the words name it. The Turbo board has no Play button while Ranked searches Classic only.
+ * `mode` (#2926), only from a server with both modes: the words name it, and Play Ranked searches in it.
  */
 export function leaderboardBar({ me, activeDays, mode }: Pick<LeaderboardReply, 'me' | 'activeDays' | 'mode'>, play: PlayOffer, hidden = false): string {
   const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
   const named = mode && { mode: modeName(mode) };
-  const ranked = play === 'none' || mode === 'turbo' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
+  const ranked = play === 'none' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
   const text = (): string => {
     // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
     if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
@@ -124,8 +128,21 @@ export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope =
   if (!view.reply) return error || message(t('screens.leaderboard.loading'));
   const { top } = boardOf(view.reply, scope);
   if (top.length === 0) return error || empty(view.reply.mode ? t('screens.leaderboard.emptyIn', { mode: modeName(view.reply.mode) }) : t('screens.leaderboard.empty'));
-  const rows = top.slice(3).map(leaderboardRow).join('');
-  return `${error}<div class="lb-split">${podium(top.slice(0, 3))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
+  const rows = top.slice(LEADERBOARD_PODIUM).map(leaderboardRow).join('');
+  return `${error}<div class="lb-split">${podium(top.slice(0, LEADERBOARD_PODIUM))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
+}
+
+/**
+ * The wobbles of the podium in `leaderboardBody`, in the order of its steps (#2936): `own` for you, the others in the look of their public
+ * profile. An item or a colour this version does not know falls back as on that profile. The third step stands on the right and looks to the middle.
+ */
+export function podiumFigures({ reply }: LeaderboardView, scope: LeaderboardScope = 'global', own: ResultFigure): ResultFigure[] {
+  return (reply ? boardOf(reply, scope).top : []).slice(0, LEADERBOARD_PODIUM).flatMap(({ you, look }, i) => {
+    const side = i === 2 ? 1 : 0;
+    if (you) return { ...own, side };
+    const color = COLOR_NAMES.find(name => name === look?.color) ?? DEFAULT_COLOR;
+    return look ? { ...own, skin: normSkinRef({ id: look.skin, parts: [...look.parts] }), fill: COLORS[color][0], side } : [];
+  });
 }
 
 /** What scrolls: the list on a wide window, podium and list together on an upright phone. */
@@ -160,7 +177,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     'lb-retry': () => { void ctx.cloud?.leaderboard.refresh(); },
     'lb-signin': () => { ctx.cloud?.account.open(); },
     // As the Ranked tile of the Play menu: a cancelled search lands there, with the focus on that tile.
-    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(); ctx.screens.onlineStatus.open('play'); },
+    'lb-play': () => { if (playOffer() !== 'on') return; ctx.screens.modeSelect.returnFocus?.('oc-ranked'); ctx.actions.online.ranked(ctx.cloud?.leaderboard.view().reply?.mode); ctx.screens.onlineStatus.open('play'); },
     'lb-change': () => { ctx.cloud?.account.open('visibility'); },
   };
   /** The rule of the Ranked tile (`onlineCardModel`): a start resets the online session, so none over a running search, a found match or without the server. */
@@ -177,10 +194,10 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
    * Writes one part of the screen. Identical markup and look keep the nodes: WebKit drops a click whose pressed node was replaced.
    * A background reload keeps the scroll positions and the focus; another tab starts at the top.
    */
-  function part(id: string): (html: string, figure: ResultFigure, board: string) => void {
+  function part(id: string): (html: string, looks: readonly ResultFigure[], board: string) => void {
     let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null;
-    return (html, figure, board) => {
-      const next = JSON.stringify([html, figure, board]);
+    return (html, looks, board) => {
+      const next = JSON.stringify([html, looks, board]);
       if (shown === next) return;
       shown = next; figures?.disconnect();
       const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
@@ -190,7 +207,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       tab = board;
       host.innerHTML = html;
       SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
-      figures = paintBeachPictures(host, [figure]);
+      figures = paintBeachPictures(host, looks);
       for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
       if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
     };
@@ -203,10 +220,10 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
     const chosen = ctx.cloud?.leaderboard.mode() ?? 'classic', shown = viewOfMode(view, chosen), tab = `${chosen}/${scope}`;
     renderTop(view, scope, chosen);
-    body(leaderboardBody(shown, scope), look('cheer'), tab);
+    body(leaderboardBody(shown, scope), podiumFigures(shown, scope, look('cheer')), tab);
     $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-foot').hidden = !shown.reply;
-    foot(shown.reply ? leaderboardBar(boardOf(shown.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'), tab);
+    foot(shown.reply ? leaderboardBar(boardOf(shown.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', [look('neutral')], tab);
   }
   /** The mode tabs (#2926), the scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
   function renderTop(view: LeaderboardView, scope: LeaderboardScope, mode: RankedMode): void {

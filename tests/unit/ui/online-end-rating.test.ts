@@ -18,7 +18,7 @@ function mount(over: { ranked: boolean; rating?: OnlineRating | null }) {
   const button = () => ({ hidden: false, disabled: false, textContent: '', addEventListener: vi.fn() });
   const rating = { hidden: true, dataset: {} as Record<string, string>, innerHTML: '' };
   const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn() };
-  const nodes: Record<string, unknown> = { '#oe-rematch': button(), '#oe-leave': button(), '#oe-note': button(), '#oe-newroom': button(), '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': rating, '.awards': awards };
+  const nodes: Record<string, unknown> = { '#oe-rematch': button(), '#oe-mode': button(), '#oe-leave': button(), '#oe-note': button(), '#oe-newroom': button(), '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': rating, '.awards': awards };
   const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
   stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const online = { rules: { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended' as const, message: '', connectionAlive: true, side: 0, rating: over.rating, conn: { rematch: { mine: false }, error: null, policy: over.ranked ? RANKED : UNRATED } };

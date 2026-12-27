@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RANKED_RULES, rankedRules, type MatchTicket } from '@wobble/shared/protocol';
+import { RANKED_RULES, rankedRules, type MatchTicket, type RankedMode } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createOnlineService, TICKET_DEADLINE_MS } from '../../../src/app/online-service';
 import { QUICK_START_MS } from '../../../src/app/online/quick-match';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import type { OnlineRating } from '../../../src/config/online-view';
 import { QUICK_ALTERNATIVES_MS } from '../../../src/config/net';
 import { ONLINE_LEVEL, QUICK_RULES } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -14,6 +15,13 @@ import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/n
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 import { marks } from './ticket-reply';
+
+/** The real seat; the test keeps its ports, so it can hand over the rating step the server sends after the match. */
+const seats = vi.hoisted(() => [] as { onRating?: (r: OnlineRating) => void }[]);
+vi.mock('../../../src/app/online/match-ticket', async original => {
+  const real = await original<typeof import('../../../src/app/online/match-ticket')>();
+  return { ...real, createMatchSeat: (deps: Parameters<typeof real.createMatchSeat>[0]) => { seats.push(deps); return real.createMatchSeat(deps); } };
+});
 
 // #1330: Ranked is a quick-style pairing whose ticket is the server's: no issue, no join, a pass instead.
 
@@ -52,15 +60,15 @@ function fakeLink() {
 }
 
 /** `opens` false: signalling sockets never open, as against a server that is down. */
-function setup(tickets: TicketClient | undefined, opens = true, rankedStarted?: (mode: string) => void) {
+function setup(tickets: TicketClient | undefined, opens = true, rankedStarted?: (mode: string) => void, over: Partial<Parameters<typeof createOnlineService>[0]> = {}) {
   const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const log = { info: vi.fn(), warn: vi.fn() };
   const changed = vi.fn();
   const svc = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
-    openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log, ...(rankedStarted ? { rankedStarted } : {}),
+    app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2),
+    openMatch() {}, changed, download() {}, startBot() {}, notify() {}, tickets, log, ...(rankedStarted ? { rankedStarted } : {}), ...over,
     net: {
       connectSignaling: () => { const s = (opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -75,8 +83,8 @@ const welcomed = (link: ReturnType<typeof fakeLink>) => link.channel.sent.some(m
 const rankedOf = (t: Setup) => (t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'ranked' }>).ranked;
 
 /** The ranked pairing as the server runs it: `room` (host) or `joined` (guest), the link, and the ticket at `ticketAt`. */
-async function paired(t: Setup, as: 'host' | 'guest', ticketOf: MatchTicket | null = ticket(as === 'host' ? 0 : 1)) {
-  t.svc.ranked();
+async function paired(t: Setup, as: 'host' | 'guest', ticketOf: MatchTicket | null = ticket(as === 'host' ? 0 : 1), mode?: RankedMode) {
+  t.svc.ranked(mode);
   await flush();
   const opts = t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'ranked' }>;
   opts.ranked.onSeat(as, 'ABCD');
@@ -269,20 +277,133 @@ describe('ranked host: the server ticket replaces issue', () => {
   });
 });
 
+/** A server with Ranked Turbo on repeats the mode of the pass; one without it names none, whatever was asked. */
+const turboServer = () => fakeTickets({ rankedPass: vi.fn(req => Promise.resolve(ok({ pass: 'PASS1', expiresAt: 0, mode: req.mode ?? 'classic' as const }, 201))) });
+const turboTicket = (side: 0 | 1): MatchTicket => ({ ...ticket(side), rules: rankedRules('turbo') });
+
 describe('2926 the mode played last', () => {
-  const searched = QUICK_RULES.turbo;
-  afterEach(() => { QUICK_RULES.turbo = searched; });
   it.each(['classic', 'turbo'] as const)('is told once, when a ranked match starts on its %s ticket', async mode => {
-    // The client refuses a ticket of other rules than it searched with, and it can search only in Classic so far: search in this mode.
-    QUICK_RULES.turbo = mode === 'turbo';
-    const started = vi.fn(), t = setup(fakeTickets(), true, started);
-    const link = await paired(t, 'host', { ...ticket(0), rules: rankedRules(mode) });
+    const started = vi.fn(), t = setup(turboServer(), true, started);
+    const link = await paired(t, 'host', { ...ticket(0), rules: rankedRules(mode) }, mode);
     expect(started).not.toHaveBeenCalled();
     link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
     for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
     link.channel.deliver({ t: 'accept' });
     await vi.advanceTimersByTimeAsync(QUICK_START_MS);
     expect(started.mock.calls).toEqual([[mode]]);
+  });
+  it.each(['classic', 'turbo'] as const)('the rating step of a %s match is handed over for this mode', async mode => {
+    const rated = vi.fn(), t = setup(turboServer(), true, undefined, { rated });
+    const link = await paired(t, 'host', { ...ticket(0), rules: rankedRules(mode) }, mode);
+    link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
+    for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
+    link.channel.deliver({ t: 'accept' });
+    await vi.advanceTimersByTimeAsync(QUICK_START_MS);
+    const step: OnlineRating = { kind: 'rated', before: 1012, after: 1031, provisional: false };
+    seats.at(-1)!.onRating!(step);
+    expect(rated.mock.calls).toEqual([[step, mode]]);
+  });
+});
+
+describe('2926 a search in a chosen mode', () => {
+  it.each(['classic', 'turbo'] as const)('%s: the pass asks for the mode, and the search names it', async mode => {
+    const tickets = turboServer(), t = setup(tickets);
+    t.svc.ranked(mode);
+    expect(t.conn()).toMatchObject({ phase: 'waiting', rankedMode: mode });
+    await flush();
+    expect(tickets.rankedPass).toHaveBeenCalledWith(expect.objectContaining({ mode }), expect.anything());
+    expect(rankedOf(t).pass).toBe('PASS1');
+    expect(t.conn().rankedMode).toBe(mode);
+  });
+
+  it('Turbo: the host sends the Turbo rules in its hello, and a Classic ticket never runs', async () => {
+    const t = setup(turboServer()), link = await paired(t, 'host', turboTicket(0), 'turbo');
+    expect(helloOf(link)!.rules).toMatchObject({ turbo: true, setsMode: 1 });
+    const other = setup(turboServer()), refusedLink = await paired(other, 'host', ticket(0), 'turbo');
+    expect(helloOf(refusedLink)).toBeUndefined();
+    expect(other.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
+  });
+
+  it.each([['turbo', true], ['classic', false]] as const)('a %s guest admits only a hello of its own mode', async (mode, turbo) => {
+    for (const helloTurbo of [true, false]) {
+      const t = setup(turboServer()), link = await paired(t, 'guest', { ...ticket(1), rules: rankedRules(mode) }, mode);
+      link.channel.deliver({ t: 'hello', build: 'b', rules: { ...HELLO_RULES, turbo: helloTurbo }, seed: 888, daytime: 'dusk', seasons: [], cosmetics: HOST_COSMETICS, ticket: 'R1' } as NetMsg);
+      await flush();
+      expect(welcomed(link)).toBe(helloTurbo === turbo);
+    }
+  });
+
+  it('Turbo with a server that does not repeat it: no search opens, and the player is told', async () => {
+    const tickets = fakeTickets(), t = setup(tickets);
+    t.svc.ranked('turbo');
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked-turbo' });
+  });
+
+  it('a pass for the other mode is not redeemed', async () => {
+    const t = setup(fakeTickets({ rankedPass: vi.fn(() => Promise.resolve(ok({ pass: 'PASS1', expiresAt: 0, mode: 'turbo' as const }, 201))) }));
+    t.svc.ranked('classic');
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
+  });
+
+  it('Classic with a server without the modes searches as before, and names no mode', async () => {
+    const t = setup(fakeTickets());
+    t.svc.ranked('classic');
+    await flush();
+    expect(rankedOf(t).pass).toBe('PASS1');
+    expect(t.conn()).toMatchObject({ phase: 'waiting', rankedMode: null });
+  });
+
+  it('Try again keeps the mode', async () => {
+    const tickets = fakeTickets({ rankedPass: vi.fn(() => Promise.resolve(refused(500))) }), t = setup(tickets);
+    t.svc.ranked('turbo');
+    await flush();
+    t.svc.retry();
+    await flush();
+    expect(tickets.rankedPass).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'turbo' }), expect.anything());
+  });
+});
+
+describe('2926 a search without a choice', () => {
+  it('switch off: asks as before the modes, searches at once and never asks for a choice', async () => {
+    const chooseRanked = vi.fn(), tickets = fakeTickets(), t = setup(tickets, true, undefined, { chooseRanked } as never);
+    t.svc.ranked();
+    await flush();
+    expect(vi.mocked(tickets.rankedPass).mock.calls[0]).toEqual([expect.not.objectContaining({ mode: expect.anything() }), expect.anything()]);
+    expect(rankedOf(t).pass).toBe('PASS1');
+    expect(t.conn()).toMatchObject({ phase: 'waiting', rankedMode: null });
+    expect(chooseRanked).not.toHaveBeenCalled();
+  });
+
+  it('switch on, not known yet: the pass reply names a mode, so the search ends and the player chooses', async () => {
+    const chooseRanked = vi.fn((end: () => void) => { end(); return true; }), t = setup(turboServer(), true, undefined, { chooseRanked });
+    t.svc.ranked();
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.conn().phase).toBe('idle');
+    expect(chooseRanked).toHaveBeenCalledOnce();
+  });
+
+  it('the player has left the search card: nothing opens, and the card offers to try again', async () => {
+    const t = setup(turboServer(), true, undefined, { chooseRanked: () => false });
+    t.svc.ranked();
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.conn()).toMatchObject({ phase: 'failed', error: 'ranked' });
+  });
+
+  it('an older reply named a mode the server no longer has: the card is written again without it', async () => {
+    const t = setup(fakeTickets());
+    t.svc.ranked('classic');
+    expect(t.conn().rankedMode).toBe('classic');
+    t.changed.mockClear();
+    let named: unknown;
+    t.changed.mockImplementation(() => { named ??= [t.conn().rankedMode]; });
+    await flush();
+    expect(named).toEqual([null]);
   });
 });
 

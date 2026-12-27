@@ -1,4 +1,5 @@
 import type { Signaling } from '../../net/signaling';
+import type { IceServer } from '../../config/net';
 import type { WatchAsk, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
 /** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
@@ -34,6 +35,8 @@ export interface SignalSession {
   forgetViewers(): void;
   /** Whether online matches keep both sides in step (#2925): on, unless the server said otherwise on this socket. */
   readonly align: boolean;
+  /** The STUN server the game server named last (#2935). A new socket keeps it until its server speaks; one that stays open hears it only once. */
+  readonly stun: readonly IceServer[];
   /** The latest room observation explicitly removed the other seat. */
   readonly peerGone: boolean;
 }
@@ -47,6 +50,7 @@ export function createSignalSession(): SignalSession {
   let playlist: WeeklyEventDescriptor | null = null;
   let watch: WatchAsk | null = null, viewers = 0;
   let align = true;
+  let stun: readonly IceServer[] = [];
   return {
     open(connect) {
       const s = connect();
@@ -61,6 +65,7 @@ export function createSignalSession(): SignalSession {
         if (m.t === 'watch') { watch = m; if (!m.on) viewers = 0; }
         if (m.t === 'viewers') viewers = m.n;
         if (m.t === 'align') align = m.on;
+        if (m.t === 'stun') stun = [{ urls: m.urls }];
         if (m.t === 'peer-left') peerGone = true;
         if (m.t === 'joined' && m.peer === false) { paired = false; peerGone = true; }
         else if (m.t === 'peer-joined' || m.t === 'joined') { paired = true; peerGone = false; }
@@ -82,6 +87,7 @@ export function createSignalSession(): SignalSession {
     get viewers() { return viewers; },
     forgetViewers() { viewers = 0; },
     get align() { return align; },
+    get stun() { return stun; },
     get peerGone() { return peerGone; },
   };
 }

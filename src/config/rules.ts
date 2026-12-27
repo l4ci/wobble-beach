@@ -63,6 +63,8 @@ export function samePlayRules(a: PlayRules, b: PlayRules): boolean {
 }
 /** Quick match: normal speed, one set, no custom mode. */
 export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+/** What a search plays when no event sets the rules: Quick match and Ranked Classic the same, Ranked Turbo (#2926) with the Turbo rule. */
+export const searchRules = (mode: 'classic' | 'turbo' | null): RuleInputs => mode === 'turbo' ? { ...QUICK_RULES, turbo: true } : QUICK_RULES;
 
 /** Bot level of an online match: only bots read it, so any fixed value keeps both sides' `MatchConfig` equal. */
 export const ONLINE_LEVEL = 1;

@@ -97,6 +97,7 @@ interface AccountInputs {
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    rankedChoice: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void; open(tab?: 'friends'): void };
     playerScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -169,6 +170,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       if (!h.menuScreens.modeSelect.el.hidden) h.menuScreens.modeSelect.render();   // the Ranked button shows the same place
+      if (!h.profileScreens.rankedChoice.el.hidden) h.profileScreens.rankedChoice.render();   // the places on the two tiles (#2926)
       renderOwnCard();
     },
     pageHidden: () => document.hidden, onVisibilityChange: fn => document.addEventListener('visibilitychange', fn),

@@ -63,6 +63,8 @@ export interface AppDeps {
   /** Diagnostic client allowance for multi-peer harnesses; absent: 2 reports/minute. The global cap stays 10/minute. */
   connectFailures?: { perMinutePerIp: number };
   turn?: TurnConfig;
+  /** STUN addresses for every client (#2935, `loadStunUrls`). Absent or empty: none. */
+  stunUrls?: readonly string[];
   /** The ranked board's activity window (#1699). Absent: the defaults. */
   leaderboard?: LeaderboardConfig;
   /** Ranked Turbo (#2926, `loadRankedTurbo`). Absent: off. */
@@ -225,7 +227,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, async account => (await deps.store.friends.presence(account))?.showStatus === true, deps.watch);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign }, metrics.observe, deps.turn, ranked, watch);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign, stunUrls: deps.stunUrls }, metrics.observe, deps.turn, ranked, watch);
   tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);

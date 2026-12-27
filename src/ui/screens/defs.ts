@@ -2,7 +2,7 @@ import type { ScreenDef } from '../router';
 import { screenMeta, type PrimaryResolver, type ScreenId } from '../../config/screens';
 
 const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLElement | null> = {
-  // One-shot focus on return to Play; consume it before falling back to the first enabled tile.
+  // One-shot focus on return to Play or the ranked choice; consume it before falling back to the first enabled tile.
   'mode-select': root => {
     const id = root.dataset.returnFocus;
     delete root.dataset.returnFocus;
@@ -41,6 +41,7 @@ export const REPLAYS_DEF: ScreenDef = screenDef('m-replays');
 export const REPLAY_VIEWER_DEF: ScreenDef = screenDef('m-replay-viewer');
 export const WATCH_LIST_DEF: ScreenDef = screenDef('m-watch');
 export const WATCH_VIEW_DEF: ScreenDef = screenDef('m-watch-view');
+export const RANKED_DEF: ScreenDef = screenDef('m-ranked');
 export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');

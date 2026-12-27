@@ -115,6 +115,28 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       expect(await f.store.publicProfiles.read(id)).toBeNull();
     });
 
+    it('2936 gives a stranger the looks of the public profiles among the asked ids, and nothing but the look', async () => {
+      const f = await make();
+      const look = (skin: string): ProfileLook => ({ skin, parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' });
+      const [open, friends, closed, plain, bare, gone, pending] = await Promise.all(['open', 'friends', 'closed', 'plain', 'bare', 'gone', 'pending'].map(t => account(f, t))) as [Seat, Seat, Seat, Seat, Seat, Seat, Seat];
+      for (const s of [open, friends, closed, gone, pending]) await publish(f, s, s.proof.sessionHash.slice(8), 'DE', 'prof-1', look('spiky'));
+      await publish(f, plain, 'plain');
+      await f.store.boardEntries.setVisibility(friends.proof, friends.device, 'friends');
+      await f.store.boardEntries.setVisibility(closed.proof, closed.device, 'private');
+      await f.store.boardEntries.setVisibility(bare.proof, bare.device, 'public');
+      const ids = await Promise.all([open, friends, closed, plain, bare, gone, pending].map(s => idOf(f, s)));
+      await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
+      expect(await f.auth.issueDeletion(`delete-${pending.proof.accountId}`, pending.proof, f.proof.now() + 1_000_000)).not.toBeNull();
+      await expect(f.store.deletions.delete(pending.proof, `delete-${pending.proof.accountId}`, journal, { beforePurge: async () => { throw new Error('halt after fence'); } })).rejects.toBeInstanceOf(DeletionPendingError);
+
+      expect([...await f.store.publicProfiles.strangerLooks([...ids, 'A'.repeat(22)])]).toEqual([[ids[0], look('spiky')]]);
+      expect([...await f.store.publicProfiles.strangerLooks([])]).toEqual([]);
+      // The rule is the one of the profile itself: whoever has no look here is unknown or friends-only there.
+      for (const [i, id] of ids.entries()) expect((await f.store.publicProfiles.read(id))?.visibility ?? null, String(i)).toBe(['public', 'friends', null, 'public', null, null, null][i]);
+      await f.store.boardEntries.setVisibility(open.proof, open.device, 'friends');
+      expect((await f.store.publicProfiles.strangerLooks(ids)).size).toBe(0);
+    });
+
     it('gives the rank of the global board, shared ranks included, and none to an unlisted account', async () => {
       const f = await make();
       const seats = await Promise.all(['ann', 'ben', 'cid', 'dan'].map(t => account(f, t)));

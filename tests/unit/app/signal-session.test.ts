@@ -66,4 +66,14 @@ describe('signal session seat observation', () => {
     expect(read()).toEqual([true, 0]);
     next.emit({ t: 'viewers', n: 2 }); next.emit({ t: 'align', on: false }); expect(read()).toEqual([false, 2]);
   });
+  it('keeps the STUN server for the next connection, on this socket and on a new one until that one speaks (#2935)', () => {
+    const s = socket(), next = socket(), session = createSignalSession();
+    session.open(() => s.sig);
+    expect(session.stun).toEqual([]);
+    s.emit({ t: 'stun', urls: ['stun:one.test'] });
+    session.open(() => next.sig);
+    expect(session.stun).toEqual([{ urls: ['stun:one.test'] }]);
+    next.emit({ t: 'stun', urls: ['stun:two.test'] });
+    expect(session.stun).toEqual([{ urls: ['stun:two.test'] }]);
+  });
 });

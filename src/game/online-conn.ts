@@ -1,4 +1,5 @@
 import type { OnlineConnPhase, OnlineFailure, TurnRefusal } from '../config/online-view';
+import type { RankedMode } from '@wobble/shared/protocol';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
@@ -8,7 +9,8 @@ export type OnlineConnEvent =
   | { type: 'hosting'; privateRoom?: boolean; policy?: MatchPolicy }
   | { type: 'joining'; code: string; privateRoom?: boolean; policy?: MatchPolicy }
   | { type: 'roomCode'; code: string }
-  | { type: 'quick'; policy?: MatchPolicy; since?: number }
+  | { type: 'quick'; policy?: MatchPolicy; since?: number; rankedMode?: RankedMode | null }
+  | { type: 'rankedMode'; mode: RankedMode | null }
   | { type: 'seated'; role: 'host' | 'guest'; code: string }
   | { type: 'pairType'; value: string | null }
   | { type: 'failed' | 'rematchFailed'; error: OnlineFailure }
@@ -31,6 +33,7 @@ const transitions: Record<OnlineConnEvent['type'], Transition> = {
   hosting: { from: ['idle'], accepts: c => !c.quick },
   joining: { from: ['idle'], accepts: c => !c.quick },
   quick: { from: ['idle'] },
+  rankedMode: { from: ['waiting'], accepts: c => c.policy.rated },
   searching: { from: ['idle', 'waiting', 'connecting', 'found'], accepts: c => c.quick },
   seated: { from: ['waiting'], accepts: c => c.quick && c.role === null },
   roomCode: { from: ['waiting'], accepts: c => c.role === 'host' && !c.quick },
@@ -64,7 +67,8 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'hosting': c.policy = e.policy ?? UNRATED; c.privateRoom = !!e.privateRoom; c.role = 'host'; c.phase = 'waiting'; break;
         case 'joining': c.policy = e.policy ?? UNRATED; c.privateRoom = !!e.privateRoom; c.role = 'guest'; c.phase = 'connecting'; c.code = e.code; break;
         case 'searching': c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; break;
-        case 'quick': c.quick = true; c.policy = e.policy ?? UNRATED; c.searchSince = e.since ?? 0; break;
+        case 'quick': c.quick = true; c.policy = e.policy ?? UNRATED; c.rankedMode = e.rankedMode ?? null; c.searchSince = e.since ?? 0; break;
+        case 'rankedMode': c.rankedMode = e.mode; break;
         case 'seated': c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
         case 'connecting': c.phase = 'connecting'; break;

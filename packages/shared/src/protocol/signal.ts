@@ -1,6 +1,6 @@
 import { isEventPlaylist, isWeeklyEventDescriptor, type EventPlaylist, type WeeklyEventDescriptor } from '../weekly-event';
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
-import { isIceReply, type IceServerEntry } from './ice';
+import { isIceReply, isStunUrls, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
 import { exact, int, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
 import { playerName } from './player-name';
@@ -81,6 +81,8 @@ export type ServerMsg =
   | WatchCount
   /** First message on a socket, only from a server that switched the clock alignment off (`CLOCK_ALIGN`, #2925); a client that hears nothing aligns. */
   | { t: 'align'; on: boolean }
+  /** Before anything else on a socket: where a client learns its own public address (#2935). It needs no login and no relay place. A server without one says nothing. */
+  | { t: 'stun'; urls: string[] }
   | { t: 'error'; code: SignalErrorCode };
 
 const SIGNAL_PAYLOAD = tagged<SignalPayload, 'kind'>('kind', {
@@ -106,6 +108,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && lit('inputs', 'check')(v.as) && int(0)(v.from))),
   viewers: variant({ n: int(0) }),
   align: variant({ on: (v): v is boolean => typeof v === 'boolean' }),
+  stun: variant({ urls: isStunUrls }),
   error: variant({ code: lit(...SIGNAL_ERROR_CODES) }),
 });
 

@@ -13,6 +13,7 @@ import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { createResultFigures } from '../components/result-figures';
 import { createAwardPresenter } from '../components/award-presenter';
+import { modeName } from '../components/profile-rank';
 import { ratingRowModel, renderRatingChange } from '../components/rating-change';
 import { rankedStart, type OnlineCardAccount } from '../components/online-card';
 import { boardHtml, setBoardTitle } from '../components/board';
@@ -96,7 +97,7 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, cou
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).
   if (v.conn.policy.bracket) return { result, title, winner, played, visible, note, rematchLabel: t('cup.toBracket'), rematchDisabled: false, newRoom: false, rankedAgain: false, toBracket: true };
   if (!v.conn.policy.rematch) {
-    if (rankedReady) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
+    if (rankedReady) return { result, title, winner, played, visible, note, rematchLabel: v.conn.rankedMode ? t('online.end.againIn', { mode: modeName(v.conn.rankedMode) }) : t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
     return { result, title, winner, played, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
   }
   if (!v.connectionAlive || error) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true, rankedAgain: false };
@@ -139,7 +140,8 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
 // room first, the first Tab stop); CSS places Leave on the left (`.left`, as on the result board).
 const HTML = boardHtml({
   id: 'online-end', titleKey: 'online.end.title.void', figures: true,
-  body: `<div class="go-score" hidden></div>
+  body: `<p class="oe-mode" id="oe-mode" hidden></p>
+      <div class="go-score" hidden></div>
       <div class="go-notice" hidden></div>
       <p class="go-stats" hidden></p>
       <p class="onote" id="oe-note" hidden></p>
@@ -181,6 +183,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
   const leave = el.querySelector<HTMLButtonElement>('#oe-leave')!;
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
+  const rankedMode = el.querySelector<HTMLElement>('#oe-mode')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
   const drawFigures = createResultFigures(el), scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
@@ -232,7 +235,10 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
       eventRules.innerHTML = m.event ? rulePills(m.event.rules.map(label => ({ label }))) : '';
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
-    renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating));
+    renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating, online.conn.rankedMode));
+    // The mode of a ranked match over its score (#2926); a server with one ranked mode names none.
+    const modeText = online.conn.rankedMode ? `${t('menu.online.ranked')} ${modeName(online.conn.rankedMode)}` : '';
+    if (rankedMode.textContent !== modeText) { rankedMode.textContent = modeText; rankedMode.hidden = !modeText; }
     // Once per ranked match: the rating step arrived, so the place on the Ranked tile is out of date (#2588 AC-9).
     const ratingIn = online.conn.policy.rated && (online.rating?.kind === 'rated' || online.rating?.kind === 'unknown');
     if (ratingIn && !rankedMarked) ctx.cloud?.leaderboard?.rankedEnded();
@@ -279,8 +285,9 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   });
   /** Nochmal Ranked: leaves this pairing and starts a new ranked search with the same action as the Online card's Ranked. */
   function searchRankedAgain(): void {
+    const mode = ctx.query.online.conn.rankedMode ?? undefined;   // the same mode again (#2926), read before `leave` forgets it
     ctx.actions.online.leave(); ctx.actions.exitToMenu();
-    ctx.actions.online.ranked();
+    ctx.actions.online.ranked(mode);
     showStatus();
   }
   newRoom.addEventListener('click', () => {

@@ -73,7 +73,7 @@ function setup(tickets: TicketClient | undefined, extra: Pick<Parameters<typeof 
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const log = { info: vi.fn(), warn: vi.fn() };
   const svc = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2),
+    app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2),
     openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, tickets, log, ...extra,
     net: {
       connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
