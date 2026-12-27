@@ -1,3 +1,4 @@
+import { RESUME_COUNTDOWN_MS } from '../config/constants';
 import type { Channel } from '../net/channel';
 import type { LockstepPast } from '../net/lockstep';
 import type { Side } from '../sim/types';
@@ -9,8 +10,10 @@ import type { AppState } from './state';
 
 /** What of the pauses outlives a closed page (#2964): the used time of both sides, whether a point was played, and the order numbers. */
 export interface PauseMemory { rev: number; serial: number; seq: number; used: [number, number]; point: boolean }
-export function pauseMemory({ state: s, accounts: [a, b] }: Pick<PauseControl, 'state' | 'accounts'>): PauseMemory {
-  return { rev: s.rev, serial: s.serial, seq: s.seq, used: [a.used + a.elapsed, b.used + b.elapsed], point: s.point };
+export function pauseMemory({ state: s, accounts, resumeLeft }: Pick<PauseControl, 'state' | 'accounts' | 'resumeLeft'>): PauseMemory {
+  const used = accounts.map(a => a.used + a.elapsed) as [number, number];
+  if (s.counting) used[s.counting.side] += RESUME_COUNTDOWN_MS - resumeLeft;   // the countdown after a pause is pause time too (#2966)
+  return { rev: s.rev, serial: s.serial, seq: s.seq, used, point: s.point };
 }
 
 /** A running match that this page takes up again after its earlier page was closed or crashed (#2964). */

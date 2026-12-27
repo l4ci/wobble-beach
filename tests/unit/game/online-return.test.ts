@@ -170,6 +170,26 @@ describe('a page that was closed or crashed goes on with the match (#2964)', () 
     expect(w.peers.map(p => online(p).endReason)).toEqual([null, null]);
   });
 
+  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('side %i closes in the countdown after a pause of side %i: the match goes on without a new one, and the time counted stays used', (side, pauser) => {
+    const w = world(), counting = () => w.peers.every(p => online(p).control!.resumeLeft > 0);
+    until(w, () => w.peers.every(scored));
+    pauseGame(w.peers[pauser].app, { openMenu() {} });
+    for (let i = 0; i < 600; i++) step(w);
+    resumeGame(w.peers[pauser].app, { closeMenu() {} });
+    until(w, counting);
+    for (let i = 0; i < 60; i++) step(w);
+    expect(counting()).toBe(true);
+    const memory = crash(w, side, 4_000);
+    expect(memory.pause.used[pauser]).toBeGreaterThan(10_800);
+    expect(memory.pause.used[1 - pauser]).toBe(0);
+    comeBack(w, side, memory);
+    until(w, playing(w));
+    expect(w.peers.map(p => online(p).control!.resumeLeft)).toEqual([0, 0]);
+    const at = Math.max(...w.peers.map(ticks));
+    until(w, () => w.peers.every(p => ticks(p) > at + 200));
+    for (const p of w.peers) { expect(online(p).endReason).toBeNull(); expect(online(p).pauseBudgetLeft[pauser]).toBeLessThanOrEqual(20); }
+  });
+
   it('both sides, one after the other', () => {
     const w = world();
     until(w, () => w.peers.every(scored));
