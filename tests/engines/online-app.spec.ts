@@ -1958,6 +1958,22 @@ test('a host waiting in a code room shows the QR code of exactly the room link, 
   expect(host.errors).toEqual([]);
 });
 
+// #2980: the code of online matches loads after the menu. Without it an attempt says so, and the next one fetches it again and plays.
+test('an attempt whose online code failed to load says so, and the next one connects', async ({ browser }) => {
+  const code = /\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/;
+  const host = await openApp(browser, 'Anna', 0, {}, 'dist', async page => { await page.route(code, route => route.fulfill({ status: 404, contentType: 'text/html', body: '' })); });
+  const guest = await openApp(browser, 'Ben', 3);
+  await quickMatch(host.page);
+  await expect(host.page.locator('#os-title')).toHaveText('Verbindung fehlgeschlagen');
+  await expect(host.page.locator('#os-retry')).toBeVisible();
+  await host.page.unroute(code);
+  await host.page.click('#os-back');
+  await pair(host, guest, async () => {});
+  await host.page.click('#os-start');
+  await inPlay(host.page);
+  expect(guest.errors).toEqual([]);
+});
+
 test('a quick match search shows no QR code', async ({ browser }) => {
   const { page } = await openApp(browser, 'QR Quick', 0);
   await openPlay(page);
