@@ -1,8 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
-import { swingPath } from '../swing';
+import { swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
-import { tailSwing } from './limbs';
 import { dot, polygon } from '../../drawing-primitives';
 
 const SKIN = '#35ae9a', EDGE = '#125247', SPOT = '#1f8c7b', SPIKE = '#ffa53d', SPIKE_EDGE = '#9c4f0c';

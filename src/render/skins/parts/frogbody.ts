@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { LIMB_SWING, swingPath } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { LIMB_SWING, tubes, webbedFoot } from './limbs';
+import { tubes, webbedFoot } from './thin-limbs';
 
 const FILL = '#5cb34a', EDGE = '#265a1c', BELLY = '#d8eb9c', BELLY_EDGE = '#93b04e', SPOT = '#3f8a32';
 

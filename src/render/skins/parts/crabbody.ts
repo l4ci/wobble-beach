@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { LIMB_SWING, swingPath } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { LIMB_SWING, type Tube, tubes } from './limbs';
+import { type Tube, tubes } from './thin-limbs';
 
 const FILL = '#e2452f', EDGE = '#7a1a0e', PLATE = '#f6a487', PLATE_EDGE = '#b8543c';
 

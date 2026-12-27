@@ -1,46 +1,6 @@
-import { plainPath, type SwingPath, swingPath } from '../swing';
+import { LIMB_SWING, plainPath, type SwingPath, swingPath } from '../swing';
 import type { PartFrame } from '../types';
 import { fillStroke } from './hat';
-
-/** Swing strength of arms, claws, wings and flippers: they give a little at the shoulder, far less than a tail (1 = medium). */
-export const LIMB_SWING = 0.4;
-/** Largest angle of a tail on its way down: it lies close to the ground, so it lifts freely but sinks only a little. */
-const TAIL_DOWN = 0.18;
-/** Swing of a tail at the lower back, for `swingPath`; a small swing passes whole, a large one down runs into `TAIL_DOWN`. */
-export function tailSwing(f: PartFrame): Pick<PartFrame, 'swing'> {
-  if (!f.swing) return f;
-  const soft = (v: number): number => v * f.facing < 0 ? TAIL_DOWN * Math.tanh(v / TAIL_DOWN) : v;
-  return { swing: { a: soft(f.swing.a), b: soft(f.swing.b) } };
-}
-
-/** Webbed foot on the ground, seen from the front: ankle at (x, 34), three toes down to y 43, the lowest line every figure window shows. */
-export function webbedFoot(ctx: CanvasRenderingContext2D, x: number, fill: string, edge: string): void {
-  ctx.beginPath(); ctx.moveTo(x - 2.5, 35);
-  ctx.quadraticCurveTo(x - 5, 39, x - 9.5, 40.5); ctx.quadraticCurveTo(x - 10, 42.8, x - 7, 42.5);
-  ctx.quadraticCurveTo(x - 4, 41, x - 1.5, 42.6); ctx.quadraticCurveTo(x, 43.4, x + 1.5, 42.6);
-  ctx.quadraticCurveTo(x + 4, 41, x + 7, 42.5); ctx.quadraticCurveTo(x + 10, 42.8, x + 9.5, 40.5);
-  ctx.quadraticCurveTo(x + 5, 39, x + 2.5, 35); ctx.quadraticCurveTo(x, 33.5, x - 2.5, 35); ctx.closePath();
-  fillStroke(ctx, fill, edge);
-}
-
-/** A limb of straight pieces with round joints: its width, then the points from the root out. */
-export type Tube = readonly [width: number, ...points: number[]];
-/** Thin limbs with one common outline (1.8 px), open at their roots; `pads` are round ends as [x, y, radius]; `p` bends them. */
-export function tubes(ctx: CanvasRenderingContext2D, lines: readonly Tube[], fill: string, edge: string, pads: readonly (readonly [number, number, number])[] = [], p: SwingPath = plainPath(ctx)): void {
-  for (const [colour, grow] of [[edge, 1.8], [fill, 0]] as const) {
-    ctx.strokeStyle = ctx.fillStyle = colour;
-    for (const [w, x, y, ...rest] of lines) {
-      // The fill starts a little before the root and so covers the end of the outline there
-      const k = grow ? 0 : 2.4 / Math.hypot(rest[0]! - x!, rest[1]! - y!);
-      ctx.lineWidth = w + 2 * grow;
-      ctx.beginPath(); p.moveTo(x! - (rest[0]! - x!) * k, y! - (rest[1]! - y!) * k);
-      for (let i = 0; i < rest.length; i += 2) p.lineTo(rest[i]!, rest[i + 1]!);
-      ctx.stroke();
-    }
-    for (const [x, y, r] of pads) { ctx.beginPath(); p.rigid(x, y, () => ctx.arc(x, y, r + grow, 0, Math.PI * 2)); ctx.fill(); }
-  }
-  ctx.lineWidth = 1.8;
-}
 
 /** Pair of furry arms, open at the shoulder: they hang beside the body and end outside it. A figure stands half turned, so `back` is
  * the near arm (`drawOver`) and `front`, on the side it looks to, the far one behind the body (`drawBehind`). */

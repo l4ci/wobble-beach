@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { arm, tailSwing } from './limbs';
+import { arm } from './limbs';
 
 const FILL = '#f6f4ef', EDGE = '#5c5a60', BLACK = '#26242a';
 /** Swing strength of the round tail: a short stump, so it only wags. */

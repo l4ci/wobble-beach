@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { LIMB_SWING, swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { LIMB_SWING, tailSwing, webbedFoot } from './limbs';
+import { webbedFoot } from './thin-limbs';
 
 const FILL = '#262a35', EDGE = '#555c6e', FLIPPER = '#4a5468', FLIPPER_EDGE = '#c3cad8', BELLY = '#fbfaf6', BELLY_EDGE = '#b9bcc4', FEET = '#f59a23', FEET_EDGE = '#a35a0c';
 /** Swing strength of the short, stiff tail. */

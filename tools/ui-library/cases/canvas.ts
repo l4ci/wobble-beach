@@ -923,7 +923,7 @@ const ANIMAL_STATES = ['rest', 'run-forward', 'run-back', 'fall', 'hit'] as cons
 const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
   description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; hit is 4 ticks after a ball hit to the front; settled is a run followed by 30 still ticks. The animals states show tails, arms, wings, claws and raised tentacles of all animal bodies, each facing right (upper row) and left (lower row).',
-  sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/skins/parts/limbs.ts', symbol: 'tailSwing' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/skins/swing.ts', symbol: 'tailSwing' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
   owners: ['blob'], capabilities: 'Frozen production blobs and fixed-tick swing samples; no simulation or transport.',
   expectations: [...LOOSE_STATES, ...ANIMAL_STATES.map(state => `animals-${state}`)].map(state => ({ state, selector: `canvas[data-loose="${state}"][data-drawn="true"]` })),
   async mount() {

@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { type SwingPath, swingPath } from '../swing';
+import { LIMB_SWING, type SwingPath, swingPath, tailSwing } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { LIMB_SWING, tailSwing, webbedFoot } from './limbs';
+import { webbedFoot } from './thin-limbs';
 
 const FILL = '#f7f7f4', EDGE = '#6a6e76', WING = '#b9bfc8', TIP = '#2b2a30', FEET = '#f5c21b', FEET_EDGE = '#a37a06';
 /** Swing strength of the tail feathers: a stiff fan. */

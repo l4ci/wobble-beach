@@ -1,8 +1,8 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { arm, pawFeet, tailSwing, tentacle } from './limbs';
+import { arm, pawFeet, tentacle } from './limbs';
 
 const FILL = '#d9a150', EDGE = '#5e3a10', BELLY = '#f3dcae', FUR = '#b9782a';
 /** Swing strength of the tail: thin with a heavy tuft, low enough to stay in sight below the arm. */

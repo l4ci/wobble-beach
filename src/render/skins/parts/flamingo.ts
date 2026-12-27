@@ -1,8 +1,7 @@
 import { applyBodyTransform } from '../body-transform';
-import { swingPath } from '../swing';
+import { LIMB_SWING, swingPath, tailSwing } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
-import { LIMB_SWING, tailSwing } from './limbs';
 import { dot } from '../../drawing-primitives';
 
 const PINK = '#ff7d8f', EDGE = '#a82a4b', DEEP = '#ee5273', PALE = '#ffb9bd';

@@ -1,8 +1,7 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
+import { LIMB_SWING, swingPath, tailSwing } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { LIMB_SWING, tailSwing } from './limbs';
 
 /** Swing strength of the wattle: a short flap of skin, so low. */
 const STRENGTH = 0.6;
