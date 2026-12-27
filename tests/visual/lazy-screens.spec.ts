@@ -324,6 +324,7 @@ for (const part of ['setup', 'overlay'] as const) {
     await page.click('#t-players .slot.add');   // a run needs three players
     await page.click('#t-start');
     await expect(page.locator('#tour')).toBeVisible();
+    await page.locator('#t-dev-1').getByRole('button', { name: 'WASD' }).click();   // both players start on the mouse, which the game refuses
     await expect(page.locator('#t-go')).toBeEnabled();
     await expect(page.locator('#tour')).not.toContainText(/menu\.|screens\./);
   });
@@ -345,6 +346,7 @@ test('a tournament that fails to load says so, the retry opens it, and notices l
   await page.click('#t-start');
   await expect(page.locator('#tour')).toBeVisible();
   await expect(page.locator('#toast')).toHaveJSProperty('hidden', false);
+  await page.locator('#t-dev-1').getByRole('button', { name: 'WASD' }).click();   // both players start on the mouse, which the game refuses
   await page.click('#t-go');
   await expect(page.locator('#tour')).toBeHidden();
   await expect(page.locator('#toast')).toHaveJSProperty('hidden', true);
