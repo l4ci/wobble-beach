@@ -147,6 +147,17 @@ describe('ranked queue: refusals', () => {
     expect((await r.app.inject({ method: 'POST', url: RANKED, headers: { origin: a.headers.origin! }, payload: {} })).statusCode).toBeGreaterThanOrEqual(401);
   });
 
+  it('takes no playtest into Ranked: a search that names it is refused, and a pass that names the moves still gives the standard rules (#2982)', async () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'ranked', build: 'b', pass: 'p' }))).not.toBeNull();
+    expect(parseClientMsg(JSON.stringify({ t: 'ranked', build: 'b', pass: 'p', playtest: true }))).toBeNull();
+    const r = await setup(), [a, b] = [await r.account('moves-a'), await r.account('moves-b')];
+    const seat = async (who: Account) => { const s = await r.connect(); s.send({ t: 'ranked', build: BUILD, pass: await r.pass(who, { playtest: true, moves: 1, rules: { ...STANDARD_RULES, moves: 1 } }) }); return s; };
+    const host = await seat(a); await host.next();
+    const guest = await seat(b); await guest.next();
+    await host.next();
+    expect(ticketOf(await host.next()).rules).toEqual(STANDARD_RULES);
+    expect(ticketOf(await guest.next()).rules).toEqual(STANDARD_RULES);
+  });
   it('never pairs an account with itself, on one build or across builds', async () => {
     const r = await setup();
     const a = await r.account('self');
