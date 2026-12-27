@@ -30,7 +30,7 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
   const $ = <E extends HTMLElement = HTMLElement>(s: string): E => dialog.querySelector<E>(s)!;
   const later = $<HTMLButtonElement>('#pq-later'), send = $<HTMLButtonElement>('#pq-send'), ok = $<HTMLButtonElement>('#pq-ok'), text = $<HTMLTextAreaElement>('#pq-text');
   const modal = nativeDialog(dialog, { dismiss: () => modal.close(), dimTap: true });
-  let votes: PlaytestVotes = {};
+  let votes: PlaytestVotes = {}, sent = false;
   function draw(thanks: boolean): void {
     $('.pq-ask').hidden = later.hidden = send.hidden = thanks;
     $('.pq-thanks').hidden = ok.hidden = !thanks;
@@ -40,7 +40,8 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
       b.setAttribute('aria-pressed', String(votes[move] === b.dataset.vote));
       b.setAttribute('aria-label', t(up ? 'playtest.up' : 'playtest.down', { move: t(`playtest.${move}`) }));
     }
-    send.disabled = Object.keys(votes).length === 0 && !text.value.trim();
+    // Sending nothing takes back what the server holds, so it is possible only when there is something.
+    send.disabled = !sent && Object.keys(votes).length === 0 && !text.value.trim();
   }
   dialog.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.pq-thumb');
@@ -60,7 +61,7 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
     open(): void {
       if (dialog.open) return;
       const last = port.last();
-      votes = { ...last.votes }; text.value = last.comment;
+      votes = { ...last.votes }; text.value = last.comment; sent = Object.keys(votes).length > 0 || last.comment !== '';
       applyI18n(dialog); $('.pq-error').hidden = true; draw(false);
       paintModeScenes(dialog, null);
       modal.show($('.pq-thumb'));

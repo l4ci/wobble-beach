@@ -27,6 +27,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
+  /** A playtest match was left (#2982); `finished`: it was played to its end. */
+  afterPlaytest?(finished: boolean): void;
   /** A local match was given up and settled (#2410): the match end report of the funnel, the next Random picks, the pointer. */
   afterGiveUp?(mode: GameMode): void;
   /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
@@ -213,7 +215,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       announce(false);
     }), entry.replay.skins));
   };
-  const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
+  const toMainMenu = (): void => {
+    const playtest = playtestLevel(app.session) !== null, finished = app.session.match.phase === 'over';
+    endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
+    if (playtest) d.afterPlaytest?.(finished);
+  };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
     newGame(): boolean {
