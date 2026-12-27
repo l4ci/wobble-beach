@@ -209,7 +209,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const written = await call(ROUTES.accountSavesWrite, { collection: second, revision: selected.revision });
       expect(written.revision).toBe(selected.revision + 1);
     });
-    it('serves no ICE discovery route: the client uses its static STUN list and signalled TURN', async () => {
+    it('serves no ICE discovery route: signalling names the STUN server and the TURN credentials', async () => {
       const app = await server({ turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
       expect(Object.values(ROUTES).map((r): string => r.path)).not.toContain('/ice');
       expect((await via(app)('/ice')).status).toBe(404);

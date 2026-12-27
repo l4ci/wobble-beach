@@ -452,7 +452,38 @@ On failure, the fifth console line names the offered STUN/TURN entries, the sour
 
 **TURN quota decision (#1868, address limit changed in #2889):** the relay totals ([Relay limits in force and capacity](#relay-limits-in-force-and-capacity)) stay. So the [decision made in #1014](https://github.com/l4ci/wobble-beach/issues/1014#issuecomment-6864250488) stands: credentials only for paired room seats, refusals counted and logged. Exhaustion through many addresses stays an accepted residual risk. Stricter address quotas would also hit players behind shared NAT; binding to an account or device would be a new product decision.
 
-Rollback: empty `TURN_SECRET` and `TURN_URLS` in `deploy/.env`, recreate `api` and run `docker compose -f deploy/docker-compose.yml --profile turn stop coturn`. `sudo ufw delete allow from 172.20.0.0/16 to 172.17.0.1 port 9641 proto tcp` removes the metric rule; then empty `TURN_METRICS_URL`. Signaling then issues no TURN credentials; the client keeps its direct connections. When you rotate the shared secret, let running relay matches finish: their old credentials cannot renew an allocation afterwards.
+Rollback: empty `TURN_SECRET` and `TURN_URLS` in `deploy/.env`, recreate `api` and run `docker compose -f deploy/docker-compose.yml --profile turn stop coturn`. `sudo ufw delete allow from 172.20.0.0/16 to 172.17.0.1 port 9641 proto tcp` removes the metric rule; then empty `TURN_METRICS_URL`. Signaling then issues no TURN credentials and names no STUN server, so only players in one network still connect directly. To keep direct connections across networks, set `STUN_URLS` before you stop coturn ([STUN for direct connections](#stun-for-direct-connections-2935)). When you rotate the shared secret, let running relay matches finish: their old credentials cannot renew an allocation afterwards.
+
+### STUN for direct connections (#2935)
+
+Before a direct connection a browser asks a STUN server for its own public address. That server is our coturn, on 3478/UDP. The API names it to every client in the first message of a signalling socket (`stun`), so the client contains no address. The API takes host and port from `TURN_URLS`; `STUN_URLS` (1 to 4 addresses, comma-separated, each `stun:host` or `stun:host:port`) replaces them; the API does not start with an address it cannot read. Without `TURN_SECRET`, `TURN_URLS` and `STUN_URLS` it names none, and only players in one network connect directly.
+
+STUN needs no login and takes no allocation, so it works when the relay is full or refuses a login. 
+
+What is lost against the public server used before:
+
+- When coturn is down, players in different networks do not connect: STUN and the relay are the same process. They see the usual connection error after 15 seconds. Players in one network still connect.
+- coturn listens on the public IPv4 only (`TURN_EXTERNAL_IP`). Two players who could connect to each other only over IPv6 need the relay.
+
+The compose healthcheck of coturn asks it one STUN question every 30 seconds with `turnutils_stunclient` from the image. `docker compose ps` shows the result; Docker does not restart an unhealthy container by itself. The check starts when coturn is next recreated.
+
+With the options in `deploy/docker-compose.yml`, coturn 4.18 answers a 20-byte request with 40 bytes. `tests/unit/deploy/stun-wiring.test.ts` keeps the options that set this. `stun_binding_request` on the metrics port counts the requests.
+
+Order of the deploy:
+
+1. Check that coturn runs and that `TURN_SECRET` and `TURN_URLS` are set in `deploy/.env`. The coturn options, its limits and the firewall do not change (3478/UDP is already open), so do not recreate coturn: running relay matches stay up.
+2. From a machine outside Eve, run the check below. Go on only if it prints an address.
+3. Run `deploy/deploy.sh`. It recreates `api` before `web`, so a new client always finds a server that names the address. Older clients ignore the message and keep the server they know until their page reloads.
+
+Check, from a machine outside Eve, before and after the deploy:
+
+```sh
+docker run --rm --entrypoint turnutils_stunclient coturn/coturn:4.18.0-r0 -p 3478 wobble-beach.gg   # prints "UDP reflexive addr: <your public IPv4>:<port>"
+```
+
+After the deploy, also open an online room in a browser and look at the first message of the `/api/signal` WebSocket: `{"t":"stun","urls":["stun:wobble-beach.gg:3478"]}`. A match between two networks logs `candidate pair: srflx` or `prflx`.
+
+To switch back without a new game version, set `STUN_URLS` in `deploy/.env` to another STUN server and recreate `api` (`docker compose -f deploy/docker-compose.yml up -d --no-deps --force-recreate api`). Clients use it from their next signalling socket. A server of another company must be named on the privacy pages first. To undo it, empty `STUN_URLS` and recreate `api`. `deploy/deploy.sh rollback` returns to the previous client and server as usual. The previous server names no address: a page that still runs the new client keeps the one it heard before, and a page that heard none has no STUN server until it is loaded again.
 
 ### Relay limits in force and capacity
 

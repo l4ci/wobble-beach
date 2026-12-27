@@ -129,6 +129,13 @@ export const ECONOMY_RATE_WINDOW = '1 minute';
 
 export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string }
 
+/** `scheme:host` or `scheme:host:port` as a browser reads it: at most 128 characters, a port of 1 to 65535, nothing after it. */
+function isIceAddress(url: string, scheme: 'stun' | 'turn'): boolean {
+  if (url.length > 128 || !new RegExp(`^${scheme}s?:(?:\\[[0-9a-f:]+\\]|[a-z0-9.-]+)(?::[0-9]{1,5})?$`, 'i').test(url)) return false;
+  try { return new URL(url.replace(/^[a-z]+:/i, 'http://')).port !== '0'; }
+  catch { return false; }
+}
+
 /** TURN is optional. Partial configuration disables it; a supplied weak secret or malformed enabled URLs fail at startup. */
 export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
   const secret = env.TURN_SECRET ?? '';
@@ -138,14 +145,22 @@ export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>
   if (!secret || !raw) return { urls: [], secret: '' };
   const urls = raw.split(',').map(url => url.trim());
   // Bounds keep the entire ICE response below 1 KiB, including credentials and JSON punctuation.
-  if (urls.length > 4 || urls.some(url => {
-    if (url.length > 128 || !/^turns?:(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?(?:\?transport=(?:udp|tcp))?$/i.test(url)) return true;
-    try { return new URL(url.replace(/^turns?:/i, 'http://')).port === '0'; }
-    catch { return true; }
-  })) throw new Error('TURN_URLS must contain 1..4 TURN/TURNS URLs of at most 128 characters');
+  if (urls.length > 4 || urls.some(url => url.length > 128 || !isIceAddress(url.replace(/\?transport=(?:udp|tcp)$/i, ''), 'turn'))) throw new Error('TURN_URLS must contain 1..4 TURN/TURNS URLs of at most 128 characters');
   const metricsUrl = env.TURN_METRICS_URL?.trim();
   if (metricsUrl && !/^http:\/\/[^\s/]+(?::\d{1,5})?\/metrics$/.test(metricsUrl)) throw new Error('TURN_METRICS_URL must look like http://host:9641/metrics');
   return { urls, secret, ...(metricsUrl ? { metricsUrl } : {}) };
+}
+
+/**
+ * The STUN addresses every signalling socket hears first (#2935). coturn answers STUN on the port of its relay, so they follow from
+ * `TURN_URLS`. `STUN_URLS` names others, for example while the relay is switched off. Neither: players connect on local addresses only.
+ */
+export function loadStunUrls(env: Readonly<Record<string, string | undefined>>): readonly string[] {
+  const own = env.STUN_URLS?.trim();
+  if (!own) return [...new Set(loadTurnConfig(env).urls.filter(url => /^turn:/i.test(url)).map(url => url.replace(/^turn:/i, 'stun:').replace(/\?.*$/, '')))];
+  const urls = own.split(',').map(url => url.trim());
+  if (urls.length > 4 || !urls.every(url => isIceAddress(url, 'stun'))) throw new Error('STUN_URLS must contain 1..4 STUN URLs (stun:host or stun:host:port) of at most 128 characters');
+  return urls;
 }
 
 /** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */
