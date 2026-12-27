@@ -1,6 +1,6 @@
 import type { Msg } from '../../types';
 
-/** Texts that only the leaderboard screen shows; they load with it (`lang/board.ts`). */
+/** Texts that only the leaderboard screen shows; part of the late texts (`late.ts`). */
 export const deBoard = {
   'screens.leaderboard.signin': 'Melde dich an, um die Bestenliste zu sehen.',
   'screens.leaderboard.loading': 'Bestenliste wird geladen …',

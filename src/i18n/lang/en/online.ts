@@ -2,10 +2,23 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const enOnline = {
+  'cup.title': "Tournament",
+  'cup.toBracket': "To the tournament",
+  'cup.waits': "Your next tournament match is ready.",
+  'watch.title': 'Watch live',
+  'watch.running': '{n} {n|match|matches} running',
+  'watch.none': 'No match is running',
+  'watch.loading': 'Looking for matches …',
+  'watch.failed': 'Not available right now',
+  'watch.viewers': '{n} {n|person is|people are} watching',
   // ----- lobby -----
   'online.title': 'Online',
   'online.create.title': 'Create room',
   'online.create.go': 'CREATE ROOM',
+  'online.spectators': 'Spectators',
+  'online.spectators.friends': 'Friends',
+  'online.spectators.none': 'None',
+  'online.rule.spectators': 'Spectators: {who}',
   'online.join.title': 'Enter code',
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Room code',
@@ -131,4 +144,7 @@ export const enOnline = {
   'online.msg.desync': 'The game states diverged (tick {tick}). The match was ended.',
   "online.rule.time": "Time limit {n} s",
   "online.rule.jump": "Jump power ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inactive',
+  'screens.leaderboard.meIdleIn': 'No {mode} rank: no {mode} match for {days} days.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

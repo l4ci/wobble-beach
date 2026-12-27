@@ -1,5 +1,4 @@
-import { addTexts, t } from '../../i18n';
-import { SPECTATOR_TEXTS } from '../../i18n/lang/spectators';
+import { t } from '../../i18n';
 import type { OnlineView } from '../../config/online-view';
 import { applyI18n } from '../i18n-dom';
 import { chips } from './chips';
@@ -16,7 +15,6 @@ export interface SpectatorsUi {
 
 /** The row "Spectators: Friends / None" of a room, and the pill both players see. It is no rule of the match: Reset to standard leaves it alone. */
 export function spectatorChoice(choice: SpectatorChoice): SpectatorsUi {
-  addTexts(SPECTATOR_TEXTS);   // here and not at import: without the switch, nothing of this file is in the build
   return {
     pills: ({ conn, spectators: who }, rules) => who && conn.phase === 'found' ? [...rules, { label: t('online.rule.spectators', { who: t(`online.spectators.${who}`) }) }] : rules,
     mountRow(before, changed) {

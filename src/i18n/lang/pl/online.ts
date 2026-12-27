@@ -2,10 +2,23 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const plOnline = {
+  'cup.title': "Turniej",
+  'cup.toBracket': "Do turnieju",
+  'cup.waits': "Twój następny mecz turniejowy jest gotowy.",
+  'watch.title': 'Oglądaj na żywo',
+  'watch.running': '{n} {n|mecz trwa|mecze trwają|meczów trwa}',
+  'watch.none': 'Żaden mecz teraz nie trwa',
+  'watch.loading': 'Szukam meczów …',
+  'watch.failed': 'Teraz niedostępne',
+  'watch.viewers': '{n} {n|osoba ogląda|osoby oglądają|osób ogląda}',
   // ----- lobby -----
   'online.title': "Online",
   'online.create.title': "Utwórz pokój",
   'online.create.go': "UTWÓRZ POKÓJ",
+  'online.spectators': 'Widzowie',
+  'online.spectators.friends': 'Znajomi',
+  'online.spectators.none': 'Brak',
+  'online.rule.spectators': 'Widzowie: {who}',
   'online.join.title': "Wpisz kod",
   'online.join.codePlaceholder': "Kod",
   'online.join.codeAria': "Kod pokoju",
@@ -131,4 +144,7 @@ export const plOnline = {
   'online.msg.desync': "Stany gry się rozjechały (krok {tick}). Mecz został zakończony.",
   "online.rule.time": "Limit {n} s",
   "online.rule.jump": "Siła skoku ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: nieaktywny',
+  'screens.leaderboard.meIdleIn': 'Brak miejsca {mode}: brak meczu {mode} od {days} dni.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

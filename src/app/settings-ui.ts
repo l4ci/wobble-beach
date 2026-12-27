@@ -30,6 +30,8 @@ interface SettingsUiDeps {
   menuEl: HTMLElement;
   menuButton: HTMLElement;
   settings: SettingsHandle;
+  /** Runs `then` once the Settings card is there (#2951): nothing pauses, hides or moves before, so the old view stays on show. Absent: it is there. */
+  whenSettings?(then: () => void): void;
   mainMenu: ScreenHandle;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   /** Every registered screen by id; the Settings return opens its origin through `enterScreen`. */
@@ -54,7 +56,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
       mode: s.mode, match: matchLiveness(s), matchIdentity: s.matchIdentity, profileIdentity: s.profile,
       online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase, controlLocked: !!s.online.control?.locked },
     }),
-    settings: { target: d.settings.target, retarget: d.settings.retarget, clear: d.settings.clear,
+    // Read on each call: the handle of a late card answers for itself only once its code is there (#2951).
+    settings: { target: () => d.settings.target(), retarget: target => { d.settings.retarget(target); }, clear: () => { d.settings.clear(); },
       show: target => { d.menu.showContainer(); d.settings.show(target); } },
     pauseGame: d.pauseGame, releaseInputs: d.releaseInputs,
     suspendTournament: () => d.router.hide('tour'),
@@ -93,8 +96,10 @@ export function createSettingsUi(d: SettingsUiDeps) {
   const hideEditors = (): void => { for (const id of EDITORS) d.router.hide(id); };
   const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
   const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus(); };
+  const whenSettings = (then: () => void): void => { if (d.whenSettings) d.whenSettings(then); else then(); };
   /** Email links can enter the Account window without a Settings origin; seed its existing Back chain safely. */
-  function backToSettings(): void {
+  function backToSettings(): void { whenSettings(openBackToSettings); }
+  function openBackToSettings(): void {
     if (d.settings.target()) showSettingsEditor();
     else {
       hideEditors();
@@ -124,7 +129,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
     }
   }
   return {
-    showSettings(): void { nav.showSettings(); update(); },
+    showSettings(): void { whenSettings(() => { nav.showSettings(); update(); }); },
     returnFromSettings(target: Parameters<typeof nav.returnFromSettings>[0]): void { nav.returnFromSettings(target); update(); },
     matchStarted(): boolean {
       const editor = d.router.visible();

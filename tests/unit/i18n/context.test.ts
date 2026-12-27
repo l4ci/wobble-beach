@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { TABLES } from './tables';
+import { de } from '../../../src/i18n/lang/de';
+import { en } from '../../../src/i18n/lang/en';
 import { context } from '../../../src/i18n/context';
 import { COSMETICS } from '../../../src/data/cosmetic-records';
 import { itemContexts } from '../../../src/i18n/context/screens';
 import type { Msg } from '../../../src/i18n/types';
 
 // Every catalogue, published or not, so a new language is checked without editing this file.
-const catalogues = Object.entries(TABLES);
-const { de, en } = TABLES;
+const catalogues = Object.entries(import.meta.glob<Record<string, Record<string, Msg>>>(
+  '../../../src/i18n/lang/*/index.ts', { eager: true },
+)).map(([path, module]) => { const code = path.split('/').at(-2)!; return [code, module[code]] as const; });
 
 // Text a player sees: no tags, the longest plural form, no placeholders.
 // Plurals have two forms `{n|one|other}` or three `{n|one|few|many}` (see `fill` in src/i18n/index.ts).

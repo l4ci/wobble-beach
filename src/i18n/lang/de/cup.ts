@@ -1,7 +1,6 @@
 import type { Msg } from '../../types';
 /** Tournaments between devices (#2892). */
 export const deCup = {
-  'cup.title': "Turnier",
   'cup.create': "Turnier erstellen",
   'cup.change': "Turnier ändern",
   'cup.places': "Plätze",
@@ -55,7 +54,6 @@ export const deCup = {
   'cup.over': "Turnier beendet",
   'cup.menu': "Menü",
   'cup.new': "Neues Turnier",
-  'cup.toBracket': "Zum Turnier",
   'cup.endTitle': "Du bist nicht im Turnier",
   'cup.kicked': "Der Host hat dich aus dem Raum entfernt.",
   'cup.banned': "Der Host hat dich für diesen Raum gesperrt.",
@@ -67,6 +65,5 @@ export const deCup = {
   'cup.moved': "Du spielst auf einer anderen Seite weiter.",
   'cup.offline': "Das Turnier ist gerade nicht erreichbar.",
   'cup.rejoin': "Noch einmal versuchen",
-  'cup.waits': "Dein nächstes Turniermatch ist bereit.",
   'cup.edit': "Ändern",
 } as const satisfies Record<string, Msg>;

@@ -2,9 +2,22 @@ import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 
 export const daOnline = {
+  'cup.title': "Turnering",
+  'cup.toBracket': "Til turneringen",
+  'cup.waits': "Din næste turneringskamp er klar.",
+  'watch.title': 'Se live',
+  'watch.running': '{n} {n|kamp|kampe} i gang',
+  'watch.none': 'Ingen kampe i gang',
+  'watch.loading': 'Leder efter kampe …',
+  'watch.failed': 'Ikke tilgængelig lige nu',
+  'watch.viewers': '{n} {n|person|personer} ser med',
   'online.title': "Online",
   'online.create.title': "Opret rum",
   'online.create.go': "OPRET RUM",
+  'online.spectators': 'Tilskuere',
+  'online.spectators.friends': 'Venner',
+  'online.spectators.none': 'Ingen',
+  'online.rule.spectators': 'Tilskuere: {who}',
   'online.join.title': "Indtast kode",
   'online.join.codePlaceholder': "Kode",
   'online.join.codeAria': "Rumkode",
@@ -124,4 +137,7 @@ export const daOnline = {
   'online.msg.desync': "Stillingerne afviger (tick {tick}). Kampen blev afsluttet.",
   "online.rule.time": "Tidsgrænse {n} s",
   "online.rule.jump": "Springkraft ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inaktiv',
+  'screens.leaderboard.meIdleIn': 'Ingen {mode}-placering: ingen {mode}-kamp i {days} dage.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;

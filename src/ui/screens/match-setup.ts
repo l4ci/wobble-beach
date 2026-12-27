@@ -1,9 +1,9 @@
-import { screenDef } from './defs';
+import { MATCH_SETUP_DEF } from './defs';
 import { dropdown } from '../components/dropdown';
 import { ruleLabel, setsChoices } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
@@ -69,7 +69,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     ${closeButton('m-back', 'menu.back')}
   </div>`;
 
-export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
+export { MATCH_SETUP_DEF } from './defs';
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MatchSetupPorts extends DevicePorts, Pick<UiContext, 'padClaim'> {

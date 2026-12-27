@@ -9,11 +9,12 @@ import { buildOnline } from './wire/online';
 import { buildOnlineTournament } from './wire/online-tournament';
 import { buildRouting, type RoutingGroup } from './wire/routing';
 import { buildUiContext } from './wire/ui-context';
-import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
+import { buildLazyScreens, mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
 import { buildMenu } from './wire/menu';
 import { buildInput } from './wire/input';
 import { buildNavigation, bindNavigationEvents } from './navigation/wire';
 import { createDestinations } from './navigation/destinations';
+import { startScreen } from './navigation/start-screen';
 import { late } from './late';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './wire/screens';
 import type { MenuGroup } from './wire/menu';
@@ -52,6 +53,8 @@ export interface Wired {
   /** Starts loading the late screens' code, mounting nothing (#1878). */
   warmScreens(): void;
   preloadScreens(): Promise<void>;
+  /** The late screen the address opens at the start (a mail link, `#/settings`), if any: it is there before the start menu shows. */
+  addressScreen(): Promise<void>;
 }
 
 /**
@@ -118,9 +121,10 @@ export function wire(core: AppCore): Wired {
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     input: inputSlot.ref,
   });
-  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing }));
+  const lazy = buildLazyScreens({ routing });
+  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing, lazy }));
   const profileScreens = profileScreensSlot.bind(mountProfileScreens({
-    core, context, routing, account, menuScreens, match,
+    core, context, router: routing.router, lazy, account, menuScreens, match,
     menu: menuSlot.ref, navigation: navigationCallbacksSlot.ref,
   }));
   const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));
@@ -160,5 +164,6 @@ export function wire(core: AppCore): Wired {
     sweepOpenMatches: () => h.openMatches.sweep(),
     warmScreens: () => { h.lazy.warm(); },
     preloadScreens: () => h.lazy.preload(),
+    addressScreen: async () => { const id = startScreen(location.hash); if (id) await h.lazy.ready(id); },
   };
 }

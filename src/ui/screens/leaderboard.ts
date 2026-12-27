@@ -22,11 +22,8 @@ import { tabRow, type TabSpec } from '../components/tab-row';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { addTexts, t, type TextKey } from '../../i18n';
-import { BOARD_TEXTS } from '../../i18n/lang/board';
+import { t, type TextKey } from '../../i18n';
 import { LEADERBOARD_DEF } from './defs';
-
-addTexts(BOARD_TEXTS);
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div id="lb-top"><div id="lb-modes" hidden></div><div id="lb-scopes"></div><span id="lb-when"></span></div>
