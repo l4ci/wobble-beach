@@ -151,6 +151,7 @@ export const daLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.remove": "Fjern",
   "screens.friends.removeGo": "Fjern nu",
+  "screens.friends.watch": "Se med",
   "screens.friends.withdraw": "Træk tilbage",
   "screens.friends.scoreLabel": "Mod {name}: {won} vundet, {lost} tabt",
   "screens.friends.toastSent": "Venneanmodning sendt.",

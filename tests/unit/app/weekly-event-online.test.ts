@@ -11,9 +11,6 @@ import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import type { Reply, TicketClient } from '../../../src/app/online/match-ticket';
 import { handChannel } from '../net/fake-channel';
 
-// The switch is off in the build; these tests show what it turns on (#2895).
-vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
-
 const event = weeklyEventAt(1767571200000), time = event.startsAt + 1000;
 const cos = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
 const flush = () => vi.advanceTimersByTimeAsync(0);

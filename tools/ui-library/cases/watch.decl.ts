@@ -6,7 +6,7 @@ import type { Obligation } from '../types.ts';
 export const order = 37;
 export const caseDecls = [
   kase('mode-select-live', 'running', 'running-one', 'none', 'loading', 'failed', 'off'),
-  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed', 'single', 'ranked-turbo'),
+  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed', 'single', 'ranked-turbo', 'private'),
   kase('watch-list-empty', 'empty', 'empty-searching'),
   kase('watch-list-loading', 'loading'),
   kase('watch-list-failed', 'failed'),
@@ -33,6 +33,7 @@ export const obligations: readonly Obligation[] = [
   ...(['unavailable', 'lost'] as const).map(phase => at(T, `state:LiveMatchPhase.${phase}`, 'phase of the watched match', [phase], [`watch-view-${phase}`])),
   ...([['ui-module', L], ['screen:m-watch', D]] as const).map(([id, file]) => at(file, id, 'list of running matches', ['matches', 'empty', 'loading', 'failed'], ['watch-list', 'watch-list-empty', 'watch-list-loading', 'watch-list-failed'])),
   ...(['quick', 'ranked', 'event'] as const).map(kind => at(L, `registry:WATCH_KINDS.${kind}`, 'kind of match on a card', ['matches'], ['watch-list'])),
+  at(L, 'registry:WATCH_KINDS.private', 'kind of match on a card', ['private'], ['watch-list']),
   at(L, 'control:button.rp-round', 'watch a match', ['matches', 'refreshed'], ['watch-list']),
   at(L, 'control:button.btn', 'match without a free place', ['full-match', 'full-notice'], ['watch-list']),
   at(L, 'control:button#wl-quick', 'start an own match', ['empty', 'empty-searching'], ['watch-list-empty']),

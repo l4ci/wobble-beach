@@ -151,6 +151,7 @@ export const itLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.remove": "Rimuovi",
   "screens.friends.removeGo": "Rimuovi davvero",
+  "screens.friends.watch": "Guarda",
   "screens.friends.withdraw": "Ritira",
   "screens.friends.scoreLabel": "Contro {name}: {won} vinte, {lost} perse",
   "screens.friends.toastSent": "Richiesta di amicizia inviata.",

@@ -6,6 +6,7 @@ export const enWatch = {
   'watch.full': 'Full',
   'watch.fullText': 'All places for this match are taken. Pick another one.',
   'watch.open': 'Watch',
+  'watch.private': 'Private · friend',
   'watch.live': 'Live',
   'watch.connecting': 'Connecting to the match …',
   'watch.waiting': 'Waiting for the players …',

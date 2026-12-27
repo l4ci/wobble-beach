@@ -112,7 +112,7 @@ export function wire(core: AppCore): Wired {
       menuScreensSlot.ref.onlineStatus.open('lobby');
     },
   });
-  account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
+  account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected, watchPass: live.identify });
   resetChallengeIdentity = challenges.reset;
   const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const context = buildUiContext({

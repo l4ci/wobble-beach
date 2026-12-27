@@ -30,8 +30,9 @@ export interface LiveWatchDeps {
   session: Pick<Session, 'replayPlayer'>;
   now(): number;
   visible(): boolean;
-  fetchList(): Promise<{ status: number; body: unknown }>;
-  connect(id: string): WatchSocket;
+  /** `pass`: who asks, for the matches only friends may watch (`identify`). */
+  fetchList(pass: string | null): Promise<{ status: number; body: unknown }>;
+  connect(id: string, pass: string | null): WatchSocket;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   /** The list, or what is known of the match, changed. */
@@ -44,16 +45,21 @@ export interface LiveWatchDeps {
 type EndReason = Extract<LiveMatchPhase, 'over' | 'unavailable' | 'lost'>;
 interface Watched { id: string; socket: WatchSocket | null; player: LivePlayer | null; looks: LiveMatchView['looks']; kind: LiveMatchView['kind']; viewers: number; end: EndReason | null; /** The match is over, and the socket waits for the next one of the same players. */ rematch: boolean; stoppedAt: number | null }
 
+export interface LiveWatch extends LiveWatchUi {
+  /** Another player asks from now on, or nobody who is signed in (null). */
+  identify(pass: string | null): void;
+}
+
 /**
  * The spectator's side of live watching (#2895): the list of running matches and one watched match. The match runs in `session.replayPlayer`,
  * so nothing of it reaches this player's statistics, quests, rewards, replays or status.
  */
-export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
+export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   let list: LiveMatchesView = { state: 'loading', offered: false, running: 0, matches: [], full: false };
   /** Whether the server has live watching, as far as it answered. */
   let there = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
-  let watched: Watched | null = null;
+  let watched: Watched | null = null, pass: string | null = null;
 
   const setList = (next: Partial<LiveMatchesView>): void => { list = { ...list, ...next }; d.changed(); };
   function schedule(): void {
@@ -73,7 +79,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
   async function load(): Promise<void> {
     const mine = ++request;
     loadedAt = d.now();
-    const reply = await d.fetchList().catch(() => null);
+    const reply = await d.fetchList(pass).catch(() => null);
     if (mine !== request) return;
     const parsed = reply?.status === 200 ? parseWatchList(reply.body) : null;
     failures = parsed ? 0 : failures + 1;
@@ -88,7 +94,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
   function start(id: string): void {
     close();
     const w: Watched = watched = { id, socket: null, player: null, looks: null, kind: null, viewers: 0, end: null, rematch: false, stoppedAt: null };
-    const socket = w.socket = d.connect(id);
+    const socket = w.socket = d.connect(id, pass);
     socket.onMessage(msg => { if (watched === w && (!w.end || w.rematch)) receive(w, msg); });
     socket.onClose(() => { if (watched !== w) return; if (!w.end) end(w, 'lost'); else if (w.rematch) end(w, w.end); });
     d.changed();
@@ -157,6 +163,19 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatchUi {
       refresh();
     },
     refresh,
+    identify(next) {
+      if (next === pass) return;
+      pass = next; loadedAt = -Infinity;
+      if (next === null) {
+        // Neither the list on screen nor an answer on its way may show what only a friend may see.
+        request++;
+        const open = list.matches.filter(m => m.kind !== 'private'), gone = list.matches.length - open.length;
+        if (gone) setList({ running: list.running - gone, matches: open });
+      } else if (wanted === 'home') return;   // the menu needs only whether there is a list; the next screen loads it
+      if (!wanted) return;
+      if (timer !== null) d.clearTimeout(timer);
+      due();
+    },
     retry() { setList({ state: 'loading' }); void load(); },
     open(id) { list = { ...list, full: false }; d.showMatch(() => { start(id); }); },
     noPlace() { setList({ full: true }); },

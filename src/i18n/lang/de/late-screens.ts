@@ -151,6 +151,7 @@ export const deLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.remove": "Entfernen",
   "screens.friends.removeGo": "Ja, entfernen",
+  "screens.friends.watch": "Zuschauen",
   "screens.friends.withdraw": "Zurückziehen",
   "screens.friends.scoreLabel": "Gegen {name}: {won} gewonnen, {lost} verloren",
   "screens.friends.toastSent": "Freundschaftsanfrage gesendet.",

@@ -32,7 +32,7 @@ const digests = () => new Promise(resolve => setTimeout(resolve, 0));
 function duel(force: (boolean | null)[] = [null, null], signedIn = false) {
   const timers: { at: number; run: () => void }[] = [];
   let now = 0;
-  const hub = createWatchHub({ now: () => now, perMatch: 10, total: 100, showsStatus: async () => true }), link = fakeLink({ seed: 5 });
+  const hub = createWatchHub({ now: () => now, perMatch: 10, total: 100, player: async () => ({ showStatus: true, friends: [] }) }), link = fakeLink({ seed: 5 });
   const sent: ClientMsg[][] = [[], []], heard: (WatchAsk | null)[] = [null, null];
   const member = (side: number) => ({ send(m: ServerMsg) { if (m.t === 'watch') heard[side] = m; } }), members = [0, 1].map(member);
   let away: number | null = null;

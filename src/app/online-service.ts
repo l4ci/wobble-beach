@@ -112,7 +112,7 @@ export interface OnlineDeps {
   claimSeat?(key: string): void;
   /** Who is signed in, for the watching of others: undefined while the account read is not done or failed. Absent: nobody. */
   watchedAccount?(): string | null | undefined;
-  /** Who may watch the custom matches this player hosts (#2895). Absent: the host is not asked, and neither the server nor the guest hears of it. */
+  /** Who may watch the private matches this player hosts, room or challenge (#2895). Absent: the host is not asked, and neither the server nor the guest hears of it. */
   spectators?(): Spectators | undefined;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: InviteDeps;
@@ -658,7 +658,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         const r: RuleInputs = event ? eventRuleInputs(event, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
-        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = !event && r.custom.on ? d.spectators?.() : undefined; });
+        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = event ? undefined : d.spectators?.(); });
         match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
@@ -671,12 +671,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       lastStart = null;
       reset();
       const g = attempts.current();
-      g.run(r => { r.challengeRules = rules; });
+      // Only the host says who may watch; a tournament match is no private match of two friends.
+      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && reserved.role === 'host' && !reserved.bracket) r.spectators = d.spectators?.(); });
       if (reserved.role === 'host') {
         match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
       } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true, policy });
-      match.preview({ rules, cosmetics: [own(), own()], playlist: null });
+      match.preview({ rules, cosmetics: [own(), own()], playlist: null, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)
         .then(l => reserved.role === 'host' ? hostLink(g, l, rules) : guestLink(g, l))

@@ -151,6 +151,7 @@ export const plLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.remove": "Usuń",
   "screens.friends.removeGo": "Na pewno usuń",
+  "screens.friends.watch": "Oglądaj",
   "screens.friends.withdraw": "Wycofaj",
   "screens.friends.scoreLabel": "Przeciw {name}: wygrane {won}, przegrane {lost}",
   "screens.friends.toastSent": "Zaproszenie do znajomych wysłane.",

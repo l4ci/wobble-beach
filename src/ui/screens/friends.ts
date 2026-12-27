@@ -2,6 +2,7 @@ import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type P
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import type { ChallengesUi } from '../contracts/challenges';
+import type { LiveWatchUi } from '../contracts/live-watch';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
@@ -78,9 +79,9 @@ export function friendsTabs(view: FriendsView): TabSpec[] {
 /**
  * The body of the open tab: status line (off, loading, error with Retry), then the list. Friends: a row per friend with Remove
  * (`confirming` turns that row's action into Really remove and Cancel). Requests: received ones with Accept and Decline, sent ones
- * with Withdraw. Each tab has its empty line. A player with an action in flight has its buttons disabled.
+ * with Withdraw. A friend whose match can be watched has Watch in the place of Challenge (#2895, `canWatch`). Each tab has its empty line. A player with an action in flight has its buttons disabled.
  */
-export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>): string {
+export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>, canWatch = false): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
   // Signed out (#2542): what friends give and the one way in. The screen shows it only once the session read has answered.
   if (view.status === 'off') return emptyState({ icon: 'achievement:people', text: t('screens.friends.signin'), textClass: 'fr-status', live: true, className: 'fr-pitch',
@@ -100,7 +101,8 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
-      : (challenges ? actButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId), ' primary') : '')
+      : (canWatch && state === 'match' && view.watch?.[p.publicId] ? actButton('watch', p.publicId, 'screens.friends.watch', false, ' primary')
+        : challenges ? actButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId), ' primary') : '')
         + actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mark:person', 'screens.friends.requestsEmpty');
@@ -118,6 +120,7 @@ export interface FriendsPorts extends InviteGatePorts {
   home: Pick<HomeReturn, 'to'>;
   cloud?: { friends: FriendsUi; referrals: ReferralUi; account: Pick<AccountUi, 'view' | 'ready' | 'open'> } | null;
   challenges?: ChallengesUi;
+  live?: Pick<LiveWatchUi, 'open'>;
 }
 export type FriendsHandle = ScreenHandle & {
   /** Shows the list and reads it; a signed-out player gets the pitch (#2542); a build without accounts returns home. */
@@ -156,7 +159,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     invitePane.hidden = !offer;
     if (offer) invite.show();
     body.setAttribute('aria-busy', String(mode === 'wait' || v.status === 'loading'));
-    const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges);
+    const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges, !!ctx.live);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     if (shown !== html) { shown = html; listEl.innerHTML = html; drawLooks(v); }
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
@@ -193,6 +196,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       case 'challenge':
         if (ctx.challenges?.canChallenge(id) && view().reply?.friends.some(p => p.publicId === id)) ctx.challenges.send(id);
         render(); return;
+      case 'watch': { const match = view().watch?.[id]; if (match) ctx.live?.open(match); return; }
       case 'remove': confirming = id; render(); return;
       case 'remove-cancel': confirming = null; render(); return;
       case 'remove-go': confirming = null; void run(id, friends.remove); return;
