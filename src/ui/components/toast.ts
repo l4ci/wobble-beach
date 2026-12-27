@@ -158,6 +158,9 @@ type ToastPresenter = ReturnType<typeof createToastQueue> & { holdTimers(present
 /** `item` is the popup. Without an action it is the close button itself; with one it is a group that holds the action and the close button. */
 interface ToastNode { item: HTMLElement; close: HTMLButtonElement; action?: HTMLButtonElement }
 let queue: ToastPresenter | undefined;
+let watchContext: ((el: HTMLElement) => void) | undefined;
+/** A screen that decides how notices show was mounted after the start (#2980): the notices follow it from now on. */
+export function watchToastContext(el: HTMLElement): void { watchContext?.(el); }
 function mountQueue(): ToastPresenter {
   const root = $('toast'), nodes = new Map<number, ToastNode>(), displayed = new Map<number, ToastMsg>();
   let timerHolds = 0, presentationHolds = 0;
@@ -257,12 +260,16 @@ function mountQueue(): ToastPresenter {
     controller.setPaused(court || timerHolds > 0);
   };
   const observer = new MutationObserver(sync);
+  watchContext = el => {
+    const pause = el.id === 'online-pause';
+    observer.observe(el, {
+      attributes: true, attributeFilter: el === root ? ['class'] : ['class', 'hidden', 'open'],
+      childList: pause, subtree: pause, characterData: pause,
+    });
+  };
   for (const id of [...contextIds, 'online-pause', 'toast']) {
     const el = document.getElementById(id);
-    if (el) observer.observe(el, {
-      attributes: true, attributeFilter: id === 'toast' ? ['class'] : ['class', 'hidden', 'open'],
-      childList: id === 'online-pause', subtree: id === 'online-pause', characterData: id === 'online-pause',
-    });
+    if (el) watchContext(el);
   }
   sync();
   return {

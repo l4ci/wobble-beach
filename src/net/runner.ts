@@ -50,6 +50,11 @@ export interface Runner {
    * have run them too. Ignores `held`; `stop` ends it earlier. Only for a match that ends now: the skipped ticks were never sampled.
    */
   confirmBuffered(stop?: () => boolean): void;
+  /**
+   * Plays the past the lockstep took over (`Lockstep.restore`) and stands at `ticks`, the next tick this side samples. Everything
+   * reports as in play (`onInputs`, `onEvents`); the checkpoints it makes are not sent, the other side has them or asks again.
+   */
+  replayPast(ticks: number): void;
   /** Presentation/transport count. Confirmation may lag by at most maxPredictionTicks. */
   readonly ticks: number;
   readonly confirmedTicks: number;
@@ -104,7 +109,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   // so the final state is compared at the next checkpoint without drawing from `rng`.
   const isFrozen = (): boolean => match.phase === 'over';
 
-  function confirm(limit = next, stop = held): void {
+  function confirm(limit = next, stop = held, send = flush): void {
     while (confirmed < limit && lockstep.state !== 'desync' && !stop?.()) {
       const inputs = lockstep.inputsFor(confirmed);
       if (!inputs) break;
@@ -117,7 +122,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       onInputs?.(tick, inputs);
       lockstep.executed(tick, () => checksumMatch(match));
       onEvents?.(events, tick);
-      flush(); reportDesync();
+      send(); reportDesync();
     }
   }
 
@@ -154,6 +159,11 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (disposed) return;
       confirm(Infinity, stop);
       next = Math.max(next, confirmed);
+      if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen()); else prediction.reconcile();
+    },
+    replayPast(ticks) {
+      next = ticks;
+      confirm(ticks, () => false, () => { lockstep.outbox(); });
       if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen()); else prediction.reconcile();
     },
     recordFrame: diagnostics.frame,

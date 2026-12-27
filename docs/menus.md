@@ -18,6 +18,8 @@ The Sets tab is always shown. Wear set equips owned parts, leaving other slots u
 
 The summary shows current participants, set format and effective speed; bots include difficulty. Online uses agreed room rules; tournaments show the current pairing. These details cannot be edited in Pause. Narrow views stack summary/actions in one scroll area.
 
+After Resume the menu closes, and the court stands still for two seconds with 3, 2, 1 before the match goes on (`game/resume-countdown.ts`). This holds for every way to resume and for a pause that the game started. Input moves nobody meanwhile; a key or finger that is held at the end counts from then. A pause, or a lost focus, during the countdown opens the pause menu again. The countdown is no part of the match: match time, statistics, quests, checksums and replays do not contain it. A pause in the countdown of the match start goes on with that countdown, and a paused result has none. With reduced motion the numbers appear without the zoom. [Online](online.md#online-pauses) both players see it.
+
 Bot-versus-bot shows End game; matches with humans show Give up.
 
 ## Quests

@@ -75,7 +75,7 @@ export interface ModeSelectPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest' | 'openWatchList'>;
-  screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
@@ -149,20 +149,26 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     }
     if (mode === 'bot') { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return false; } }   // a match in progress (#2407)
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
-    const changed = s.mode !== mode || preparedMode !== mode;
-    s.mode = mode;
-    if (persist) ctx.actions.saveSettings();
+    const choose = (): void => {
+      const changed = s.mode !== mode || preparedMode !== mode;
+      s.mode = mode; preparedMode = mode;
+      if (persist) ctx.actions.saveSettings();
+      if (mode !== 'tournament' && (persist || changed)) ctx.actions.applyModeDefaults();
+    };
+    choose();
+    /** A setup that arrives late opens in its own mode, also when the player looked at another one meanwhile (#2980). */
+    const late = (open: () => void) => (): void => { if (s.mode !== mode) choose(); open(); };
     if (mode === 'tournament') {
-      const ts = ctx.screens.tournamentSetup;
-      ctx.router.show('m-tour');
-      if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(persist); if (s.tour.players.length < 2) ts.addPlayer(persist); } else { ts.syncProfiles(); ts.render(); }
-      replay($('m-tour'));
-      preparedMode = mode;
+      const openTournament = late(() => {
+        const ts = ctx.screens.tournamentSetup;
+        ctx.router.show('m-tour');
+        if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(persist); if (s.tour.players.length < 2) ts.addPlayer(persist); } else { ts.syncProfiles(); ts.render(); }
+        replay($('m-tour'));
+      });
+      if (ctx.screens.whenTournament) ctx.screens.whenTournament(openTournament); else openTournament();
       return true;
     }
-    if (persist || changed) ctx.actions.applyModeDefaults();
-    preparedMode = mode;
-    const open = (): void => { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2')); };
+    const open = late(() => { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2')); });
     if (ctx.screens.whenMatchSetup) ctx.screens.whenMatchSetup(open); else open();
     return true;
   }

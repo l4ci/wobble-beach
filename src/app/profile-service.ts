@@ -504,6 +504,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
-    recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
+    recordVerifiedCareerWin, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

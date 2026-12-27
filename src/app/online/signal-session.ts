@@ -23,6 +23,8 @@ export interface SignalSession {
   /** The seat token the server gave this client in the room (`room` or `joined`): a rejoin presents it to get its freed seat back. */
   readonly seat: string | undefined;
   forgetSeat(): void;
+  /** The seat of a page that was closed (#2964). */
+  holdSeat(token: string): void;
   /** The server paired the current quick socket (`peer-joined` or `joined`): closing before is "nobody there", after is a failed pairing. */
   readonly paired: boolean;
   /** The current socket opened (it reached the server); false for one that is still connecting or never could. */
@@ -80,6 +82,7 @@ export function createSignalSession(): SignalSession {
     forgetReady() { heardReady = undefined; },
     get seat() { return seat; },
     forgetSeat() { seat = undefined; playlist = null; },
+    holdSeat(token) { seat = token; },
     get playlist() { return playlist; },
     get paired() { return paired; },
     get opened() { return opened; },

@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { gameOver, giveUp, giveUpLeaves, matchConfig, pauseGame, pointPlayed, resumeGame, showTournament, tickGame, toMainMenu } from '../../../src/game/session';
+import { endResume } from '../../../src/game/resume-countdown';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { IDLE } from '../../../src/sim/input-frame';
@@ -71,7 +72,7 @@ describe('giveUp: the hold time of the board (#2782)', () => {
     return n;
   }
   it('a tournament board stays as long as after a played end, then the bracket opens', () => {
-    const played = setup('tournament'); resumeGame(played.app, played.deps);
+    const played = setup('tournament'); resumeGame(played.app, played.deps); endResume(played.app);
     gameOverSim(played.app.session.match, 0, matchConfig(played.app), []);
     const given = setup('tournament');
     given.app.session.match.autoRestart = 0;
