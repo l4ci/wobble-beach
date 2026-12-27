@@ -57,6 +57,7 @@ export interface ConnectCommon {
   /** Validated before SDP negotiation. Null denotes an ordinary room. */
   onPlaylist?(playlist: WeeklyEventDescriptor | null, serverTime?: number): void;
   signaling: Signaling;
+  /** Known before the server names its own (`stun`), which then replaces them. */
   iceServers: readonly IceServer[];
   iceServerSource?: 'signal' | 'fallback';
   /** Page-session cache: survives retries and new sockets; the server still authorizes every new seat. */
@@ -289,7 +290,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     let negotiatedPlaylist: WeeklyEventDescriptor | null = null;
     const offs: Array<() => void> = [];
     const startedAt = Date.now();
-    const base = allowTurn ? iceServers : iceServers.filter(s => !(Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => /^turns?:/i.test(u)));
+    let base = allowTurn ? iceServers : iceServers.filter(s => !(Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => /^turns?:/i.test(u)));
     let activeIce = base;
     const diag = newDiagnostics(base, iceServerSource);
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -521,6 +522,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
           }
           break;
         }
+        case 'stun':   // the first message on a socket, so no connection is open yet
+          activeIce = base = [{ urls: msg.urls }];
+          diag.servers = newDiagnostics(base, iceServerSource).servers;
+          break;
         case 'turn':
           if (refreshing && msg.request === refreshRequest) {
             if (msg.turnUnavailable) notifyTurnUnavailable(msg.turnUnavailable);

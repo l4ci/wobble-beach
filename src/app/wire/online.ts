@@ -7,7 +7,7 @@ import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { mathRng } from '../../sim/rng';
-import { FRIENDS_CAN_WATCH, ICE_SERVERS } from '../../config/net';
+import { FRIENDS_CAN_WATCH } from '../../config/net';
 import { toast } from '../../ui/components/toast';
 import type { UiContext } from '../../ui/context';
 import type { MatchGroup } from './match';
@@ -64,7 +64,6 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    iceServers: ICE_SERVERS,
     matchCode: gameView.load,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),

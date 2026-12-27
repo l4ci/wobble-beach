@@ -125,17 +125,16 @@ window.__wbChainPair = async (delay, ticks, ticket) => {
 
 let link: Promise<PeerLink> | null = null;
 let netSide: Side = 0;
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 const TIMEOUT = 15_000;
 
 window.__wbNetHost = signalUrl => new Promise((resolve, reject) => {
   netSide = 0;
-  link = connectPeer({ role: 'host', signaling: connectSignaling(signalUrl), iceServers: ICE, timeoutMs: TIMEOUT, onRoom: resolve });
+  link = connectPeer({ role: 'host', signaling: connectSignaling(signalUrl), iceServers: [], timeoutMs: TIMEOUT, onRoom: resolve });
   link.catch(reject);
 });
 window.__wbNetJoin = async (signalUrl, code) => {
   netSide = 1;
-  link = connectPeer({ role: 'guest', code, signaling: connectSignaling(signalUrl), iceServers: ICE, timeoutMs: TIMEOUT });
+  link = connectPeer({ role: 'guest', code, signaling: connectSignaling(signalUrl), iceServers: [], timeoutMs: TIMEOUT });
   await link;
 };
 window.__wbNetReady = async () => { await link; };

@@ -22,7 +22,7 @@ function setup(tickets?: TicketClient, spectators?: () => 'friends' | 'none') {
   const sockets: FakeSignaling[] = [], attempts: { options: ConnectOptions; resolve(link: PeerLink): void; reject(error: unknown): void }[] = [];
   let mono = 0;
   const startBot = vi.fn();
-  const service = createOnlineService({ app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => mono, wallNow: () => 0,
+  const service = createOnlineService({ app, signalUrl: 'ws://x', build: () => 'b', now: () => mono, wallNow: () => 0,
     rng: seededRng(2), ...(tickets ? { tickets } : {}), ...(spectators ? { spectators } : {}), openMatch() {}, changed() {}, startBot, notify() {}, download() {},
     net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: options => new Promise((resolve, reject) => attempts.push({ options, resolve, reject })) } });

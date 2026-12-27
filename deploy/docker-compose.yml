@@ -86,6 +86,8 @@ services:
       TRUST_PROXY: "loopback,uniquelocal"
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
+      # STUN for direct connections (#2935). Empty = the host and port of TURN_URLS: coturn answers STUN there without a login.
+      STUN_URLS: ${STUN_URLS:-}
       # coturn Prometheus gauge turn_total_allocations (port 9641 on the Docker bridge gateway only, docs/deploy.md). The API refuses new credentials once it reaches --total-quota. Empty = credential ledger only.
       TURN_METRICS_URL: ${TURN_METRICS_URL:-}
       # Optional accounts. Without SMTP guests and device backups remain available.
@@ -181,7 +183,7 @@ services:
       retries: 3
       start_period: 10s
 
-  # Optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
+  # STUN for direct connections and the optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
   # Caddy cannot proxy this UDP traffic. coturn binds 3478 and 49160-49999 directly on the host network.
   # Relay ports: 840 (49160-49999). One allocation holds one port. --total-quota=200 stays far below
   # that, so the pool cannot run dry; --user-quota=2 limits one quota identity. The API keeps that
@@ -191,6 +193,8 @@ services:
   # ceiling from before the wider pool. coturn reserves --max-bps from the capacity for every allocation,
   # so --total-quota must not exceed capacity / max-bps (16000000 / 80000 = 200). --max-bps=80000 bytes/s
   # per direction is over 4 times the measured peak of one relayed match (about 15.7 kB/s, docs/deploy.md).
+  # STUN needs no login, takes no allocation and answers a 20-byte request with 40 bytes with
+  # these options (docs/deploy.md, "STUN for direct connections").
   coturn:
     image: coturn/coturn:4.18.0-r0@sha256:bbefd3e1fdfdc0d58770fe01b581fd8b00d9f3a5580d00acb77cf719a6bc78e3
     profiles: [turn]
@@ -218,6 +222,13 @@ services:
     # changes to this block with the sequence in docs/deploy.md ("Check coturn start locally").
     tmpfs:
       - /run/coturn:mode=1777
+    # One STUN question to the public address, as a player asks it; the client is part of the image.
+    healthcheck:
+      test: ["CMD-SHELL", "turnutils_stunclient -p 3478 -t 2000 \"$$TURN_EXTERNAL_IP\""]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
     command:
       - |
         test -n "$$TURN_SECRET"

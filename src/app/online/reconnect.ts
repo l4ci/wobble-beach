@@ -34,7 +34,7 @@ export interface ReconnectPorts<S extends RelinkState> {
   linkNeeded(): boolean;
   playlist?(): EventPlaylist | undefined;
   onPlaylist?(g: Attempt<S>, playlist: WeeklyEventDescriptor | null, serverTime?: number): void;
-  /** Prepares the certificate and base list before the transport starts. */
+  /** Prepares the certificate and the known STUN server before the transport starts. */
   withCertificate(g: Attempt<S>, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
   connectPeer: typeof connectPeer;
   /** The same service-level cache as the initial pairing, including replacement sockets. */

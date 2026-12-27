@@ -42,7 +42,7 @@ server_aliases=()
 while IFS= read -r line; do server_aliases+=("$line"); done < <(node "$root/tests/turn-local/aliases.mjs" "$server_root")
 client_aliases=()
 while IFS= read -r line; do client_aliases+=("$line"); done < <(node "$root/tests/turn-local/aliases.mjs" "$client_root")
-pnpm -F @wobble/server exec esbuild "$server_root/tests/turn-local/runner.ts" "${server_aliases[@]}" --bundle --platform=node --format=cjs --target=node22 --external:fastify '--external:@fastify/*' --external:pg --external:nodemailer --external:@playwright/test --outfile="$out/runner.cjs"
+pnpm -F @wobble/server exec esbuild "$server_root/tests/turn-local/${TURN_TEST_STUN:+stun-}runner.ts" "${server_aliases[@]}" --bundle --platform=node --format=cjs --target=node22 --define:import.meta.url=bundleUrl '--banner:js=const bundleUrl = require("node:url").pathToFileURL(__filename).href;' --external:fastify '--external:@fastify/*' --external:pg --external:nodemailer --external:@playwright/test --outfile="$out/runner.cjs"
 pnpm -F @wobble/server exec esbuild "$client_root/tests/turn-local/browser.ts" "${client_aliases[@]}" --bundle --platform=browser --target=es2022 --outfile="$out/browser.js"
 
 network="turn_local${suffix}"
@@ -85,6 +85,10 @@ docker run --detach --name "$turn" --network "$network" --ip 203.0.113.2 \
 common_root=$(git rev-parse --path-format=absolute --git-common-dir)
 common_root=${common_root%/.git}
 mode=branch
+# A client or server from before #2935 has no STUN address from the server, so the client brings a fixed one.
+fixed_stun=0
+if [[ -n $client_ref || -n $server_ref ]]; then fixed_stun=1; fi
+if [[ -n ${TURN_TEST_STUN:-} ]]; then mode=stun; fi
 if [[ ${TURN_TEST_BASELINE:-0} == 1 ]]; then mode=baseline; fi
 if [[ ${TURN_TEST_DIRECT:-0} == 1 ]]; then
   mode=direct-current
@@ -97,6 +101,7 @@ docker run --name "$browser" --network "$network" --ip 203.0.113.3 \
   --env TURN_TEST_PORT_BASE="$base" --env TURN_TEST_PORT_BLOCK="$block" \
   --env TURN_TEST_BASELINE="${TURN_TEST_BASELINE:-0}" \
   --env TURN_TEST_DIRECT="${TURN_TEST_DIRECT:-0}" \
+  --env TURN_TEST_FIXED_STUN="$fixed_stun" \
   --env TURN_TEST_EXPECT_CREDENTIALS="${TURN_TEST_EXPECT_CREDENTIALS:-1}" \
   --env TURN_TEST_SERVER_REF="${server_ref:-worktree}" --env TURN_TEST_CLIENT_REF="${client_ref:-worktree}" \
   --env TURN_TEST_BROWSER_BUNDLE="$out/browser.js" \
