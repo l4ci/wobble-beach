@@ -178,6 +178,40 @@ const leaderboardCases: LibraryCase[] = [
   },
 ];
 
+// ---------------------------------------------------------------- Ranked Classic and Turbo (#2926)
+const CLASSIC_TOP: LeaderboardRow[] = [TOP[0]!, row(2, 'Juno', 'XX', 1688), row(3, 'Ada', 'DE', 1650, { you: true, publicId: PID.Ada }), ...TOP.slice(3)];
+const CLASSIC_ME: LeaderboardMe = { state: 'listed', row: CLASSIC_TOP[2]! }, PROVISIONAL_ME: LeaderboardMe = { state: 'listed', row: row(5, 'Ada', 'DE', 1031, { you: true, provisional: true, games: 4 }) };
+const TURBO_TOP: LeaderboardRow[] = [
+  row(1, 'Kenji', 'JP', 1186, { publicId: PID.Kenji }), row(2, 'Bo', 'AT', 1142, { provisional: true, games: 4, publicId: PID.Bo }), row(3, 'Malik', 'TR', 1097, { publicId: PID.Malik }),
+  row(4, 'Juno', 'XX', 1064, { provisional: true, games: 6 }), PROVISIONAL_ME.row, row(6, LONG, 'AT', 988, { provisional: true, games: 3 }),
+];
+/** A reply of a server with both modes: the board of `mode`, and the own position in each. */
+const inMode = (mode: 'classic' | 'turbo', turbo: LeaderboardMe = PROVISIONAL_ME, classic: LeaderboardMe = CLASSIC_ME, top = mode === 'turbo' ? TURBO_TOP : CLASSIC_TOP): LeaderboardReply =>
+  ({ ...reply(mode === 'turbo' ? turbo : classic, top), mode, modes: { classic, turbo } });
+const EU_TURBO: LeaderboardReply['regional'] = [{ scope: 'continent', region: 'EU', top: [TURBO_TOP[1]!, TURBO_TOP[4]!].map((r, i) => ({ ...r, rank: i + 1 })), me: { state: 'listed', row: { ...PROVISIONAL_ME.row, rank: 2 } } }];
+const MODES = '#lb-modes:not([hidden])[role=tablist]';
+const named = (path: TextKey, mode: 'menu.online.rankedClassic' | 'menu.online.rankedTurbo', params: Record<string, string | number> = {}) => () => t(path, { mode: t(mode), ...params });
+/** Presses a mode tab, then answers with its board, as the service does. */
+const pickMode = (mode: 'classic' | 'turbo', next: LeaderboardReply | null) => async (): Promise<void> => { await click(`#lb-mode-${mode}`); if (next) await set('ready', next)(); else { live!.render(); await painted(); } };
+const modesCase: LibraryCase = {
+  ...decl('leaderboard-modes'), title: 'Leaderboard · Classic and Turbo', group: 'Screens', owners: ['m-leaderboard'],
+  description: `The switch between the two ranked modes (#2926), before the region tabs and on an upright phone above them. It shows only when the server's reply carries both modes; the bar names the mode. A change of mode keeps the region while the new board has it. The Turbo board has no Play button yet. ${NOTE}`,
+  sources, obligations: ['Which board is asked for, the region and the mode played last are covered by tests/unit/app/leaderboard-modes.test.ts.'], capabilities: 'Real leaderboard factory; the leaderboard port answers a chosen mode with the reply the case sets.',
+  expectations: [
+    { state: 'classic', selector: `${MODES} #lb-mode-classic[aria-selected="true"]`, text: key('menu.online.rankedClassic'), also: `#lb-modes + ${TABS}`, act: pickMode('classic', { ...inMode('classic'), regional: REGIONAL }) },
+    { state: 'classic', selector: '#lb-foot .lb-place > span', text: named('screens.leaderboard.rankIn', 'menu.online.rankedClassic') },
+    { state: 'turbo', selector: `${MODES} #lb-mode-turbo[aria-selected="true"]`, text: key('menu.online.rankedTurbo'), act: pickMode('turbo', { ...inMode('turbo'), regional: EU_TURBO }) },
+    { state: 'turbo', selector: '#lb-foot .lb-place > span', text: named('screens.leaderboard.rankIn', 'menu.online.rankedTurbo') },
+    { state: 'turbo', selector: '#lb-foot .lb-value > span', text: key('screens.leaderboard.provisional') },
+    { state: 'turbo', selector: '.lb-board .lb-row.you .lb-rating', text: '1031' },
+    { state: 'turbo-loading', selector: '#lb-body .lb-status', text: key('screens.leaderboard.loading'), also: `${MODES} #lb-mode-turbo[aria-selected="true"]`, absent: '.lb-stage, #lb-foot:not([hidden])', act: async () => { await pickMode('classic', inMode('classic'))(); await pickMode('turbo', null)(); } },
+    { state: 'turbo-empty', selector: '#lb-body .lb-status', text: named('screens.leaderboard.emptyIn', 'menu.online.rankedTurbo'), absent: '.lb-row, .lb-stage, #lb-scopes:not([hidden])', act: pickMode('turbo', inMode('turbo', { state: 'unrated' }, CLASSIC_ME, [])) },
+    { state: 'turbo-empty', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meUnratedIn', 'menu.online.rankedTurbo'), absent: '#lb-foot button' },
+    { state: 'turbo-inactive', selector: '#lb-foot .lb-say', text: named('screens.leaderboard.meIdleIn', 'menu.online.rankedTurbo', { days: 30 }), absent: '#lb-foot button', act: pickMode('turbo', inMode('turbo', { state: 'inactive', rating: 1031, games: 4, provisional: true, hidden: false }, CLASSIC_ME, TURBO_TOP.filter(r => !r.you))) },
+  ],
+  mount: fixture => mount(fixture, 'public', { status: 'ready', reply: { ...inMode('classic'), regional: REGIONAL } }),
+};
+
 /** Canonical group export consumed by manifest discovery. */
 // ---------------------------------------------------------------- Public player profile (#2325)
 const PLAYER_PROFILE: PublicProfile = {
@@ -241,6 +275,25 @@ const playerCase: LibraryCase = {
   ],
   mount: mountPlayerCase,
 };
+const CLASSIC_ONLY = { ...PLAYER_PROFILE, provisional: false, rating: 1650, rank: 3 }, TURBO = { rating: 1031, provisional: true, rank: 5 };
+const box = (mode: string, rest = ''): string => `#m-player .pcard-modes > .pcard-mode[data-mode="${mode}"]${rest}`;
+const NO_BOX = '.pcard-modes, .pcard-mode', NO_PILL = '.pcard-rank, .pcard-rating';
+const playerModesCase: LibraryCase = {
+  ...decl('player-modes'), title: 'Player profile · Classic and Turbo', group: 'Screens', owners: ['m-player'],
+  description: 'A player with a Turbo rating (#2926) has one box per rated mode with rank and rating, in place of the rank pill and the rating line. Without a Turbo match the card is the one of the other states, whether the server has Turbo on (`classic-only`) or off (`turbo-off`).',
+  sources: [{ file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' }],
+  obligations: ['The markup per state is covered by tests/unit/ui/ranked-modes.test.ts.'], capabilities: 'Real player screen factory and profile card; the read port is the fixture one.',
+  expectations: [
+    { state: 'turbo-off', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_BOX, act: openWith({ state: 'public', profile: CLASSIC_ONLY }) },
+    { state: 'classic-only', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_BOX, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { rating: null, provisional: true, rank: null } } }) },
+    { state: 'both', selector: box('classic', ' .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 3 }), absent: NO_PILL, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { ...TURBO, provisional: false } } }) },
+    { state: 'both', selector: box('turbo', ' .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 5 }) },
+    { state: 'both-provisional', selector: box('turbo', ' .pcard-mode-rating'), text: () => `${t('online.rating.label')} 1031 \u00b7 ${t('screens.publicProfile.provisional')}`, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: TURBO } }) },
+    { state: 'both-inactive', selector: box('classic', ' .pcard-mode-rank'), text: key('screens.publicProfile.unranked'), act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rank: null, turbo: TURBO } }) },
+    { state: 'turbo-only', selector: box('turbo', ':only-child .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 5 }), absent: NO_PILL, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rating: null, provisional: true, rank: null, turbo: TURBO } }) },
+  ],
+  mount: mountPlayerCase,
+};
 // ---------------------------------------------------------------- My profile (#2325 T4, #2888)
 /** The mounted own profile and the fixture state its ports read: signed in or guest, Purist. */
 let own: { guest: boolean; purist: boolean; render(): void; model: Awaited<ReturnType<typeof screenModel>> } | null = null;
@@ -249,10 +302,10 @@ const ownState = (change: (o: NonNullable<typeof own>) => void | Promise<void>) 
   await change(own); own.render();
 };
 const OWN_ME: LeaderboardMe = { state: 'listed', row: row(3, 'Robin', 'DE', 1540, { you: true, provisional: false }) };
-async function mountOwnCase(fixture: FixtureContext): Promise<void> {
+async function mountOwnCase(fixture: FixtureContext, view: LeaderboardView = { status: 'ready', reply: reply(OWN_ME) }): Promise<void> {
   const [{ mountOwnProfile }, model] = await Promise.all([
     import('../../../src/ui/screens/own-profile'),
-    screenModel(fixture, { profile: true, account: 'signed-in', board: {}, leaderboard: { status: 'ready', reply: reply(OWN_ME) } }),
+    screenModel(fixture, { profile: true, account: 'signed-in', board: {}, leaderboard: view }),
   ]);
   const state = { guest: false, purist: false, render: () => {}, model };
   const ctx = model.ctx;
@@ -268,6 +321,25 @@ async function mountOwnCase(fixture: FixtureContext): Promise<void> {
   own = state;
   handle.open();
 }
+const ownRanks: Mutable<LeaderboardView> = { status: 'ready', reply: null };
+const ranks = (classic: LeaderboardMe, turbo: LeaderboardMe | null) => ownState(() => { ownRanks.reply = turbo ? inMode('classic', turbo, classic, []) : reply(classic, []); });
+const IDLE: LeaderboardMe = { state: 'inactive', rating: 1540, games: 20, provisional: false, hidden: false };
+const RANK = '#m-me .me-tags > .me-rank';
+const ownModesCase: LibraryCase = {
+  ...decl('own-profile-modes'), title: 'My profile · Classic and Turbo', group: 'Screens', owners: ['m-me'],
+  description: 'One label per rank, each with its mode, for a player with a Turbo rating (#2926); an inactive mode says so. Without a Turbo match the one label stays as it was, whether the server has Turbo on (`classic-only`) or off (`turbo-off`).',
+  sources: [{ file: 'src/ui/components/profile-rank.ts', symbol: 'profileRanks / rankLabel', selector: '.me-rank' }],
+  obligations: ['Which ranks a reply gives is covered by tests/unit/ui/profile-rank.test.ts.'], capabilities: 'Real own profile factory; the leaderboard port is the fixture one.',
+  expectations: [
+    { state: 'turbo-off', selector: `${RANK}:last-child`, text: key('screens.profile.rank', { rank: 3 }), absent: `${RANK} + .me-rank`, act: ranks(OWN_ME, null) },
+    { state: 'classic-only', selector: `${RANK}:last-child`, text: key('screens.profile.rank', { rank: 3 }), absent: `${RANK} + .me-rank`, act: ranks(OWN_ME, { state: 'unrated' }) },
+    { state: 'turbo-only', selector: `${RANK}:last-child`, text: named('screens.profile.rankIn', 'menu.online.rankedTurbo', { rank: 5 }), absent: `${RANK} + .me-rank`, act: ranks({ state: 'unrated' }, PROVISIONAL_ME) },
+    { state: 'both', selector: `${RANK}:nth-child(2)`, text: named('screens.profile.rankIn', 'menu.online.rankedClassic', { rank: 3 }), act: ranks(OWN_ME, PROVISIONAL_ME) },
+    { state: 'both', selector: `${RANK}:nth-child(3)`, text: named('screens.profile.rankIn', 'menu.online.rankedTurbo', { rank: 5 }) },
+    { state: 'classic-inactive', selector: `${RANK}:nth-child(2)[title]`, text: named('screens.profile.inactiveIn', 'menu.online.rankedClassic'), also: `${RANK}:nth-child(3)`, act: ranks(IDLE, PROVISIONAL_ME) },
+  ],
+  mount: async fixture => { ownRanks.reply = reply(OWN_ME, []); await mountOwnCase(fixture, ownRanks); },
+};
 const ownCase: LibraryCase = {
   ...decl('own-profile'), title: 'My profile · every state', group: 'Screens', owners: ['m-me'],
   description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then Edit, Statistics and Public profile as one strip. Public profile is only there for the profile a signed-in account shows. An inactive player reads why there is no rank. Purist: name and flag only.',
@@ -287,7 +359,7 @@ const ownCase: LibraryCase = {
     { state: 'long-name', selector: '#m-me .me-name', text: 'WWWWWWWWWWWWWW', act: ownState(o => { o.guest = false; o.model.ctx.session.profile!.name = 'WWWWWWWWWWWWWW'; }) },
     { state: 'purist', selector: '#m-me .me-name', absent: '#m-me :is(.me-tag, .me-xp)', act: ownState(o => { o.purist = true; }) },
   ],
-  mount: mountOwnCase,
+  mount: fixture => mountOwnCase(fixture),
 };
 /** The own public page (#2888): the player screen on the public id of the profile the account shows. */
 let ownPage: { board(visibility: 'public' | 'friends' | 'private'): Promise<void> } | null = null;
@@ -372,4 +444,4 @@ const playerFriendsCase: LibraryCase = {
   ],
   mount: mountPlayerFriendsCase,
 };
-export const catalogCases = [...leaderboardCases, playerCase, ownCase, ownPageCase, playerFriendsCase];
+export const catalogCases = [...leaderboardCases, modesCase, playerCase, playerModesCase, ownModesCase, ownCase, ownPageCase, playerFriendsCase];

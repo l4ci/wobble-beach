@@ -6,7 +6,7 @@ import { esCup } from './cup';
 import { esAdmin } from './admin';
 import { esLegal } from './legal';
 import { esAccount } from './account';
-import type { MsgKey } from '../../keys';
+import type { StartKey } from '../../keys';
 import type { Msg } from '../../types';
 import { esMenu } from './menu';
 import { esScreens } from './screens';
@@ -15,4 +15,4 @@ import { esData } from './data';
 import { esMeta } from './meta';
 import { esOnline } from './online';
 
-export const es = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esWatch, ...esCup, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<MsgKey, Msg>;
+export const es = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esWatch, ...esCup, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<StartKey, Msg>;

@@ -6,7 +6,7 @@ import { plCup } from './cup';
 import { plAdmin } from './admin';
 import { plLegal } from './legal';
 import { plAccount } from './account';
-import type { MsgKey } from '../../keys';
+import type { StartKey } from '../../keys';
 import type { Msg } from '../../types';
 import { plMenu } from './menu';
 import { plScreens } from './screens';
@@ -15,4 +15,4 @@ import { plData } from './data';
 import { plMeta } from './meta';
 import { plOnline } from './online';
 
-export const pl = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plWatch, ...plCup, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<MsgKey, Msg>;
+export const pl = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plWatch, ...plCup, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<StartKey, Msg>;

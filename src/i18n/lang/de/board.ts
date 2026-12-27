@@ -1,0 +1,32 @@
+import type { Msg } from '../../types';
+
+/** Texts that only the leaderboard screen shows; they load with it (`lang/board.ts`). */
+export const deBoard = {
+  'screens.leaderboard.signin': 'Melde dich an, um die Bestenliste zu sehen.',
+  'screens.leaderboard.loading': 'Bestenliste wird geladen …',
+  'screens.leaderboard.error': 'Die Bestenliste ließ sich nicht laden.',
+  'screens.leaderboard.retry': 'Nochmal versuchen',
+  'screens.leaderboard.meGuest': 'Melde dich an und spiel Ranked, um auf die Liste zu kommen.',
+  'screens.leaderboard.signIn': 'Anmelden',
+  'screens.leaderboard.empty': 'Noch steht niemand in der Bestenliste.',
+  'screens.leaderboard.meHidden': 'Dein Profil ist nicht öffentlich. Du stehst nicht auf der Liste.',
+  'screens.leaderboard.meNoEntry': 'Du stehst noch nicht in der Bestenliste.',
+  'screens.leaderboard.meUnrated': 'Noch kein Rang. Spiel dein erstes Ranked-Match.',
+  'screens.leaderboard.when': 'Ranked, letzte {days} Tage',
+  'screens.leaderboard.rank': 'Dein Rang',
+  'screens.leaderboard.play': 'Ranked spielen',
+  'screens.leaderboard.change': 'Ändern',
+  'screens.leaderboard.meIdle': 'Kein Rang: seit {days} Tagen kein Ranked-Match.',
+  'screens.leaderboard.scopes': "Bestenliste wählen",
+  'screens.leaderboard.modes': 'Modus wählen',
+  'screens.leaderboard.rankIn': 'Dein {mode}-Rang',
+  'screens.leaderboard.emptyIn': 'Noch hat niemand einen {mode}-Rang. Spiel das erste Match!',
+  'screens.leaderboard.meUnratedIn': 'Noch kein {mode}-Rang. Spiel dein erstes {mode}-Match.',
+  'screens.leaderboard.scopeGlobal': "Weltweit",
+  'screens.leaderboard.continent.EU': "Europa",
+  'screens.leaderboard.continent.NA': "Nordamerika",
+  'screens.leaderboard.continent.SA': "Südamerika",
+  'screens.leaderboard.continent.AS': "Asien",
+  'screens.leaderboard.continent.OC': "Ozeanien",
+  'screens.leaderboard.continent.AF': "Afrika",
+} satisfies Record<string, Msg>;

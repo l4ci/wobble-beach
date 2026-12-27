@@ -28,6 +28,20 @@ describe('lazy language tables', () => {
   });
 });
 
+describe('texts that come with their screen (#2926)', () => {
+  const BOARD = 'screens.leaderboard.rank' as never;
+  it('are unknown before the screen loads, then follow every language change without another load', async () => {
+    const i18n = await fresh();
+    await i18n.loadLang('de'); await i18n.loadLang('en');
+    i18n.setLang('de');
+    expect(i18n.t(BOARD)).toBe(BOARD);
+    await import('../../../src/ui/screens/leaderboard');
+    expect(i18n.t(BOARD)).toBe('Dein Rang');
+    i18n.setLang('en');
+    expect(i18n.t(BOARD)).toBe('Your rank');
+  });
+});
+
 describe('createSetLanguage with a table that cannot load', () => {
   it('keeps the old language, saves nothing and stays quiet', async () => {
     const i18n = await fresh();
