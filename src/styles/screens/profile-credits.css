@@ -232,7 +232,7 @@
     /* Item bar with 44px targets; the painted swatch keeps its 32px. */
     .cardwrap > .cv > .inv-foot.item-bar{--item-bar-row:50px}
     .inv-foot.item-bar .item-bar-row button{min-height:44px}
-    .inv-foot.item-bar .item-bar-strip{gap:4px}
+    .inv-foot.item-bar .item-bar-strip{gap:var(--ctl-gap)}
     .inv-foot.item-bar .item-bar-strip .inv-sw{width:44px;height:44px;margin-top:2px}
     .inv-foot .inv-sw::before,.inv-foot .inv-sw::after{inset:3px 6px 9px}
     .inv-foot .inv-sw.dim::before,.inv-foot .inv-sw.dim::after{inset:2px 8px 14px}
