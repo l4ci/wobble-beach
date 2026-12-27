@@ -145,7 +145,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           if (!buildAllowed(msg.build)) { fail('bad-request'); break; }
-          const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist);
+          const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist, msg.playtest);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
           else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });

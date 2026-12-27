@@ -121,3 +121,9 @@ it('a playtest match books gold and XP and gives no progress, quest, career or r
   expect(kinds(bot)).toEqual(['write-ticket', 'book']);
   expect(kinds({ ...bot, rules: {} } as unknown as StoredTicket)).toEqual(['write-ticket', 'book', 'progress', 'quests', 'career', 'referral']);
 });
+
+it('a playtest result never changes a rating, also with a ranked ticket that names the moves (#2982)', () => {
+  const kinds = (t: StoredTicket) => ticketClosing(t, settled(0), DEFAULT_ENDINGS).effects(null).map(e => e.kind);
+  expect(kinds({ ...ranked, rules: {} } as unknown as StoredTicket)).toContain('rate');
+  expect(kinds({ ...ranked, rules: { moves: 1 } } as unknown as StoredTicket)).toEqual(['write-ticket', 'book']);
+});

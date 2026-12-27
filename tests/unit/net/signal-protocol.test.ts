@@ -116,6 +116,12 @@ describe('weekly event wire contract', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'playlist', playlist: event }))).toEqual({ t: 'playlist', playlist: identity });
     expect(parseClientMsg('{"t":"playlist"}')).toBeNull();
   });
+  it('a playtest search names itself, never beside an event and only as true (#2982)', () => {
+    const quick = (over: object) => parseClientMsg(JSON.stringify({ t: 'quick', build: 'a', ...over }));
+    expect(quick({ playtest: true })).toEqual({ t: 'quick', build: 'a', playtest: true });
+    expect(quick({})).toEqual({ t: 'quick', build: 'a' });
+    for (const bad of [{ playtest: false }, { playtest: 1 }, { playtest: true, playlist: event }]) expect(quick(bad), JSON.stringify(bad)).toBeNull();
+  });
   it('keeps only canonical selector fields on create and quick', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'create', playlist: event }))).toEqual({ t: 'create', playlist: identity });
     expect(parseClientMsg(JSON.stringify({ t: 'quick', build: 'a', playlist: event }))).toEqual({ t: 'quick', build: 'a', playlist: identity });

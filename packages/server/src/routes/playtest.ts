@@ -12,7 +12,7 @@ const HOUR_MS = 60 * 60 * 1000;
  * takes nothing. Both budgets per address live in memory only: the address is never stored, logged or kept next to a vote.
  */
 export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, now: () => number, enabled: boolean): void {
-  app.get(ROUTES.playtest.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ votes: enabled } satisfies PlaytestState));
+  app.get(ROUTES.playtest.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ votes: enabled, online: true } satisfies PlaytestState));
   if (!enabled) return;
   const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false);
   const sweep = setInterval(() => { hourly.prune(); }, HOUR_MS);

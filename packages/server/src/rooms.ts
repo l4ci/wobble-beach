@@ -65,7 +65,7 @@ export interface Rooms {
    * list when it fills, empties or expires.
    * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not.
    */
-  quick(member: Member, build: string, owner: string, turnUser?: string, playlist?: EventPlaylist): QuickResult;
+  quick(member: Member, build: string, owner: string, turnUser?: string, playlist?: EventPlaylist, playtest?: boolean): QuickResult;
   /**
    * Ranked queue (#1330), a queue of its own beside `quick` (build and mode, #2926 -> waiting room). `accountId` is the account that redeemed a pass for this
    * socket: one account holds at most one ranked listing across all builds and modes and never pairs with itself (`queue-full` both times). A paired
@@ -260,10 +260,10 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const { waiting, ice } = enter(code, room, role, member, turnUser);
       return { role, seat: room.seats[role], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
     },
-    quick(member, build, owner, turnUser, playlist) {
+    quick(member, build, owner, turnUser, playlist, playtest = false) {
       const event = admit(playlist);
       if (typeof event === 'string') return { error: event };
-      const key = event ? `${build}:event:${event.catalogVersion}:${event.weekId}:${event.eventId}` : build;
+      const key = event ? `${build}:event:${event.catalogVersion}:${event.weekId}:${event.eventId}` : playtest ? `${build}:playtest` : build;
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const listed = queue.get(key);
@@ -278,7 +278,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { kind: event ? 'event' : 'quick', playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      // A playtest room (#2982) has no kind: nobody may watch it, because a viewer's game does not have the moves.
+      rooms.set(code, { kind: event ? 'event' : playtest ? undefined : 'quick', playlist: event, host: member, guest: null, lastActivity: now(), listed: key, owner, turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(key, code);

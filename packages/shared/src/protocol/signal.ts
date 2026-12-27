@@ -47,7 +47,8 @@ export type ClientMsg =
   /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
   | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
-  | { t: 'quick'; build: string; turnUser?: string; playlist?: EventPlaylist }
+  /** `playtest` (#2982): a queue of its own, for players who try the moves; never together with a playlist. Sent only to a server that says it has one (`GET /playtest`). */
+  | { t: 'quick'; build: string; turnUser?: string; playlist?: EventPlaylist; playtest?: true }
   /** Ranked queue (#1330): `pass` comes from `matchRankedPass`, single use. Answered with `room` or `joined`, then `ticket`; no playlist. */
   | { t: 'ranked'; build: string; pass: string; turnUser?: string }
   | { t: 'event-info' }
@@ -132,7 +133,7 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   match: exact({ t: any, running: any }),
   create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any }),
   join: exact({ t: any, code: any, turnUser: any, seat: any }),
-  quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
+  quick: exact({ t: any, build: any, turnUser: any, playlist: any, playtest: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
   signal: exact({ t: any, data: any }),
   spectators: exact({ t: any, who: any }),
@@ -169,8 +170,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
     case 'quick': {
       const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
-      if (playlist === null) return null;
-      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}) } : null;
+      if (playlist === null || (v.playtest !== undefined && (v.playtest !== true || playlist))) return null;
+      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}), ...(v.playtest ? { playtest: true as const } : {}) } : null;
     }
     case 'ranked':
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX
