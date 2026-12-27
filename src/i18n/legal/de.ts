@@ -107,7 +107,13 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Ma
 
 ## 6. Online-Spiele
 
-Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
+Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server; dann sieht der Gegner nur dessen Adresse.
+
+Für den Verbindungsaufbau und das Relay nutze ich Cloudflare (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA) als Auftragsverarbeiter. Das betrifft jede Online-Partie, auch wenn sie danach direkt läuft: Zu Beginn der Partie und nach einer Unterbrechung fragt dein Browser einen Server von Cloudflare, unter welcher Adresse er im Internet erreichbar ist. Cloudflare erhält dabei deine IP-Adresse, den Port und den Zeitpunkt. Läuft die Partie über das Relay, erhält Cloudflare außerdem die Adresse der Gegenstelle, Dauer und Datenmenge und leitet die Spieldaten weiter. Diese sind zwischen den beiden Browsern verschlüsselt; Cloudflare kann sie nicht lesen. Deinen Namen, dein Konto und deine E-Mail-Adresse erhält Cloudflare dabei nicht.
+
+Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, dass Online-Partien auch zwischen verschiedenen Netzen zuverlässig zustande kommen. Der Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO ist Teil der Nutzungsbedingungen von Cloudflare. Cloudflare betreibt Server weltweit; Daten können in die USA übermittelt werden. Grundlage der Übermittlung: die Zertifizierung nach dem EU-U.S. Data Privacy Framework (Art. 45 DSGVO) und zusätzlich Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Eine feste Speicherfrist für diese Verbindungsdaten nennt Cloudflare nicht; Näheres steht in der [Datenschutzerklärung von Cloudflare](https://www.cloudflare.com/privacypolicy/).
+
+Fällt der Dienst von Cloudflare aus, kann mein eigener Server beide Aufgaben übernehmen. Dann erhält Cloudflare keine Daten.
 
 Um zu sehen, wie oft Online-Verbindungen gelingen, speichert mein Server 30 Tage lang Tagessummen der Verbindungsergebnisse (Fehlergrund, ob die Verbindung direkt oder über ein Relay lief, und einen groben Zeitbereich). Diese Summen werden nicht zusammen mit Adresse, Konto, Gerät oder Raum gespeichert.
 
@@ -176,7 +182,7 @@ Nach der Löschung bleibt die bloße Spielernummer ohne Verknüpfung zu einem Ko
 
 ## 11. Empfänger
 
-Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
+Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand, Verbindung bei Online-Partien) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
 
 ## 12. Deine Rechte
 
@@ -202,5 +208,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 26. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 27. Dezember 2026.
 `;

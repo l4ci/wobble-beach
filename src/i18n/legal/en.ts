@@ -105,7 +105,13 @@ Sending e-mail: the sign-in e-mails are sent by Resend (Plus Five Five, Inc., 22
 
 ## 6. Online matches
 
-For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server on my server; the opponent then only sees its address.
+For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server; the opponent then only sees its address.
+
+To set up the connection and for the relay I use Cloudflare (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA) as a processor. This applies to every online match, even if it then runs directly: at the start of the match and after an interruption, your browser asks a Cloudflare server at which address it can be reached on the internet. Cloudflare receives your IP address, the port and the time. If the match runs through the relay, Cloudflare also receives the address of the other end, the duration and the amount of data, and it forwards the match data. That data is encrypted between the two browsers; Cloudflare cannot read it. Cloudflare does not receive your name, your account or your e-mail address in the process.
+
+Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is that online matches connect reliably, also between different networks. The data processing agreement under Art. 28 GDPR is part of Cloudflare's terms of service. Cloudflare runs servers worldwide; data may be transferred to the USA. Basis of the transfer: the certification under the EU-U.S. Data Privacy Framework (Art. 45 GDPR) and, in addition, standard contractual clauses (Art. 46 (2) (c) GDPR). Cloudflare does not state a fixed retention period for this connection data; for details, see [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+If Cloudflare's service fails, my own server can take over both tasks. Cloudflare then receives no data.
 
 To see how often online connections succeed, my server keeps daily totals of connection results (failure reason, whether the connection ran directly or through a relay, and a rough time range) for 30 days. These totals are not stored together with any address, account, device or room.
 
@@ -174,7 +180,7 @@ After deletion, the bare player number stays in the database with no expiry, lin
 
 ## 11. Recipients
 
-Your data goes only to the processors named above (hosting, e-mail sending) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
+Your data goes only to the processors named above (hosting, e-mail sending, connection for online matches) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
 
 ## 12. Your rights
 
@@ -200,5 +206,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 26 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 27 December 2026.
 `;
