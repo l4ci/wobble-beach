@@ -20,5 +20,8 @@ it('an open reaction menu ends the crouch until the next press (#2982)', () => {
   expect(frame().crouch).toBeUndefined();
   held[0]!.held = false;
   expect(frame().crouch).toBeUndefined();
-  moves.pad(0, pad([1])); expect(frame().crouch).toBe(true);
+  moves.pad(0, pad([1])); expect(frame().crouch, 'the button is still held from before the menu').toBeUndefined();
+  moves.pad(0, pad([])); expect(frame().crouch).toBeUndefined();
+  moves.pad(0, pad([1])); expect(frame()).toMatchObject({ crouch: true });
+  expect(frame().dive, 'one press is no dive').toBeUndefined();
 });

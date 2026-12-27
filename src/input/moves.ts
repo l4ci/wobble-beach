@@ -16,11 +16,12 @@ const CROUCH_KEYS: Record<KeySet, string> = { wasd: 'KeyS', arrows: 'ArrowDown' 
 const PAD_SPIKE = 2;
 const PAD_DOWN_ON = 0.78, PAD_DOWN_OFF = 0.55;
 /** One more source crouches the side; only the first one is a press. */
-function press(s: SideState, by: By): void { if (s.down.size === 0) s.hits++; s.down.add(by); }
+function press(s: SideState, by: By): void { if (s.spent.has(by)) return; if (s.down.size === 0) s.hits++; s.down.add(by); }
+function release(s: SideState, by: By): void { s.down.delete(by); s.spent.delete(by); }
 /** What crouches a side at the moment; one entry per source, so letting go of one does not end the other. */
 type By = 'wasd' | 'arrows' | 'pad' | 'button' | 'stick';
-interface SideState { down: Set<By>; /** Presses since the last tick: a tap shorter than a frame still counts. */ hits: number; tap: number; push: boolean; stick: { id: number; oy: number; step: StickDown } | null; straight: boolean; padSpike: boolean }
-const newSide = (): SideState => ({ down: new Set(), hits: 0, tap: 0, push: false, stick: null, straight: false, padSpike: false });
+interface SideState { down: Set<By>; /** Sources held since before the reaction menu: they press again only after they were let go. */ spent: Set<By>; /** Presses since the last tick: a tap shorter than a frame still counts. */ hits: number; tap: number; push: boolean; stick: { id: number; oy: number; step: StickDown } | null; straight: boolean; padSpike: boolean }
+const newSide = (): SideState => ({ down: new Set(), spent: new Set(), hits: 0, tap: 0, push: false, stick: null, straight: false, padSpike: false });
 
 const ICON = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v13m-7-6 7 7 7-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="20" cy="30" rx="15" ry="5.5" fill="#fff"/></svg>';
 
@@ -58,7 +59,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     // The second jump key is a press of its own while the first is held (hold W, spike with Space).
     if (k.jump && sourceInputs(core, k.set)[k.side]!.jump) sourceInputs(core, k.set)[k.side]!.jumpPressed = true;
   });
-  addEventListener('keyup', e => { const k = keyOf(e.code); if (k?.crouch) sides[k.side]!.down.delete(k.set); });
+  addEventListener('keyup', e => { const k = keyOf(e.code); if (k?.crouch) release(sides[k.side]!, k.set); });
   addEventListener('blur', clear);
 
   // ---------- Touch: the lower half of the stick, only without a jump button ----------
@@ -85,7 +86,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     const x = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientX - from.ox)), y = e.clientY - from.oy;
     if (stickDownStep(s.stick.step, x, y, e.timeStamp)) { s.push = true; sources.touch[i]!.axis = Math.sign(x); }
     s.straight = s.stick.step.on && !s.push && Math.abs(x) < MIDDLE;
-    if (s.stick.step.on) press(s, 'stick'); else s.down.delete('stick');
+    if (s.stick.step.on) press(s, 'stick'); else release(s, 'stick');
     if (y > 0) core.knobs[i]!.style.top = `calc(50% + ${Math.min(STICK_HALF, y)}px)`;
   });
 
@@ -95,7 +96,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
     const el = document.createElement('div');
     el.className = 'crouchbtn'; el.id = i ? 'crouchbtn2' : 'crouchbtn'; el.innerHTML = ICON;
     const ids = new Set<number>();
-    const set = (): void => { el.classList.toggle('pressed', ids.size > 0); if (ids.size) press(sides[i]!, 'button'); else sides[i]!.down.delete('button'); };
+    const set = (): void => { el.classList.toggle('pressed', ids.size > 0); if (ids.size) press(sides[i]!, 'button'); else release(sides[i]!, 'button'); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); ids.add(e.pointerId); set(); });
     el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     const up = (e: PointerEvent): void => { if (ids.delete(e.pointerId)) set(); };
@@ -111,8 +112,8 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
       return frames.map((frame, i): InputFrame => {
         const s = sides[i]!;
         // The reaction menu has the hand now, and its own aim down: the crouch ends and needs a new press.
-        if (core.reactions?.[i as 0 | 1].held) { s.down.clear(); s.hits = s.tap = 0; s.push = false; return frame; }
-        if (core.sides[i]!.stickId === null && s.stick) { s.stick = null; s.straight = false; s.down.delete('stick'); }
+        if (core.reactions?.[i as 0 | 1].held) { s.down.forEach(by => s.spent.add(by)); s.down.clear(); s.hits = s.tap = 0; s.push = false; return frame; }
+        if (core.sides[i]!.stickId === null && s.stick) { s.stick = null; s.straight = false; release(s, 'stick'); }
         const presses = s.hits, crouch = s.down.size > 0 || presses > 0; s.hits = 0;
         // A stick asks for its dive with the push into a corner; crouching twice with it is just that.
         const twice = (presses > 1 || (presses === 1 && s.tap > 0)) && !s.down.has('stick');
@@ -131,7 +132,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
       if (spike && !s.padSpike) inp.jumpPressed = true;
       if (spike) inp.jump = true;
       s.padSpike = spike;
-      if (PAD_CROUCH.some(free) || (pad.axes[1] ?? 0) > (s.down.has('pad') ? PAD_DOWN_OFF : PAD_DOWN_ON)) press(s, 'pad'); else s.down.delete('pad');
+      if (PAD_CROUCH.some(free) || (pad.axes[1] ?? 0) > (s.down.has('pad') || s.spent.has('pad') ? PAD_DOWN_OFF : PAD_DOWN_ON)) press(s, 'pad'); else release(s, 'pad');
     },
     sync(visible) {
       const show = visible && on();
@@ -144,7 +145,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
         // Tilt has no stick and jumps with every tap, so it keeps the button in both layouts.
         const mine = show && (i === 0 || two) && (usesSource(host.env, i, 'tilt') || (usesSource(host.env, i, 'touch') && !stickMode()));
         el.classList.toggle('show', mine); el.classList.toggle('left', two && i === 0); el.classList.toggle('two', two);
-        if (!mine) sides[i]!.down.delete('button');
+        if (!mine) release(sides[i]!, 'button');
         any ||= mine;
       });
       document.documentElement.classList.toggle('crouch-button', any);
