@@ -1,6 +1,7 @@
+import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { beginBody, webbedFoot } from './limbs';
+import { webbedFoot } from './limbs';
 
 const FILL = '#262a35', EDGE = '#555c6e', FLIPPER = '#4a5468', FLIPPER_EDGE = '#c3cad8', BELLY = '#fbfaf6', BELLY_EDGE = '#b9bcc4', FEET = '#f59a23', FEET_EDGE = '#a35a0c';
 

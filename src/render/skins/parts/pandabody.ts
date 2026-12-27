@@ -1,6 +1,7 @@
+import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { beginBody } from './limbs';
+import { arm } from './limbs';
 
 const FILL = '#f6f4ef', EDGE = '#5c5a60', BLACK = '#26242a';
 
@@ -36,10 +37,7 @@ export const pandabody: SkinPart = {
     beginBody(ctx, f);
     for (const x of [-13, 14]) { ctx.beginPath(); ctx.ellipse(x, 38.2, 9.5, 4.8, 0, 0, Math.PI * 2); fillStroke(ctx, BLACK, edge); }
     // Arms: open at the shoulder, so they grow out of the band
-    ctx.beginPath(); ctx.moveTo(-21, 3); ctx.bezierCurveTo(-30, 2, -37, 9, -40, 19);
-    ctx.bezierCurveTo(-42.5, 29, -31, 32, -28.5, 24); ctx.bezierCurveTo(-27, 19, -25, 16, -20, 12.5); fillStroke(ctx, BLACK, edge);
-    ctx.beginPath(); ctx.moveTo(22, 3); ctx.bezierCurveTo(31, 2, 37, 9, 40, 19);
-    ctx.bezierCurveTo(42.5, 29, 31.5, 32, 29, 24); ctx.bezierCurveTo(27.5, 19, 26, 16, 21, 12.5); fillStroke(ctx, BLACK, edge);
+    arm(ctx, 'back', BLACK, edge); arm(ctx, 'front', BLACK, edge);
     ctx.restore();
   },
 };

@@ -1,7 +1,9 @@
-import { applyBodyTransform } from '../body-transform';
+import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
+import { fillStroke } from './hat';
+import { arm, tentacle } from './limbs';
 
-const FILL = '#ecbf52', EDGE = '#7a5418', SPOT = '#b86e2a', INNER = '#f6d9a4';
+const FILL = '#ecbf52', EDGE = '#7a5418', SPOT = '#b86e2a', INNER = '#f6d9a4', HOOF = '#6b3f1d', HOOF_EDGE = '#3f220d';
 
 /** Irregular spots (points clockwise), spread over back and sides, clear of the belly. */
 const PATCHES: readonly (readonly [number, number])[][] = [
@@ -10,20 +12,27 @@ const PATCHES: readonly (readonly [number, number])[][] = [
   [[-30, 20], [-20, 18], [-16, 27], [-24, 32], [-33, 28]],
   [[-12, 22], [-4, 24], [-6, 33], [-13, 32]],
   [[-27, 35], [-17, 34], [-15, 41], [-28, 42]],
-  [[22, 3], [30, 4], [31, 9], [24, 10]],
   [[-8, 37], [0, 38], [-2, 42], [-10, 42]],
 ];
 
 /**
  * Giraffe costume: yellow suit with brown, irregular spots and a cream belly toward the facing side
- * (`facing`, +x = front). The neckline stays below the face.
+ * (`facing`, +x = front). A thin tail with a brown tuft hangs at the back; spotted arms and the feet end in brown hooves.
+ * The neckline stays below the face.
  */
 export const giraffebody: SkinPart = {
   id: 'giraffebody', anchor: 'body', swatch: FILL, clipToBody: true,
+  drawBehind(ctx, f) {
+    const edge = f.tint?.edge ?? EDGE;
+    beginBody(ctx, f);
+    tentacle(ctx, [[-22, 14], [-29, 10], [-36, 12], [-36.5, 19], [-37, 23], [-37, 25], [-37, 28]], 2.4, 1.8, f.tint?.fill ?? FILL, edge);
+    ctx.beginPath(); ctx.moveTo(-37, 25.5); ctx.quadraticCurveTo(-43, 32, -40.5, 40); ctx.lineTo(-38, 37.5); ctx.lineTo(-36, 41.5); ctx.lineTo(-34.5, 37); ctx.lineTo(-32.5, 39);
+    ctx.quadraticCurveTo(-31, 31, -37, 25.5); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
+    ctx.restore();
+  },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
-    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    beginBody(ctx, f);
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
     // belly
     ctx.beginPath(); ctx.ellipse(12, 27, 18, 17, 0, 0, Math.PI * 2);
@@ -38,6 +47,18 @@ export const giraffebody: SkinPart = {
     // neckline
     ctx.strokeStyle = edge; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 5, 22, -1); ctx.stroke();
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    beginBody(ctx, f);
+    for (const x of [-12, 14]) {
+      ctx.beginPath(); ctx.moveTo(x - 8.5, 42.3); ctx.quadraticCurveTo(x - 7.5, 34, x, 33.5); ctx.quadraticCurveTo(x + 7.5, 34, x + 8.5, 42.3); ctx.closePath(); fillStroke(ctx, HOOF, HOOF_EDGE);
+      ctx.beginPath(); ctx.moveTo(x, 42); ctx.lineTo(x, 37.5); ctx.stroke();
+    }
+    arm(ctx, 'resting', fill, edge, HOOF); arm(ctx, 'front', fill, edge, HOOF);
+    ctx.fillStyle = SPOT;
+    for (const [x, y, r] of [[-22.5, 9, 2.4], [-22.5, 17, 2.1], [29.5, 8, 2.4], [34.5, 14.5, 2.3]] as const) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   },
 };
