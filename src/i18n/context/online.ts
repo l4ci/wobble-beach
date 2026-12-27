@@ -1,6 +1,15 @@
 import type { deOnline } from '../lang/de/online';
 
 export const ctxOnline = {
+  'cup.title': "Name of the tile on the play screen for tournaments between devices, and title while nobody is named. Keep under 14 characters.",
+  'cup.toBracket': "Yellow button after a match: back to the bracket. Keep under 18 characters.",
+  'cup.waits': "Short notice while the player is in another match: the next match of the tournament can start.",
+  'watch.title': 'Title of the wide button on the play screen and of the list behind it: watch online matches of other players while they run. Keep under 20 characters.',
+  'watch.running': 'Status on that button: how many matches run now; {n} is the number. Keep under 28 characters.',
+  'watch.none': 'Status on the button and heading of the empty list: nobody plays right now. Keep under 32 characters.',
+  'watch.loading': 'Status while the list loads. Keep under 32 characters.',
+  'watch.failed': 'Status on the button when the server does not answer. Keep under 32 characters.',
+  'watch.viewers': 'Spoken label of the eye with a number: how many people watch this match; {n} is the number.',
   'online.title': 'Heading of the online screen (lobby with create room, join by code, quick match). Keep under 20 characters.',
   'online.create.title': 'Heading of the lobby card where a player hosts a private room. Keep under 24 characters.',
   'online.create.go': 'Button (uppercase) that creates a private room and waits for a friend. Keep under 16 characters.',
@@ -125,4 +134,7 @@ export const ctxOnline = {
   'online.msg.desync': 'End message: the two game states diverged (technical desync). {tick} is the simulation tick number, keep as is. Keep under 70 characters.',
   "online.rule.time": "Rule chip: time limit per set. {n} is a number of seconds. Keep under 22 characters.",
   "online.rule.jump": "Rule chip: jump power factor. {n} is a factor like 0.75. Keep under 22 characters.",
+  'screens.profile.rankIn': 'Leaderboard position in one ranked mode, on the own profile and on the Ranked button. {mode} is the untranslated name Classic or Turbo, {rank} a whole number; keep the # before it. Max ~16 characters.',
+  'screens.profile.inactiveIn': 'Label on the own profile for a ranked mode without a rank because the last match in it is too old. {mode} is the untranslated name Classic or Turbo. Max ~20 characters.',
+  'screens.leaderboard.meIdleIn': 'Bar under the leaderboard of one ranked mode, and tooltip on the profile, for a player without a match in this mode for {days} days: no rank, and why. {mode} is the untranslated name Classic or Turbo; {days} is a whole number. Max ~75 characters.',
 } as const satisfies Record<keyof typeof deOnline, string>;

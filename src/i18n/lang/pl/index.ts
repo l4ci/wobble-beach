@@ -1,18 +1,7 @@
-import { plQuests } from './quests';
-import { plCareer } from './career';
-import { plWeeklyEvent } from './weekly-event';
-import { plWatch } from './watch';
-import { plCup } from './cup';
-import { plAdmin } from './admin';
-import { plLegal } from './legal';
-import { plAccount } from './account';
-import type { StartKey } from '../../keys';
+import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
-import { plMenu } from './menu';
-import { plScreens } from './screens';
-import { plGame } from './game';
-import { plData } from './data';
-import { plMeta } from './meta';
-import { plOnline } from './online';
+import { plLate } from './late';
+import { plStart } from './start';
 
-export const pl = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plWatch, ...plCup, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<StartKey, Msg>;
+/** The complete table, for the key types, tools and tests; the game loads the two parts (`src/i18n/index.ts`). */
+export const pl = { ...plStart, ...plLate } satisfies Record<MsgKey, Msg>;

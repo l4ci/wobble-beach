@@ -1,7 +1,6 @@
 import type { deCup } from '../lang/de/cup';
 
 export const ctxCup = {
-  'cup.title': "Name of the tile on the play screen for tournaments between devices, and title while nobody is named. Keep under 14 characters.",
   'cup.create': "Ribbon title of the form that opens a tournament room. Keep under 24 characters.",
   'cup.change': "Ribbon title of the same form when the host changes the open room. Keep under 24 characters.",
   'cup.places': "Label over the choice of how many players fit: 4, 8 or 16.",
@@ -55,7 +54,6 @@ export const ctxCup = {
   'cup.over': "Ribbon title at the end without a winner. Keep under 22 characters.",
   'cup.menu': "Button at the end: to the play menu. Keep under 10 characters.",
   'cup.new': "Yellow button at the end: open a new room. Keep under 18 characters.",
-  'cup.toBracket': "Yellow button after a match: back to the bracket. Keep under 18 characters.",
   'cup.endTitle': "Heading when this player is not in the room (any more).",
   'cup.kicked': "Reason: removed by the host; joining again is possible.",
   'cup.banned': "Reason under the heading: the host banned this player from the room.",
@@ -67,6 +65,5 @@ export const ctxCup = {
   'cup.moved': "Reason: the same player opened the tournament in another tab or device.",
   'cup.offline': "Reason: no answer from the server.",
   'cup.rejoin': "Yellow button that tries to join again. Keep under 24 characters.",
-  'cup.waits': "Short notice while the player is in another match: the next match of the tournament can start.",
   'cup.edit': "Button of the host in the open room: changes places and rules. Keep under 12 characters.",
 } satisfies Record<keyof typeof deCup, string>;

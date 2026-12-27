@@ -1,4 +1,4 @@
-import { screenDef } from './defs';
+import { SETTINGS_DEF } from './defs';
 import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
@@ -12,7 +12,7 @@ import { mountRangeNumber } from '../components/range-number';
 import type { AdminUi } from '../contracts/admin';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
-import type { ScreenDef, ScreenRouter } from '../router';
+import type { ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
 import type { PointSoundStyle, TouchJump } from '../../config/types';
 import { audio, setAmbienceVolume, setMusicVolume, setMuted, setUiVolume, setVolume } from '../../audio/context';
@@ -101,7 +101,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
-export const SETTINGS_DEF: ScreenDef = screenDef('m-settings');
+export { SETTINGS_DEF } from './defs';
 
 export interface SettingsHandle extends ScreenHandle {
   show(from: SettingsReturnTarget): void;

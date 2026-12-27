@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fresh = async () => { vi.resetModules(); return import('../../../src/i18n'); };
 beforeEach(() => vi.resetModules());
 
-const KEY = 'screens.credits.tribute' as never;
+const KEY = 'menu.main.play' as never;
 
 describe('lazy language tables', () => {
   it('shows keys and refuses setLang until the table is loaded', async () => {
@@ -17,9 +17,9 @@ describe('lazy language tables', () => {
 
   it('loads one table at a time and only once', async () => {
     const i18n = await fresh();
-    const first = i18n.loadLang('en');
-    expect(i18n.loadLang('en')).toBe(first);
-    await first;
+    const first = i18n.loadStartTexts('en');
+    expect(i18n.loadStartTexts('en')).toBe(first);   // one request per file; `loadLang` waits for the same one
+    await i18n.loadLang('en');
     expect(i18n.isLoaded('en')).toBe(true);
     expect(i18n.isLoaded('de')).toBe(false);
     i18n.setLang('en');
@@ -28,26 +28,12 @@ describe('lazy language tables', () => {
   });
 });
 
-describe('texts that come with their screen (#2926)', () => {
-  const BOARD = 'screens.leaderboard.rank' as never;
-  it('are unknown before the screen loads, then follow every language change without another load', async () => {
-    const i18n = await fresh();
-    await i18n.loadLang('de'); await i18n.loadLang('en');
-    i18n.setLang('de');
-    expect(i18n.t(BOARD)).toBe(BOARD);
-    await import('../../../src/ui/screens/leaderboard');
-    expect(i18n.t(BOARD)).toBe('Dein Rang');
-    i18n.setLang('en');
-    expect(i18n.t(BOARD)).toBe('Your rank');
-  });
-});
-
 describe('createSetLanguage with a table that cannot load', () => {
   it('keeps the old language, saves nothing and stays quiet', async () => {
     const i18n = await fresh();
     await i18n.loadLang('de');
     i18n.setLang('de');
-    vi.doMock('../../../src/i18n/lang/en', () => { throw new Error('offline'); });
+    vi.doMock('../../../src/i18n/lang/en/start', () => { throw new Error('offline'); });
     const { createSetLanguage } = await import('../../../src/app/language');
     const session = { lang: null as null | 'de' | 'en' };
     const saveSettings = vi.fn(async () => undefined);
@@ -57,17 +43,17 @@ describe('createSetLanguage with a table that cannot load', () => {
     expect(saveSettings).not.toHaveBeenCalled();
     expect(onAccepted).not.toHaveBeenCalled();
     expect(i18n.getLang()).toBe('de');
-    vi.doUnmock('../../../src/i18n/lang/en');
+    vi.doUnmock('../../../src/i18n/lang/en/start');
   });
 });
 
 describe('fallback tables on a miss (#2090)', () => {
-  const PL = '../../../src/i18n/lang/pl';
+  const PL = '../../../src/i18n/lang/pl/start';
   const shortPl = () => vi.doMock(PL, async () => {
-    const { pl } = await vi.importActual<{ pl: Record<string, unknown> }>(PL);
-    const rest = { ...pl };
+    const { plStart } = await vi.importActual<{ plStart: Record<string, unknown> }>(PL);
+    const rest = { ...plStart };
     delete rest[KEY];
-    return { pl: rest };
+    return { plStart: rest };
   });
 
   it('resolves a key the chosen table lacks through en once it arrives, and redraws', async () => {
@@ -80,26 +66,27 @@ describe('fallback tables on a miss (#2090)', () => {
       const redraw = vi.fn();
       i18n.onLangChange(redraw);
       expect(i18n.t(KEY)).toBe(KEY);
-      await vi.waitFor(() => expect(i18n.t(KEY)).toMatch(/^Inspired by/));
+      await vi.waitFor(() => expect(i18n.t(KEY)).toMatch(/^PLAY$/));
       expect(redraw).toHaveBeenCalledWith('pl');
     } finally { vi.doUnmock(PL); }
   });
 
   it('stays quiet and shows the key when the fallback fetch fails', async () => {
     shortPl();
-    vi.doMock('../../../src/i18n/lang/en', () => { throw new Error('fallback offline'); });
-    vi.doMock('../../../src/i18n/lang/de', () => { throw new Error('fallback offline'); });
+    vi.doMock('../../../src/i18n/lang/en/start', () => { throw new Error('fallback offline'); });
+    vi.doMock('../../../src/i18n/lang/de/start', () => { throw new Error('fallback offline'); });
     try {
       const i18n = await fresh();
       await i18n.loadLang('pl');
       i18n.setLang('pl');
+      await i18n.loadLateTexts();
       const redraw = vi.fn();
       i18n.onLangChange(redraw);
       expect(i18n.t(KEY)).toBe(KEY);
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(i18n.t(KEY)).toBe(KEY);
       expect(redraw).not.toHaveBeenCalled();
-    } finally { vi.doUnmock(PL); vi.doUnmock('../../../src/i18n/lang/en'); vi.doUnmock('../../../src/i18n/lang/de'); }
+    } finally { vi.doUnmock(PL); vi.doUnmock('../../../src/i18n/lang/en/start'); vi.doUnmock('../../../src/i18n/lang/de/start'); }
   });
 
   it('fetches no fallback while the chosen table itself is missing', async () => {
@@ -123,7 +110,7 @@ it.each(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const)('starts %s wi
 });
 
 describe('a table fetch that fails (#2150)', () => {
-  const EN = '../../../src/i18n/lang/en';
+  const EN = '../../../src/i18n/lang/en/start';
   /** The en chunk fails `failures` times, then loads; returns the fetch count. */
   const flakyEn = (failures: number) => {
     const fetches = { count: 0 };

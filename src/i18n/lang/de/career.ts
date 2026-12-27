@@ -9,13 +9,6 @@ export const deCareer = {
   'career.opponent.rex': 'Rex', 'career.opponent.colt': 'Colt', 'career.opponent.percival': 'Sir Percival', 'career.opponent.ashby': 'Lord Ashby',
   'career.opponent.goldie': 'Goldie',
   'screens.career.title': 'Karriere',
-  'screens.career.league.rookie': 'Liga 1: Neulinge', 'screens.career.league.pro': 'Liga 2: Profis', 'screens.career.league.star': 'Liga 3: Stars', 'screens.career.league.legend': 'Liga 4: Legenden',
-  'screens.career.state.beaten': 'Geschlagen', 'screens.career.state.next': 'Als Nächstes', 'screens.career.state.locked': 'Gesperrt',
-  'screens.career.boss': 'Boss',
-  'screens.career.play': 'Spielen', 'screens.career.replay': 'Nochmal',
-  'screens.career.firstWin': 'Erster Sieg: +{n} Gold',
-  'screens.career.complete': 'Karriere geschafft! Du hast alle 20 Gegner geschlagen.',
-  'screens.career.noProfile': 'Leg ein Profil an, um die Karriere zu spielen.',
   'screens.career.entryNext': 'Als Nächstes: {name}', 'screens.career.entryDone': 'Geschafft',
   'screens.go.careerGold': 'Erster Sieg gegen {name}: +{n} Gold',
 } satisfies Record<string, Msg>;

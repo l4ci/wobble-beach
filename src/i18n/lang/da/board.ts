@@ -1,7 +1,7 @@
 import type { Msg } from '../../types';
 import type { deBoard } from '../de/board';
 
-/** Texts that only the leaderboard screen shows; they load with it (`lang/board.ts`). */
+/** Texts that only the leaderboard screen shows; part of the late texts (`late.ts`). */
 export const daBoard = {
   'screens.leaderboard.signin': 'Log ind for at se ranglisten.',
   'screens.leaderboard.loading': 'Indlæser ranglisten…',

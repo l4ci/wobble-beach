@@ -54,10 +54,10 @@ function versionPlugin(): Plugin {
   };
 }
 
-/** `lang-de` for the German table chunk and so on, else undefined. */
+/** `lang-de` for the start part of the German texts, `lang-de-late` for the late one (#2951) and so on, else undefined. */
 const langChunkName = (facade: string | null): string | undefined => {
-  const code = /\/i18n\/lang\/(\w+)\/index\.ts$/.exec(posix(facade ?? ''))?.[1];
-  return code && `lang-${code}`;
+  const [, code, part] = /\/i18n\/lang\/(\w+)\/(start|late)\.ts$/.exec(posix(facade ?? '')) ?? [];
+  return code && `lang-${code}${part === 'late' ? '-late' : ''}`;
 };
 
 const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
@@ -76,8 +76,8 @@ const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/game-view\.ts$/];
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
   for (const id of moduleIds) {
-    const lang = /\/src\/i18n\/lang\/(\w+)\/index\.ts$/.exec(id)?.[1];
-    if (lang) return { stage: 'language', name: lang };
+    const [, lang, half] = /\/src\/i18n\/lang\/(\w+)\/(start|late)\.ts$/.exec(id) ?? [];
+    if (lang) return { stage: 'language', name: half === 'late' ? `${lang} late` : lang };
     if (id.endsWith('/src/render/arenas/index.ts')) return { stage: 'arenas', name: 'illustrations' };
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
@@ -119,7 +119,7 @@ function languageEntriesPlugin(): Plugin {
       entry.source = root;
       const firstLoads: { name: string; lang: string; files: string[] }[] = [];
       const tables = Object.fromEntries(LANGS.map(lang => {
-        const files = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/index.ts`)).map(c => c.fileName), new Set([...entryChunks, ...boot]));
+        const files = withImports(bundle, chunkOf(bundle, f => f.endsWith(`/src/i18n/lang/${lang}/start.ts`)).map(c => c.fileName), new Set([...entryChunks, ...boot]));
         if (files.length === 0) throw new Error(`Missing first-load language chunk: ${lang}`);
         return [lang, files];
       }));

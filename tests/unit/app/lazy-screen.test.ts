@@ -11,7 +11,8 @@ function setup() {
   let visible: ScreenId | null = 'm-step1';
   const failures: (() => void)[] = [];
   const repeats: boolean[] = [];
-  const lazy = createLazyScreens({ visible: () => visible, failed: (retry, repeated) => { failures.push(retry); repeats.push(repeated); }, mounted: () => {} });
+  let texts = (): Promise<void> => Promise.resolve();
+  const lazy = createLazyScreens({ visible: () => visible, failed: (retry, repeated) => { failures.push(retry); repeats.push(repeated); }, texts: () => texts(), mounted: () => {} });
   const opened: (string | undefined)[] = [];
   const el = { hidden: true } as HTMLElement;
   const real: LazyLike = { el, def: DEF, render: vi.fn(), open: tab => { opened.push(tab); el.hidden = false; }, from: () => 'menu' };
@@ -19,7 +20,7 @@ function setup() {
   const built = vi.fn(() => real);
   const mount = vi.fn(() => fail ? Promise.reject(new Error('chunk')) : Promise.resolve(built));
   const screen = lazy.screen<LazyLike>(DEF, mount, { from: () => 'none' });
-  return { lazy, screen, real, mount, built, opened, failures, repeats, failNext: (on: boolean) => { fail = on; }, show: (id: ScreenId | null) => { visible = id; } };
+  return { lazy, screen, real, mount, built, opened, failures, repeats, failNext: (on: boolean) => { fail = on; }, useTexts: (load: () => Promise<void>) => { texts = load; }, show: (id: ScreenId | null) => { visible = id; } };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -203,5 +204,34 @@ describe('lazy screens (#1878)', () => {
       expect(part.ready()).toBe('m');
       expect(other.ready()).toBe('o');
     });
+  });
+
+  it('waits for the late texts too, and counts their failure as its own (#2951)', async () => {
+    const { screen, opened, failures, useTexts } = setup();
+    let release!: () => void;
+    useTexts(() => Promise.reject(new Error('offline')));
+    screen.handle.open('hats');
+    await settle();
+    expect(opened).toEqual([]);
+    expect(failures).toHaveLength(1);
+    useTexts(() => new Promise(resolve => { release = resolve; }));
+    failures[0]();
+    await settle();
+    expect(opened).toEqual([]);
+    release();
+    await settle();
+    expect(opened).toEqual(['hats']);
+  });
+
+  it('mounts one screen ahead of its first open, and leaves a failed one for that open', async () => {
+    const { lazy, screen, built, failures, opened, failNext } = setup();
+    failNext(true);
+    await lazy.ready('m-inventory');
+    expect([built.mock.calls.length, failures.length]).toEqual([0, 0]);
+    failNext(false);
+    await lazy.ready('m-inventory');
+    screen.handle.open('hats');
+    expect(opened).toEqual(['hats']);
+    await lazy.ready('m-step1');
   });
 });

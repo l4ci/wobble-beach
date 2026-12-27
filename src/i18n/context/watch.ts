@@ -1,16 +1,10 @@
 import type { deWatch } from '../lang/de/watch';
 
 export const ctxWatch = {
-  'watch.title': 'Title of the wide button on the play screen and of the list behind it: watch online matches of other players while they run. Keep under 20 characters.',
-  'watch.running': 'Status on that button: how many matches run now; {n} is the number. Keep under 28 characters.',
-  'watch.none': 'Status on the button and heading of the empty list: nobody plays right now. Keep under 32 characters.',
-  'watch.loading': 'Status while the list loads. Keep under 32 characters.',
-  'watch.failed': 'Status on the button when the server does not answer. Keep under 32 characters.',
   'watch.noneText': 'Text under the empty-list heading: invites the player to start a match that others can watch.',
   'watch.failedText': 'Text in the list when it could not be loaded; a retry button follows.',
   'watch.full': 'Label on a match without a free place for one more spectator. Keep under 10 characters.',
   'watch.fullText': 'Notice after a tap on a full match.',
-  'watch.viewers': 'Spoken label of the eye with a number: how many people watch this match; {n} is the number.',
   'watch.open': 'Spoken label of the yellow play button on a match: watch it. A verb. Keep under 16 characters.',
   'watch.live': 'Small red badge on a running match: it is shown live. Keep under 12 characters.',
   'watch.connecting': 'Status in the spectator view before the match appears. Keep under 40 characters.',

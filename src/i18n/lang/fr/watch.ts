@@ -1,16 +1,10 @@
 import type { deWatch } from '../de/watch';
 import type { Msg } from '../../types';
 export const frWatch = {
-  'watch.title': 'Voir en direct',
-  'watch.running': '{n} {n|match|matchs} en cours',
-  'watch.none': 'Aucun match en cours',
-  'watch.loading': 'Recherche de matchs …',
-  'watch.failed': 'Indisponible pour le moment',
   'watch.noneText': 'Lancez-en un. D’autres pourront alors vous regarder.',
   'watch.failedText': 'Impossible de charger les matchs en cours.',
   'watch.full': 'Complet',
   'watch.fullText': 'Toutes les places de ce match sont prises. Choisissez-en un autre.',
-  'watch.viewers': '{n} {n|personne regarde|personnes regardent}',
   'watch.open': 'Regarder',
   'watch.live': 'En direct',
   'watch.connecting': 'Connexion au match …',

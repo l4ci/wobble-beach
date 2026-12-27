@@ -96,8 +96,8 @@ interface MatchInputs {
   online: Pick<OnlineGroup, 'online' | 'eventNow'>;
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
-  /** Read when the career opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career'>;
+  /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
+  profileScreens: Pick<ProfileScreens, 'career' | 'lazy'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -211,7 +211,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> &
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,
     showInputAssignments: createShowInputAssignments({
       resetInput: () => h.input.inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => showTournamentUi(),
-      showMatchSetup: () => h.menu.menu.showMatchSetup(),
+      showMatchSetup: () => { h.profileScreens.lazy.when('m-step2', () => { h.menu.menu.showMatchSetup(); }); },
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),

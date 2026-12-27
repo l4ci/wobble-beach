@@ -1,6 +1,15 @@
 import type { deOnline } from '../de/online';
 import type { Msg } from '../../types';
 export const itOnline = {
+  'cup.title': "Torneo",
+  'cup.toBracket': "Al torneo",
+  'cup.waits': "La tua prossima partita del torneo è pronta.",
+  'watch.title': 'Guarda dal vivo',
+  'watch.running': '{n} {n|partita|partite} in corso',
+  'watch.none': 'Nessuna partita in corso',
+  'watch.loading': 'Cerco partite …',
+  'watch.failed': 'Al momento non disponibile',
+  'watch.viewers': '{n} {n|persona guarda|persone guardano}',
   'online.title': 'Online',
   'online.create.title': 'Crea stanza',
   'online.create.go': 'CREA STANZA',
@@ -123,4 +132,7 @@ export const itOnline = {
   'online.msg.desync': 'Stati di gioco diversi (tick {tick}). La partita è terminata.',
   "online.rule.time": "Limite {n} s",
   "online.rule.jump": "Forza di salto ×{n}",
+  'screens.profile.rankIn': '{mode} #{rank}',
+  'screens.profile.inactiveIn': '{mode}: inattivo',
+  'screens.leaderboard.meIdleIn': 'Nessuna posizione {mode}: nessuna partita {mode} da {days} giorni.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;
