@@ -24,3 +24,11 @@
   }
   /* A small phone: two tiles in a line instead of one wide tile. */
   @media (orientation:landscape) and (max-width:640px){#m-inventory .inv-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}}
+  /* "Replace this own set?": both pictures stay in view beside the buttons. On a small phone the question alone names the set; the pictures keep
+     their size, which the drawing reads. The five slots take two lines there. */
+  @media (orientation:landscape) and (max-width:900px){#m-inventory .own-bar .item-bar-strip{gap:2px}}
+  @media (orientation:landscape) and (max-width:700px){
+    #m-inventory .own-bar .item-bar-strip:has(.own-arrow){flex:0 0 0;visibility:hidden}
+    #m-inventory .own-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (orientation:landscape) and (max-width:640px){#m-inventory .item-bar.own-bar .item-bar-row button{padding-inline:8px}}
