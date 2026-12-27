@@ -57,6 +57,8 @@ export function screenHost(handle: ScreenHandle): HiddenHost {
   return hosts.get(handle) ?? handle.el;
 }
 const hosts = new WeakMap<object, HiddenHost>();
+/** The tournament overlay is hidden through a host of its own, every other screen through its element. */
+const ownHost = (screen: ScreenHandle & { host?: HiddenHost }): HiddenHost => screen.host ?? screen.el;
 
 /**
  * Screens a new visitor does not need for the menu or the first match, fetched when first opened (#1878).
@@ -117,8 +119,8 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       },
     });
     hosts.set(handle, {
-      get hidden() { return mounted ? mounted.el.hidden : true; },
-      set hidden(value) { if (mounted) mounted.el.hidden = value; },
+      get hidden() { return mounted ? ownHost(mounted).hidden : true; },
+      set hidden(value) { if (mounted) ownHost(mounted).hidden = value; },
     });
     loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null, onOpen: options.onOpen === true });
     return { handle, load };

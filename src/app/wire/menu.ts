@@ -52,7 +52,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
 function registerScreens(h: MenuInputs): void {
   // Registration order = precedence of router.visible(): #tour (CSS class) first, then the panels (hidden attribute)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
-  register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
+  register(h.matchScreens.tournamentOverlay, screenHost(h.matchScreens.tournamentOverlay));
   for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.accountScreen, h.profileScreens.newProfileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.rankedChoice, h.profileScreens.playtestScreen, h.profileScreens.playerScreen, h.profileScreens.friendsScreen, h.profileScreens.ownProfileScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.watchList, h.profileScreens.watchView, h.profileScreens.cupScreen, h.profileScreens.zoomBar]) register(s, screenHost(s));
   for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, screenHost(s));
   // A flagged view that nobody registered would be a silent no-op: better a startup error.

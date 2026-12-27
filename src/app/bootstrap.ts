@@ -25,7 +25,7 @@ import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
-import { gameView } from './game-view-load';
+import { gameView, onlineCode } from './game-view-load';
 import { ARENA_BOOT_WAIT_MS, arenaArtWithin, settleHomeArena } from './arena-load';
 import type { Wired } from './wiring';
 import type { SaveRepository } from '../storage/repository';
@@ -115,7 +115,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
   // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
-  if (mountEarly) await Promise.all([preloadScreens(), gameView.load().catch(() => undefined)]);
+  if (mountEarly) await Promise.all([preloadScreens(), onlineCode.load().catch(() => undefined)]);
   menu.openMenu('start');
   // A stored match in progress that did not read or that this build cannot rebuild is closed; it has no score to settle (#2407).
   const dropClosedMatches = (): void => { const lost = sweepOpenMatches(); if (lost.damaged + lost.unusable > 0) toast(t('screens.menu.openMatchLost')); };
@@ -146,9 +146,10 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   releaseSkinPreload();
   // Fetch the late screens, the game view and every skin part once the menu shows, so a later first open, wardrobe or match
   // start is instant; a failure waits for that open (screens and match starts load what they need again). Not earlier: on a slow
-  // line these files would take the bandwidth of the arena art that the boot screen waits for (#2868). The sound recordings (#2877)
+  // line these files would take the bandwidth of the arena art that the boot screen waits for (#2868). The code of online matches
+  // (#2980) follows them, so that a match on this device never waits behind it. The sound recordings (#2877)
   // come last, after everything a match needs. Test builds fetch none, so the suites stay fast; `?wbsounds=1` turns them on there.
-  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void Promise.all([preloadScreens(), gameView.warm(), preloadSkinParts()]).then(() => loadRecordings()); });
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void Promise.all([preloadScreens(), gameView.warm(), preloadSkinParts()]).then(() => onlineCode.warm()).then(() => loadRecordings()); });
   else if (new URLSearchParams(location.search).has('wbsounds')) void loadRecordings();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.

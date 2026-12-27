@@ -56,6 +56,15 @@ describe('SyncingRepository outbox', () => {
     expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 3 }, updatedAt: env.now }]]);
   });
 
+  it('a profile change that goes back to the loaded value is stored and pushed (#2985)', async () => {
+    const { repo, inner, transport } = setup();
+    await repo.saveProfiles([profile('a')], 'a'); await repo.loadProfiles();
+    await repo.saveProfiles([{ ...profile('a'), color: 'Blau' }], 'a'); await repo.flush();
+    await repo.saveProfiles([profile('a')], 'a'); await repo.flush();
+    expect((await inner.loadProfiles()).profiles[0].color).toBe('Orange');
+    expect(transport.pushes.at(-1)).toMatchObject([{ key: 'profile:a', body: { color: 'Orange' } }]);
+  });
+
   it('outbox survives a restart', async () => {
     const { repo, restart, transport, dirty } = setup();
     transport.failWith = netError();

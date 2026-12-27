@@ -31,6 +31,8 @@ export function screenDef(id: ScreenId): ScreenDef {
  * order, without loading their modules. Each screen module re-exports its own.
  */
 export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
+export const TOURNAMENT_SETUP_DEF: ScreenDef = screenDef('m-tour');
+export const TOURNAMENT_OVERLAY_DEF: ScreenDef = screenDef('tour');
 export const SETTINGS_DEF: ScreenDef = screenDef('m-settings');
 export const ACCOUNT_DEF: ScreenDef = screenDef('m-account');
 export const INVENTORY_DEF: ScreenDef = screenDef('m-inventory');

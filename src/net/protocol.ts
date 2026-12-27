@@ -5,7 +5,7 @@ import { REACTION_IDS, type ReactionId } from '../config/reactions';
 import type { AfkEvidence } from '../sim/afk-decision';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
-import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '@wobble/shared/protocol';
+import { MATCH_LOG_TICKS, bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '@wobble/shared/protocol';
 import type { EventPlaylist, Spectators } from '@wobble/shared/protocol';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
@@ -94,7 +94,16 @@ export type NetMsg =
    * First message on a new link after a loss: `next` = the next tick this side runs, `remoteNext` = the first peer tick it lacks,
    * `verified` = its `verifiedThrough`. The other side sends missing frames; PauseWire reconciles control state separately.
    */
-  | { t: 'sync'; match: number; next: number; remoteNext: number; verified: number };
+  | { t: 'sync'; match: number; next: number; remoteNext: number; verified: number }
+  /**
+   * The answer to a `sync` with `next` 0 (#2964): a page that lost the match (closed tab, crash) asks for it. The inputs both sides
+   * sampled, as this side has them, in parts of `n` ticks from `from`: `host` and `guest` are how many each side has in all,
+   * `verified` is this side's `verifiedThrough`, `body` the replay text of the part. Only inputs: no name, no result.
+   */
+  | { t: 'history'; match: number; from: number; n: number; host: number; guest: number; verified: number; body: string };
+
+/** Longest `body` of one `history` message; a message on the link may have 16,384 characters. */
+export const HISTORY_BODY_CHARS = 12_288;
 
 const ELAPSED_MAX = 3_600_000;
 const count = (max = Number.MAX_SAFE_INTEGER) => int(0, max);
@@ -146,6 +155,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   giveUp: variant({ match }),
   settled: variant({ match }),
   sync: variant({ match, next: count(), remoteNext: count(), verified: int(-1) }),
+  history: variant({ match, from: count(MATCH_LOG_TICKS), n: count(MATCH_LOG_TICKS), host: count(MATCH_LOG_TICKS), guest: count(MATCH_LOG_TICKS), verified: int(-1, MATCH_LOG_TICKS), body: str(0, HISTORY_BODY_CHARS) }),
 });
 
 /** A decoded peer message as a `NetMsg`, or null when it is not one of the variants or a field is out of shape or range. Never throws. */

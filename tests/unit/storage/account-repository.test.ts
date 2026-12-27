@@ -202,6 +202,73 @@ describe('223 concurrent same-origin account edits', () => {
   });
 });
 
+describe('2985 a profile change that goes back to the loaded value', () => {
+  const look = (over: Partial<Profile> = {}): Profile => ({ ...profile(), inventory: [...profile().inventory, 'color:Orange', 'color:Blau'], ...over });
+  const setup = async () => {
+    const f = fixture(); await activate(f);
+    await f.repo.saveProfiles([look(), look({ id: 'q', name: 'Second' })], 'p');
+    const repo = f.make(); const [p, q] = (await repo.loadProfiles()).profiles;
+    const stored = async (id = 'p') => (await f.make().loadProfiles()).profiles.find(x => x.id === id);
+    return { f, repo, p, q, stored };
+  };
+  it.each([['color', 'Orange', 'Blau'], ['name', 'Guest', 'Renamed']] as const)('keeps %s after a change and the change back', async (field, first, middle) => {
+    const { repo, p, q, stored } = await setup();
+    expect(p[field]).toBe(first);
+    expect(await repo.saveProfiles([{ ...p, [field]: middle }, q], 'p')).toEqual({ ok: true });
+    expect((await stored())?.[field]).toBe(middle);
+    expect(await repo.saveProfiles([p, q], 'p')).toEqual({ ok: true });
+    expect((await stored())?.[field]).toBe(first);
+  });
+  it('keeps the change back when both saves start without waiting for each other', async () => {
+    const { repo, p, q, stored } = await setup();
+    await Promise.all([repo.saveProfiles([{ ...p, color: 'Blau' }, q], 'p'), repo.saveProfiles([p, q], 'p')]);
+    expect((await stored())?.color).toBe('Orange');
+  });
+  it('removes a profile that was added after the load', async () => {
+    const { repo, p, q, stored } = await setup();
+    await repo.saveProfiles([p, q, { ...q, id: 'r', name: 'Third' }], 'p');
+    expect((await stored('r'))?.name).toBe('Third');
+    await repo.saveProfiles([p, q], 'p');
+    expect(await stored('r')).toBeUndefined();
+  });
+  it('a failed save does not move the comparison: the next save still writes the change', async () => {
+    const { f, repo, p, q, stored } = await setup();
+    const set = f.kv.set; f.kv.set = () => { throw new Error('quota'); };
+    expect((await repo.saveProfiles([{ ...p, color: 'Blau' }, q], 'p')).ok).toBe(false);
+    f.kv.set = set;
+    expect(await repo.saveProfiles([{ ...p, color: 'Blau' }, q], 'p')).toEqual({ ok: true });
+    expect((await stored())?.color).toBe('Blau');
+  });
+  it('after an own save, a later save keeps what only another tab changed', async () => {
+    const { f, repo, p, q, stored } = await setup();
+    const mine: Profile = { ...p, color: 'Blau' };
+    await repo.saveProfiles([mine, q], 'p');
+    const other = f.make(), theirs = await other.loadProfiles();
+    await other.saveProfiles(theirs.profiles.map(x => x.id === 'p' ? { ...x, name: 'Other tab' } : x), 'p');
+    expect(await repo.saveProfiles([mine, { ...q, name: 'Mine' }], 'p')).toEqual({ ok: true });
+    expect(await stored()).toMatchObject({ name: 'Other tab', color: 'Blau' });
+    expect((await stored('q'))?.name).toBe('Mine');
+    expect(f.make().state()?.conflicts).toEqual([]);
+  });
+  it('after the last profile was removed, a new one does not drop a profile another tab added', async () => {
+    const { f, repo, q, stored } = await setup();
+    await repo.saveProfiles([], null);
+    const other = f.make(); await other.loadProfiles();
+    await other.saveProfiles([{ ...q, id: 'r', name: 'Other tab' }], 'r');
+    expect(await repo.saveProfiles([{ ...q, id: 's', name: 'Mine' }], 's')).toEqual({ ok: true });
+    expect((await stored('r'))?.name).toBe('Other tab');
+    expect((await stored('s'))?.name).toBe('Mine');
+    expect(f.make().state()?.conflicts).toEqual([]);
+  });
+  it('a guest save keeps the change back as before', async () => {
+    const f = fixture(); await f.guest.saveProfiles([look()], 'p');
+    const [p] = (await f.repo.loadProfiles()).profiles;
+    await f.repo.saveProfiles([{ ...p, color: 'Blau' }], 'p');
+    await f.repo.saveProfiles([p], 'p');
+    expect((await f.make().loadProfiles()).profiles[0].color).toBe('Orange');
+  });
+});
+
 describe('223 recovery of another collection identity', () => {
   it('boots directly into a restored snapshot with different raw profile IDs and keeps its active profile', async () => {
     const f = fixture(); await activate(f); const current = await f.repo.capture();

@@ -55,6 +55,8 @@ Reactions (taps, hits, bursting, fright), splashes, collapsing castles, particle
 
 Code rooms and quick match grant each player 30 pause seconds across all sets. Menu pauses and lost focus count equally. After the first point, an active opponent may end an exhausted allowance as the pausing player's loss. After 60 seconds of continuous confirmed pause, termination is automatic; simultaneous expiry is unscored.
 
+After the last pause ends, both players see 3, 2, 1 for two seconds (`RESUME_COUNTDOWN_MS`) and the match goes on in the same moment. This needs no message of its own: each side starts the countdown when the shared pause state (`pause-state` and its answer) says that nobody pauses, and the host adds half of that round trip. No tick runs and no input is sent meanwhile, so results, checksums and replays do not know about it. The countdown is pause time of the player who resumed: it uses up that player's 30 seconds, and with less than two seconds left the match goes on at once. A new pause ends it, and only the time it ran counts. There is none in the countdown of the match start, and none after a reconnection.
+
 Before any confirmed point, waiting ends unscored after 15 seconds. Disconnection consumes no pause allowance. Reconnection allows 60 seconds, except unranked confirmed 0:0 ends after 15. Ranked 0:0 retains 60 seconds because departure can count (below). Expiry follows departure scoring. Scored pause termination changes games/wins/losses only, without XP, gold or achievements. Timely return resumes play. Rematches require a connection; otherwise the result screen offers a new room.
 
 ## Leaving and disconnection
@@ -92,6 +94,18 @@ Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, s
 A real change of networks can only be measured on a phone.
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
+### When a page is closed or crashes (#2964)
+
+A closed tab, a reload or a crash loses the page, not the seat. A new page of the same browser can go on with the match while the other player still waits. This works for quick, code and Ranked matches. Weekly event and tournament matches are not offered yet, because their rooms also hold series and bracket state that a new page would have to take up.
+
+- **What the browser keeps.** While a match runs, `src/app/online/return.ts` writes one record to `bv.onlineReturn.v1` every 2 seconds: room code, seat, the agreed start, rules, pause time, time spent away and the last checked state. The page certificate goes to IndexedDB, not to local storage. Both go when the match ends. After a missed return only the opponent's name and the last score stay, for 24 hours or until the player closes the notice.
+- **Who may return.** The playing tab holds a Web Lock, so a second tab offers nothing. A browser without Web Locks or IndexedDB offers no return. Neither does a page of another build.
+- **How the match goes on.** The new page joins its old seat and sends `sync` with `next: 0`. The other side answers with `history`: the inputs of both players since the first tick. The new page takes only as many as its own record allows, checks them against its last stored checkpoint, plays them without sound or picture, and both sides go on from the same tick. A page of an older build is never paired with a newer one, so it never gets this message.
+- **The message.** `{ t: 'history', match, from, n, host, guest, verified, body }`, one part at a time. `match` is the number of the match in the room, `from` and `n` are the first tick and the count of ticks in this part, `host` and `guest` are how many inputs each side has made, `verified` is the last tick both sides agreed on, and `body` holds the inputs. It has no personal data, and it goes only between the two players.
+- **How long.** The wait is the usual one: 60 seconds, or 15 seconds in an unranked match without a confirmed point. Time that a player spent away with a closed page counts against the same 60 seconds, so closing the page again gives no new time. The new page stops looking 2 seconds before the wait ends, and the time it needs to play the past again counts too. A page that closes in the countdown after a pause keeps the counted time as used pause time; after the return the match goes on without a second countdown.
+- **Afterwards.** Loss, rating, gold and XP follow the rules above. When there is no way back any more, the menu says only that the match is over: this device does not know whether the other player waited to the end. The record goes at the moment the match ends, before its result is paid, so a finished match is never offered again.
+- **Where the code is.** All of it loads with the match code, or at the start when a record exists (`src/app/online/return-app.ts`), not with the first load. The page certificate lives only in `src/app/online/page-certificate.ts`: a new page adopts the stored one there, and every connection shows it.
+
 ## Performance overlay (#2967)
 
 The switch in Settings, Display (stored as `fx.fps`) shows the frame rate everywhere, and in an online match also the connection step, delay, variation, connection type and the time waited. The small connection mark is then part of it. With the switch off, `app/fps-overlay.ts` asks one flag per frame and nothing else loads or measures.

@@ -1,6 +1,6 @@
-import { screenDef } from './defs';
+import { TOURNAMENT_OVERLAY_DEF } from './defs';
 import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
-import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
+import type { HiddenHost, ScreenRouter } from '../router';
 import type { TourPlayer } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel } from '../../tournament/bracket';
 import { nextMatch, restartRun } from '../../tournament/run';
@@ -46,7 +46,7 @@ const HTML = boardHtml({
 });
 
 /** Overlay: the CSS class `hidden` is its state (app/menu.ts and the specs read it), the attribute follows; app.js registers `host` with the router. */
-export const TOURNAMENT_OVERLAY_DEF: ScreenDef = screenDef('tour');
+export { TOURNAMENT_OVERLAY_DEF } from './defs';
 
 export interface TournamentOverlayHandle extends ScreenHandle {
   host: HiddenHost;
