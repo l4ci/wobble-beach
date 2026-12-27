@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExperienceScenario } from '../../engines/online-experience';
-import { createClockAlign, SLOWDOWN, startDelayMs } from '../../../src/net/clock-align';
+import { CATCH_UP, createClockAlign, DROPOUT_MS, SLOWDOWN, startDelayMs } from '../../../src/net/clock-align';
 import { modelExperience, type ModelOptions } from './experience-model';
 
 /**
@@ -121,7 +121,7 @@ describe('clock alignment', () => {
     const answer = (rtt: number) => { clock.answered(now - rtt); };
     hear(lead, inputs);
     if (rtt !== null) answer(rtt);
-    return { clock, hear, answer };
+    return { clock, hear, answer, wait: (ms: number) => { now += ms; } };
   }
 
   it('the leading side runs slower, the other one never faster', () => {
@@ -151,6 +151,27 @@ describe('clock alignment', () => {
     expect(clock.pace()).toBe(1);
     answer(900); expect(clock.pace()).toBe(1);   // sent before the reset
     answer(100); expect(clock.pace()).toBeLessThan(1);
+  });
+  it('after a dropout it runs slower by more, until the lead is one tick', () => {
+    const { clock, hear, wait } = setup(8);
+    expect(clock.pace()).toBe(1 - SLOWDOWN);
+    wait(DROPOUT_MS); hear(8, 30); expect(clock.pace()).toBe(1 - CATCH_UP);
+    hear(1.5, 30); expect(clock.pace()).toBe(1 - CATCH_UP);
+    hear(0.9, 30); expect(clock.pace()).toBe(1 - SLOWDOWN);
+    hear(1.5, 30); expect(clock.pace()).toBe(1 - SLOWDOWN);
+  });
+  it('gives that up three seconds after the first input, whatever the lead is then', () => {
+    const { clock, hear, answer, wait } = setup(8);
+    wait(DROPOUT_MS); hear(8, 175); answer(100); expect(clock.pace()).toBe(1 - CATCH_UP);
+    hear(8, 10); expect(clock.pace()).toBe(1 - SLOWDOWN);
+  });
+  it('a new link counts as a dropout, a pause and a shorter silence do not', () => {
+    const relinked = setup(0); relinked.clock.relinked(); relinked.clock.reset(); relinked.hear(8, 31); relinked.answer(100);
+    expect(relinked.clock.pace()).toBe(1 - CATCH_UP);
+    const paused = setup(0); paused.clock.reset(); paused.wait(5000); paused.hear(8, 31); paused.answer(100);
+    expect(paused.clock.pace()).toBe(1 - SLOWDOWN);
+    const short = setup(0); short.wait(DROPOUT_MS - 50); short.hear(8, 31);
+    expect(short.clock.pace()).toBe(1 - SLOWDOWN);
   });
   it('waits for half a second of inputs and a round trip', () => {
     expect(setup(2, 29).clock.pace()).toBe(1);

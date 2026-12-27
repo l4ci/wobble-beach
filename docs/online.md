@@ -17,10 +17,13 @@ The guest begins a match when the host's `start` message arrives. A host that be
 - The host builds the match when it sends `start`, but its first tick waits half the round trip of the handshake.
 - In the match each side compares its own tick with the tick numbers of the inputs that arrive, less half the latest measured round trip. Of the inputs it takes the smallest value of the last half second, so one late message is no lead. A pause or a new link clears both, and a ping sent before it no longer counts.
 - The side that leads by more than 0.75 ticks runs its tick clock 2 % slower until the lead is 0.25 ticks or less. The other side never runs faster. No tick is skipped or run twice; the picture blends between ticks as always.
+- After a dropout (#2968) one side can lead by eight or nine ticks: it heard the other one until its own inputs were missed, and ran on to its prediction limit. When no input came for 500 ms, or the match got a new link after a lost one, the leading side runs 10 % slower while it leads by more than 2 ticks, until the lead is 1 tick, and for 3 seconds at most. Then the 2 % apply again. An ordinary pause and the start of a match do not count as a dropout. Both sides are in step about 1.6 seconds after play runs again; with 2 % alone it took about 6.
 - It works only while the input delay covers the way of an input (half the round trip) with 4 ms to spare: up to 125 ms round trip at normal speed and 4 ticks of delay, 98 ms at Turbo. On a longer way both sides have to guess, and sharing the lead would only give the guest the host's jumps. A link that is too long at the start of a match runs as it did before. If the way gets longer during a match, both sides stay at the same tick, so the guest takes over a part of the host's corrections and jumps.
 - No message between the players is new, and the simulation is unchanged. `CLOCK_ALIGN=off` turns it off ([deploy.md](deploy.md#players-in-step-2925)).
 
 Measurement: `WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/clock-align.test.ts --disable-console-intercept`. The real game: `tests/engines/online-in-step.spec.ts`.
+
+Dropouts: `WB_EXPERIENCE=1 pnpm exec vitest run tests/unit/net/dropout.test.ts --disable-console-intercept` plays two real matches on a simulated clock, over a link that resends as the browser does.
 
 ## Weekly event
 

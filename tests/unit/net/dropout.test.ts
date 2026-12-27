@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
+import { CATCH_UP, SLOWDOWN } from '../../../src/net/clock-align';
 import { DROP_AT_MS, dropoutMatch, type Dropout } from './dropout-model';
 import { RESEND_MAX_MS } from './resending-link';
 
@@ -14,11 +15,24 @@ describe('a match after a dropout without a pause', () => {
     expect(r.stallsBefore).toEqual([0, 0]);
     expect(runsAgain).toBeLessThanOrEqual(RESEND_MAX_MS + 200);   // the browser's own wait, no message can shorten it
     expect(r.inStepAfterMs - runsAgain).toBeLessThanOrEqual(2000);
+    expect(r.peers.filter(p => p.slowMs.has(1 - CATCH_UP)).length).toBeLessThanOrEqual(1);   // no swing: the other side never has to catch up
+    expect(Math.abs(r.after.apart)).toBeLessThanOrEqual(1);
   });
 
-  it.each(CASES.filter(c => c.gapMs === 5000 || c.gapMs === 28_000))('loss $loss from $who for $gapMs ms: the match ends with one agreed result', c => {
-    const [host, guest] = dropoutMatch({ ...c, align: true }).finish();
-    expect(host!.end).toBe('over');
+  // The way swings by up to 40 ms and one packet in a hundred is lost; every run has the start of a match in it.
+  it.each([20, 60, 120].flatMap(rttMs => [0, 40].flatMap(jitterMs => [false, true].flatMap(turbo => [0, 0.01].map(strayLoss => ({ rttMs, jitterMs, turbo, strayLoss }))))))(
+    'without a dropout nobody runs more than 2 % slower: $rttMs ms, up to $jitterMs ms more, Turbo $turbo, stray loss $strayLoss', c => {
+      for (const seed of [1, 2]) for (const p of dropoutMatch({ ...c, seed, gapMs: 0, loss: 0, who: 'both', align: true }).peers)
+        expect([...p.slowMs.keys()].filter(pace => pace < 1 - SLOWDOWN)).toEqual([]);
+    });
+
+  it('switched off, nobody runs slower after a dropout', () => {
+    for (const p of dropoutMatch({ gapMs: 5000, loss: 1, who: 'guest', align: false }).peers) expect([...p.slowMs]).toEqual([]);
+  });
+
+  it.each(CASES)('loss $loss from $who for $gapMs ms: the match ends with one agreed result and one log', c => {
+    const [host, guest] = dropoutMatch({ ...c, align: true, points: 5 }).finish();
+    expect(host).toMatchObject({ end: 'over', afterDropout: true });
     expect(host!.sum).toBeDefined();
     expect(guest).toEqual(host);
   });

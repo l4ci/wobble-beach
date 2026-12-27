@@ -30,6 +30,10 @@ export interface Dropout {
   /** The browser gives the link up this long after the gap began, and no new one is found. */
   linkLostAfterMs?: number;
   turbo?: boolean;
+  /** Share of single packets lost all the time, as on any mobile connection. */
+  strayLoss?: number;
+  /** A Custom match to this many points, so that it is over soon. */
+  points?: 5;
 }
 export const DROP_AT_MS = 6000, WATCH_MS = 12_000;
 
@@ -37,12 +41,12 @@ export const DROP_AT_MS = 6000, WATCH_MS = 12_000;
  * Two real online matches (#2968) on a 1 ms clock, each with its own 60 Hz screen, over `resendingLink`. A frame that owes a tick
  * and runs none is a stall: the picture stands. Nothing knows of the dropout but the link.
  */
-export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs = 60, jitterMs = 5, seed = 1, linkLostAfterMs, turbo = false }: Dropout) {
+export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs = 60, jitterMs = 5, seed = 1, linkLostAfterMs, turbo = false, strayLoss = 0, points }: Dropout) {
   let now = 0;
-  const rules: RuleInputs = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+  const rules: RuleInputs = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, ...(points ? { on: true, points } : {}) } };
   const tickMs = FRAME_MS / speedFactor(rules), delay = delayFor(rttMs, tickMs), back = DROP_AT_MS + gapMs, noise = seededRng(seed + 100);
   const link = resendingLink({ seed, wayMs: () => rttMs / 2 + noise.next() * jitterMs,
-    loss: (at, from) => (at >= DROP_AT_MS && at < back && (who === 'both' || who === (from === 0 ? 'host' : 'guest')) ? loss : 0) });
+    loss: (at, from) => (at >= DROP_AT_MS && at < back && (who === 'both' || who === (from === 0 ? 'host' : 'guest')) ? loss : strayLoss) });
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ createFxState, rng: seededRng(side + 1) }), m = onlineMatch(app), o = app.session.online, finger = movingFinger(side, seed * 63);
     const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => 'online', rand: () => 0.5, blobColor: () => '#fff', nameOf: () => 'x' }, { get: (own, k) => Reflect.get(own, k) ?? (() => {}) });
@@ -52,13 +56,15 @@ export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs
       result: { rules, seed: 4242 + seed, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay, cosmetics: [cos('Hanna'), cos('Gus')] } });
     const beginsAt = side === 0 ? 0 : Math.round(rttMs / 2), offset = side === 0 ? 0 : 7;
     let frame = Math.floor((beginsAt - offset) / FRAME_MS), acc = tickMs / 2;
-    const stalls: number[] = [], phases: { at: number; phase: string }[] = [], ends: string[] = [];
-    return { m, o, app, stalls, phases, ends, step() {
+    const slowMs = new Map<number, number>(), stalls: number[] = [], phases: { at: number; phase: string }[] = [], ends: string[] = [];
+    return { m, o, app, slowMs, stalls, phases, ends, step() {
       if (now < beginsAt) return;
       if (now === Math.max(1, beginsAt)) start();
       const due = Math.floor((now - offset) / FRAME_MS);
       if (due <= frame) return;
-      const clock = advanceClock(acc, (due - frame) * FRAME_MS, tickMs / m.pace());
+      const pace = m.pace();
+      if (pace < 1) slowMs.set(pace, (slowMs.get(pace) ?? 0) + (due - frame) * FRAME_MS);
+      const clock = advanceClock(acc, (due - frame) * FRAME_MS, tickMs / pace);
       acc = clock.acc; frame = due;
       for (let i = 0; i < clock.ticks; i++) {
         const before = o.runner?.ticks ?? 0, playing = o.phase === 'playing';
@@ -106,7 +112,8 @@ export function dropoutMatch({ gapMs, loss, who, align, pauseUntilAfterMs, rttMs
     finish(limitMs = 400_000) {
       run(now + limitMs, () => peers.every(p => p.o.phase === 'ended'));
       const common = Math.max(-1, ...[...host.o.checkpoints.keys()].filter(t => guest.o.checkpoints.has(t)));
-      return peers.map(p => ({ end: p.o.endReason, score: [...p.app.session.match.score], sets: [...p.app.session.match.sets], sum: p.o.checkpoints.get(common) }));
+      return peers.map(p => ({ end: p.o.endReason, afterDropout: p.phases.at(-1)!.at > back, score: [...p.app.session.match.score], sets: [...p.app.session.match.sets], sum: p.o.checkpoints.get(common),
+        log: JSON.stringify(p.o.lockstep!.framesThrough(p.o.runner!.stepped)) }));
     },
   };
 }

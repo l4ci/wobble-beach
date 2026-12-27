@@ -76,7 +76,7 @@ function recovery(traces: readonly Trace[], from: number, back: number): string 
   const stands = traces.map(t => { let since = t[0]!, last = 0; for (const r of t) { if (r.ticks === since.ticks) continue; if (r.at > back && r.at - since.at >= 100) last = r.at - back; since = r; } return last; });
   const lead = (ms: number) => at(traces[0]!, ms).ticks - at(traces[1]!, ms).ticks;
   const rate = (a: number, b: number) => traces.map(t => Math.round((at(t, b).corrections - at(t, a).corrections) / (b - a) * 1000)).join(' / ');
-  return `runs again after ${stands.join(' / ')} ms, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[2, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
+  return `runs again after ${stands.join(' / ')} ms, played meanwhile ${traces.map(t => at(t, back).ticks - at(t, from).ticks).join(' / ')} ticks, host leads by ${lead(from)} before, ${[1, 2, 3, 4, 6, 8, 12].map(s => `${lead(back + s * 1000)} at ${s} s`).join(', ')}, corrections a second ${rate(from - 2000, from)} before, ${rate(back + 4000, back + 6000)} at 4-6 s, ${rate(back + 10_000, back + 12_000)} at 10-12 s`;
 }
 
 async function measure(browser: Browser, { name, gapMs, left, loss }: Case): Promise<string> {
