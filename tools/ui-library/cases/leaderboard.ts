@@ -147,7 +147,7 @@ const expectations: StateExpectation[] = [
   { state: 'scopes', selector: `${TABS} #lb-scope-continent[aria-selected="false"]`, text: key('screens.leaderboard.continent.EU') },
   { state: 'scopes', selector: `${TABS} #lb-scope-country[aria-selected="false"]`, text: key('country.DE') },
   { state: 'scopes', selector: '.lb-board .lb-row:nth-child(2) .lb-name', text: 'Kenji' },
-  { state: 'scope-country', selector: `${TABS} #lb-scope-country[aria-selected="true"]`, text: key('country.DE'), act: () => click('#lb-scope-country') },
+  { state: 'scope-country', selector: `${TABS} #lb-scope-country[aria-selected="true"]`, text: key('country.DE'), act: async () => { await regional(REGIONAL)(); await click('#lb-scope-country'); } },
   { state: 'scope-country', selector: `${at(1, '.you')} .lb-block`, text: '1', also: '#lb-foot .lb-place' },
   { state: 'scope-country', selector: `${at(2)} .lb-plate-name`, text: 'Lena', absent: `${at(3)}, .lb-row` },
   { state: 'scope-fallback', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-country', act: regional(REGIONAL.slice(0, 1)) },
@@ -223,7 +223,9 @@ const LOOKS = {
 const DRESSED: LeaderboardRow[] = [{ ...TOP[0]!, look: LOOKS.unicorn }, { ...TOP[1]!, look: LOOKS.wizard }, { ...TOP[2]!, country: 'FR', look: LOOKS.musketeer }, ...TOP.slice(3)];
 /** The wobble on a step, and its flag on the plate below. */
 const stood = (column: number, place = column): string => `${at(column, `.place-${place}`)}:has(.lb-plate-foot > .flag-icon) .lb-step > .beach-figure > canvas[data-ready]`;
-const onBoard = (top: LeaderboardRow[], me: LeaderboardMe = { state: 'unrated' }) => set('ready', { ...reply(me, top), mode: 'classic', modes: { classic: me, turbo: { state: 'unrated' } } });
+/** A Classic board on the Classic tab: the states share one screen, and after `turbo` its reply alone would be the wait for a Turbo board. */
+const onClassic = (next: LeaderboardReply) => async (): Promise<void> => { await set('ready', next)(); await pickMode('classic', next)(); };
+const onBoard = (top: LeaderboardRow[], me: LeaderboardMe = { state: 'unrated' }) => onClassic({ ...reply(me, top), mode: 'classic', modes: { classic: me, turbo: { state: 'unrated' } } });
 const podiumCase: LibraryCase = {
   ...decl('leaderboard-podium'), title: 'Leaderboard \u00b7 podium in own outfits', group: 'Screens', owners: ['m-leaderboard'],
   description: `The first three players stand on the podium as their own wobbles (#2936), in the look of their public profile, with the flag beside the rating. Three outfits; you among them, drawn from your own profile; a tie on place 2; a player without a look to show, who keeps the flag on the pole; two players; items and a colour this version does not know; the Turbo board; the board of a country; and three outfits with the tallest hat and the widest parts. The room over the steps is the same with flags and with wobbles. ${NOTE}`,
@@ -240,7 +242,7 @@ const podiumCase: LibraryCase = {
     { state: 'unknown-items', selector: stood(1), also: stood(3), act: onBoard(DRESSED.map((r, i) => i === 0 ? { ...r, look: LOOKS.unknown } : r)) },
     { state: 'turbo', selector: stood(1), also: `${MODES} #lb-mode-turbo[aria-selected="true"]`, absent: '.lb-pole', act: async () => { await onBoard(DRESSED)(); await pickMode('turbo', inMode('turbo', PROVISIONAL_ME, CLASSIC_ME, TURBO_TOP.map((r, i) => i < 3 ? { ...r, look: [LOOKS.spiky, LOOKS.musketeer, LOOKS.unicorn][i]! } : r)))(); } },
     { state: 'country', selector: stood(1), also: `${TABS} #lb-scope-country[aria-selected="true"]`, absent: at(3), act: async () => {
-      await set('ready', { ...inMode('classic'), regional: [REGIONAL[0]!, { ...REGIONAL[1]!, top: [row(1, 'Lena', 'DE', 1688, { look: LOOKS.spiky }), row(2, 'Ada', 'DE', 1420, { you: true })], me: mine(2) }] })();
+      await onClassic({ ...inMode('classic'), regional: [REGIONAL[0]!, { ...REGIONAL[1]!, top: [row(1, 'Lena', 'DE', 1712, { look: LOOKS.spiky }), row(2, 'Ada', 'DE', 1688, { you: true })], me: mine(2) }] })();
       await click('#lb-scope-country'); await painted();
     } },
     { state: 'tall-wide', selector: stood(1), also: stood(2, 1), act: onBoard([row(1, LONG, 'AT', 1712, { look: LOOKS.tall }), row(1, 'WWWWWWWWWWWWWWWWWW', 'TR', 1712, { look: LOOKS.wide }), row(1, 'Bartholomew Sandy', 'GB', 1712, { look: LOOKS.wide, provisional: true }), row(4, 'Bo', 'AT', 1604)]) },
