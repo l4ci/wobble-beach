@@ -254,4 +254,11 @@ export const daLateScreens = {
   'screens.career.replay': "Spil igen",
   'screens.publicProfile.provisional': 'foreløbig',
   'screens.inv.largerList': 'Større liste',
+  'screens.return.over': "Kampen er slut",
+  'screens.return.back': "Tilbage til kampen",
+  'screens.return.seconds': "{seconds} {seconds|sekund|sekunder} tilbage til at vende tilbage",
+  'screens.return.void': "Kampen tæller så ikke.",
+  'screens.return.late': "Tiden er gået. {name} vinder.",
+  'screens.return.lateVoid': "Tiden er gået. Kampen tæller ikke.",
+  'screens.return.gone': "Du kan ikke længere vende tilbage til denne kamp.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

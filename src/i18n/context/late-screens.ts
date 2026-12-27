@@ -254,4 +254,11 @@ export const ctxLateScreens = {
   'screens.career.replay': 'Button: play an already beaten career opponent again (pays only the normal match reward). Keep under 14 characters.',
   'screens.publicProfile.provisional': 'Follows the rating in a box of the public player profile, after a dot: "Rating 1031 · provisional". The rating can still move a lot because the player has few ranked matches. One lowercase word, max ~14 characters.',
   'screens.inv.largerList': 'Accessible name of the arrow button on the upper edge of the wardrobe on a phone held upright. It is on while the item list is pulled up. Max ~24 characters.',
+  'screens.return.over': "Heading of the match-in-progress notice when an online match that the player left by a closed tab has ended. Max ~24 characters.",
+  'screens.return.back': "Button on the match-in-progress notice for an online match: goes back into the running match after the tab was closed. Max ~22 characters.",
+  'screens.return.seconds': "Line on that notice: how long the other player still waits. {seconds} is a number with plural forms {seconds|one|other}. Max ~50 characters.",
+  'screens.return.void': "Warning after the player presses Give up on that notice while the match does not count yet (no point was played). A plain statement. Max ~50 characters.",
+  'screens.return.late': "Notice text: the player did not come back in time, so the opponent {name} won the online match. Max ~60 characters.",
+  'screens.return.lateVoid': "Notice text: the player did not come back in time and the online match counts for nobody (no point was played). Max ~60 characters.",
+  'screens.return.gone': "Notice text: the online match has ended or cannot be reached, and nothing is known about its result. Max ~60 characters.",
 } satisfies Record<keyof typeof deLateScreens, string>;

@@ -83,7 +83,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(
 
 describe('a new page offers the match of the closed one (#2964)', () => {
   it.each([['host', 'close'], ['host', 'crash'], ['guest', 'close'], ['guest', 'crash']] as const)('%s, %s: back into the same match, to one result', async (s, how) => {
-    const toTheEnd = (s === 'host') === (how === 'crash');   // one page of each side, one of each way
+    const toTheEnd = s === 'host' && how === 'crash';   // once is enough here: `game/online-return.test.ts` plays every case to its end
     const w = await world();
     await w.until(() => w.score('host').some(n => n > 0));
     await w.run(3_000);
@@ -107,7 +107,7 @@ describe('a new page offers the match of the closed one (#2964)', () => {
     expect(checksumMatch(w.pages.host.app.session.match)).toBe(checksumMatch(w.pages.guest.app.session.match));
     await w.run(1_000);
     for (const d of Object.values(w.devs)) expect([d.kv.size, d.key, d.locked]).toEqual([0, null, null]);   // nothing outlives the match
-  });
+  }, 15_000);   // a whole match, tick by tick
 
   it.each(['host', 'guest'] as const)('%s closes while the other side is paused: the pause goes on', async s => {
     const w = await world(), stay = w.other(s);
@@ -289,5 +289,23 @@ describe('the record (#2964)', () => {
     expect(raw).not.toMatch(/frames|jumpPressed|body/);
     const msg: NetMsg['t'] = 'history';
     expect(raw).not.toContain(msg);
+  });
+});
+
+describe('two pages of one device (#2964)', () => {
+  it('a second page that plays another match, or drops an offer, leaves the first one its way back', async () => {
+    const w = await world();
+    await w.run(3_000);
+    const first = w.pages.guest, key = w.devs.guest.key, second = await w.reopen('guest');
+    w.pages.guest = first;
+    const o = first.app.session.online;
+    second.returns.began({ side: 1, result: { rules: RULES, seed: 9, daytime: 'noon', seasons: [], delay: 3, maxPredictionTicks: 8, cosmetics: o.cosmetics }, seat: () => 'x', peer: 'y', challenge: false, weekendFactor: 1, ticket: null });
+    second.returns.left(); second.returns.dismiss();
+    await w.run(100);
+    expect(w.devs.guest.key).toBe(key);
+    expect(readOnlineReturn({ get: k => w.devs.guest.kv.get(k) ?? null, set() {}, remove() {} })!.room!.result.seed).toBe(o.seed);
+    w.close('guest', 'crash'); await w.run(1_000);
+    (await w.reopen('guest')).returns.go();
+    await w.until(w.playing, 10_000);
   });
 });

@@ -50,7 +50,7 @@ interface UiContextInputs {
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'openMatches'>;
-  online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
+  online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'lazy' | 'watchView' | 'rankedChoice' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
@@ -123,7 +123,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
-    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch() },
+    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: h.online.returns },
     // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {

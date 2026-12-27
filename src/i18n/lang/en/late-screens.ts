@@ -254,4 +254,11 @@ export const enLateScreens = {
   'screens.career.replay': "Play again",
   'screens.publicProfile.provisional': 'provisional',
   'screens.inv.largerList': 'Larger list',
+  'screens.return.over': "Match over",
+  'screens.return.back': "Back to the match",
+  'screens.return.seconds': "{seconds} {seconds|second|seconds} left to go back",
+  'screens.return.void': "The match will not count.",
+  'screens.return.late': "Time ran out. {name} wins.",
+  'screens.return.lateVoid': "Time ran out. The match does not count.",
+  'screens.return.gone': "You can no longer go back to this match.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

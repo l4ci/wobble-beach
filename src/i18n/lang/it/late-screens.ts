@@ -254,4 +254,11 @@ export const itLateScreens = {
   'screens.career.replay': "Rigioca",
   'screens.publicProfile.provisional': 'provvisorio',
   'screens.inv.largerList': 'Elenco più grande',
+  'screens.return.over': "Partita finita",
+  'screens.return.back': "Torna alla partita",
+  'screens.return.seconds': "Tempo per tornare: {seconds} {seconds|secondo|secondi}",
+  'screens.return.void': "La partita non conterà.",
+  'screens.return.late': "Il tempo è scaduto. Vince {name}.",
+  'screens.return.lateVoid': "Il tempo è scaduto. La partita non conta.",
+  'screens.return.gone': "Non puoi più tornare in questa partita.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

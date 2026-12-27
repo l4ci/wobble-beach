@@ -2,6 +2,10 @@ import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
 import { gameView } from '../game-view-load';
+import { createReturnLoader, type ReturnLoader } from '../online/return-load';
+import { adoptPageCertificate, pageCertificate } from '../../net/webrtc';
+import { localStorageKv } from '../../storage/local-storage-repository';
+import { KEYS } from '../../storage/keys';
 import { saveFile } from '../download';
 import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
@@ -9,6 +13,7 @@ import { clearMatchVariant } from '../../game/match-variant';
 import { mathRng } from '../../sim/rng';
 import { FRIENDS_CAN_WATCH } from '../../config/net';
 import { toast } from '../../ui/components/toast';
+import { loadLateTexts } from '../../i18n';
 import type { UiContext } from '../../ui/context';
 import type { MatchGroup } from './match';
 import type { InputGroup } from './input';
@@ -25,6 +30,8 @@ import type { AccountGroup } from './account';
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'] & { challenge: NonNullable<UiContext['actions']['online']['challenge']> };
+  /** The way back into an online match whose page was closed (#2964). */
+  returns: ReturnLoader;
   /** How this player looks to others: a tournament between devices shows it (#2892). */
   look(): WatchLook;
   /** The event clock (#1827): known server time, else device time. The weekend notice and the unticketed pay read it. */
@@ -39,7 +46,7 @@ interface OnlineInputs {
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
-  menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect'>;
+  menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect' | 'mainMenu'>;
   profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
@@ -53,11 +60,22 @@ const renderLeaderboard = (h: Pick<OnlineInputs, 'profileScreens'>): void => { c
 export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
   const eventNow = (): number => online.service?.eventNow() ?? Date.now();
-  const onlineActions = createOnlineActions({ ...h, online, eventNow });
-  return { online, onlineActions, look: () => (online.service ??= createOnlineService_(h)).look(), eventNow };
+  const kv = localStorageKv();
+  const returns = createReturnLoader(() => { try { return kv.get(KEYS.onlineReturn); } catch { return null; } }, async () => {
+    const { createOnlineReturns, browserReturnKeys, browserReturnLock } = await import('../online/return');
+    return createOnlineReturns({
+      app: h.core.host.app, kv, keys: browserReturnKeys(), lock: browserReturnLock(), build: h.match.debug.build, wallNow: () => Date.now(),
+      account: () => h.account.identity.view.session?.accountId ?? null, certificate: pageCertificate, adopt: adoptPageCertificate,
+      heldStreak: h.core.profiles.heldStreak, comeBack: order => service().comeBack(order), onHide: run => { addEventListener('pagehide', run); },
+      changed: () => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect]) if (!s.el.hidden) s.render(); },
+    });
+  }, async () => { const [{ onlineReturnTexts }] = await Promise.all([import('../../ui/components/online-return-texts'), loadLateTexts()]); return onlineReturnTexts; });
+  const service = () => online.service ??= createOnlineService_({ ...h, returns });
+  const onlineActions = createOnlineActions({ ...h, service, online, eventNow });
+  return { online, onlineActions, returns, look: () => service().look(), eventNow };
 }
 
-function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
+function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): ReturnType<typeof createOnlineService> {
   const { S, app } = h.core.host;
   const { inviteToken, recordLinkJoin, secret, recordLocalDeparture } = h.core.profiles;
   const { debug, deps } = h.match;
@@ -65,7 +83,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    matchCode: gameView.load,
+    matchCode: () => Promise.all([gameView.load(), h.returns.load()]), returns: h.returns,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,
@@ -90,9 +108,10 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     },
     rankedStarted: mode => h.account.rankedMode.played(mode),
     build: debug.build, replay: deps.replay,
-    openMatch: () => {
+    openMatch: resumed => {
       h.live.close();
-      h.match.lifecycle.started('online', 'new');   // once per handshake: a rematch opens a new match as well
+      h.match.lifecycle.started('online', resumed ? 'resume' : 'new');   // once per handshake: a rematch opens a new match as well
+      if (resumed) G.pickSetDaytime(app);
       // Build-time gate as in installDebug: a production build drops the debug fixtures with this branch.
       if (__WB_DEBUG_HOOK__ || import.meta.env.DEV) {
         const fixture = debug.fixture();
@@ -122,8 +141,8 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
   });
 }
 
-function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eventNow'>): OnlineGroup['onlineActions'] {
-  const svc = () => h.online.service ??= createOnlineService_(h);
+function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eventNow'> & { service(): ReturnType<typeof createOnlineService> }): OnlineGroup['onlineActions'] {
+  const svc = h.service;
   // Installed at start, not with the lazy service: the card must show an offline browser before any online attempt.
   const reach = watchReach(window, {
     set: r => onlineMatch(h.core.host.app).setReach(r),

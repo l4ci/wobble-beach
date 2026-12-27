@@ -57,11 +57,14 @@ export interface OnlineKit {
   createRunner: typeof createRunner;
   createPauseControl: typeof createPauseControl;
   switchChannel: typeof switchChannel;
-  sendHistory: typeof sendHistory;
 }
 let kit: OnlineKit | null = null;
 /** Installs the game-view factories; `null` takes them away again (tests). */
 export function installOnlineKit(k: OnlineKit | null): void { kit = k; }
+
+let tellHistory: typeof sendHistory | null = null;
+/** The answer to a page that lost the match (#2964); it comes with the code of the way back. Without it that page gets none. */
+export function installHistory(send: typeof sendHistory): void { tellHistory = send; }
 
 /** The line of a returned page while it plays the past again: the other side needs none of it. */
 const MUTE: Channel = { send() {}, onMessage: () => () => {} };
@@ -323,7 +326,7 @@ function receive(app: AppState, msg: NetMsg): void {
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
       if (msg.next === 0) {   // the page of the other side lost the match: it gets the inputs, once per link
-        if (!o.returning && o.channel) { o.returning = true; kit?.sendHistory(o.channel, o.lockstep, o.seed); }
+        if (!o.returning && o.channel) { o.returning = true; tellHistory?.(o.channel, o.lockstep, o.seed); }
         if (o.lockstep.verifiedThrough >= 0) break;   // else it may as well be a page that has not run a tick yet
       }
       // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.

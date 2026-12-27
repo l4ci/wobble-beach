@@ -1,17 +1,19 @@
 import type { AppState } from '../../game/state';
 import type { MatchTicket } from '@wobble/shared/protocol';
 import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
-import { departureCounts, isLive } from '../../game/online-match';
-import { createHistoryReader } from '../../game/online-history';
-import { dropOnlineReturn, readOnlineReturn, returnLeft, returnWindow, writeOnlineReturn, RETURN_NEWS_MS, type OnlineReturnRecord, type OnlineReturnRoom } from '../../game/online-return';
+import { departureCounts, installHistory, isLive } from '../../game/online-match';
+import { createHistoryReader, sendHistory } from '../../game/online-history';
+import { dropOnlineReturn, readOnlineReturn, returnLeft, returnWaitMs, writeOnlineReturn, RETURN_NEWS_MS, type OnlineReturnRecord, type OnlineReturnRoom } from '../../game/online-return';
 import type { HandshakeResult } from '../../net/handshake';
 import { createLockstep, type LockstepPast } from '../../net/lockstep';
 import { createMatchChain, type MatchChain } from '../../net/match-chain';
 import type { PeerLink } from '../../net/webrtc';
 import { SIM_VERSION } from '../../sim/version';
 import type { KeyValueStore } from '../../storage/kv-repository';
-import type { OnlineReturnView } from '../../ui/contracts/open-match';
+import type { OnlineReturnState } from '../../ui/contracts/open-match';
+import { comeBackSearch, type ReturnSearch } from './come-back';
 import type { ReturnKeys, ReturnLock } from './return-keys';
+export { browserReturnKeys, browserReturnLock } from './return-keys';
 
 /** A match that begins or goes on, as the online service hands it over for the record. */
 export interface ReturnMatch {
@@ -48,7 +50,7 @@ export interface OnlineReturnsDeps {
   adopt(c: RTCCertificate): void;
   /** The win streak that the running match holds back; null while none. */
   heldStreak(): number | null;
-  comeBack(order: ReturnOrder): Promise<boolean>;
+  comeBack(run: ReturnSearch): Promise<boolean>;
   /** The page is about to go. */
   onHide(run: () => void): void;
   changed(): void;
@@ -58,7 +60,7 @@ export interface OnlineReturns {
   began(m: ReturnMatch): void;
   /** The player left the match or began something else online. */
   left(): void;
-  view(): OnlineReturnView | null;
+  view(): OnlineReturnState | null;
   go(): void;
   /** Gives the match up, or puts the notice of an ended one away. */
   dismiss(): void;
@@ -100,6 +102,7 @@ function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<Lock
  */
 export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   const S = d.app.session, o = S.online;
+  installHistory(sendHistory);
   let release: (() => void) | null = null;
   /** The match that is recorded now. */
   let run: { m: ReturnMatch; chain: MatchChain; pushed: number; check: OnlineReturnRoom['check']; timer: ReturnType<typeof setInterval>; wroteAt: number } | null = null;
@@ -108,6 +111,11 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
   let offer: OnlineReturnRecord | null = null, going = false, poll: ReturnType<typeof setInterval> | undefined;
 
   const clear = (): void => { dropOnlineReturn(d.kv); d.keys.drop(); };
+  /** The stored match is not wanted any more, unless another page plays it. */
+  const forget = (): void => {
+    turn++; unpoll();
+    if (offer) { offer = null; clear(); d.changed(); } else void d.lock.free().then(free => { if (free && !run) clear(); });
+  };
   const unlock = (): void => { release?.(); release = null; };
   function record(): OnlineReturnRecord | null {
     if (!run) return null;
@@ -118,7 +126,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       score: [...S.match.score], sets: [...S.match.sets], counts: departureCounts(o, S.match, 'silent'),
       room: {
         code: c.code, seat, peer: m.peer, quick: c.quick, privateRoom: !!c.privateRoom, ranked: c.policy.rated, rankedMode: c.rankedMode, challenge: m.challenge, result: m.result,
-        weekendFactor: m.weekendFactor, ticket: m.ticket, streak: d.heldStreak(), window: returnWindow(!!o.control?.confirmedScoreless, c.policy.scorelessDepartureCounts),
+        weekendFactor: m.weekendFactor, ticket: m.ticket, streak: d.heldStreak(), waitMs: returnWaitMs(!!o.control?.confirmedScoreless, c.policy.scorelessDepartureCounts),
         away: [...o.away], pause, check: run.check,
       },
     };
@@ -183,7 +191,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     let back = false;
     if (cert && leftMs > 0) {
       d.adopt(cert);
-      back = await d.comeBack({ side: r.side, room, leftMs, away, past: l => askPast(l, r.side, room) }).catch(() => false);
+      back = await d.comeBack(comeBackSearch({ side: r.side, room, leftMs, away, past: l => askPast(l, r.side, room) })).catch(() => false);
     }
     going = false;
     if (back) { offer = null; unpoll(); return; }
@@ -206,15 +214,16 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
         write();
       };
       if (release) { start(); return; }
-      void Promise.all([d.lock.take(), d.certificate().then(c => (c ? d.keys.put(c) : false))]).then(([lock, kept]) => {
-        if (mine !== turn || !lock || !kept) { lock?.(); return; }
+      void (async () => {
+        const lock = await d.lock.take();   // before the store: another page may keep its match there
+        if (!lock) return;
+        const c = await d.certificate();
+        if (mine !== turn || !c || !await d.keys.put(c) || mine !== turn) { lock(); return; }
         release = lock; start();
-      });
+      })();
     },
     left() {
-      if (run) { stop(); return; }
-      turn++;
-      if (offer) { offer = null; unpoll(); clear(); d.changed(); }
+      if (run) stop(); else forget();
     },
     view() {
       const r = offer;
@@ -225,7 +234,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       return r.account === d.account() ? { ...base, state: 'away', seconds: Math.ceil(returnLeft(r, r.room, d.wallNow()) / 1000), counts: r.counts === true } : null;
     },
     go: () => { void go(); },
-    dismiss() { if (going) return; turn++; offer = null; unpoll(); clear(); d.changed(); },
+    dismiss() { if (!going) forget(); },
     async look() {
       if (poll !== undefined || run) return;
       poll = setInterval(() => { void step(); }, 1_000);

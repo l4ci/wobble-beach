@@ -254,4 +254,11 @@ export const trLateScreens = {
   'screens.career.replay': "Tekrar oyna",
   "screens.publicProfile.provisional": "geçici",
   "screens.inv.largerList": "Daha büyük liste",
+  'screens.return.over': "Maç bitti",
+  'screens.return.back': "Maça dön",
+  'screens.return.seconds': "Dönmek için {seconds}{seconds||} saniye kaldı",
+  'screens.return.void': "Maç sayılmayacak.",
+  'screens.return.late': "Süre doldu. {name} kazandı.",
+  'screens.return.lateVoid': "Süre doldu. Maç sayılmıyor.",
+  'screens.return.gone': "Bu maça artık dönemezsin.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

@@ -29,7 +29,7 @@ export interface OnlineReturnRoom {
   /** The win streak before the match took it away; null while it did not. */
   streak: number | null;
   /** How long the other side waits for a page that is gone now. */
-  window: number;
+  waitMs: number;
   away: [number, number];
   pause: PauseMemory;
   /** The confirmed inputs up to `tick` as one digest: the inputs that come back must be these. */
@@ -80,10 +80,10 @@ function roomOf(v: unknown): OnlineReturnRoom | null {
   const result = resultOf(v.result), pause = pauseOf(v.pause), c = v.check;
   if (!result || !pause || !text(v.code) || !text(v.seat) || !text(v.peer) || !flag(v.quick) || !flag(v.privateRoom) || !flag(v.ranked) || !flag(v.challenge)
     || !(v.rankedMode === null || v.rankedMode === 'classic' || v.rankedMode === 'turbo') || !amount(v.weekendFactor) || !orNull(isMatchTicket)(v.ticket)
-    || !orNull(natural)(v.streak) || !amount(v.window) || !pair(v.away) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
+    || !orNull(natural)(v.streak) || !amount(v.waitMs) || !pair(v.away) || !(c === null || (isObj(c) && natural(c.tick) && text(c.digest)))) return null;
   return {
     code: v.code, seat: v.seat, peer: v.peer, quick: v.quick, privateRoom: v.privateRoom, ranked: v.ranked, rankedMode: v.rankedMode, challenge: v.challenge, result,
-    weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, window: Math.min(v.window, RECONNECT_MS), away: [v.away[0], v.away[1]], pause,
+    weekendFactor: v.weekendFactor, ticket: v.ticket, streak: v.streak, waitMs: Math.min(v.waitMs, RECONNECT_MS), away: [v.away[0], v.away[1]], pause,
     check: c === null ? null : { tick: c.tick as number, digest: c.digest as string },
   };
 }
@@ -106,9 +106,9 @@ export function dropOnlineReturn(kv: KeyValueStore): void { try { kv.remove(KEYS
 /** A page that is not back in the match by then gives its seat up this long before the other side stops waiting: that side must see an empty seat. */
 const RETURN_MARGIN_MS = 2_000;
 /** How long the page that comes back at `now` (wall clock) still has; 0 when the time is over. A clock that went back gives no extra time. */
-export function returnLeft(r: Pick<OnlineReturnRecord, 'at' | 'side'>, room: Pick<OnlineReturnRoom, 'window' | 'away'>, now: number): number {
-  const window = Math.max(0, room.window - room.away[r.side] - RETURN_MARGIN_MS);
-  return Math.max(0, Math.min(window, r.at + window - now));
+export function returnLeft(r: Pick<OnlineReturnRecord, 'at' | 'side'>, room: Pick<OnlineReturnRoom, 'waitMs' | 'away'>, now: number): number {
+  const span = Math.max(0, room.waitMs - room.away[r.side] - RETURN_MARGIN_MS);
+  return Math.max(0, Math.min(span, r.at + span - now));
 }
-/** The window of a side that goes now, as the other side counts it (`linkLost`). */
-export const returnWindow = (scorelessPause: boolean, scorelessCounts: boolean): number => (scorelessPause && !scorelessCounts ? SCORELESS_ABANDON_MS : RECONNECT_MS);
+/** How long the other side waits for one that goes now (`linkLost`). */
+export const returnWaitMs = (scorelessPause: boolean, scorelessCounts: boolean): number => (scorelessPause && !scorelessCounts ? SCORELESS_ABANDON_MS : RECONNECT_MS);

@@ -13,10 +13,14 @@ export interface OpenMatchView {
  * An online match of a page that was closed or crashed (#2964), the player's side first. `away`: the other player still waits;
  * `joining`: this page looks for them; `over`: the time is over.
  */
-export type OnlineReturnView = { opponent: string; sets: readonly [number, number]; score: readonly [number, number] } & (
+export type OnlineReturnState = { opponent: string; sets: readonly [number, number]; score: readonly [number, number] } & (
   | { state: 'away'; seconds: number; /** Leaving now counts as a loss. */ counts: boolean }
   | { state: 'joining' }
   | { state: 'over'; /** Null: nobody knows how it ended. */ counts: boolean | null });
+
+/** `sure`: what giving up means. */
+export interface OnlineReturnTexts { title: string; line: string; go: string; sure?: string }
+export type OnlineReturnView = OnlineReturnState & { texts: OnlineReturnTexts };
 
 /** The open bot match of the shown profile: the app owns the store, the clock and the rebuild. */
 export interface OpenMatchPorts {

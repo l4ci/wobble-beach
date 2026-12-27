@@ -43,7 +43,7 @@ type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
-  Pick<OnlineGroup, 'online'> &
+  Pick<OnlineGroup, 'online' | 'returns'> &
   Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenHandles' | 'screenNav' | 'screenLeave'> &
   Pick<UiContextGroup, 'setLanguage' | 'uiCtx'> &
   Pick<InputGroup, 'settingsUi'>;
@@ -145,7 +145,10 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
       return;
     case 'show-settings': h.settingsUi.showSettings(); return;
     case 'show-account': h.menu.showContainer(); h.profileScreen.leave(); h.accountScreen.show(); return;
-    case 'join-room': joinRoomLink({ onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, fx.code); return;
+    case 'join-room':
+      // The address of a closed page (#2964): the menu offers the way back into its match.
+      if (h.returns.holds(fx.code)) { updateRoomAddress(location, history, null); return; }
+      joinRoomLink({ onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, fx.code); return;
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;
     case 'main-menu': h.session.toMainMenu(); return;

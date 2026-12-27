@@ -1,0 +1,66 @@
+import { RANKED, UNRATED } from '../../config/match-policy';
+import type { OnlineConnOps } from '../../game/online-conn';
+import type { OnlineReturn } from '../../game/online-match';
+import type { HandshakeResult } from '../../net/handshake';
+import { ConnectError, type PeerLink } from '../../net/webrtc';
+import type { SeatTimers } from './match-ticket';
+import { createReconnect, type ReconnectPorts } from './reconnect';
+import type { ReturnOrder } from './return';
+import type { OnlineAttempt, OnlineAttemptState, OnlineSession } from './session';
+
+/** The parts of the online service that the search uses. */
+export interface SearchTools {
+  attempts: OnlineSession['attempts'];
+  /** A fresh attempt, without the player's own start of something else. */
+  clearAttempt(): void;
+  /** While it looks, the match runs for the server. */
+  searching(on: boolean): void;
+  isSearching(): boolean;
+  ports: ReconnectPorts<OnlineAttemptState>;
+  conn: Pick<OnlineConnOps, 'apply'>;
+  holdSeat(token: string): void;
+  now(): number;
+  timers: SeatTimers;
+  play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { resume: OnlineReturn; weekendFactor: number }): void;
+}
+export type ReturnSearch = (tools: SearchTools) => Promise<boolean>;
+export const comeBackSearch = (order: ReturnOrder): ReturnSearch => tools => find(tools, order);
+
+/** Looks for the player who waits, asks for the inputs, and goes on with the match (#2964). Never past the time that is left. */
+async function find(x: SearchTools, { side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
+  const { attempts, clearAttempt, conn, timers, now } = x;
+  x.searching(true); clearAttempt();
+  const g = attempts.current(), policy = was.ranked ? RANKED : UNRATED, since = now();
+  let until = since + leftMs, missing = 0;
+  if (was.quick) conn.apply({ type: 'quick', policy, rankedMode: was.rankedMode, since });
+  if (side === 0) { conn.apply({ type: 'hosting', privateRoom: was.privateRoom, policy }); conn.apply({ type: 'roomCode', code: was.code }); conn.apply({ type: 'connecting' }); }
+  else conn.apply({ type: 'joining', code: was.code, privateRoom: was.privateRoom, policy });
+  x.holdSeat(was.seat);
+  g.run(r => { r.pinned = was.peer; r.ticket = was.ticket; if (was.challenge) r.challengeRules = was.result.rules; });
+  const finder = createReconnect<OnlineAttemptState>({
+    ...x.ports, linkNeeded: () => true, playlist: undefined, phase: () => 'reconnecting', reconnectSince: () => since,
+    match: { checkDeadlines() {}, reconnectDeadline: () => until, holdsResult: () => false, linkLost() {}, linkRestored() {} },
+    // The room is gone: the other player ended the match or left too.
+    connectPeer: options => x.ports.connectPeer(options).catch(e => { if (e instanceof ConnectError && e.reason === 'not-found' && ++missing === 3) until = 0; throw e; }),
+  });
+  // The socket closes with the attempt at the latest here, so the other player's wait ends as it does for a page that never came back.
+  const over = (): void => { if (x.isSearching() && g.isCurrent()) { x.searching(false); clearAttempt(); } };
+  const limit = timers.set(over, leftMs);
+  while (g.isCurrent() && now() < until) {
+    await finder.reconnect(g);
+    const l = g.run(r => (r.linkState === 'up' ? r.link : null));
+    if (!l) break;
+    try {
+      const got = await past(l);
+      if (!g.isCurrent()) return false;
+      if (now() >= until || g.run(r => r.link) !== l) { l.close(); continue; }
+      x.searching(false); timers.clear(limit);
+      const at = now(), gone: [number, number] = [...away];
+      gone[side]! += at - since;
+      x.play(g, was.result, side, l, { weekendFactor: was.weekendFactor, resume: { past: got, pause: was.pause, away: gone, leftMs: until - at } });
+      return true;
+    } catch (e) { l.close(); if (e instanceof Error && e.name === 'OtherMatch') break; }   // asked again, they are the same
+  }
+  timers.clear(limit); over();
+  return false;
+}

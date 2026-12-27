@@ -254,4 +254,11 @@ export const frLateScreens = {
   'screens.career.replay': "Rejouer",
   "screens.publicProfile.provisional": "provisoire",
   "screens.inv.largerList": "Liste plus grande",
+  'screens.return.over': "Match terminé",
+  'screens.return.back': "Retour au match",
+  'screens.return.seconds': "Encore {seconds} {seconds|seconde|secondes} pour revenir",
+  'screens.return.void': "Le match ne comptera pas.",
+  'screens.return.late': "Le temps est écoulé. {name} gagne.",
+  'screens.return.lateVoid': "Le temps est écoulé. Le match ne compte pas.",
+  'screens.return.gone': "Tu ne peux plus revenir dans ce match.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;
