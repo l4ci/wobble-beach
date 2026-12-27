@@ -111,9 +111,11 @@ const preloadLinks = (files: string[]): string => files.map(f => `<link rel="mod
 
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
 function languageEntriesPlugin(): Plugin {
+  let apiOrigin = '';
   return {
     name: 'wobble-language-entries',
     enforce: 'post',
+    configResolved(config) { apiOrigin = String(config.env.VITE_API_ORIGIN ?? ''); },
     transformIndexHtml: { order: 'post', handler: rootEntry },
     generateBundle(_options, bundle) {
       const entry = bundle['index.html'];
@@ -147,7 +149,7 @@ function languageEntriesPlugin(): Plugin {
       // `lang` is the language the page shows: its table decides which font subsets load.
       const { stages, unstaged } = lazyStages(bundle, new Set([...entryChunks, ...boot]), stageOf);
       this.emitFile({ type: 'asset', fileName: '.vite/first-load.json', source: JSON.stringify({
-        version: 2, production: process.env.WB_DEBUG_HOOK !== '1', entries: firstLoads, stages, unstaged,
+        version: 2, production: process.env.WB_DEBUG_HOOK !== '1', apiOrigin, entries: firstLoads, stages, unstaged,
       }, null, 2) });
     },
   };
