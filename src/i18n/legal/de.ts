@@ -115,6 +115,8 @@ Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, 
 
 Öffentliche Online-Partien (Quick-Match, Ranked und Wochen-Event) können andere mit einigen Sekunden Verzögerung ansehen, auch ohne Konto. Dafür senden beide Geräte Profilname, Flagge und Aussehen beider Spieler, die Einstellungen der Partie und ob du angemeldet bist an meinen Server. Eines der Geräte sendet auch den Spielstand. Sobald jemand zusieht, kommen die Steuereingaben dazu. Der Server hält diese Daten nur im Arbeitsspeicher und löscht sie wenige Minuten nach der Partie. Zuschauer sehen weder deine IP-Adresse noch dein Konto. Private Partien sind nicht zu sehen. Bist du angemeldet und verbirgst deinen Online-Status, ist auch deine öffentliche Partie nicht zu sehen.
 
+Turniere mit Freunden: Wer einen Turnierraum öffnet oder betritt, sendet Profilname, Flagge und Aussehen an meinen Server. Alle im Raum sehen diese Angaben, den Turnierbaum und die Ergebnisse. Der Server hält sie nur im Arbeitsspeicher und löscht sie spätestens zehn Minuten nach dem Ende des Turniers. Solange nutzt er auch die IP-Adresse, um Räume zu begrenzen und Sperren für einen Raum umzusetzen. Dein Browser merkt sich den Raum, bis du den Tab schließt.
+
 Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.

@@ -14,8 +14,8 @@ export function ruleControlsHtml(prefix: string, customPrefix: string): string {
         <div id="${prefix}custom">${customRuleRowsHtml(customPrefix)}</div>`;
 }
 
-/** The caller owns the local draft and rerender callback, including its focus-preserving boundary. */
-export function mountRuleControls(prefix: string, customPrefix: string, rules: RuleInputs, onChange: () => void): () => void {
+/** The caller owns the local draft and rerender callback, including its focus-preserving boundary; `maxSets` bounds the choice of sets. */
+export function mountRuleControls(prefix: string, customPrefix: string, rules: Omit<RuleInputs, 'mode'>, onChange: () => void, maxSets: () => number = () => 5): () => void {
   const custom = rules.custom;
   // Keep these controls mounted: rebuilding chips would remove keyboard focus.
   const modeButtons = [...$(prefix + 'rules').querySelectorAll('button')];
@@ -32,10 +32,10 @@ export function mountRuleControls(prefix: string, customPrefix: string, rules: R
       button.setAttribute('aria-pressed', String(selected));
     });
     chips($(prefix + 'speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; onChange(); });
-    dropdown($(prefix + 'sets'), setsChoices(), rules.setsMode, v => { rules.setsMode = v; onChange(); }, { ariaLabel: t('menu.setup.sets') });
+    dropdown($(prefix + 'sets'), setsChoices().filter(o => o.value <= maxSets()), rules.setsMode, v => { rules.setsMode = v; onChange(); }, { ariaLabel: t('menu.setup.sets') });
     $(prefix + 'speed').parentElement!.hidden = $(prefix + 'sets').parentElement!.hidden = custom.on;
     const box = $(prefix + 'custom');
     box.hidden = !custom.on;
-    if (custom.on) renderCustomRuleControls(customPrefix, custom, false, onChange);
+    if (custom.on) renderCustomRuleControls(customPrefix, custom, false, onChange, maxSets());
   };
 }

@@ -60,6 +60,13 @@ control-bar per-state-atom
 control-hint composition
 controls-compact per-state-atom
 credits composition
+cup-end composition
+cup-ended composition
+cup-new composition
+cup-room-guest composition
+cup-room-host composition
+cup-run-ready composition
+cup-run-wait composition
 device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom
@@ -134,6 +141,7 @@ legal-page single-sheet-atom
 level-ring per-state-atom
 line-chart per-state-atom
 board-hosts per-state-atom
+match-viewers composition
 menu-brand per-state-atom
 menu-button per-state-atom
 modal-popup composition

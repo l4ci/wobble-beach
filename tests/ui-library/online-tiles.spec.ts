@@ -2,6 +2,8 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
 
+const narrow = (viewport: string) => parseInt(viewport, 10) < 640;
+
 // Exercise the real screen factory, its live account label and production CSS.
 for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800']) for (const locale of LANGS) {
   test(`Online tiles #1888: same size and whole labels at ${viewport} (${locale})`, async ({ page }) => {
@@ -16,27 +18,28 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
       const cards = root.querySelector('.cards')!;
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!;
       const picture = (el: Element) => el.querySelector<HTMLCanvasElement>('.mode-scene[data-ready]')?.toDataURL();
-      const friend = root.querySelector<HTMLElement>('#oc-friend')!;
+      const friend = root.querySelector<HTMLElement>('#oc-friend')!, cup = root.querySelector<HTMLElement>('#oc-cup')!;
+      const tiles = [quick, ranked, friend, cup], first = quick.getBoundingClientRect();
       const card = root.querySelector('.online-card')!.getBoundingClientRect();
       return {
         order: [...cards.children].map(c => c.id),
-        distinct: new Set([quick, ranked, friend].map(picture)).size === 3,
-        // #2588: Invite a friend is a tile like the other two, in the same row; the leaderboard link is gone.
-        oneRow: [quick, ranked, friend].every(el => Math.abs(el.getBoundingClientRect().top - quick.getBoundingClientRect().top) <= 1),
-        inCard: [quick, ranked, friend].every(el => el.getBoundingClientRect().left >= card.left - 1 && el.getBoundingClientRect().right <= card.right + 1),
+        distinct: new Set(tiles.map(picture)).size === 4,
+        // #2588: Invite a friend is a tile like the others; the leaderboard link is gone. #2892: with the tournament they are four, two by two on a narrow window.
+        firstRow: tiles.filter(el => Math.abs(el.getBoundingClientRect().top - first.top) <= 1).length,
+        inCard: tiles.every(el => el.getBoundingClientRect().left >= card.left - 1 && el.getBoundingClientRect().right <= card.right + 1),
         link: root.querySelectorAll('#oc-leaderboard, .oc-link').length,
         // #1439 Q3: only a narrow window under 667 px height may scroll.
         scrolls: cards.scrollHeight > cards.clientHeight + 1,
-        tiles: [quick, ranked, friend].map(el => {
+        tiles: tiles.map(el => {
           const box = el.getBoundingClientRect(), art = el.querySelector('.mode-scene')!.getBoundingClientRect();
           const name = el.querySelector<HTMLElement>('.mode-name')!, text = name.getBoundingClientRect();
-          return { sameSize: Math.abs(box.width - bot.width) <= 1 && Math.abs(box.height - bot.height) <= 1,
+          return { sameSize: Math.abs(box.width - first.width) <= 1 && Math.abs(box.height - bot.height) <= 1,
             pictureAbove: art.bottom <= text.top + 1,
             labelWhole: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && text.bottom <= box.bottom && art.top >= box.top };
         }),
       };
-    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, oneRow: true, inCard: true, link: 0, scrolls: viewport === '320x568' || viewport === '568x320' ? expect.any(Boolean) : false, tiles: [
-      { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true },
+    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, firstRow: narrow(viewport) ? 2 : 4, inCard: true, link: 0, scrolls: viewport === '320x568' || viewport === '568x320' ? expect.any(Boolean) : false, tiles: [
+      ...Array.from({ length: 4 }, () => ({ sameSize: true, pictureAbove: true, labelWhole: true })),
     ] });
   });
 }
@@ -63,11 +66,11 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
     });
     const facts = await frame.locator('#m-sub .cards').evaluate(cards => {
       const bot = cards.querySelector('[data-mode="bot"]')!.getBoundingClientRect();
-      // Three search tiles in a row cannot match the width of two Solo tiles (Purist, one column): then the height is the shared size (#2588).
-      const widthShared = !cards.querySelector('#mode-career[hidden]') || cards.ownerDocument.defaultView!.innerWidth >= 640 && cards.ownerDocument.defaultView!.innerHeight <= 520;
-      return { groups: [...cards.children].map(c => c.id), sameSize: ['#oc-quick', '#oc-ranked', '#oc-friend'].every(id => {
+      // The four Online tiles do not share the width of the Solo tiles (#2892); the height is the shared size (#2588).
+      const quick = cards.querySelector('#oc-quick')!.getBoundingClientRect();
+      return { groups: [...cards.children].map(c => c.id), sameSize: ['#oc-quick', '#oc-ranked', '#oc-friend', '#oc-cup'].every(id => {
         const box = cards.querySelector(id)!.getBoundingClientRect();
-        return (!widthShared || Math.abs(box.width - bot.width) <= 1) && Math.abs(box.height - bot.height) <= 1;
+        return Math.abs(box.width - quick.width) <= 1 && Math.abs(box.height - bot.height) <= 1;
       }) };
     });
     expect(facts).toEqual({ groups: ['mg-online', 'mg-solo', 'mg-local'], sameSize: true });

@@ -244,7 +244,7 @@ test('play screen: banner, tiles and Online card fit in portrait and landscape; 
         // every tile name stays inside its tile
         nameOutside: [...root.querySelectorAll<HTMLElement>('.modebtn')].filter(tile => { const n = tile.querySelector<HTMLElement>('.mode-name')!, t = tile.getBoundingClientRect(), r = n.getBoundingClientRect(); return n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.bottom > t.bottom || r.top < t.top || r.left < t.left || r.right > t.right; }).length };
     }, mayScroll);
-    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 7, tiles: 7, nameOutside: 0 });
+    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 8, tiles: 8, nameOutside: 0 });
   }
 });
 

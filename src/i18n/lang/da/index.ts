@@ -2,6 +2,7 @@ import { daQuests } from './quests';
 import { daCareer } from './career';
 import { daWeeklyEvent } from './weekly-event';
 import { daWatch } from './watch';
+import { daCup } from './cup';
 import { daAdmin } from './admin';
 import { daLegal } from './legal';
 import { daAccount } from './account';
@@ -14,4 +15,4 @@ import { daData } from './data';
 import { daMeta } from './meta';
 import { daOnline } from './online';
 
-export const da = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daWatch, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal } satisfies Record<MsgKey, Msg>;
+export const da = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daWatch, ...daCup, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal } satisfies Record<MsgKey, Msg>;

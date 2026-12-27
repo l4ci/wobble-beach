@@ -1,5 +1,5 @@
 /** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
-export type DynamicScreenRoute = 'mode' | 'stats' | 'pause' | 'missing' | 'news' | 'player';
+export type DynamicScreenRoute = 'mode' | 'stats' | 'pause' | 'missing' | 'news' | 'player' | 'cup';
 export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career';
 
 export interface ScreenMeta {
@@ -58,6 +58,8 @@ const SCREEN_META = {
   // Running matches of others (#2895), opened from the play screen, and the one on show; its court is the background.
   'm-watch': { group: 'menu', primary: { back: true }, path: '/watch', backButton: 'wl-back', zoom: true, emptyBeach: true, rerender: true },
   'm-watch-view': { group: 'menu', primary: { back: true }, path: '/watch/match', backButton: 'wv-back', emptyBeach: true, rerender: true },
+  // Tournaments between devices (#2892): `route()` writes `/t`, or `/t/<token>` in a room; that address is the link friends get.
+  'm-cup': { route: 'cup', group: 'menu', primary: { back: true }, backButton: 'cup-back', zoom: true, emptyBeach: true, rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
   'm-zoom': { group: 'menu', primary: 'zoom-slider', backButton: 'zoom-cancel', directBack: true, rerender: true },
   // The own profile card (#2325 T4), opened from the menu under the home profile button (#2888); Edit, Statistics and the public profile step on from it.

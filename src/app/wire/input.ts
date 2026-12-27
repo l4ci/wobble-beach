@@ -20,6 +20,8 @@ import { menuBtn, menuEl } from '../../ui/device';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { RoutingGroup } from './routing';
+import type { OnlineGroup } from './online';
+import { matchViewers } from '../online-link';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
 import type { AppCore } from '../core';
 
@@ -31,6 +33,7 @@ export interface InputGroup {
 
 interface InputInputs {
   core: AppCore;
+  online: Pick<OnlineGroup, 'online'>;
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera' | 'sceneryView'>;
@@ -38,7 +41,7 @@ interface InputInputs {
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'watchView' | 'zoomBar' | 'onboarding' | 'inventory'>;
   /** Player input that supersedes a held session-gated address (#2521); pointer and keys report it in navigation. */
   userActed(): void;
-  matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
+  matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'matchViewers' | 'tiltHud' | 'hud'>;
 }
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
@@ -144,7 +147,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     screenCamera: h.routing.screenCamera,
     sceneryView: h.routing.sceneryView,
     homeView: () => { const { width, height } = h.routing.menuSceneLayout.home(); return { width, height, camera: h.routing.homeCamera.target() }; },
-    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, openMatch: h.match.deps.openMatch, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
+    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, openMatch: h.match.deps.openMatch, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.matchScreens.matchViewers.render(matchViewers(app, h.online.online.service?.viewers())); h.settingsUi.update(); }, ctx: ctx(),
     // Per tick: update the tilt buttons and the hint variant (idempotent, writes only on change)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();
