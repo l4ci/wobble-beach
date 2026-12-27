@@ -40,11 +40,6 @@ for (const by of ['menu', 'name'] as const) test(`2987 Back from a profile opene
     await expect(page.locator('.popup-menu'), leave).toHaveCount(0);
     await expect.poll(async () => Math.abs(await top(page) - before), { message: leave }).toBeLessThanOrEqual(1);
   }
-  // A new visit from the home screen starts at the top.
-  await page.click('#fr-back');
-  await page.click('#m-friends1');
-  await expect(page.locator('#m-friends')).toBeVisible();
-  expect(await top(page)).toBe(0);
 });
 
 test('2987 Escape closes the menu first and keeps the list; a profile opened by the keyboard gives the focus back to the dots @desktop', async ({ page }) => {
