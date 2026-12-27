@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -227,6 +228,22 @@ test('an address of a late card opens it before the menu shows @desktop', async 
   await expectBooted(page, '#m-settings');
 });
 
+// #2980: the setup needs its bracket too. The address stays, and Back does not lead to a menu the player never saw.
+for (const address of ['/play/tournament', '/tournament', '/match/tournament']) {
+  test(`the address ${address} opens the tournament setup before the menu shows @desktop`, async ({ page }) => {
+    await seedPage(page, { preset: PRESETS.playerGold });
+    const part = await hold(page, /\/assets\/tournament-overlay-[\w-]{8}\.js$/);
+    await page.goto(`/dist/index.html?wblazy=1#${address}`);
+    const entries = await page.evaluate(() => history.length);
+    await expect.poll(part.asked).toBe(true);
+    await expect(page.locator('#boot-loading')).toBeVisible();
+    expect(await page.evaluate(() => location.hash)).toBe(`#${address}`);
+    part.release();
+    await expectBooted(page, '#m-tour');
+    expect(await page.evaluate(() => [location.hash, history.length])).toEqual(['#/play/tournament', entries]);
+  });
+}
+
 test('an address of a late card whose texts fail starts the game, and the notice opens the card @desktop', async ({ page }, info) => {
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await seedPage(page, { preset: PRESETS.playerGold });
@@ -353,8 +370,13 @@ test('a tournament that fails to load says so, the retry opens it, and notices l
 });
 
 test('a bot match starts without the code of online matches @desktop', async ({ page }) => {
+  // The code has files of its own; without them this test would pass with the code back in the match view.
+  const files = readdirSync('dist/assets');
+  for (const name of ['online-match-code', 'online-connection']) expect(files.filter(f => new RegExp(`^${name}-[\\w-]{8}\\.js$`).test(f))).toHaveLength(1);
+  const asked: string[] = [];
+  await page.route(/\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/, route => { asked.push(route.request().url()); return route.abort('internetdisconnected'); });
   await boot(page);
-  await page.route(/\/assets\/online-(match-code|connection)-[\w-]{8}\.js$/, route => route.abort('internetdisconnected'));
   await startBotMatch(page);
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  expect(asked).toEqual([]);
 });

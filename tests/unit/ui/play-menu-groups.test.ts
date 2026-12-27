@@ -100,3 +100,17 @@ it('keeps the Play screen until both tournament screens are loaded, then opens t
   arrive();
   expect([p.router.visible(), p.tournament.hidden]).toEqual(['m-tour', false]);
 });
+
+// #2980: the setup that arrives late starts the mode the player tapped for it, whatever was tapped in between.
+it.each([['tournament', 'bot', 'm-tour'], ['bot', 'tournament', 'm-step2']] as const)('a late %s setup brings its mode back after a look at %s', (late, other, screen) => {
+  let arrive: () => void = () => {};
+  const p = playScreen(SIGNED_IN, { [late === 'bot' ? 'whenMatchSetup' : 'whenTournament']: (then: () => void) => { arrive = then; } });
+  p.modes.select(late, true);
+  p.modes.select(other, true);
+  expect(p.session.mode).toBe(other);
+  p.popTo('m-sub');
+  const defaults = vi.mocked(p.applyModeDefaults).mock.calls.length;
+  arrive();
+  expect([p.router.visible(), p.session.mode]).toEqual([screen, late]);
+  expect(vi.mocked(p.applyModeDefaults).mock.calls.length - defaults).toBe(late === 'bot' ? 1 : 0);
+});
