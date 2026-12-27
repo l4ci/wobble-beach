@@ -1,3 +1,4 @@
+import type {} from '../match-viewers-fixture';
 import type { WatchLook, WatchMatch } from '@wobble/shared/protocol';
 import { t, type TextKey } from '../../../src/i18n';
 import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../../../src/ui/contracts/live-watch';
@@ -166,5 +167,37 @@ const viewCases: LibraryCase[] = [
   ]),
 ];
 
+const EYE = '#match-viewers:not([hidden]) .live-count';
+let viewers: (n: number) => void = () => {};
+const playersCase: LibraryCase = {
+  ...decl('match-viewers'), title: 'Watch live · number of spectators for the players', group: 'Screens',
+  description: 'In an online match both players see the eye with the number of spectators beside the menu button; with nobody watching there is none. On narrow phones held upright, where the score reaches up to the button, it stands under the score. It never covers the score, the names or a control, and nothing moves when it comes.',
+  sources: [{ file: 'src/ui/components/match-viewers.ts', symbol: 'mountMatchViewers', selector: '#match-viewers' }], owners: ['match-viewers'], obligations: ['The message that carries the number is covered by server tests and the engine spec with real players.'],
+  capabilities: 'Controlled number over the real HUD backdrop and toolbar. No match, transport or clock.',
+  expectations: [
+    { state: 'one', selector: `${EYE}[role=img]`, act: () => viewers(1) },
+    { state: 'one', selector: `${EYE} b`, text: '1' },
+    { state: 'some', selector: `${EYE} b`, text: '12', act: () => viewers(12) },
+    { state: 'full', selector: `${EYE} b`, text: '100', act: () => viewers(100) },
+    { state: 'none', selector: '#match-viewers[hidden]', act: () => viewers(0) },
+  ],
+  async mount(fixture) {
+    const svc = await serviceModel(fixture, { profile: true, sessionMode: 'online', matchPhase: 'play' });
+    const backdrop = await (await import('./canvas')).mountMatchBackdrop(fixture, svc.ctx);
+    const [{ mountMatchViewers }, { scoreBlockRows }, { fitView }] = await Promise.all([import('../../../src/ui/components/match-viewers'), import('../../../src/render/hud'), import('../../../src/render/view')]);
+    const score = () => scoreBlockRows(fitView, undefined, backdrop.sets, backdrop.toolbar.bounds());
+    const eye = mountMatchViewers(document.body, { controls: backdrop.toolbar.bounds, score });
+    let current = 0;
+    viewers = n => { current = n; eye.render(n); };
+    // The game renders it with every frame.
+    window.addEventListener('resize', () => { requestAnimationFrame(() => eye.render(current)); });
+    // A running match has no gear; the spec shows it too, for the corner of an online pause.
+    const gear = (visible: boolean): void => { backdrop.toolbar.update({ visible }); };
+    gear(false);
+    window.__matchViewersFixture = { set: viewers, score, gear };
+    viewers(1);
+  },
+};
+
 /** Canonical group export consumed by manifest discovery. */
-export const catalogCases: LibraryCase[] = [stripCase, ...listCases, ...viewCases];
+export const catalogCases: LibraryCase[] = [stripCase, ...listCases, ...viewCases, playersCase];

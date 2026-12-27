@@ -6,6 +6,7 @@ import { buildMatch } from './wire/match';
 import { buildVisits } from './wire/visits';
 import { buildLiveWatch } from './wire/live-watch';
 import { buildOnline } from './wire/online';
+import { buildOnlineTournament } from './wire/online-tournament';
 import { buildRouting, type RoutingGroup } from './wire/routing';
 import { buildUiContext } from './wire/ui-context';
 import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
@@ -110,8 +111,9 @@ export function wire(core: AppCore): Wired {
   });
   account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
   resetChallengeIdentity = challenges.reset;
+  const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const context = buildUiContext({
-    challenges, live,
+    challenges, live, cup,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     input: inputSlot.ref,
@@ -126,7 +128,7 @@ export function wire(core: AppCore): Wired {
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
   challengePrompt = mountFriendChallenge(document.getElementById('menu')!, challenges);
-  const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
+  const input = inputSlot.bind(buildInput({ core, online, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
     ...menuScreens, ...profileScreens, ...matchScreens, ...menu, ...input,
@@ -139,10 +141,10 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => {
       account.presence.match(inMatch(core.host.app)); challenges.update();
-      h.frame.step(); audio.frame();
+      h.frame.step(); audio.frame(); cup.update();
       account.presence.match(inMatch(core.host.app)); challenges.update();
     },
-    openRoomLink: () => { h.navigation.start(); },
+    openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) cup.resume(); },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, rerenderVisible: () => { h.rerenderAllVisible(); }, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },

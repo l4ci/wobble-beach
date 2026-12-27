@@ -55,3 +55,7 @@ export { LEGACY_MILESTONE_LEVELS } from '../../src/data/level-rewards';
 export { milestoneItemsUpTo } from '../../src/profile/economy';
 // The reconciliation report (#1513) puts the level gold of the server's XP into the client's own level frame.
 export { levelFor } from '../../src/profile/level';
+// Tournaments between devices (#2892): the client's bracket, so both sides build the same tree from the same draw.
+export { buildTree, podium, resolveTree } from '../../src/tournament/tree';
+export { newTournament } from '../../src/tournament/model';
+export type { Match as TourTreeMatch, Tournament } from '../../src/tournament/model';

@@ -14,6 +14,7 @@ export const caseDecls = [
   kase('watch-view-end', 'winner', 'rematch', 'ended-early', 'ended-rematch'),
   kase('watch-view-unavailable', 'unavailable'),
   kase('watch-view-lost', 'lost'),
+  kase('match-viewers', 'one', 'some', 'full', 'none'),
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -21,6 +22,7 @@ const L = `${U}watch-list.ts`, V = `${U}watch-view.ts`, S = `${C}live-strip.ts`,
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   ...['ui-module', 'control:button#live-strip'].map(id => at(S, id, 'strip to the running matches', ['running', 'running-one', 'none', 'loading', 'failed', 'off'], ['mode-select-live'])),
+  at(`${C}match-viewers.ts`, 'ui-module', 'number of spectators for the players', ['one', 'some', 'full', 'none'], ['match-viewers']),
   at(`${C}live-count.ts`, 'ui-module', 'eye with the number of spectators', ['matches', 'live'], ['watch-list', 'watch-view']),
   at(T, 'state:LiveMatchesView.state.loading', 'list state', ['loading'], ['mode-select-live', 'watch-list-loading']),
   at(T, 'state:LiveMatchesView.state.ready', 'list state', ['running', 'matches', 'empty'], ['mode-select-live', 'watch-list', 'watch-list-empty']),

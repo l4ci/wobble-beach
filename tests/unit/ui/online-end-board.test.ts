@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OnlineView } from '../../../src/config/online-view';
-import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import { BRACKET, RANKED, UNRATED } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { setLang } from '../../../src/i18n';
@@ -24,6 +24,16 @@ describe('endModel: the result in the ribbon', () => {
     expect(endModel('online', view({ endReason: 'over' }), undefined, false, 1).title).toBe('Niederlage');
     expect(endModel('online', view()).title).toBe('Ungewertet');
     try { setLang('en'); expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).title).toBe('Victory!'); } finally { setLang('de'); }
+  });
+});
+
+// #2892: the end of a tournament match has one way on, back to the bracket.
+describe('endModel: a match of a tournament between devices', () => {
+  it('offers the way to the bracket and neither a rematch nor a new room', () => {
+    for (const end of [{ endReason: 'over' }, {}] as Partial<OnlineView>[]) {
+      expect(endModel('online', view(end, { policy: BRACKET }), undefined, false, 0)).toMatchObject({ rematchLabel: 'Zum Turnier', rematchDisabled: false, newRoom: false, rankedAgain: false, toBracket: true });
+    }
+    expect(endModel('online', view({ endReason: 'over' }), undefined, false, 0).toBracket).toBeFalsy();
   });
 });
 

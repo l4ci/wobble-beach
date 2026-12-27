@@ -9,8 +9,8 @@ export interface NetStats {
   confirmedSteps: number; previewSteps: number; maxConfirmedSteps: number; maxPreviewSteps: number;
   frameGapMs: number | null; maxFrameGapMs: number; runnerMs: number;
 }
-/** Bounded observations, never a network-cause classifier. Clocks and transport are supplied by the host. */
-export function createDiagnostics(channel: Channel, now: () => number, match = 0) {
+/** Bounded observations, never a network-cause classifier. Clocks and transport are supplied by the host; `answered` hears when each answered ping was sent. */
+export function createDiagnostics(channel: Channel, now: () => number, match = 0, answered: (sentAt: number) => void = () => {}) {
   let nextPing = 0, seq = 0, active = true;
   const pending = new Map<number, number>(), rtts: number[] = [];
   let waitStart: number | null = null, waitMs = 0, waitPhases = 0, corrections = 0;
@@ -36,6 +36,7 @@ export function createDiagnostics(channel: Channel, now: () => number, match = 0
       const sent = pending.get(msg.n); if (sent === undefined) return;
       pending.delete(msg.n);
       rtts.push(Math.max(0, now() - sent)); if (rtts.length > 32) rtts.shift();
+      answered(sent);
     },
     work(confirmed: number, preview: number, corrected: number, duration: number, waiting: boolean) {
       confirmedSteps = confirmed; previewSteps = preview; corrections += corrected > 0 ? 1 : 0;

@@ -19,6 +19,7 @@ import { boardHtml, setBoardTitle } from '../components/board';
 import { createBoardFocus } from '../board-focus';
 import { rulePills } from '../components/rule-pills';
 import { friendRefusalText } from '../components/friend-action';
+import type { CupUi } from '../contracts/online-tournament';
 import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 
 /** What the ribbon names (#1624): our win, our loss, or an end that counts for nobody. */
@@ -31,6 +32,7 @@ export interface OnlineEndModel {
   /** The side the counted result names, null when nothing counts; the figures on the board show it (#2809). */ winner: 0 | 1 | null;
   /** A weekly event: its name and full rules, read before the explicit rematch (rule pills); absent otherwise. */ event?: { name: string; rules: string[] };
   /** The room under the code is gone: the way on is a new one. */ newRoom: boolean;
+  /** A match of a tournament between devices (#2892): the one button leads back to the bracket. */ toBracket?: boolean;
   /** After a ranked match the rematch button reads Nochmal Ranked and starts a new ranked search (#1425). */ rankedAgain: boolean;
 }
 
@@ -92,6 +94,7 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, cou
   // A ranked match is one pairing: no rematch (and no new room either, that would leave the queue behind); the way out stays.
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).
+  if (v.conn.policy.bracket) return { result, title, winner, played, visible, note, rematchLabel: t('cup.toBracket'), rematchDisabled: false, newRoom: false, rankedAgain: false, toBracket: true };
   if (!v.conn.policy.rematch) {
     if (rankedReady) return { result, title, winner, played, visible, note, rematchLabel: t('online.end.rankedAgain'), rematchDisabled: false, newRoom: false, rankedAgain: true };
     return { result, title, winner, played, visible, note: [note, t('online.end.rankedNote')].filter(Boolean).join(' · '), rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: false, rankedAgain: false };
@@ -156,6 +159,8 @@ export interface OnlineEndPorts {
   query: Pick<SessionQuery, 'features' | 'online' | 'phase' | 'matchScore' | 'matchOverview'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
+  /** The tournament between devices (#2892) this match may belong to. */
+  cup?: Pick<CupUi, 'back'>;
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
   cloud?: {
     account: OnlineCardAccount;
@@ -174,6 +179,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   applyI18n(el);
   const presentAwards = createAwardPresenter(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
+  const leave = el.querySelector<HTMLButtonElement>('#oe-leave')!;
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
@@ -236,6 +242,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
     if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
     rematch.hidden = m.newRoom;
+    if (leave.hidden !== !!m.toBracket) leave.hidden = !!m.toBracket;
     if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
@@ -266,6 +273,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   rematch.addEventListener('click', () => {
     const m = model();
     if (!confirmed(m)) { render(); return; }
+    if (m.toBracket) { ctx.cup?.back(); return; }
     if (m.rankedAgain) { searchRankedAgain(); return; }
     if (!m.rematchDisabled) { if (m.playlist) ctx.actions.online.rematch(m.playlist); else ctx.actions.online.rematch(); }
   });
@@ -284,7 +292,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     else ctx.actions.online.host({ ...rules, custom: { ...rules.custom } });
     showStatus();
   });
-  el.querySelector('#oe-leave')!.addEventListener('click', () => { ctx.actions.online.leave(); ctx.actions.exitToMenu(); });
+  leave.addEventListener('click', () => { ctx.actions.online.leave(); ctx.actions.exitToMenu(); });
   return {
     el, def: screenDef('online-end'),
     /** Per frame: visibility from mode and match phase; the text nodes only change when the text does. */

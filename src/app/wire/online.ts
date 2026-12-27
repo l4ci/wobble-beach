@@ -18,11 +18,14 @@ import { pendingAllSkinParts } from '../skin-parts';
 import type { NavigationGroup } from '../navigation/wire';
 import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
+import type { WatchLook } from '@wobble/shared/protocol';
 import type { AccountGroup } from './account';
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
   onlineActions: UiContext['actions']['online'] & { challenge: NonNullable<UiContext['actions']['online']['challenge']> };
+  /** How this player looks to others: a tournament between devices shows it (#2892). */
+  look(): WatchLook;
   /** The event clock (#1827): known server time, else device time. The weekend notice and the unticketed pay read it. */
   eventNow(): number;
 }
@@ -50,7 +53,7 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
   const eventNow = (): number => online.service?.eventNow() ?? Date.now();
   const onlineActions = createOnlineActions({ ...h, online, eventNow });
-  return { online, onlineActions, eventNow };
+  return { online, onlineActions, look: () => (online.service ??= createOnlineService_(h)).look(), eventNow };
 }
 
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {

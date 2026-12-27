@@ -36,6 +36,7 @@ test('a guest watches a running quick match of two others, from the strip to its
   await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
   for (const s of [host, guest]) await expect.poll(() => s.page.evaluate(() => window.__wbDebug!.online.phase), { timeout: 30_000 }).toBe('playing');
   await play(host.page, 0); await play(guest.page, 5);
+  for (const s of [host, guest]) await expect(s.page.locator('#match-viewers')).toBeHidden();
 
   // The open list finds the match by itself.
   const card = v.locator('#wl-grid [data-live]');
@@ -47,6 +48,8 @@ test('a guest watches a running quick match of two others, from the strip to its
   await expect(v.locator('#m-watch-view')).toHaveJSProperty('hidden', false);
   await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
   await expect(v.locator('.live-pill .live-count b')).toHaveText('1');
+  // Both players see the same number, from their own server connection.
+  for (const s of [host, guest]) await expect(s.page.locator('#match-viewers b')).toHaveText('1');
   await expect(v.locator('#wv-status')).toBeHidden();
   // Ten seconds of play: the state is compared with the players' checksums every 2 seconds, and another state ends the watching.
   const from = (await watched(v))!.tick;
@@ -58,6 +61,7 @@ test('a guest watches a running quick match of two others, from the strip to its
   await guest.page.keyboard.press('Escape');
   await expect(guest.page.locator('#p-main')).toHaveText('Aufgeben');
   await guest.page.click('#p-main');
+  for (const s of [host, guest]) await expect(s.page.locator('#match-viewers')).toBeHidden();
   await expect(v.locator('#wv-end')).toBeVisible({ timeout: 25_000 });
   await expect(v.locator('#wv-end-title')).toHaveText('Match beendet');
   expect(await saved()).toBe(before);
@@ -98,6 +102,7 @@ test('a spectator follows the rematch, also when the player who sends the inputs
   for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
   await expect(v.locator('#wv-end')).toBeHidden({ timeout: 25_000 });
   await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
+  for (const s of [host, guest]) await expect(s.page.locator('#match-viewers b')).toHaveText('1');
 
   await loseSignal(host.page);
   // More than the spectator can have in hand, so these ticks come from the guest.

@@ -16,6 +16,7 @@ import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, 
 import { isAchievementRewardsReply, isEconomyReply } from './economy';
 import { isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
 import { isConnectFailureReport, isConnectSuccessReport } from './connect-failure';
+import { isTourPass } from './tournament-room';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
@@ -152,6 +153,8 @@ export const ROUTES = {
   presenceSettings: { method: 'PUT', path: '/account/presence/settings', req: isPresenceSettingsWrite },
   /** The running matches anybody may watch (#2895), for one simulation version (`?sim=`); 404 while the server has live watching off. Public: not a cloud path. */
   watchMatches: { method: 'GET', path: '/watch/matches' },
+  /** A single-use pass for the tournament socket (#2892, `/tournament`), for an account or a guest device; the socket redeems it with its first message. 201. Public: not a cloud path. */
+  tournamentPass: { method: 'POST', path: '/tournament/pass', res: isTourPass },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous success report of a link that opened (#2581): path and time to link only; answers 204. A server without it answers 404, which the client ignores. */
   connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },

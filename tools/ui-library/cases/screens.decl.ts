@@ -102,14 +102,14 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
   at(`${U}career-model.ts`, 'ui-module', 'career entry model (#2089: apart from the career screen, which loads when first opened)', ['career', 'career-complete'], ['mode-select', 'mode-select-career-complete']),
   // Online card (#1426): Quick-Match and Freund einladen in the Online group, both big tiles (#2588).
-  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-cup'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
   // Ranked (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off. With the player's place (#2588).
   at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['default', 'signed-out', 'ranked-place'], ['online-card', 'online-card-signed-out', 'online-card-rank']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
   // Server reach and a running search (#1426 T3): the three buttons are disabled; offline and unreachable show the status line and Retry.
-  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-cup', 'control:button#oc-ranked'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
   at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
   ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
   at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),

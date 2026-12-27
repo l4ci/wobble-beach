@@ -40,9 +40,10 @@
   /* 320px: "Tournament" needs the smaller name and a thinner tile padding to stay inside its tile. */
   @media (max-width:360px){:is(.modebtn,.mode-career) .mode-name{padding-inline:4px;font-size:12px;letter-spacing:0}}
 
-  /* Online (#1888, #2588): Quick-Match, Ranked and Invite a friend are three tiles of one size and surface as Vs Bot, in one row. The status
+  /* Online (#1888, #2588): Quick-Match, Ranked and Invite a friend and Tournament (#2892) are four tiles of one size and surface as Vs Bot: one row, two by two on a phone. The status
      line and Retry take the row below them; DOM and visual order agree. The Ranked place sits under its name inside the same tile height. */
-  .online-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:var(--space-3);color:var(--ink)}
+  .online-card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:var(--space-3);color:var(--ink)}
+  @media (max-width:639px){.online-card{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2) var(--space-3)}}
   #m-sub:not([hidden]) .online-card{animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) .online-card{animation-duration:.25s;animation-delay:0s}
   .online-card .oc-acts{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
@@ -151,10 +152,8 @@
     #m-sub > .cards{row-gap:4px}
     .mode-group{gap:3px}
     .mode-group-title{margin:0 0 -2px;padding:2px 10px 0;font-size:14px}   /* 20 px with its border, 18 in the row */
-    /* Five tile columns like the rows below: the three search tiles take the first three, the status line and Retry the rest. */
+    /* Five tile columns like the rows below: the online tiles take the first four, the status line and Retry the last. */
     .online-card{grid-template-columns:repeat(5,minmax(0,1fr))}
-    .online-card .oc-acts{grid-column:4 / -1;grid-row:1}
+    .online-card .oc-acts{grid-column:5 / -1;grid-row:1}
     .online-card .oc-status{flex:1 1 100%}
-    #m-sub .cards:has(#mode-career[hidden]) .online-card{grid-template-columns:repeat(4,minmax(0,1fr))}
-    #m-sub .cards:has(#mode-career[hidden]) .oc-acts{grid-column:4 / -1}
   }
