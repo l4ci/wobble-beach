@@ -1,3 +1,4 @@
+import { trRanked } from './ranked';
 import { trQuests } from './quests';
 import { trCareer } from './career';
 import { trWeeklyEvent } from './weekly-event';
@@ -15,4 +16,4 @@ import { trData } from './data';
 import { trMeta } from './meta';
 import { trOnline } from './online';
 
-export const tr = { ...trQuests, ...trCareer, ...trWeeklyEvent, ...trWatch, ...trCup, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal } satisfies Record<StartKey, Msg>;
+export const tr = { ...trQuests, ...trRanked, ...trCareer, ...trWeeklyEvent, ...trWatch, ...trCup, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal } satisfies Record<StartKey, Msg>;

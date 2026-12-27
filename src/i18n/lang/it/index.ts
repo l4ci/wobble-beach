@@ -1,3 +1,4 @@
+import { itRanked } from './ranked';
 import { itQuests } from './quests';
 import { itCareer } from './career';
 import { itWeeklyEvent } from './weekly-event';
@@ -14,4 +15,4 @@ import { itGame } from './game';
 import { itData } from './data';
 import { itMeta } from './meta';
 import { itOnline } from './online';
-export const it = { ...itQuests, ...itCareer, ...itWeeklyEvent, ...itWatch, ...itCup, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal } satisfies Record<StartKey, Msg>;
+export const it = { ...itQuests, ...itRanked, ...itCareer, ...itWeeklyEvent, ...itWatch, ...itCup, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal } satisfies Record<StartKey, Msg>;

@@ -108,7 +108,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const openQuests = vi.fn((_from: string) => { visible = 'm-quests-screen'; });
   const focusQuests = vi.fn();
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
-  let accountEnabled = true;
+  let accountEnabled = true, rankedModes = false;
   const openInventory = vi.fn(() => { visible = 'm-inventory'; });
   const openWardrobe = vi.fn((_options?: WardrobeOpenOptions) => { visible = 'm-inventory'; });
   let playerId: string | null = null, leaderboardFrom = 'direct';
@@ -123,12 +123,21 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
     friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, join: (room: string) => { cupRoom = room; } },
-    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
+    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, rankedModes: () => rankedModes, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
+
+it('/play/ranked asks for the mode only while the server has two, else it leads to the play screen (#2926)', () => {
+  const f = routeFixture();
+  f.routes.apply(at('/play/ranked'), 'initial');
+  expect(f.visibleScreen()).toBe('m-sub');
+  f.offerRankedModes();
+  f.routes.apply(at('/play/ranked'), 'initial');
+  expect(f.visibleScreen()).toBe('m-ranked');
+});
 
 it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route intake', source => {
   const f = routeFixture();

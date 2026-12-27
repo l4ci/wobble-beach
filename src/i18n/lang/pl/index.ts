@@ -1,3 +1,4 @@
+import { plRanked } from './ranked';
 import { plQuests } from './quests';
 import { plCareer } from './career';
 import { plWeeklyEvent } from './weekly-event';
@@ -15,4 +16,4 @@ import { plData } from './data';
 import { plMeta } from './meta';
 import { plOnline } from './online';
 
-export const pl = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plWatch, ...plCup, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<StartKey, Msg>;
+export const pl = { ...plQuests, ...plRanked, ...plCareer, ...plWeeklyEvent, ...plWatch, ...plCup, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<StartKey, Msg>;

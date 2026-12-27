@@ -1,3 +1,4 @@
+import { esRanked } from './ranked';
 import { esQuests } from './quests';
 import { esCareer } from './career';
 import { esWeeklyEvent } from './weekly-event';
@@ -15,4 +16,4 @@ import { esData } from './data';
 import { esMeta } from './meta';
 import { esOnline } from './online';
 
-export const es = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esWatch, ...esCup, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<StartKey, Msg>;
+export const es = { ...esQuests, ...esRanked, ...esCareer, ...esWeeklyEvent, ...esWatch, ...esCup, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<StartKey, Msg>;

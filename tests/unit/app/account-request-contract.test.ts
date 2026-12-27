@@ -352,7 +352,7 @@ const requests = (r: Rig) => accountRequestsFor({ origin: ORIGIN, fetch: r.fetch
 const wire = {
   accountService: (r: Rig, token: string | null = null) => createAccountService({ requests: requests(r), token, language: () => 'de', deviceToken: () => r.who.device, beforeDelete: async () => true, changed: () => {} }),
   admin: (r: Rig) => createAdminService({ api: api(r), account: () => ADMIN_VIEW, refreshAccount: async () => {}, changed: () => {} }),
-  rating: (r: Rig) => (signal: AbortSignal) => readRating({ api: api(r), session: () => r.who.session }, signal),
+  rating: (r: Rig) => (signal: AbortSignal) => readRating({ api: api(r), session: () => r.who.session }, signal, 'classic'),
   replays: (r: Rig) => new ReplayCloud({ requests: requests(r), deviceToken: () => r.who.device }),
   accountCloud: async (r: Rig) => {
     const data = new Map<string, string>([[KEYS.syncToken, 'dev-1']]);

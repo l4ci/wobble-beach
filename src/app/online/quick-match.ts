@@ -6,6 +6,8 @@ import type { Attempt } from './attempt';
 export class QuickNobody extends Error {}
 /** A Ranked search ended without a match (pass, pairing, handshake or ticket): the player taps again, nothing retries. */
 export class RankedFailed extends Error {}
+/** The server does not offer Ranked Turbo (#2926): its pass opens the Classic queue, so nothing is searched. */
+export class RankedTurboRefused extends Error {}
 /** A match found in the background got no "SPIELEN" within `QUICK_ACCEPT_MS`. */
 export class QuickUnanswered extends Error {}
 

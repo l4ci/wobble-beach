@@ -19,7 +19,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -127,6 +127,14 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
       color: 'Grün', x: 50, y: 82, size: 0.45, side: 1, gaze: UP_LEFT,
     });
     wobble(c, { x: 0, y: 70, size: 0.5, side: 0, color: 'Rot', skin: CROWNED, face: 'cheer' });
+  } },
+  // Ranked Turbo (#2926): the leader sprints after the ball and leaves the rival behind.
+  turbo: { accent: 'online', skins: [CROWNED], paint(c) {
+    footShadow(c, -58, 18); footShadow(c, 18, 24);
+    dash(c, -8, 36, 1); dash(c, -14, 58, 1); dash(c, 58, 14, 1);
+    wobble(c, { x: -62, size: 0.5, side: 0, color: 'Blau', wob: -0.05, sway: 6, gaze: 0 });
+    wobble(c, { x: 24, y: 84, size: 0.72, side: 0, color: 'Rot', skin: CROWNED, face: 'jump', wob: -0.12, sway: 12, gaze: UP_RIGHT });
+    ball(c, 84, 24, 13);
   } },
   // Two friends close together, and the place for one more.
   friend: { accent: 'online', paint(c) {

@@ -20,7 +20,7 @@ import { applyI18n } from '../i18n-dom';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountLiveStrip } from '../components/live-strip';
 import { mountOnlineCard } from '../components/online-card';
-import { onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
+import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
@@ -71,7 +71,7 @@ export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openWatchList'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openWatchList'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
@@ -121,7 +121,12 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
     view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null, rank: ownRank() }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
-    ranked: () => { returnFocus('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
+    // Two ranked modes (#2926): the player chooses first. With one mode, or before the server said so, the search starts at once.
+    ranked: () => {
+      returnFocus('oc-ranked');
+      if (hasRankedModes(ctx.cloud?.leaderboard.view())) { ctx.actions.openRankedChoice(); return; }
+      ctx.actions.online.ranked(); showSearch();
+    },
     signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
     cup: () => {

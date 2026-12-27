@@ -1,3 +1,4 @@
+import { frRanked } from './ranked';
 import { frQuests } from './quests';
 import { frCareer } from './career';
 import { frWeeklyEvent } from './weekly-event';
@@ -15,4 +16,4 @@ import { frData } from './data';
 import { frMeta } from './meta';
 import { frOnline } from './online';
 
-export const fr = { ...frQuests, ...frCareer, ...frWeeklyEvent, ...frWatch, ...frCup, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<StartKey, Msg>;
+export const fr = { ...frQuests, ...frRanked, ...frCareer, ...frWeeklyEvent, ...frWatch, ...frCup, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<StartKey, Msg>;
