@@ -18,7 +18,7 @@ import { matchReplayRules } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, rankedModeOf, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type RankedMode, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
@@ -135,6 +135,8 @@ export interface OnlineDeps {
   seatClosed?(profileId: string): void;
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
   rated?(step: OnlineRating): void;
+  /** A ranked match starts on its ticket: the mode played last (#2926). */
+  rankedStarted?(mode: RankedMode): void;
   /** Where ticket verdicts are logged. Default: the console. */
   log?: SeatLog;
 }
@@ -439,6 +441,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
     const ticket = seat?.ticket;
+    if (ticket && c.policy.rated) d.rankedStarted?.(rankedModeOf(ticket.rules));
     void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
     match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, watch: watchStream(side), startDelayMs: signal.align ? startDelayMs : 0, aligned: () => signal.align, ...(seat ? { verify: seat } : {}) });

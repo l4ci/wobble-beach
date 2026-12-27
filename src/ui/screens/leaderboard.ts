@@ -6,7 +6,7 @@ import type { AccountUi } from '../contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { ScreenRegistry } from '../contracts/screen-registry';
 import type { SessionQuery, SessionView } from '../contracts/session';
-import { isPublicId, type BoardContinent, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared/protocol';
+import { isPublicId, RANKED_MODES, type BoardContinent, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared/protocol';
 import { COLORS } from '../../data/colors';
 import { countryName } from '../../data/countries';
 import type { ResultFigure } from '../../render/skins/item-image';
@@ -16,16 +16,20 @@ import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
 import { emptyState } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
+import { modeName } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { t, type TextKey } from '../../i18n';
+import { addTexts, t, type TextKey } from '../../i18n';
+import { BOARD_TEXTS } from '../../i18n/lang/board';
 import { LEADERBOARD_DEF } from './defs';
 
+addTexts(BOARD_TEXTS);
+
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
-  <div id="lb-top"><div id="lb-scopes"></div><span id="lb-when"></span></div>
+  <div id="lb-top"><div id="lb-modes" hidden></div><div id="lb-scopes"></div><span id="lb-when"></span></div>
   <div id="lb-body"></div>
   <div id="lb-foot" hidden></div>
   ${closeButton('lb-back', 'screens.common.close')}
@@ -64,19 +68,23 @@ function podium(rows: readonly LeaderboardRow[]): string {
   return beachPicture({ frame: 'stage', sky: 'online', className: 'lb-stage', content: `<ol class="lb-steps">${rows.map(place).join('')}</ol>` });
 }
 
-/** The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here. */
-export function leaderboardBar({ me, activeDays }: Pick<LeaderboardReply, 'me' | 'activeDays'>, play: PlayOffer, hidden = false): string {
+/**
+ * The bar at the bottom (#2882): your wobble with rank and rating, or one sentence with at most one button. `play`: a search may start from here.
+ * `mode` (#2926), only from a server with both modes: the words name it. The Turbo board has no Play button while Ranked searches Classic only.
+ */
+export function leaderboardBar({ me, activeDays, mode }: Pick<LeaderboardReply, 'me' | 'activeDays' | 'mode'>, play: PlayOffer, hidden = false): string {
   const say = (text: string, action = ''): string => `<p class="lb-say">${esc(text)}</p>${action}`;
-  const ranked = play === 'none' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
+  const named = mode && { mode: modeName(mode) };
+  const ranked = play === 'none' || mode === 'turbo' ? '' : button('lb-play', 'screens.leaderboard.play', ' primary', play === 'disabled');
   const text = (): string => {
     // A ranked match alone lists nobody who is hidden, so the visibility comes first. The server does not name it for a player without a rating.
     if (me.state === 'hidden' || (me.state === 'inactive' && me.hidden) || (hidden && (me.state === 'unrated' || me.state === 'no-entry'))) return say(t('screens.leaderboard.meHidden'), button('lb-change', 'screens.leaderboard.change', ''));
     switch (me.state) {
-      case 'listed': return `<p class="lb-place"><span>${esc(t('screens.leaderboard.rank'))}</span><b>${me.row.rank}</b></p>`
+      case 'listed': return `<p class="lb-place"><span>${esc(named ? t('screens.leaderboard.rankIn', named) : t('screens.leaderboard.rank'))}</span><b>${me.row.rank}</b></p>`
         + `<p class="lb-value"><span>${esc(t(me.row.provisional ? 'screens.leaderboard.provisional' : 'online.rating.label'))}</span><b>${formatRating(me.row.rating)}</b></p>`;
       case 'no-entry': return say(t('screens.leaderboard.meNoEntry'));
-      case 'unrated': return say(t('screens.leaderboard.meUnrated'), ranked);
-      case 'inactive': return say(t('screens.leaderboard.meIdle', { days: activeDays }), ranked);
+      case 'unrated': return say(named ? t('screens.leaderboard.meUnratedIn', named) : t('screens.leaderboard.meUnrated'), ranked);
+      case 'inactive': return say(named ? t('screens.leaderboard.meIdleIn', { ...named, days: activeDays }) : t('screens.leaderboard.meIdle', { days: activeDays }), ranked);
       case 'guest': return say(t('screens.leaderboard.meGuest'), button('lb-signin', 'screens.leaderboard.signIn'));
     }
   };
@@ -94,6 +102,14 @@ export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] 
     tab(b.scope, b.scope === 'continent' ? t(`screens.leaderboard.continent.${b.region as BoardContinent}`) : countryName(b.region)))];
 }
 
+/** The Classic and Turbo tabs (#2926), only for a reply that carries both modes. */
+export const leaderboardModeTabs = (reply: LeaderboardReply | null): TabSpec[] =>
+  reply?.modes ? RANKED_MODES.map(mode => ({ id: mode, label: modeName(mode), controls: 'lb-body', elId: `lb-mode-${mode}` })) : [];
+
+/** What the board area may show: the reply of another mode than the chosen one is no board, only a wait for the right one. */
+export const viewOfMode = (view: LeaderboardView, mode: RankedMode): LeaderboardView =>
+  view.reply?.modes && view.reply.mode !== mode ? { status: view.status === 'error' ? 'error' : 'loading', reply: null } : view;
+
 /** The selected board; Global when the reply does not carry it (#1699 AC-10). */
 const boardOf = (reply: LeaderboardReply, scope: LeaderboardScope): LeaderboardReply => ({ ...reply, ...reply.regional.find(b => b.scope === scope) });
 
@@ -104,13 +120,13 @@ const boardOf = (reply: LeaderboardReply, scope: LeaderboardScope): LeaderboardR
  */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const message = (text: string, action = '') => `<div class="lb-msg"><p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>${action}</div>`;
-  const empty = (key: TextKey, action?: string) => emptyState({ icon: 'achievement:trophy', text: t(key), textClass: 'lb-status', className: 'lb-msg', live: true, action });
+  const empty = (text: string, action?: string) => emptyState({ icon: 'achievement:trophy', text, textClass: 'lb-status', className: 'lb-msg', live: true, action });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
-  if (view.status === 'off') return empty('screens.leaderboard.signin', button('lb-signin', 'screens.leaderboard.signIn'));
+  if (view.status === 'off') return empty(t('screens.leaderboard.signin'), button('lb-signin', 'screens.leaderboard.signIn'));
   const error = view.status === 'error' ? message(t('screens.leaderboard.error'), button('lb-retry', 'screens.leaderboard.retry', '')) : '';
   if (!view.reply) return error || message(t('screens.leaderboard.loading'));
   const { top } = boardOf(view.reply, scope);
-  if (top.length === 0) return error || empty('screens.leaderboard.empty');
+  if (top.length === 0) return error || empty(view.reply.mode ? t('screens.leaderboard.emptyIn', { mode: modeName(view.reply.mode) }) : t('screens.leaderboard.empty'));
   const rows = top.slice(3).map(leaderboardRow).join('');
   return `${error}<div class="lb-split">${podium(top.slice(0, 3))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
 }
@@ -164,17 +180,17 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
    * Writes one part of the screen. Identical markup and look keep the nodes: WebKit drops a click whose pressed node was replaced.
    * A background reload keeps the scroll positions and the focus; another tab starts at the top.
    */
-  function part(id: string): (html: string, figure: ResultFigure, scope: LeaderboardScope) => void {
-    let shown: string | null = null, tab: LeaderboardScope | null = null, figures: ResizeObserver | null = null;
-    return (html, figure, scope) => {
-      const next = JSON.stringify([html, figure, scope]);
+  function part(id: string): (html: string, figure: ResultFigure, board: string) => void {
+    let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null;
+    return (html, figure, board) => {
+      const next = JSON.stringify([html, figure, board]);
       if (shown === next) return;
       shown = next; figures?.disconnect();
       const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
       const link = focused?.getAttribute('href');
       const again = link ? `a[href="${link}"]` : focused?.id ? `#${focused.id}:not(:disabled)` : SCROLLERS.find(s => host.querySelector(s) === focused);   // a browser may focus a scroller itself
-      const tops = SCROLLERS.map(s => scope === tab ? host.querySelector(s)?.scrollTop ?? 0 : 0);
-      tab = scope;
+      const tops = SCROLLERS.map(s => board === tab ? host.querySelector(s)?.scrollTop ?? 0 : 0);
+      tab = board;
       host.innerHTML = html;
       SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
       figures = paintBeachPictures(host, [figure]);
@@ -188,14 +204,21 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     if (!el.hidden) setCardTitle(t('screens.title.leaderboard'));
     const view = ctx.cloud?.leaderboard.view() ?? { status: 'off', reply: null };
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
-    renderTop(view, scope);
-    body(leaderboardBody(view, scope), look('cheer'), scope);
+    const chosen = ctx.cloud?.leaderboard.mode() ?? 'classic', shown = viewOfMode(view, chosen), tab = `${chosen}/${scope}`;
+    renderTop(view, scope, chosen);
+    body(leaderboardBody(shown, scope), look('cheer'), tab);
     $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
-    $('lb-foot').hidden = !view.reply;
-    foot(view.reply ? leaderboardBar(boardOf(view.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'), scope);
+    $('lb-foot').hidden = !shown.reply;
+    foot(shown.reply ? leaderboardBar(boardOf(shown.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', look('neutral'), tab);
   }
-  /** The scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
-  function renderTop(view: LeaderboardView, scope: LeaderboardScope): void {
+  /** The mode tabs (#2926), the scope tabs (#1699) and the window beside them; neither without an account server. The service keeps the selection. */
+  function renderTop(view: LeaderboardView, scope: LeaderboardScope, mode: RankedMode): void {
+    const modeRow = $('lb-modes'), modes = leaderboardModeTabs(view.reply);
+    modeRow.hidden = modes.length === 0;
+    if (modes.length) {
+      modeRow.setAttribute('aria-label', t('screens.leaderboard.modes'));
+      tabRow(modeRow, modes, mode, id => { void ctx.cloud?.leaderboard.selectMode(id as RankedMode); render(); });
+    }
     const row = $('lb-scopes'), tabs = leaderboardScopeTabs(view.reply);
     $('lb-top').hidden = view.status === 'off';
     $('lb-top').classList.toggle('pending', !view.reply);

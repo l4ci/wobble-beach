@@ -7,7 +7,10 @@ export const order = 14;
 export const caseDecls = [
   kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'provisional', 'no-entry', 'unrated', 'searching', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'reloading', 'reload-error', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'scopes-long'),
   kase('leaderboard-hidden', 'hidden'),
+  kase('leaderboard-modes', 'classic', 'turbo', 'turbo-loading', 'turbo-empty', 'turbo-inactive'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
+  kase('player-modes', 'turbo-off', 'classic-only', 'both', 'both-provisional', 'both-inactive', 'turbo-only'),
+  kase('own-profile-modes', 'turbo-off', 'classic-only', 'turbo-only', 'both', 'classic-inactive'),
   kase('own-profile', 'public', 'inactive', 'guest', 'long-name', 'purist'),
   kase('player-own', 'own-public', 'own-friends', 'own-private'),
   kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friend-unplayed', 'friends-only', 'friends-only-add', 'self'),

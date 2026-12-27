@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { profileRank, rankLabel, rankTitle } from '../../../src/ui/components/profile-rank';
+import { onePlace, profileRanks, rankLabel as labelOf, rankTitle as titleOf, type ProfileRank } from '../../../src/ui/components/profile-rank';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
 
 const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): LeaderboardView => ({ status, reply: { top: [], me, asOf: 1, activeDays: 30, regional: [] } });
 const listed = (rank: number): LeaderboardMe => ({ state: 'listed', row: { rank, name: 'Malik', country: 'DE', rating: 1500, games: 20, provisional: false, you: true } });
+/** Without a Turbo rating there is one rank without a mode (#2926). */
+const profileRank = (...args: Parameters<typeof profileRanks>): ProfileRank | null => { const ranks = profileRanks(...args); expect(ranks.every(r => r.mode === null)).toBe(true); return ranks[0]?.rank ?? null; };
+const rankLabel = (rank: ProfileRank): string => labelOf({ mode: null, rank });
+const rankTitle = (rank: ProfileRank): string => titleOf({ mode: null, rank });
 
 describe('profileRank (#1334 AC-3)', () => {
   it('is the listed rank for the board profile', () => {
@@ -44,5 +48,31 @@ describe('rank of an inactive player (#1699 AC-11)', () => {
     expect(label).toBe(t('screens.profile.rankInactive'));
     expect(label.length).toBeLessThanOrEqual(24);
     expect(rankTitle({ idleDays: 30 })).toBe(t('screens.leaderboard.meInactive', { days: 30 }));
+  });
+});
+
+describe('ranks in Classic and Turbo (#2926)', () => {
+  const idle: LeaderboardMe = { state: 'inactive', rating: 1500, games: 20, provisional: false, hidden: false };
+  const both = (classic: LeaderboardMe, turbo: LeaderboardMe): LeaderboardView => ({ status: 'ready', reply: { top: [], me: turbo, asOf: 1, activeDays: 30, regional: [], mode: 'turbo', modes: { classic, turbo } } });
+  const labels = (classic: LeaderboardMe, turbo: LeaderboardMe): string[] => profileRanks(both(classic, turbo), 'p1', 'p1').map(labelOf);
+  it('names both, Classic first, whichever board was read last', () => {
+    expect(labels(listed(3), listed(5))).toEqual(['Classic #3', 'Turbo #5']);
+    expect(labels({ state: 'unrated' }, listed(5))).toEqual(['Turbo #5']);
+  });
+  it('a player without a Turbo match reads the words of today, although the server has Turbo on', () => {
+    expect(labels(listed(3), { state: 'unrated' })).toEqual([t('screens.profile.rank', { rank: 3 })]);
+    expect(labels(idle, { state: 'unrated' })).toEqual([t('screens.profile.rankInactive')]);
+    expect(labels({ state: 'unrated' }, { state: 'unrated' })).toEqual([]);
+  });
+  it('an inactive mode says so, with the reason as its title', () => {
+    expect(labels(idle, listed(5))).toEqual([t('screens.profile.inactiveIn', { mode: 'Classic' }), 'Turbo #5']);
+    expect(titleOf({ mode: 'classic', rank: { idleDays: 30 } })).toBe(t('screens.leaderboard.meIdleIn', { mode: 'Classic', days: 30 }));
+  });
+  it('one place: the mode played last, else the other one, never an inactive one', () => {
+    const ranks = profileRanks(both(listed(3), listed(5)), 'p1', 'p1');
+    expect([onePlace(ranks, 'turbo')?.rank, onePlace(ranks, 'classic')?.rank, onePlace(ranks, null)?.rank]).toEqual([5, 3, 3]);
+    expect(onePlace(profileRanks(both(idle, listed(5)), 'p1', 'p1'), 'classic')).toEqual({ mode: 'turbo', rank: 5 });
+    expect(onePlace(profileRanks(both(listed(3), { state: 'unrated' }), 'p1', 'p1'), 'turbo')).toEqual({ mode: null, rank: 3 });
+    expect(onePlace([], 'turbo')).toBeNull();
   });
 });

@@ -30,6 +30,9 @@ const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentC
 
 export const WATCH_KINDS: Record<WatchKind, TextKey> = { quick: 'menu.online.quick', ranked: 'menu.online.ranked', event: 'event.title' };
 
+/** The kind of a match as its card names it; a ranked match of the Turbo mode says so (#2926). */
+export const watchKind = (m: Pick<WatchMatch, 'kind' | 'turbo'>): string => t(m.kind === 'ranked' && m.turbo ? 'menu.online.rankedTurboMatch' : WATCH_KINDS[m.kind]);
+
 /** Both wobbles as the players wear them. */
 export const watchFigures = (looks: readonly WatchLook[], colorEffects: boolean, winner: 0 | 1 | null = null): ResultFigure[] => looks.map((look, side) => ({
   skin: normSkinRef(look.skin), fill: (COLORS[look.color as ColorName] ?? COLORS[DEFAULT_COLOR])[0], side: side as 0 | 1, colorEffects,
@@ -41,7 +44,7 @@ const nameOf = ({ name, country }: WatchLook): string => `${esc(name)} ${flagIco
 function cardHtml(m: WatchMatch): string {
   const [a, b] = m.looks, names = `${a.name} ${t('screens.replays.vs')} ${b.name}`;
   return `${beachPicture({ frame: 'card', sky: 'online', figures: 2, className: 'rp-pic live-pic', content: `${liveCount(m.viewers)}<span class="rp-score"></span>` })}
-    <div class="rp-foot"><div class="rp-info"><b class="rp-title">${nameOf(a)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${nameOf(b)}</b><small class="rp-sub">${esc(t(WATCH_KINDS[m.kind]))}</small></div>
+    <div class="rp-foot"><div class="rp-info"><b class="rp-title">${nameOf(a)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${nameOf(b)}</b><small class="rp-sub">${esc(watchKind(m))}</small></div>
       <button type="button" class="rp-round" data-live-open aria-label="${esc(`${t('watch.open')}: ${names}`)}"><span>${PLAY_ICON}</span></button>
       <button type="button" class="btn" data-live-full aria-label="${esc(`${t('watch.full')}: ${names}`)}">${esc(t('watch.full'))}</button></div>`;
 }

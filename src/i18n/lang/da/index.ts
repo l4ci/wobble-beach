@@ -6,7 +6,7 @@ import { daCup } from './cup';
 import { daAdmin } from './admin';
 import { daLegal } from './legal';
 import { daAccount } from './account';
-import type { MsgKey } from '../../keys';
+import type { StartKey } from '../../keys';
 import type { Msg } from '../../types';
 import { daMenu } from './menu';
 import { daScreens } from './screens';
@@ -15,4 +15,4 @@ import { daData } from './data';
 import { daMeta } from './meta';
 import { daOnline } from './online';
 
-export const da = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daWatch, ...daCup, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal } satisfies Record<MsgKey, Msg>;
+export const da = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daWatch, ...daCup, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal } satisfies Record<StartKey, Msg>;

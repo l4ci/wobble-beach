@@ -42,7 +42,7 @@ interface OnlineInputs {
   profileScreens: Pick<ProfileScreens, 'leaderboardScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
-  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'board' | 'presence'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'rankedMode' | 'board' | 'presence'>;
 }
 
 /** Play Ranked in the leaderboard's bar follows the search and the reach of the server, as the Ranked tile does (#2882). */
@@ -80,7 +80,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     serverEconomy: id => h.account.economy?.view(id) ?? null,
     publicIdOf: id => h.account.board.publicIdOf(id),
     seatClosed: id => h.account.economy?.settled(id),
-    rated: step => h.account.rating.handOver(step),
+    rated: step => h.account.rating.handOver(step), rankedStarted: mode => h.account.rankedMode.played(mode),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
       h.live.close();

@@ -33,7 +33,7 @@ describe('career table', () => {
   });
   it('every name exists in the eight languages', () => {
     for (const [lang, table] of Object.entries({ da, de, en, es, fr, it: itLang, pl, tr }))
-      for (const o of CAREER_OPPONENTS) expect(table[o.nameKey], `${lang} ${o.id}`).toMatch(/\S/);
+      for (const o of CAREER_OPPONENTS) expect((table as Record<string, unknown>)[o.nameKey], `${lang} ${o.id}`).toMatch(/\S/);
   });
   it('every skin part exists in the catalogue, all year round, and the skin is already canonical', () => {
     for (const o of CAREER_OPPONENTS) {
