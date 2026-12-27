@@ -6,7 +6,7 @@ import { enCup } from './cup';
 import { enAdmin } from './admin';
 import { enLegal } from './legal';
 import { enAccount } from './account';
-import type { MsgKey } from '../../keys';
+import type { StartKey } from '../../keys';
 import type { Msg } from '../../types';
 import { enMenu } from './menu';
 import { enScreens } from './screens';
@@ -15,4 +15,4 @@ import { enData } from './data';
 import { enMeta } from './meta';
 import { enOnline } from './online';
 
-export const en = { ...enQuests, ...enCareer, ...enWeeklyEvent, ...enWatch, ...enCup, ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline, ...enAccount, ...enAdmin, ...enLegal } satisfies Record<MsgKey, Msg>;
+export const en = { ...enQuests, ...enCareer, ...enWeeklyEvent, ...enWatch, ...enCup, ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline, ...enAccount, ...enAdmin, ...enLegal } satisfies Record<StartKey, Msg>;

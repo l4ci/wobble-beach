@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
+import { TABLES } from './tables';
 import { COMPLETE_LANGS } from '../../../src/i18n/registry';
 import { LANGS, loadLang, detectLang, getLang, langLabel, onLangChange, setLang, t, tList } from '../../../src/i18n';
 
@@ -104,7 +105,7 @@ describe('t / tList', () => {
   });
   it('keeps two-form compatibility alongside three forms, missing parameters and other categories', async () => {
     await loadLang('pl'); setLang('pl');
-    const pl = await catalogue('pl');
+    const pl = (await import('../../../src/i18n/lang/pl')).pl as Record<string, unknown>;   // the live table, not a copy
     const key = 'test.plural-compatibility' as never;
     pl[key] = '{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}';
     try {
@@ -148,9 +149,8 @@ describe('t / tList', () => {
   });
 });
 
-const D: Record<string, string | readonly string[]> = de;
-const catalogue = async (code: string): Promise<Record<string, string | readonly string[]>> =>
-  (await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, string | readonly string[]>>)[code];
+const D = TABLES.de;
+const catalogue = (code: string) => TABLES[code];
 
 it.each([
   ['es', 'El oro y los objetos ganados como invitado no se transfieren a tu cuenta.'],
@@ -195,17 +195,17 @@ describe('English text guard (warning only)', () => {
   });
   // Maintainer decision on #2272: catalogue findings warn, never fail the suite.
   it.each(LANGS.filter(code => code !== 'en'))('reports remaining English text in %s', async code => {
-    warnEnglishText(code, await catalogue(code), en);
+    warnEnglishText(code, catalogue(code), TABLES.en);
   });
 });
 
 describe('dictionary parity', () => {
   it('registers all eight public languages', () => { expect([...LANGS]).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']); });
   it.each(COMPLETE_LANGS)('complete %s has exactly the German keys', async code => {
-    expect(Object.keys(await catalogue(code)).sort()).toEqual(Object.keys(de).sort());
+    expect(Object.keys(catalogue(code)).sort()).toEqual(Object.keys(D).sort());
   });
   it.each(COMPLETE_LANGS)('%s preserves text/list shape, list lengths, placeholders, plural forms and markup', async code => {
-    const E = await catalogue(code);
+    const E = catalogue(code);
     const params = (s: string) => [...s.matchAll(/\{(\w+)(?:\|[^{}]*)?\}/g)].map(m => m[1]).sort();
     for (const k of Object.keys(de) as string[]) {
       const d = D[k], e = E[k];

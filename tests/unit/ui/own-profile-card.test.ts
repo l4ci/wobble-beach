@@ -12,25 +12,29 @@ const PUBLIC_ID = 'Pq3xV9sLm2Rt8Kd4Hw6Ny1';
 describe('2888 ownHeroHtml', () => {
   const p = { name: 'Malik <b>', country: 'DE' };
   it('1240 XP: escaped name, level, bar 48.6 % and the XP left (#73 AC-2)', () => {
-    const html = ownHeroHtml(p, 1240, null);
+    const html = ownHeroHtml(p, 1240, []);
     expect(html).toContain('Malik &lt;b&gt;');
     expect(html).toContain(`<span class="me-tag">${t('screens.profile.level', { level: 4 })}</span>`);
     expect(html).toContain('width:48.6%');
     expect(html).toContain(t('screens.ownProfile.xpLeft', { n: 360, next: 5 }));
   });
   it('a level that just started has an empty bar', () => {
-    const html = ownHeroHtml(p, thresholdFor(7), null);
+    const html = ownHeroHtml(p, thresholdFor(7), []);
     expect(html).toContain(t('screens.profile.level', { level: 7 }));
     expect(html).toContain('width:0%');
   });
   it('shows the rank only when there is one, an inactive standing with its reason as the title', () => {
-    expect(ownHeroHtml(p, 1240, null)).not.toContain('me-rank');
-    expect(ownHeroHtml(p, 1240, 12)).toContain(`<span class="me-tag me-rank">${t('screens.profile.rank', { rank: 12 })}</span>`);
-    expect(ownHeroHtml(p, 1240, { idleDays: 30 }))
+    expect(ownHeroHtml(p, 1240, [])).not.toContain('me-rank');
+    expect(ownHeroHtml(p, 1240, [{ mode: null, rank: 12 }])).toContain(`<span class="me-tag me-rank">${t('screens.profile.rank', { rank: 12 })}</span>`);
+    expect(ownHeroHtml(p, 1240, [{ mode: null, rank: { idleDays: 30 } }]))
       .toContain(`<span class="me-tag me-rank" title="${t('screens.leaderboard.meInactive', { days: 30 })}">${t('screens.profile.rankInactive')}</span>`);
   });
+  it('2926 shows one label per rank, each with its mode; an inactive mode says so', () => {
+    const html = ownHeroHtml(p, 1240, [{ mode: 'classic', rank: { idleDays: 30 } }, { mode: 'turbo', rank: 5 }]);
+    expect([...html.matchAll(/class="me-tag me-rank"[^>]*>([^<]*)</g)].map(m => m[1])).toEqual([t('screens.profile.inactiveIn', { mode: 'Classic' }), 'Turbo #5']);
+  });
   it('Purist leaves out level, rank and XP but keeps the name', () => {
-    const html = ownHeroHtml(p, null, 12);
+    const html = ownHeroHtml(p, null, [{ mode: null, rank: 12 }]);
     expect(html).toContain('me-name');
     expect(html).not.toMatch(/me-tag|me-rank|me-xp/);
   });

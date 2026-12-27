@@ -1,4 +1,4 @@
-import type { LeaderboardReply } from '@wobble/shared/protocol';
+import type { LeaderboardReply, RankedMode } from '@wobble/shared/protocol';
 
 /** The public leaderboard as the leaderboard screen and the profile header show it. */
 export interface LeaderboardView {
@@ -35,4 +35,13 @@ export interface LeaderboardUi {
   scope(): LeaderboardScope;
   /** Selects a board; a scope the shown reply does not carry selects Global. */
   select(scope: LeaderboardScope): void;
+  /**
+   * The ranked mode of the board to show (#2926): the chosen one, else the mode played last. The reply on screen may still be the other
+   * mode's (`reply.mode`) while the read is in flight. A reply without `modes` knows Classic only.
+   */
+  mode(): RankedMode;
+  /** Chooses the mode and reads its board; the selected region stays if the new board has it. */
+  selectMode(mode: RankedMode): Promise<void>;
+  /** The ranked mode this device played last, null before the first match. */
+  lastMode(): RankedMode | null;
 }

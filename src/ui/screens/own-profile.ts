@@ -7,7 +7,7 @@ import type { LeaderboardUi } from '../contracts/leaderboard';
 import type { Profile } from '../../config/types';
 import { closeButton } from '../components/close-button';
 import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
-import { profileRank, rankLabel, rankTitle, type ProfileRank } from '../components/profile-rank';
+import { profileRanks, rankLabel, rankTitle, type ModeRank } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
@@ -61,13 +61,14 @@ export function ownPublicId(cloud: { account: Pick<AccountUi, 'view'>; board: Pi
   return board.status !== 'off' && board.boardProfileId === profileId ? cloud.board.publicIdOf(profileId) : null;
 }
 
-/** The beach with the own wobble: name, flag, level, rank and the way to the next level. `xp` null (Purist) leaves the numbers out. */
-export function ownHeroHtml(profile: Pick<Profile, 'name' | 'country'>, xp: number | null, rank: ProfileRank | null): string {
+/** The beach with the own wobble: name, flag, level, one label per rank and the way to the next level. `xp` null (Purist) leaves the numbers out. */
+export function ownHeroHtml(profile: Pick<Profile, 'name' | 'country'>, xp: number | null, ranks: readonly ModeRank[]): string {
   let progress = '';
   if (xp !== null) {
-    const { level, into, span, left } = levelProgress(xp), title = rank === null ? '' : rankTitle(rank);
+    const { level, into, span, left } = levelProgress(xp);
+    const label = (rank: ModeRank): string => { const title = rankTitle(rank); return `<span class="me-tag me-rank"${title ? ` title="${esc(title)}"` : ''}>${esc(rankLabel(rank))}</span>`; };
     progress = `<div class="me-tags"><span class="me-tag">${esc(t('screens.profile.level', { level }))}</span>`
-      + (rank === null ? '' : `<span class="me-tag me-rank"${title ? ` title="${esc(title)}"` : ''}>${esc(rankLabel(rank))}</span>`)
+      + ranks.map(label).join('')
       + `</div><div class="me-xp"><i style="width:${Math.round(1000 * into / span) / 10}%"></i><span>${esc(t('screens.ownProfile.xpLeft', { n: left, next: level + 1 }))}</span></div>`;
   }
   return beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'me-hero', content: `<div class="me-who"><h2 class="me-name">${esc(profile.name)} ${flagOf(profile.country)}</h2>${progress}</div>` });
@@ -88,8 +89,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     if (!el.hidden) setCardTitle(t('screens.ownProfile.title'));
     const { progression, skins } = ctx.query.features, cloud = ctx.cloud;
     const xp = progression ? shownEconomy(cloud?.economy?.shown(profile.id), ctx.session.stats[profile.id]).xp : null;
-    const rank = cloud?.account.view.session ? profileRank(cloud.leaderboard.view(), cloud.board.view().boardProfileId, profile.id) : null;
-    write(ownHeroHtml(profile, xp, rank), [profileFigure(profile, 'neutral', skins)]);
+    const ranks = cloud?.account.view.session ? profileRanks(cloud.leaderboard.view(), cloud.board.view().boardProfileId, profile.id) : [];
+    write(ownHeroHtml(profile, xp, ranks), [profileFigure(profile, 'neutral', skins)]);
     $('me-public').hidden = publicId() === null;
   }
   function open(): void {

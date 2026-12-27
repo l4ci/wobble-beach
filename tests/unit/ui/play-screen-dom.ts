@@ -100,7 +100,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly modes?: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number; /** The ranked mode played last on this device (#2926). */ readonly lastMode?: 'classic' | 'turbo' }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -113,7 +113,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
   const router = new ScreenRouter();
   const quick = vi.fn(), ranked = vi.fn(), signIn = vi.fn(), refreshPlace = vi.fn();
-  const leaderboard = { reply: (opts.board ? { top: [], asOf: 0, regional: [], me: opts.board.me, activeDays: 30 } : null) as LeaderboardReply | null };
+  const leaderboard = { reply: (opts.board ? { top: [], asOf: 0, regional: [], me: opts.board.me, activeDays: 30, ...(opts.board.modes ? { mode: 'classic', modes: opts.board.modes } : {}) } : null) as LeaderboardReply | null };
   /** The status board's open entry (tested on its own in online-status-entry.test.ts): here it only shows the board. */
   const open = vi.fn(() => { router.show('m-online-status'); });
   const online = { reach: opts.reach ?? 'ok', conn: { phase: opts.connPhase ?? 'idle' } };
@@ -127,7 +127,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
     screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
-    cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }), refreshPlace }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
+    cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }), refreshPlace, lastMode: () => opts.lastMode ?? null }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
   });
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);

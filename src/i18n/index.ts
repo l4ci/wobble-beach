@@ -22,6 +22,13 @@ const LOADERS = {
 const loaded: Partial<Record<Lang, Table>> = {};
 const pending: Partial<Record<Lang, Promise<void>>> = {};
 
+/** Texts of a screen that loads later, in every language: a language change on that screen needs no second request. */
+const late: Partial<Record<Lang, Table>> = {};
+/** Called by a lazy screen's module with the texts only it shows. Before that, `t()` does not know them. */
+export function addTexts(tables: Record<Lang, Table>): void {
+  for (const code in tables) late[code as Lang] = { ...late[code as Lang], ...tables[code as Lang] };
+}
+
 const retried = new Set<Lang>();
 
 /**
@@ -78,7 +85,7 @@ function loadFallbacks(): void {
 }
 
 function lookup(key: string): Msg | undefined {
-  const m = fallbackValue(current, code => loaded[code as Lang]?.[key]);
+  const m = fallbackValue(current, code => loaded[code as Lang]?.[key] ?? late[code as Lang]?.[key]);
   if (m === undefined) loadFallbacks();
   return m;
 }
