@@ -111,7 +111,7 @@ export interface OnlineMatchFields {
   /** The host's tick wiring of the current tick: the runner samples and reports through it. */
   tickDeps: TickDeps | null;
   /** The match ends, before its result is paid: from here on no page takes it up again (#2964). */
-  onEnd?(): void;
+  onEnd: (() => void) | null;
   /** First checkpoint tick at or after the tick the sim reached `over`, null before. The result counts once the checkpoints up to it agree. */
   settleAt: number | null;
   /** Events of the deciding tick held back until the result is verified (game over → statistics). */
@@ -207,7 +207,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
 export function freshOnlineMatch(): OnlineMatchFields {
   const afkProtocol = createAfkProtocol();
   return {
-    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, settleAt: null, held: [], checkpoints: new Map(),
+    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, onEnd: null, settleAt: null, held: [], checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: idleClock, present: alwaysPresent, peerGone: neverGone,
     control: null, connectionAlive: false, afkProtocol, afk: afkView(afkProtocol), terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, heardAt: 0, goneSince: 0, returning: false, returned: false, away: [0, 0], reconnectLeft: 0, stopControl: null,

@@ -134,10 +134,10 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
     };
   }
   const running = (): boolean => !!run && isLive(o.phase) && o.seed === run.m.result.seed;
-  /** Adds what both sides have confirmed since the last write to the digest. */
+  /** Adds what both sides have checked since the last time: later inputs of this page may never have reached the other side. */
   function digest(): void {
     if (!run || !o.lockstep || !o.runner) return;
-    const mine = run, to = Math.floor(o.runner.stepped / MATCH_CHECKPOINT_STRIDE) * MATCH_CHECKPOINT_STRIDE;
+    const mine = run, to = Math.floor(Math.min(o.runner.stepped, o.lockstep.verifiedThrough + 1) / MATCH_CHECKPOINT_STRIDE) * MATCH_CHECKPOINT_STRIDE;
     if (to <= mine.pushed) return;
     for (const frames of o.lockstep.framesBetween(mine.pushed, to)) mine.chain.push(frames);
     mine.pushed = to;
@@ -211,7 +211,7 @@ export function createOnlineReturns(d: OnlineReturnsDeps): OnlineReturns {
       const mine = ++turn;
       if (m.result.playlist || o.conn.policy.bracket || !m.peer || !m.seat()) { if (release) { clear(); unlock(); } return; }   // the event and the tournament have their own way back
       const start = (): void => {
-        run = { m, chain: chainOf(m.result.seed), pushed: 0, check: before?.check ?? null, wroteAt: 0, timer: setInterval(() => { digest(); if (!running() || d.wallNow() - run!.wroteAt >= WRITE_MS) write(); }, POLL_MS) };   // what the closed page had checked holds until there is more
+        run = { m, chain: chainOf(m.result.seed), pushed: 0, check: before?.check ?? null, wroteAt: 0, timer: setInterval(() => { digest(); if (!running() || Math.abs(d.wallNow() - run!.wroteAt) >= WRITE_MS) write(); }, POLL_MS) };   // what the closed page had checked holds until there is more
         o.onEnd = stop;
         write();
       };

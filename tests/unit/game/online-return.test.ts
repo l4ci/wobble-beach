@@ -244,6 +244,25 @@ describe('the time to play the past again (#2964)', () => {
   });
 });
 
+it('a past that holds the end of the match leaves nothing behind when the time is over (#2964)', () => {
+  const w = world();
+  until(w, () => w.peers.every(scored));
+  const { pause, away } = kept(w.peers[1]);
+  until(w, () => w.peers.every(p => online(p).phase === 'ended'), undefined, 200_000);
+  const past = online(w.peers[0]).lockstep!.past();
+  let app!: AppState;
+  expect(() => page(1, 1000, a => { app = a; resumeOnline(a, { result: HS, side: 1, channel: { send() {}, onMessage: () => () => {} }, build: 'b', ...seat(w, 1) }, { past, pause, away, leftMs: 0 }); })).toThrow('no time left');
+  expect(app.session.online.phase).toBe('idle');
+  expect(app.session.mode).not.toBe('online');
+});
+it('the next match does not report its end to the record of the one before (#2964)', () => {
+  const w = world(), onEnd = vi.fn(), [p] = w.peers;
+  online(p).onEnd = onEnd;
+  onlineMatch(p.app).start({ result: { ...HS, seed: SEED + 1 }, side: 0, channel: w.link.ends[0], build: 'b', ...seat(w, 0) });
+  onlineMatch(p.app).giveUp();
+  expect(online(p).phase).toBe('ended');
+  expect(onEnd).not.toHaveBeenCalled();
+});
 it('a page hears of the end of its match before the result is paid (#2964)', () => {
   const w = world(), heard: number[] = [];
   for (const p of w.peers) online(p).onEnd = () => { heard.push(p.ends.length + p.overs.length); };

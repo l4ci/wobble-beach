@@ -30,7 +30,7 @@ const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as const, cust
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TICK = 1000 / 60;
 
-interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number }
+interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number }
 interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string }
 
 function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
@@ -44,7 +44,7 @@ function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
   const page: Page = { app, opened, build, alive: true, svc: null!, returns: null!, hide: () => hide(), tick: () => { if (page.alive) tickGame(app, deps); } };
   const silent: Signaling = { send() {}, onMessage: () => () => {}, onClose: () => () => {}, onOpen: () => () => {}, close() {} } as unknown as Signaling;
   page.returns = createOnlineReturns({
-    app, build: () => page.build, wallNow: () => Date.now(), account: () => null, heldStreak: () => dev.held ?? null, onHide: run => { hide = run; }, changed() {},
+    app, build: () => page.build, wallNow: () => Date.now() + (dev.clock ?? 0), account: () => null, heldStreak: () => dev.held ?? null, onHide: run => { hide = run; }, changed() {},
     kv: { get: k => dev.kv.get(k) ?? null, set: (k, v) => { if (page.alive) dev.kv.set(k, v); }, remove: k => { if (page.alive) dev.kv.delete(k); } },
     keys: { put: c => { if (dev.storeWorks) dev.key = c; return Promise.resolve(dev.storeWorks); }, get: () => Promise.resolve(dev.key), drop: () => { if (page.alive) dev.key = null; } },
     lock: { take: () => { if (dev.locked) return Promise.resolve(null); dev.locked = page; return Promise.resolve(() => { if (dev.locked === page) dev.locked = null; }); }, free: () => Promise.resolve(!dev.locked) },
@@ -259,6 +259,33 @@ describe('what the page checks of the inputs it gets back (#2964)', () => {
   });
 });
 
+describe('an honest page always gets back in (#2964)', () => {
+  // Its last inputs never reached the other side: at every place between two checkpoints.
+  it.each([0, 6, 12, 18, 24])('after its sending stalled, %i ticks past a checkpoint', async offset => {
+    const w = await world();
+    await w.run(5_000);
+    await w.until(() => w.o('guest').runner!.stepped % 30 === offset);
+    w.o('guest').channel!.send = () => {};
+    await w.run(3_000);
+    w.close('guest', 'close'); await w.run(1_000);
+    const p = await w.reopen('guest');
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(p.opened).toEqual([true]);
+  });
+  it('after the clock of the device went back during the match', async () => {
+    const w = await world();
+    await w.run(4_000);
+    w.devs.guest.clock = -3_600_000;
+    await w.run(12_000);
+    w.close('guest', 'crash'); await w.run(2_000);
+    const p = await w.reopen('guest');
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(p.opened).toEqual([true]);
+  });
+});
+
 describe('the end of the match (#2964)', () => {
   it('leaves nothing on either device, from the same moment on', async () => {
     const w = await world();
@@ -283,6 +310,20 @@ describe('when there is no way back (#2964)', () => {
       expect(v.state).toBe('over');
       expect(onlineReturnTexts(v).line).not.toContain(v.opponent);
     }
+  });
+  it('both pages come back at the same time: nobody has the match any more, and both say so', async () => {
+    const w = await world();
+    await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000);
+    w.close('host', 'crash'); w.close('guest', 'crash'); await w.run(2_000);
+    const pages = [await w.reopen('host'), await w.reopen('guest')];
+    for (const p of pages) p.returns.go();
+    await w.run(61_000, 100);
+    for (const p of pages) {
+      expect(p.opened).toEqual([]);
+      expect(p.app.session.online.phase).toBe('idle');
+      expect(p.returns.view()).toMatchObject({ state: 'over' });
+    }
+    expect([w.devs.host.key, w.devs.guest.key]).toEqual([null, null]);
   });
   it('a slow page near the end of the time does not take the match up, and the player who stayed wins', async () => {
     const w = await world();

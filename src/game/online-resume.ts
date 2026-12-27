@@ -51,6 +51,7 @@ export function resumeOnline(app: AppState, start: OnlineStart, r: OnlineReturn)
   const spent = now() - began, leftMs = r.leftMs - spent;
   if (leftMs <= 0) {
     if (start.verify) start.verify.ended = () => {};
+    o.held = [];   // an end inside the past is not paid here
     match.leave();
     throw new Error('no time left');
   }
