@@ -15,6 +15,8 @@
     #m-inventory > .inv-foot{grid-area:2/2;margin-inline:0;padding-inline:3px var(--inv-edge)}
     #m-inventory > .ov-head{top:-16px;right:calc(52px + var(--safe-area-right))}
   }
+  /* The filter is wider than the gold: the ribbon moves to the middle of the room between them, or a long word covers its fold (Danish). */
+  @media (orientation:landscape) and (max-width:1279px){#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - 26px - var(--safe-area-right) / 2)}}
   /* Too narrow for the ribbon between gold and filter: they and the X stand on the edge alone, and the list gets the room. */
   @media (orientation:landscape) and (max-width:999px){
     #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-top:max(28px,calc(var(--panel-floor,0px) - var(--safe-area-top)));padding-top:26px}
