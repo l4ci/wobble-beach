@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WatchHead, WatchList, WatchRules, WatchServerMsg } from '@wobble/shared/protocol';
 import { createLiveWatch, watchUrls, type LiveWatchDeps } from '../../../src/app/live-watch';
+import { createWatchedMatch } from '../../../src/app/watched-match';
 import type { WatchSocket } from '../../../src/net/watch';
 import { replayFixture } from '../../support/replay-fixture';
 import { encodeInputBody } from '../../../src/storage/input-body';
@@ -18,7 +19,7 @@ function setup(reply: () => Promise<{ status: number; body: unknown }> = async (
   const sockets: { id: string; pass: string | null; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
   const session: LiveWatchDeps['session'] = { replayPlayer: null };
   const d = {
-    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: () => void) => { start(); }),
+    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: (create: typeof createWatchedMatch) => void) => { start(createWatchedMatch); }),
     setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
     connect: (id: string, pass: string | null): WatchSocket => {
       let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};

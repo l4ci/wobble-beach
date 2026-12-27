@@ -97,6 +97,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/render/mode-scenes.ts')) return { stage: 'screen', name: 'mode-scenes' };
     // The beach pictures of the card screens (#2881): loaded when the first of them opens.
     if (id.endsWith('/src/render/beach-picture.ts')) return { stage: 'screen', name: 'beach-picture' };
+    // What plays a watched match (#2895): loaded with the spectator screen.
+    if (id.endsWith('/src/app/watched-match.ts')) return { stage: 'screen', name: 'watched-match' };
   }
   return undefined;
 };

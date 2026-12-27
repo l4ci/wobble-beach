@@ -136,6 +136,8 @@ export interface ProfileScreens {
   /** Running matches of others (#2895) and the one on show. */
   watchList: ReturnType<typeof mountWatchList>;
   watchView: ReturnType<typeof mountWatchView>;
+  /** What plays the match on it. */
+  watchedMatch: LazyPart<typeof import('../watched-match')>;
   /** The tournament between devices (#2892). */
   cupScreen: ReturnType<typeof mountCup>;
   rankedChoice: ReturnType<typeof mountRankedChoice>;
@@ -265,6 +267,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const watchList = lazy.screen(WATCH_LIST_DEF, () => withParts(import('../../ui/screens/watch-list')).then(m => () => m.mountWatchList(cardwrap, uiCtx)), {}).handle;
   // Like the replay viewer: the HUD and every part a player can wear come first.
   const watchView = lazy.screen(WATCH_VIEW_DEF, () => withParts(Promise.all([import('../../ui/screens/watch-view'), gameView.load()])).then(([m]) => () => m.mountWatchView(menuEl, uiCtx)), { tick: () => {} }).handle;
+  const watchedMatch = lazy.part(() => import('../watched-match'));
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
@@ -288,7 +291,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, cupScreen, rankedChoice, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

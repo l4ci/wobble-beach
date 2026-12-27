@@ -13,7 +13,7 @@ interface LiveWatchInputs {
   match: Pick<MatchGroup, 'debug' | 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'modeSelect'>;
-  profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView' | 'lazy'>;
+  profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView' | 'watchedMatch' | 'lazy'>;
   router(): { show(id: 'm-watch-view'): void };
 }
 
@@ -33,7 +33,7 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
       // The frame loop renders the view only while a match runs on it: a failure before that shows from here.
       if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick();
     },
-    showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.router().show('m-watch-view'); start(); h.profileScreens.watchView.render(); }); },
+    showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.profileScreens.watchedMatch.use(m => { h.router().show('m-watch-view'); start(m.createWatchedMatch); h.profileScreens.watchView.render(); }); }); },
     showList: () => { openWatchList(h); },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });
