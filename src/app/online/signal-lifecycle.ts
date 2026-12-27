@@ -27,6 +27,8 @@ export interface SignalLifecycle {
   /** A new socket: nothing was announced on it yet, and the match flag is watched while it is open. */
   open(): Signaling;
   close(): void;
+  /** The player leaves the room: the server hears it, then the socket closes. A socket that closes without it may belong to a match that goes on. */
+  leave(): void;
   /**
    * Tries a new socket beside `old`, which may be dead, and changes to it only when it opens (`replaced` runs first). Until then
    * the old one stays: a close that reaches the server would tell the other player that this one left. Changes nothing once
@@ -71,6 +73,11 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
     flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
     return s;
   }
+  function close(): void {
+    closing = true;
+    try { signal.close(); } finally { closing = false; }
+    if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
+  }
   return {
     session: signal,
     open: () => use(ports.connect),
@@ -88,10 +95,10 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
       next.onClose(() => { if (!settled) { settled = true; failed(); } });
       return () => { if (!settled) { settled = true; next.close(); } };
     },
-    close() {
-      closing = true;
-      try { signal.close(); } finally { closing = false; }
-      if (flagTimer !== undefined) { clearInterval(flagTimer); flagTimer = undefined; }
+    close,
+    leave() {
+      if (signal.state === 'member') signal.current()?.send({ t: 'leave' });
+      close();
     },
     announce,
   };
