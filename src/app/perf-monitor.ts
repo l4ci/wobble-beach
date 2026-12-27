@@ -44,12 +44,14 @@ const UNKNOWN: LinkPath = { kind: 'unknown', transport: null };
  */
 export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): PerfMonitor {
   const { app } = d, S = app.session, o = S.online;
-  const overlay = ui.mountPerfOverlay(root, d.scoreBox);
+  /** The result stands: its panel covers the score, so the display has its corner for itself. */
+  const over = (): boolean => S.match.phase === 'over' || (S.mode === 'online' && o.phase === 'ended');
+  const overlay = ui.mountPerfOverlay(root, () => over() ? null : d.scoreBox());
   let on = true, history: PerfHistory | null = null;
   try { history = decodePerfHistory(d.kv.get(KEYS.perfHistory)); } catch { /* blocked site storage */ }
   const entry = ui.createPerfEntry(root, () => S.fx.fps ? history : null);
   let recorder: PerfRecorder | null = null, match = -1;
-  let path = UNKNOWN, pathAt = -Infinity, asking = false, readAt = -Infinity, shown = false;
+  let path = UNKNOWN, pathAt = -Infinity, asking = false, readAt = -Infinity, shown = '';
 
   const live = (): boolean => S.mode === 'online' && isLive(o.phase) && !!o.runner;
   function begin(now: number): void {
@@ -91,13 +93,15 @@ export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): 
         if (painted) recorder!.frame(now, reading);
       }
       const visible = d.visible();
-      if (visible === shown && now - readAt < READ_MS) return;
-      readAt = now; shown = visible;
+      // A new screen, the result or a turned phone moves the display at once; the values alone wait for their turn.
+      const state = [visible, over(), globalThis.innerWidth, globalThis.innerHeight].join();
+      if (state === shown && now - readAt < READ_MS) return;
+      readAt = now; shown = state;
       overlay.render(visible ? { fps: fpsShown, frameMs, link: linkView(app), path } : null);
     },
     off() {
       if (!on) return;
-      on = false; shown = false; recorder = null; history = null;
+      on = false; shown = ''; recorder = null; history = null;
       overlay.render(null); entry.close();
     },
     entry: entry.draw,
