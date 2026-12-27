@@ -61,7 +61,7 @@ for (const [locale, title, ribbon, gold, time] of weekendTranslations) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(await covered(medal)).toEqual([]);
+      await expect.poll(() => covered(medal)).toEqual([]);
       if (id === 'home-active') {
         const word = medal.locator('.wk-ribbon');
         await expect(word).toHaveText(ribbon);
@@ -123,7 +123,7 @@ for (const screen of ['home', 'play']) {
       await expect(badge).toHaveAccessibleName('Show the Weekend Bonus details');
       const size = await badge.evaluate(el => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight]);
       expect(size).toEqual(screen === 'home' ? [100, 108] : [56, 56]);
-      expect(await covered(badge), 'the medal covers no other control').toEqual([]);
+      await expect.poll(() => covered(badge), 'the medal covers no other control, once the event strip has moved in').toEqual([]);
       await frame.locator('#menu').screenshot({ path: test.info().outputPath(`weekend-${screen}.png`) });
       const pop = frame.locator('.weekend-pop');
       await expect(pop).toBeHidden();
