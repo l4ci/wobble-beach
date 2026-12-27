@@ -76,8 +76,8 @@ const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/(game-view|online-match-code|o
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
   for (const id of moduleIds) {
-    const [, lang, half] = /\/src\/i18n\/lang\/(\w+)\/(start|late)\.ts$/.exec(id) ?? [];
-    if (lang) return { stage: 'language', name: half === 'late' ? `${lang} late` : lang };
+    const [, lang, half] = /\/src\/i18n\/lang\/(\w+)\/(start|late|playtest)\.ts$/.exec(id) ?? [];
+    if (lang) return { stage: 'language', name: half === 'start' ? lang : `${lang} ${half}` };
     if (id.endsWith('/src/render/arenas/index.ts')) return { stage: 'arenas', name: 'illustrations' };
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
@@ -93,6 +93,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (/\/src\/ui\/components\/qr-(svg|encode)\.ts$/.test(id)) return { stage: 'screen', name: 'qr-code' };
     // The wobble pictures: loaded by the first screen that shows one, and by the onboarding form after its first paint (#2811).
     if (id.endsWith('/src/render/skins/item-image.ts')) return { stage: 'screen', name: 'item-image' };
+    // The moves of a playtest match and their controls (#2982): loaded with the playtest card.
+    if (id.endsWith('/src/app/playtest.ts')) return { stage: 'screen', name: 'playtest-moves' };
     // The values behind the performance overlay (#2967): loaded with its screen part once the switch is on.
     if (id.endsWith('/src/app/perf-monitor.ts')) return { stage: 'screen', name: 'perf-monitor' };
     // The pictures of the play tiles (#2812): loaded when the Play screen opens.
