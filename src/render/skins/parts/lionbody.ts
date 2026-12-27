@@ -1,5 +1,7 @@
-import { applyBodyTransform } from '../body-transform';
+import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
+import { fillStroke } from './hat';
+import { arm, pawFeet, tentacle } from './limbs';
 
 const FILL = '#d9a150', EDGE = '#5e3a10', BELLY = '#f3dcae', FUR = '#b9782a';
 
@@ -11,14 +13,23 @@ const STROKES = [
 
 /**
  * Lion costume: tawny fur suit with a cream belly toward the facing side (`facing`, +x = front), a few
- * fur strokes and a small chest tuft in the mane colour at the neckline. The neckline stays below the face.
+ * fur strokes and a small chest tuft in the mane colour at the neckline. The tail lies low behind the back arm and ends in a
+ * tuft of the mane colour; arms and feet end in cream paws. The neckline stays below the face.
  */
 export const lionbody: SkinPart = {
   id: 'lionbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  drawBehind(ctx, f) {
+    const edge = f.tint?.edge ?? EDGE;
+    beginBody(ctx, f);
+    tentacle(ctx, [[-12, 34], [-18, 40], [-24, 41], [-29, 39.5], [-31, 39], [-32, 38], [-33, 37]], 2.4, 2, f.tint?.fill ?? FILL, edge);
+    ctx.beginPath(); ctx.moveTo(-30, 39.5); ctx.quadraticCurveTo(-33, 45, -40, 42); ctx.lineTo(-38, 40.5); ctx.quadraticCurveTo(-42, 38, -42, 33);
+    ctx.quadraticCurveTo(-39, 34, -37, 35); ctx.lineTo(-37, 32); ctx.quadraticCurveTo(-29, 33, -30, 39.5); ctx.closePath(); fillStroke(ctx, FUR, edge);
+    arm(ctx, 'front', f.tint?.fill ?? FILL, edge, BELLY, true);
+    ctx.restore();
+  },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
-    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    beginBody(ctx, f);
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
     // belly with jagged fur edge
     ctx.beginPath(); ctx.moveTo(-2, 30);
@@ -35,6 +46,13 @@ export const lionbody: SkinPart = {
     // neckline
     ctx.strokeStyle = edge; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 5, 22, -1); ctx.stroke();
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
+    beginBody(ctx, f);
+    pawFeet(ctx, BELLY, edge);
+    arm(ctx, 'back', fill, edge, BELLY, true);
     ctx.restore();
   },
 };

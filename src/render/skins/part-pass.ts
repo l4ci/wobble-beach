@@ -11,16 +11,16 @@ export interface PartBody { g: BlobGeom; shape: HeadShape; x: number; y: number 
  * `drawOver` follows once the clip is gone: arms and feet cross the body outline. */
 export function drawPartPass(ctx: CanvasRenderingContext2D, part: SkinPart, frame: PartFrame,
   pass: 'behind' | 'front', body?: PartBody): void {
-  const draw = pass === 'behind' ? part.drawBehind : part.draw;
-  if (!draw) return;
-  if (pass === 'behind' || !part.clipToBody || !body) { draw(ctx, frame); return; }
-  ctx.save();
-  ctx.save();
-  ctx.translate(body.x, body.y); ctx.scale(body.g.sx * body.g.shr, body.g.sy * body.g.shr);
-  buildBodyPath(ctx, body.g, body.shape);
-  ctx.restore();
-  ctx.clip();
-  draw(ctx, frame);
-  ctx.restore();
+  if (pass === 'behind') { part.drawBehind?.(ctx, frame); return; }
+  if (part.clipToBody && body) {
+    ctx.save();
+    ctx.save();
+    ctx.translate(body.x, body.y); ctx.scale(body.g.sx * body.g.shr, body.g.sy * body.g.shr);
+    buildBodyPath(ctx, body.g, body.shape);
+    ctx.restore();
+    ctx.clip();
+    part.draw(ctx, frame);
+    ctx.restore();
+  } else part.draw(ctx, frame);
   part.drawOver?.(ctx, frame);
 }
