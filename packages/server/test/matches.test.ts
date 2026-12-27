@@ -719,6 +719,17 @@ describe('match results: limits are checked before any re-simulation', () => {
     await expectStillOpen(r, a, t.id);
   });
 
+  it('refuses the inputs of the playtest moves on a ticket without them (#2982)', async () => {
+    const r = await setup({ limits: { submitPerMinute: 1000 } }), a = await r.account('no-moves'), t = await open(r, a);
+    const fx = fixtureOf('bot-hard-win'), frames = decodeFrames(fx.frames);
+    for (const move of [{ crouch: true }, { dive: true }]) {
+      const forged = frames.map((p, i) => (i === 10 ? [{ ...p[0], ...move }, p[1]] : p)) as typeof frames;
+      const res = await r.post(a, resultUrl(t.id), { ...logOf(forged), checksum: checksumOf(fx) });
+      expect([res.statusCode, res.json()], JSON.stringify(move)).toEqual([400, { error: 'invalid-log' }]);
+    }
+    expect(r.resimCalls()).toBe(0);
+  });
+
   it('refuses analog input outside the live range (axis beyond ±1, dragX beyond ±10,000 px) as invalid-log before any expansion', async () => {
     const r = await setup({ limits: { submitPerMinute: 1000 } });
     const a = await r.account('live-range');

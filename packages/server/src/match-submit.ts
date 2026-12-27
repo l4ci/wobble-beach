@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_VERSION, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, pointPlayed, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, MOVES_VERSION, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -115,7 +115,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
 
 export type SubmitLogResult =
   | { kind: 'verdict'; verdict: MatchVerdict }
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' | 'invalid-log' }
   | { kind: 'void'; reason: MatchVoidReason };
 
 /**
@@ -142,6 +142,7 @@ export async function submitLog(
       if (step.kind !== 'verify') res = step;
       else {
         const t = step.ticket;
+        if (t.rules.moves === undefined && !scanInputBody(body, length, PLAIN_INPUT_BOUNDS)) return { kind: 'invalid-log' };   // moves of the playtest (#2982) in a match without them
         const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
         const seat = t.accountId === proof.accountId ? 0 : 1;
         const received = t.mode === 'online' ? t.received[seat].find(m => m.id === receipt)?.at : arrivedAt;

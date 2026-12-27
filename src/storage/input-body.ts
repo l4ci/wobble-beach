@@ -13,11 +13,14 @@ export const MAX_TICKS = 648_000;
 const MAX_UNITS = 1 << 24;
 
 /** Largest |grid units| per analog field a scan accepts. */
-export interface InputBounds { axis: number; drag: number }
+/** `flags`: the highest flag bits; absent, all of them. */
+export interface InputBounds { axis: number; drag: number; flags?: number }
 /** Stored and shared replays: the wide grid every replay already written uses. Unchanged, because replays ship to players. */
 export const STORED_INPUT_BOUNDS: InputBounds = { axis: MAX_UNITS, drag: MAX_UNITS };
 /** What a current build samples (`isFrame`, `input/sample.ts`): axis within -1..1, dragX a whole-pixel position within ±10,000 px. */
 export const LIVE_INPUT_BOUNDS: InputBounds = { axis: AXIS_STEPS, drag: DRAG_LIMIT };
+/** The same in a match without the moves of the playtest (#2982): no crouch and no dive. */
+export const PLAIN_INPUT_BOUNDS: InputBounds = { ...LIVE_INPUT_BOUNDS, flags: 15 };
 
 /**
  * Body grammar: records joined by `,`; a record is one tick (`=` when nothing changed) with an optional
@@ -122,6 +125,7 @@ export function scanInputBody(body: string, length: number, bounds: InputBounds 
       const c = parseSide(sides[i]!), s = state[i]!;
       if (!c) return false;
       if (c.flags !== undefined) s.flags = c.flags;
+      if (s.flags > (bounds.flags ?? FLAGS_MAX)) return false;
       if (c.release) s.drag = null;
       s.axis += (c.axis ?? 0) * count; if (Math.abs(s.axis) > bounds.axis) return false;
       if (c.drag !== undefined) { s.drag = (s.drag ?? 0) + c.drag * count; if (Math.abs(s.drag) > bounds.drag) return false; }
