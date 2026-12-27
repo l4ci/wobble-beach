@@ -155,6 +155,11 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   dropLink(): void;
 }
 
+/** A running match that hears nothing for this long after its signaling socket died has lost its path. */
+const PATH_SILENT_MS = 1000;
+/** When to look, counted from the death of the socket: later than the silence, because the last messages of the old path still arrive after it. */
+const PATH_CHECK_MS = 1500;
+
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online-match.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
   const source = deps.net ?? { connectSignaling, connectPeer, certificate: pageCertificate };
@@ -227,6 +232,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     running: () => isLive(o.phase),
     freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
+    peerAsks: () => prepareLink(attempts.current()),
+    socketLost: () => checkPath(attempts.current()),
   });
   const openSignal = () => {
     const sig = signalLife.open();
@@ -330,6 +337,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function watch(g: OnlineAttempt, l: PeerLink): void {
     g.run(r => { r.linkState = 'up'; });
     match.setLink(true); signal.forgetReady();
+    l.onWeak(weak => {
+      if (g.run(r => r.link) !== l) return;
+      if (weak) prepareLink(g); else reconnector.recovered(g);
+    });
     l.onClose(() => g.run(r => {
       if (l !== r.link) return;
       r.linkState = 'down'; match.setLink(false);
@@ -337,6 +348,20 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
     }));
+  }
+
+  /** The link in use may be going: another one is prepared beside it while the match goes on. */
+  function prepareLink(g: OnlineAttempt): void {
+    if (g.run(r => r.linkState) === 'up') void reconnector.prepare(g);
+  }
+  /**
+   * The signaling socket died. A phone that changes its network loses it at once, seconds before ICE says `disconnected`; a
+   * restarted server takes it too, but the peer is still heard then. Both sides send every tick, so silence tells them apart.
+   */
+  function checkPath(g: OnlineAttempt): void {
+    timers.set(() => {
+      if (o.phase === 'playing' && (g.run(r => r.link?.silentMs()) ?? 0) >= PATH_SILENT_MS) prepareLink(g);
+    }, PATH_CHECK_MS);
   }
 
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
@@ -368,6 +393,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     d.notify(t(turnRefusalKey(reason)));
   }
   const reconnector = createReconnect<OnlineAttemptState>({
+    linkNeeded: () => isLive(o.phase) || match.holdsResult(),
     playlist: () => o.playlist ?? undefined,
     onPlaylist: (g, event, serverTime) => { g.run(r => r.event.setRoom(event, serverTime)); },
     withCertificate,

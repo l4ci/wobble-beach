@@ -47,6 +47,7 @@ export const MANUAL_SPECS = [
   { path: 'tests/engines/online-stalls.spec.ts', env: 'WB_STALLS' },
   { path: 'tests/engines/online-experience.spec.ts', env: 'WB_EXPERIENCE' },
   { path: 'tests/engines/online-watch.spec.ts', env: 'WB_WATCH' },
+  { path: 'tests/engines/network-gap.spec.ts', env: 'WB_NETWORK_GAP' },
 ];
 /** The manual specs that `env` leaves switched off. */
 export const manualOff = env => MANUAL_SPECS.filter(m => !env[m.env]);
