@@ -6,7 +6,7 @@ import type { InputFrame } from './types';
  */
 
 /** Local two-player (#1048): a side that never sent such a frame earns nothing. Held movement or jump, a pressed jump, a stick past 0.1 (the online AFK floor), any drag target; neutral frames do not count. */
-export const hasIntent = (f: InputFrame): boolean => f.left || f.right || f.jump || f.jumpPressed || Math.abs(f.axis) >= 0.1 || f.dragX !== null;
+export const hasIntent = (f: InputFrame): boolean => f.left || f.right || f.jump || f.jumpPressed || !!f.crouch || !!f.dive || Math.abs(f.axis) >= 0.1 || f.dragX !== null;
 
 /**
  * Sources already zero their own dead zones (stick 0.15, tilt degrees), so a non-zero axis is past one. What is left is

@@ -46,6 +46,7 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
     const before = prev.blobs[i], current = m.blobs[i], cos = before.drawnCos;
     Object.assign(cos, current.cos);
     for (const key of COSMETIC_FIELDS) cos[key] = lerp(before.cos[key], current.cos[key], a);
+    for (const key of ['low', 'long'] as const) { const now = current.cos[key]; if (now === undefined) delete cos[key]; else cos[key] = lerp(before.cos[key] ?? now, now, a); }   // playtest moves (#2982)
     return { ...current, x: lerp(before.x, current.x, a), y: lerp(before.y, current.y, a), cos };
   };
   const n = m.trail.length, k = prev.trail.length;

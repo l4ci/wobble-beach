@@ -106,6 +106,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
         ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      if (b.cos.cool) {   // playtest moves (#2982): the spike comes back; a ring fills beside the dots, on the side of the net
+        const x = b.x + (s2 === 0 ? 1 : -1) * 42, y = GROUND + 21, ring = (color: string, width: number, share: number): void => {
+          ctx.strokeStyle = color; ctx.lineWidth = width;
+          ctx.beginPath(); ctx.arc(x, y, 13.3, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2); ctx.stroke();
+        };
+        ctx.lineCap = 'butt';
+        ring('rgba(29,35,64,.75)', 12, 1); ring('#ffd21f', 6.7, 1 - b.cos.cool);
+      }
     }
   }
   if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK, view); }

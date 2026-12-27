@@ -21,8 +21,9 @@ const meta: ReplayMeta = { id: 'r1', createdAt: 1, names: ['A', 'B'], skins: [{ 
   faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['#a', '#b'], ['#c', '#d']], ballStyle: 0, build: 'test',
   marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0] };
 // A new InputFrame field fails to compile here until it is listed, so the tests below cover it.
-const FIELDS = Object.keys({ left: 0, right: 0, axis: 0, jump: 0, jumpPressed: 0, dragX: 0 } satisfies Record<keyof InputFrame, 0>) as (keyof InputFrame)[];
-const other = (f: InputFrame, k: keyof InputFrame): InputFrame => {
+type BaseKey = Exclude<keyof InputFrame, 'crouch' | 'dive'>;   // the playtest moves (#2982) have their own tests
+const FIELDS = Object.keys({ left: 0, right: 0, axis: 0, jump: 0, jumpPressed: 0, dragX: 0 } satisfies Record<BaseKey, 0>) as BaseKey[];
+const other = (f: InputFrame, k: BaseKey): InputFrame => {
   const v = f[k];
   return { ...f, [k]: typeof v === 'boolean' ? !v : v === null ? 0 : v + 1 };
 };

@@ -38,7 +38,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
             labelWhole: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && text.bottom <= box.bottom && art.top >= box.top };
         }),
       };
-    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, firstRow: narrow(viewport) ? 2 : 4, inCard: true, link: 0, scrolls: viewport === '320x568' || viewport === '568x320' ? expect.any(Boolean) : false, tiles: [
+    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local', 'playtest-strip'], distinct: true, firstRow: narrow(viewport) ? 2 : 4, inCard: true, link: 0, scrolls: viewport === '320x568' || viewport === '568x320' ? expect.any(Boolean) : false, tiles: [
       ...Array.from({ length: 4 }, () => ({ sameSize: true, pictureAbove: true, labelWhole: true })),
     ] });
   });
@@ -73,7 +73,7 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
         return Math.abs(box.width - quick.width) <= 1 && Math.abs(box.height - bot.height) <= 1;
       }) };
     });
-    expect(facts).toEqual({ groups: ['mg-online', 'mg-solo', 'mg-local'], sameSize: true });
+    expect(facts).toEqual({ groups: ['mg-online', 'mg-solo', 'mg-local', 'playtest-strip'], sameSize: true });
   });
 }
 

@@ -22,5 +22,5 @@ export function botEvent(session: Pick<Session, 'mode' | 'matchVariant'>): Weekl
 export function effectiveBotLevel(session: Session): number {
   if (session.resumedRules && session.mode === 'bot') return session.resumedRules.level ?? 1;   // a continued match (#2407)
   const v = botVariant(session);
-  return v?.kind === 'event' ? v.level : careerMatch(session)?.level ?? session.level;
+  return v?.kind === 'event' || v?.kind === 'playtest' ? v.level : careerMatch(session)?.level ?? session.level;
 }

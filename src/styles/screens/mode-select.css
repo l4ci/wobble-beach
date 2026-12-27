@@ -143,6 +143,9 @@
     #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:var(--space-2);padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
     #m-sub > .cards > *{width:auto;flex:1 1 30%}
     #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
+    /* The playtest entry (#2982) shares the row of the weekly event, so the groups keep their two rows and the tiles their size. */
+    #m-sub > .cards:has(> #playtest-strip:not([hidden])) > .weekly-event{order:-2;flex:2 1 0;min-width:0}
+    #m-sub > .cards > #playtest-strip{order:-1;flex:1 1 0;align-self:stretch;height:auto;min-height:44px}
     /* Solo has three tiles, Two on one device two (#1818): the groups share the row 3:2, so every tile has the same width (2:2 when Purist hides the career card). */
     #m-sub > .cards > #mg-solo{flex:3 1 0}
     #m-sub > .cards > #mg-local{flex:2 1 0}

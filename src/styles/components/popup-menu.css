@@ -1,0 +1,10 @@
+/* A small menu beside its button (ui/components/popup-menu.ts). Loaded with the screen that uses it. The backdrop takes the tap outside and shows nothing. */
+.modal-pop.popup-menu{position:fixed;z-index:60;display:block;padding:0;background:none;animation:none}
+.modal-pop.popup-menu[hidden]{display:none}
+.popup-menu-list{position:fixed;box-sizing:border-box;width:max-content;min-width:160px;max-width:calc(100% - 16px);padding:4px;border:var(--edge-w) solid var(--edge);border-radius:18px;background:var(--surface-fill);box-shadow:0 4px 0 var(--ink),0 12px 24px rgba(0,0,0,.28)}
+.popup-menu-entry{display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:44px;padding:4px 14px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+@media (hover:hover){.popup-menu-entry:hover{background:rgba(29,35,64,.08)}}
+.popup-menu-entry:is(:focus-visible,#menu.kb :focus){outline:3px solid var(--focus);outline-offset:-3px}
+/* Set apart: a line above, and the red of a removal. */
+.popup-menu-entry.danger{position:relative;margin-top:9px;color:#b3261e}
+.popup-menu-entry.danger::before{content:'';position:absolute;left:8px;right:8px;top:-5px;height:2px;border-radius:1px;background:rgba(29,35,64,.18);pointer-events:none}

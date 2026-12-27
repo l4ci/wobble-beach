@@ -52,6 +52,8 @@ export const ctxMenu = {
 
   // mode selection
   'menu.mode.title': 'Heading of the mode selection screen, phrased as a question. Keep under 30 characters.',
+  'menu.mode.playtest': 'Wide entry on the play screen and title of its card: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
+  'menu.mode.playtestSub': 'Line beside the Playtest entry: what is tested now. A "move" is something a player does in a match. Keep under 34 characters.',
   'menu.mode.groupSolo': 'Play menu group heading over the modes for one player (against a bot, bot vs bot). Keep under 16 characters.',
   'menu.mode.groupLocal': 'Play menu group heading over the modes for two people sharing one device (2 players, tournament). Keep under 26 characters: it shares half the width in landscape.',
   'menu.mode.online': 'Short name of the online mode, used in the quest help. Keep under 16 characters.',
