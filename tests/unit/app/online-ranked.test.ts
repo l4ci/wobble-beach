@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RANKED_RULES, type MatchTicket } from '@wobble/shared/protocol';
+import { RANKED_RULES, rankedRules, type MatchTicket } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createOnlineService, TICKET_DEADLINE_MS } from '../../../src/app/online-service';
 import { QUICK_START_MS } from '../../../src/app/online/quick-match';
@@ -270,15 +270,19 @@ describe('ranked host: the server ticket replaces issue', () => {
 });
 
 describe('2926 the mode played last', () => {
-  it('is told once, when a ranked match starts on its ticket', async () => {
+  const searched = QUICK_RULES.turbo;
+  afterEach(() => { QUICK_RULES.turbo = searched; });
+  it.each(['classic', 'turbo'] as const)('is told once, when a ranked match starts on its %s ticket', async mode => {
+    // The client refuses a ticket of other rules than it searched with, and it can search only in Classic so far: search in this mode.
+    QUICK_RULES.turbo = mode === 'turbo';
     const started = vi.fn(), t = setup(fakeTickets(), true, started);
-    const link = await paired(t, 'host');
+    const link = await paired(t, 'host', { ...ticket(0), rules: rankedRules(mode) });
     expect(started).not.toHaveBeenCalled();
     link.channel.deliver({ t: 'welcome', cosmetics: helloOf(link)!.cosmetics });
     for (let i = 0; i < 5; i++) link.channel.deliver({ t: 'pong', n: i });
     link.channel.deliver({ t: 'accept' });
     await vi.advanceTimersByTimeAsync(QUICK_START_MS);
-    expect(started.mock.calls).toEqual([['classic']]);
+    expect(started.mock.calls).toEqual([[mode]]);
   });
 });
 

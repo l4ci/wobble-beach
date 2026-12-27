@@ -105,7 +105,8 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
         if (gen !== generation) return;
         if (r?.mode) boards[r.mode] = r;
         if (r !== null) set('ready', r);
-        else if (!background || reply === null) set('error', reply);
+        // A failed background read keeps the board on screen, but another mode's board is none: the screen would wait for ever.
+        else if (!background || reply === null || (reply.modes && reply.mode !== mode())) set('error', reply);
       } finally {
         if (reading === gen) reading = null;
       }
@@ -143,7 +144,7 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     selectMode(next) {
       chosen = next;
       const known = boards[next];
-      if (known && reply?.modes) set('loading', known);
+      if (known && reply?.modes) set('loading', { ...known, modes: reply.modes });   // the ranks of the tile and the profile stay the newest
       return svc.refresh();
     },
   };
