@@ -3,7 +3,7 @@ import type { PlaytestVoteMessage } from '@wobble/shared/protocol';
 /** Days a vote stays after its last change; the privacy policy names this number. */
 export const PLAYTEST_KEEP_DAYS = 90;
 export const PLAYTEST_PURGE_INTERVAL_MS = 60 * 60 * 1000;
-/** Devices the table takes. A flood fills it to here and no further; devices that voted can still change their vote. */
+/** A total limit. */
 export const PLAYTEST_MAX_ROWS = 50_000;
 export const playtestCutoff = (now: number): number => now - PLAYTEST_KEEP_DAYS * 86_400_000;
 

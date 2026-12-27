@@ -207,3 +207,24 @@ test('@desktop a player who voted can still delete the vote while the votes are 
   await page.locator('#playtest-strip').click();
   await expect(page.locator('#pt-rate')).toBeHidden();
 });
+
+test('@desktop after an error an emptied opinion can be sent at once', async ({ page }) => {
+  const got: { votes: object }[] = [];
+  await stubApi(page, { answer: (route, path, request) => {
+    if (path === '/api/playtest') return route.fulfill({ json: { votes: true } });
+    if (path !== '/api/playtest/votes') return undefined;
+    got.push(request.postDataJSON() as { votes: object });
+    return got.length === 1 ? route.abort() : route.fulfill({ status: 204 });
+  } });
+  await boot(page, plays('wasd'), 'dist-cloud');
+  await page.locator('#playtest-strip').click();
+  await page.locator('#pt-rate').click();
+  const thumb = page.locator('.pq-thumb[data-move="dive"][data-vote="down"]'), send = page.locator('#pq-send');
+  await thumb.click(); await send.click();
+  await expect(page.locator('.pq-error')).toBeVisible();
+  await thumb.click();
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(page.locator('.pq-thanks')).toBeVisible();
+  expect(got.map(g => g.votes)).toEqual([{ dive: 'down' }, {}]);
+});

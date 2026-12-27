@@ -49,23 +49,29 @@ describe('2982 playtest votes over http', () => {
     expect((await post(vote(1))).statusCode).toBe(204);
     expect(app).toBeDefined();
   });
-  it('has a total limit, whose last part is for addresses without a vote in this hour; a deletion always goes', async () => {
+  it('has a total limit', async () => {
     const { store, post } = await make({ minute: 1000 });
-    const from = (i: number) => `10.0.${i >> 8}.${i & 255}`;
+    const from = (i: number) => `10.${i >> 8}.${i & 255}.1`;
     for (let i = 0; i < PLAYTEST_TOTAL_REPEATS; i++) expect((await post(vote(1 + i % 20), from(i % 20))).statusCode).toBe(204);
     expect((await post(vote(1), from(0))).statusCode).toBe(429);
     for (let i = PLAYTEST_TOTAL_REPEATS; i < PLAYTEST_TOTAL_PER_HOUR; i++) expect((await post(vote(i), from(i))).statusCode).toBe(204);
-    expect((await post(vote(9999), '10.9.9.9')).statusCode).toBe(429);
+    expect((await post(vote(9999), '10.99.9.9')).statusCode).toBe(429);
     const before = (await store.all()).length;
     expect((await post(vote(1, { votes: {}, comment: '' }), from(0))).statusCode).toBe(204);
     expect(await store.all()).toHaveLength(before - 1);
     clock += 60 * 60_000;
-    expect((await post(vote(9999), '10.9.9.9')).statusCode).toBe(204);
+    expect((await post(vote(9999), '10.99.9.9')).statusCode).toBe(204);
   });
   it('says so when the table is full', async () => {
     const { post } = await make({ store: memoryPlaytestStore(1) });
     expect((await post(vote(1))).statusCode).toBe(204);
     expect((await post(vote(2))).statusCode).toBe(503);
+  });
+  it('keeps the total limit for many addresses of one network', async () => {
+    const { post } = await make({ minute: 1000 });
+    for (let i = 0; i < PLAYTEST_TOTAL_REPEATS; i++) expect((await post(vote(i), `2001:db8:1:${i.toString(16)}::1`)).statusCode).toBe(204);
+    expect((await post(vote(9998), '2001:db8:1:ffff::1')).statusCode).toBe(429);
+    expect((await post(vote(9999), '2001:db8:2:1::1')).statusCode).toBe(204);
   });
   it('still deletes a stored vote while the switch is off, and changes none', async () => {
     const store = memoryPlaytestStore(), { post } = await make({ enabled: false, store });

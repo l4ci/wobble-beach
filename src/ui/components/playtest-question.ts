@@ -57,7 +57,7 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
   ok.addEventListener('click', () => modal.close());
   send.addEventListener('click', () => {
     send.disabled = true; $('.pq-error').hidden = true;
-    void port.send({ votes: { ...votes }, comment: text.value.trim() }).then(() => { draw(true); ok.focus(); }, () => { draw(false); $('.pq-error').hidden = false; });
+    void port.send({ votes: { ...votes }, comment: text.value.trim() }).then(() => { draw(true); ok.focus(); }, () => { sent = true; draw(false); $('.pq-error').hidden = false; });   // the server may hold it now: an empty answer must go out too
   });
   return {
     open(): void {
