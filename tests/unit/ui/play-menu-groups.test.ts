@@ -21,7 +21,7 @@ describe('play menu groups (#1439)', () => {
   it('banner, Online, Solo, Two on one device: in this order, each group labelled by its visible heading', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const cards = root.querySelector('.cards')!;
-    expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-online', 'mg-solo', 'mg-local']);
+    expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-online', 'mg-solo', 'mg-local', 'playtest-strip']);
     for (const [group, heading, key] of [['mg-solo', 'mg-solo-title', 'menu.mode.groupSolo'], ['mg-local', 'mg-local-title', 'menu.mode.groupLocal'], ['mg-online', 'oc-title', 'menu.online.title']] as const) {
       const g = cards.children.find(c => c.id === group)!;
       expect(g.getAttribute('role'), group).toBe('group');

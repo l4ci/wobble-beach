@@ -60,7 +60,7 @@ const cardCase: LibraryCase = {
 };
 
 const questionCase: LibraryCase = {
-  ...decl('playtest-question'), title: 'Playtest · Question about the moves', group: 'Components', owners: ['m-playtest'],
+  ...decl('playtest-question'), title: 'Playtest · Question about the moves', group: 'Feedback', owners: ['m-playtest'],
   description: `A thumb per move and a short comment, all optional (#2982). It comes up after some playtest matches and from "Rate the moves" on the card. ${NOTE}`,
   sources: [{ file: 'src/ui/components/playtest-question.ts', symbol: 'mountPlaytestQuestion', selector: '.pq' }], obligations: ['When it comes up is checked by the unit tests of the playtest app module.'], capabilities: 'Real component; controlled feedback port.',
   expectations: [
