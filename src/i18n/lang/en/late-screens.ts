@@ -151,6 +151,7 @@ export const enLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.remove": "Remove",
   "screens.friends.removeGo": "Really remove",
+  "screens.friends.watch": "Watch",
   "screens.friends.withdraw": "Withdraw",
   "screens.friends.scoreLabel": "Against {name}: {won} won, {lost} lost",
   "screens.friends.toastSent": "Friend request sent.",

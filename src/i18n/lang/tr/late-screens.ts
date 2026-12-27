@@ -151,6 +151,7 @@ export const trLateScreens = {
   "screens.friends.groupOffline": "Çevrimdışı",
   "screens.friends.remove": "Kaldır",
   "screens.friends.removeGo": "Gerçekten kaldır",
+  "screens.friends.watch": "İzle",
   "screens.friends.withdraw": "Geri çek",
   "screens.friends.scoreLabel": "{name} karşısında: {won} galibiyet, {lost} mağlubiyet",
   "screens.friends.toastSent": "Arkadaşlık isteği gönderildi.",

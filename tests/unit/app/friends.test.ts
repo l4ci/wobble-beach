@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FriendsReply } from '@wobble/shared/protocol';
 import { createFriends, FRIENDS_POLL_MIN_MS } from '../../../src/app/friends';
+import { SIM_VERSION } from '../../../src/sim/version';
 import { memoryAccount, replyOf as reply, type SentRequest } from './memory-account';
 import type { AccountReply } from '../../../src/app/account-request';
 
@@ -17,6 +18,29 @@ function setup(answer: (s: SentRequest) => AccountReply | Promise<AccountReply> 
   const svc = createFriends({ api: opts.api === false ? null : m.api, signedIn: () => signedIn, changed, now: () => now });
   return { svc, sent: m.requests, changed, signOut: () => { signedIn = false; }, tick: (ms: number) => { now += ms; } };
 }
+
+describe('2895 the match of a friend', () => {
+  const match = (id: string, sim = SIM_VERSION) => ({ id, sim });
+  it('is there while the friend plays it, unless this version cannot play it', async () => {
+    const s = setup(); await s.svc.refresh();
+    s.svc.setPresence(ID, 'match'); s.svc.setMatch(ID, match('m1'));
+    expect(s.svc.view().watch).toEqual({ [ID]: 'm1' });
+    const n = s.changed.mock.calls.length; s.svc.setMatch(ID, match('m1')); expect(s.changed).toHaveBeenCalledTimes(n);
+    s.svc.setMatch(ID, match('m2', SIM_VERSION + 1)); expect(s.svc.view().watch).toEqual({});
+    s.svc.setMatch(ID, match('m3')); s.svc.setMatch(ID, null); expect(s.svc.view().watch).toEqual({});
+  });
+  it.each<[string, (s: ReturnType<typeof setup>) => unknown]>([
+    ['goes offline', s => s.svc.setPresence(ID, 'offline')], ['is no friend any more', s => { REPLIES.friends = []; return s.svc.refresh(); }],
+    ['is not heard of, because the connection is gone', s => s.svc.clearPresence()], ['belongs to another account', s => s.svc.connect()],
+  ])('is gone when the friend %s', async (_, happens) => {
+    REPLIES.friends = REPLY.friends;
+    const s = setup(() => reply(200, REPLIES)); await s.svc.refresh();
+    s.svc.setPresence(ID, 'match'); s.svc.setMatch(ID, match('m1'));
+    await happens(s);
+    expect(s.svc.view().watch ?? {}).toEqual({});
+  });
+  const REPLIES: FriendsReply = { ...REPLY };
+});
 
 describe('2327 friends presence', () => {
   it('publishes own aggregate changes once without a read and clears them even without friend states', () => {
@@ -129,7 +153,7 @@ describe('2326 friends service', () => {
     const p = s.svc.refresh();
     expect(s.svc.view().status).toBe('loading');
     await p;
-    expect(s.svc.view()).toEqual({ status: 'ready', reply: REPLY, pending: [], presence: {} });
+    expect(s.svc.view()).toEqual({ status: 'ready', reply: REPLY, pending: [], presence: {}, watch: {} });
     expect(s.svc.incoming()).toBe(1);
     expect(s.sent).toEqual([{ method: 'GET', path: '/account/friends', body: null }]);
     expect(s.changed).toHaveBeenCalled();

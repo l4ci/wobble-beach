@@ -23,7 +23,7 @@ if (process.argv[2] === 'server') {
   // The route alone, with its hub in reach: the rooms are driven without 10 players.
   const app = Fastify({ trustProxy: ['127.0.0.1', '::1'] });
   await app.register(websocket);
-  const hub = watchRoutes(app, { now: Date.now, pingMs: 10_000 }, async () => true);
+  const hub = watchRoutes(app, { now: Date.now, pingMs: 10_000 }, async () => ({ showStatus: true, friends: [] }));
   await app.listen({ host: '127.0.0.1', port: API });
   // Finger play that never rests, the largest stream; the hub gets it as the two players' sockets would hand it over.
   const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };

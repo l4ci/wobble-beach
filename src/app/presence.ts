@@ -37,7 +37,7 @@ export interface PresenceDeps {
   published(): boolean;
   /** Opens a presence socket to the server (`/api/presence`). */
   open(): PresenceSocket;
-  friends: Pick<FriendsService, 'setPresence' | 'clearPresence' | 'refresh' | 'setOwnPresence'>;
+  friends: Pick<FriendsService, 'setPresence' | 'clearPresence' | 'refresh' | 'setOwnPresence' | 'setMatch'>;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   random(): number;
@@ -64,6 +64,8 @@ export interface PresenceService {
 export interface PresenceObserver {
   challenge(message: ChallengeServerMsg): void;
   connected(ready: boolean): void;
+  /** What tells the server on its other connections who watches (#2895); null when the player signed out or the page hides. */
+  watchPass?(pass: string | null): void;
 }
 
 /**
@@ -76,7 +78,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
   let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
   /** The seat of a match that may be watched. The server keeps it once it has it; one that does not know the message ends the connection. */
   let seat: { key: string; tries: number; heard: boolean } | null = null;
-  let opened = false;
+  let opened = false, passed = false;
   const observers = new Set<PresenceObserver>();
   /** Twice at most, so such a server cannot keep this player from their friends for a whole match. */
   const nameSeat = (): void => { if (socket && opened && seat && !seat.heard && seat.tries < 2) { seat.tries++; socket.send({ t: 'watch-seat', key: seat.key }); } };
@@ -107,6 +109,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     socket = null; connecting = false;
     s?.close();
     deps.friends.clearPresence();
+    if (passed) { passed = false; for (const observer of observers) observer.watchPass?.(null); }
   }
   /** `atLeast`: the server's Retry-After of a refused pass (429, 503); the backoff never undercuts it. */
   function retry(gen: number, atLeast = 0): void {
@@ -168,6 +171,8 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       if (msg.t === 'self-state') deps.friends.setOwnPresence(msg);
       else if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
       else if (msg.t === 'request' || msg.t === 'friends-changed') void deps.friends.refresh({ background: true });
+      else if (msg.t === 'friend-match') deps.friends.setMatch(msg.publicId, msg.match);
+      else if (msg.t === 'watch-pass') { passed = true; for (const observer of observers) observer.watchPass?.(msg.pass); }
       else for (const observer of observers) observer.challenge(msg);
     });
     s.onClose(() => { if (gen === generation && socket === s) retry(gen); });

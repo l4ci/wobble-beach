@@ -10,10 +10,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { fakeLink } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
-// The switch is off in the build; these tests show what it turns on (#2895).
-vi.mock('../../../src/config/net', async original => ({ ...await original<object>(), FRIENDS_CAN_WATCH: true }));
-
-// Who may watch a custom match (#2895): the host's choice on its way to the server and to the guest.
+// Who may watch a private match (#2895): the host's choice on its way to the server and to the guest.
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -94,12 +91,25 @@ describe('the choice of a room (#2895)', () => {
     expect(told(host.sockets[0]!).filter(m => m === 'friends')).toEqual([]);
   });
 
-  it.each([
-    ['standard rules', { ...CUSTOM, custom: { ...CUSTOM_DEFAULT } }, 'none'], ['a game without the setting', CUSTOM, undefined],
-  ] as const)('is not there with %s', async (_, rules, who) => {
-    const { host, guest, hellos } = await room(rules, { who });
+  it.each(['friends', 'none'] as const)('counts for standard rules too, where the room does not ask for it (%s)', async who => {
+    const { host, guest } = await room({ ...CUSTOM, custom: { ...CUSTOM_DEFAULT } }, { who });
+    expect(told(host.sockets[0]!)[0]).toBe(who);
+    expect([host.o.spectators, guest.o.spectators]).toEqual([who, who]);
+  });
+
+  it('is not there in a game without the setting', async () => {
+    const { host, guest, hellos } = await room(CUSTOM, { who: undefined });
     expect(guest.o.conn.phase).toBe('found');
     expect([hellos, host.o.spectators, guest.o.spectators]).toEqual([[undefined], undefined, undefined]);
     expect(told(host.sockets[0]!)).toEqual(['match false']);
+  });
+
+  it.each([['host', undefined, ['none']], ['guest', undefined, []], ['host', 'paid', []], ['host', 'unpaid', []]] as const)('goes out for a challenge from its host, never for a tournament (%s, %s)', async (role, bracket, said) => {
+    const sockets: FakeSignaling[] = [], app = createAppState({ createFxState, rng: seededRng(1) });
+    const svc = createOnlineService({ app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, spectators: () => 'none',
+      net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; }, connectPeer: () => new Promise(() => {}) } });
+    svc.challenge({ code: 'ABCD', seat: 's', role, ...(bracket ? { bracket } : {}) }); await vi.advanceTimersByTimeAsync(100);
+    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role, seat: 'tok', ...(role === 'host' ? { spectators: true } : {}) } as never); await vi.advanceTimersByTimeAsync(2_000);
+    expect(told(sockets[0]!).filter(m => m === 'none' || m === 'friends')).toEqual(said);
   });
 });

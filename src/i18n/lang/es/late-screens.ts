@@ -151,6 +151,7 @@ export const esLateScreens = {
   "screens.friends.groupOffline": "Desconectado",
   "screens.friends.remove": "Quitar",
   "screens.friends.removeGo": "Quitar de verdad",
+  "screens.friends.watch": "Ver",
   "screens.friends.withdraw": "Retirar",
   "screens.friends.scoreLabel": "Contra {name}: {won} ganados, {lost} perdidos",
   "screens.friends.toastSent": "Solicitud de amistad enviada.",
