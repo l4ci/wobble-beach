@@ -10,6 +10,7 @@ import { toastResultNotSaved } from '../../../src/ui/components/result-notice';
 import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
 import { itQuests } from '../../../src/i18n/lang/it/quests';
+import { itLateScreens } from '../../../src/i18n/lang/it/late-screens';
 import { itScreens } from '../../../src/i18n/lang/it/screens';
 
 /**
@@ -20,7 +21,7 @@ import { itScreens } from '../../../src/i18n/lang/it/screens';
 const WIDEST = {
   questReady: (n: number) => itQuests['quests.ready'].replace('{n}', String(n)),
   loadFailed: itScreens['screens.common.loadFailed'], loadRetry: itScreens['screens.common.loadRetry'],
-  claim: itScreens['screens.common.noticeClaim'], retry: itScreens['screens.common.noticeRetry'],
+  claim: itLateScreens['screens.common.noticeClaim'], retry: itScreens['screens.common.noticeRetry'],
 } as const;
 
 /** The refusal messages of a server command (#1346 slice 4), as app/profile-service.ts toasts them with the item as the second line. */
