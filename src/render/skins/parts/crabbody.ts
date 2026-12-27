@@ -1,21 +1,25 @@
 import { beginBody } from '../body-transform';
-import type { SkinPart } from '../types';
+import { swingPath } from '../swing';
+import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { type Tube, tubes } from './limbs';
+import { LIMB_SWING, type Tube, tubes } from './limbs';
 
 const FILL = '#e2452f', EDGE = '#7a1a0e', PLATE = '#f6a487', PLATE_EDGE = '#b8543c';
 
 /** Legs of one side, from the shell to the pointed foot. */
 const LEGS: readonly Tube[] = [[3, 20, 20, 36, 21, 39.5, 30], [3, 18, 27, 32, 29.5, 36, 38.5], [3, 14, 34, 24, 36, 27, 40.3]];
 
-/** Big open claw on its arm; `s` is the side (-1 near, at the back; 1 far, in front). */
-function claw(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
-  tubes(ctx, [[4.5, s * 26.5, 9.5, s * 32, 13, s * 34, 7]], fill, edge);
+/** Big open claw on its arm, swinging from the shoulder; `s` is the side (-1 near, at the back; 1 far, in front). */
+function claw(ctx: CanvasRenderingContext2D, f: PartFrame, s: 1 | -1, fill: string, edge: string): void {
+  const p = swingPath(ctx, f, [s * 26.5, 9.5], [s * 34, 3], LIMB_SWING, f.facing);
+  tubes(ctx, [[4.5, s * 26.5, 9.5, s * 32, 13, s * 34, 7]], fill, edge, [], p);
   // Claw like on the hat: thick lower finger, open notch, movable upper finger
-  ctx.save(); ctx.translate(s * 33, -0.5); ctx.scale(s, 1); ctx.rotate(0.12);
-  ctx.beginPath(); ctx.moveTo(0, 9); ctx.bezierCurveTo(-8, 7, -9, -4, -4, -11); ctx.quadraticCurveTo(-1.5, -4, 0.5, -2.5);
-  ctx.quadraticCurveTo(3, -9.5, 6, -9); ctx.bezierCurveTo(9.5, -2, 7.5, 7, 0, 9); ctx.closePath(); fillStroke(ctx, fill, edge);
-  ctx.restore();
+  p.rigid(s * 34, 7, () => {
+    ctx.save(); ctx.translate(s * 33, -0.5); ctx.scale(s, 1); ctx.rotate(0.12);
+    ctx.beginPath(); ctx.moveTo(0, 9); ctx.bezierCurveTo(-8, 7, -9, -4, -4, -11); ctx.quadraticCurveTo(-1.5, -4, 0.5, -2.5);
+    ctx.quadraticCurveTo(3, -9.5, 6, -9); ctx.bezierCurveTo(9.5, -2, 7.5, 7, 0, 9); ctx.closePath(); fillStroke(ctx, fill, edge);
+    ctx.restore();
+  });
 }
 
 /**
@@ -23,11 +27,11 @@ function claw(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: stri
  * and a big open claw on each side. Three bent legs per side come out from under the shell. The neckline stays below the face.
  */
 export const crabbody: SkinPart = {
-  id: 'crabbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'crabbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: LIMB_SWING,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
     for (const s of [-1, 1]) tubes(ctx, LEGS.map(([w, ...p]) => [w, ...p.map((v, i) => i % 2 ? v : v * s)] as const), f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
-    claw(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+    claw(ctx, f, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -49,7 +53,7 @@ export const crabbody: SkinPart = {
   drawOver(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginBody(ctx, f);
-    claw(ctx, -1, fill, edge);
+    claw(ctx, f, -1, fill, edge);
     ctx.restore();
   },
 };

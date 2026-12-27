@@ -54,9 +54,21 @@ export interface SwingPath {
   lineTo(x: number, y: number): void;
   quadraticCurveTo(cx: number, cy: number, x: number, y: number): void;
   bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): void;
+  /** Where a rest point of the piece lies now; for outlines that are fine enough to need no splitting. */
+  at(x: number, y: number): readonly [number, number];
   /** Draws a rigid sub-piece (bead, pendant, pompom) that rides on the piece at (x, y) and turns with it. */
   rigid(x: number, y: number, draw: () => void): void;
 }
+
+/** Writer that passes every call to `ctx` unchanged: a piece at rest. */
+export const plainPath = (ctx: CanvasRenderingContext2D): SwingPath => ({
+  moveTo: (x, y) => ctx.moveTo(x, y),
+  lineTo: (x, y) => ctx.lineTo(x, y),
+  quadraticCurveTo: (cx, cy, x, y) => ctx.quadraticCurveTo(cx, cy, x, y),
+  bezierCurveTo: (c1x, c1y, c2x, c2y, x, y) => ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y),
+  at: (x, y) => [x, y],
+  rigid: (_x, _y, draw) => draw(),
+});
 
 /** Straight edges of a bent piece are split into this many parts, so they curve with the bend. */
 const SPLIT = 6;
@@ -69,20 +81,12 @@ const SPLIT = 6;
  * At rest or without `f.swing` every call goes to `ctx` unchanged, so the part draws exactly its rest path.
  */
 export function swingPath(
-  ctx: CanvasRenderingContext2D, f: PartFrame,
+  ctx: CanvasRenderingContext2D, f: Pick<PartFrame, 'swing'>,
   j1: readonly [number, number], j2: readonly [number, number], strength: number, mirror: 1 | -1,
 ): SwingPath {
   const dir = j2[1] < j1[1] ? -1 : 1;
   const a = f.swing ? dir * mirror * f.swing.a * strength : 0, b = f.swing ? dir * mirror * f.swing.b * strength : 0;
-  if (Math.abs(a) < REST && Math.abs(b) < REST) {
-    return {
-      moveTo: (x, y) => ctx.moveTo(x, y),
-      lineTo: (x, y) => ctx.lineTo(x, y),
-      quadraticCurveTo: (cx, cy, x, y) => ctx.quadraticCurveTo(cx, cy, x, y),
-      bezierCurveTo: (c1x, c1y, c2x, c2y, x, y) => ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x, y),
-      rigid: (_x, _y, draw) => draw(),
-    };
-  }
+  if (Math.abs(a) < REST && Math.abs(b) < REST) return plainPath(ctx);
   const ux = j2[0] - j1[0], uy = j2[1] - j1[1], len2 = ux * ux + uy * uy;
   const turn = (x: number, y: number, ox: number, oy: number, t: number): [number, number] => {
     const c = Math.cos(t), s = Math.sin(t);
@@ -109,6 +113,7 @@ export function swingPath(
     },
     quadraticCurveTo(cx, cy, x, y) { ctx.quadraticCurveTo(...map(cx, cy), ...map(x, y)); lx = x; ly = y; },
     bezierCurveTo(c1x, c1y, c2x, c2y, x, y) { ctx.bezierCurveTo(...map(c1x, c1y), ...map(c2x, c2y), ...map(x, y)); lx = x; ly = y; },
+    at: map,
     rigid(x, y, draw) {
       const [px, py] = map(x, y);
       ctx.save(); ctx.translate(px, py); ctx.rotate(angle(x, y)); ctx.translate(-x, -y);

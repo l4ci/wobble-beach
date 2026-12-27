@@ -1,7 +1,8 @@
 import { beginBody } from '../body-transform';
-import type { SkinPart } from '../types';
+import { swingPath } from '../swing';
+import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { tubes, webbedFoot } from './limbs';
+import { LIMB_SWING, tubes, webbedFoot } from './limbs';
 
 const FILL = '#5cb34a', EDGE = '#265a1c', BELLY = '#d8eb9c', BELLY_EDGE = '#93b04e', SPOT = '#3f8a32';
 
@@ -9,10 +10,10 @@ const FILL = '#5cb34a', EDGE = '#265a1c', BELLY = '#d8eb9c', BELLY_EDGE = '#93b0
 const SPOTS = [[-26, 10, 4.2], [-15, 4, 2.8], [-33, 24, 3.4], [-20, 20, 2.6], [-28, 36, 2.8]] as const;
 
 /** Arm with three round finger pads; `s` is the side (-1 near, at the back; 1 far, in front). */
-function frogArm(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
+function frogArm(ctx: CanvasRenderingContext2D, f: PartFrame, s: 1 | -1, fill: string, edge: string): void {
   const x = s * 34.5;
   tubes(ctx, [[5.5, s * 23, 6, s * 31.5, 8, x - s, 15], [2.6, x, 14, x - s * 4.5, 20], [2.6, x, 14, x + s * 0.5, 21.5], [2.6, x, 14, x + s * 4, 18.5]],
-    fill, edge, [[x - s * 4.5, 20, 2.1], [x + s * 0.5, 21.5, 2.1], [x + s * 4, 18.5, 2.1]]);
+    fill, edge, [[x - s * 4.5, 20, 2.1], [x + s * 0.5, 21.5, 2.1], [x + s * 4, 18.5, 2.1]], swingPath(ctx, f, [s * 23, 6], [s * 33, 13], LIMB_SWING, f.facing));
 }
 
 /**
@@ -21,9 +22,9 @@ function frogArm(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: s
  * The neckline stays below the face.
  */
 export const frogbody: SkinPart = {
-  id: 'frogbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'frogbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: LIMB_SWING,
   drawBehind(ctx, f) {
-    beginBody(ctx, f); frogArm(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE); ctx.restore();
+    beginBody(ctx, f); frogArm(ctx, f, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE); ctx.restore();
   },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
@@ -47,7 +48,7 @@ export const frogbody: SkinPart = {
       ctx.beginPath(); ctx.ellipse(s * 27, 31, 11, 7, s * -0.65, 0, Math.PI * 2); fillStroke(ctx, fill, edge);
       webbedFoot(ctx, s * 29, fill, edge);
     }
-    frogArm(ctx, -1, fill, edge);
+    frogArm(ctx, f, -1, fill, edge);
     ctx.restore();
   },
 };

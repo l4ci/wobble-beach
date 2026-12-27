@@ -1,10 +1,14 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
+import { tailSwing } from './limbs';
 import { dot, polygon } from '../../drawing-primitives';
 
 const SKIN = '#35ae9a', EDGE = '#125247', SPOT = '#1f8c7b', SPIKE = '#ffa53d', SPIKE_EDGE = '#9c4f0c';
 const BELLY = '#fff0b8', BELLY_EDGE = '#d9b866', TOOTH = '#ffffff', INK = '#1d1a20', CHEEK = '#ff9d8a';
+/** Swing strength of the thick, short tail. */
+const TAIL = 0.6;
 
 /** Hood with a round snout over the forehead, short blunt teeth, a big friendly eye and a crest of spikes (+x = front). */
 export const dinohood: SkinPart = {
@@ -33,11 +37,12 @@ export const dinohood: SkinPart = {
 
 /** Suit with a light ribbed belly; spikes down the back and a short tail stand out behind the body (+x = front). */
 export const dinobody: SkinPart = {
-  id: 'dinobody', anchor: 'body', swatch: SKIN, clipToBody: true,
+  id: 'dinobody', anchor: 'body', swatch: SKIN, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const p of [[-18, -10, -33, -13, -23, 3], [-22, 1, -40, 0, -27, 14], [-25, 12, -41, 14, -28, 25]]) polygon(ctx, p, SPIKE, SPIKE_EDGE, 1.6);
-    ctx.beginPath(); ctx.moveTo(-24, 22); ctx.quadraticCurveTo(-33, 30, -41, 24); ctx.quadraticCurveTo(-40, 38, -14, 37); ctx.closePath();
+    const tail = swingPath(ctx, tailSwing(f), [-24, 22], [-36, 30], TAIL, f.facing);
+    ctx.beginPath(); tail.moveTo(-24, 22); tail.quadraticCurveTo(-33, 30, -41, 24); tail.quadraticCurveTo(-40, 38, -14, 37); ctx.closePath();
     ctx.lineWidth = 1.8; fillStroke(ctx, SKIN, EDGE);
     ctx.restore();
   },

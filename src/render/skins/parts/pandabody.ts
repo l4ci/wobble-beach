@@ -1,9 +1,12 @@
 import { beginBody } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { arm } from './limbs';
+import { arm, tailSwing } from './limbs';
 
 const FILL = '#f6f4ef', EDGE = '#5c5a60', BLACK = '#26242a';
+/** Swing strength of the round tail: a short stump, so it only wags. */
+const TAIL = 0.6;
 
 /**
  * Panda costume: white fur suit with the black band over the shoulders (`facing`, +x = front). The black arms end in
@@ -11,11 +14,12 @@ const FILL = '#f6f4ef', EDGE = '#5c5a60', BLACK = '#26242a';
  * out at the lower back. The neck edge stays below the face.
  */
 export const pandabody: SkinPart = {
-  id: 'pandabody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'pandabody', anchor: 'body', swatch: FILL, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
-    ctx.beginPath(); ctx.arc(-29, 33.5, 8, 0, Math.PI * 2); fillStroke(ctx, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
-    arm(ctx, 'front', BLACK, f.tint?.edge ?? EDGE);
+    const tail = swingPath(ctx, tailSwing(f), [-19, 29], [-30, 34], TAIL, f.facing);
+    ctx.beginPath(); tail.rigid(-29, 33.5, () => ctx.arc(-29, 33.5, 8, 0, Math.PI * 2)); fillStroke(ctx, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+    arm(ctx, f, 'front', BLACK, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -38,7 +42,7 @@ export const pandabody: SkinPart = {
     beginBody(ctx, f);
     for (const x of [-13, 14]) { ctx.beginPath(); ctx.ellipse(x, 38.2, 9.5, 4.8, 0, 0, Math.PI * 2); fillStroke(ctx, BLACK, edge); }
     // Near arm: open at the shoulder, so it grows out of the band
-    arm(ctx, 'back', BLACK, edge);
+    arm(ctx, f, 'back', BLACK, edge);
     ctx.restore();
   },
 };

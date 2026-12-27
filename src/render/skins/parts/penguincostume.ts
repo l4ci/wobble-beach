@@ -1,9 +1,12 @@
 import { beginBody } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { webbedFoot } from './limbs';
+import { LIMB_SWING, tailSwing, webbedFoot } from './limbs';
 
 const FILL = '#262a35', EDGE = '#555c6e', FLIPPER = '#4a5468', FLIPPER_EDGE = '#c3cad8', BELLY = '#fbfaf6', BELLY_EDGE = '#b9bcc4', FEET = '#f59a23', FEET_EDGE = '#a35a0c';
+/** Swing strength of the short, stiff tail. */
+const TAIL = 0.5;
 
 /**
  * Winter penguin costume: black suit with a white belly offset to the facing side (`facing`, +x = front). The light-edged
@@ -11,13 +14,15 @@ const FILL = '#262a35', EDGE = '#555c6e', FLIPPER = '#4a5468', FLIPPER_EDGE = '#
  * below. The neck edge stays below the face.
  */
 export const penguincostume: SkinPart = {
-  id: 'penguincostume', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'penguincostume', anchor: 'body', swatch: FILL, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
-    ctx.beginPath(); ctx.moveTo(-20, 24); ctx.quadraticCurveTo(-27, 34, -37, 39); ctx.quadraticCurveTo(-39, 42, -34, 42.4); ctx.quadraticCurveTo(-20, 43.5, -8, 38); ctx.closePath();
+    const tail = swingPath(ctx, tailSwing(f), [-19, 32], [-32, 39], TAIL, f.facing);
+    ctx.beginPath(); tail.moveTo(-20, 24); tail.quadraticCurveTo(-27, 34, -37, 39); tail.quadraticCurveTo(-39, 42, -34, 42.4); tail.quadraticCurveTo(-20, 43.5, -8, 38); ctx.closePath();
     fillStroke(ctx, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
     // Far flipper, behind the body
-    ctx.beginPath(); ctx.moveTo(25, 4); ctx.bezierCurveTo(34, 3, 40, 12, 41, 25); ctx.bezierCurveTo(34, 26, 25, 19, 23, 9); ctx.quadraticCurveTo(22.5, 5, 25, 4); ctx.closePath();
+    const far = swingPath(ctx, f, [25, 7], [35, 17], LIMB_SWING, f.facing);
+    ctx.beginPath(); far.moveTo(25, 4); far.bezierCurveTo(34, 3, 40, 12, 41, 25); far.bezierCurveTo(34, 26, 25, 19, 23, 9); far.quadraticCurveTo(22.5, 5, 25, 4); ctx.closePath();
     fillStroke(ctx, FLIPPER, FLIPPER_EDGE);
     ctx.restore();
   },
@@ -35,7 +40,8 @@ export const penguincostume: SkinPart = {
     beginBody(ctx, f);
     for (const x of [-9, 14]) webbedFoot(ctx, x, FEET, FEET_EDGE);
     // Near flipper: a closed leaf shape from the shoulder out and down
-    ctx.beginPath(); ctx.moveTo(-20, 4); ctx.bezierCurveTo(-32, 3, -39, 13, -41, 26); ctx.bezierCurveTo(-33, 27, -21, 20, -18, 9); ctx.quadraticCurveTo(-17.5, 5, -20, 4); ctx.closePath();
+    const near = swingPath(ctx, f, [-21, 7], [-34, 18], LIMB_SWING, f.facing);
+    ctx.beginPath(); near.moveTo(-20, 4); near.bezierCurveTo(-32, 3, -39, 13, -41, 26); near.bezierCurveTo(-33, 27, -21, 20, -18, 9); near.quadraticCurveTo(-17.5, 5, -20, 4); ctx.closePath();
     fillStroke(ctx, FLIPPER, FLIPPER_EDGE);
     ctx.restore();
   },
