@@ -54,6 +54,8 @@ describe('performance monitor (#2967)', () => {
     const t = setup(), m = t.make(); t.online();
     await t.run(m, 10_000);
     expect(t.views.length).toBeLessThanOrEqual(21);
+    expect(t.netStats.mock.calls.length).toBeLessThanOrEqual(20);   // one reading for the display and the history
+    expect(t.views.at(-1)!.link).toMatchObject({ active: true, rttMs: 40, jitterMs: 3 });
     expect(vi.mocked(t.link.silentMs).mock.calls.length).toBeLessThanOrEqual(20);
     expect(vi.mocked(t.link.linkPath).mock.calls.length).toBeLessThanOrEqual(5);
   });

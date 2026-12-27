@@ -258,6 +258,7 @@ export const trLateScreens = {
   'perf.step.fair': 'orta',
   'perf.step.poor': 'zayıf',
   'perf.path.lan': 'Doğrudan, aynı ağ',
+  'perf.path.direct': 'Doğrudan',
   'perf.path.net': 'Doğrudan, internet',
   'perf.path.relay': 'Aktarıcı üzerinden',
   'perf.path.unknown': 'Yol bilinmiyor',

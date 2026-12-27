@@ -30,6 +30,7 @@ export const catalogCases: LibraryCase[] = [{
   expectations: [
     { state: 'good-same-network', selector: '#perf-overlay[data-link]:not([hidden]) .po-link[data-bars="3"][data-rate=good]', text: text('perf.step.good'), act: act(GOOD) },
     { state: 'good-same-network', selector: '.po-path', text: text('perf.path.lan') },
+    { state: 'direct', selector: '.po-path', text: () => `${t('perf.path.direct')} · UDP`, act: act({ ...GOOD, path: { kind: 'direct', transport: 'udp' } }) },
     { state: 'medium-internet', selector: '.po-link[data-bars="2"][data-rate=fair]', text: text('perf.step.fair'), act: act({ ...GOOD, link: { ...LINK, rttMs: 150, jitterMs: 12 }, path: { kind: 'net', transport: 'udp' } }) },
     { state: 'medium-internet', selector: '.po-path', text: text('perf.path.net') },
     { state: 'poor-relay', selector: '.po-link[data-bars="1"][data-rate=poor]', text: text('perf.step.poor'), act: act({ ...GOOD, link: { ...LINK, rttMs: 1320, jitterMs: 170, waitMs: 18_300 }, path: { kind: 'relay', transport: 'tcp' } }) },

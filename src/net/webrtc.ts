@@ -204,8 +204,8 @@ async function pairOf(pc: RTCPeerConnection) {
   const byId = (id: unknown) => reports.find(r => r.id === id);
   const selected = byId(reports.find(r => r.type === 'transport')?.selectedCandidatePairId);
   const pair = selected ?? reports.find(r => r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated === true);
-  const near = byId(pair?.localCandidateId);
-  return { near, local: candidateType(near?.candidateType), remote: candidateType(byId(pair?.remoteCandidateId)?.candidateType) };
+  const near = byId(pair?.localCandidateId), far = byId(pair?.remoteCandidateId);
+  return { near, far, local: candidateType(near?.candidateType), remote: candidateType(far?.candidateType) };
 }
 
 async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
@@ -213,16 +213,25 @@ async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
   return local === 'unknown' ? local : classifyPair(local, remote);
 }
 
+/** An address of a home or office network, or of one cable: RFC 1918, link-local, loopback, IPv6 unique local. A hidden `.local` name is none. */
+function privateAddress(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  if (v.includes(':')) return /^(f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::1$)/i.test(v);
+  return /^\d+\.\d+\.\d+\.\d+$/.test(v) && /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(v);
+}
+
 /**
- * Stricter than `classifyPair` in one point: a host candidate can have a public address (IPv6), so a remote found through
- * STUN is the internet. Of the browser's report only the type and the protocol leave this function, never an address.
+ * Stricter than `classifyPair`: a host candidate can have a public address (IPv6), so a remote found through STUN is the internet,
+ * and "same network" needs a private address at both ends. Browsers often hide them; the pair then is only `direct`.
+ * The addresses serve this one decision: only the type and the protocol leave this function.
  */
 async function pathOf(pc: RTCPeerConnection): Promise<LinkPath> {
-  const { near, local, remote } = await pairOf(pc);
+  const { near, far, local, remote } = await pairOf(pc);
   const type = local === 'unknown' ? local : classifyPair(local, remote);
   const by = near?.relayProtocol ?? near?.protocol;   // through a relay: how this device talks to it
   return {
-    kind: type === 'unknown' || type === 'relay' ? type : type === 'host' && remote !== 'srflx' ? 'lan' : 'net',
+    kind: type === 'unknown' || type === 'relay' ? type : type !== 'host' || remote === 'srflx' ? 'net'
+      : privateAddress(near?.address) && privateAddress(far?.address) ? 'lan' : 'direct',
     transport: by === 'udp' ? by : by === 'tcp' || by === 'tls' ? 'tcp' : null,
   };
 }

@@ -252,6 +252,7 @@ export const deLateScreens = {
   'perf.step.fair': 'mittel',
   'perf.step.poor': 'schwach',
   'perf.path.lan': 'Direkt, gleiches Netz',
+  'perf.path.direct': 'Direkt',
   'perf.path.net': 'Direkt, Internet',
   'perf.path.relay': 'Über ein Relais',
   'perf.path.unknown': 'Weg unbekannt',

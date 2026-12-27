@@ -258,6 +258,7 @@ export const ctxLateScreens = {
   'perf.step.fair': 'Middle step of the connection in the performance overlay, see perf.step.good. Max ~10 characters.',
   'perf.step.poor': 'Lowest step of the connection in the performance overlay, see perf.step.good. Max ~10 characters.',
   'perf.path.lan': 'Connection type in the performance overlay: the two devices talk directly in one local network. "· UDP" can follow. Max ~22 characters.',
+  'perf.path.direct': 'Connection type in the performance overlay: the two devices talk directly, and the browser does not tell whether in one network or over the internet. "· UDP" can follow. Max ~22 characters.',
   'perf.path.net': 'Connection type in the performance overlay: the two devices talk directly over the internet. "· UDP" can follow. Max ~22 characters.',
   'perf.path.relay': 'Connection type in the performance overlay: a relay server passes the packets on. "· TCP" can follow. Max ~22 characters.',
   'perf.path.unknown': 'Connection type in the performance overlay while the browser does not report it. Max ~22 characters.',

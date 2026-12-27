@@ -258,6 +258,7 @@ export const enLateScreens = {
   'perf.step.fair': 'medium',
   'perf.step.poor': 'poor',
   'perf.path.lan': 'Direct, same network',
+  'perf.path.direct': 'Direct',
   'perf.path.net': 'Direct, internet',
   'perf.path.relay': 'Through a relay',
   'perf.path.unknown': 'Path unknown',

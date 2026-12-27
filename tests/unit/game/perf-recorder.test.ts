@@ -52,6 +52,17 @@ describe('history of an online match (#2967)', () => {
     expect(Math.abs(lost!.ms - 12_000)).toBeLessThanOrEqual(500);
   });
 
+  it('leaves a gap in delay and variation for the time of a dropout, its first second included', () => {
+    const p = player(); p.play(10_000);
+    p.play(6000, 60, ms => ({ silentMs: ms }));   // the last delay stays 40 in the statistics
+    p.play(5000);
+    const { samples, events } = p.end(), lost = events[0]!;
+    const inside = samples.filter(s => s.at > lost.at + 100 && s.at < lost.at + lost.ms - 100), outside = samples.filter(s => s.at <= lost.at || s.at > lost.at + lost.ms + 1000);
+    expect(inside.length).toBeGreaterThanOrEqual(4);
+    for (const s of inside) { expect(s.rtt).toBeNull(); expect(s.jitter).toBeNull(); expect(s.fps).toBeGreaterThan(57); }
+    for (const s of outside) expect(s.rtt).toBe(40);
+  });
+
   it('keeps a dropout that lasts to the end of the match', () => {
     const p = player(); p.play(20_000); p.play(30_000, 60, ms => ({ silentMs: ms }));
     expect(p.end().events.map(e => [e.kind, seconds(e.at), seconds(e.ms)])).toEqual([['lost', 20, 30]]);

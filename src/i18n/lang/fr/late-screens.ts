@@ -258,6 +258,7 @@ export const frLateScreens = {
   'perf.step.fair': 'moyenne',
   'perf.step.poor': 'faible',
   'perf.path.lan': 'Direct, même réseau',
+  'perf.path.direct': 'Direct',
   'perf.path.net': 'Direct, internet',
   'perf.path.relay': 'Par un relais',
   'perf.path.unknown': 'Trajet inconnu',

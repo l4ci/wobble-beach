@@ -48,7 +48,10 @@ export function createPerfRecorder(startedAt: number): PerfRecorder {
       return;
     }
     const from = Math.max(heard, quietFrom);
-    if (now - from >= LOST_MS) lost = { at: from, seen: now };
+    if (now - from < LOST_MS) return;
+    lost = { at: from, seen: now };
+    // The statistics kept the last delay since then: those entries measured nothing. A longer entry keeps its earlier readings.
+    if (step === WINDOW_MS) for (const s of samples.slice(-2)) if (startedAt + s.at > from) s.rtt = s.jitter = null;
   }
   function follow(now: number, path: LinkPath): void {
     const before = paths.at(-1);
@@ -58,7 +61,7 @@ export function createPerfRecorder(startedAt: number): PerfRecorder {
   function closeWindow(now: number, r: PerfReading): void {
     const fps = playing ? Math.round(frames * 1000 / (now - windowAt)) : null;
     if (fps !== null && fps < LOW_FPS) slow = { at: slow?.at ?? windowAt, end: now }; else endSlow();
-    const round = (v: number | null): number | null => linked && v !== null ? Math.round(v) : null;
+    const round = (v: number | null): number | null => linked && !lost && v !== null ? Math.round(v) : null;
     const sample: PerfSample = { at: Math.round(now - startedAt), fps, rtt: round(r.rttMs), jitter: round(r.jitterMs) };
     pending = pending ? merged(pending, sample) : sample;
     restartWindow(now);

@@ -6,8 +6,8 @@ import type { AppState } from '../game/state';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { decodePerfHistory, encodePerfHistory, type PerfHistory } from '../storage/perf-history';
-import type { LinkScoreBox } from '../ui/components/link-status';
-import { linkView } from './online-link';
+import type { LinkScoreBox, LinkView } from '../ui/components/link-status';
+import { linkRunning } from './online-link';
 
 /** The link of the running online match, as `OnlineService` gives it. */
 export interface PerfLink {
@@ -53,9 +53,12 @@ export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): 
   let recorder: PerfRecorder | null = null, match = -1;
   let path = UNKNOWN, pathAt = -Infinity, asking = false, readAt = -Infinity, shown = '';
 
+  /** The one reading of the match, for the history and the display. */
+  let latest: PerfReading | null = null;
+
   const live = (): boolean => S.mode === 'online' && isLive(o.phase) && !!o.runner;
   function begin(now: number): void {
-    entry.close();
+    entry.close(); latest = null;
     match = S.matchIdentity; path = UNKNOWN; pathAt = -Infinity;
     // The switch can come on in a running match: its time still counts from the first tick.
     recorder = createPerfRecorder(now - o.runner!.ticks * 1000 / 60);
@@ -82,22 +85,28 @@ export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): 
     };
   }
 
+  function link(): LinkView {
+    const { rttMs = null, jitterMs = null, waitMs = 0 } = latest ?? {};
+    return { active: linkRunning(app), rttMs, jitterMs, waiting: false, waitMs, waitPhases: 0 };
+  }
+
   return {
     frame({ fpsShown, frameMs, painted }, now) {
       on = true;
       const running = live();
+      let fresh = false;
       if (recorder && (!running || match !== S.matchIdentity)) end(now);
       if (running) {
         if (!recorder) begin(now);
         askPath(now);
-        if (painted) recorder!.frame(now, reading);
+        if (painted) recorder!.frame(now, () => { fresh = true; return latest = reading(); });
       }
       const visible = d.visible();
       // A new screen, the result or a turned phone moves the display at once; the values alone wait for their turn.
       const state = [visible, over(), globalThis.innerWidth, globalThis.innerHeight].join();
-      if (state === shown && now - readAt < READ_MS) return;
+      if (state === shown && !(running ? fresh : now - readAt >= READ_MS)) return;
       readAt = now; shown = state;
-      overlay.render(visible ? { fps: fpsShown, frameMs, link: linkView(app), path } : null);
+      overlay.render(visible ? { fps: fpsShown, frameMs, link: link(), path } : null);
     },
     off() {
       if (!on) return;

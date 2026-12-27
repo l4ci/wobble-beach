@@ -258,6 +258,7 @@ export const daLateScreens = {
   'perf.step.fair': 'middel',
   'perf.step.poor': 'svag',
   'perf.path.lan': 'Direkte, samme netværk',
+  'perf.path.direct': 'Direkte',
   'perf.path.net': 'Direkte, internet',
   'perf.path.relay': 'Via et relæ',
   'perf.path.unknown': 'Vej ukendt',

@@ -16,7 +16,7 @@ export interface PerfHistory {
 }
 
 type Row = readonly (string | number | null)[];
-const KINDS = ['lost', 'frozen', 'slow'] as const, PATHS = ['lan', 'net', 'relay', 'unknown'] as const, TRANSPORTS = ['udp', 'tcp', null] as const;
+const KINDS = ['lost', 'frozen', 'slow'] as const, PATHS = ['lan', 'direct', 'net', 'relay', 'unknown'] as const, TRANSPORTS = ['udp', 'tcp', null] as const;
 
 /** Rows of numbers and known words: a field nobody named here cannot reach the device's storage. */
 export function encodePerfHistory(h: PerfHistory): string {

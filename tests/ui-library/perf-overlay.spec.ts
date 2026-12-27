@@ -3,7 +3,7 @@ import type { PerfView } from '../../src/ui/screens/perf-overlay';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
-const OVERLAY = ['good-same-network', 'medium-internet', 'poor-relay', 'unknown', 'measuring', 'waiting', 'frames-only', 'low-frame-rate'];
+const OVERLAY = ['good-same-network', 'direct', 'medium-internet', 'poor-relay', 'unknown', 'measuring', 'waiting', 'frames-only', 'low-frame-rate'];
 const HISTORY = ['good', 'dropout', 'low-frame-rate', 'stood-still', 'closed', 'none'];
 const LANGS = ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const;
 const SIZES = [[320, 568], [568, 320], [390, 844], [844, 390], [1280, 800]] as const;

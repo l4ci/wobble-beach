@@ -36,7 +36,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   await expect(overlay).toHaveAttribute('data-link', '');
   await expect(overlay.locator('.po-fps')).toHaveText(/^\d+ FPS · \d+\.\d ms$/);
   await expect(overlay.locator('.po-link > span')).toHaveText(/^(gut|mittel|schwach) · \d+ ms ± \d+ ms$/, { timeout: 15_000 });
-  await expect(overlay.locator('.po-path')).toHaveText('Direkt, gleiches Netz · UDP');
+  await expect(overlay.locator('.po-path')).toHaveText(/^Direkt(, gleiches Netz)? · UDP$/);   // by the addresses this machine has
   await expect(overlay.locator('.po-wait')).toHaveText(/^Gewartet: \d+,\d s$/);
   expect(await overlay.textContent()).not.toMatch(/\d+\.\d+\.\d+\.\d+|localhost|Ben/);
   await expect(a.page.locator('#link-mark')).toBeHidden();
@@ -77,7 +77,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   const history = decodePerfHistory((await stored(a.page))!)!;
   expect(history.samples.length).toBeGreaterThan(2);
   expect(history.samples.length).toBeLessThanOrEqual(Math.ceil(history.length / 1000) + 1);
-  expect(history.paths[0]).toMatchObject({ kind: 'lan', transport: 'udp' });
+  expect(history.paths[0]).toMatchObject({ kind: expect.stringMatching(/^(lan|direct)$/), transport: 'udp' });
   const loss = history.events.filter(e => e.kind === 'lost').sort((x, y) => y.ms - x.ms)[0]!;
   expect(loss.ms).toBeGreaterThan(2000); expect(loss.ms).toBeLessThan(6000);
   expect(await stored(b.page)).toBeNull();

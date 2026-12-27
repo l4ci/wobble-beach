@@ -258,6 +258,7 @@ export const plLateScreens = {
   'perf.step.fair': 'średnie',
   'perf.step.poor': 'słabe',
   'perf.path.lan': 'Wprost, ta sama sieć',
+  'perf.path.direct': 'Wprost',
   'perf.path.net': 'Wprost, internet',
   'perf.path.relay': 'Przez przekaźnik',
   'perf.path.unknown': 'Trasa nieznana',

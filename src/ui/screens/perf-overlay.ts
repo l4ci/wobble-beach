@@ -13,7 +13,7 @@ import { esc } from '../dom';
  */
 export interface PerfView { fps: number; frameMs: number; link: LinkView; path: LinkPath }
 
-const PATH_KEY: Record<LinkPath['kind'], TextKey> = { lan: 'perf.path.lan', net: 'perf.path.net', relay: 'perf.path.relay', unknown: 'perf.path.unknown' };
+const PATH_KEY: Record<LinkPath['kind'], TextKey> = { lan: 'perf.path.lan', direct: 'perf.path.direct', net: 'perf.path.net', relay: 'perf.path.relay', unknown: 'perf.path.unknown' };
 const STEP_KEY = { good: 'perf.step.good', fair: 'perf.step.fair', poor: 'perf.step.poor' } as const;
 const EVENT_KEY: Record<PerfEvent['kind'], TextKey> = { lost: 'perf.last.lost', frozen: 'perf.last.frozen', slow: 'perf.last.slow' };
 const tenths = (ms: number): string => (ms / 1000).toLocaleString(getLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
