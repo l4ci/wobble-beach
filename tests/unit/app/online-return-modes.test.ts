@@ -118,7 +118,7 @@ describe('a match of a tournament between devices (#2964)', () => {
     w.close('guest', 'crash'); await w.run(1_000);
     const p = await w.reopen('guest');
     await w.run(100);
-    p.cup!.leave(); p.returns.cupLeft();
+    const { token } = p.cup!.view(); p.cup!.leave(); p.returns.cupLeft(token!);
     expect(p.returns.view()).toBeNull();
     expect([w.devs.guest.kv.size, w.devs.guest.key]).toEqual([0, null]);
   });
@@ -129,11 +129,35 @@ describe('a match of a tournament between devices (#2964)', () => {
     const p = await w.reopen('guest');
     p.returns.go();
     expect(p.returns.view()).toMatchObject({ state: 'joining' });
-    p.cup!.leave(); p.returns.cupLeft();
+    const { token } = p.cup!.view(); p.cup!.leave(); p.returns.cupLeft(token!);
     await w.run(5_000);
     expect(p.opened).toEqual([]);
     expect(p.returns.view()).toBeNull();
     expect(p.app.session.online.conn.phase).toBe('idle');
+  });
+  it('says nothing about the end at 0:0 until the bracket does: the other player may get the win', async () => {
+    const w = await world({}, 'cup');
+    await w.run(2_000);
+    w.close('guest', 'crash'); await w.run(61_000, 100);
+    expect(readOnlineReturn(store(w.devs.guest))!.score).toEqual([0, 0]);
+    expect((await w.reopen('guest')).returns.view()).toMatchObject({ state: 'over', end: 'unknown' });
+  });
+  it('a match whose end is known takes no place from a tab that waits in the tournament', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    w.close('guest', 'crash');
+    const a = await w.reopen('guest');
+    await w.until(() => (a.returns.view() as { end?: string }).end === 'lost' && readOnlineReturn(store(w.devs.guest))!.told, 70_000);
+    const b = await w.reopen('guest'); await w.run(2_000);
+    expect(b.returns.view()).toMatchObject({ state: 'over', end: 'lost' });
+    expect([a.cup!.view().linked, b.cup!.view().phase]).toEqual([true, 'new']);
+  });
+  it.each([['bracket', { room: { bracket: 'gold' } }], ['place', { cup: { room: 7 } }]])('is never offered as an ordinary match when the stored %s does not read', async (_, bad) => {
+    const w = await world({}, 'cup');
+    w.close('guest', 'crash');
+    const raw = JSON.parse(w.devs.guest.kv.get('bv.onlineReturn.v1')!) as { room: object };
+    w.devs.guest.kv.set('bv.onlineReturn.v1', JSON.stringify({ ...raw, ...bad, room: { ...raw.room, ...('room' in bad ? bad.room : {}) } }));
+    expect(readOnlineReturn(store(w.devs.guest))!.room).toBeNull();
   });
   it('of two new tabs, the one that plays holds the place in the tournament', async () => {
     const w = await world({}, 'cup');
@@ -203,6 +227,16 @@ describe('how the match ended for a player who comes back too late (#2964)', () 
     expect(p.returns.view()).toMatchObject({ state: 'over', end: 'lost' });
     await w.run(11 * 60_000, 500);
     expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('asks about the match of another tab too, which ended while this page was open', async () => {
+    const ask = vi.fn(() => Promise.resolve(null)), w = await late(ask);
+    await w.run(125_000, 100);
+    await w.reopen('guest'); await w.run(2_000, 100);
+    expect(ask.mock.calls).toEqual([['ticket-1']]);
+    const kv = store(w.devs.guest);
+    writeOnlineReturn(kv, { ...readOnlineReturn(kv)!, at: Date.now(), ticket: 'ticket-2' });
+    await w.run(125_000, 100);
+    expect(ask.mock.calls).toEqual([['ticket-1'], ['ticket-2']]);
   });
 });
 

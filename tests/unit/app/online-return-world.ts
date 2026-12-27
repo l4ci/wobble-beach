@@ -33,7 +33,9 @@ const TICK = 1000 / 60;
 export interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number; /** What the server says about a ticket; undefined: no account. */ ticketEnd?: OnlineReturnsDeps['result'] }
 export interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string; cup: OnlineTournament | null }
 
-function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | null = null): Page {
+/** Builds the tournament of a page in another way than the plain client. */
+export type Wire = (page: Page, connect: () => TourSocket) => OnlineTournament;
+function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | null = null, wire?: Wire): Page {
   const app = createAppState({ createFxState, rng: seededRng(seed) }), opened: boolean[] = [];
   let hide = (): void => {}, sampled = 0;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, blobColor: () => '#fff', nameOf: () => '' } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => undefined) }) as unknown as EffectSinks;
@@ -54,7 +56,7 @@ function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | n
     app, signalUrl: 'ws://x', build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
     net: { connectSignaling: () => (page.alive ? net.connectSignaling(dev.side) : silent), connectPeer, certificate: () => Promise.resolve(own) },
   });
-  if (halls) page.cup = halls.open(page, dev.side);
+  if (halls) page.cup = wire ? wire(page, halls.connect(page, dev.side)) : halls.open(page, dev.side);
   return page;
 }
 
@@ -69,29 +71,29 @@ function createHalls(net: Net) {
   const conns = new Map<Page, TourConn>();
   let token = '';
   const extra = (name: string): void => { rooms.join({ send() {}, close() {} }, { account: null, device: null, address: name }, look(name), token); };
+  const connect = (page: Page, side: Side) => (): TourSocket => {
+    let heard: (m: TourServerMsg) => void = () => {};
+    const conn: TourConn = { send: m => { const copy = structuredClone(m); if (m.t === 'joined') token = m.token; if (page.alive) queueMicrotask(() => { if (page.alive) heard(copy); }); }, close() {} };
+    conns.set(page, conn);
+    return {
+      send: m => {
+        if (!page.alive) return;
+        const who = { account: null, device: null, address: side };   // guests: only the seat names the player
+        if (m.t === 'create') rooms.create(conn, who, m.look, { places: m.places, rules: m.rules });
+        else if (m.t === 'join') rooms.join(conn, who, m.look, m.room, m.seat);
+        else rooms.receive(conn, m);
+      },
+      onOpen: cb => { queueMicrotask(cb); }, onMessage: cb => { heard = cb; }, onClose() {}, close: () => { rooms.lost(conn); },
+    };
+  };
   return {
-    rooms, conns, extra, room: () => token,
+    rooms, conns, extra, connect, room: () => token,
     /** The tournament side of a page; the place it holds is the tab's, so a new tab knows none. */
     open(page: Page, side: Side): OnlineTournament {
       const seats = new Map<string, string>();
-      const connect = (): TourSocket => {
-        let heard: (m: TourServerMsg) => void = () => {};
-        const conn: TourConn = { send: m => { const copy = structuredClone(m); if (m.t === 'joined') token = m.token; if (page.alive) queueMicrotask(() => { if (page.alive) heard(copy); }); }, close() {} };
-        conns.set(page, conn);
-        return {
-          send: m => {
-            if (!page.alive) return;
-            const who = { account: null, device: null, address: side };   // guests: only the seat names the player
-            if (m.t === 'create') rooms.create(conn, who, m.look, { places: m.places, rules: m.rules });
-            else if (m.t === 'join') rooms.join(conn, who, m.look, m.room, m.seat);
-            else rooms.receive(conn, m);
-          },
-          onOpen: cb => { queueMicrotask(cb); }, onMessage: cb => { heard = cb; }, onClose() {}, close: () => { rooms.lost(conn); },
-        };
-      };
       const cup = createOnlineTournament({
         now: () => Date.now(), later: (run, ms) => setTimeout(run, ms), cancel: t => { clearTimeout(t as ReturnType<typeof setTimeout>); },
-        pass: () => Promise.resolve('pass'), connect, look: () => look(side), seats: { get: t => seats.get(t) ?? null, set: (t, v) => { if (v) seats.set(t, v); else seats.delete(t); } },
+        pass: () => Promise.resolve('pass'), connect: connect(page, side), look: () => look(side), seats: { get: t => seats.get(t) ?? null, set: (t, v) => { if (v) seats.set(t, v); else seats.delete(t); } },
         encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, changed() {}, show() {},
         match: {
           taken: () => inMatch(page.app), state: () => cupPlay(page.app), log: () => cupLog(page.app), quit: () => { page.svc.leave(); },
@@ -141,7 +143,7 @@ export async function world(guest: Pick<Device, 'held' | 'ticketEnd'> = {}, kind
     if (conn) halls!.rooms.lost(conn);
   };
   let seed = 100;
-  const reopen = async (s: Side, build = 'b') => { const p = open(net, devs[s], seed += 10, build, halls); pages[s] = p; await p.returns.look(); return p; };
+  const reopen = async (s: Side, build = 'b', wire?: Wire) => { const p = open(net, devs[s], seed += 10, build, halls, wire); pages[s] = p; await p.returns.look(); return p; };
   const playing = () => o('host').phase === 'playing' && o('guest').phase === 'playing' && o('host').reconnectSince === null && o('guest').reconnectSince === null;
   const other = (s: Side): Side => (s === 'host' ? 'guest' : 'host');
   const score = (s: Side) => pages[s].app.session.match.score;
