@@ -3,7 +3,7 @@ export { order } from './leaderboard.decl';
 import type { FixtureContext, LibraryCase, Mutable, SourceRef, StateExpectation } from '../types';
 import { cardRoot } from '../case-setup';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, ProfileLook, PublicProfile } from '@wobble/shared/protocol';
+import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PodiumLook, PublicProfile } from '@wobble/shared/protocol';
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import type { LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { onlineView } from '../net-fixture';
@@ -213,13 +213,13 @@ const modesCase: LibraryCase = {
 };
 
 // ---------------------------------------------------------------- The podium in the players' own outfits (#2936)
-const worn = (color: string, ...parts: string[]): ProfileLook => ({ skin: 'bumps', parts, color, ball: 'ball:logo' });
+const worn = (color: string, ...parts: string[]): PodiumLook => ({ skin: 'bumps', parts, color });
 const LOOKS = {
   unicorn: worn('Einhorn', 'unicornhorn', 'unicornmane', 'unicornbody'), musketeer: worn('Rot', 'musketeerhat', 'musketeerbeard', 'musketeertabard'),
   wizard: worn('Lila', 'wizard:blau', 'batwings'), spiky: { ...worn('Gr\u00fcn', 'antlers'), skin: 'spiky' },
   tall: worn('Blau', 'knighthelmet', 'batwings'), wide: worn('Orange', 'sombrero', 'batwings'),
   unknown: { ...worn('Neon2030', 'hat-from-2030', 'antlers'), skin: 'cube-2030' },
-} satisfies Record<string, ProfileLook>;
+} satisfies Record<string, PodiumLook>;
 const DRESSED: LeaderboardRow[] = [{ ...TOP[0]!, look: LOOKS.unicorn }, { ...TOP[1]!, look: LOOKS.wizard }, { ...TOP[2]!, country: 'FR', look: LOOKS.musketeer }, ...TOP.slice(3)];
 /** The wobble on a step, and its flag on the plate below. */
 const stood = (column: number, place = column): string => `${at(column, `.place-${place}`)}:has(.lb-plate-foot > .flag-icon) .lb-step > .beach-figure > canvas[data-ready]`;

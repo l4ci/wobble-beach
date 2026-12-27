@@ -1,6 +1,6 @@
 import type { AccountSession } from '../ui/contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../ui/contracts/leaderboard';
-import { ROUTES, type LeaderboardReply, type RankedMode } from '@wobble/shared/protocol';
+import { ROUTES, readLeaderboardReply, type LeaderboardReply, type RankedMode } from '@wobble/shared/protocol';
 import type { AccountRequests } from './account-request';
 
 export interface LeaderboardDeps {
@@ -89,7 +89,7 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     const own = api.usable() ? await api.send(ROUTES.leaderboard, turbo ? { query: '?mode=turbo' } : {}) : null;
     const r = own === null || own.kind === 'unauthorized'
       ? await api.send(ROUTES.leaderboard, { auth: 'public', query: `?country=${encodeURIComponent(deps.country())}${turbo ? '&mode=turbo' : ''}` }) : own;
-    return r.kind === 'ok' && ROUTES.leaderboard.res(r.body) ? r.body : null;
+    return r.kind === 'ok' ? readLeaderboardReply(r.body) : null;
   }
 
   const svc: LeaderboardService = {

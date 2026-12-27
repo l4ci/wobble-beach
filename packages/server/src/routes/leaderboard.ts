@@ -4,13 +4,12 @@ import type { DepsOf } from '../app';
 import { authenticate, bearer, cookieSecret } from '../http/auth';
 import { clientKey } from '../client-ip';
 import { leaderboardReader, type LeaderboardReader } from '../leaderboard';
-import { copyLook } from '../look';
 
 /** Reads without an account per client address and minute (#2322). */
 export const LEADERBOARD_GUEST_PER_MINUTE = 60;
 
-/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries; the public id (#2325) and the look of a podium place (#2936) may. */
-const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you, ...(r.publicId === undefined ? {} : { publicId: r.publicId }), ...(r.look ? { look: copyLook(r.look)! } : {}) });
+/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries; the public id (#2325) and the look of a podium place without its ball (#2936) may. */
+const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you, ...(r.publicId === undefined ? {} : { publicId: r.publicId }), ...(r.look ? { look: { skin: r.look.skin, parts: [...r.look.parts], color: r.look.color } } : {}) });
 const mine = (m: LeaderboardMe): LeaderboardMe => {
   switch (m.state) {
     case 'listed': return { state: 'listed', row: row(m.row) };

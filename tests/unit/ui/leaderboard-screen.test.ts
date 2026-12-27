@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leaderboardBar, leaderboardBody, leaderboardRow, leaderboardScopeTabs, leaderboardWhen, podiumFigures } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardRow, ProfileLook } from '@wobble/shared/protocol';
+import type { LeaderboardMe, LeaderboardRow, PodiumLook } from '@wobble/shared/protocol';
 import { COLORS } from '../../../src/data/colors';
 import type { ResultFigure } from '../../../src/render/skins/item-image';
 import { t } from '../../../src/i18n';
@@ -67,7 +67,7 @@ describe('leaderboard podium (#2882 AC-1, AC-2, AC-7)', () => {
 });
 
 describe('the players of the podium in their own outfit (#2936)', () => {
-  const look = (extra: Partial<ProfileLook> = {}): ProfileLook => ({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl', ...extra });
+  const look = (extra: Partial<PodiumLook> = {}): PodiumLook => ({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ...extra });
   const own: ResultFigure = { skin: { id: 'bumps', parts: ['wizard:rot'] }, fill: '#123456', face: 'cheer', side: 0, colorEffects: false };
   const figures = (rows: LeaderboardRow[], scope?: 'country') => podiumFigures(ready({ state: 'unrated' }, rows), scope, own);
   it('a row with a look stands there as a wobble, with the flag on its plate; one without keeps the flag on the pole', () => {
