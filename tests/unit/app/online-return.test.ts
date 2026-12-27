@@ -1,103 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFxState } from '../../../src/fx/state';
-import { installOnlineKit } from '../../../src/game/online-match';
-import { createPauseControl } from '../../../src/game/online-control';
-import { createLockstep } from '../../../src/net/lockstep';
-import { createRunner } from '../../../src/net/runner';
-import { switchChannel } from '../../../src/net/switch-channel';
+import { describe, expect, it, vi } from 'vitest';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import { adoptPageCertificate, pageCertificate } from '../../../src/app/online/page-certificate';
-import { newProfileStats } from '../../../src/profile/model';
-import type { Profile } from '../../../src/config/types';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
-import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
-import { createOnlineReturns, type OnlineReturns } from '../../../src/app/online/return';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-return';
-import { pauseGame, tickGame, type TickDeps } from '../../../src/game/session';
-import { createAppState, type AppState } from '../../../src/game/state';
+import { pauseGame } from '../../../src/game/session';
 import type { NetMsg } from '../../../src/net/protocol';
-import type { Signaling } from '../../../src/net/signaling';
-import { connectPeer } from '../../../src/net/webrtc';
 import { checksumMatch } from '../../../src/sim/checksum';
-import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame } from '../../../src/sim/types';
 import { KEYS } from '../../../src/storage/keys';
-import { Net, netPeerConnection, type Side } from './online-net';
-
-/** Two devices over the real services, transport and rooms; a page of a device can end without a word and another one can open. */
-const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT, on: true, points: 5 } };
-const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-const TICK = 1000 / 60;
-
-interface Device { side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number }
-interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string }
-
-function open(net: Net, dev: Device, seed: number, build = 'b'): Page {
-  const app = createAppState({ createFxState, rng: seededRng(seed) }), opened: boolean[] = [];
-  let hide = (): void => {}, sampled = 0;
-  const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, blobColor: () => '#fff', nameOf: () => '' } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => undefined) }) as unknown as EffectSinks;
-  const deps: TickDeps = { rng: seededRng(5), updateDecor() {}, sinks, controls: () => { const right = (sampled++ + seed * 7) % 90 < 45; return [{ ...IDLE, right, left: !right, axis: right ? 1 : -1, jump: sampled % 70 === 0, jumpPressed: sampled % 70 === 0 }, IDLE]; } };
-  if (dev.held !== undefined) { app.session.profile = { id: 'p' } as Profile; app.session.stats = { p: { ...newProfileStats(), rewardStreak: 0 } }; }   // the store holds the streak as lost while the match runs
-  const cert = { print: dev.side === 'host' ? `01:${seed}` : `02:${seed}` } as unknown as RTCCertificate;
-  let own = cert;
-  const page: Page = { app, opened, build, alive: true, svc: null!, returns: null!, hide: () => hide(), tick: () => { if (page.alive) tickGame(app, deps); } };
-  const silent: Signaling = { send() {}, onMessage: () => () => {}, onClose: () => () => {}, onOpen: () => () => {}, close() {} } as unknown as Signaling;
-  page.returns = createOnlineReturns({
-    app, build: () => page.build, wallNow: () => Date.now() + (dev.clock ?? 0), account: () => null, heldStreak: () => dev.held ?? null, onHide: run => { hide = run; }, changed() {},
-    kv: { get: k => dev.kv.get(k) ?? null, set: (k, v) => { if (page.alive) dev.kv.set(k, v); }, remove: k => { if (page.alive) dev.kv.delete(k); } },
-    keys: { put: c => { if (dev.storeWorks) dev.key = c; return Promise.resolve(dev.storeWorks); }, get: () => Promise.resolve(dev.key), drop: () => { if (page.alive) dev.key = null; } },
-    lock: { take: () => { if (dev.locked) return Promise.resolve(null); dev.locked = page; return Promise.resolve(() => { if (dev.locked === page) dev.locked = null; }); }, free: () => Promise.resolve(!dev.locked) },
-    certificate: () => Promise.resolve(own), adopt: c => { own = c; }, comeBack: x => page.svc.comeBack(x),
-  });
-  page.svc = createOnlineService({
-    app, signalUrl: 'ws://x', build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
-    net: { connectSignaling: () => (page.alive ? net.connectSignaling(dev.side) : silent), connectPeer, certificate: () => Promise.resolve(own) },
-  });
-  return page;
-}
-
-async function world(guest: Pick<Device, 'held'> = {}) {
-  const net = new Net();
-  vi.stubGlobal('RTCPeerConnection', netPeerConnection(net));
-  const devs: Record<Side, Device> = { host: { side: 'host', kv: new Map(), key: null, locked: null, storeWorks: true }, guest: { side: 'guest', kv: new Map(), key: null, locked: null, storeWorks: true, ...guest } };
-  const pages: Record<Side, Page> = { host: open(net, devs.host, 1), guest: open(net, devs.guest, 11) };
-  const run = async (ms: number, step = TICK) => { for (let t = 0; t < ms; t += step) { await vi.advanceTimersByTimeAsync(step); pages.host.tick(); pages.guest.tick(); } };
-  const until = async (done: () => boolean, ms = 120_000) => { for (let t = 0; t < ms && !done(); t += TICK) await run(1); expect(done()).toBe(true); };
-  pages.host.svc.host(RULES);
-  await run(100);
-  pages.guest.svc.join(pages.host.app.session.online.conn.code);
-  await run(1_000);
-  pages.host.svc.start();
-  await run(300);
-  const o = (s: Side) => pages[s].app.session.online;
-  expect([o('host').phase, o('guest').phase]).toEqual(['playing', 'playing']);
-  /** The tab closes (the page still hears of it) or the browser crashes (it does not). */
-  const close = (s: Side, how: 'close' | 'crash') => {
-    if (how === 'close') pages[s].hide();
-    pages[s].alive = false;
-    if (devs[s].locked === pages[s]) devs[s].locked = null;
-    net.killSocket(s);
-    net.pair![s].close();
-  };
-  let seed = 100;
-  const reopen = async (s: Side, build = 'b') => { const p = open(net, devs[s], seed += 10, build); pages[s] = p; await p.returns.look(); return p; };
-  const playing = () => o('host').phase === 'playing' && o('guest').phase === 'playing' && o('host').reconnectSince === null && o('guest').reconnectSince === null;
-  const other = (s: Side): Side => (s === 'host' ? 'guest' : 'host');
-  const score = (s: Side) => pages[s].app.session.match.score;
-  return { net, devs, pages, run, until, o, close, reopen, playing, other, score };
-}
-
-/** How long the next page needs to play the past again. */
-let slowReplay = 0;
-installOnlineKit({
-  createLockstep, createPauseControl, switchChannel,
-  createRunner: ports => { const r = createRunner(ports), replay = r.replayPast.bind(r); r.replayPast = n => { replay(n); vi.setSystemTime(Date.now() + slowReplay); slowReplay = 0; }; return r; },
-});
-
-beforeEach(() => { vi.useFakeTimers({ now: 1_800_000_000_000 }); vi.spyOn(console, 'info').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+import { IDLE, RULES, slowReplay, world } from './online-return-world';
 
 describe('a new page offers the match of the closed one (#2964)', () => {
   it.each([['host', 'close'], ['host', 'crash'], ['guest', 'close'], ['guest', 'crash']] as const)('%s, %s: back into the same match, to one result', async (s, how) => {
@@ -332,10 +243,10 @@ describe('when there is no way back (#2964)', () => {
     w.close('guest', 'crash');
     const p = await w.reopen('guest');
     await w.until(() => (p.returns.view() as { seconds: number }).seconds <= 3);
-    slowReplay = 3_500;
+    slowReplay.ms = 3_500;
     p.returns.go();
     await w.until(() => w.o('host').phase === 'ended', 10_000);
-    expect(slowReplay).toBe(0);
+    expect(slowReplay.ms).toBe(0);
     expect(w.o('host')).toMatchObject({ endReason: 'disconnected', departureEnd: { winner: 0 } });
     expect(p.opened).toEqual([]);
     expect(p.app.session.online.phase).toBe('idle');

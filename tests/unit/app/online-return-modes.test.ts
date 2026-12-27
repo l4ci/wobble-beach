@@ -1,0 +1,178 @@
+import { describe, expect, it, vi } from 'vitest';
+import { eventAdmissionEndsAt, weeklyEventAt } from '@wobble/shared/protocol';
+import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-return';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
+import { world, type Device } from './online-return-world';
+
+// #2964, part 2: the way back in the weekly event and in tournaments between devices, and how a match ended that nobody came back to.
+type World = Awaited<ReturnType<typeof world>>;
+const store = (d: Device) => ({ get: (k: string) => d.kv.get(k) ?? null, set: (k: string, v: string) => { d.kv.set(k, v); }, remove: (k: string) => { d.kv.delete(k); } });
+const scored = async (w: World) => { await w.until(() => w.score('host').some(n => n > 0)); await w.run(3_000); };
+
+describe('a match of the weekly event (#2964)', () => {
+  it.each([['host', 'close'], ['host', 'crash'], ['guest', 'close'], ['guest', 'crash']] as const)('%s, %s: goes on as the same event', async (s, how) => {
+    const w = await world({}, 'event'), { playlist, seed } = w.o(s);
+    expect(playlist).not.toBeNull();
+    await w.run(5_000);
+    w.close(s, how); await w.run(3_000);
+    const p = await w.reopen(s);
+    expect(p.returns.view()).toMatchObject({ state: 'away' });
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(p.opened).toEqual([true]);
+    expect([w.o(s).playlist, w.o(s).seed]).toEqual([playlist, seed]);
+    expect(p.app.session.online.rules).toEqual(w.pages[w.other(s)].app.session.online.rules);
+    await w.run(3_000);
+    expect(w.playing()).toBe(true);
+  });
+  it('also when the week changed while the page was closed', async () => {
+    const w = await world({}, 'event'), event = weeklyEventAt(Date.now());
+    vi.setSystemTime(eventAdmissionEndsAt(event, 'searching') - 8_000);
+    await w.run(6_000);
+    w.close('guest', 'crash'); await w.run(6_000);
+    expect(weeklyEventAt(Date.now()).weekId).not.toBe(event.weekId);
+    (await w.reopen('guest')).returns.go();
+    await w.until(w.playing, 10_000);
+    expect(w.o('guest').playlist!.weekId).toBe(event.weekId);
+  });
+  it('is never offered as an ordinary match when the stored event does not read', async () => {
+    const w = await world({}, 'event');
+    await w.run(5_000);
+    w.close('guest', 'crash');
+    const kv = store(w.devs.guest), raw = JSON.parse(kv.get('bv.onlineReturn.v1')!) as { room: { result: { playlist: object } } };
+    raw.room.result.playlist = { ...raw.room.result.playlist, eventId: 'none' };
+    kv.set('bv.onlineReturn.v1', JSON.stringify(raw));
+    expect(readOnlineReturn(kv)!.room).toBeNull();
+    expect((await w.reopen('guest')).returns.view()).toMatchObject({ state: 'over' });
+  });
+});
+
+describe('a match of a tournament between devices (#2964)', () => {
+  const semi = (w: World, s: 'host' | 'guest') => w.pages[s].cup!.view().matches[0]!;
+  it.each([['host', 'close'], ['host', 'crash'], ['guest', 'close'], ['guest', 'crash']] as const)('%s, %s: a new tab goes on with it, and its one result stands in the bracket', async (s, how) => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    w.close(s, how); await w.run(4_000);
+    const p = await w.reopen(s);
+    await w.run(100);
+    expect(p.returns.view()).toMatchObject({ state: 'away', cup: true });
+    expect(p.cup!.view()).toMatchObject({ phase: 'running', linked: true, playing: false });
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(p.cup!.view().playing).toBe(true);
+    expect(p.app.session.online.conn.policy).toMatchObject({ bracket: true, pays: false });
+    await w.until(() => w.o('host').phase === 'ended' && w.o('guest').phase === 'ended');
+    expect([w.o('host').endReason, w.o('guest').endReason]).toEqual(['over', 'over']);
+    expect(checksumMatch(w.pages.host.app.session.match)).toBe(checksumMatch(w.pages.guest.app.session.match));
+    await w.run(500);
+    const { score } = w.pages.host.app.session.match;
+    for (const x of ['host', 'guest'] as const) expect(semi(w, x)).toMatchObject({ st: 'done', how: 'played', again: false, score });
+    expect(w.devs[s].kv.size).toBe(0);
+  }, 15_000);
+
+  it('left alone it ends at the same time and in the same way, and the player is back in the bracket', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    const from = Date.now();
+    w.close('guest', 'crash'); await w.run(2_000);
+    const p = await w.reopen('guest');
+    await w.until(() => w.o('host').phase === 'ended', 70_000);
+    expect(Math.abs(Date.now() - from - 60_000)).toBeLessThan(1_500);
+    await w.run(1_500);
+    expect(semi(w, 'host')).toMatchObject({ st: 'done', how: 'gone', again: false });
+    const v = p.returns.view()!;
+    expect(v).toMatchObject({ state: 'over', end: 'lost', score: [w.score('host')[1], w.score('host')[0]] });
+    // The loser of a semi-final still plays for the third place.
+    const { tour, players } = p.cup!.view();
+    expect(tour!.order[0]!.winner).toBe(0);
+    expect(tour!.order.some(m => !m.done && (m.a === 1 || m.b === 1))).toBe(true);
+    expect(players.find(x => x.me)!.look.name).toBe('guest');
+  });
+
+  it('closing the tab again and again gives no more time than one absence', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    let away = 0;
+    for (let i = 0; i < 2; i++) {
+      w.close('guest', 'crash'); await w.run(20_000, 100); away += 20_000;
+      (await w.reopen('guest')).returns.go();
+      const at = Date.now(); await w.until(w.playing, 10_000); away += Date.now() - at;
+      await w.run(1_000);
+    }
+    const from = Date.now();
+    w.close('guest', 'crash');
+    await w.until(() => w.o('host').phase === 'ended', 70_000);
+    expect(away + Date.now() - from).toBeLessThan(62_000);
+    // The server waits its own time after the last sign of the page, as after every broken connection.
+    await w.until(() => semi(w, 'host').st === 'done', 62_000);
+    expect(Date.now() - from).toBeLessThan(62_000);
+    expect(semi(w, 'host')).toMatchObject({ how: 'gone', again: false });
+  }, 15_000);
+
+  it('a player who gives the tournament up gets no way back into its match', async () => {
+    const w = await world({}, 'cup');
+    await scored(w);
+    w.close('guest', 'crash'); await w.run(1_000);
+    const p = await w.reopen('guest');
+    await w.run(100);
+    p.cup!.leave(); p.returns.cupLeft();
+    expect(p.returns.view()).toBeNull();
+    expect([w.devs.guest.kv.size, w.devs.guest.key]).toEqual([0, null]);
+  });
+});
+
+describe('how the match ended for a player who comes back too late (#2964)', () => {
+  const late = async (ticketEnd?: Device['ticketEnd'], score = true) => {
+    const w = await world(ticketEnd ? { ticketEnd } : {});
+    if (score) await scored(w); else await w.run(2_000);
+    w.close('guest', 'crash');
+    if (ticketEnd) { const kv = store(w.devs.guest), r = readOnlineReturn(kv)!; writeOnlineReturn(kv, { ...r, ticket: 'ticket-1' }); }
+    return w;
+  };
+  it('counts as a loss after a point', async () => {
+    const w = await late(); await w.run(61_000, 100);
+    const v = (await w.reopen('guest')).returns.view()!;
+    expect(v).toMatchObject({ state: 'over', end: 'lost' });
+    expect(onlineReturnTexts(v).line).not.toBe(onlineReturnTexts({ ...v, state: 'over', end: 'unknown' }).line);
+  });
+  it('does not count at 0:0', async () => {
+    const w = await late(undefined, false); await w.run(61_000, 100);
+    expect(w.score('host')).toEqual([0, 0]);
+    expect((await w.reopen('guest')).returns.view()).toMatchObject({ state: 'over', end: 'void' });
+  });
+  it('is not claimed when the other player had ended the match first', async () => {
+    const w = await late(); w.pages.host.svc.leave(); await w.run(1_000);
+    const p = await w.reopen('guest'); p.returns.go(); await w.run(6_000);
+    expect(p.returns.view()).toMatchObject({ state: 'over', end: 'unknown' });
+  });
+  // Reading a ticket tells the server that this seat is there, so an early question could change who wins.
+  it.each([
+    [{ winner: 0 as const, sets: [0, 0] as [number, number], score: [4, 2] as [number, number] }, { end: 'lost', score: [2, 4] }],
+    [{ winner: 1 as const, sets: [0, 0] as [number, number], score: [4, 2] as [number, number] }, { end: 'won', score: [2, 4] }],
+    [{ winner: null }, { end: 'void' }],
+  ])('is what the server decided about the ticket, asked once and not before two minutes (%o)', async (told, seen) => {
+    const ask = vi.fn(() => Promise.resolve(told)), w = await late(ask);
+    await w.run(61_000, 100);
+    const p = await w.reopen('guest');
+    await w.run(50_000, 100);
+    expect(ask).not.toHaveBeenCalled();
+    await w.run(15_000, 100);
+    expect(p.returns.view()).toMatchObject({ state: 'over', ...seen });
+    await w.run(5_000, 100);
+    expect(ask.mock.calls).toEqual([['ticket-1']]);
+    expect((await w.reopen('guest')).returns.view()).toMatchObject({ state: 'over', ...seen });
+    await w.run(3_000, 100);
+    expect(ask).toHaveBeenCalledOnce();
+  });
+  it('asks a ticket that is still open only once more, after the server must have decided', async () => {
+    const ask = vi.fn(() => Promise.resolve(null)), w = await late(ask);
+    await w.run(125_000, 100);
+    const p = await w.reopen('guest');
+    await w.run(5_000, 100);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(p.returns.view()).toMatchObject({ state: 'over', end: 'lost' });
+    await w.run(11 * 60_000, 500);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+});
