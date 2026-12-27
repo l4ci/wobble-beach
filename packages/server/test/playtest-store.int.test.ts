@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, migrate } from '../src/db';
-import { pgPlaytestStore } from '../src/pg-playtest-store';
+import { pgPlaytestStore, playtestMatches } from '../src/pg-playtest-store';
 import { playtestStoreContract, vote, voteId } from './playtest-store-contract';
 let pool: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
@@ -24,5 +24,18 @@ describe('2982 postgres playtest table', () => {
     const taken = await Promise.all(Array.from({ length: 12 }, (_, i) => store.save(vote(i + 1), Date.UTC(2026, 11, 27))));
     expect(taken.filter(Boolean)).toHaveLength(3);
     expect(await store.all()).toHaveLength(3);
+  });
+  it('counts the finished playtest matches by bot or online, and no other match', async () => {
+    const account = (await pool.query<{ id: string }>("INSERT INTO accounts(id, email) VALUES(gen_random_uuid(), 'playtest-' || gen_random_uuid() || '@example.com') RETURNING id")).rows[0]!.id;
+    const before = await playtestMatches(pool);
+    const ticket = (mode: string, rules: string, status: string) => pool.query(`INSERT INTO match_tickets(id,account_id,declared_loadout,declared_quest_period,mode,rules,seed,version,status,issued_at,expires_at,closed_at)
+      VALUES('playtest-' || gen_random_uuid(),$1,'{}','{}',$2,$3,1,'v',$4,1,60001,$5)`, [account, mode, rules, status, status === 'open' ? null : 2]);
+    try {
+      await ticket('bot', '{"moves":1}', 'settled'); await ticket('bot', '{"moves":1}', 'settled'); await ticket('bot', '{"moves":1}', 'open');
+      await ticket('online', '{"moves":1}', 'settled'); await ticket('bot', '{}', 'settled');
+      expect(await playtestMatches(pool)).toEqual({ bot: before.bot + 2, online: before.online + 1 });
+    } finally {
+      await pool.query('DELETE FROM match_tickets WHERE account_id=$1', [account]); await pool.query('DELETE FROM accounts WHERE id=$1', [account]);
+    }
   });
 });

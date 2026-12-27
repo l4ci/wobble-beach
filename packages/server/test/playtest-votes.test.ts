@@ -68,15 +68,17 @@ describe('2982 what the maintainer reads', () => {
     { device: 'keyboard' as const, mode: 'online' as const, votes: { crouch: 'up' as const }, comment: '', at: Date.UTC(2026, 11, 26) },
   ];
   it('counts the thumbs per move, split by device and by bot or online', () => {
-    const s = summarizePlaytest(rows);
+    const s = summarizePlaytest(rows, { bot: 7, online: 3 });
     expect(s.players).toBe(2);
+    expect(s.matches).toEqual({ bot: 7, online: 3 });
     expect(s.moves.crouch).toEqual({ all: { up: 2, down: 0 }, touch: { up: 1, down: 0 }, keyboard: { up: 1, down: 0 }, gamepad: { up: 0, down: 0 }, bot: { up: 1, down: 0 }, online: { up: 1, down: 0 } });
     expect(s.moves.spike.all).toEqual({ up: 0, down: 1 });
     expect(s.moves.dive.all).toEqual({ up: 0, down: 0 });
     expect(s.comments).toEqual([{ day: '2026-12-27', device: 'touch', mode: 'bot', comment: rows[0]!.comment }]);
   });
   it('prints comments on one line without control characters', () => {
-    const text = formatPlaytest(summarizePlaytest(rows));
+    const text = formatPlaytest(summarizePlaytest(rows, { bot: 7, online: 3 }));
+    expect(text).toContain('bot 7   online 3');
     expect(text).toContain('Line one line two');
     expect(text).not.toContain('\u001b');
   });
