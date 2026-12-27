@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fakeCommands } from './fake-commands';
 
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, 'deploy/deploy.sh');
@@ -10,24 +11,20 @@ const ID = '0123456789ab';
 const SECRET = 'hunter2-never-print-me';
 
 // Fake docker: `docker run ... cat /etc/wobble-build-id` answers FAKE_DOCKER_OUT with exit FAKE_DOCKER_EXIT.
-const FAKE_DOCKER = `#!/bin/sh
-case "$1" in run) printf '%s' "$FAKE_DOCKER_OUT"; exit "\${FAKE_DOCKER_EXIT:-0}" ;; esac
-exit 0
-`;
+const FAKES = fakeCommands({
+  docker: `case "$1" in run) printf '%s' "$FAKE_DOCKER_OUT"; exit "\${FAKE_DOCKER_EXIT:-0}" ;; esac
+exit 0`,
+});
 
 function setup(envText: string) {
   const dir = mkdtempSync(join(tmpdir(), 'deploy-'));
-  const bin = join(dir, 'bin');
-  spawnSync('mkdir', [bin]);
-  writeFileSync(join(bin, 'docker'), FAKE_DOCKER);
-  chmodSync(join(bin, 'docker'), 0o755);
   const envFile = join(dir, '.env');
   writeFileSync(envFile, envText, { mode: 0o600 });
   chmodSync(envFile, 0o600);
   const backups = join(dir, 'backups');
   const run = (snippet: string, extra: Record<string, string> = {}) => {
     const r = spawnSync('bash', ['-c', `source "${SCRIPT}"; ${snippet}`], {
-      env: { PATH: `${bin}:/usr/bin:/bin`, ENV_FILE: envFile, ENV_BACKUP_DIR: backups, HOME: dir, ...extra },
+      env: { PATH: `${FAKES.bin}:/usr/bin:/bin`, BASH_ENV: FAKES.bashEnv, ENV_FILE: envFile, ENV_BACKUP_DIR: backups, HOME: dir, ...extra },
       encoding: 'utf8',
     });
     return { status: r.status, out: r.stdout + r.stderr };

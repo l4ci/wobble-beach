@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { fakeCommands } from './fake-commands';
 
 const SCRIPT = process.env.DEPLOY_SCRIPT_UNDER_TEST ?? join(process.cwd(), 'deploy/deploy.sh');
 // One child is a deploy run with its fake commands. Under `pnpm test` beside `pnpm test:ui-library`
@@ -17,23 +18,27 @@ const dirs: string[] = [];
 // CONTAINERD_STORE=1 models Docker's containerd image store (checked on Docker 29.10, #1392):
 // a build that moves :latest deletes the running image unless it carries another tag, so
 // `image inspect` and `tag` by the id the container reports fail after the build.
-const DOCKER = `#!/bin/sh
-printf '%s\n' "$*" >> "$DOCKER_LOG"
+const DOCKER = `printf '%s\n' "$*" >> "$DOCKER_LOG"
 state="\${DOCKER_LOG%/*}"
+has_line() { # <file> <line>
+  [ -f "$1" ] || return 1
+  while IFS= read -r line; do [ "$line" != "$2" ] || return 0; done < "$1"
+  return 1
+}
 missing() {
   case "$1" in sha256:old-*) ;; *) return 1 ;; esac
   case " $MISSING_IMAGES " in *" \${1#sha256:old-} "*) return 0 ;; esac
-  [ -n "$CONTAINERD_STORE" ] && [ -f "$state/built" ] && ! grep -qxF "$1" "$state/tagged" 2>/dev/null
+  [ -n "$CONTAINERD_STORE" ] && [ -f "$state/built" ] && ! has_line "$state/tagged" "$1"
 }
 case "$1" in
   compose)
     shift 3
     case "$1" in
       ps) for svc do :; done; printf 'cid-%s\n' "$svc" ;;
-      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] || exit 1; touch "$state/built" ;;
+      build) [ "$DEPLOY_TEST_FAIL_BUILD" != 1 ] || exit 1; : > "$state/built" ;;
       config) printf 'wobble-beach-api\nwobble-beach-web\n' ;;
       up)
-        grep -q '^SIGNAL_BUILD_IDS=${BUILD_ID}$' "$ENV_FILE" || exit 91
+        has_line "$ENV_FILE" 'SIGNAL_BUILD_IDS=${BUILD_ID}' || exit 91
         for svc do :; done
         if [ "$svc" = "$DEPLOY_TEST_FAIL_UP" ]; then
           case " $* " in *" --force-recreate "*) ;; *) exit 1 ;; esac
@@ -56,19 +61,48 @@ case "$1" in
     if missing "$2"; then printf 'No such image: %s\n' "$2" >&2; exit 1; fi
     printf '%s\n' "$2" >> "$state/tagged"
     printf '%s\n' "\${3##*:}" >> "$ROLLBACK_TAGS" ;;
-  images) cat "$ROLLBACK_TAGS" ;;
+  images) while IFS= read -r line; do printf '%s\n' "$line"; done < "$ROLLBACK_TAGS" ;;
   builder) [ "$2" = prune ] && [ "$DEPLOY_TEST_FAIL_PRUNE" != builder ] ;;
-  rmi) grep -vxF "\${2##*:}" "$ROLLBACK_TAGS" > "$ROLLBACK_TAGS.new" || true; mv "$ROLLBACK_TAGS.new" "$ROLLBACK_TAGS" ;;
+  rmi)
+    kept=$(while IFS= read -r line; do [ "$line" = "\${2##*:}" ] || printf '%s\n' "$line"; done < "$ROLLBACK_TAGS")
+    printf '%s' "\${kept:+$kept
+}" > "$ROLLBACK_TAGS" ;;
   run) printf '${BUILD_ID}\n' ;;
   *) exit 94 ;;
-esac
-`;
+esac`;
+const FAKES = fakeCommands({ docker: DOCKER, curl: 'printf 200', flock: 'exit 0' });
 
 // Stands in for deploy/migrate.sh (dump + migrate), which has its own checks in runtime-image-commands.test.ts.
 const MIGRATE = `#!/bin/sh
 printf 'migrate.sh\n' >> "$DOCKER_LOG"
 exit "\${DEPLOY_TEST_FAIL_MIGRATE:-0}"
 `;
+
+// The real git program. On macOS /usr/bin/git is a launcher that keeps its lookup in TMPDIR; each run has
+// its own TMPDIR, so the first git call of each run searched Xcode again (1.8 to 2.6 s, measured in #2999).
+const GIT_DIR = spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim();
+const GIT = join(GIT_DIR, 'git');
+
+// One committed repository and one migrate.sh for all tests; each test copies the repository.
+const base = mkdtempSync(join(tmpdir(), `deploy-rollback-base${process.env.ROTA_DB_SUFFIX ?? ''}-`));
+afterAll(() => rmSync(base, { recursive: true, force: true }));
+const gitIn = (repo: string) => (...args: string[]) => {
+  const r = spawnSync(GIT, args, { cwd: repo, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stdout.trim();
+};
+const BASE_REPO = join(base, 'repo');
+const BASE_MIGRATE = join(base, 'migrate.sh');
+mkdirSync(join(BASE_REPO, 'deploy'), { recursive: true });
+copyFileSync(SCRIPT, join(BASE_REPO, 'deploy/deploy.sh'));
+writeFileSync(join(BASE_REPO, 'VERSION'), '0.14.0\n');
+writeFileSync(BASE_MIGRATE, MIGRATE, { mode: 0o755 });
+{
+  const git = gitIn(BASE_REPO);
+  git('init', '--template=', '-b', 'main');
+  git('add', 'VERSION', 'deploy/deploy.sh');
+  git('-c', 'user.name=Deploy Test', '-c', 'user.email=deploy@example.invalid', 'commit', '-m', 'Initial deploy fixture');
+}
 
 interface DeployScenario {
   failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[];
@@ -78,35 +112,21 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
   dirs.push(dir);
   const repo = join(dir, 'repo');
-  const bin = join(dir, 'bin');
-  mkdirSync(join(repo, 'deploy'), { recursive: true });
-  mkdirSync(bin);
-  copyFileSync(SCRIPT, join(repo, 'deploy/deploy.sh'));
-  writeFileSync(join(repo, 'VERSION'), '0.14.0\n');
-  const git = (...args: string[]) => {
-    const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(r.stderr);
-    return r.stdout.trim();
-  };
-  git('init', '-b', 'main');
-  git('add', 'VERSION', 'deploy/deploy.sh');
-  git('-c', 'user.name=Deploy Test', '-c', 'user.email=deploy@example.invalid', 'commit', '-m', 'Initial deploy fixture');
-  writeFileSync(join(repo, 'deploy/migrate.sh'), MIGRATE, { mode: 0o755 });
+  cpSync(BASE_REPO, repo, { recursive: true });
+  // A link, not a copy: macOS scans each new program file at its first start.
+  linkSync(BASE_MIGRATE, join(repo, 'deploy/migrate.sh'));
+  const git = gitIn(repo);
   const envFile = join(repo, 'deploy/.env');
   writeFileSync(envFile, BASE_ENV, { mode: 0o600 });
   const dockerLog = join(dir, 'docker.log');
   const rollbackTags = join(dir, 'rollback-tags');
   writeFileSync(dockerLog, '');
   writeFileSync(rollbackTags, (scenario.tags ?? []).map(tag => `${tag}\n`).join(''));
-  for (const [name, text] of Object.entries({ docker: DOCKER, curl: '#!/bin/sh\nprintf 200\n', flock: '#!/bin/sh\nexit 0\n' })) {
-    writeFileSync(join(bin, name), text, { mode: 0o755 });
-    chmodSync(join(bin, name), 0o755);
-  }
   const timeoutMs = scenario.timeoutMs ?? SPAWN_TIMEOUT_MS;
   const bash = (args: string[]) => {
     const r = spawnSync('bash', args, {
       env: {
-        ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir, ENV_FILE: envFile,
+        ...process.env, PATH: `${FAKES.bin}:${GIT_DIR}:${process.env.PATH}`, BASH_ENV: FAKES.bashEnv, TMPDIR: dir, ENV_FILE: envFile,
         ENV_BACKUP_DIR: join(dir, 'backups'), MISSING_IMAGES: missingImages,
         DOCKER_LOG: dockerLog, ROLLBACK_TAGS: rollbackTags, HEALTH_TIMEOUT: '0',
         KEEP_ROLLBACK: '5', DEPLOY_TEST_FAIL_BUILD: scenario.failBuild ? '1' : '',
@@ -131,7 +151,7 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
 
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-// Each test runs the script and up to two dozen fake commands as real processes; under a loaded
+// Each test runs the script and several real git and text commands; under a loaded
 // `pnpm check` that took over 5 s. The limit matches two spawnSync calls of SPAWN_TIMEOUT_MS each.
 const SPAWN_TESTS = { timeout: 2 * SPAWN_TIMEOUT_MS };
 
