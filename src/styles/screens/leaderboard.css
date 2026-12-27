@@ -20,7 +20,8 @@
   /* The podium stands on the sand of its picture. In the flow, so the picture grows with the names and a flag never leaves it. */
   .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--flag:36px;--pole:74px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);background:#4fb4f2}
   .lb-stage > .beach-back{inset:auto 0 0;height:auto;aspect-ratio:1}
-  .lb-steps{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
+  /* The room over the steps is that of a wobble in the middle, so flags and wobbles take the same height (#2936). */
+  .lb-steps{position:relative;display:grid;grid-template:minmax(calc(var(--h1) + var(--fig) - 4px),auto) auto/repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
   .lb-steps > li{display:contents}
   .lb-at-1{--c:2;--r:12px 12px 0 0;--foot:0}
   .lb-at-2{--c:1;--r:12px 0 0;--foot:0 0 0 12px}
@@ -49,7 +50,11 @@
   .lb-plate-name{overflow-wrap:anywhere;hyphens:auto}
   .lb-plate small{font-size:12px;font-weight:600;color:var(--text-hint)}
   .you small{color:inherit}
-  .lb-plate-rating{margin-top:auto;font:400 19px/1 var(--digits)}
+  /* The flag of a player who stands above as a wobble (#2936). */
+  .lb-plate-foot{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:4px}
+  .lb-plate-foot .flag-icon{flex:none;display:block;width:20px;height:15px;box-sizing:border-box;margin-top:-2px;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden;background:#fff}
+  .lb-plate-foot .flag-icon > img{display:block;width:100%;height:100%;object-fit:cover;box-shadow:none}
+  .lb-plate-rating{font:400 19px/1 var(--digits)}
   a.lb-plate:focus-visible,#menu.kb a.lb-plate:focus{outline:3px solid var(--focus);outline-offset:-6px}
 
   /* The shared player row (#2326); long names wrap to two lines at a 12px floor, then ellipsis. The friends list sets its own columns. */
@@ -114,6 +119,7 @@
     .beach.lb-stage{--h1:52px;--h2:38px;--h3:28px;--flag:28px;--pole:36px;--fig:62px;--digit:22px;margin-bottom:8px;padding:5px 8px 6px}
     .lb-plate{gap:2px;padding:3px 2px 1px;font-size:13px}
     .lb-plate-rating{font-size:16px}
+    .lb-plate-foot .flag-icon{width:18px;height:13.5px}
     .lb-board .lb-row{min-height:44px}
     #lb-foot{min-height:44px;padding-block:4px 6px}
     .beach.lb-face{--fig:57px;width:38px;height:38px}

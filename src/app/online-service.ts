@@ -6,7 +6,7 @@ import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, type LinkPath } from '../config/net';
 import { getLang, t } from '../i18n';
-import { QUICK_RULES, type RuleInputs } from '../config/rules';
+import { QUICK_RULES, searchRules, type RuleInputs } from '../config/rules';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
@@ -30,7 +30,7 @@ import { failureOf, failureVerdict, type FailureVerdict } from './online/failure
 import type { OnlineAttempt, OnlineAttemptState } from './online/session';
 import { createOnlineSession } from './online/session';
 import { startGate } from './start-gate';
-import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
+import { createQuickMatch, QuickUnanswered, RankedFailed, RankedTurboRefused, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession } from './online/event-session';
@@ -63,8 +63,6 @@ export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
 export interface OnlineDeps {
   app: AppState;
   signalUrl: string;
-  /** Static base list; the transport adds member credentials from signaling. */
-  iceServers: readonly IceServer[];
   /**
    * The match code (game-view chunk, #2088), awaited before a new attempt opens its transport: no peer meets this side before
    * it can start a match, so both peers start or neither does. A rejection fails the attempt like any connect failure.
@@ -134,7 +132,9 @@ export interface OnlineDeps {
   /** This device's seat of a match closed (any way): the economy of that profile may have changed on the server. */
   seatClosed?(profileId: string): void;
   /** The rating step of this match's seat, once it landed (#1449): the ranked search's rating takes a rated step without a read. */
-  rated?(step: OnlineRating): void;
+  rated?(step: OnlineRating, mode: RankedMode): void;
+  /** A ranked search began without a choice on a server with both modes (#2926): the search is over, the player chooses. */
+  chooseRanked?(end: () => void): boolean;
   /** A ranked match starts on its ticket: the mode played last (#2926). */
   rankedStarted?(mode: RankedMode): void;
   /** Where ticket verdicts are logged. Default: the console. */
@@ -222,7 +222,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
       client: tickets, ticket, timers, log: seatLog,
       // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
-      onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
+      onRating: r => { if (match.rate(seat, r)) d.rated?.(r, rankedModeOf(ticket.rules)); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
       onPlayed: () => { if (profileId !== null && accountId !== null) d.ticketPlayed?.({ account: accountId, profiles: [profileId], expiresAt: ticket.expiresAt }); },
       onEnded: () => { awards = matchAwards(S); },
       onUnsent: submission => {
@@ -386,7 +386,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
-      run: c => { try { resolve(start(d.iceServers, c ?? undefined)); } catch (e) { reject(e); } },
+      run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
       failed: reject,
       superseded: () => reject(new ConnectError('signaling-closed')),
     }));
@@ -556,7 +556,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? QUICK_RULES : undefined) });
+      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? searchRules(c.rankedMode) : undefined) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
     });
@@ -617,7 +617,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       return d.net.connectPeer(pass !== undefined
         ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); } } }
         : { ...common, role: 'quick', playlist: event ?? undefined, quick: search });
-    }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
+    }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : searchRules(c.rankedMode)) : guestLink(g, l))).catch(e => fail(g, e));
   }
 
   function learnPlaylist(g: OnlineAttempt, event: WeeklyEventDescriptor | null, serverTime?: number): void {
@@ -699,19 +699,27 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         startQuickAttempt(g);
       });
     },
-    ranked() {
-      lastStart = () => api.ranked();
+    ranked(mode) {
+      lastStart = () => api.ranked(mode);
       reset();
       if (!tickets?.usable()) { match.conn.apply({ type: 'failed', error: 'signin' }); return; }
       const g = attempts.current();
-      match.conn.apply({ type: 'quick', policy: RANKED, since: d.now() }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
+      match.conn.apply({ type: 'quick', policy: RANKED, since: d.now(), rankedMode: mode ?? null }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.apply({ type: 'searching' });
       startSearchTicker();
-      void seatTickets.pass(g.run(r => r.ranked) ?? seatTickets.rankedWait()).then(pass => {
+      void seatTickets.pass(g.run(r => r.ranked) ?? seatTickets.rankedWait(), mode).then(pass => {
         if (!g.isCurrent()) return;
         if (pass === null) { fail(g, new RankedFailed()); return; }
-        match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
-        startQuickAttempt(g, pass);
+        // Only a server with both modes names one (#2926). A pass is redeemed in the mode the player chose, never in another.
+        if (pass.mode && mode === undefined) {
+          // The player has left the search card (Settings, for example): the card offers the search again, and nothing opens over the other screen.
+          if (!d.chooseRanked?.(reset)) fail(g, new RankedFailed());
+          return;
+        }
+        if (mode !== undefined && (pass.mode ?? 'classic') !== mode) { fail(g, mode === 'turbo' ? new RankedTurboRefused() : new RankedFailed()); return; }
+        match.conn.apply({ type: 'rankedMode', mode: pass.mode ?? null });
+        match.preview({ rules: searchRules(c.rankedMode), cosmetics: [own(), own()], playlist: null });
+        startQuickAttempt(g, pass.pass);
       });
     },
     playBotWhileWaiting() {

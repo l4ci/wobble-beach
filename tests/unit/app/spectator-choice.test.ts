@@ -58,7 +58,7 @@ async function room(rules: RuleInputs, choice: { who: Who }) {
     const attempts: { opts: ConnectOptions; resolve(l: PeerLink): void }[] = [], sockets: FakeSignaling[] = [];
     const app = createAppState({ createFxState, rng: seededRng(seed) });
     const svc = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, ...extra,
+      app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, ...extra,
       net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; }, connectPeer: opts => new Promise(resolve => { attempts.push({ opts, resolve }); }) },
     });
     return { app, svc, attempts, sockets, o: app.session.online };

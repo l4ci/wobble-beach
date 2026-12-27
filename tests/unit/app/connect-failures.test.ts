@@ -16,7 +16,7 @@ const diagnostics = { servers: { stun: 1, turn: 1, source: 'signal' as const }, 
 function setup(build = '012345abcdef') {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const attempts: { opts: ConnectOptions; resolve: (l: PeerLink) => void; reject: (e: unknown) => void }[] = [];
-  const svc = createOnlineService({ app, signalUrl: 'wss://beach.test/api/signal', iceServers: [],
+  const svc = createOnlineService({ app, signalUrl: 'wss://beach.test/api/signal',
     build: () => build, now: () => Date.now(), rng: seededRng(2),
     openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
     net: { connectSignaling: fakeSignaling, connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }) },

@@ -19,6 +19,8 @@ export const test = base.extend<{ signalingServer: void }>({
     const app = await testApp({
       newSecret: () => randomBytes(32).toString('base64url'),
       limits: loadLimits(process.env),
+      // Nothing answers there: players in one network connect without our STUN server (#2935).
+      stunUrls: ['stun:127.0.0.1:9'],
       // Several app peers share loopback: allow their failure reports up to the unchanged global cap.
       // Production keeps 2/address/minute; server unit tests cover that throttle and the global cap.
       connectFailures: { perMinutePerIp: 10 },

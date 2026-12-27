@@ -41,6 +41,7 @@ import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import type { mountWatchList } from '../../ui/screens/watch-list';
 import type { mountWatchView } from '../../ui/screens/watch-view';
 import type { mountCup } from '../../ui/screens/cup';
+import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
@@ -62,7 +63,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -137,6 +138,7 @@ export interface ProfileScreens {
   watchView: ReturnType<typeof mountWatchView>;
   /** The tournament between devices (#2892). */
   cupScreen: ReturnType<typeof mountCup>;
+  rankedChoice: ReturnType<typeof mountRankedChoice>;
   zoomBar: ReturnType<typeof mountZoomBar>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
@@ -267,6 +269,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const watchView = lazy.screen(WATCH_VIEW_DEF, () => withParts(Promise.all([import('../../ui/screens/watch-view'), gameView.load()])).then(([m]) => () => m.mountWatchView(menuEl, uiCtx)), { tick: () => {} }).handle;
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
+  const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
   const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
@@ -287,7 +290,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, cupScreen, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, cupScreen, rankedChoice, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

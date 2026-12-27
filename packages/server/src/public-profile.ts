@@ -20,10 +20,17 @@ export interface PublicProfileStore {
   read(publicId: string): Promise<PublicProfileRow | null>;
   /** The account's own public id (#2365), for its owner only; null without a board entry. Hidden or not. */
   publicIdOf(accountId: string): Promise<string | null>;
+  /**
+   * The looks a stranger sees on the public profiles of `publicIds` (#2936), in one read: `read` finds the profile, `seenByStranger`
+   * holds and it has a look. Every other id is missing from the map, without a reason.
+   */
+  strangerLooks(publicIds: readonly string[]): Promise<ReadonlyMap<string, ProfileLook>>;
 }
 
 /** The visibility of a profile a read finds: a private one reads as none (#2326). */
 export type ReadableVisibility = Exclude<BoardVisibility, 'private'>;
+/** Whether someone who is neither the owner nor a friend sees the whole profile a read found: the rule of the profile route and of `strangerLooks` (#2936). */
+export const seenByStranger = (visibility: ReadableVisibility): boolean => visibility === 'public';
 /**
  * One read of a profile, as the reader keeps it for every caller: the wire profile, and what the route needs to decide per caller
  * (#2326): whose it is and who may see it. `accountId` and `visibility` never reach the reply.
@@ -87,18 +94,31 @@ export interface MemoryProfileSource {
 
 /** In-memory twin of `pgPublicProfileStore`. */
 export function memoryPublicProfileStore(source: MemoryProfileSource): PublicProfileStore {
+  /** The entry a read finds under its public id, or null: the one condition of `read` and `strangerLooks`. */
+  const readable = (accountId: string, entry: BoardEntry) => {
+    const { name, country, profileId } = entry, visibility = storedVisibility(visibilityOf(entry), entry.hidden);
+    return visibility === 'private' || name === null || country === null || profileId === null || source.fenced(accountId) ? null : { visibility, name, country, profileId };
+  };
   return {
     async read(publicId) {
       for (const [accountId, entry, , id] of source.entries()) {
         if (id !== publicId) continue;
-        const visibility = storedVisibility(visibilityOf(entry), entry.hidden);
-        if (visibility === 'private' || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
+        const found = readable(accountId, entry);
+        if (!found) return null;
+        const { visibility, name, country, profileId } = found;
         const ratingOf = (mode: RankedMode): Rating | null => { const r = [...source.ratings(mode)].find(([a]) => a === accountId)?.[1]; return r ? { rating: r.rating, games: r.games } : null; };
-        const xp = (await source.balance(accountId, entry.profileId))?.xp ?? 0;
-        const look = copyLook(entry.look);
-        return { accountId, visibility, name: entry.name, country: entry.country, xp, rating: ratingOf('classic'), turbo: ratingOf('turbo'), look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
+        const xp = (await source.balance(accountId, profileId))?.xp ?? 0;
+        return { accountId, visibility, name, country, xp, rating: ratingOf('classic'), turbo: ratingOf('turbo'), look: copyLook(entry.look), stats: publicStatsOf(source.progress(accountId, profileId)) };
       }
       return null;
+    },
+    async strangerLooks(publicIds) {
+      const looks = new Map<string, ProfileLook>();
+      for (const [accountId, entry, , id] of source.entries()) {
+        const found = publicIds.includes(id) ? readable(accountId, entry) : null, look = copyLook(entry.look);
+        if (found && seenByStranger(found.visibility) && look) looks.set(id, look);
+      }
+      return looks;
     },
     async publicIdOf(accountId) {
       for (const [id, entry, , publicId] of source.entries()) if (id === accountId && entry.profileId !== null) return publicId;

@@ -3,6 +3,9 @@ export interface IceServerEntry { urls: string | string[]; username?: string; cr
 export interface IceReply { iceServers: IceServerEntry[] }
 
 const isTurn = (u: unknown) => /^turns?:/i.test(String(u));
+/** 1 to 4 STUN addresses: what the server names for direct connections (#2935). */
+export const isStunUrls = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(u => /^stuns?:/i.test(String(u))) && isIceReply({ iceServers: [{ urls: value }] });
 /** Bounded ICE configuration: at most 8 servers, 4 urls each; TURN needs username and credential, STUN carries neither. */
 export function isIceReply(value: unknown): value is IceReply {
   if (typeof value !== 'object' || value === null) return false;

@@ -138,6 +138,7 @@ item-bar composition
 leaderboard composition
 leaderboard-hidden composition
 leaderboard-modes composition
+leaderboard-podium composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
 level-ring per-state-atom
@@ -152,6 +153,7 @@ mode-select-career-complete composition
 mode-select-event-long-name composition
 mode-select-live composition
 mode-select-purist composition
+mode-select-ranked composition
 mode-select-two-player-locked composition
 native-dialog per-state-atom
 navigation-leave per-state-atom
@@ -179,6 +181,7 @@ online-end-figures composition
 online-end-friend composition
 online-end-give-up composition
 online-end-ranked composition
+online-end-ranked-mode composition
 online-end-reasons composition
 online-event-bar composition
 online-event-end composition
@@ -198,6 +201,7 @@ online-quick-bar-home composition
 online-status-failures composition
 online-status-phases composition
 online-status-ranked composition
+online-status-ranked-mode composition
 online-status-spectators composition
 online-status-views composition
 online-turn-unavailable composition
@@ -292,6 +296,7 @@ quests-weekly-complete-pending-mobile composition
 quests-weekly-credited-mobile composition
 quests-weekly-in-progress-mobile composition
 quests-weekly-open-mobile composition
+ranked-choice composition
 rating-change per-state-atom
 reaction-picker-touch per-state-atom
 referral-offer per-state-atom

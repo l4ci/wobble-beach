@@ -14,7 +14,7 @@ function rig(reply: Reply, opts: { signedIn?: boolean; usable?: boolean; api?: b
   const signals: (AbortSignal | undefined)[] = [], send = mem.api.send.bind(mem.api);
   const api = { ...mem.api, send: (route: { method: string; path: string }, o?: AccountRequestOptions) => { signals.push(o?.signal); return send(route, o); } };
   const deps: RatingDeps = { api: opts.api === false ? null : api, session: () => (opts.signedIn === false ? null : session) };
-  return { deps, requests: mem.requests, signals, read: (signal = new AbortController().signal) => readRating(deps, signal) };
+  return { deps, requests: mem.requests, signals, read: (signal = new AbortController().signal) => readRating(deps, signal, 'classic') };
 }
 const ok = (body: unknown) => replyOf(200, body);
 
@@ -63,19 +63,19 @@ describe('createRating: the hand-over from a rated result', () => {
     const r = rig(SERVER);
     const deps: RatingDeps = { ...r.deps, session: () => { const id = opts.accountId ? opts.accountId() : 'a-1'; return id === null ? null : { ...session, accountId: id }; } };
     const rating = createRating(deps);
-    return { rating, requests: r.requests, read: () => rating.read(new AbortController().signal) };
+    return { rating, requests: r.requests, read: () => rating.read(new AbortController().signal, 'classic') };
   }
 
   it('AC-1: the next read after a rated result answers with its new rating, without a request', async () => {
     const c = cache();
-    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016.4, provisional: true });
+    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016.4, provisional: true }, 'classic');
     expect(await c.read()).toEqual({ state: 'rated', rating: 1016.4, provisional: true });
     expect(c.requests).toHaveLength(0);
   });
 
   it('AC-2: the hand-over serves one read; the read after it asks the server again and takes its value', async () => {
     const c = cache();
-    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false });
+    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false }, 'classic');
     await c.read();
     expect(await c.read()).toEqual({ state: 'rated', rating: 1100, provisional: false });
     expect(c.requests).toHaveLength(1);
@@ -83,8 +83,8 @@ describe('createRating: the hand-over from a rated result', () => {
 
   it('a later result replaces an earlier hand-over that no search used', async () => {
     const c = cache();
-    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false });
-    c.rating.handOver({ kind: 'rated', before: 1016, after: 1031, provisional: false });
+    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false }, 'classic');
+    c.rating.handOver({ kind: 'rated', before: 1016, after: 1031, provisional: false }, 'classic');
     expect(await c.read()).toEqual({ state: 'rated', rating: 1031, provisional: false });
   });
 
@@ -94,7 +94,7 @@ describe('createRating: the hand-over from a rated result', () => {
     ['pending', { kind: 'pending' }],
   ])('AC-3: %s hands over nothing: the read asks the server', async (_name, step) => {
     const c = cache();
-    c.rating.handOver(step);
+    c.rating.handOver(step, 'classic');
     expect(await c.read()).toEqual({ state: 'rated', rating: 1100, provisional: false });
     expect(c.requests).toHaveLength(1);
   });
@@ -102,7 +102,7 @@ describe('createRating: the hand-over from a rated result', () => {
   it('a hand-over belongs to its account: after a switch of account the read asks the server', async () => {
     let id: string | null = 'a-1';
     const c = cache({ accountId: () => id });
-    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false });
+    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false }, 'classic');
     id = 'a-2';
     expect(await c.read()).toEqual({ state: 'rated', rating: 1100, provisional: false });
     expect(c.requests).toHaveLength(1);
@@ -111,9 +111,41 @@ describe('createRating: the hand-over from a rated result', () => {
   it('a signed-out result hands over nothing', async () => {
     let id: string | null = null;
     const c = cache({ accountId: () => id });
-    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false });
+    c.rating.handOver({ kind: 'rated', before: 1000, after: 1016, provisional: false }, 'classic');
     id = 'a-1';
     await c.read();
     expect(c.requests).toHaveLength(1);
+  });
+});
+
+// #2926: Classic and Turbo are two ratings; none is ever shown as the other one.
+describe('one rating per ranked mode', () => {
+  const both = ok({ rating: 1100, games: 20, provisional: false, turbo: { rating: 1031, games: 4, provisional: true } });
+  const CLASSIC = { state: 'rated', rating: 1100, provisional: false }, TURBO = { state: 'rated', rating: 1031, provisional: true };
+  const signal = () => new AbortController().signal;
+  const step = (after: number): OnlineRating => ({ kind: 'rated', before: 1000, after, provisional: false });
+
+  it('reads the rating of the asked mode', async () => {
+    expect(await readRating(rig(both).deps, signal(), 'classic')).toEqual(CLASSIC);
+    expect(await readRating(rig(both).deps, signal(), 'turbo')).toEqual(TURBO);
+  });
+  it('Turbo is unrated before its first match, and an error on a server that does not know it: never the Classic rating', async () => {
+    expect(await readRating(rig(ok({ rating: 1100, games: 20, provisional: false, turbo: { rating: null } })).deps, signal(), 'turbo')).toEqual({ state: 'unrated' });
+    expect(await readRating(rig(ok({ rating: 1100, games: 20, provisional: false })).deps, signal(), 'turbo')).toEqual({ state: 'error' });
+  });
+  it.each([['turbo', 'classic', CLASSIC], ['classic', 'turbo', TURBO]] as const)('a %s result is not handed to a %s search', async (played, searched, own) => {
+    const r = rig(both), c = createRating(r.deps);
+    c.handOver(step(1777), played);
+    expect(await c.read(signal(), searched)).toEqual(own);
+    expect(r.requests).toHaveLength(1);
+    expect(await c.read(signal(), played)).toEqual({ state: 'rated', rating: 1777, provisional: false });
+    expect(r.requests).toHaveLength(1);
+  });
+  it.each([['turbo', 'classic'], ['classic', 'turbo']] as const)('a later %s result does not replace the kept %s one', async (later, kept) => {
+    const c = createRating(rig(both).deps);
+    c.handOver(step(1500), kept);
+    c.handOver(step(1777), later);
+    expect(await c.read(signal(), kept)).toMatchObject({ rating: 1500 });
+    expect(await c.read(signal(), later)).toMatchObject({ rating: 1777 });
   });
 });

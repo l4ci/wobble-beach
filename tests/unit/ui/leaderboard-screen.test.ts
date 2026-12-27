@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { leaderboardBar, leaderboardBody, leaderboardRow, leaderboardScopeTabs, leaderboardWhen } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBar, leaderboardBody, leaderboardRow, leaderboardScopeTabs, leaderboardWhen, podiumFigures } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
+import type { LeaderboardMe, LeaderboardRow, PodiumLook } from '@wobble/shared/protocol';
+import { COLORS } from '../../../src/data/colors';
+import type { ResultFigure } from '../../../src/render/skins/item-image';
 import { t } from '../../../src/i18n';
 
 const row = (rank: number, name: string, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
@@ -61,6 +63,44 @@ describe('leaderboard podium (#2882 AC-1, AC-2, AC-7)', () => {
     const html = board([1, 2, 3, 4].map(r => row(r, '<img src=x>')));
     expect(html.match(/&lt;img src=x&gt;/g)).toHaveLength(4);
     expect(html).not.toContain('<img src=x>');
+  });
+});
+
+describe('the players of the podium in their own outfit (#2936)', () => {
+  const look = (extra: Partial<PodiumLook> = {}): PodiumLook => ({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ...extra });
+  const own: ResultFigure = { skin: { id: 'bumps', parts: ['wizard:rot'] }, fill: '#123456', face: 'cheer', side: 0, colorEffects: false };
+  const figures = (rows: LeaderboardRow[], scope?: 'country') => podiumFigures(ready({ state: 'unrated' }, rows), scope, own);
+  it('a row with a look stands there as a wobble, with the flag on its plate; one without keeps the flag on the pole', () => {
+    const html = board([row(1, 'Ada', { look: look() }), row(2, 'Bo'), row(3, 'Cy', { look: look() }), row(4, 'Di')]);
+    expect(steps(html).map(s => [s.figure, s.flag, /lb-plate-foot"><span class="inline-icon flag-icon/.test(s.html)])).toEqual([[true, false, true], [false, true, false], [true, false, true]]);
+    expect(steps(html).every(s => s.html.match(/ flag-icon"/g)!.length === 1)).toBe(true);
+    expect(html.match(/beach-figure/g)).toHaveLength(2);
+  });
+  it('your own step has your wobble and your flag, with and without a look from the server', () => {
+    for (const mine of [{}, { look: look() }]) expect(steps(board([row(1, 'Ada', { you: true, ...mine })])).map(s => [s.figure, s.flag, s.html.includes('flag-icon')])).toEqual([[true, false, true]]);
+  });
+  it('a wobble without a country has no empty flag on its plate; on the pole the white flag stays', () => {
+    const html = board([row(1, 'Ada', { country: 'XX', look: look() }), row(2, 'Bo', { country: 'XX' })]);
+    expect(steps(html).map(s => [s.figure, s.html.includes('flag-icon')])).toEqual([[true, false], [false, true]]);
+  });
+  it('dresses the wobbles in the order of the steps: you by your own profile, the others by their look; the third faces the middle', () => {
+    expect(figures([row(1, 'Ada', { look: look() }), row(2, 'Bo', { you: true, look: look() }), row(3, 'Cy', { look: look({ color: 'Blau', parts: [] }) }), row(4, 'Di', { look: look() })])).toEqual([
+      { skin: { id: 'spiky', parts: ['antlers'] }, fill: COLORS.Lila[0], face: 'cheer', side: 0, colorEffects: false },
+      own,
+      { skin: { id: 'spiky', parts: [] }, fill: COLORS.Blau[0], face: 'cheer', side: 1, colorEffects: false },
+    ]);
+    expect(figures([row(1, 'Ada'), row(2, 'Bo'), row(3, 'Cy', { look: look() })])).toHaveLength(1);
+  });
+  it('drops an item and a colour this version does not know', () => {
+    expect(figures([row(1, 'Ada', { look: look({ skin: 'cube-2030', parts: ['hat-2030', 'antlers'], color: 'Neon2030' }) })])).toMatchObject([{ skin: { id: 'bumps', parts: ['antlers'] }, fill: COLORS.Orange[0] }]);
+    expect(figures([row(1, 'Ada', { look: look({ color: 'constructor' }) })])).toMatchObject([{ fill: COLORS.Orange[0] }]);
+  });
+  it('takes the rows of the selected board, and none without a board', () => {
+    const view = ready({ state: 'unrated' }, [row(1, 'Ada')]);
+    view.reply!.regional.push({ scope: 'country', region: 'DE', top: [row(1, 'Bo', { look: look() })], me: { state: 'unrated' } });
+    expect(podiumFigures(view, 'country', own)).toHaveLength(1);
+    expect(podiumFigures(view, 'global', own)).toHaveLength(0);
+    expect(podiumFigures({ status: 'loading', reply: null }, 'global', own)).toEqual([]);
   });
 });
 

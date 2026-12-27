@@ -1,5 +1,5 @@
-import type { MatchDeclared, MatchTicket, WeeklyEventDescriptor } from '@wobble/shared/protocol';
-import { QUICK_RULES, type RuleInputs } from '../../config/rules';
+import type { MatchDeclared, MatchRankedPass, MatchTicket, RankedMode, WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { searchRules, type RuleInputs } from '../../config/rules';
 import type { MatchPolicy } from '../../config/match-policy';
 import type { HandshakePreview, HandshakeResult } from '../../net/handshake';
 import { CANONICAL_VERSION } from '../../profile/canonical-match';
@@ -30,6 +30,8 @@ export type HostTicket = MatchTicket | null | 'refused';
 export interface RankedWait {
   /** The profile the search's pass named (`pass` sets it): the server's ticket is that profile's. */
   profileId: string | null;
+  /** The mode the search's pass asked for (`pass` sets it, #2926): a ticket of the other mode never fits. */
+  mode: RankedMode;
   /** The server's ticket for this pairing came in; hands it to a waiter, or keeps it for the next `next`. */
   deliver(t: MatchTicket): void;
   /** The ticket held, or the next one within the deadline; null when none came in time. */
@@ -57,9 +59,9 @@ export interface SeatTickets {
   /** Guest of a casual, event or rematch match: joins the ticket the host's hello names; null leaves the match unverified. */
   forGuest(preview: HandshakePreview): Promise<MatchTicket | null>;
   /** Ranked guest: the server's ticket when hello names exactly it; null drops the pairing. */
-  forRankedGuest(ticket: MatchTicket | null, preview: HandshakePreview): MatchTicket | null;
-  /** The pass a ranked search of this attempt connects with; null when the server gave none in time. */
-  pass(wait: RankedWait): Promise<string | null>;
+  forRankedGuest(ticket: MatchTicket | null, preview: HandshakePreview, mode?: RankedMode): MatchTicket | null;
+  /** The pass a ranked search of this attempt connects with, and the mode of its queue when the server names one (#2926); null when the server gave none in time. */
+  pass(wait: RankedWait, mode?: RankedMode): Promise<MatchRankedPass | null>;
   /** A fresh ranked wait for one attempt. */
   rankedWait(): RankedWait;
   /**
@@ -102,29 +104,29 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
     rankedWait() {
       let held: MatchTicket | null = null, waiter: ((t: MatchTicket) => void) | null = null;
       const wait: RankedWait = {
-        profileId: null,
+        profileId: null, mode: 'classic',
         deliver(t) { held = askedBy(t, wait.profileId); waiter?.(t); waiter = null; },
         next: () => held ? Promise.resolve(held) : bounded(new Promise<MatchTicket>(resolve => { waiter = resolve; })),
       };
       return wait;
     },
-    async pass(wait) {
+    async pass(wait, mode) {
       if (!issuer) return null;
-      wait.profileId = deps.profile();
-      const got = await issuer.pass({ version: CANONICAL_VERSION, profileId: wait.profileId, declared: deps.declared() });
-      return got.ok ? got.body.pass : null;
+      wait.profileId = deps.profile(); wait.mode = mode ?? 'classic';
+      const got = await issuer.pass({ version: CANONICAL_VERSION, profileId: wait.profileId, declared: deps.declared(), ...(mode ? { mode } : {}) });
+      return got.ok ? got.body : null;
     },
     ticketFor(attempt, intent) {
       if (intent.policy === 'none') return Promise.resolve(null);
       if (intent.kind === 'host') return seats.forHost(intent.policy, intent.rules, intent.event, () => attempt.ranked.next());
       if (intent.policy !== 'paired') return seats.forGuest(intent.preview);
-      return attempt.ranked.next().then(got => seats.forRankedGuest(got, intent.preview) ?? 'refused');
+      return attempt.ranked.next().then(got => seats.forRankedGuest(got, intent.preview, attempt.ranked.mode) ?? 'refused');
     },
     async forHost(policy, rules, event, ranked) {
       // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
       if (policy === 'issued') return wanted() ? issue(rules, event) : null;
       const t = await ranked();
-      if (t && rankedFits(t, 0, QUICK_RULES)) return t;
+      if (t && rankedFits(t, 0, rules)) return t;
       log.warn(`ranked ticket ${t?.id ?? '(none)'}: ${t ? 'not for this seat or these rules' : 'did not come'}, the room never runs`);
       return 'refused';
     },
@@ -137,8 +139,8 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
       if (got.kind === 'differs') { log.warn(`match ticket ${id}: differs from the host's hello, the match is not verified`); return null; }
       return askedBy(got.ticket, profileId);
     },
-    forRankedGuest(t, preview) {
-      if (t && rankedFits(t, 1, preview.rules) && t.id === preview.ticket && t.seed === preview.seed && ticketRulesAre(t.rules, 'online', QUICK_RULES)) return t;
+    forRankedGuest(t, preview, mode = 'classic') {
+      if (t && rankedFits(t, 1, preview.rules) && t.id === preview.ticket && t.seed === preview.seed && ticketRulesAre(t.rules, 'online', searchRules(mode))) return t;
       log.warn(`ranked ticket ${t?.id ?? '(none)'}: ${t ? 'differs from the host\'s hello' : 'did not come'}, the pairing is dropped`);
       return null;
     },

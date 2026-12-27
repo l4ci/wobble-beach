@@ -1,9 +1,7 @@
 import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
 
-/** Browser ICE configuration. Long-lived TURN secrets never belong here. */
+/** Browser ICE configuration. The server names every address (`stun`, `turn`); none is written here. Long-lived TURN secrets never belong in the client. */
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
-/** Direct-connect fallback; signaling adds short-lived TURN credentials at pairing. Tests use this STUN-only list. */
-export const ICE_SERVERS: readonly IceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 /**
  * Whether friends can watch a private match (#2895). While they cannot, a host is not asked who may watch, and nothing is sent:
  * the server must not read a choice that nobody saw. The slice that lets friends watch turns it on. A constant, so that the build
