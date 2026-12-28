@@ -101,10 +101,10 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & Pick<Cup
   const onScreen = (): boolean => h.router().visible() === CUP_DEF.id;
   const list: TournamentList = createTournamentList({
     now: () => performance.now(), visible: () => !document.hidden, account: () => h.account.identity.view.session?.accountId ?? null,
-    published: () => h.account.board.published(),
-    // Without an answer about the switch the form promises nothing about friends.
-    statusShown: () => { const { reply } = h.account.friends.view(); return !!reply && reply.showStatus !== false; },
-    read: () => cupRooms(requests), decodeRules: decodeChallengeRules, changed: () => { if (onScreen()) screen().render(); },
+    published: () => h.account.board.published() || (h.account.board.view().status === 'ready' ? false : null),
+    statusShown: () => { const { reply } = h.account.friends.view(); return reply ? reply.showStatus !== false : null; },
+    // The form names friends only once their list was read.
+    read: () => { h.account.friends.poll(); return cupRooms(requests); }, decodeRules: decodeChallengeRules, changed: () => { if (list.view().state === 'ready') cup.answered(); if (onScreen()) screen().render(); },
   });
   /** The address of the room at the last change. */
   let addressed: string | null = null;

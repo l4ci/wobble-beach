@@ -80,7 +80,7 @@ export const esCup = {
   'cup.public': "Público",
   'cup.privateNote': "Tus amigos ven la sala y pueden unirse. Los demás necesitan tu enlace.",
   'cup.publicNote': "Todos ven la sala con tu nombre y pueden unirse.",
-  'cup.linkNote': "Solo quien tenga tu enlace puede unirse.",
+  'cup.linkNote': "Los demás entran con tu enlace.",
   'cup.needsProfile': "Para una sala pública, tu perfil debe estar guardado en línea. Los demás pueden entrar con tu enlace.",
   'cup.friends': "Privado, amigos",
   'cup.missing': "{n|Falta|Faltan} {n}",

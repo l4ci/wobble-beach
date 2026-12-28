@@ -7,7 +7,7 @@ const CODE = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMo
 const row = (room: string, rules = CODE): TourRoomRow => ({ room, look: { name: 'Ann', country: 'DE', color: 'Rot', ball: 'classic', skin: { id: 'bumps', parts: [] } }, friend: false, open: true, places: 4, taken: 1, rules });
 
 function world() {
-  const w = { now: 0, visible: true, account: 'a' as string | null, answer: [row('one')] as TourRoomRow[] | null, published: true, shown: true };
+  const w = { now: 0, visible: true, account: 'a' as string | null, answer: [row('one')] as TourRoomRow[] | null, published: true as boolean | null, shown: true as boolean | null };
   const read = vi.fn(() => Promise.resolve(w.answer)), changed = vi.fn();
   const list = createTournamentList({ now: () => w.now, visible: () => w.visible, account: () => w.account, published: () => w.published, statusShown: () => w.shown, read, decodeRules: decodeChallengeRules, changed });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -38,10 +38,16 @@ describe('the list of tournament rooms on this device (#2892)', () => {
   });
   it('allows no public room without a profile on the server, and promises friends nothing the server would not show', async () => {
     const w = world(); w.published = false; w.list.refresh(); await w.settle();
-    expect(w.list.view()).toMatchObject({ canOpen: false, needsProfile: true, friendsSee: false });
-    w.published = true; expect(w.list.view()).toMatchObject({ canOpen: true, needsProfile: false, friendsSee: true });
+    expect(w.list.view()).toMatchObject({ canOpen: false, profile: false, friendsSee: null });
+    w.published = true; expect(w.list.view()).toMatchObject({ canOpen: true, profile: true, friendsSee: true });
     w.shown = false; expect(w.list.view()).toMatchObject({ canOpen: true, friendsSee: false });
-    w.account = null; expect(w.list.view()).toMatchObject({ canOpen: false, needsProfile: false });
+    w.account = null; expect(w.list.view()).toMatchObject({ canOpen: false, profile: null });
+  });
+  it('tells what it does not know yet from a no, and leaves a public room to the server then', async () => {
+    const w = world(); w.published = null; w.shown = null; w.list.refresh(); await w.settle();
+    expect(w.list.view()).toMatchObject({ canOpen: true, profile: null, friendsSee: null });
+    w.published = true; expect(w.list.view()).toMatchObject({ canOpen: true, profile: true, friendsSee: null });
+    w.published = null; w.shown = false; expect(w.list.view()).toMatchObject({ profile: null, friendsSee: null });
   });
   it('forgets what another account saw, also when that answer is still on its way', async () => {
     const w = world(); w.list.refresh(); await w.settle();

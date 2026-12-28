@@ -80,7 +80,7 @@ export const itCup = {
   'cup.public': "Pubblico",
   'cup.privateNote': "I tuoi amici vedono la stanza e possono entrare. Tutti gli altri hanno bisogno del tuo link.",
   'cup.publicNote': "Tutti vedono la stanza con il tuo nome e possono entrare.",
-  'cup.linkNote': "Può entrare solo chi ha il tuo link.",
+  'cup.linkNote': "Gli altri entrano con il tuo link.",
   'cup.needsProfile': "Per una stanza pubblica il tuo profilo deve essere salvato online. Gli altri possono entrare con il tuo link.",
   'cup.friends': "Privato, amici",
   'cup.missing': "{n|Manca|Mancano} {n}",

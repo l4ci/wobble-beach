@@ -80,7 +80,7 @@ export const daCup = {
   'cup.public': "Offentlig",
   'cup.privateNote': "Dine venner kan se rummet og være med. Alle andre skal bruge dit link.",
   'cup.publicNote': "Alle kan se rummet med dit navn og være med.",
-  'cup.linkNote': "Kun spillere med dit link kan være med.",
+  'cup.linkNote': "Andre er med via dit link.",
   'cup.needsProfile': "Til et offentligt rum skal din profil være gemt online. Andre kan være med via dit link.",
   'cup.friends': "Privat, venner",
   'cup.missing': "Mangler {n} {n|spiller|spillere}",

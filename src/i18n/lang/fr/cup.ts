@@ -80,7 +80,7 @@ export const frCup = {
   'cup.public': "Public",
   'cup.privateNote': "Tes amis voient la salle et peuvent la rejoindre. Les autres ont besoin de ton lien.",
   'cup.publicNote': "Tout le monde voit la salle avec ton nom et peut la rejoindre.",
-  'cup.linkNote': "Seuls ceux qui ont ton lien peuvent rejoindre la salle.",
+  'cup.linkNote': "Les autres viennent avec ton lien.",
   'cup.needsProfile': "Pour une salle publique, ton profil doit être enregistré en ligne. Les autres peuvent venir avec ton lien.",
   'cup.friends': "Privé, amis",
   'cup.missing': "Il manque {n} {n|joueur|joueurs}",

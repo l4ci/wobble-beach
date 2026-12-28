@@ -81,6 +81,19 @@ describe('from one room to another', () => {
     w.cup.join(NEXT); await w.settle();
     for (let i = 0; i < 3; i++) { w.last().lose(); await w.pass(10_000); }
     w.last().open(); expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN }); expect(w.cup.view()).toMatchObject({ page: 'list', reason: 'offline' });
+    w.last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF' }); w.last().say(w.room());
+    expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'list', reason: null });
+  });
+  it('drops "not reachable" once the list answers, and keeps why a room refused', async () => {
+    for (const [reason, left] of [['offline', null], ['full', 'full']] as const) {
+      const { w } = await inRoom(); w.cup.join(NEXT); await w.settle();
+      if (reason === 'full') { w.last().open(); w.last().say({ t: 'end', reason }); }
+      else for (let i = 0; i < 3; i++) { w.last().lose(); await w.pass(10_000); }
+      expect(w.cup.view().reason).toBe(reason); w.cup.answered(); expect(w.cup.view().reason).toBe(left);
+    }
+    const lost = world(); lost.cup.join(TOKEN); await lost.settle();
+    for (let i = 0; i < 3; i++) { lost.last().lose(); await lost.pass(10_000); }
+    lost.cup.answered(); expect(lost.cup.view()).toMatchObject({ phase: 'ended', reason: 'offline' });
   });
 });
 

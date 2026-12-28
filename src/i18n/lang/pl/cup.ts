@@ -80,7 +80,7 @@ export const plCup = {
   'cup.public': "Publiczny",
   'cup.privateNote': "Twoi znajomi widzą pokój i mogą dołączyć. Wszyscy inni potrzebują twojego linku.",
   'cup.publicNote': "Wszyscy widzą pokój z twoim imieniem i mogą dołączyć.",
-  'cup.linkNote': "Dołączyć może tylko ten, kto ma twój link.",
+  'cup.linkNote': "Inni dołączają przez twój link.",
   'cup.needsProfile': "Aby pokój był publiczny, twój profil musi być zapisany online. Inni mogą dołączyć przez twój link.",
   'cup.friends': "Prywatny, znajomi",
   'cup.missing': "Brakuje {n} {n|gracza|graczy|graczy}",

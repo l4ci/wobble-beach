@@ -80,7 +80,7 @@ export const deCup = {
   'cup.public': "Öffentlich",
   'cup.privateNote': "Deine Freunde sehen den Raum und können beitreten. Alle anderen brauchen deinen Link.",
   'cup.publicNote': "Alle sehen den Raum mit deinem Namen und können beitreten.",
-  'cup.linkNote': "Nur wer deinen Link hat, kann beitreten.",
+  'cup.linkNote': "Andere kommen über deinen Link.",
   'cup.needsProfile': "Für einen öffentlichen Raum muss dein Profil online gespeichert sein. Andere kommen über deinen Link.",
   'cup.friends': "Privat, Freunde",
   'cup.missing': "{n|Es fehlt|Es fehlen} {n}",

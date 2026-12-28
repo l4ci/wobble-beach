@@ -6,7 +6,7 @@ import type { Obligation } from '../types.ts';
 export const order = 38;
 export const caseDecls = [
   kase('cup-list', 'rooms', 'friend', 'full', 'own-room', 'empty', 'loading', 'error', 'stale', 'refused'),
-  kase('cup-new', 'form', 'link-only', 'no-profile', 'public', 'guest-form', 'full-size', 'custom'),
+  kase('cup-new', 'form', 'not-known', 'link-only', 'no-profile', 'public', 'guest-form', 'full-size', 'custom'),
   kase('cup-room-host', 'room', 'picked', 'start-early', 'too-few', 'away', 'reconnecting', 'public-room', 'editing'),
   kase('cup-room-guest', 'guest'),
   kase('cup-invite', 'online', 'invited', 'in-match', 'error', 'nobody', 'room-button'),

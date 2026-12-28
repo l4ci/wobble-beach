@@ -9,10 +9,10 @@ export interface TournamentListDeps {
   visible(): boolean;
   /** The account that is signed in; null for a guest. */
   account(): string | null;
-  /** The server has a profile of this account that it can show as the host. */
-  published(): boolean;
-  /** Friends may see that this player is online. */
-  statusShown(): boolean;
+  /** Whether the server has a profile of this account that it can show as the host; null while nobody has answered. */
+  published(): boolean | null;
+  /** Whether friends may see that this player is online; null while nobody has answered. */
+  statusShown(): boolean | null;
   /** The rooms the server names, or null without an answer. */
   read(): Promise<readonly TourRoomRow[] | null>;
   decodeRules(code: string): ChallengeRules | null;
@@ -31,7 +31,12 @@ export function createTournamentList(d: TournamentListDeps): TournamentList {
     list = { state: 'loading', rooms: [] };
   }
   return {
-    view() { follow(); return { ...list, canOpen: known && account !== null && d.published(), needsProfile: known && account !== null && !d.published(), friendsSee: d.published() && d.statusShown() }; },
+    view() {
+      follow();
+      const signedIn = known && account !== null, profile = signedIn ? d.published() : null;
+      // Not known yet is no "no": the server decides about such a room.
+      return { ...list, canOpen: signedIn && profile !== false, profile, friendsSee: profile ? d.statusShown() : null };
+    },
     refresh(force = false) {
       follow();
       if (busy || !d.visible() || (!force && d.now() - readAt < CUP_LIST_MS)) return;

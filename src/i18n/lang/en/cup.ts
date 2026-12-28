@@ -80,7 +80,7 @@ export const enCup = {
   'cup.public': "Public",
   'cup.privateNote': "Your friends can see the room and join. Everyone else needs your link.",
   'cup.publicNote': "Everyone sees the room with your name and can join.",
-  'cup.linkNote': "Only players with your link can join.",
+  'cup.linkNote': "Others join with your link.",
   'cup.needsProfile': "For a public room your profile has to be saved online. Others can join with your link.",
   'cup.friends': "Private, friends",
   'cup.missing': "{n} {n|player|players} needed",

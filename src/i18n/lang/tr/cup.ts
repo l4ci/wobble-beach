@@ -80,7 +80,7 @@ export const trCup = {
   'cup.public': "Herkese açık",
   'cup.privateNote': "Arkadaşların odayı görür ve katılabilir. Diğer herkese bağlantın gerekir.",
   'cup.publicNote': "Herkes odayı senin adınla görür ve katılabilir.",
-  'cup.linkNote': "Yalnızca bağlantın olanlar katılabilir.",
+  'cup.linkNote': "Diğerleri bağlantınla katılır.",
   'cup.needsProfile': "Herkese açık oda için profilinin çevrimiçi kayıtlı olması gerekir. Diğerleri bağlantınla katılabilir.",
   'cup.friends': "Özel, arkadaşlar",
   'cup.missing': "{n} {n|kişi|kişi} eksik",

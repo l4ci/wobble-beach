@@ -105,10 +105,13 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     return editing ? !v.players.some(p => p.me && p.guest) && (canOpen || v.settings.open === true) : canOpen;
   }
   function drawForm(): void {
-    const open = openable(), { needsProfile, friendsSee } = cup.list(), isOpen = open && draft.open;
-    $('cup-access').hidden = !open && !needsProfile;
+    const open = openable(), { profile, friendsSee } = cup.list(), isOpen = open && draft.open;
+    $('cup-access').hidden = !open && profile !== false;
     chips($('cup-open'), [{ value: false, label: t('cup.private') }, ...(open ? [{ value: true, label: t('cup.public') }] : [])], isOpen, open => { draft.open = open; render(); });
-    $('cup-open-note').textContent = t(isOpen ? 'cup.publicNote' : !open ? 'cup.needsProfile' : friendsSee ? 'cup.privateNote' : 'cup.linkNote');
+    // What the server has not said yet stays unsaid.
+    const note: TextKey | null = profile === null ? null : !profile ? 'cup.needsProfile' : isOpen ? 'cup.publicNote' : friendsSee === null ? null : friendsSee ? 'cup.privateNote' : 'cup.linkNote';
+    $('cup-open-note').hidden = !note;
+    $('cup-open-note').textContent = note ? t(note) : '';
     chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
     Object.assign(draft.rules, { setsMode: cupRules(draft.places, draft.rules).setsMode });
     draft.rules.custom.sets = Math.min(draft.rules.custom.sets, cupMaxSets(draft.places));

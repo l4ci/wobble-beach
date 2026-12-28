@@ -55,6 +55,8 @@ export interface OnlineTournamentDeps {
   show(): void;
 }
 export interface OnlineTournament extends Omit<CupUi, 'list' | 'refresh'>, CupReturn {
+  /** The server answered another question: it is reachable again. */
+  answered(): void;
   /** Once per frame: follows this page's match. */
   update(): void;
   /** The page was hidden or shows again, or the network is back. */
@@ -173,6 +175,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     switch (msg.t) {
       case 'joined':
         linked = true; tries = 0; you = msg.you; token = msg.token;
+        if (reason === 'offline') reason = null;
         settlePrior(msg.token);
         d.seats.set(msg.token, msg.seat);
         entry = rejoin(msg.token);
@@ -286,6 +289,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     retry() { const room = token; if (entry && !room) begin(entry); else if (room) { reset(); token = room; begin(rejoin(room)); } },
     back() { dropRun(); d.match.quit(); d.show(); d.changed(); },
     open() { d.show(); },
+    answered() { if (phase !== 'ended' && reason === 'offline') reason = null; },
     place() { const seat = token && d.seats.get(token); return run && seat ? { room: token!, seat, run: run.id, match: run.match } : null; },
     rejoin(p) { if (token === null) { d.seats.set(p.room, p.seat); api.join(p.room); } },
     resumed(p, side, seed) {

@@ -48,7 +48,7 @@ const all = (last: Partial<Told> = {}): CupView => {
 /** The own match after its page was closed: the card of the menu stands in the place of the box. */
 const AWAY: OnlineReturnState = { opponent: 'Skipper', sets: [0, 0], score: [3, 5], cup: true, state: 'away', seconds: 42, counts: true };
 let back: OnlineReturnState | null = null;
-const OPEN: CupList = { state: 'ready', rooms: [], canOpen: true, needsProfile: false, friendsSee: true };
+const OPEN: CupList = { state: 'ready', rooms: [], canOpen: true, profile: true, friendsSee: true };
 let rooms: CupList = OPEN;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
@@ -174,11 +174,12 @@ export const catalogCases: LibraryCase[] = [
     { state: 'form', selector: '#cup-foot [data-act="open"].primary', text: key('cup.openRoom') },
     { state: 'form', selector: '#cup-open .on', text: key('cup.private') },
     { state: 'form', selector: '#cup-open-note:not([hidden])', text: key('cup.privateNote') },
+    { state: 'not-known', selector: '#cup-open-note[hidden]', act: () => { rooms = { ...OPEN, profile: null, friendsSee: null }; show({ ...BASE, page: 'form' }); } },
     { state: 'link-only', selector: '#cup-open-note', text: key('cup.linkNote'), act: () => { rooms = { ...OPEN, friendsSee: false }; show({ ...BASE, page: 'form' }); } },
-    { state: 'no-profile', selector: '#cup-open-note', text: key('cup.needsProfile'), absent: '#cup-open > :nth-child(2)', act: () => { rooms = { ...OPEN, canOpen: false, needsProfile: true, friendsSee: false }; show({ ...BASE, page: 'form' }); } },
+    { state: 'no-profile', selector: '#cup-open-note', text: key('cup.needsProfile'), absent: '#cup-open > :nth-child(2)', act: () => { rooms = { ...OPEN, canOpen: false, profile: false, friendsSee: null }; show({ ...BASE, page: 'form' }); } },
     { state: 'public', selector: '#cup-open .on', text: key('cup.public'), act: async () => { rooms = OPEN; show({ ...BASE, page: 'form' }); await click('#cup-open > :nth-child(2)'); } },
     { state: 'public', selector: '#cup-open-note', text: key('cup.publicNote') },
-    { state: 'guest-form', selector: '#cup-access[hidden]', act: () => { rooms = { ...OPEN, canOpen: false }; show({ ...BASE, page: 'form' }); } },
+    { state: 'guest-form', selector: '#cup-access[hidden]', act: () => { rooms = { ...OPEN, canOpen: false, profile: null, friendsSee: null }; show({ ...BASE, page: 'form' }); } },
     { state: 'full-size', selector: '#cup-length', text: key('cup.length', { n: 16, min: 30 }), act: () => click('#cup-places > :nth-child(3)') },
     { state: 'custom', selector: '#cup-custom:not([hidden])', act: () => click('#cup-rules > :nth-child(2)') },
   ]),

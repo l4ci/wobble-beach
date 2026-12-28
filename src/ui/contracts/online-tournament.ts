@@ -14,12 +14,12 @@ export interface CupList {
   readonly state: 'loading' | 'ready' | 'failed';
   /** After a failed read still those of the last answer. */
   readonly rooms: readonly CupRoom[];
-  /** This player may open a public room: signed in, with a profile on the server, which has public rooms. */
+  /** This player may ask for a public room: signed in, on a server that has them, and not known to lack a profile there. */
   readonly canOpen: boolean;
-  /** Signed in, but the server has no profile to show in the list. */
-  readonly needsProfile: boolean;
-  /** Friends of this player find a private room in their list. */
-  readonly friendsSee: boolean;
+  /** Whether the server has a profile it can show in the list; null for a guest and while the answer is missing. */
+  readonly profile: boolean | null;
+  /** Whether friends of this player find a private room in their list; null while the answer is missing. */
+  readonly friendsSee: boolean | null;
 }
 export interface CupMatch {
   readonly st: 'wait' | 'ready' | 'live' | 'done';
