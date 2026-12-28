@@ -137,7 +137,12 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: from => h.profileScreens.career.open(from),
     },
     playtest: {
-      load: () => import('../playtest').then(m => { m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null); }),
+      load: async () => {
+        const m = await import('../playtest');
+        m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null);
+        const feedback = m.playtestFeedback(S);
+        if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
+      },
       startBot: level => {
         if (h.match.session.openClosesStart()) return;
         selectPlaytest(S, level);

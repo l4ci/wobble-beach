@@ -36,6 +36,8 @@ export const KEYS = {
   rankedMode: 'bv.rankedMode.v1',
   /** Measurements of the last online match (#2967), only while Performance overlay is on; device-local, never synced. */
   perfHistory: 'bv.perfHistory.v1',
+  /** This device's opinion on the playtest moves, its random number and the finished matches (#2982); device-local, never synced. */
+  playtest: 'bv.playtest.v1',
   /** Profile switch and input choices whose save has not landed yet (#2920, see `ChoiceJournal`); device-local, never synced. */
   choicePrefix: 'bv.choice.',
   choiceActive: 'bv.choice.active',

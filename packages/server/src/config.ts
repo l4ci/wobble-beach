@@ -230,6 +230,9 @@ export const loadRankedTurbo = (env: Readonly<Record<string, string | undefined>
  */
 export const loadLiveWatch = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'LIVE_WATCH');
 
+/** Votes on the playtest (#2982), on unless `PLAYTEST_VOTES` is `0`, `off` or `false`: then the server takes none and the client asks no question. */
+export const loadPlaytestVotes = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'PLAYTEST_VOTES');
+
 /** Both players of an online match in step (#2925), on unless `CLOCK_ALIGN` is `0`, `off` or `false`: then every client hears `align` off on its signalling socket. */
 export const loadClockAlign = (env: Readonly<Record<string, string | undefined>>): boolean => onUnlessOff(env, 'CLOCK_ALIGN');
 
