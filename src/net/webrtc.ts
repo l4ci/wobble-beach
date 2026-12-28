@@ -17,7 +17,7 @@ export { canonicalEventDescriptor, ConnectError, EventConnectError, type Connect
 export type PairType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
 
 export interface PeerLink {
-  /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached. */
+  /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached, and gives them to every listener that attaches in the same turn. */
   channel: Channel;
   close(): void;
   /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
@@ -29,6 +29,8 @@ export interface PeerLink {
   onWeak(cb: (weak: boolean) => void): () => void;
   /** How long ago the last message of the other side arrived; from the opening while there was none. */
   silentMs(): number;
+  /** Resolves with the first message of the other side: the link carries data and the other side has it open too. */
+  heard: Promise<void>;
   pairType(): Promise<PairType>;
   /** The path in use now, in the words of the performance overlay; it can change while the link stands (#2967). */
   path(): Promise<LinkPath>;
@@ -218,7 +220,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
   const backlog: NetMsg[] = [];
   const closeCbs = new Set<() => void>();
   const weakCbs = new Set<(weak: boolean) => void>();
-  let closed = false, weak = false, heardAt = Date.now();
+  let closed = false, weak = false, draining = false, heardAt = Date.now(), first = (): void => {};
+  const heard = new Promise<void>(resolve => { first = resolve; });
 
   const setWeak = (next: boolean) => {
     if (closed || weak === next) return;
@@ -233,11 +236,16 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     dc.close(); pc.close();
     for (const cb of [...closeCbs]) cb();
   };
+  const drain = () => {
+    draining = false;
+    if (listeners.size) for (const msg of backlog.splice(0)) for (const cb of [...listeners]) cb(msg);
+  };
   dc.addEventListener('message', e => {
     heardAt = Date.now();
     const msg = decodeNetMsg(e.data);
     if (!msg) return;
-    if (listeners.size === 0) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
+    first();
+    if (listeners.size === 0 || draining) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
@@ -262,7 +270,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
       send(msg) { if (dc.readyState === 'open') dc.send(JSON.stringify(msg)); },
       onMessage(cb) {
         listeners.add(cb);
-        for (const msg of backlog.splice(0)) cb(msg);
+        // Later in this turn: the hello inbox, the runner and the match attach one after the other, and each needs what waits here.
+        if (backlog.length && !draining) { draining = true; queueMicrotask(drain); }
         return () => { listeners.delete(cb); };
       },
     },
@@ -270,6 +279,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
     onWeak(cb) { weakCbs.add(cb); return () => { weakCbs.delete(cb); }; },
     silentMs: () => Date.now() - heardAt,
+    heard,
     pairType: () => pairTypeOf(pc),
     path: () => pathOf(pc),
     remoteFingerprint: fingerprintOf(pc.remoteDescription?.sdp),

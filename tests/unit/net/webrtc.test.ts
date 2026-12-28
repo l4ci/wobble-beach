@@ -409,6 +409,7 @@ describe('PeerLink', () => {
     const got: NetMsg[] = [];
     for (let n = 0; n < 257; n++) pc.channel!.receive(JSON.stringify({ t: 'ping', n }));
     const off = link.channel.onMessage(m => got.push(m));
+    await flush();
     expect(got).toHaveLength(256);
     expect(got).toEqual(Array.from({ length: 256 }, (_, n) => ({ t: 'ping', n })));
     pc.channel!.receive('{"t":"ping","n":999}');
@@ -417,7 +418,20 @@ describe('PeerLink', () => {
     for (let n = 1000; n < 1257; n++) pc.channel!.receive(JSON.stringify({ t: 'ping', n }));
     const later: NetMsg[] = [];
     link.channel.onMessage(m => later.push(m));
+    await flush();
     expect(later).toEqual(Array.from({ length: 256 }, (_, n) => ({ t: 'ping', n: n + 1000 })));
+  });
+
+  it('gives what waited to every listener that attaches in the same turn, before anything newer (#2970)', async () => {
+    const { pc, link } = await connected();
+    pc.channel!.receive('{"t":"ping","n":1}');
+    const first: NetMsg[] = [], second: NetMsg[] = [];
+    link.channel.onMessage(m => first.push(m));
+    link.channel.onMessage(m => second.push(m));
+    pc.channel!.receive('{"t":"ping","n":2}');
+    await flush();
+    expect(first).toEqual([{ t: 'ping', n: 1 }, { t: 'ping', n: 2 }]);
+    expect(second).toEqual(first);
   });
 
   it('1864 drops oversized text before parsing, with and without a listener, and accepts the size boundary', async () => {
@@ -437,6 +451,7 @@ describe('PeerLink', () => {
       pc.channel!.receive(boundary);
       const buffered: NetMsg[] = [];
       link.channel.onMessage(m => buffered.push(m));
+      await flush();
       expect(buffered).toEqual([{ t: 'ping', n: 1 }]);
     } finally { parse.mockRestore(); }
   });
@@ -448,6 +463,7 @@ describe('PeerLink', () => {
     pc.channel!.receive('{"t":"ping","n":1}');
     const got: NetMsg[] = [];
     const off = link.channel.onMessage(m => got.push(m));
+    await flush();
     expect(got).toEqual([{ t: 'ping', n: 1 }]);
     pc.channel!.receive('{"t":"checksum","tick":30,"sum":1,"inputs":2}');
     pc.channel!.receive('not json');

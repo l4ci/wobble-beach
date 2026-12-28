@@ -39,7 +39,7 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
     onClose(cb: () => void) { cbs.push(cb); closeHistory.push(cb); return () => {}; },
     pairType: (): Promise<'host'> => Promise.resolve('host'),
     path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }),
-    onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: fingerprint,
+    onWeak: () => () => {}, heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: fingerprint,
     drop() { for (const cb of cbs.splice(0)) cb(); },
     lateClose() { for (const cb of closeHistory) cb(); },
   };
@@ -969,7 +969,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     if (bg.logoBall) {
       for (const [peer, ball] of [[host, 'ball:earth'], [guest, 'ball:swirl']] as const) peer.app.session.profile = { id: ball, name: ball, ball, ballEquipmentVersion: 2, color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'naked', parts: [] }, inventory: ['ball:logo', ball] };
     }
-    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}` });
+    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}` });
     /** Time passes in 100 ms steps; the link delivers once per step. */
     const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
     host.svc.quick(); guest.svc.quick();
@@ -1413,7 +1413,7 @@ describe('accepted friend challenge', () => {
     release(); await flush();
     const wire = fakeChannelLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 });
     for (const [peer, end] of [[host, 0], [guest, 1]] as const) peer.attempts[0]!.resolve({
-      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}`,
+      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}`,
     });
     for (let n = 0; n < 30; n++) { await vi.advanceTimersByTimeAsync(100); wire.advance(); }
     expect(hostApi.requests).toHaveLength(1);
@@ -1460,7 +1460,7 @@ describe('accepted friend challenge', () => {
     host.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat' });
     guest.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat' });
     for (const [peer, end] of [[host, 0], [guest, 1]] as const) peer.attempts[0]!.resolve({
-      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}`,
+      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: `sha-256 END${end}`,
     });
     for (let n = 0; n < 30; n++) { await vi.advanceTimersByTimeAsync(100); wire.advance(); }
     for (const peer of [host, guest]) {

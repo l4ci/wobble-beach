@@ -75,11 +75,12 @@ Results stay local to profiles; signalling stores none. Departure scoring requir
 
 The match keeps its link until another one works. A second connection is prepared, beside the old one, when
 
+- play has stood still for 800 ms because inputs of the other side are missing, about 1 second after the last one (`EARLY_WAIT_MS`, [below](#an-early-second-connection-2970));
 - ICE says `disconnected` for 1 second (`ICE_WEAK_MS`). Chromium says so about 5.5 seconds after the path died on one side and 7.5 seconds on the other;
 - the other player asks for it (`ready` on the signalling socket), so the first side that notices starts it on both, as long as both signalling sockets work;
 - the signalling socket dies during play and nothing arrives from the other player for 1 second, as when a phone leaves its Wi-Fi.
 
-The match changes over when the new connection is open; both sides then `sync`. If the old path comes back first, a side that had seen the loss ends its attempt and stays on the old link. A side that was only asked listens on until its attempt runs out (15 seconds at most), and the match changes over if a new connection opens in that time. After 4 seconds of `disconnected` a side gives the old link up: it closes it, the 60 seconds start, and the same attempt goes on. The other side cannot go back to a closed link, so both meet on the new one, also when the old path returns just then. A path that is away for 1 to 3 seconds starts no connection. The match can still stand longer than the gap, because the browser waits longer before each resend (3 seconds away: about 5.7 seconds).
+The match changes over when the new connection is open and has carried a message: each side sends a `netPing` with `n: 0`, which asks for no answer, as soon as its end is open. Both sides then `sync`. If the old path comes back first, a side that had seen the loss ends its attempt and stays on the old link. Once its end of the new connection is open it no longer ends the attempt, because the other side may have changed over already. A side that was only asked listens on until its attempt runs out (15 seconds at most), and the match changes over if a new connection opens in that time. After 4 seconds of `disconnected` a side gives the old link up: it closes it, the 60 seconds start, and the same attempt goes on. The other side cannot go back to a closed link, so both meet on the new one, also when the old path returns just then. A path that is away for less than 1 second starts no connection.
 
 A player who joins with the token of its own seat gets that seat at once, also while the server still holds the dead socket (up to 20 seconds, two pings). This holds only for a room with both players. If a socket looks open but the server does not answer within 3 seconds, the client opens another one beside it, one at a time, and changes over when that one opens.
 
@@ -91,7 +92,29 @@ Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, s
 | Path gone, both signalling sockets alive | 10.5 s | 7.3 s |
 | One player left the network, the server still holds the old socket | 17.8 to 18.0 s | 1.7 s |
 
-A real change of networks can only be measured on a phone.
+A real change of networks can only be measured on a phone. The first row is from before #2970.
+
+### An early second connection (#2970)
+
+When data is lost, the browser sends it again after a wait that doubles up to 3 seconds. The path can be back for that long before the match goes on. A message on the same channel, or a second channel on the same connection, waits too. A new connection does not, so one is prepared before ICE notices the loss (`src/app/online/early-link.ts`). It needs no new message type.
+
+- It reads the wait of the match for inputs, not the silence of the link: when only one direction is lost, a ping still arrives every second.
+- One try at a time, and at least 10 seconds from the end of one to the start of the next (`EARLY_PAUSE_MS`). All early tries of a device together ask for at most 5 connections in a match (`EARLY_MAX`), and a repeat after a failure counts. After that only the other reasons above start a connection.
+- That limit covers only what a device starts itself here. A search that the other player asks for (`ready`) or that ICE starts is not counted. As before, it lasts 15 seconds at most and tries again 0.5 seconds after a failure, so about 30 connections, one after the other.
+- When play goes on over the old link, the try ends, unless ICE still says `disconnected`.
+- A device has at most two connections at once, the old one and one try, as before #2970. Each asks for one relay allocation per TURN address, so with the two in `deploy/.env.example` (UDP and TCP) that is at most 4 requests per device. coturn grants 2 per address identity and refuses the rest. A try that gets no relay can still open a direct connection; if it opens none, the match stays on the old link. A relayed match may therefore gain nothing, because both relay places of the address can be in use already. This was not measured.
+
+Measured in Chromium with a 50 ms round trip (`tests/engines/network-gap.spec.ts`), time from the return of the path until play runs again, the slowest side and direction:
+
+| Path away for | Before | After |
+| --- | ---: | ---: |
+| 2 s | 0.99 s | 0.38 s |
+| 3 s | 2.98 s | 0.49 s |
+| 5 s | 0.98 s | 0.36 s |
+| 6 s | 3.02 s | 0.36 s |
+| 2 / 3 / 5 / 6 s, one player without any network | 0.91 / 2.92 / 0.92 / 2.96 s | 0.98 / 1.61 / 0.35 / 0.37 s |
+
+The gain needs signalling. A phone without any network loses that too, and its TCP connection also waits before it sends again. In the last row the test holds the signalling socket back for a modelled TCP wait, so on a phone it can take longer. The match goes on over whichever connection comes first.
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
 ### When a page is closed or crashes (#2964)
