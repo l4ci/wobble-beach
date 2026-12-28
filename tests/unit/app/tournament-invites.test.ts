@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, encodeChallengeRules, type FriendRow, type TourInviteClientMsg, type TourInviteServerMsg } from '@wobble/shared/protocol';
-import { createTournamentInvites } from '../../../src/app/tournament-invites';
+import { createTournamentInvites, TOUR_OFFER_MS } from '../../../src/app/tournament-invites';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { CupPlayer, CupView } from '../../../src/ui/contracts/online-tournament';
 
@@ -12,12 +12,12 @@ const row = (publicId: string, name: string): FriendRow => ({ publicId, name, co
 const player = (id: number, over: Partial<CupPlayer> = {}): CupPlayer => ({ id, look: { name: `P${id}`, country: 'DE', color: 'Rot', ball: 'classic', skin: { id: 'round', parts: [] } }, guest: false, on: true, host: false, me: false, ...over });
 
 function rig() {
-  const flags = { signedIn: true, visible: true, inMatch: false, blocked: false, online: true };
+  const flags = { signedIn: true, visible: true, inMatch: false, blocked: false, online: true, menu: true, layers: 0, now: 1_000 };
   let friends: FriendsView = { status: 'ready', pending: [], reply: { friends: [row(ADA, 'Ada'), row(BO, 'Bo'), row(CY, 'Cy')], incoming: [], outgoing: [], allowRequests: true, showStatus: true }, presence: { [ADA]: 'online', [BO]: 'match' } };
   let cup: Pick<CupView, 'phase' | 'token' | 'players' | 'settings'> = { phase: 'new', token: null, players: [], settings: { places: 4, rules: RULES } };
   const sent: TourInviteClientMsg[] = [], changed = vi.fn(), join = vi.fn(), poll = vi.fn();
   const svc = createTournamentInvites({
-    friends: () => friends, poll, signedIn: () => flags.signedIn, visible: () => flags.visible, inMatch: () => flags.inMatch, blocked: () => flags.blocked,
+    friends: () => friends, poll, signedIn: () => flags.signedIn, visible: () => flags.visible, inMatch: () => flags.inMatch, blocked: () => flags.blocked, now: () => flags.now, menuOpen: () => flags.menu, layers: () => flags.layers,
     cup: () => cup, send: m => { if (flags.online) sent.push(m); return flags.online; }, join, changed,
   });
   const host = (token = ROOM): void => { cup = { ...cup, phase: 'room', token, players: [player(1, { host: true, me: true }), player(2)] }; };
@@ -74,6 +74,15 @@ describe('the host', () => {
   });
 });
 
+describe('the host, later', () => {
+  it('may ask a friend again after the time of the offer', () => {
+    const r = rig(); r.host(); r.ready(); r.svc.invite(ADA); expect(invited(r)).toEqual([ADA]);
+    r.flags.now += TOUR_OFFER_MS - 1; r.svc.update(); r.svc.invite(ADA); expect(r.sent).toHaveLength(1);
+    const drawn = r.changed.mock.calls.length;
+    r.flags.now += 1; r.svc.update(); expect(invited(r)).toEqual([]); expect(r.changed.mock.calls.length).toBe(drawn + 1);
+    r.svc.invite(ADA); expect(r.sent).toHaveLength(2);
+  });
+});
 describe('the friend', () => {
   it('sees who invites and to what, and joins with the token of the room', () => {
     const r = rig(); r.ready(); r.offer();
@@ -85,11 +94,11 @@ describe('the friend', () => {
     const r = rig(); r.ready(); r.offer(); r.svc.decline(); r.svc.decline();
     expect(r.sent).toEqual([{ t: 'tour-decline', publicId: ADA }]); expect(r.svc.offer()).toBeNull(); expect(r.join).not.toHaveBeenCalled();
   });
-  it('gets no offer in a match, on a hidden page, under another dialog, as a hidden or signed-out player, or in a running tournament', () => {
+  it('gets no offer in a match, on a hidden page, as a hidden or signed-out player, or with a place in a tournament', () => {
     const cases: [string, (r: ReturnType<typeof rig>) => void][] = [
-      ['match', r => { r.flags.inMatch = true; }], ['hidden page', r => { r.flags.visible = false; }], ['dialog', r => { r.flags.blocked = true; }], ['signed out', r => { r.flags.signedIn = false; }],
+      ['match', r => { r.flags.inMatch = true; }], ['hidden page', r => { r.flags.visible = false; }], ['signed out', r => { r.flags.signedIn = false; }],
       ['hidden status', r => { r.see({ ownPresence: { state: 'online', showStatus: false } }); }], ['match on another device', r => { r.see({ ownPresence: { state: 'match', showStatus: true } }); }],
-      ['tournament', r => { r.cup({ phase: 'running', token: OTHER }); }],
+      ['tournament', r => { r.cup({ phase: 'running', token: OTHER }); }], ['own waiting room', r => { r.host(OTHER); }], ['joining', r => { r.cup({ phase: 'connecting', token: OTHER }); }],
     ];
     for (const [why, set] of cases) {
       const before = rig(); before.ready(); set(before); before.offer(); expect(before.svc.offer(), why).toBeNull();
@@ -102,13 +111,33 @@ describe('the friend', () => {
     const r = rig(); r.offer(); expect(r.svc.offer()).toBeNull();
     r.ready(); r.offer('StrangerPublicId000001'); r.offer(ADA, ROOM, { rules: 'nonsense' }); expect(r.svc.offer()).toBeNull();
     r.host(); r.offer(); expect(r.svc.offer()).toBeNull();
-    r.offer(ADA, OTHER); expect(r.svc.offer()).not.toBeNull();
-    r.host(OTHER); r.svc.update(); expect(r.svc.offer()).toBeNull();
+    r.cup({ phase: 'ended' }); r.offer(); expect(r.svc.offer(), 'removed from this room').not.toBeNull();
   });
   it('answers the first host before the next one; the same host may renew the offer', () => {
     const r = rig(); r.ready(); r.offer(); r.offer(BO, OTHER); expect(r.svc.offer()?.name).toBe('Ada');
     r.offer(ADA, OTHER, { taken: 5 }); expect(r.svc.offer()?.taken).toBe(5);
     r.svc.accept(); expect(r.join).toHaveBeenCalledWith(OTHER);
+  });
+  it('waits behind another dialog, an open layer or a hidden menu, and shows as soon as nothing is in the way', () => {
+    const ways: [string, Partial<ReturnType<typeof rig>['flags']>, Partial<ReturnType<typeof rig>['flags']>][] = [['challenge', { blocked: true }, { blocked: false }], ['layer', { layers: 1 }, { layers: 0 }], ['hidden menu', { menu: false }, { menu: true }]];
+    for (const [why, on, off] of ways) {
+      const r = rig(); r.ready(); Object.assign(r.flags, on); r.offer();
+      expect(r.svc.offer(), why).toBeNull(); expect(r.changed, why).toHaveBeenCalledTimes(1);
+      r.svc.accept(); r.svc.decline(); expect(r.join, why).not.toHaveBeenCalled(); expect(r.sent, why).toEqual([]);
+      Object.assign(r.flags, off); r.svc.update(); expect(r.svc.offer()?.name, why).toBe('Ada');
+      // Its own dialog is a layer too and does not hide it.
+      r.flags.layers = 1; r.svc.update(); expect(r.svc.offer(), why).not.toBeNull();
+      r.flags.menu = false; r.svc.update(); expect(r.svc.offer(), why).toBeNull(); expect(r.sent, why).toEqual([]);
+    }
+  });
+  it('ends without an answer after its time, seen or not; the same host starts the time again', () => {
+    for (const menu of [true, false]) {
+      const r = rig(); r.ready(); r.flags.menu = menu; r.offer();
+      r.flags.now += TOUR_OFFER_MS - 1; r.svc.update(); r.offer();
+      r.flags.now += TOUR_OFFER_MS - 1; r.flags.menu = true; r.svc.update(); expect(r.svc.offer()).not.toBeNull();
+      r.flags.now += 1; r.svc.accept(); expect(r.join).not.toHaveBeenCalled();
+      r.svc.update(); expect(r.svc.offer()).toBeNull(); expect(r.sent).toEqual([]);
+    }
   });
   it('a lost connection or another account takes the offer away without an answer', () => {
     const r = rig(); r.ready(); r.offer(); r.svc.connected(false); expect(r.svc.offer()).toBeNull();

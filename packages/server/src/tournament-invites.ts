@@ -10,6 +10,7 @@ export const TOUR_INVITE_PAUSE_MS = 120_000;
 export interface TourInvitesOptions {
   now(): number;
   room: TournamentRooms['invitable'];
+  seated: TournamentRooms['seated'];
   /** The connected account behind a public id. */
   account(publicId: string): string | undefined;
   /** `state`: as friends see it, so `offline` for a hidden account. */
@@ -22,7 +23,7 @@ export interface TourInviteCheck { readonly friend: string | undefined; complete
  * Friends invited to a tournament room (#2892). Synchronous and clock-injected; presence owns the sockets, the route asks the store.
  * No invitation is kept: only when a host sent one, and who said no to whom.
  */
-export function createTournamentInvites({ now, room, account, peer }: TourInvitesOptions) {
+export function createTournamentInvites({ now, room, seated, account, peer }: TourInvitesOptions) {
   /** Per host, for a minute. The public id also finds a host whose page was hidden before the "no" came. */
   const sends = new Map<string, { publicId: string; times: number[] }>();
   /** Host -> friend who said no -> until when the host waits. */
@@ -70,7 +71,7 @@ export function createTournamentInvites({ now, room, account, peer }: TourInvite
       const at = room(msg.room, id), friend = account(msg.publicId), to = friend === undefined ? undefined : peer(friend);
       if (!friends || !at) { refuse('unavailable'); return; }
       if (friend === undefined || !visible || !to?.connections.length || to.state === 'offline') { refuse('offline'); return; }
-      if (to.state === 'match' || pauses.get(id)?.has(friend)) { refuse('busy'); return; }
+      if (to.state === 'match' || seated(friend) || pauses.get(id)?.has(friend)) { refuse('busy'); return; }
       for (const c of to.connections) c.send({ t: 'tour-offer', publicId: own.publicId, room: msg.room, ...at });
     } };
   }

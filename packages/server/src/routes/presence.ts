@@ -39,7 +39,7 @@ export interface PresenceRoutes extends Presence {
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, tours: Pick<TournamentRooms, 'invitable'>, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, tours: Pick<TournamentRooms, 'invitable' | 'seated'>, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
   const store = deps.store.friends;
   const presence = createPresence({ now: clock.now, rooms, tours, matches: watch?.matches });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });

@@ -131,6 +131,19 @@ describe('an invitation', () => {
   });
 });
 
+describe('a friend with a place in a tournament', () => {
+  it('reads as busy in a waiting room and between two matches, and is free again without the place', () => {
+    const w = setup(), own = w.create('b');
+    w.invite(); expect(w.offers('b')).toEqual([]); expect(w.reasons()).toEqual(['busy']);
+    w.say(own, { t: 'leave' }); w.invite(); expect(w.offers('b')).toHaveLength(1);
+    w.join('b', w.room); w.invite(); expect(w.reasons()).toEqual(['busy', 'busy']);
+  });
+  it('still reads as offline while hidden', () => {
+    const w = setup(); w.create('b'); w.hide('b');
+    w.invite(); expect(w.reasons()).toEqual(['offline']);
+  });
+});
+
 describe('a "no"', () => {
   it('pauses this host for this friend for two minutes, and the host is not told', () => {
     const w = setup(); w.invite();
@@ -142,11 +155,12 @@ describe('a "no"', () => {
     w.pass(1); w.invite(); expect(w.offers('b')).toHaveLength(2);
   });
   it('holds only in this direction, and also when the host reconnects', () => {
-    const w = setup(); w.invite(); w.decline();
-    const token = w.create('b').got.find(m => m.t === 'joined');
-    w.invite('a', 'b', token?.t === 'joined' ? token.token : ''); expect(w.offers('a')).toHaveLength(1);
+    const w = setup(); w.invite(); w.decline(); w.say(w.host, { t: 'leave' });
+    const tokenOf = (p: ReturnType<typeof w.create>): string => { const m = p.got.find(x => x.t === 'joined'); return m?.t === 'joined' ? m.token : ''; };
+    const own = w.create('b'); w.invite('a', 'b', tokenOf(own)); expect(w.offers('a')).toHaveLength(1);
+    w.say(own, { t: 'leave' });
     w.gone('a'); w.pass(PRESENCE_GRACE_MS); w.tabs.a = w.add('a');
-    w.invite(); expect(w.reasons()).toEqual(['busy']);
+    w.invite('b', 'a', tokenOf(w.create('a'))); expect(w.reasons()).toEqual(['busy']);
   });
   it('counts for a host whose page is hidden at that moment', () => {
     const w = setup(); w.invite();

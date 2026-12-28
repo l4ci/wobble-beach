@@ -40,7 +40,6 @@ button.cup-place{cursor:pointer}
 .cup-friend .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .cup-friend .btn:disabled{opacity:.55;cursor:default}
 .cup-hint{margin:var(--space-3) 0;font-weight:600;line-height:1.35;color:var(--text-hint)}
-#cup-invite-error{text-align:left;color:var(--danger-text)}
 .cup-time{font-variant-numeric:tabular-nums}
 .cup-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-2);margin-top:var(--space-2)}
 .cup-face{display:flex;align-items:center;gap:var(--space-2);min-width:0;text-align:left}

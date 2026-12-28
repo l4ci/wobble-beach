@@ -97,7 +97,7 @@ const inviteCase: LibraryCase = {
     { state: 'online', selector: '#cup-foot [data-act="invited"]', text: key('screens.profile.done') },
     { state: 'invited', selector: '.cup-friend:nth-child(1) .btn:disabled', text: key('cup.invited'), act: list(FRIENDS) },
     { state: 'in-match', selector: '.cup-friend:nth-child(4) small', text: key('screens.friends.groupMatch'), absent: '.cup-friend:nth-child(4) button', act: list(FRIENDS) },
-    { state: 'error', selector: '#cup-invite-error:not([hidden])', text: () => t('screens.challenge.busy', { name: 'Sunny' }), act: list(FRIENDS, { name: 'Sunny', reason: 'busy' }) },
+    { state: 'error', selector: '#cup-foot > p', text: () => t('screens.challenge.busy', { name: 'Sunny' }), act: list(FRIENDS, { name: 'Sunny', reason: 'busy' }) },
     { state: 'nobody', selector: '#cup-main > .cup-note', text: key('cup.inviteNone'), absent: '.cup-friends', act: list([]) },
     { state: 'room-button', selector: '#cup-foot [data-act="invite"]', text: key('cup.invite'), act: () => { list(FRIENDS)(); click('#cup-foot [data-act="invited"]'); } },
   ]),

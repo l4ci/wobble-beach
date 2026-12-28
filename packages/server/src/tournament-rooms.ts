@@ -51,6 +51,8 @@ export interface TournamentRooms {
   sweep(): void;
   /** The room `token` while `account` is its host, it did not start and it has a free place (#2892); else null. */
   invitable(token: string, account: string): { places: TourPlaces; taken: number; rules: string } | null;
+  /** `account` has a place in a tournament that waits or runs. */
+  seated(account: string): boolean;
   readonly size: number;
 }
 
@@ -419,6 +421,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
       const room = rooms.get(token), host = room?.players.find(p => p.id === room.host);
       return room && !room.tour && host?.who.account === account && room.players.length < room.settings.places ? { ...room.settings, taken: room.players.length } : null;
     },
+    seated: account => [...rooms.values()].some(r => r.doneAt === null && r.players.some(p => !p.out && p.who.account === account)),
     sweep() {
       const t = now();
       for (const room of [...rooms.values()]) {

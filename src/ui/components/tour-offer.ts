@@ -3,8 +3,11 @@ import { dismissStack } from '../dismiss-stack';
 import { t } from '../../i18n';
 import { tourRulePills } from './rule-pills';
 
+/** The dialog opens by itself: a press meant for something else must not answer it. As long as in friend-challenge.ts. */
+const GUARD_MS = 1000;
+
 /** A friend invites this player to a tournament room (#2892): the board of a friend challenge, mounted once under #menu. Back and Escape decline. */
-export function mountTourOffer(root: HTMLElement, invites: Pick<TourInvitesUi, 'offer' | 'accept' | 'decline'>): { render(): void } {
+export function mountTourOffer(root: HTMLElement, invites: Pick<TourInvitesUi, 'offer' | 'accept' | 'decline'>, now: () => number = () => performance.now()): { render(): void } {
   const host = document.createElement('div');
   host.id = 'tour-offer'; host.className = 'modal-pop friend-challenge'; host.hidden = true;
   host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true');
@@ -17,6 +20,11 @@ export function mountTourOffer(root: HTMLElement, invites: Pick<TourInvitesUi, '
   const q = (id: string): HTMLElement => host.querySelector<HTMLElement>(`#${id}`)!;
   const accept = q('to-accept'), decline = q('to-decline');
   const background = new Map<HTMLElement, boolean>();
+  let guardUntil = 0;
+  const early = (): boolean => now() < guardUntil;
+  const answer = (act: () => void): void => { if (!early()) { act(); render(); } };
+  // Back takes the layer off before it closes it, so an early press puts it back.
+  const layer = { close: (): boolean => { if (early()) offStack = dismissStack.push(layer); else answer(invites.decline); return true; } };
   let shown = false, origin: HTMLElement | null = null, offStack: (() => void) | null = null;
   const write = (id: string, value: string): void => { const node = q(id); if (node.textContent !== value) node.textContent = value; };
   function hide(): void {
@@ -29,20 +37,22 @@ export function mountTourOffer(root: HTMLElement, invites: Pick<TourInvitesUi, '
   }
   function show(): void {
     if (shown) return;
-    shown = true;
+    shown = true; guardUntil = now() + GUARD_MS;
     origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     for (const node of [...root.children] as HTMLElement[]) if (node !== host) { background.set(node, node.inert); node.inert = true; }
     host.hidden = false;
-    offStack = dismissStack.push({ close: () => { invites.decline(); render(); return true; } });
+    offStack = dismissStack.push(layer);
     accept.focus();
   }
-  accept.addEventListener('click', () => { invites.accept(); render(); });
-  decline.addEventListener('click', () => { invites.decline(); render(); });
+  accept.addEventListener('click', () => { answer(invites.accept); });
+  decline.addEventListener('click', () => { answer(invites.decline); });
   host.addEventListener('keydown', event => {
     // Arrows go on to the menu keyboard, which stays inside an open dialog; the game must not see the other keys.
     if (event.key.startsWith('Arrow')) return;
     event.stopPropagation();
-    if (event.key === 'Escape') { event.preventDefault(); invites.decline(); render(); }
+    if (event.key === 'Escape') { event.preventDefault(); answer(invites.decline); }
+    // A key held down since before the dialog came is no answer either.
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
     if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === accept ? decline : accept).focus(); }
   });
   function render(): void {

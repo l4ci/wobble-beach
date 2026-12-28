@@ -78,6 +78,12 @@ describe('the way into a room', () => {
     expect(w.cup.view()).toMatchObject({ phase: 'ended', reason: 'kicked' });
     expect(w.seats.has(TOKEN)).toBe(false);
   });
+  it('lets a removed player come back with the token of the same room', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter();
+    w.cup.join(TOKEN); expect(w.cup.view().phase).toBe('room');
+    w.last().say({ t: 'end', reason: 'kicked' }); w.cup.join(TOKEN);
+    expect(w.cup.view()).toMatchObject({ phase: 'connecting', reason: null, token: TOKEN });
+  });
 });
 
 describe('a lost connection', () => {

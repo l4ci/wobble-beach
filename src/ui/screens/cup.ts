@@ -43,7 +43,6 @@ const HTML = `<div id="m-cup" class="cv" hidden>
   <div id="cup-podium"></div>
   <p class="rule-pills" id="cup-prize" role="status" hidden></p>
   <div id="cup-main"></div>
-  <p id="cup-invite-error" class="cup-note" role="status" hidden></p>
   <div class="actions" id="cup-foot"></div>
 </div>`;
 
@@ -129,10 +128,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     writeMain(`${rows.length ? `<ul class="cup-friends">${rows.join('')}</ul>` : `<p class="cup-note">${esc(t('cup.inviteNone'))}</p>`}<p class="cup-hint">${esc(t('cup.inviteHint'))}</p>`,
       friends.flatMap(f => (f.look ? [figure({ ...f.look, skin: { id: f.look.skin, parts: f.look.parts } })] : [])));
     refocus(main, held);
-    const error = $('cup-invite-error');
-    error.textContent = problem ? t(INVITE_ERRORS[problem.reason], { name: problem.name }) : '';
-    error.hidden = !problem;
-    writeFoot(`<span class="left">${button('share', 'cup.share')}</span>${button('invited', 'screens.profile.done')}`);
+    // In the foot, which never scrolls away.
+    writeFoot(`${problem ? `<p role="status">${esc(t(INVITE_ERRORS[problem.reason], { name: problem.name }))}</p>` : ''}<span class="left">${button('share', 'cup.share')}</span>${button('invited', 'screens.profile.done')}`);
   }
 
   function turnBox(v: CupView, turn: CupTurn): { html: string; looks: ResultFigure[]; gone?: boolean } {
@@ -234,7 +231,6 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     if (v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
     const invites = ctx.invites;
     if (!invites?.canInvite()) inviting = false;
-    if (!inviting) $('cup-invite-error').hidden = true;
     if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
     const making = v.phase === 'new' || editing;
     el.dataset.phase = making ? 'new' : v.phase;

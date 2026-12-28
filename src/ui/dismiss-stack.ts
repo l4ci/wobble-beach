@@ -16,11 +16,14 @@ export interface DismissStack {
   push(layer: DismissLayer): () => void;
   /** Back: closes layers from the top until one uses up the Back. False when none did, so Back goes on to the screen. */
   back(): boolean;
+  /** How many layers are open. */
+  readonly size: number;
 }
 
 export function createDismissStack(): DismissStack {
   const layers: DismissLayer[] = [];
   return {
+    get size() { return layers.length; },
     push(layer) {
       if (layer.kind) for (const open of layers.filter(other => other.kind === layer.kind)) { layers.splice(layers.indexOf(open), 1); open.close(); }
       layers.push(layer);

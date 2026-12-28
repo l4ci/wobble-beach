@@ -33,7 +33,7 @@ export interface PresenceOptions {
   now(): number;
   rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
   /** The rooms a host may invite friends to (#2892). */
-  tours?: Pick<TournamentRooms, 'invitable'>;
+  tours?: Pick<TournamentRooms, 'invitable' | 'seated'>;
   graceMs?: number;
   changesPerMinute?: number;
   /** The match of each account that its friends may watch (#2895). Read with each `sweep`. */
@@ -149,7 +149,7 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
   });
 
   const invites = createTournamentInvites({
-    now, room: (token, host) => tours?.invitable(token, host) ?? null,
+    now, room: (token, host) => tours?.invitable(token, host) ?? null, seated: id => tours?.seated(id) ?? false,
     account: publicId => byPublic.get(publicId),
     peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()], friends: e.friends, state: visible(e) } : undefined; },
   });

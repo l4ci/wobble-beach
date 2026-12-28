@@ -27,6 +27,7 @@ import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
 import { createChallenges } from './challenges';
 import { createTournamentInvites } from './tournament-invites';
+import { dismissStack } from '../ui/dismiss-stack';
 import { mountFriendChallenge } from '../ui/components/friend-challenge';
 import type { mountTourOffer } from '../ui/components/tour-offer';
 import { loadLateTexts } from '../i18n';
@@ -123,6 +124,10 @@ export function wire(core: AppCore): Wired {
   const invites = createTournamentInvites({
     friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,
     visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challenges.view().state !== 'idle',
+    // Not `menuOpen()`: that is also true for the bracket on one device, while #menu is hidden.
+    now: () => Date.now(), menuOpen: () => !document.getElementById('menu')!.classList.contains('hidden'), 
+    // Some native dialogs are no layer of the stack.
+    layers: () => dismissStack.size + document.querySelectorAll('dialog[open]').length,
     cup: cup.view, send: message => account.presence.sendInvite(message),
     join: room => { cup.join(room); cup.open(); },
     changed: () => {

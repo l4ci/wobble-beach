@@ -22,7 +22,7 @@ const PASS_MS = 60_000, PASSES_MAX = 5_000, /** Unused passes one address may ho
  * Tournaments between devices (#2892): `POST /tournament/pass` names the account or guest device over HTTP and answers a single-use pass;
  * the socket `GET /tournament` redeems it with its first message, so no secret goes into a URL.
  */
-export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}): Pick<TournamentRooms, 'invitable'> {
+export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}): Pick<TournamentRooms, 'invitable' | 'seated'> {
   const l = { ...DEFAULTS, ...limits };
   const verifier = createVerifier(DEFAULT_MATCH_LIMITS, clock.now);
   const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: players => rooms.reserveChallenge(players), verify: log => winnerOfLog(verifier, log),

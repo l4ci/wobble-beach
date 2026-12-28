@@ -13,6 +13,8 @@ describe('createDismissStack: Back closes the topmost layer first (#2221 AC-1)',
   });
   it('an empty stack leaves Back to the screen', () => {
     expect(createDismissStack().back()).toBe(false);
+    const stack = createDismissStack(), off = stack.push({ close: () => true });
+    expect(stack.size).toBe(1); off(); expect(stack.size).toBe(0);
   });
   it('a layer that closes nothing visible passes Back on to the next one', () => {
     const stack = createDismissStack(), popup = vi.fn(() => true), gone = vi.fn(() => false);
