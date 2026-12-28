@@ -1,8 +1,9 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
-import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
+import type { JoinedRewards } from '../../profile/server-achievements';
+import { asServerCounts } from '../../profile/server-counts';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
@@ -79,7 +80,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
   let achievementOrder: readonly AchievementDef[] | null = null, orderReady = false;
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
-  const rewardTiers = (): AchievementRewardTiers | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
+  const rewardTiers = (): JoinedRewards | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
   // A reply lands, possibly read for the menu: repaint the open screen.
   ctx.achievementRewards?.subscribe(() => { if (!el.hidden) render(); });
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
@@ -122,8 +123,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     // Reads once per scope while open: a new account, profile or economy mode, or a failed read, reads again.
     if (!el.hidden) ctx.achievementRewards?.load(profile.id);
     const tiers = rewardTiers();
-    const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    renderStats(profile, st);
+    const local = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
+    renderStats(profile, local);
+    // The achievements show the server's own counts where it pays by them (#2937); the statistics stay this device's.
+    const st = asServerCounts(local, tiers);
     renderTabs();
     const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
@@ -139,7 +142,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.cloud?.economy?.mode?.(s.profile!.id) === 'offline' };
     const focused = focusedClaim();   // the new markup replaces every claim button: the focus stays on the same achievement
     $('pf-ach').innerHTML = shown.map(ac => {
-      const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0 };
+      const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0, keptTier: tiers?.kept?.[ac.id] };
       return achievementRow(ac, st, owned, { ...rowOpts, ...reward });
     }).join('');
     if (focused) claims().find(b => b.dataset.claim === focused)?.focus();

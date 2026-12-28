@@ -81,6 +81,46 @@ function rig(kind: 'local' | 'server', start: { gold: number; owned?: string[]; 
   return { port, p, st, claimQuest, server, gold: () => (server ? server.book.gold : st.gold) };
 }
 
+describe('2937 a live claim follows the server', () => {
+  const tiersOf = (st: Partial<ProfileStats>) => rig('server', { gold: 0, stats: st });
+  it('claims every tier the server measured, also past this device\'s own count', async () => {
+    const r = tiersOf({ longestRally: 5 });
+    expect(await r.port.claimTier(r.p, 'rally', 2)).toMatchObject({ kind: 'claimed', gold: 70 });
+  });
+  it('claims no measured tier the server did not reach', async () => {
+    const r = tiersOf({ longestRally: 60 });
+    expect(await r.port.claimTier(r.p, 'rally', 0)).toEqual({ kind: 'none' });
+    expect(r.server!.sent).toEqual([]);
+  });
+  it('claims a reported tier only once this device reached it', async () => {
+    const r = tiersOf({ secret: { reactions: 100 } });
+    expect(await r.port.claimTier(r.p, 'reactions', 4)).toMatchObject({ kind: 'claimed', gold: 20 });
+  });
+  it('keeps the gold-earned tier it just claimed, before and after the next save reply', async () => {
+    const r = tiersOf({ goldEarned: 505 }), a = ACH.find(x => x.id === 'goldearned')!;
+    expect(achTier(a, r.st)).toBe(1);
+    expect(await r.port.claimTier(r.p, 'goldearned', 1)).toMatchObject({ kind: 'claimed', gold: 20 });
+    expect(r.st).toMatchObject({ goldEarned: 525, achOwnGold: 20 });
+    expect(achTier(a, r.st)).toBe(1);
+    r.st.goldEarned = 505;   // a save reply from before the claim
+    expect(achTier(a, r.st), 'expected a paid tier to stay reached').toBe(1);
+  });
+  it('takes nothing off a profile when another one of the account was paid', async () => {
+    const r = tiersOf({ goldEarned: 505 }), a = ACH.find(x => x.id === 'goldearned')!;
+    r.server!.book.claimed.add('goldearned:1');
+    await r.port.claimTier(r.p, 'goldearned', 1);
+    expect(r.st.achClaims).toEqual({ goldearned: 1 });
+    expect(r.st.goldEarned).toBe(505);
+    expect(r.st.achOwnGold).toBeUndefined();
+    expect(achTier(a, r.st)).toBe(1);
+  });
+  it('names the table gold for a local profile and the server\'s for a live one', () => {
+    const unlock = { id: 'sun', tier: 1, gold: 25 };
+    expect(rig('local', { gold: 0 }).port.unlockGold('p1', unlock)).toBe(25);
+    expect(rig('server', { gold: 0 }).port.unlockGold('p1', unlock)).toBe(0);
+  });
+});
+
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 14, 12)); });   // elf parts are Christmas items
 afterEach(() => { vi.useRealTimers(); });
 

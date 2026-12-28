@@ -30,10 +30,15 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
   });
 
-  it('goldearned shows neither an amount nor a claim', () => {
+  it('goldearned pays like every other achievement (#2937)', () => {
     const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
-    expect(html).not.toContain('ach-claim');
-    expect(html).not.toContain('ach-gold');
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+50</span>');
+  });
+
+  it('a reported achievement shows its lower gold (#2937)', () => {
+    const html = achievementRow(ach('sun'), stats({ secret: { ...newProfileStats().secret, sun: 10 } }), owned, ON);
+    expect(html).toContain('<span aria-hidden="true">25</span></button>');
   });
 
   it('claiming disabled (pause preview) keeps the amount but drops the button', () => {
@@ -108,7 +113,7 @@ describe('1485 server reward eligibility', () => {
     it(`explains an unknown server reward (${locale}, ${offline ? 'offline' : 'live'})`, () => {
       setLang(locale);
       const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null, payableTier: null, offline });
-      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold');
+      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.checking');
       expect(html).toContain(`<span class="ach-reward-pending">${note}</span>`);
       expect(html).not.toContain('data-claim=');
       expect(html).not.toContain('ach-no-gold');
@@ -116,9 +121,29 @@ describe('1485 server reward eligibility', () => {
       expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
     });
   }
-  it('explicitly labels an unpaid reached achievement', () => {
-    const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
+  it('checks nothing on a claimed or a locked row while the answer is unknown (#2937)', () => {
+    const row = (st: Partial<ProfileStats>) => achievementRow(ach('wins'), stats(st), owned, { ...ON, rewardTier: null, payableTier: null });
+    expect(row({ wins: 20, achClaims: { wins: 2 } })).not.toContain('ach-reward-pending');
+    expect(row({ wins: 0 })).not.toContain('ach-reward-pending');
+  });
+  it('says how to get the gold only where it is true (#2937)', () => {
+    const note = (id: string, st: Partial<ProfileStats>, own = owned) => /ach-reward-pending">([^<]*)</.exec(achievementRow(ach(id), stats(st), own, { ...ON, rewardTier: 0, payableTier: 4 }))?.[1];
+    expect(note('rally', { longestRally: 12 })).toBe('Schaff es noch einmal für das Gold');
+    expect(note('games', { games: 12 })).toBe('Spiel weiter für das Gold');
+    expect(note('wardrobe', {}, { wardrobe: 6, sets: 0 }), 'expected no advice for bought items').toBeUndefined();
+    expect(note('invites', { linkJoins: ['a', 'b', 'c', 'd', 'e'] })).toBeUndefined();
+  });
+  it('says that a reached tier waits for the server while the server can still pay it (#2937)', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('+100');
+    expect(html).toContain(`<span class="ach-reward-pending">${t('screens.ach.goldKeepPlaying')}</span>`);
+    expect(html).not.toContain('ach-no-gold');
+  });
+  it('labels a next tier the account already claimed as no gold (#2937)', () => {
+    const html = achievementRow(ach('rally'), stats({ longestRally: 12, achClaims: { rally: 2 } }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
     expect(html).toContain('Kein Gold');
+    expect(html).not.toContain('ach-gold');
     expect(html).not.toContain('data-claim=');
   });
 });
