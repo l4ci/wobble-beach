@@ -40,6 +40,8 @@ export interface CupView {
   readonly told: boolean;
   /** Gold the server booked for this player's first place; null until it says so. */
   readonly prize: number | null;
+  /** The players of this tournament can watch its matches (#2895); false where the server does not offer it. */
+  readonly watchable: boolean;
 }
 
 /** A tournament between devices (#2892). One at a time; it lives on while the player looks at other screens. */

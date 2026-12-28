@@ -245,7 +245,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   const api: OnlineTournament = {
     view: () => {
       const all = players.map(p => ({ ...p, host: p.id === host, me: p.id === you }));
-      return { phase, linked, reason, token, settings, tour, matches: matches.map((m, i) => ({ ...m, watch: watchable(i) })), playing: run !== null, told: run === null && !!kept?.report, prize, players: all, owner: all.find(p => p.id === owner) ?? null };
+      return { phase, linked, reason, token, settings, tour, matches: matches.map((m, i) => ({ ...m, watch: watchable(i) })), playing: run !== null, told: run === null && !!kept?.report, prize, watchable: watchPass !== null, players: all, owner: all.find(p => p.id === owner) ?? null };
     },
     now: d.now,
     create(next) {

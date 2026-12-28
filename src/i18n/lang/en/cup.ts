@@ -23,7 +23,7 @@ export const enCup = {
   'cup.needMore': "You can start with 3 players or more.",
   'cup.guestPay': "Matches with a guest give no gold and no XP.",
   'cup.waitHost': "{name} starts the tournament.",
-  'cup.watchNote': "Everyone here can watch. If your name is on top, “{setting}” prevents it.",
+  'cup.watchNote': "Everyone here can watch the matches.",
   'cup.leave': "Leave room",
   'cup.giveUp': "Give up",
   'cup.giveUpAsk': "Really give up? You are out then, and your opponent advances.",

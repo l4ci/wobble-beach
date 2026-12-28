@@ -250,6 +250,12 @@ describe('watching the matches of the others (#2895)', () => {
     w.cup.watch(1); expect(w.watch.mock.calls).toEqual([['m1', PASS]]);
     w.cup.watch(0); expect(w.watch).toHaveBeenCalledTimes(1);
   });
+  it('knows in the waiting room whether the server lets players watch at all', async () => {
+    for (const pass of [PASS, undefined]) {
+      const w = world(); w.cup.create(settings); await w.enter(pass);
+      expect(w.cup.view()).toMatchObject({ phase: 'room', watchable: pass !== undefined });
+    }
+  });
   it('opens no match without a free place', async () => {
     const w = await waiting(watch({ full: true }));
     expect(w.cup.view().matches[1]!.watch).toBe('full');

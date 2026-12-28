@@ -19,7 +19,7 @@ const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ 
 const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
 const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
-const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null };
+const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null, watchable: true };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
@@ -71,8 +71,6 @@ const cupCase = (id: string, title: string, description: string, view: () => Cup
   expectations, mount: fixture => mount(fixture, view()),
 });
 const TITLE = '#m-title';
-/** Who may watch the matches, and what turns it off (#2895). */
-const watchNote = (): string => t('cup.watchNote', { setting: t('online.rule.spectators', { who: t('online.spectators.none') }) });
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases: LibraryCase[] = [
@@ -86,7 +84,7 @@ export const catalogCases: LibraryCase[] = [
   cupCase('cup-room-host', 'room of the host', 'The host sees every place, changes the rules, shares the link and starts with the players who are there. A tap on a player shows Remove and Ban (emit cup.kick and cup.ban).', () => room(5), [
     { state: 'room', selector: TITLE, text: key('cup.mine') },
     { state: 'room', selector: '.cup-head b', text: key('cup.filled', { n: 5, m: 8 }) },
-    { state: 'room', selector: '#cup-top > .cup-watch', text: watchNote },
+    { state: 'room', selector: '#cup-top > .cup-watch', text: key('cup.watchNote') },
     { state: 'room', selector: '.cup-grid > .cup-place.free:nth-child(8)' },
     { state: 'room', selector: '.cup-place .beach-figure > canvas[data-ready]' },
     { state: 'start-early', selector: '#cup-foot [data-act="start"].primary:enabled', text: key('cup.start', { n: 5 }) },
@@ -99,10 +97,11 @@ export const catalogCases: LibraryCase[] = [
     { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
   ]),
   cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [
-    { state: 'guest', selector: '#cup-top > .cup-watch', text: watchNote },
+    { state: 'guest', selector: '#cup-top > .cup-watch', text: key('cup.watchNote') },
     { state: 'guest', selector: TITLE, text: key('cup.of', { name: 'Marlin' }) },
     { state: 'guest', selector: '#cup-main > .cup-note', text: key('cup.waitHost', { name: 'Marlin' }), absent: '#m-cup :is([data-act="start"],[data-act="change"],[data-player])' },
     { state: 'guest', selector: '#cup-foot [data-act="leave"]', text: key('cup.leave') },
+    { state: 'no-watching', selector: '.cup-grid', absent: '.cup-watch', act: () => show({ ...room(6, 3), watchable: false }) },
   ]),
   cupCase('cup-run-ready', 'next match', 'The own next match on top with both players and the time that is left, the bracket below with the running matches. Ready emits cup.ready. After a lost connection of the opponent the box turns red and says what happens then.', () => running([ready(), live([4, 2]), done(winners()[2]!, [15, 11])]), [
     { state: 'ready', selector: '.cup-turn h3', text: () => t('cup.next', { round: t('tour.round.quarter') }) },

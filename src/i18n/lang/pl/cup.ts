@@ -23,7 +23,7 @@ export const plCup = {
   'cup.needMore': "Możesz zacząć od 3 graczy.",
   'cup.guestPay': "Mecze z gościem nie dają złota ani XP.",
   'cup.waitHost': "{name} rozpocznie turniej.",
-  'cup.watchNote': "Wszyscy tu mogą oglądać. Gdy jesteś u góry, blokuje to „{setting}”.",
+  'cup.watchNote': "Wszyscy tutaj mogą oglądać mecze.",
   'cup.leave': "Opuść pokój",
   'cup.giveUp': "Poddaj się",
   'cup.giveUpAsk': "Na pewno chcesz się poddać? Odpadasz, a przeciwnik gra dalej.",

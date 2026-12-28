@@ -7,7 +7,7 @@ export const order = 38;
 export const caseDecls = [
   kase('cup-new', 'form', 'full-size', 'custom'),
   kase('cup-room-host', 'room', 'picked', 'start-early', 'too-few', 'away', 'reconnecting', 'editing'),
-  kase('cup-room-guest', 'guest'),
+  kase('cup-room-guest', 'guest', 'no-watching'),
   kase('cup-run-ready', 'ready', 'pressed', 'opponent-gone', 'again', 'starting', 'told', 'stranded', 'way-back', 'give-up'),
   kase('cup-run-wait', 'wait', 'out'),
   kase('cup-run-watch', 'running', 'none', 'full', 'ended', 'own-match', 'own-ready'),

@@ -103,7 +103,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
 
   function drawRoom(v: CupView): void {
     const host = v.players.some(p => p.me && p.host), chosen = host ? v.players.find(p => p.id === picked && !p.me) : undefined;
-    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${pills(v.settings)}</span>${host ? button('change', 'cup.edit') : ''}</div><p class="cup-watch">${esc(t('cup.watchNote', { setting: t('online.rule.spectators', { who: t('online.spectators.none') }) }))}</p>`, []);
+    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${pills(v.settings)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
     const place = (p: CupView['players'][number]): string => {
       const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
       const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic' })}<b>${esc(p.look.name)}</b>${badge}`;
