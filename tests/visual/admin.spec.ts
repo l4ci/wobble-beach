@@ -426,7 +426,7 @@ test('3065 the Numbers page: a value out of range, a trial match with both sets,
   const power = page.locator('#an-spikePower'), row = page.locator('[data-number="spikePower"]'), tryIt = page.locator('#admin-numbers-try'), bar = page.locator('#trial-bar');
   await power.fill('250');
   await expect(row.locator('.an-foot span')).toHaveText('Only 100 to 200\u00a0%');
-  await tryIt.click();
+  await tryIt.click({ force: true });   // `aria-disabled` keeps it focusable, and a press must do nothing
   await expect(page.locator('#m-admin')).toBeVisible(); await expect(bar).toHaveCount(0);
   await power.fill('180');
   await expect(page.locator('#admin-numbers-status')).toHaveText('Changed numbers: 1');
