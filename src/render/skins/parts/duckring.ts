@@ -3,7 +3,7 @@ import type { SkinPart } from '../types';
 
 const RING = '#3cc4c0', RING_EDGE = '#14706f', DUCK = '#ffd23c', DUCK_EDGE = '#9a6a00', BEAK = '#f47b20';
 
-/** Swim ring with a rubber duck that rides on its back half, clear of long beards. The ring follows the wobbling edges like the plain one. */
+/** Swim ring with a rubber duck that rides on its back half and looks outwards, so beards and the tail of a scarf leave its head free. The ring follows the wobbling edges like the plain one. */
 export const duckring: SkinPart = {
   id: 'duckring', anchor: 'body', swatch: RING,
   draw(ctx, f) {
@@ -19,7 +19,7 @@ export const duckring: SkinPart = {
     ctx.restore();
     ctx.strokeStyle = RING_EDGE; ctx.beginPath(); ctx.roundRect(l, 14, w, 17, 8.5); ctx.stroke();
 
-    ctx.translate(f.facing > 0 ? e.left + 7 : e.right - 7, 6); ctx.scale(f.facing * 0.92, 0.92);
+    ctx.translate(f.facing > 0 ? e.left + 4 : e.right - 4, 6); ctx.scale(-f.facing * 0.9, 0.9);
     ctx.strokeStyle = DUCK_EDGE; ctx.lineWidth = 1.3;
     // Beak behind the round head, then body with the tail up, head and wing
     ctx.fillStyle = BEAK; ctx.beginPath(); ctx.ellipse(12.5, -3, 4.2, 2, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
