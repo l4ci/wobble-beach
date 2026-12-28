@@ -64,6 +64,13 @@ describe('stats codec', () => {
     expect([step(-3), step(25), step(3.4), step(3.6), step(0), step(20)]).toEqual([0, 20, 3, 4, 0, 20]);
     for (const v of ['x', '5', null, true, [], {}]) expect('careerStep' in decodeStats(JSON.stringify({ careerStep: v })), String(v)).toBe(false);
   });
+  it('2976 runBest stays absent until the first win, and only whole wins a run can have are read', () => {
+    const best = (v: unknown) => decodeStats(JSON.stringify({ runBest: v })).runBest;
+    expect([best(1), best(7.8), best(1e9), best(999)]).toEqual([1, 7, 999, 999]);
+    for (const v of [0, -2, 0.5, 'x', null, true, [], {}]) expect('runBest' in decodeStats(JSON.stringify({ runBest: v })), String(v)).toBe(false);
+    const old = JSON.stringify(newProfileStats());
+    expect(encodeStats(decodeStats(old))).toBe(old);
+  });
   it('rewardStreak floors fractions, saturates at the safe bound and drops invalid values (297)', () => {
     expect(decodeStats('{"rewardStreak":3.7}')).toMatchObject({ rewardStreak: 3 });
     expect(decodeStats('{"rewardStreak":0}')).toMatchObject({ rewardStreak: 0 });

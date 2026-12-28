@@ -548,6 +548,12 @@ describe('#2976 a match of a Bonus Run', () => {
     expect(a.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
     expect(page(kv, clock).run.view().kind).toBe('start');
   });
+  it('given up from the home screen after a reload it ends the run too', async () => {
+    const { kv, clock } = await runStarted(), b = page(kv, clock);
+    b.facade.giveUpOpenMatch(); await settle();
+    expect(b.open.entry()).toBeNull();
+    expect(b.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
+  });
   it('keeps the result when an online match opens over it, also over a pause (E)', async () => {
     for (const paused of [false, true]) {
       const { kv, clock, a } = await runStarted();

@@ -24,6 +24,11 @@ describe('stats field policies', () => {
       expect(mergeStats(winner, loser)?.[key]).toEqual(winner[key]);
     });
   }
+  it('2976 keeps the higher runBest of two devices, whichever document wins', () => {
+    const best = (a?: number, b?: number) => mergeStats({ ...winner, ...(a && { runBest: a }) }, { ...loser, ...(b && { runBest: b }) });
+    expect([best(3, 8)?.runBest, best(8, 3)?.runBest, best(undefined, 5)?.runBest, best(5)?.runBest]).toEqual([8, 8, 5, 5]);
+    expect(best()).not.toHaveProperty('runBest');
+  });
   it('keeps absent optional fields absent and opaque winner fields intact', () => {
     const futureWinner = { ...newProfileStats(), future: { version: 8 } };
     const result = mergeStats(futureWinner, loser);

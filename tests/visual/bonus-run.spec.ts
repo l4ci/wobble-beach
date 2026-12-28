@@ -60,6 +60,7 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await finish(page, 'rival');
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
   await expect(page.locator('.br-wins b')).toHaveText('1');
+  await expect(page.locator('.br-best')).toHaveText('New best!');
   expect((await state(page)).games.every(n => !n)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -82,4 +83,39 @@ test('@desktop Back at the cards keeps the run, giving up ends it', async ({ pag
   await page.locator('#menubtn').click(); await page.locator('#p-main').click();
   await page.locator('#p-sure button').filter({ hasText: /give up/i }).click();
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+});
+
+test('@desktop @mobile a reload keeps the three cards, and the match at its score', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go'), names = page.locator('.br-card strong');
+  const reload = async () => {
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+  };
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  const offered = await names.allInnerTexts();
+  await reload();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  expect(await names.allInnerTexts()).toEqual(offered);
+  await page.locator('.br-card').first().click(); await go.click();
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  // Nobody plays, so the rival scores: the match is left at a score that a fresh start does not have.
+  await expect.poll(async () => (await state(page)).score[1], { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.goBack();
+  await expect.poll(async () => (await state(page)).phase).toBe('paused');
+  const { score } = await state(page);
+  // The home screen offers the match; it goes on where it was, and giving it up there ends the run.
+  await reload();
+  await page.locator('#m-step1 [data-om-continue]').click();
+  await expect.poll(async () => (await state(page)).phase).toBe('paused');
+  expect((await state(page)).score).toEqual(score);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  await reload();
+  await page.locator('#m-step1 [data-om-giveup]').click();
+  await page.locator('#m-step1 [data-om-sure] button').filter({ hasText: /give up/i }).click();
+  await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+  await expect(page.locator('.br-wins b')).toHaveText('1');
+  expect(errors).toEqual([]);
 });
