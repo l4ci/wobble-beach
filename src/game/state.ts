@@ -6,7 +6,7 @@ import type { LivePlayer } from './live-player';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import type { MovesRules } from '../config/moves';
-import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
+import { CUSTOM_DEFAULT, type GameMode, type RuleInputs, type TeamRules } from '../config/rules';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../config/net';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
@@ -238,13 +238,14 @@ export interface TrialMatch { readonly typed: MovesRules; readonly now: MovesRul
  * `event`: the captured weekly-event rules (#1586) with the chosen event bot level, separate from the saved level. `career`: the id of
  * the career opponent (#1725, `data/career`), whose record supplies level, personality, rules, name and look. `playtest` (#2982): a match with
  * the moves under test and the chosen bot level; it pays gold and XP and counts for nothing else.
- * `run` (#2976): one match of a Bonus Run with its rules and rival.
+ * `run` (#2976): one match of a Bonus Run with its rules and rival. `team` (#3000): two against two, with who plays each place and the level of the bots.
  */
 export type MatchVariant =
   | { readonly kind: 'event'; readonly event: WeeklyEventDescriptor; readonly level: number }
   | { readonly kind: 'career'; readonly opponent: string }
   | { readonly kind: 'playtest'; readonly level: number; readonly moves: MovesRules; readonly trial?: TrialMatch }
-  | ({ readonly kind: 'run' } & RunMatch);
+  | ({ readonly kind: 'run' } & RunMatch)
+  | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number };
 
 /** #2715: a side whose saved pad was absent at the start plays `played`; `chosen` is the saved device it stands in for. */
 export interface PadStandIn { chosen: Device; played: Device }

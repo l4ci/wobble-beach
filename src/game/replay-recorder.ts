@@ -1,16 +1,18 @@
 import { checksumMatch } from '../sim/checksum';
 import type { SimEvent } from '../sim/events';
-import type { ReplayRules } from '../sim/replay';
+import type { PlaceFrames, ReplayRules } from '../sim/replay';
 import type { Rng, SeededRng } from '../sim/rng';
-import type { InputFrame, MatchState, Phase } from '../sim/types';
+import type { MatchState, Phase } from '../sim/types';
 import { BodyEncoder } from '../storage/input-body';
 import { decodeReplay, encodeReplay, type ReplayDoc, type ReplayMeta } from '../storage/replay-codec';
 
 export type ReplayStartMeta = Omit<ReplayMeta, 'marks' | 'finalChecksum' | 'score' | 'sets'>;
 
+const copyFrames = (f: PlaceFrames): PlaceFrames => f.map(i => ({ ...i })) as unknown as PlaceFrames;
+
 /** Captures only simulation ticks; clocks, ids and cosmetic entropy belong to the host. */
 export class ReplayRecorder {
-  private frames: [InputFrame, InputFrame][] = [];
+  private frames: PlaceFrames[] = [];
   private marks: ReplayDoc['marks'] = [];
   private seed = 0;
   private rules: ReplayRules | null = null;
@@ -27,9 +29,9 @@ export class ReplayRecorder {
     this.rng = rng as SeededRng; this.frames = []; this.marks = []; this.encoder = new BodyEncoder();
   }
 
-  record(frames: readonly [InputFrame, InputFrame], events: readonly SimEvent[], match: MatchState): void {
+  record(frames: PlaceFrames, events: readonly SimEvent[], match: MatchState): void {
     if (!this.rng || !this.rules) throw new Error('Replay recording has not started');
-    this.frames.push([{ ...frames[0] }, { ...frames[1] }]);
+    this.frames.push(copyFrames(frames));
     for (const event of events) if (event.kind === 'point') {
       this.marks.push({ tick: this.frames.length, side: event.winner, score: [...match.score] });
     }
@@ -52,10 +54,10 @@ export class ReplayRecorder {
 
   /** Takes a recording up again where `doc` stopped (a continued match, #2407): `rng` is the random source at that tick. */
   static resume(doc: ReplayDoc, rng: SeededRng): ReplayRecorder {
-    const log = decodeReplay(doc), r = new ReplayRecorder();
+    const log = decodeReplay<PlaceFrames>(doc), r = new ReplayRecorder();
     const { version: _v, seed: _s, rules: _r, length: _l, body: _b, marks, finalChecksum: _c, score: _sc, sets: _se, ...meta } = doc;
     r.seed = doc.seed; r.rules = log.rules; r.meta = structuredClone(meta);
-    r.rng = rng; r.frames = log.frames.map(([a, b]) => [{ ...a }, { ...b }]); r.marks = structuredClone(marks);
+    r.rng = rng; r.frames = log.frames.map(copyFrames); r.marks = structuredClone(marks);
     return r;
   }
 

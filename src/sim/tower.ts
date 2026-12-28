@@ -3,7 +3,7 @@ import { HEAD_EDGE, HEAD_JUMP } from '../config/tower';
 import { wobble } from './blob';
 import type { SimEvent } from './events';
 import { STAND } from './moves-port';
-import { mateOf, sideOf, sizeOf } from './side';
+import { mateOf, sideOf, sizeOf, whoOf } from './side';
 import type { MoveBody, TowerSim } from './tower-port';
 import type { BlobState, Control, InputFrame, MatchConfig, MatchState, PerPlace, Place } from './types';
 
@@ -53,7 +53,7 @@ function move(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFr
       b.y = top; b.vy = 0; b.onGround = true; b.cos.landT = m.frame;
       tw.on = 1; low.tw!.hold = !cfg.isBot[p ^ 2] && low.mv && low.mv.low > 0.5 ? 1 : 0;   // a bot stands up: it goes on playing
       wobble(b, 0.225); wobble(low, 0.2);
-      out.push({ kind: 'land', idx: sideOf(p), x: b.x });
+      out.push({ kind: 'land', ...whoOf(p), x: b.x });
     }
   }
 }

@@ -1,4 +1,5 @@
 import { playtestLevel } from './playtest';
+import { teamMatch } from './team-match';
 import { offRecord, runMatch, runOutcome, type RunOutcome } from './run-match';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
@@ -21,6 +22,7 @@ import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Device, Profile, SkinRef } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
+import type { PlaceFrames } from '../sim/replay';
 import type { InputFrame, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
@@ -210,10 +212,11 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
 export const matchSeasons = (s: Session): readonly SeasonId[] | undefined => onlineSky(s)?.seasons ?? s.resumedSeasons ?? undefined;
 
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
-  const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
+  const s = app.session, blobs = s.match.blobs, { tour, devs } = s, team = teamMatch(s);
+  if (team) try { matchConfig(app); } catch { return false; }   // its code is not loaded (#3000): no match rather than one against one
   restoreDeviceChoice(s);   // #2715: a stand-in of the last start is no choice; this start runs the fallback again
   let padNotices: readonly PadFallbackNotice[] = [], padDevices: readonly [Device, Device] | null = null;
-  if (twoHumans(app)) {
+  if (twoHumans(app) && !team) {   // four places get their devices from their own set-up (#3000)
     const chosen = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] as const : [devs[0], devs[1]] as const;
     const env = { ...(deps.inputEnvironment?.() ?? { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 }), localCoop: true };
     // #2572: a side whose saved pad is absent plays this start on a free pad or its default device; the saved claim stays.
@@ -250,7 +253,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   resetFaces(s.faces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
-  const ticket = isTicketMode(s.mode) && !s.attract ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
+  const ticket = isTicketMode(s.mode) && !s.attract && !team ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
   if (s.mode === 'tournament' && tour.cur) { if (ticket) tour.cur.m.ticketId = ticket.id; else delete tour.cur.m.ticketId; }   // the podium registration lists it
   const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
   resetMatchInPlace(s.match);
@@ -343,7 +346,7 @@ function matchEndEffects(app: AppState, idx: Side, deps: Pick<GameOverDeps, 'bur
 function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<GameOverDeps, 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session;
   if (s.mode === 'tournament') deps.tourRecord(winner, ms);
-  if (!s.attract) deps.recordProfileGame(winner, ms);
+  if (!s.attract && !teamMatch(s)) deps.recordProfileGame(winner, ms);   // a team match (#3000) pays nothing
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
@@ -380,7 +383,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   deps.closeMenu();
   const winner = by === null ? null : by === 0 ? 1 : 0;
   if (s.mode === 'tournament' && winner !== null) deps.tourRecord(winner, s.match.stats, true);
-  deps.recordGiveUp(by, s.match.stats);
+  if (!teamMatch(s)) deps.recordGiveUp(by, s.match.stats);
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;
 }
@@ -406,7 +409,8 @@ function replayFailed(session: Session, error: unknown): void {
 
 export interface TickDeps {
   rng: Rng;
-  controls(): readonly [InputFrame, InputFrame];
+  /** One input per side, or per place in a team match (#3000). */
+  controls(): PlaceFrames;
   /** Decor updates (clouds, gimmicks, particles, confetti); they already get the new frame number. */
   updateDecor(tickFrame: number): void;
   /** Events of a local (non-online) tick, before the effects run; cosmetic observers only, they must not touch the sim. */

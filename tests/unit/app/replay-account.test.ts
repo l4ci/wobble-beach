@@ -132,3 +132,17 @@ it('downloads each account replay once per sign-in and only new ones on the next
   f.service.connect(null); f.service.connect(identity); await f.service.refresh();
   expect(f.cloud.load).toHaveBeenCalledTimes(41);
 });
+
+/** A replay of two against two (#3000); the server knows matches of two players only. */
+const team = (id: string) => encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: 1, team: { v: 1, bots: [false, true, false, true] } }, frames: [] }, { ...make(id) });
+it('keeps a team replay on the device: saved and listed, never uploaded or shared (#3000)', async () => {
+  const f = setup();
+  f.service.onMatchEnd(team('1')); f.service.onMatchEnd(make('2')); await f.service.refresh();
+  expect(f.cloud.upload.mock.calls.map(([d]) => (d as { id: string }).id)).toEqual(['2']);
+  expect(f.store.pending(identity.accountId)).toEqual([]);
+  expect(f.service.list().map(d => d.id)).toContain('1');
+  await expect(f.service.share('1')).rejects.toThrow();
+  expect(f.cloud.share).not.toHaveBeenCalled();
+  expect(await f.service.remove('1')).toBe(true);
+  expect(f.service.list().map(d => d.id)).not.toContain('1');
+});
