@@ -49,9 +49,9 @@ export const wireBonusRun = ({ S, kv, rng, openMatches, profiles, session }: Bon
 });
 
 const step = (r: RunState): number => Math.min(runStep(r), RUN_MAX_STEP);
-/** Whether the match of run `seed` with these rules is the one that is due. */
-const isDue = (r: RunState, seed: number, m: { step: number; picks: readonly string[] } | undefined): boolean => !r.over && !r.offer && seed === r.seed && m?.step === step(r) && m.picks.join() === r.picks.join();
-const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => v?.kind === 'run' && isDue(r, v.seed, replay.rules.run);
+/** Whether the match `at` of a run with these rules is the one that is due. */
+const isDue = (r: RunState, at: { seed: number; again?: boolean }, m: { step: number; picks: readonly string[] } | undefined): boolean => !r.over && !r.offer && at.seed === r.seed && !!at.again === r.usedSecondChance && m?.step === step(r) && m.picks.join() === r.picks.join();
+const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => v?.kind === 'run' && isDue(r, v, replay.rules.run);
 
 /** The course of a Bonus Run (#2976): which match is due, what was picked, what the screen shows. Each step is stored on the device. */
 export function createBonusRun(d: BonusRunDeps): BonusRun {
@@ -79,7 +79,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     const open = d.openRun();
     if (open && fits(r, open)) { d.continueOpen(); return; }
     if (open) d.closeOpen(); else if (d.closed()) return;
-    selectRunMatch(d.session, { seed: r.seed, rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: rivalAt(r.seed, step(r)) });
+    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: rivalAt(r.seed, step(r)) });
     d.startMatch();
   }
   return {
@@ -103,7 +103,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     ended({ end, score }) {
       const s = own(), m = runMatch(d.session);
       // Another tab may have played on: a match of an older state of the run then changes nothing.
-      counted = !!s && !!m && isDue(s.run, m.seed, m.rules);
+      counted = !!s && !!m && isDue(s.run, m, m.rules);
       if (!s || end === 'left' || !counted) return;
       const run = end === 'gaveUp' ? runGivenUp(s.run) : runAfterMatch(s.run, end === 'won');
       if (end === 'won') d.noteBest(run.wins);

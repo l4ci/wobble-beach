@@ -542,6 +542,20 @@ describe('#2976 a match of a Bonus Run', () => {
     expect(b.open.sweep()).toEqual({ damaged: 0, unusable: 0 });
     expect(b.run.view().kind).toBe('due');
   });
+  it('a tab that another one passed leaves the stored match alone (N)', async () => {
+    const kv = memoryKv(), clock = { now: 1_000_000 }, a = page(kv, clock, { tab: 'old' });
+    a.run.start(); a.untilPoint(); a.tick(40); a.facade.pauseGame();
+    clock.now += 6 * 60_000;   // the hold of the old tab is over
+    const b = page(kv, clock, { tab: 'new' });
+    b.run.play(); await settle(); b.facade.resumeGame(); b.tick(30); b.facade.pauseGame();
+    const kept = kv.map.get(KEYS.openMatch);
+    expect(b.s.match.phase).toBe('paused');
+    a.facade.resumeGame(); a.tick(5); a.facade.pauseGame();
+    expect(kv.map.get(KEYS.openMatch)).toBe(kept);
+    a.facade.giveUp();
+    expect(kv.map.get(KEYS.openMatch)).toBe(kept);
+    expect(b.open.entry()).not.toBeNull();
+  });
   it('given up it ends the run at once', async () => {
     const { kv, clock, a } = await runStarted();
     a.facade.giveUp();

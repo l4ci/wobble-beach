@@ -51,7 +51,7 @@ export const frBonusRun = {
   'bonusRun.text.hit': 'Tes frappes sont {n} % plus rapides.',
   'bonusRun.text.touch': 'Tu as {n} touches par côté.',
   'bonusRun.text.float': 'Maintiens le saut et tu planes.',
-  'bonusRun.text.start': 'Tu commences chaque match à {n} : 0.',
+  'bonusRun.text.start': 'Tu commences chaque match à {n} : 0.',
   'bonusRun.text.second': 'Perds un match et rejoue-le.',
   'bonusRun.text.boots': 'Tous les rivaux courent {n} % moins vite.',
   'bonusRun.text.dizzy': 'Tous les rivaux visent moins bien.',

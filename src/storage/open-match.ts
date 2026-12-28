@@ -26,8 +26,8 @@ export interface OpenMatchTicket {
 export type OpenMatchVariant =
   | { kind: 'career'; opponent: string }
   | { kind: 'event'; weekId: string; catalogVersion: number; eventId: string; level: number }
-  /** A match of a Bonus Run (#2976): the seed of the run and the match in it. */
-  | { kind: 'run'; seed: number; step: number };
+  /** A match of a Bonus Run (#2976): the seed of the run, the match in it, and whether the Second Chance was used before it. */
+  | { kind: 'run'; seed: number; step: number; again?: true };
 /** The tab that plays the match, and when it last wrote it: another tab does not continue the same match while this is fresh. */
 export interface OpenMatchClaim { tab: string; at: number }
 export interface OpenMatch {
@@ -80,7 +80,7 @@ function variantOf(v: unknown): OpenMatchVariant | null | undefined {
   if (v.kind === 'event' && natural(v.level) && v.level <= 2 && isEventPlaylist({ kind: 'event', weekId: v.weekId, catalogVersion: v.catalogVersion, eventId: v.eventId })) {
     return { kind: 'event', weekId: v.weekId as string, catalogVersion: v.catalogVersion as number, eventId: v.eventId as string, level: v.level };
   }
-  if (v.kind === 'run') return natural(v.seed) && natural(v.step) ? { kind: 'run', seed: v.seed, step: v.step } : undefined;
+  if (v.kind === 'run') return natural(v.seed) && natural(v.step) ? { kind: 'run', seed: v.seed, step: v.step, ...(v.again === true && { again: true }) } : undefined;
   return undefined;
 }
 
