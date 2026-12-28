@@ -165,7 +165,7 @@ describe('layer order', () => {
   };
   /** Exact upward imports, each with its reason. `type` means the import is erased at build time. */
   const UPWARD: Record<string, { to: string; kind: 'type' | 'runtime'; why: string }[]> = {
-    'i18n/context/screens.ts': [
+    'i18n/context/cosmetics.ts': [
       { to: 'data', kind: 'runtime', why: 'Tool/test-only translator context derives item slots from the canonical cosmetic catalogue; never imported by the game' },
     ],
   };
