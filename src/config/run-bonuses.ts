@@ -52,8 +52,8 @@ export function isRunRules(v: unknown): v is RunRules {
     && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks);
 }
 /**
- * Rules of a match that pays gold and XP and counts nowhere else (statistics, streak, quests, achievements, scores): a playtest
- * (#2982) or a match of a Bonus Run (#2976). The server's queries say the same as `rules->'moves'` and `rules->'run'`.
+ * Rules of a match that pays gold and XP and stays out of statistics, streak, quests and scores: a playtest (#2982) or a match of a
+ * Bonus Run (#2976). Its gold raises the lifetime gold, so of the achievements only `goldearned` moves. The server's queries say the same as `rules->'moves'` and `rules->'run'`.
  */
 export const offRecordRules = (r: { moves?: unknown; run?: unknown } | null | undefined): boolean => r?.moves !== undefined || r?.run !== undefined;
 export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boolean {
