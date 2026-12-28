@@ -3,19 +3,24 @@ import { swingPath } from '../swing';
 import type { PartFrame, SkinPart } from '../types';
 import { edgesAt } from '../wrap-band';
 import { fillStroke } from './hat';
-import { beginHelmet, clipOutsideFace, eyeOpening, inFaceFrame } from './helmet-face';
+import { beginHelmet, clipOutsideFace, eyeOpening, inFaceFrame, maskInside } from './helmet-face';
 
 const PLUM = '#6b5aa8', DARK = '#3a2f6e', MID = '#4b3d86', EDGE = '#241b4a', LIGHT = '#9184cc', GOLD = '#ffd25a', GOLD_EDGE = '#8a6200', BEAK = '#ff9d2e';
 
 type Ctx = CanvasRenderingContext2D;
 
+const hood = (ctx: Ctx): void => {
+  ctx.beginPath(); ctx.moveTo(-26, 30); ctx.quadraticCurveTo(-33, 8, -29, -15); ctx.quadraticCurveTo(-19, -5, -2, -6); ctx.quadraticCurveTo(15, -6, 27, -15);
+  ctx.quadraticCurveTo(33, 8, 29, 28); ctx.quadraticCurveTo(22, 35, 9, 31); ctx.quadraticCurveTo(-10, 39, -26, 30); ctx.closePath();
+};
+
 /** Owl hood down to the cheeks: two feather tufts, large round eye discs and a small beak. Eyes and mouth stay free (+x = front). */
 export const owlmask: SkinPart = {
   id: 'owlmask', anchor: 'head-top', swatch: PLUM,
+  drawBehind(ctx, f) { maskInside(ctx, f, DARK, hood); },
   draw(ctx, f) {
     beginHelmet(ctx, f, eyeOpening, 1.8);
-    ctx.beginPath(); ctx.moveTo(-26, 30); ctx.quadraticCurveTo(-33, 8, -29, -15); ctx.quadraticCurveTo(-19, -5, -2, -6); ctx.quadraticCurveTo(15, -6, 27, -15);
-    ctx.quadraticCurveTo(33, 8, 29, 28); ctx.quadraticCurveTo(22, 35, 9, 31); ctx.quadraticCurveTo(-10, 39, -26, 30); ctx.closePath(); fillStroke(ctx, PLUM, EDGE);
+    hood(ctx); fillStroke(ctx, PLUM, EDGE);
     // feather marks on the forehead
     ctx.strokeStyle = LIGHT; ctx.lineWidth = 1.6;
     for (const [x, y] of [[-19, 2], [-9, 0], [1, -1], [12, 0], [22, 1], [-23, 11]]) { ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.quadraticCurveTo(x, y + 4.5, x + 3, y); ctx.stroke(); }

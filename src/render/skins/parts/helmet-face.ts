@@ -33,7 +33,14 @@ export function beginHelmet(ctx: CanvasRenderingContext2D, f: PartFrame, opening
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lineWidth;
 }
 
-/** Opening of an animal mask in the face frame: a round hole for each eye and a bridge between them, wide enough for a single eye too. */
+/** Opening of an animal mask in the face frame: a round hole for each eye and a smooth bridge between them, wide enough for a single eye too. */
 export function eyeOpening(ctx: CanvasRenderingContext2D): void {
-  ctx.moveTo(-2, -7.6); ctx.ellipse(-8, 0, 8, 8.6, 0, -0.9, 0.9, true); ctx.lineTo(3, 6.7); ctx.ellipse(8, 0, 8, 8.6, 0, Math.PI - 0.9, Math.PI + 0.9, true); ctx.closePath();
+  ctx.moveTo(-4.37, -7.66); ctx.ellipse(-8, 0, 8, 8.6, 0, -1.1, 1.1, true); ctx.quadraticCurveTo(0, 5.27, 4.37, 7.66);
+  ctx.ellipse(8, 0, 8, 8.6, 0, Math.PI - 1.1, Math.PI + 1.1, true); ctx.quadraticCurveTo(0, -5.27, -4.37, -7.66); ctx.closePath();
+}
+
+/** Behind the body: the front hole reaches past the edge of the head, so the inside of the `hood` shows there, not the sky. */
+export function maskInside(ctx: CanvasRenderingContext2D, f: PartFrame, fill: string, hood: Path): void {
+  ctx.save(); hatTransform(ctx, f, true); hood(ctx); ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+  inFaceFrame(ctx, f, c => { c.beginPath(); eyeOpening(c); c.fillStyle = c.strokeStyle = fill; c.lineWidth = 1; c.fill(); c.stroke(); });
 }
