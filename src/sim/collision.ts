@@ -3,12 +3,12 @@ import { collideNet } from './ball';
 import { wobble } from './blob';
 import { STAND } from './moves-port';
 import { pickPlan } from './bot';
-import { rallyFactor, runOf, sizeOf, touchLimit } from './side';
+import { mateOf, opp, rallyFactor, runOf, sideOf, sizeOf, touchLimit } from './side';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot } from './math';
 import { pointFor } from './rules';
-import type { BallState, BlobState, MatchConfig, MatchState, Side } from './types';
+import type { BallState, BlobState, MatchConfig, MatchState, Place } from './types';
 import { SIM_VERSION } from './version';
 
 /** Legacy `circleHit(cx, cy, r, b)`; `ball`/`ballR` were globals. */
@@ -27,17 +27,18 @@ function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: numb
   return false;
 }
 
-export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng, out: SimEvent[]): void {
-  const b = m.blobs[idx], ball = m.ball, k = sizeOf(cfg, idx), powerK = cfg.bounceK * runOf(cfg).hit[idx];
+export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig, rng: Rng, out: SimEvent[]): void {
+  const idx = sideOf(place), b = m.blobs[place]!, ball = m.ball, k = sizeOf(cfg, idx), powerK = cfg.bounceK * runOf(cfg).hit[idx];
   const fromX = ball.x, fromY = ball.y;
+  const mateCd = mateOf(m, place)?.cd ?? 0, fresh = b.cd === 0 && mateCd === 0;   // two teammates at one ball: one touch (#3000)
   // legacy used bitwise `|`: both circles are always tested, upper first
   // Speed-up rally (#1697): this hit is touch `rally + 1`; while the cool-down runs it is the touch already counted. Capped, so the ball never outruns the walls' and the net's reach.
-  const rallyK = cfg.speedUp ? rallyFactor(m.stats.rally + (b.cd === 0 ? 1 : 0)) : 1;
-  if (cfg.moves?.passes(m, idx, cfg, rallyK, out)) return;
+  const rallyK = cfg.speedUp ? rallyFactor(m.stats.rally + (fresh ? 1 : 0)) : 1;
+  if (cfg.moves?.passes(m, place, cfg, rallyK, out)) return;
   const s = cfg.moves?.shape(b) ?? STAND, half = s.half * k, normal = { x: 0, y: -1 };
   const hitUp = circleHit(ball, cfg.ballR, powerK, rallyK, b.x, b.y - s.upY * k, s.upR * k, b, half, normal);
   const hitLow = circleHit(ball, cfg.ballR, powerK, rallyK, b.x, b.y - s.lowY * k, s.lowR * k, b, half, normal);
-  if (hitUp || hitLow) cfg.moves?.hit(m, idx, cfg, rallyK, normal.x, normal.y, out);
+  if (hitUp || hitLow) cfg.moves?.hit(m, place, cfg, rallyK, normal.x, normal.y, out);
   if ((hitUp || hitLow) && (cfg.simVersion ?? SIM_VERSION) >= 7 && collideNet(m, cfg, out, fromX, fromY)) {
     // Keep the net correction from gifting the ball height. The pressing player
     // yields the smallest horizontal space that clears both collision circles.
@@ -53,21 +54,22 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     }
     if (b.x !== priorX) b.vx = 0; // blocked, as at the post; the hit impulse is already set
   }
-  if ((hitUp || hitLow) && b.cd === 0) {
+  if ((hitUp || hitLow) && b.cd === 0 && mateCd > 0) b.cd = mateCd;   // joins the teammate's touch
+  if ((hitUp || hitLow) && fresh) {
     b.cd = 8;
-    if (ball.lastHitBy !== idx) { m.touches[idx] = 0; m.touches[1 - idx] = 0; }
+    if (ball.lastHitBy !== idx) { m.touches[idx] = 0; m.touches[opp(idx)] = 0; }
     m.touches[idx]++;
     ball.lastHitBy = idx;
     m.stats.rally++; m.stats.touches[idx]++;
     const speed = hypot(ball.vx, ball.vy) / rallyK;   // the speed-up makes no smash
     const smash = speed > (HIT_SPEED + 1.5) * powerK;   // nor does Hard Hit (#2976)
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
-    out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y });
+    out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y, ...(place > 1 && { place }) });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
-    if (cfg.isBot[idx]) pickPlan(m, idx, cfg, rng);
+    if (cfg.isBot[place]) pickPlan(m, place, cfg, rng);
     if (m.touches[idx] > touchLimit(cfg, idx)) {
       m.stats.faults[idx]++;
-      pointFor(m, (1 - idx) as Side, cfg, out, 'touches', true);
+      pointFor(m, opp(idx), cfg, out, 'touches', true);
     }
   }
 }

@@ -25,7 +25,7 @@ export function playMatch(level: number, seed: number, side: Side): boolean {
   const drive: typeof botControl = (m, idx, c, rng) => {
     if (idx === side) return botControl(m, idx, c, rng);
     // The match rolls every bot's noise from the new `err`; rescale it to the previous bot's own value.
-    const bt = m.bots[idx], noise = bt.noise;
+    const bt = m.bots[idx]!, noise = bt.noise;
     bt.noise = noise * (prev.err / cur.err);
     try { return previousBotControl(m, idx, prevCfg, rng); } finally { bt.noise = noise; }
   };

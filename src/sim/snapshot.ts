@@ -63,7 +63,7 @@ export function snapshotMatch(m: MatchState): MatchSnapshot {
 
 /** A copy writes the fields `from` has; the moves (#2982) are the only ones a match may lack. */
 function dropOldMoves(to: MatchState, from: MatchState): void {
-  for (const i of [0, 1] as const) if (!from.blobs[i].mv) clearMoves(to.blobs[i]);
+  from.blobs.forEach((b, i) => { const held = to.blobs[i]; if (held && !b.mv) clearMoves(held); });
 }
 
 /** Puts `s` back into `m` in place: `blobs`, `ball` and `trail` stay the objects the live getters hold. */
