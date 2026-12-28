@@ -129,15 +129,16 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     const others = rooms.filter(r => r.room !== v.token).sort((a, b) => Number(b.friend) - Number(a.friend) || Number(a.taken >= a.places) - Number(b.taken >= b.places));
     const cards = [...(mine ? [roomCard({ room: v.token!, friend: false, places: v.settings.places, taken: v.players.length, rules: v.settings.rules }, mine.me ? t('cup.mine') : t('cup.of', { name: mine.look.name }), true)] : []),
       ...others.map(r => roomCard({ ...r, friend: r.friend && !r.open }, t('cup.of', { name: r.look.name }), false))];
-    const say = state === 'failed' ? t('cup.offline') : v.reason ? t(REASONS[v.reason]) : '', note = say ? `<p class="cup-note" role="status">${esc(say)}</p>` : '';
+    const say = state === 'failed' ? t('cup.offline') : v.reason ? t(REASONS[v.reason]) : '';
     writeTop('', []);
     const p = ctx.session.profile, colorEffects = ctx.query.features.skins;
-    if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>${note}`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
+    if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
     else if (state === 'ready') writeMain(`${beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })}<h3 class="st-none">${esc(t('cup.none'))}</h3><p class="st-none-text">${esc(t('cup.noneText'))}</p>`,
       [p ? profileFigure(p, 'neutral', colorEffects) : { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }]);
     else writeMain(`<p class="cup-note" role="status">${esc(t(state === 'failed' ? 'cup.offline' : 'cup.connecting'))}</p>`, []);
     refocus(main, held);
-    writeFoot(`${state === 'failed' ? `<span class="left">${button('reload', 'cup.rejoin')}</span>` : ''}${button('create', 'cup.create', 'primary')}`);
+    // Below the rooms the note would be out of sight on a small screen; the foot always shows.
+    writeFoot(`${say && (cards.length || state !== 'failed') ? `<p role="status">${esc(say)}</p>` : ''}${state === 'failed' ? `<span class="left">${button('reload', 'cup.rejoin')}</span>` : ''}${button('create', 'cup.create', 'primary')}`);
   }
 
   function drawRoom(v: CupView): void {
