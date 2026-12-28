@@ -127,6 +127,8 @@ The course of a run is pure data in `game/run.ts` (`RunState`): seed, wins, pick
 
 A run match pays by itself (`runAward` in `profile/economy.ts`, client and server): 1 gold and 3 XP per own point and 1 XP per smash, times the bot factor, also when it is lost or given up. Points from the Head Start bonus are not paid, and neither is a set, a win or taking part. The ticket request names the run in `rules.run`; the server gives a ticket only for the standard rules, a profile and the bot level of that step, and replays the log with the same bonuses. `offRecordRules` keeps such tickets out of statistics, streaks, quests and the admin count. The gold still raises the lifetime gold, so the achievement for earned gold moves, as after a playtest; no other achievement does. The run as a whole is never reported.
 
+The tile on the play screen (`#mode-run`) opens the run. Between two matches the notice of `ui/components/open-match-notice.ts` shows the run on the home and the play screen; an open match or an online match comes before it, so there is one card. `bonusRunLoader.now()` reads the stored run for both without loading the course. The stored run also holds the sum of what its matches paid, only for the result.
+
 ## Lockstep (`src/net`)
 
 `src/net` is browser-free like `sim/`; only the adapter `channel-broadcast.ts` touches the browser. The import rules are in the architecture test (section `net layer`).

@@ -288,7 +288,7 @@ const modeCases: LibraryCase[] = [
       { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local + #playtest-strip:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'career', selector: '#mg-solo > .tiles > .modebtn[data-mode="bots"] + #mode-career[data-mode="career"]:last-child:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
+      { state: 'career', selector: '#mg-solo > .tiles > #mode-run + #mode-career[data-mode="career"]:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
       { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name#oc-ranked-name' },

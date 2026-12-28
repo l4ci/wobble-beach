@@ -79,7 +79,7 @@ for (const screen of ['home', 'play'] as const) {
       { state: 'confirm', selector: '[data-om-yes]', text: () => t('screens.menu.runStop') },
     ],
     async mount(fixture) {
-      const { ctx } = await screenModel(fixture, { profile: true }), root = document.getElementById('menu')!;
+      const { ctx } = choose ? await screenModel(fixture, { profile: true }) : await serviceModel(fixture, { account: 'signed-in', profile: true }), root = document.getElementById('menu')!;
       ctx.career = careerPorts(fixture); ctx.bonusRun = bonusRunPorts(fixture, now);
       ctx.openMatch = { ...ports('open'), view: () => null, run: { view: () => now, go: () => fixture.emit({ name: 'run.open' }), stop: () => fixture.emit({ name: 'run.stop' }) } };
       const handle = choose ? mountHomeMenu(ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, ctx);

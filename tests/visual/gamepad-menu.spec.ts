@@ -285,7 +285,7 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     }
     expect([...reached].filter(id => all.includes(id)).sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
     // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
-    expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'oc-cup', 'mode-bot', 'mode-bots', 'mode-career', 'mode-2p', 'mode-tournament', 'playtest-strip']);
+    expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'oc-cup', 'mode-bot', 'mode-run', 'mode-career', 'mode-bots', 'mode-2p', 'mode-tournament', 'playtest-strip']);
   });
 }
 
