@@ -214,11 +214,12 @@ test.describe('news icon on the home', () => {
 
 test.describe('phone icon and unread badge', () => {
   test.use({ locale: 'en-US' });
-  test('icon shows the unread count and clears once opened @desktop @mobile', async ({ page }) => {
+  test('icon shows a dot for unread posts, its name has the count, and it clears once opened @desktop @mobile', async ({ page }) => {
     await boot(page);
     const icon = page.locator('#m-news-icon');
     await expect(icon).toBeVisible();
-    await expect(page.locator('#m-news-badge')).toHaveText(String(UNREAD));
+    await expect(page.locator('#m-news-badge')).toBeVisible();
+    await expect(page.locator('#m-news-badge')).toHaveText('');
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
     const i = await icon.evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: window.innerWidth }; });
     expect(i.t).toBeLessThan(80); expect(i.r).toBeLessThanOrEqual(i.w);   // top-right rail, inside the viewport
@@ -228,7 +229,7 @@ test.describe('phone icon and unread badge', () => {
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
     await page.click('#m-news-back');
-    await expect(page.locator('#m-news-badge')).toHaveText(String(UNREAD - 1));   // the others are still unread
+    await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD - 1} unread`);   // the others are still unread
     await icon.click();
     for (let i = 1; i < UNREAD; i++) await page.click('#m-news-prev');   // the unread posts are the newest ones
     await page.click('#m-news-back');

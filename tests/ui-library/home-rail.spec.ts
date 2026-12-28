@@ -2,12 +2,12 @@ import { openCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { homeFactor, expectPx } from './scale';
 
-// #2588: the leaderboard icon is the third round icon of the home rail, directly below Replays, and the rail still fits every window.
+// #2588: the leaderboard icon is the round icon beside Replays in the row at the top right (#3080); on an upright phone the icons are a column, news on top.
 const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];
-const OTHERS = ['#m-profile1', '#m-gold', '#m-news-icon', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+const OTHERS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
 for (const viewport of SIZES) {
-  test(`Home rail #2588: leaderboard icon below Replays, 32px, over nothing at ${viewport}`, async ({ page }) => {
+  test(`Home rail #2588: leaderboard icon beside Replays, 32px, over nothing at ${viewport}`, async ({ page }) => {
     await openCase(page, 'home-account-signed-in', { query: `&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await frame.locator('#m-board1').evaluate(async el => {
@@ -24,9 +24,12 @@ for (const viewport of SIZES) {
     const k = await homeFactor(frame);   // 32 px in the home's own lengths: the rail follows --home-k (#2584)
     // Measured at 1280x800: 34.45 for 32 x 1.077 (fractional zoom snapping, 0.01 px).
     expectPx(board!.w, 32, k, 'rail icon width', 0.05); expectPx(board!.h, 32, k, 'rail icon height', 0.05);
-    expect(Math.abs(board!.x - replays!.x)).toBeLessThanOrEqual(1);
-    expect(board!.y - (replays!.y + replays!.h), 'directly below Replays, in the rail gap').toBeGreaterThanOrEqual(0);
-    expect(board!.y - (replays!.y + replays!.h)).toBeLessThanOrEqual(replays!.y - (news!.y + news!.h) + 1);
+    const upright = w <= 600 && h > w;
+    const [first, last, cross] = upright ? [news!, replays!, 'x'] as const : [replays!, news!, 'y'] as const;
+    const end = (b: typeof first) => upright ? b.y + b.h : b.x + b.w, start = (b: typeof first) => upright ? b.y : b.x;
+    expect(Math.abs(board![cross] - replays![cross]), 'one line').toBeLessThanOrEqual(1);
+    expect(start(board!) - end(first), 'between the other two').toBeGreaterThanOrEqual(0);
+    expect(Math.abs((start(board!) - end(first)) - (start(last) - end(board!))), 'even gaps').toBeLessThanOrEqual(1);
     expect(board!.x + board!.w).toBeLessThanOrEqual(w);
     expect(board!.y + board!.h).toBeLessThanOrEqual(h);
     expect(rail.name).toBeTruthy();

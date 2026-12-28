@@ -225,7 +225,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   expect.soft(metrics.ballFilter).toBe('none');
   expect.soft(metrics.shadowFilter).toContain('drop-shadow');
   expect.soft(metrics.shadowAnimation).toBe('none');
-  const numeric = await page.locator('.me-xp, .lvring b').evaluateAll(els => els.map(el => getComputedStyle(el).fontVariantNumeric));
+  const numeric = await page.locator('.me-xp, .pf-level').evaluateAll(els => els.map(el => getComputedStyle(el).fontVariantNumeric));
   for (const value of numeric) expect.soft(value).toBe('tabular-nums');
   const wrapping = await page.locator('#account-status,#account-del-text').evaluateAll(els => els.map(el => getComputedStyle(el).textWrapStyle));
   expect(wrapping.length).toBe(2);

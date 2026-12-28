@@ -67,7 +67,7 @@ test('a reload in the middle of a rally continues the same match from the pause 
   // The open card names the limit (#2733, #2407 AC-13): the whole day is left, because the harness clock starts again at the reload.
   await expect(notice.locator('[data-om-time]')).toHaveText(/^Finish within 24 hours and (0 minutes|1 minute)$/);
   // Another bot start is closed with its reason.
-  await expect(page.locator('#m-step1 [data-quick="bot"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('#m-again')).toHaveAttribute('aria-disabled', 'true');
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).not.toBeNull();
 
   await notice.locator('[data-om-continue]').click();
@@ -152,7 +152,7 @@ test('giving the match up from the notice ends it with its score and frees the s
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
   await home(page);
   await expect(page.locator('#m-step1 [data-open-match]')).toBeHidden();
-  await expect(page.locator('#m-step1 [data-quick="bot"]')).toHaveAttribute('aria-disabled', 'false');
+  await expect(page.locator('#m-again')).toHaveAttribute('aria-disabled', 'false');
 });
 
 // #2734: Give up on the pause screen of a bot match asks once, like the notice.

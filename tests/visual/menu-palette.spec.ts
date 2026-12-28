@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 
-// #343: the menu palette comes from the logo. Only the XP ring, the XP bar and the profile pill dot follow the wobble colour (`--p`).
-const KEPT = ['.lvring circle', '.pfpill i', '.me-xp i'];
+// #343: the menu palette comes from the logo. Only the level bar, the XP bar and the profile pill dot follow the wobble colour (`--p`).
+const KEPT = ['.pf-xp u', '.pfpill i', '.me-xp i'];
 
 /** Menu elements whose painted colours change when `--p` changes, split into the kept ones and all others, for the screen showing now. */
 async function followers(page: Page): Promise<{ kept: string[]; other: string[] }> {
@@ -27,7 +27,7 @@ async function followers(page: Page): Promise<{ kept: string[]; other: string[] 
   }, KEPT);
 }
 
-test('changing the profile colour only changes XP ring, XP bar and profile dot @desktop', async ({ page }) => {
+test('changing the profile colour only changes the level bar, XP bar and profile dot @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();

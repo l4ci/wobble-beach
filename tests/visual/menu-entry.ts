@@ -25,6 +25,12 @@ export async function openPlay(page: Page): Promise<void> {
   await expect(page.locator('#m-sub')).toBeVisible();
 }
 
+/** Opens the setup of a mode through the play screen, the one way there from the home screen (#3080). */
+export async function openSetup(page: Page, mode: 'bot' | '2p' | 'bots' = 'bot'): Promise<void> {
+  await openPlay(page);
+  await page.locator(`.modebtn[data-mode="${mode}"]`).click();
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+}
 
 /**
  * Clicks an entry of the home nav once its fly-in has finished. A press before the slide and a release during it land on

@@ -25,17 +25,14 @@ const SIZES = [
  */
 const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
-const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false, weekend = false): Promise<void> {
+async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'tournament' = 'bot', weekend = false): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await seedPage(page, { preset: PRESETS.playerGold }, ({ history }) => {
-    if (history) {
-      const st = JSON.parse(localStorage.getItem('bv.settings')!);
-      Object.assign(st, history === 'reverse' ? { lastPlayedMode: 'online', playCounts: { bot: 12, online: 3 } } : { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
-      localStorage.setItem('bv.settings', JSON.stringify(st));
-    }
-  }, { history });
+  await seedPage(page, { preset: PRESETS.playerGold }, ({ mode }) => {
+    const st = JSON.parse(localStorage.getItem('bv.settings')!);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: mode, playCounts: { [mode]: 5 } }));
+  }, { mode });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
@@ -46,7 +43,7 @@ async function openHome(page: Page, width: number, height: number, history: bool
 }
 
 test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
-  const selectors = ['#m-inv1', '#m-quests', '#m-ach1', '#m-playbig', '[data-quick="bot"]', '#m-event', '[data-quick="online"]'];
+  const selectors = ['#m-inv1', '#m-quests', '#m-ach1', '#m-playbig', '#m-event', '#m-again'];
   const measure = () => page.evaluate(selectors => {
     const boxes = selectors.map(selector => document.querySelector(selector)!.getBoundingClientRect());
     const entriesHeight = Math.max(...boxes.map(b => b.bottom)) - Math.min(...boxes.map(b => b.top));
@@ -54,7 +51,7 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
   }, selectors);
   await openHome(page, 390, 844);
   const portrait = await measure();
-  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 78, 40, 40, 40]);
+  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 58, 40, 40]);
   for (const [width, height] of [[844, 390], [740, 360], [640, 360]]) {
     await openHome(page, width, height);
     const landscape = await measure();
@@ -69,7 +66,7 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
 
 for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
   test(`home fits ${name}${label}: every control inside the screen and none over another @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const boxes: { id: string; x: number; y: number; w: number; h: number }[] = [];
     for (const id of CONTROLS) {
       const el = page.locator(id).first();
@@ -77,7 +74,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const b = (await el.boundingBox())!;
       boxes.push({ id, x: b.x, y: b.y, w: b.width, h: b.height });
     }
-    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1', '#m-news-icon', '#m-replays1', '#settings-button', '[data-quick="bot"]', '[data-quick="online"]']));
+    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1', '#m-news-icon', '#m-replays1', '#settings-button', '#m-event', '#m-again']));
     for (const b of boxes) {
       expect(b.x, `${b.id} left`).toBeGreaterThanOrEqual(0);
       expect(b.y, `${b.id} top`).toBeGreaterThanOrEqual(0);
@@ -95,7 +92,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 
   test(`home ${name}${label}: bottom-bar entries are at least 44px, top icons stay 32px, Spielen is centred @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     for (const id of ['#m-inv1', '#m-quests', '#m-ach1']) {
       const b = await page.locator(id).boundingBox();
       if (!b) continue;
@@ -109,7 +106,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       expectPx(b.width, 32, zoom, `${id} width`); expectPx(b.height, 32, zoom, `${id} height`);   // measured at 1280x800: 38.390625 for 32 x 1.2
     }
     // The quick-play chips are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
-    for (const id of ['[data-quick="bot"]', '#m-event', '[data-quick="online"]']) {
+    for (const id of ['#m-event', '#m-again']) {
       const b = (await page.locator(id).boundingBox())!;
       expect(b.height, `${id} height`).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);   // phones in landscape get the smaller chips (#1096)
       expect(b.height, `${id} height`).toBeLessThanOrEqual(56);
@@ -119,7 +116,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 
   test(`home ${name}${label}: the quest entry stays clear of the brand @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const quest = (await page.locator('#m-quests').boundingBox())!;
     const brand = await page.evaluate(() => {   // the glyphs of the logo words and the tagline, not their full-width blocks
       const ink = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
@@ -138,7 +135,7 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
     }
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const figure = () => page.evaluate(() => {
       const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
       const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
@@ -173,20 +170,19 @@ test('home: Tab reaches every entry and the focus mark shows @desktop', async ({
   const seen = new Set<string>(), marks = new Map<string, string>();
   await page.keyboard.press(tab);
   for (let i = 0; i < 30; i++) {
-    const id = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? el.id || el.dataset.quick || '' : ''; });
+    const id = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? el.id : ''; });
     if (id) { seen.add(id); marks.set(id, await focusMark(page.locator(':focus'))); }
     await page.keyboard.press(tab);
   }
-  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
+  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'm-event', 'm-again', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
 });
 
 
 for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
-  test(`home history fits ${name}${label}: three chips, bounded heights and no overlap @desktop`, async ({ page }) => {
-    await openHome(page, width, height, true, weekend);
-    await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
-    const selectors = ['[data-quick="tournament"]', '#m-event', '[data-quick="2p"]'];
-    await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(3);
+  test(`home row above the bar fits ${name}${label}: event and the longest Again, bounded heights and no overlap @desktop`, async ({ page }) => {
+    await openHome(page, width, height, 'tournament', weekend);
+    const selectors = ['#m-event', '#m-again'];
+    await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(2);
     const boxes = [];
     for (const selector of selectors) {
       const b = (await page.locator(selector).boundingBox())!;
@@ -212,27 +208,11 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 }
 
-
-test('home history: Tab follows last, event, most played @desktop', async ({ page, browserName }) => {
-  await openHome(page, 844, 390, true);
-  await page.locator('[data-quick="tournament"]').focus();
-  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await page.keyboard.press(tab);
-  await expect(page.locator('#m-event')).toBeFocused();
-  await page.keyboard.press(tab);
-  await expect(page.locator('[data-quick="2p"]')).toBeFocused();
-});
-
-
-for (const { label, weekend } of CLOCKS) test(`home reversed history${label}: Online, event, Bot share visual and Tab order @desktop`, async ({ page, browserName }) => {
-  await openHome(page, 844, 390, 'reverse', weekend);
-  const selectors = ['[data-quick="online"]', '#m-event', '[data-quick="bot"]'];
-  const boxes = await Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
-  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
-  expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
-  await page.locator(selectors[0]).focus();
-  for (const selector of selectors.slice(1)) {
-    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    await expect(page.locator(selector)).toBeFocused();
-  }
+for (const { label, weekend } of CLOCKS) test(`home row above the bar${label}: event, then Again, in visual and Tab order @desktop`, async ({ page, browserName }) => {
+  await openHome(page, 844, 390, 'tournament', weekend);
+  const [event, again] = await Promise.all(['#m-event', '#m-again'].map(selector => page.locator(selector).boundingBox()));
+  expect(event!.x + event!.width).toBeLessThanOrEqual(again!.x);
+  await page.locator('#m-event').focus();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('#m-again')).toBeFocused();
 });

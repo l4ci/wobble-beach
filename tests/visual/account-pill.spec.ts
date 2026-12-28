@@ -45,12 +45,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const saveFailedSuffix = locale === 'de-DE' ? 'Synchronisation fehlgeschlagen' : 'Sync failed';
       const guestLabel = new RegExp(` · ${guestSuffix}$`), saveFailedLabel = new RegExp(` · ${saveFailedSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
-      // The Friends tile sits after the wardrobe for a signed-out player too (#2542), at the signed-in place; Replays sits in the top-right rail.
+      // The Friends tile sits after the wardrobe for a signed-out player too (#2542), at the signed-in place; Replays and News sit in the row at the top right (#3080).
       await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1:not([hidden]):last-child')).toBeVisible();
       await expect(page.locator('#m-friends1-badge:not([hidden]), #m-friends1-online:not([hidden])')).toHaveCount(0);
       expect(await visibleTiles(page)).toEqual({ left: 2, right: 2 });
       await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
-      await expect(page.locator('#m-step1 .home-rail > #m-news-icon + #m-replays1')).toBeVisible();
+      await expect(page.locator('#m-step1 .home-rail > #m-replays1 + #m-board1 + #m-news-icon')).toBeVisible();
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('aria-label', /^.+ · .+ · /);
       await expect(button).toHaveAttribute('aria-label', guestLabel);

@@ -361,7 +361,7 @@ for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null
   await expect(page.locator('#ob-lang')).toBeHidden();
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
       const badge = page.locator('#m-news-badge');
-      if (await badge.isVisible()) await expect(badge).toHaveText('1');
+      if (await badge.isVisible()) await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', /1/);
     });
   });
 }

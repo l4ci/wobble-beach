@@ -6,7 +6,7 @@ import { replayFixture } from '../support/replay-fixture';
 import { stubApi } from '../support/cloud-api';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
-import { openPlay, settleHome } from './menu-entry';
+import { openPlay, settleHome, openSetup } from './menu-entry';
 import { collectPageErrors } from '../support/page-errors';
 import { submitOnboarding } from '../support/onboarding';
 
@@ -94,7 +94,7 @@ for (const initial of ['en', 'de']) {
     await page.goto(`/dist/${initial}/?wbdebug=1`);
     await page.evaluate(() => window.__tick(5));
     await settleHome(page);
-    await page.click('[data-quick="bot"]'); await page.click('#m-play');
+    await openSetup(page); await page.click('#m-play');
     await page.evaluate(() => { window.__tick(200); window.__wbDebug!.setScore([3, 2]); });
     await page.click('#menubtn');
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
@@ -169,7 +169,7 @@ test('URL navigation stateful replay viewer falls back to the library on fresh l
 test('URL navigation live match: Back pauses, Stay cancels and Leave returns to setup @desktop', async ({ page }) => {
   await boot(page);
   await settleHome(page);
-  await page.click('[data-quick="bot"]');
+  await openSetup(page);
   await page.click('#m-play');
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await page.goBack();
@@ -190,7 +190,7 @@ test('URL navigation live match: Back pauses, Stay cancels and Leave returns to 
 test('URL navigation settings Back restores a paused match and tournament without Leave/Stay @desktop', async ({ page }) => {
   await boot(page);
   await settleHome(page);
-  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await openSetup(page); await page.click('#m-play');
   await page.click('#menubtn');
   await expect(page).toHaveURL(/#\/match\/bot\/pause$/);
   await page.click('#p-settings');
@@ -239,7 +239,7 @@ test('URL navigation settings Back restores the result without leaving or resett
 test('URL navigation Leave and Stay accept native touch @mobile', async ({ page }) => {
   await boot(page);
   await settleHome(page);
-  await page.locator('[data-quick="bot"]').tap(); await page.locator('#m-play').tap();
+  await page.locator('#m-playbig').tap(); await page.locator('.modebtn[data-mode="bot"]').tap(); await page.locator('#m-play').tap();
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await page.goBack();
   await expect(page.locator('#navigation-leave')).toBeVisible();
@@ -313,7 +313,7 @@ test('URL navigation replay token over a live match uses the existing Leave/Stay
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await settleHome(page);
-  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await openSetup(page); await page.click('#m-play');
   await page.evaluate(() => { location.hash = 'replay=route-live'; });
   await expect(page.locator('#navigation-leave')).toBeVisible();
   expect(page.url()).not.toContain('route-live');
@@ -332,7 +332,7 @@ test('URL navigation account token supersedes a pending Leave/Stay choice @deskt
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await settleHome(page);
-  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await openSetup(page); await page.click('#m-play');
   await page.goBack();
   await expect(page.locator('#navigation-leave')).toBeVisible();
   await page.evaluate(() => { location.hash = 'account-token=new-account-link'; });

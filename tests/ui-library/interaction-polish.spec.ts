@@ -128,17 +128,14 @@ test.describe('interaction polish', () => {
     }
   });
 
-  test('reduced motion leaves no infinite animation running on home; the Play icon bobs otherwise (#2017)', async ({ page }) => {
-    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-      await page.emulateMedia({ reducedMotion });
-      const frame = await open(page, 'home-profile');
-      await expect(frame.locator('.home-go .go-icon')).toBeVisible();
-      const loops = await frame.locator('body').evaluate(() => document.getAnimations()
-        .filter(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
-        .map(a => `${(a.effect as KeyframeEffect).target?.getAttribute('class') ?? '?'}:${(a as CSSAnimation).animationName}`));
-      if (reducedMotion === 'reduce') expect(loops).toEqual([]);
-      else expect(loops.some(loop => loop.includes('go-icon') && loop.endsWith(':go-bob'))).toBe(true);
-    }
+  test('reduced motion leaves no infinite animation running on home (#2017)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const frame = await open(page, 'home-profile');
+    await expect(frame.locator('#m-playbig')).toBeVisible();
+    const loops = await frame.locator('body').evaluate(() => document.getAnimations()
+      .filter(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
+      .map(a => `${(a.effect as KeyframeEffect).target?.getAttribute('class') ?? '?'}:${(a as CSSAnimation).animationName}`));
+    expect(loops).toEqual([]);
   });
 
   test('cartoon surfaces retain their active fill and the search indicator buttons sink on press', async ({ page }) => {

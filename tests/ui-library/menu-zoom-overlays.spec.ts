@@ -153,10 +153,10 @@ test('at factor 1.6 the icon tooltip, reaction wheel and arrow focus land on the
     doc.getElementById('m-inv1')!.focus();
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowUp']) {
       keyboard.menuKey(new KeyboardEvent('keydown', { key, code: key }));
-      seen.push(doc.activeElement?.id || (doc.activeElement as HTMLElement | null)?.dataset.quick || '?');
+      seen.push(doc.activeElement?.id || '?');
     }
     return seen;
   });
   expect(path.slice(0, 4)).toEqual(['m-playbig', 'm-quests', 'm-playbig', 'm-inv1']);
-  expect(['bot', 'online', 'm-event', 'm-replays1', 'm-news-icon', 'm-profile1'], `up from the wardrobe: ${path[4]}`).toContain(path[4]);
+  expect(['m-again', 'm-event', 'm-replays1', 'm-news-icon', 'm-profile1'], `up from the wardrobe: ${path[4]}`).toContain(path[4]);
 });

@@ -239,7 +239,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
           await el.scrollIntoViewIfNeeded();
           boxes.push(await el.evaluate(el => {
             const r = el.getBoundingClientRect();
-            return { id: el.id || el.getAttribute('data-quick') || el.getAttribute('aria-label') || el.textContent?.trim(),
+            return { id: el.id || el.getAttribute('aria-label') || el.textContent?.trim(),
               left: r.left, top: r.top, right: r.right, bottom: r.bottom, interactive: !el.matches('#help,.helppanel,:disabled,[aria-disabled="true"]'),
               hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
           }));

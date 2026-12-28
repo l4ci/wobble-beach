@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
-import { openPlay } from './menu-entry';
+import { openPlay, openSetup } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await seedPage(page, { preset });
@@ -139,7 +139,7 @@ test('tournament setup on a tall phone keeps its close control clear of the tool
 test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 240 });
   await boot(page);
-  await page.click('[data-quick="bot"]'); await finishAnimations(page);
+  await openSetup(page); await finishAnimations(page);
   // Match setup is a card (#1441): neither its VS bar nor its ribbon title sits under the toolbar or the card's X.
   await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
   // A short screen narrows the card instead of pushing it down: the X stays clear on a smaller landscape phone too.
@@ -168,7 +168,7 @@ test('shared settings and menu leave the native tilt permission action clear @mo
   settings.devs = ['tilt', 'arrows'];
   settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['tilt'] }, recovery: {}, deleted: [] };
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) });
-  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await openSetup(page); await page.click('#m-play');
   const permission = page.locator('#tiltperm');
   await expect(permission).toBeVisible();
   const overlaps = await permission.evaluate(el => {
