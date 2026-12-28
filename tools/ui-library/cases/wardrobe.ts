@@ -21,25 +21,25 @@ const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources
 /** New uses the same wardrobe grid and bar; these ports run the canonical local purchase and equipment functions. */
 const wardrobeNew: LibraryCase = {
   ...invMeta, ...decl('wardrobe-new'), title: 'Wardrobe · New · owned and unowned',
-  description: `The latest release in the wardrobe: an owned dragon flame beside locked items, with the shared try-on, Buy and Wear controls. Inspect at desktop (1280×800) and phone (390×844) widths. ${NOTE}`,
+  description: `The latest release in the wardrobe: an owned Glass Marble beside locked balls, with the shared try-on, Buy and Wear controls. Inspect at desktop (1280×800) and phone (390×844) widths. ${NOTE}`,
   obligations: ['The menu figure is outside this frame. Gold-chip navigation and saved equipment are checked in the built game.'],
   expectations: [
     { state: 'new-first', selector: '#inv-cats > [data-chip="featured"]:first-child[aria-selected="true"]', text: () => t('screens.shop.new') },
-    { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="dragonflame"])' },
-    { state: 'locked', selector: '#inv-grid .inv-tile.locked:has([data-part="hardhat"])' },
-    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy'), act: () => click('#inv-grid [data-part="hardhat"]') },
-    { state: 'bought', selector: '#inv-grid .inv-tile.on:not(.locked):has([data-part="hardhat"])', act: () => {
-      if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="hardhat"])')) {
-        if (!document.querySelector('#inv-grid .inv-tile.locked.on:has([data-part="hardhat"])')) click('#inv-grid [data-part="hardhat"]');
+    { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:marble"])' },
+    { state: 'locked', selector: '#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])' },
+    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy'), act: () => click('#inv-grid [data-part="ball:yarn"]') },
+    { state: 'bought', selector: '#inv-grid .inv-tile.on:not(.locked):has([data-part="ball:yarn"])', act: () => {
+      if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])')) {
+        if (!document.querySelector('#inv-buy')) click('#inv-grid [data-part="ball:yarn"]');
         click('#inv-buy');
       }
     } },
-    { state: 'worn', selector: '#inv-grid .inv-tile.on:has([data-part="dragonflame"])', act: () => { click('#inv-grid [data-part="dragonflame"]'); click('#inv-buy'); } },
+    { state: 'worn', selector: '#inv-grid .inv-tile.on:has([data-part="ball:marble"])', act: () => { click('#inv-grid [data-part="ball:marble"]'); click('#inv-buy'); } },
   ],
   async mount(fixture) {
     const [{ mountInventory }, { wearItem }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
-      screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'dragonflame'], skinParts: [], gold: 500 }),
+      screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'ball:marble'], skinParts: [], gold: 500 }),
     ]);
     const p = model.ctx.session.profile!;
     const screen = mountInventory(cardRoot(), { ...model.ctx,

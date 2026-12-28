@@ -50,7 +50,7 @@ const wearables = (id: string) => cosmeticSetById(id)?.items.filter(i => !isColo
 // A7 and B3). Every other set has neither, and the colour and ball come after the wearable parts.
 const MATCHING: Readonly<Record<string, readonly string[]>> = {
   hawaii: ['ball:coconut'],
-  leprechaun: ['color:Kleeblatt'],
+  leprechaun: ['color:Kleeblatt', 'ball:luckycoin'],
   easterbunny: ['color:Ostereier', 'ball:easteregg'],
   halloweenghost: ['ball:pumpkin'],
   snowman: ['color:Schneemann', 'ball:snowball'],
@@ -63,6 +63,10 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   golfer: ['ball:golf'],
   soldier: ['color:Tarnfarbe'],
   robot: ['ball:robot'],
+  // #2938: four sets already on sale got a ball (issue decision, 2026-12-26).
+  bee: ['ball:honeycomb'],
+  cat: ['ball:yarn'],
+  sunsetdj: ['ball:vinyl'],
 };
 
 it('gives the approved sets their matching colour and ball, after the wearable parts, and no other set either (#1944)', () => {

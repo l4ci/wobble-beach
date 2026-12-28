@@ -4,7 +4,7 @@
 
 ## Online gameplay
 
-Online matches buffer local input for 2-4 ticks (about 33-67 ms at normal speed). Missing opponent input triggers joint ball/player prediction for at most eight ticks (133 ms), then waiting. Late input can visibly correct positions and ball contacts. Points, effects and results use confirmed input only; final results also await checksum agreement.
+Online matches buffer local input for 2-4 ticks (about 33-67 ms at normal speed). The host chooses the number in the handshake from five pings: half the round trip plus 8 ms to spare, and up to 16 ms when the round trip varies ([measurements](online-latency.md#one-more-tick-for-a-varying-link-2930)). Missing opponent input triggers joint ball/player prediction for at most eight ticks (133 ms), then waiting. Late input can visibly correct positions and ball contacts. Points, effects and results use confirmed input only; final results also await checksum agreement.
 
 Small corrections blend over three ticks, comparing previously displayed positions with recalculated positions before the last tick. Unchanged objects gain no offset from landings, bounces, wall contacts or post-point rolling. Large jumps display immediately. Smoothing affects neither simulation nor checksums.
 

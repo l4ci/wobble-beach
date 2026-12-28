@@ -394,7 +394,7 @@ pnpm build && PORT=20200 pnpm test:deploy
 
 ## Cloudflare relay (#3004)
 
-`TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Keep coturn running and its settings in place while Cloudflare is in use: it is the way back.
+`TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Coturn must keep running with its settings (`TURN_URLS`, `TURN_SECRET`) in place while Cloudflare is in use: it [takes over](#our-own-relay-takes-over) when Cloudflare's relay is not available, and it is the way back.
 
 Every online player contacts Cloudflare at the start of a match. The privacy pages must name Cloudflare on the live site before you switch.
 
@@ -448,12 +448,25 @@ An address is one IPv4 address or one IPv6 /64. The limits of our own relay are 
 
 | `relay` | Meaning | Log line |
 | --- | --- | --- |
-| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
+| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read; coturn serves until then | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
 | `ok` | access is available | `{"event":"relay-access","state":"ok"}` after a failure |
-| `failing` | Cloudflare gives no access | `{"event":"relay-access","state":"failing","reason":"…"}` |
-| `used-up` | the free traffic is nearly used, see below | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
+| `fallback` | our own relay has [taken over](#our-own-relay-takes-over) | `{"event":"relay-provider","relay":"own"}` |
+| `failing` | Cloudflare gives no access, and coturn is not set up | `{"event":"relay-access","state":"failing","reason":"…"}` |
+| `used-up` | the monthly stop is reached, see below, and coturn is not set up | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
 
 Reasons: `no-key` (a value is missing), `http-403` and other status codes (Cloudflare refused; check the key), `answer` (unexpected content), `timeout` (over 3 s), `network`. The API tries again every 30 seconds. The line `{"event":"relay-access","state":"not-ended"}` says that Cloudflare refused several times to end an access; the API keeps trying.
+
+### Our own relay takes over
+
+With `TURN_PROVIDER=cloudflare` and coturn set up, new relay access comes from coturn:
+
+- from the [monthly stop](#free-traffic) until the next month (UTC) begins, also after a restart of the API;
+- while Cloudflare gives no access, or has none ready for a request. The API asks Cloudflare again every 30 seconds and goes back when it answers;
+- after a start, until the sum of the month is read.
+
+Running matches keep the access they have. Players see no message; "Relay full" appears only when coturn is full too. The two players of a match may use different relays. Access from coturn has coturn's [limits](#relay-limits-in-force-and-capacity) and does not count for the month. STUN stays at Cloudflare.
+
+`/healthz` says `"relay":"fallback"` while coturn has taken over. The log says `{"event":"relay-provider","relay":"own"}`, and `"relay":"cloudflare"` when it goes back; the line before it gives the reason (`used-up` or `failing`). Without `TURN_URLS` and `TURN_SECRET` nothing takes over, and `/healthz` says `failing` or `used-up`.
 
 ### Free traffic
 
@@ -470,7 +483,7 @@ A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s ad
 
 The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
 
-At the stop, players see "Relay full" and direct matches go on. Access comes back with the next month.
+At the stop, coturn takes over until the next month begins. Without coturn, players see "Relay full" and direct matches go on. The sum stays at the limit until then, also when running matches end.
 
 To read the real number at Cloudflare, use this query; its [analytics](https://developers.cloudflare.com/realtime/turn/analytics/) are up to date within about 30 seconds. Use an API token with the permission "Account Analytics", which you keep off the server:
 
@@ -510,7 +523,7 @@ This section is about our own relay, in use with `TURN_PROVIDER=own` or empty. T
 
    Room expiry, leaving and recreating do not reset the hourly budget. Credentials expire after **300 seconds** (`TURN_TTL_SECONDS`): a seat left early gets no new credentials, and its issued REST username allows no new allocation after five minutes at most. A coturn refresh on an open allocation uses the stored key, so the short username expiry does not end running relay matches. `turnUser` can reuse a known credential of the same address while at least half the TTL remains; the hint does not replace live membership.
 
-   Each quota refusal writes a counter to the server log, without address or credential; for `address` the field `limit` says `requests` or `network`. An empty pool answers `turn` with `turnUnavailable: 'global'`, the address budget and the network limit with `address`; the client then shows a notice for that reason ("Relay full" only for `global`) and tries STUN. On a browser TURN ICE event with code 486 (allocation quota) it shows the `address` notice and drops the cached credential; the direct STUN candidates stay active. An API restart empties both ledgers; issued REST credentials stay valid at coturn until they expire.
+   Each quota refusal writes a counter to the server log, without address or credential; `relay` says which relay refused (`own` or `cloudflare`, each with its own counter), and for `address` the field `limit` says `requests` or `network`. An empty pool answers `turn` with `turnUnavailable: 'global'`, the address budget and the network limit with `address`; the client then shows a notice for that reason ("Relay full" only for `global`) and tries STUN. On a browser TURN ICE event with code 486 (allocation quota) it shows the `address` notice and drops the cached credential; the direct STUN candidates stay active. An API restart empties both ledgers; issued REST credentials stay valid at coturn until they expire.
 
    **Real relay occupancy (#1066).** coturn renews allocations past credential expiry, so the ledger underestimates occupancy. coturn therefore starts with `--prometheus` (port 9641, metric `turn_total_allocations`), and the API container reads it through `TURN_METRICS_URL=http://host.docker.internal:9641/metrics` (every 5 s). From `--total-quota` (200, `TURN_RELAY_ALLOCATIONS_MAX`) on, the API issues no credentials to new addresses (`turnUnavailable: 'global'`, the client's relay-full path); valid credentials are still reused. If the metric is empty, unreachable or older than 20 s, the ledger alone decides; it also decides when coturn emits no `turn_total_allocations` at all (no active allocation), which is expected. The address limit (#1014) is unchanged. coturn binds the metric with `--prometheus-address=${TURN_METRICS_ADDRESS:-172.17.0.1}` (supported by the pinned image 4.18.0-r0, checked with `turnserver --help`) only to the Docker bridge gateway, not to all interfaces, so only containers reach it, through `host.docker.internal`; if Eve's bridge gateway differs (`docker network inspect bridge`), set `TURN_METRICS_ADDRESS`. Check after the deploy: on Eve `curl -s http://172.17.0.1:9641/metrics | grep turn_total_allocations`; from another machine `nc -zv <Eve-IP> 9641` must fail; in operation the API log shows no steady `turn-refused` with `reason: global`.
 
