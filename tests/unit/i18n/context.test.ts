@@ -4,7 +4,7 @@ import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
 import { context } from '../../../src/i18n/context';
 import { COSMETICS } from '../../../src/data/cosmetic-records';
-import { itemContexts } from '../../../src/i18n/context/screens';
+import { itemContexts } from '../../../src/i18n/context/cosmetics';
 import type { Msg } from '../../../src/i18n/types';
 
 // Every catalogue, published or not, so a new language is checked without editing this file.

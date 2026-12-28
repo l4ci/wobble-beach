@@ -1,7 +1,7 @@
 import { icon } from './icon';
 import { registry as achievements } from '../../render/icons/achievement-registry';
 import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } from '../../profile/economy';
-import { getLang, t } from '../../i18n';
+import { getLang, t, textArrivals } from '../../i18n';
 import { esc } from '../dom';
 import { itemLabel } from '../item-label';
 import { REWARD_SOUNDS, rewardSound, type RewardSound } from '../../audio/reward-sounds';
@@ -44,6 +44,8 @@ const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
 /** Share of the duration for the bar fill on level-up; the rest is the pop. */
 const FILL_SHARE = 1 - POP_MS / BAR_MS;
 
+const levelItemText = (id: string): string => t('screens.go.levelItem', { name: itemLabel(id) });
+
 /**
  * Slim reward block (#581, #935): streak above the counters (+XP, +Gold), below it the level pill with bar
  * and, on level-up, "Level up!" under the bar. With two cards of which only one has a streak, `reserveStreak`
@@ -56,7 +58,7 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
   const streak = a.streakCount ? `<div class="awline streak">${icon('achievement:flame', achievements)} ${t('screens.go.streak', { n: a.streakCount })}</div>`
     : reserveStreak ? '<div class="awslot" aria-hidden="true">&nbsp;</div>' : '';
   const weekend = a.weekendExtraXp || a.weekendExtraGold ? `<div class="awline weekend"><b>${t('screens.weekend.title')}</b><span>${t('screens.go.xp', { n: a.weekendExtraXp ?? 0 })} · ${t('screens.go.gold', { n: a.weekendExtraGold ?? 0 })}</span></div>` : '';
-  const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${t('screens.go.levelItem', { name: esc(itemLabel(id)) })}</div>`).join('');
+  const levelItems = (a.levelItems ?? []).map(id => `<div class="awline levelitem">${esc(levelItemText(id))}</div>`).join('');
   // One line for the level-up and its gold: a second line would push the card into the stats on small screens.
   const levelUp = a.levelGold ? `<div class="awline${up ? ' levelup' : ''} levelgold">${t(up ? 'screens.go.levelUpGold' : 'screens.go.levelGold', { n: a.levelGold })}</div>`
     : up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
@@ -136,14 +138,22 @@ const NO_AWARDS: AwardTuple = [null, null];
 export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, progression: boolean, colors?: readonly [string, string]) => void {
   const container = root.querySelector<HTMLElement>('.awards')!;
   boards.add(container); listenForSkip();
-  let shownAwards: AwardTuple | null = null, shownLang = getLang(), shownColors: string | undefined;
+  let shownAwards: AwardTuple | null = null, shownLang = getLang(), shownColors: string | undefined, shownTexts = 0;
   /** Times the board's reward sound on the document timeline, like the bar, so a skip or a finished run sounds it. */
   let cue: Animation | null = null;
   return (awards, progression, colors) => {
     const current = progression ? awards : NO_AWARDS, lang = getLang(), colorKey = colors?.join();
-    if (shownAwards === current && shownLang === lang && shownColors === colorKey) return;
+    if (shownAwards === current && shownLang === lang && shownColors === colorKey) {
+      // Item names are late texts (#2947): when they arrive, only their lines change, so the bar and the sound run on.
+      if (shownTexts !== textArrivals()) {
+        shownTexts = textArrivals();
+        const ids = current.flatMap(a => a?.levelItems ?? []);
+        container.querySelectorAll('.levelitem').forEach((line, i) => { line.textContent = levelItemText(ids[i]); });
+      }
+      return;
+    }
     const fresh = shownAwards !== current;
-    shownAwards = current; shownLang = lang; shownColors = colorKey;
+    shownAwards = current; shownLang = lang; shownColors = colorKey; shownTexts = textArrivals();
     // Once per new result, not per repaint (language, colours): the same rule as a merged toast (#2349).
     if (fresh) {
       cue?.cancel(); cue = null;
