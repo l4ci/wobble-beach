@@ -37,6 +37,6 @@ export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
     && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
 }
 
-/** Answer of `GET /playtest`: whether the server takes votes now. */
-export interface PlaytestState { votes: boolean }
-export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean';
+/** Answer of `GET /playtest`: whether the server takes votes now, and whether it pairs playtest players online. */
+export interface PlaytestState { votes: boolean; online?: true }
+export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true);

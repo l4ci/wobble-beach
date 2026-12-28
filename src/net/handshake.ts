@@ -4,6 +4,7 @@ import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
 import { eventForWeek, isEventPlaylist, isObj, isPublicId, isSpectators, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist, type Spectators } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
+import { MOVES_VERSION } from '../sim/moves-port';
 import type { Channel } from './channel';
 import { HandshakeError } from './connect-error';
 import { startDelayMs } from './clock-align';
@@ -42,8 +43,9 @@ const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as 
 /** Online rules from a hello, strict: every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
 export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom)) return null;
+  if (v.moves !== undefined && v.moves !== MOVES_VERSION) return null;   // the playtest moves (#2982), only as this build plays them
   const custom = pickCustomRules(v.custom, false);
-  return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom };
+  return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: MOVES_VERSION }) };
 }
 
 /** Ball IDs must exist; the name follows the shared player-name rule (stripped, refused when empty or too long); skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
@@ -198,7 +200,7 @@ export interface GuestOptions {
   expectPlaylist?: EventPlaylist;
   /**
    * Runs on a valid `hello` before `welcome` goes out (#1329: the guest joins the host's server ticket, so the join precedes
-   * `start`). Must settle on its own (bounded); a rejection counts as settled.
+   * `start`). Must settle on its own (bounded). A `HandshakeError` refuses the match on both sides; any other rejection counts as settled.
    */
   admit?(preview: HandshakePreview): Promise<void>;
 }
@@ -233,7 +235,11 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
         o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
         preview.resolve(clonePreview(seen));
       };
-      if (o.admit) void o.admit(clonePreview(seen)).catch(() => {}).then(welcome);
+      if (o.admit) void o.admit(clonePreview(seen)).then(welcome, e => {
+        if (!(e instanceof HandshakeError)) { welcome(); return; }
+        if (done || closed) return;
+        o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid');
+      });
       else welcome();
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });

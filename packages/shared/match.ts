@@ -6,7 +6,7 @@ export type { CanonicalOutcome, Mark } from '../../src/profile/canonical-match';
 export { decideAfk, untouched } from '../../src/sim/afk-decision';
 export type { AfkEvidence } from '../../src/sim/afk-decision';
 export type { FramePair, ReplayHead, ReplayRules } from '../../src/sim/replay';
-export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
+export { LIVE_INPUT_BOUNDS, PLAIN_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
 export { ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
 // The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.

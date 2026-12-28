@@ -14,6 +14,8 @@ export interface LockstepOptions {
   delay: number;
   /** A forged frame is flagged within `checksumEvery` + `delay` + the channel's latency in ticks: the 60-tick bound holds while that sum stays below 60. */
   checksumEvery: number;
+  /** A playtest match (#2982): crouch and dive are allowed. In every other match a frame that carries one is dropped like any malformed message. */
+  moves?: boolean;
 }
 
 /** Transport-independent lockstep for one side: the frame sampled at tick t runs at t + delay, on both sides. */
@@ -84,7 +86,7 @@ export const MAX_VERIFY_LAG = 600;
  */
 export const RESEND_WINDOW = REMOTE_TICK_WINDOW;
 
-export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
+export function createLockstep({ side, delay, checksumEvery, moves = false }: LockstepOptions): Lockstep {
   if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
   if (!Number.isInteger(checksumEvery) || checksumEvery < 1) throw new RangeError(`checksumEvery ${checksumEvery}`);
 
@@ -149,6 +151,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     pushRemote(msg) {
       if ((msg.t === 'input' || msg.t === 'checksum') && msg.tick >= localTick + REMOTE_TICK_WINDOW) return;
       if (msg.t === 'input') {
+        if (!moves && (msg.frame.crouch || msg.frame.dive)) return;
         if (!remote.has(msg.tick)) {
           const fresh = canonical(msg.frame);
           remote.set(msg.tick, lastRemote && equal(lastRemote, fresh) ? lastRemote : (lastRemote = Object.freeze(fresh)));

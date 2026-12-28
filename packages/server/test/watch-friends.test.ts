@@ -24,7 +24,7 @@ type Msg = Record<string, unknown> & { t: string };
 type Name = 'host' | 'guest' | 'ann' | 'eve' | 'cid';
 
 /** `host` plays `guest` in a room with a code. `ann` is a friend of the host, `eve` one of the guest, `cid` of nobody. */
-async function world({ spectators = 'friends', watch }: { spectators?: Spectators | null; watch?: AppDeps['watch'] } = {}) {
+async function world({ spectators = 'friends', watch, playtest }: { spectators?: Spectators | null; watch?: AppDeps['watch']; playtest?: 'quick' | 'code' } = {}) {
   let now = 1_000_000;
   const { store, auth: authStore } = memoryWorld(() => now), auth = authDeps(authStore, () => now);
   const dir = await mkdtemp(join(tmpdir(), 'wobble-watch-')), journalPath = join(dir, 'journal');
@@ -62,9 +62,10 @@ async function world({ spectators = 'friends', watch }: { spectators?: Spectator
     return { ...s, pass: () => s.last('watch-pass')?.pass as string | undefined, sees: (name: Name) => (s.inbox.filter(m => m.t === 'friend-match' && m.publicId === ids[name]).at(-1)?.match ?? null) as { id: string; sim: number } | null };
   };
   const host = await socket('/signal'), guest = await socket('/signal');
-  host.send({ t: 'create' }); await until(() => !!host.last('room'));
+  const search = { t: 'quick', build: 'aaaaaaaaaaaa', playtest: true };
+  host.send(playtest === 'quick' ? search : { t: 'create', ...(playtest ? { playtest: true } : {}) }); await until(() => !!host.last('room'));
   if (spectators) host.send({ t: 'spectators', who: spectators });
-  guest.send({ t: 'join', code: host.last('room')!.code }); await until(() => !!guest.last('joined'));
+  guest.send(playtest === 'quick' ? search : { t: 'join', code: host.last('room')!.code }); await until(() => !!guest.last('joined'));
   const seats = { host: await presence('host'), guest: await presence('guest') };
   const play = async (seed = 7) => {
     host.send({ t: 'match', running: true }); await pause();
@@ -128,6 +129,12 @@ describe('friends watch a private match (#2895)', () => {
     await w.play(); await pause(1_200);
     expect([ann.sees('host'), await w.list(ann.pass())]).toEqual([null, { running: 0, matches: [] }]);
     expect([w.host.last('watch'), w.guest.last('watch')]).toEqual([undefined, undefined]);
+  });
+
+  it.each(['quick', 'code'] as const)('a playtest of a friend (%s) never has "Watch" in the friends list, whatever the host says (#2982)', async playtest => {
+    const w = await world({ playtest }), ann = await w.presence('ann');
+    await w.play(); await pause(1_200);
+    expect([ann.sees('host'), await w.list(ann.pass())]).toEqual([null, { running: 0, matches: [] }]);
   });
 
   it.each<[string, (w: World) => Promise<void>]>([

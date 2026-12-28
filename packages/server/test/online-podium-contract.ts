@@ -29,9 +29,10 @@ export function onlinePodiumContract(name: string, make: (economy?: { live?: boo
     }
     let made = 0;
     /** An online ticket of the two, settled with that winner unless `winner` is null. */
-    async function match(f: Harness, host: Player, guest: Player, winner: 0 | 1 | null, over: { ending?: MatchEnding; points?: number; issuedAt?: number } = {}): Promise<PlayedMatch> {
+    async function match(f: Harness, host: Player, guest: Player, winner: 0 | 1 | null, over: { ending?: MatchEnding; points?: number; issuedAt?: number; playtest?: true } = {}): Promise<PlayedMatch> {
       const id = `cup-${++made}`, seed = 1000 + made, m = f.store.matches, base = ticket(id, 'online', 'p');
-      const rules = over.points === undefined ? base.rules : { ...base.rules, custom: { ...base.rules.custom, on: true, points: over.points } };
+      const standard = over.playtest ? { ...base.rules, moves: 1 as const } : base.rules;
+      const rules = over.points === undefined ? standard : { ...base.rules, custom: { ...base.rules.custom, on: true, points: over.points } };
       expect(await m.issue(host.proof, host.device, { ...base, rules, seed, issuedAt: over.issuedAt ?? 100 }, limits)).toMatchObject({ kind: 'ok' });
       await m.join(guest.proof, guest.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p', declared });
       if (winner !== null) {
@@ -91,6 +92,14 @@ export function onlinePodiumContract(name: string, make: (economy?: { live?: boo
       for (const wrong of [{ ...semi, seed: 1 }, { ...semi, winner: 1 as const }, { ...semi, host: semi.guest, guest: semi.host }, short])
         expect(await bookOnlinePrize(f.store, { ...claim, matches: [wrong, other, final] })).toEqual({ kind: 'none' });
       expect(await bookOnlinePrize(f.store, { ...claim, since: 101 })).toEqual({ kind: 'none' });
+      expect(await prizes(f, claim.winner)).toEqual([]);
+    });
+    it('leaves out a playtest match, settled or open (#2982)', async () => {
+      const f = await make(), { all, claim } = await cup(f), [, other, final] = claim.matches as [PlayedMatch, PlayedMatch, PlayedMatch];
+      for (const winner of [0, null] as const) {
+        const playtest = await match(f, all[0]!, all[1]!, winner, { playtest: true });
+        expect(await bookOnlinePrize(f.store, { ...claim, matches: [playtest, other, final] })).toEqual({ kind: 'none' });
+      }
       expect(await prizes(f, claim.winner)).toEqual([]);
     });
     it('counts only matches that the server has verified to the end, for the wins and for the accounts', async () => {

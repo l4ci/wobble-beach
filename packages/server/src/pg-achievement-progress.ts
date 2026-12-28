@@ -58,9 +58,9 @@ export async function profileFacts(client: Client, accountId: string, profileId:
                AND (ticket_id IS NULL OR ticket_id NOT LIKE 'achievement:goldearned:%')) AS goldearned,
             (SELECT count(*)::int FROM referrals WHERE inviter_account_id=$1) AS invites,
             EXISTS (SELECT 1 FROM (
-              SELECT opponent_account_id AS other FROM match_tickets WHERE account_id=$1 AND mode='online' AND status='settled' AND opponent_account_id IS NOT NULL
+              SELECT opponent_account_id AS other FROM match_tickets WHERE account_id=$1 AND mode='online' AND status='settled' AND rules->'moves' IS NULL AND opponent_account_id IS NOT NULL
               UNION ALL
-              SELECT account_id FROM match_tickets WHERE opponent_account_id=$1 AND mode='online' AND status='settled' AND account_id IS NOT NULL
+              SELECT account_id FROM match_tickets WHERE opponent_account_id=$1 AND mode='online' AND status='settled' AND rules->'moves' IS NULL AND account_id IS NOT NULL
             ) played GROUP BY other HAVING count(*) > 1) AS rematch`, [accountId, profileId])).rows[0]!;
   return {
     row: await readProgress(client, accountId, profileId), claims: await accountClaimsIn(client, accountId),

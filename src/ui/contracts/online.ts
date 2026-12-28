@@ -10,7 +10,8 @@ export interface OnlineActions {
   /** Claims a friend challenge's private seat; acceptance already authorizes starting the unranked match. */
   challenge?(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; /** A match of a tournament between devices (#2892). */ bracket?: 'paid' | 'unpaid' }): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
-  quick(playlist?: EventPlaylist): void;
+  /** `playtest` (#2982): only among players who try the moves; never with a playlist. */
+  quick(playlist?: EventPlaylist, playtest?: boolean): void;
   /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself.
    * `mode` (#2926): the player's choice; a server without Turbo ends a Turbo search in `failed('ranked-turbo')`, never in a Classic one. Without `mode`, a server
    * that has both ends the search and the choice board opens. */

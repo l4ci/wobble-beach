@@ -1,4 +1,6 @@
 import { botVariant } from './match-variant';
+import { QUICK_RULES, type RuleInputs } from '../config/rules';
+import { MOVES_VERSION } from '../sim/moves-port';
 import type { Session } from './state';
 
 /** A playtest match against the bot (#2982): like a career match a transient choice of this match; the saved settings stay untouched. */
@@ -6,6 +8,20 @@ export function selectPlaytest(session: Session, level: number): void {
   if (!Number.isInteger(level) || level < 0 || level > 2) throw new RangeError('Invalid playtest bot level');
   session.matchVariant = { kind: 'playtest', level };   // replaces a career match or a weekly event
   session.mode = 'bot';
+}
+
+/** The rules of an online playtest (#2982): those of the quick match, with the moves. */
+export const PLAYTEST_RULES: RuleInputs = { ...QUICK_RULES, moves: MOVES_VERSION };
+
+/** Whether the match now playing is a playtest: against the bot, or online with the moves in the rules both sides agreed on. */
+export function isPlaytest(session: Pick<Session, 'mode' | 'matchVariant'> & { online: { rules: Pick<RuleInputs, 'moves'> } }): boolean {
+  return session.mode === 'online' ? session.online.rules.moves !== undefined : playtestLevel(session) !== null;
+}
+
+/** An online playtest that was played to its end, or one that was not; null for every other match. */
+export function onlinePlaytest(session: Session): 'finished' | 'open' | null {
+  if (session.mode !== 'online' || !isPlaytest(session)) return null;
+  return session.online.phase === 'ended' && session.online.endReason === 'over' ? 'finished' : 'open';
 }
 
 /** The bot level of the playtest match now playing, or null outside a playtest. */

@@ -566,3 +566,23 @@ it('retains an event seat lost during gameplay when the host enters settlement',
   rooms.leave(host, true);
   expect(rooms.join(created.code, member(), created.seat)).toMatchObject({ role: 'host', playlist: event });
 });
+
+describe('2982 online playtest', () => {
+  it('pairs playtest players with each other only, and gives nobody else the match to watch', () => {
+    const seen: (string | null | undefined)[] = [];
+    const rooms = createRooms({ now: () => 0, idleMs: 1000, onRoom: (_code, room) => { if (room) seen.push(room.kind); } });
+    const [normal, tester, second, third] = [member(), member(), member(), member()];
+    expect(rooms.quick(normal, 'x', 'o1')).toMatchObject({ waiting: true });
+    const waiting = rooms.quick(tester, 'x', 'o2', undefined, undefined, true);
+    expect(waiting).toMatchObject({ waiting: true });
+    seen.length = 0;
+    expect(rooms.quick(second, 'x', 'o3', undefined, undefined, true)).toMatchObject({ waiting: false, code: 'code' in waiting ? waiting.code : '' });
+    expect(seen.every(kind => kind === null)).toBe(true);
+    expect(rooms.quick(third, 'x', 'o4')).toMatchObject({ waiting: false });
+  });
+  it('a playtest search counts against the same limits as any other', () => {
+    const rooms = createRooms({ now: () => 0, idleMs: 1000, quickKeys: 1 });
+    expect(rooms.quick(member(), 'x', 'o1')).toMatchObject({ waiting: true });
+    expect(rooms.quick(member(), 'x', 'o2', undefined, undefined, true)).toEqual({ error: 'queue-full' });
+  });
+});

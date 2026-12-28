@@ -3,6 +3,7 @@ import { onlineReturnTexts } from '../../../src/ui/components/online-return-text
 import { adoptPageCertificate, pageCertificate } from '../../../src/app/online/page-certificate';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-return';
+import { PLAYTEST_RULES } from '../../../src/game/playtest';
 import { pauseGame } from '../../../src/game/session';
 import type { NetMsg } from '../../../src/net/protocol';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -52,6 +53,21 @@ describe('a new page offers the match of the closed one (#2964)', () => {
     expect(old[w.other(s)].readyState).toBe('closed');
     await w.run(2_000);
     expect(w.playing()).toBe(true);
+  }, 15_000);
+
+  it('a playtest keeps its moves over the second link that is made as soon as play stands still (#2970, #2982)', async () => {
+    const w = await world({}, 'code', PLAYTEST_RULES);
+    await w.run(3_000);
+    const old = w.net.pair!;
+    old.host.severed = old.guest.severed = true;   // the old link carries nothing, and no side hears that it ended
+    await w.until(() => w.net.pair !== old && w.net.pair!.host.readyState === 'open' && old.host.readyState === 'closed', 5_000);
+    await w.until(w.playing, 1_000);
+    const crouches = (s: 'host' | 'guest') => (w.pages[s].app.session.match.blobs[1].mv?.low ?? 0) > 0;
+    expect([crouches('host'), crouches('guest')]).toEqual([false, false]);
+    w.devs.guest.low = true;
+    await w.until(() => crouches('host') && crouches('guest'), 2_000);
+    await w.run(3_000);
+    expect(w.playing()).toBe(true);   // checksums still agree
   }, 15_000);
 
   // A search takes other steps than a code match to the same seat (`game/online-conn.ts`).
@@ -291,6 +307,18 @@ describe('when there is no way back (#2964)', () => {
     expect((p.returns.view() as { seconds: number }).seconds).toBeLessThanOrEqual(30);
     await w.run(32_000, 100);
     expect(p.returns.view()).toMatchObject({ state: 'over' });
+  });
+  it('a playtest whose moves do not load any more ends for this page, and the other player wins as today (#2982)', async () => {
+    const w = await world({}, 'code', PLAYTEST_RULES);
+    await w.run(4_000);
+    w.close('guest', 'crash'); await w.run(500);
+    w.devs.guest.moves = () => Promise.reject(new Error('offline'));
+    const p = await w.reopen('guest');
+    p.returns.go();
+    await w.run(6_000);
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+    expect([p.app.session.online.conn.phase, p.opened]).toEqual(['idle', []]);
+    await w.until(() => w.o('host').phase === 'ended');
   });
   it('the other player ended the match in the meantime', async () => {
     const w = await world();

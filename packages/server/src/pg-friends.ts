@@ -23,11 +23,11 @@ LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.
 const scores = (others: string) => `SELECT other, sum(won)::int AS won, sum(lost)::int AS lost FROM (
  SELECT t.opponent_account_id AS other, count(*) FILTER (WHERE r.winner = 0) AS won, count(*) FILTER (WHERE r.winner = 1) AS lost
  FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
- WHERE t.account_id = $1 AND t.opponent_account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+ WHERE t.account_id = $1 AND t.opponent_account_id IN (${others}) AND t.mode = 'online' AND t.rules->'moves' IS NULL AND t.status = 'settled' GROUP BY 1
  UNION ALL
  SELECT t.account_id, count(*) FILTER (WHERE r.winner = 1), count(*) FILTER (WHERE r.winner = 0)
  FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
- WHERE t.opponent_account_id = $1 AND t.account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+ WHERE t.opponent_account_id = $1 AND t.account_id IN (${others}) AND t.mode = 'online' AND t.rules->'moves' IS NULL AND t.status = 'settled' GROUP BY 1
 ) s GROUP BY other`;
 /** The friends of $1 with the score against each: one query for the whole list (AC-6 of #2329). */
 const FRIENDS = `WITH x AS (SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1)

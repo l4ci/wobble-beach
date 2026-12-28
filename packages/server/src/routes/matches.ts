@@ -93,7 +93,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
     let event: EventPlaylist | null = null;
     if (body.event) {
       const ev = weeklyEventAt(at);
-      const exact = (Object.keys(ev.rules) as (keyof typeof ev.rules)[]).every(k => rules.custom[k] === ev.rules[k]) && rules.turbo === false && rules.setsMode === 1;
+      const exact = (Object.keys(ev.rules) as (keyof typeof ev.rules)[]).every(k => rules.custom[k] === ev.rules[k]) && rules.turbo === false && rules.setsMode === 1 && rules.moves === undefined;
       if (!sameEventPlaylist(body.event, ev) || !exact) return sendMatchError(reply, MATCH_ERROR_CODES.eventUnavailable);
       event = { kind: 'event', catalogVersion: ev.catalogVersion, weekId: ev.weekId, eventId: ev.eventId };
     }
@@ -166,6 +166,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
       case 'used': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUsed);
       case 'expired': return sendMatchError(reply, MATCH_ERROR_CODES.ticketExpired);
       case 'timeout': return sendMatchError(reply, MATCH_ERROR_CODES.verifierTimeout);
+      case 'invalid-log': return sendMatchError(reply, MATCH_ERROR_CODES.invalidLog);
       // No penalty: the deploy changed the canonical version (this server cannot verify the old one; start a new ticket), or an
       // agreed idle log had no winner (slice 3).
       case 'void': return sendMatchError(reply, MATCH_ERROR_CODES.ticketVoid, { reason: res.reason });
