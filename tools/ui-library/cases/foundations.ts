@@ -168,13 +168,13 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('range-number', {
-    title: 'Range and number · shared settings control',
-    description: 'Production slider and number entry, kept together below the label on narrow viewports.',
+    title: 'Slider row · shared settings control',
+    description: 'Production card row with the name on the left and the slider with its value on the right (#3074).',
     sources: [{ file: 'src/ui/components/range-number.ts', symbol: 'mountRangeNumber' }, style('controls.css', '.range-number')],
 
     capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
     expectations: [
-      { state: 'volume', selector: '#example-volume-row' }, { state: 'tilt', selector: '#example-tilt-row' },
+      { state: 'volume', selector: '#example-volume-row output', text: '10' }, { state: 'tilt', selector: '#example-tilt-row output', text: '5' },
       { state: 'locale-en', selector: '#example-volume-en-row', text: 'Effects volume' },
       { state: 'locale-en', selector: '#example-tilt-en-row', text: 'Tilt sensitivity' },
     ],
@@ -182,19 +182,96 @@ export const foundations: LibraryCase[] = [
       const { mountRangeNumber } = await import('../../../src/ui/components/range-number');
       const { t, getLang, setLang, loadLang } = await import('../../../src/i18n');
       await loadLang('en');
-      const root = specimen(card, 'Range and number');
+      const root = specimen(card, 'Slider row');
+      const sheet = document.createElement('div'); sheet.className = 'menu-card'; root.append(sheet);
       const originalLang = getLang();
       for (const suffix of ['', '-en']) {
         setLang(suffix ? 'en' : originalLang);
         for (const [id, key, min, fallback] of [['volume', 'screens.settings.volume', 0, 10], ['tilt', 'screens.settings.tiltSensitivity', 1, 5]] as const) {
-          const row = document.createElement('div'); row.id = `example-${id}${suffix}-row`; root.append(row);
-          const control = mountRangeNumber(row, { sliderId: `example-${id}${suffix}`, labelId: `example-${id}${suffix}-label`, min, max: 10, fallback,
+          const row = document.createElement('div'); row.id = `example-${id}${suffix}-row`; sheet.append(row);
+          const control = mountRangeNumber(row, { sliderId: `example-${id}${suffix}`, labelId: `example-${id}${suffix}-label`, min, max: 10,
             onInput: value => emit({ name: `range.${id}`, value }),
           });
           control.render(fallback, t(key));
         }
       }
       setLang(originalLang);
+    },
+  }),
+  foundation('setting-card', {
+    title: 'Card row · name, help, small text, control',
+    description: 'The cream card of the menu style (#3074): 16 px corners, a line between rows, the name on the left with its help button, the control on the right. Rows: a switch, a dropdown with help, small text below the name, a joined strip that goes below the name when it does not fit, and buttons that always sit below the name.',
+    sources: [{ file: 'src/ui/components/setting-card.ts', symbol: 'cardRow / settingCard', selector: '.menu-card .card-row' }, style('components/setting-card.css', '.menu-card / .card-row')],
+
+    capabilities: 'Native pointer and keyboard; production switch, dropdown, strip and help tip.',
+    obligations: ['The complete rows of a screen are visible in the settings cases.'],
+    expectations: [
+      { state: 'switch', selector: '.menu-card .card-row #sc-switch [role=switch]', role: 'switch' },
+      { state: 'help', selector: '.menu-card .card-row.tipped .rl + #sc-help .helpbtn', role: 'button' },
+      { state: 'small-text', selector: '.menu-card .card-row .row-name + .row-note', text: () => t('screens.settings.reactions.mouse') },
+      { state: 'wide-control', selector: '.menu-card .card-row.wraps > #sc-strip.strip' },
+      { state: 'below', selector: '.menu-card .card-row.below > #sc-chips .chip.on' },
+    ],
+    async mount({ card, emit }) {
+      const [{ cardRow, settingCard }, { toggleSwitch }, { dropdown }, { choiceStrip }, { mountHelpTip }, { chips }, { applyI18n }] = await Promise.all([
+        import('../../../src/ui/components/setting-card'), import('../../../src/ui/components/toggle-switch'), import('../../../src/ui/components/dropdown'),
+        import('../../../src/ui/components/choice-strip'), import('../../../src/ui/components/help-tip'), import('../../../src/ui/components/chips'), import('../../../src/ui/i18n-dom'),
+      ]);
+      const root = specimen(card, 'Card row'); root.classList.add('menu-style');
+      html(root, settingCard(
+        cardRow({ text: 'screens.settings.haptics', nameId: 'sc-l-switch', control: '<span class="swhost" id="sc-switch"></span>' }),
+        cardRow({ text: 'screens.settings.purist', nameId: 'sc-l-drop', helpId: 'sc-help', control: '<span class="ddhost" id="sc-drop"></span>' }),
+        cardRow({ text: 'screens.settings.reactions', note: '<div class="row-note" data-i18n="screens.settings.reactions.mouse"></div>' }),
+        cardRow({ text: 'screens.settings.pointSound', nameId: 'sc-l-strip', layout: 'wraps', control: '<span id="sc-strip"></span>' }),
+        cardRow({ text: 'screens.settings.graphics', layout: 'below', control: '<span class="chips" id="sc-chips"></span>' }),
+      ));
+      applyI18n(root);
+      const host = (id: string) => document.getElementById(id)!;
+      const options = [{ value: 'a', label: t('screens.settings.pointSound.whistle') }, { value: 'b', label: t('screens.settings.pointSound.bell') }, { value: 'c', label: t('screens.settings.pointSound.bubup') }] as const;
+      toggleSwitch(host('sc-switch'), true, value => emit({ name: 'card.switch', value }), { labelledBy: 'sc-l-switch' });
+      dropdown(host('sc-drop'), options, 'a', value => emit({ name: 'card.dropdown', value }), { labelledBy: 'sc-l-drop' });
+      mountHelpTip(host('sc-help'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
+      choiceStrip(host('sc-strip'), options, 'a', value => emit({ name: 'card.strip', value }), 'sc-l-strip');
+      chips(host('sc-chips'), options, 'a', value => emit({ name: 'card.chips', value }));
+    },
+  }),
+  foundation('choice-strip', {
+    title: 'Joined strip · one choice of two or three',
+    description: 'One choice of two or three options as one joined control, 40 px high, the chosen option blue (#3074). More than three options use a dropdown; on and off is always a switch.',
+    sources: [{ file: 'src/ui/components/choice-strip.ts', symbol: 'choiceStrip', selector: '.strip' }, style('components/choice-strip.css', '.strip / .strip-opt')],
+
+    capabilities: 'Native pointer and keyboard; a pick redraws the strip.',
+    obligations: ['Settings → Sound and Settings → Input show the strip in its row.'],
+    expectations: [
+      { state: 'two', selector: '#strip-two .strip-opt:nth-child(2):last-child' }, { state: 'three', selector: '#strip-three .strip-opt:nth-child(3):last-child' },
+      { state: 'chosen', selector: '#strip-three .strip-opt[aria-pressed=true]:first-child', role: 'button' },
+      { state: 'keyboard-focus', selector: '#strip-focus .strip-opt.focus' },
+    ],
+    async mount({ card, emit }) {
+      const { choiceStrip } = await import('../../../src/ui/components/choice-strip');
+      const root = specimen(card, 'Joined strip'); root.classList.add('menu-style');
+      const jump = [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }];
+      const sound = [{ value: 'whistle', label: t('screens.settings.pointSound.whistle') }, { value: 'bell', label: t('screens.settings.pointSound.bell') }, { value: 'bubup', label: t('screens.settings.pointSound.bubup') }];
+      for (const [id, options] of [['two', jump], ['three', sound], ['focus', sound]] as const) {
+        html(root, `<div class="row"><span class="sr-only" id="strip-l-${id}">${id}</span><span id="strip-${id}"></span></div>`);
+        let value = options[0].value;
+        const host = document.getElementById(`strip-${id}`)!;
+        const draw = (): void => choiceStrip(host, options, value, next => { value = next; emit({ name: `strip.${id}`, value: next }); draw(); }, `strip-l-${id}`);
+        draw();
+        if (id === 'focus') host.children[1].classList.add('focus');
+      }
+    },
+  }),
+  foundation('section-heading', {
+    title: 'Section heading · plain dark comic text',
+    description: 'The heading above a card in the menu style (#3074): dark comic text without a pill and without a yellow outline.',
+    sources: [{ file: 'src/ui/components/setting-card.ts', symbol: 'sectionHeading', selector: '.section-head' }, style('components/setting-card.css', '.section-head')],
+
+    capabilities: 'Production CSS and i18n; DOM only.',
+    expectations: [{ state: 'default', selector: '#library-specimen h2.section-head', text: () => t('screens.settings.about') }],
+    async mount({ card }) {
+      const [{ sectionHeading }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/setting-card'), import('../../../src/ui/i18n-dom')]);
+      const root = specimen(card, 'Section heading'); html(root, sectionHeading('screens.settings.about')); applyI18n(root);
     },
   }),
   foundation('selection', {

@@ -1,5 +1,6 @@
 /* Pad side claim (#2571): label column, then the prompt or the model name per side and the start control. */
 .pad-claim{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-2) var(--space-3)}
+.row.card-row.pad-claim{flex-wrap:wrap;align-items:flex-start}
 .pad-claim[hidden]{display:none}
 .pad-claim-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);min-width:0;flex:1 1 220px}
 .pad-claim-body .hint{margin:0}

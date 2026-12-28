@@ -4,7 +4,7 @@ import type { FullscreenUi } from '../contracts/fullscreen';
 import type { PerfEntryUi } from '../contracts/perf';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
 import type { Device } from '../../config/types';
-import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
+import { inputSelectionChips } from '../components/input-selection';
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
 import { padClaimRow } from '../components/pad-claim';
@@ -22,7 +22,9 @@ import { uiSound } from '../../audio/ui-sounds';
 import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
-import { chips, keepControlFocus } from '../components/chips';
+import { keepControlFocus } from '../components/chips';
+import { choiceStrip } from '../components/choice-strip';
+import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
@@ -44,62 +46,65 @@ const TAB_LABEL: Record<SettingsTab, TextKey> = {
   general: 'screens.settings.general', input: 'screens.settings.device', display: 'screens.settings.display', sound: 'screens.settings.sound',
 };
 
-const HTML = `<div id="m-settings" class="cv" hidden>
+const switchHost = (id: string): string => `<span class="swhost" id="${id}"></span>`;
+const dropdownHost = (id: string): string => `<span class="ddhost" id="${id}"></span>`;
+const note = (attrs: string): string => `<p class="row-note" ${attrs}></p>`;
+const reactionRow = (suffix: string): string =>
+  cardRow({ id: `r-react-hint${suffix}`, hidden: true, text: 'screens.settings.reactions', note: `<div class="row-note" id="c-react-hint${suffix}"></div>` });
+
+const GENERAL = settingCard(
+  cardRow({ text: 'screens.settings.language', nameId: 'l-lang', control: dropdownHost('c-lang') }),
+  cardRow({ text: 'screens.settings.purist', nameId: 'l-purist', helpId: 'h-purist', control: switchHost('c-purist') }),
+) + sectionHeading('screens.settings.about') + settingCard(
+  cardRow({ text: 'screens.settings.version', control: '<span class="row-value" id="settings-version"></span>' }),
+  cardRow({ id: 'r-credits', text: 'menu.main.credits', nameId: 'l-credits', control: '<button id="settings-credits" type="button" class="btn" aria-labelledby="l-credits settings-credits" data-i18n="screens.settings.view"></button>' }),
+  cardRow({ id: 'r-legal', text: 'screens.settings.legal', layout: 'wraps', control: legalLinksHost('settings-legal') }),
+  cardRow({ id: 'r-admin', hidden: true, text: 'admin.title', nameId: 'l-admin', control: '<button id="settings-admin" type="button" class="btn" aria-labelledby="l-admin settings-admin" data-i18n="screens.settings.view"></button>' }),
+);
+
+const INPUT = settingCard(
+  cardRow({ id: 'r-settings-device', text: 'screens.settings.device', nameId: 'l-devs', layout: 'below', control: '<span class="chips" id="c-devs" role="group" aria-labelledby="l-devs"></span>' }),
+  `<div id="settings-player-inputs" hidden>${(['1', '2'] as const).map(n => cardRow({ nameId: `l-settings-dev${n}`, control: dropdownHost(`c-settings-dev${n}`) }) + reactionRow(n)).join('')}</div>`,
+  reactionRow(''),
+  cardRow({ id: 'r-tj', text: 'screens.settings.touchJump', nameId: 'l-tj', layout: 'wraps', control: '<span id="c-tj"></span>' }),
+  '<div id="settings-tilt"></div>',
+  `<div id="settings-tilt-calibration" hidden>${cardRow({ text: 'screens.device.tilt', layout: 'wraps',
+    note: note('id="settings-tilt-help" data-i18n="screens.settings.tiltCalibrationHelp"') + note('id="settings-tilt-permission" hidden data-i18n="screens.settings.tiltPermission"') + note('id="settings-tilt-status" role="status"'),
+    control: '<button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button>' })}</div>`,
+  cardRow({ id: 'r-vib', text: 'screens.settings.haptics', nameId: 'l-vib', control: switchHost('c-vib') }),
+  cardRow({ id: 'r-tf', text: 'screens.settings.touchFixed', nameId: 'l-tf', control: switchHost('c-tf') }),
+  cardRow({ id: 'r-ta', text: 'screens.settings.touchAutoHide', nameId: 'l-ta', control: switchHost('c-ta') }),
+  '<div class="row card-row" id="r-pad-claim" hidden></div>',
+  cardRow({ id: 'r-bindings', text: 'screens.settings.bindings.title', control: '<button id="settings-bindings-toggle" type="button" class="btn" aria-expanded="false" aria-controls="settings-bindings" data-i18n="screens.settings.bindings.toggle"></button>' }),
+) + '<div class="bind-panel" id="settings-bindings-warn" hidden></div><div id="settings-bindings" hidden></div>';
+
+const DISPLAY = settingCard(
+  cardRow({ id: 'r-fullscreen', hidden: true, text: 'screens.settings.fullscreen', nameId: 'l-fullscreen', note: note('id="fullscreen-status" role="status" hidden'), control: switchHost('c-fullscreen') }),
+  '<p id="fullscreen-home-hint" class="row card-row row-note" data-i18n="screens.fullscreen.homeHint" hidden></p>',
+  cardRow({ text: 'screens.settings.graphics', nameId: 'l-graphics', layout: 'below', control: '<span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span>' }),
+  cardRow({ text: 'screens.settings.fx.gimmicks', nameId: 'l-gimmicks', control: switchHost('c-gimmicks') }),
+  cardRow({ text: 'screens.settings.fx.fps', nameId: 'l-fps', control: switchHost('c-fps') }),
+  '<div class="row card-row" id="settings-perf" hidden></div>',
+  cardRow({ text: 'screens.settings.fx.screenShake', nameId: 'l-shake', control: switchHost('c-shake') }),
+  cardRow({ id: 'r-zoom', text: 'screens.settings.zoom', nameId: 'l-zoom', layout: 'wraps',
+    note: `<output class="row-note" id="settings-zoom-value" for="settings-zoom"></output>${note('id="settings-zoom-note" data-i18n="screens.settings.zoomNone" hidden')}`,
+    control: '<button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button>' }),
+);
+
+const SOUND = settingCard(
+  cardRow({ text: 'screens.settings.sound', nameId: 'l-sound', control: switchHost('c-sound') }),
+  '<div class="volume-row" id="settings-volume-row"></div>',
+  '<div id="settings-ambience-volume-row"></div>',
+  '<div id="settings-music-volume-row"></div>',
+  '<div id="settings-ui-volume-row"></div>',
+  cardRow({ text: 'screens.settings.pointSound', nameId: 'l-point-sound', layout: 'wraps', control: '<span id="c-point-sound"></span>' }),
+);
+
+const PANEL: Record<SettingsTab, string> = { general: GENERAL, input: INPUT, display: DISPLAY, sound: SOUND };
+
+const HTML = `<div id="m-settings" class="cv menu-style" hidden>
       <div id="settings-tabs"></div>
-      <div class="sect" id="s-general" role="tabpanel" aria-labelledby="settings-tab-general">
-        <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
-        <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
-        <div class="label" data-i18n="screens.settings.about"></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.version"></span><span id="settings-version"></span></div>
-        <div class="row" id="r-credits"><button id="settings-credits" type="button" class="btn" data-i18n="menu.main.credits"></button></div>
-        <div class="row" id="r-legal">${legalLinksHost('settings-legal')}</div>
-        <div class="row" id="r-admin" hidden><button id="settings-admin" type="button" class="btn" data-i18n="admin.title"></button></div>
-      </div>
-      <div class="sect" id="s-input" role="tabpanel" aria-labelledby="settings-tab-input" hidden>
-        <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
-        <div id="settings-player-inputs" hidden>
-          <div class="row"><span class="rl" id="l-settings-dev1"></span><span class="chips" id="c-settings-dev1" role="group" aria-labelledby="l-settings-dev1"></span></div>
-          <div class="row react-hint" id="r-react-hint1" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint1"></span></div>
-          <div class="row"><span class="rl" id="l-settings-dev2"></span><span class="chips" id="c-settings-dev2" role="group" aria-labelledby="l-settings-dev2"></span></div>
-          <div class="row react-hint" id="r-react-hint2" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint2"></span></div>
-        </div>
-        <div class="row react-hint" id="r-react-hint" hidden><span class="rl" data-i18n="screens.settings.reactions"></span><span class="hint" id="c-react-hint"></span></div>
-        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
-        <div id="settings-tilt"></div>
-        <div id="settings-tilt-calibration" hidden>
-          <div class="row"><button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button></div>
-          <div id="settings-tilt-help" data-i18n="screens.settings.tiltCalibrationHelp"></div>
-          <div id="settings-tilt-permission" hidden data-i18n="screens.settings.tiltPermission"></div>
-          <div id="settings-tilt-status" role="status"></div>
-        </div>
-        <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
-        <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
-        <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
-        <div class="row" id="r-pad-claim" hidden></div>
-        <div class="row" id="r-bindings"><button id="settings-bindings-toggle" type="button" class="btn" aria-expanded="false" aria-controls="settings-bindings" data-i18n="screens.settings.bindings.toggle"></button></div>
-        <div class="bind-panel" id="settings-bindings-warn" hidden></div>
-        <div id="settings-bindings" hidden></div>
-      </div>
-      <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
-        <div class="row" id="r-fullscreen" hidden><span class="rl" id="l-fullscreen" data-i18n="screens.settings.fullscreen"></span><span class="swhost" id="c-fullscreen"></span></div>
-        <p id="fullscreen-home-hint" class="hint" data-i18n="screens.fullscreen.homeHint" hidden></p>
-        <div id="fullscreen-status" class="hint" role="status" hidden></div>
-        <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
-        <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
-        <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
-        <div id="settings-perf" hidden></div>
-        <div class="row"><span class="rl" id="l-shake" data-i18n="screens.settings.fx.screenShake"></span><span class="swhost" id="c-shake"></span></div>
-        <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button></div>
-        <p id="settings-zoom-note" class="hint" data-i18n="screens.settings.zoomNone" hidden></p>
-      </div>
-      <div class="sect" id="s-sound" role="tabpanel" aria-labelledby="settings-tab-sound" hidden>
-        <div class="row"><span class="rl" id="l-sound" data-i18n="screens.settings.sound"></span><span class="swhost" id="c-sound"></span></div>
-        <div class="row volume-row" id="settings-volume-row"></div>
-        <div class="row" id="settings-ambience-volume-row"></div>
-        <div class="row" id="settings-music-volume-row"></div>
-        <div class="row" id="settings-ui-volume-row"></div>
-        <div class="row"><span class="rl" id="l-point-sound" data-i18n="screens.settings.pointSound"></span><span class="ddhost" id="c-point-sound"></span></div>
-      </div>
+      ${TABS.map(id => `<div class="sect" id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"${id === 'general' ? '' : ' hidden'}>${PANEL[id]}</div>`).join('\n      ')}
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
@@ -177,17 +182,16 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('settings-tilt-status').textContent = t('screens.settings.tiltCalibrated');
   });
   const volume = mountRangeNumber($('settings-volume-row'), { sliderId: 'settings-volume', labelId: 'l-volume', min: 0, max: MAX_VOLUME,
-    fallback: MAX_VOLUME,
     onInput(value) { setVolume(value); a.saveSettings(); },
-    onChange() { gameSounds.pointSound(s.pointSound); }, // committing either control previews the new level
+    onChange() { gameSounds.pointSound(s.pointSound); }, // releasing the slider previews the new level
   });
   // Same range and feel as the effects volume (#2880, #2315, #2299). The background volume previews a small cheer, the UI volume a tap; music previews itself (it plays in the menus).
   const ambienceVolume = mountRangeNumber($('settings-ambience-volume-row'), { sliderId: 'settings-ambience-volume', labelId: 'l-ambience-volume', min: 0, max: MAX_VOLUME,
-    fallback: MAX_VOLUME, onInput(value) { setAmbienceVolume(value); a.saveSettings(); }, onChange() { crowdSample(); } });
+    onInput(value) { setAmbienceVolume(value); a.saveSettings(); }, onChange() { crowdSample(); } });
   const musicVolume = mountRangeNumber($('settings-music-volume-row'), { sliderId: 'settings-music-volume', labelId: 'l-music-volume', min: 0, max: MAX_VOLUME,
-    fallback: MAX_VOLUME, onInput(value) { setMusicVolume(value); a.saveSettings(); } });
+    onInput(value) { setMusicVolume(value); a.saveSettings(); } });
   const uiVolume = mountRangeNumber($('settings-ui-volume-row'), { sliderId: 'settings-ui-volume', labelId: 'l-ui-volume', min: 0, max: MAX_VOLUME,
-    fallback: MAX_VOLUME, onInput(value) { setUiVolume(value); a.saveSettings(); }, onChange() { uiSound('tap'); } });
+    onInput(value) { setUiVolume(value); a.saveSettings(); }, onChange() { uiSound('tap'); } });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
   // Mounted on the Input tab's first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
   let editor: SettingsBindingsHandle | null = null;
@@ -290,13 +294,14 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
         renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions, s.bindings);
         $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
         const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
-        deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {
-          if (v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
+        dropdown($('c-settings-dev' + (side + 1)), options.map(({ value, label, icon, disabled }) => ({ value, label, icon, disabled })), s.devs[side], v => {
+          // The list can stay open while the match, the player or the pads behind it change.
+          const current = !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile && (mode !== 'tournament' || s.tour.cur === match);
+          if (!current || v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
           s.devs[side] = v;
           if (mode === 'tournament' && match) (side === 0 ? match.a : match.b).device = v;
           a.saveSettings(); renderSettingsKeepingPlace();
-        }, () => !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile
-          && (mode !== 'tournament' || s.tour.cur === match));
+        }, { labelledBy: 'l-settings-dev' + (side + 1) });
       }
     } else {
       const profile = s.profile;
@@ -312,15 +317,15 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     ambienceVolume.render(audio.ambienceVolume, t('screens.settings.ambienceVolume'));
     musicVolume.render(audio.musicVolume, t('screens.settings.musicVolume'));
     uiVolume.render(audio.uiVolume, t('screens.settings.uiVolume'));
-    dropdown<PointSoundStyle>($('c-point-sound'), [
+    choiceStrip<PointSoundStyle>($('c-point-sound'), [
       { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
       { value: 'bell', label: t('screens.settings.pointSound.bell') },
       { value: 'bubup', label: t('screens.settings.pointSound.bubup') },
-    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-point-sound' });   // tapping plays the preview once
+    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); renderSettingsKeepingPlace(); }, 'l-point-sound');   // tapping plays the preview once
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // only where the browser can vibrate
     toggleSwitch($('c-vib'), s.vibration, v => { s.vibration = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-vib' });
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
-    chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); });
+    choiceStrip<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); }, 'l-tj');
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
     toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
     toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
@@ -331,7 +336,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
       if (k === 'gimmicks' || k === 'fps' || k === 'screenShake') continue;
       const label = t(fxFlagKey(k));
       const on = fx[k];
-      const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;
+      const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label; b.setAttribute('aria-pressed', String(on));
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
     }
     // Purist masks the stored choice; unlocking restores it without rewriting settings.
