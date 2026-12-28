@@ -104,6 +104,8 @@ export interface QuickOptions {
 export interface RankedOptions extends QuickOptions {
   pass: string;
   onTicket(ticket: MatchTicket): void;
+  /** While this search waits: whether somebody waits in the other ranked mode now (#2926). Never called by a server with one mode. */
+  onOtherMode?(waiting: boolean): void;
 }
 
 /** A field the variant does not take. `?: undefined` keeps an explicit `undefined` (a caller's ternary) legal. */
@@ -589,9 +591,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     abort?.addEventListener('abort', cancel);
     offs.push(() => abort?.removeEventListener('abort', cancel));
     if (options.role === 'ranked') {
-      const { pass, onTicket } = options.ranked;
+      const { pass, onTicket, onOtherMode } = options.ranked;
       // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
+      offs.push(signaling.onMessage(msg => { if (msg.t === 'ranked-other' && isCurrent()) onOtherMode?.(msg.waiting); }));
       signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
     } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
     else if (options.reserved) signaling.send({ t: 'join', code: options.code, seat: options.reserved.seat, ...reuseHint });

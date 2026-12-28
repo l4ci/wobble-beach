@@ -138,14 +138,23 @@ describe('ranked(): the search', () => {
     expect(t.conn().alternatives).toBe(false);
   });
 
-  it('asks the status screen to redraw once a second while unpaired, and stops when it is paired', async () => {
+  it.each(['host', 'guest'] as const)('asks the status screen to redraw once a second while unpaired, and stops when it is paired as %s', async as => {
     const t = setup(fakeTickets());
     t.svc.ranked();
     await flush();
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(t.changed).toHaveBeenCalledTimes(3);
-    t.attempts.at(-1)!.opts.ranked!.onSeat('host', 'ABCD');
+    rankedOf(t).onSeat(as, 'ABCD');
+    if (as === 'host') {
+      // `room`: this seat waits in the queue. The clock and the offer after 30 s need the redraw until somebody comes.
+      t.changed.mockClear();
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(t.changed).toHaveBeenCalledTimes(3);
+      rankedOf(t).onTicket(ticket(0));
+      t.attempts.at(-1)!.resolve(fakeLink());
+      await flush();
+    }
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(t.changed).not.toHaveBeenCalled();
@@ -315,6 +324,24 @@ describe('2926 a search in a chosen mode', () => {
     expect(tickets.rankedPass).toHaveBeenCalledWith(expect.objectContaining({ mode }), expect.anything());
     expect(rankedOf(t).pass).toBe('PASS1');
     expect(t.conn().rankedMode).toBe(mode);
+  });
+
+  it('shows whether somebody waits in the other mode, until this search ends or pairs', async () => {
+    const t = setup(turboServer());
+    t.svc.ranked('turbo');
+    await flush();
+    rankedOf(t).onSeat('host', 'ABCD');
+    expect(t.conn().otherWaits).toBe(false);
+    rankedOf(t).onOtherMode!(true);
+    expect(t.conn().otherWaits).toBe(true);
+    rankedOf(t).onOtherMode!(false);
+    expect(t.conn().otherWaits).toBe(false);
+    rankedOf(t).onOtherMode!(true);
+    const left = rankedOf(t);
+    t.svc.ranked('classic');
+    expect(t.conn()).toMatchObject({ phase: 'waiting', rankedMode: 'classic', otherWaits: false });
+    left.onOtherMode!(true);   // a late word on the search that was left
+    expect(t.conn().otherWaits).toBe(false);
   });
 
   it('Turbo: the host sends the Turbo rules in its hello, and a Classic ticket never runs', async () => {

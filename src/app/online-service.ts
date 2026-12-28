@@ -654,16 +654,19 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const search = {
         build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
         onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
-          if (c.policy.rated || role === 'guest') stopSearchTicker();
+          if (role === 'guest') stopSearchTicker();   // a host still waits for somebody: its clock and the later offers need the redraw
           match.conn.apply({ type: 'seated', role, code });
           announceMatch();
         }),
       };
       // A pass is a ranked search (the server's queue and ticket); a ranked socket names no playlist.
       return d.net.connectPeer(pass !== undefined
-        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); } } }
+        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); }, onOtherMode: on => { g.run(() => match.conn.apply({ type: 'otherWaits', on })); } } }
         : { ...common, role: 'quick', playlist: event ?? undefined, quick: search });
-    }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : searchRules(c.rankedMode)) : guestLink(g, l))).catch(e => fail(g, e));
+    }).then(l => {
+      if (c.policy.rated && g.isCurrent()) stopSearchTicker();   // paired, and a rated search has no second try
+      return c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : searchRules(c.rankedMode)) : guestLink(g, l);
+    }).catch(e => fail(g, e));
   }
 
   function learnPlaylist(g: OnlineAttempt, event: WeeklyEventDescriptor | null, serverTime?: number): void {
