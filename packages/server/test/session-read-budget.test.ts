@@ -41,7 +41,7 @@ describe('2529 session read budgets', () => {
     expect([hit.statusCode, hit.headers['retry-after']]).toEqual([429, '60']);
   });
 
-  it.each(['/account/matches/tickets/aaaaaaaaaaaaaaaaaaaaaa', '/admin/accounts', '/admin/stats', '/unclassified-read'])('%s keeps the strict cap', async url => {
+  it.each(['/account/matches/tickets/aaaaaaaaaaaaaaaaaaaaaa', '/admin/accounts', '/admin/connections', '/admin/stats', '/unclassified-read'])('%s keeps the strict cap', async url => {
     const f = await fixture({ AUTH_SESSION_PER_SESSION: '1' });
     const headers = await f.session('player');
     await f.app.inject({ method: 'POST', url: '/account/logout', headers: { ...headers, 'x-csrf-token': '' } });

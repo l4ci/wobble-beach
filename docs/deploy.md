@@ -481,7 +481,7 @@ A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s ad
 
 350 GB leaves room because Cloudflare's billing month may start on any day and then holds parts of two calendar months, and because matches that run at the stop go on. For each month that is 350 GB plus at most 108 GB (200 seats x 6 hours x 25 kB/s): 2 x 458 GB = 916 GB.
 
-The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
+The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum. Admins see the sum, the limit and the relay in use in the game: Admin, tab **Connections**.
 
 At the stop, coturn takes over until the next month begins. Without coturn, players see "Relay full" and direct matches go on. The sum stays at the limit until then, also when running matches end.
 
@@ -732,7 +732,7 @@ docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble 
   GROUP BY day, kind, key ORDER BY day DESC, kind, key"
 ```
 
-Add `bucket` to the `SELECT` and `GROUP BY` for the time to link. The failure rate of a day is the failures divided by failures plus successes; the relay share is `relay` over all successes. No admin screen shows these yet.
+Add `bucket` to the `SELECT` and `GROUP BY` for the time to link. The failure rate of a day is the failures divided by failures plus successes; the relay share is `relay` over all successes. Admins see the relay share and the failures by reason of the last 30 days in the game: Admin, tab **Connections** ([admin.md](admin.md#connections-and-relay-data)).
 
 ## Pin images and pnpm
 
