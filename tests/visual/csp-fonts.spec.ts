@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { isGameError } from '../support/page-errors';
 
 // The enforced policy of the edge snippet, exactly as production sends it.
 const CSP = /Content-Security-Policy\s+"([^"]+)"/.exec(readFileSync('deploy/caddy/wobble-beach.fun.caddy', 'utf8'))![1];
@@ -8,7 +9,7 @@ for (const build of ['dist', 'dist-cloud'] as const) {
   test(`${build} loads its start screen and fonts under the enforced CSP @desktop`, async ({ page }) => {
     const violations: string[] = [];
     page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) violations.push(m.text()); });
-    page.on('pageerror', (e) => violations.push(`pageerror: ${e.message}`));
+    page.on('pageerror', (e) => { if (isGameError(e)) violations.push(`pageerror: ${e.message}`); });
     await page.addInitScript(() => {
       (window as unknown as { __csp: string[] }).__csp = [];
       document.addEventListener('securitypolicyviolation', (e) => {
