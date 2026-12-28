@@ -56,6 +56,25 @@ test('a screen that fails to load says so, and the retry button of the notice tr
   await expect(page.locator('#m-inventory')).toBeVisible();
 });
 
+// The styles of the late screens (#3046) come in one file; a screen never opens without them, not even after a failed fetch.
+const LATE_STYLES = /\/assets\/late-[\w-]{8}\.js$/;
+test('a late screen waits for its styles, and the retry after a failed fetch brings them @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  expect(readdirSync('dist/assets').filter(f => LATE_STYLES.test(`/assets/${f}`))).toHaveLength(1);
+  await boot(page);
+  let asked = 0;
+  await page.route(LATE_STYLES, route => { asked++; return route.abort('internetdisconnected'); });
+  await page.evaluate(() => { location.hash = '#/career'; });
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  expect(asked).toBe(1);
+  await expect(page.locator('#m-career')).toHaveCount(0);
+  await page.unroute(LATE_STYLES);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-career')).toBeVisible();
+  await expect(page.locator('.career-opp').first()).toHaveCSS('display', 'grid');
+});
+
 // The game view (#2088): match-only code in its own chunk, fetched with the first match when the idle prefetch has not run.
 // `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;

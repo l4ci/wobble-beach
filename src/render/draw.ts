@@ -12,7 +12,7 @@ import { drawBall } from './ball';
 import type { MenuBall } from './menu-ball';
 import { drawBlob } from './blob';
 import { daytimeLook } from './daytime';
-import { drawSandGimmicks } from './gimmicks';
+import { drawSandGimmicks } from './old-visitors';
 import type { HudRules, HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';

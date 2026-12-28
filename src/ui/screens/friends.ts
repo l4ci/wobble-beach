@@ -1,4 +1,3 @@
-import '../../styles/screens/friends-row.css';
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
