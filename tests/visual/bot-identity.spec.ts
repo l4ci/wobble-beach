@@ -1,5 +1,5 @@
 import { bootPage, seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { pickLang } from './settings-lang';
@@ -129,4 +129,33 @@ for (const [name, before, after, dressed] of [
   await page.click('.modebtn[data-mode="bots"]');
   const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.storedSkin!.parts.filter(id => DRESSED.has(id)).length);
   if (dressed) expect(costumes).toEqual([1, 1]); else expect(costumes).not.toEqual([1, 1]);
+});
+
+// #2950: what a match is played in is what its replay records. The wiring passes the date on at the start and at the automatic rematch.
+const recorded = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.replayRecorder?.snapshot(s.match, 'play').scenery?.seasons ?? null; });
+async function openBots(page: Page, date: string) {
+  await page.clock.setFixedTime(new Date(date));
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="bots"]');
+}
+test('a match records the week it is played in @desktop', async ({ page }) => {
+  await openBots(page, '2027-04-22T12:00:00');
+  await page.click('#m-play');
+  await expect.poll(() => recorded(page)).toEqual(['weekFairy']);
+});
+for (const [name, before, after, seasons] of [
+  ['start', '2027-04-18T23:59:00', '2027-04-19T00:01:00', ['weekFairy']], ['end', '2027-04-25T23:59:00', '2027-04-26T00:01:00', []],
+] as const) test(`Play and the automatic rematch follow the ${name} of a week @desktop`, async ({ page }) => {
+  await openBots(page, before);
+  await page.clock.setFixedTime(new Date(after));   // the setup is open already: only Play reads the date again
+  await page.click('#m-play');
+  await expect.poll(() => recorded(page)).toEqual(seasons);
+  // Back to the day before, so that only the rematch can bring the change.
+  await page.clock.setFixedTime(new Date(before));
+  const identity = await page.evaluate(() => { const s = window.__wbDebug!.session(); s.match.phase = 'over'; s.match.autoRestart = 1; return s.matchIdentity; });
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().matchIdentity)).toBeGreaterThan(identity);
+  expect(await recorded(page)).toEqual(seasons.length ? [] : ['weekFairy']);
 });

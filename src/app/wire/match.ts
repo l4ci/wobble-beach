@@ -109,7 +109,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const { profileAt, profileById, rerollAfterQuit, refreshMenuBlobColor, rerollRandomPicks } = h.core.profiles;
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
-  const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
+  const seasonCalendar = createSeasons({ now: () => new Date(), matchSeasons: () => G.matchSeasons(S) });
   const seasons = seasonCalendar.current, matchDay = createMatchDay(seasonCalendar);
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;

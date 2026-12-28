@@ -203,6 +203,9 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
   return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.daytime, seasons: s.online.seasons } : null;
 }
 
+/** The seasons the running match brings along: the host's online, those of its start when it goes on after a reload (#2950). */
+export const matchSeasons = (s: Session): readonly SeasonId[] | undefined => onlineSky(s)?.seasons ?? s.resumedSeasons ?? undefined;
+
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   restoreDeviceChoice(s);   // #2715: a stand-in of the last start is no choice; this start runs the fallback again
@@ -219,6 +222,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     padNotices = fallback.notices;
     padDevices = fallback.devices;
   }
+  s.resumedSeasons = null;
   s.resumedRules = null;   // a new match plays by the live settings, never by the rules of a continued one (#2407)
   // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
@@ -493,7 +497,7 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
   // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
   if (!attract && app.session.mode === 'bot' && app.session.localRng) deps.openMatch?.clear();
-  app.session.resumedRules = null;
+  app.session.resumedRules = null; app.session.resumedSeasons = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;

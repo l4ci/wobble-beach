@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, showTournament, startAttract, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
+import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, showTournament, startAttract, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps, matchSeasons } from '../../../src/game/session';
 import { onlineMatch } from '../../../src/game/online-match';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics } from '../../../src/net/protocol';
@@ -261,6 +261,22 @@ describe('an open bot match (#2407)', () => {
     expect(b.arena).toBe('snow');
     expect(b.daytime).toBe(whole.app.session.daytime);   // the light of the last set is the one of an unbroken match
     expect(to.docs[0]).toEqual(whole.docs[0]);
+  });
+
+  it('goes on in the seasons it started in, until the next match (#2950)', async () => {
+    const a = rig();
+    newGame(a.app, { ...a.deps, seasons: () => ['weekFairy'] }); a.tick(300); pauseGame(a.app, a.deps);
+    const last = a.writes[a.writes.length - 1]!, rebuilt = await rebuildMatch(last.replay, turn), to = rig();
+    const adopt = (doc: typeof last.replay) => adoptOpenMatch(to.app, { profileOf: () => null, records: true, openMenu: noop }, doc, rebuilt!, null, { daytime: 'dusk', weekendFactor: 1, bot: last.bot, ticketId: null });
+    adopt(last.replay);
+    expect(matchSeasons(to.app.session)).toEqual(['weekFairy']);
+    expect(to.app.session.replayRecorder!.snapshot(to.app.session.match, 'play').scenery!.seasons).toEqual(['weekFairy']);
+    newGame(to.app, to.deps);
+    expect(matchSeasons(to.app.session)).toBeUndefined();
+    adopt({ ...last.replay, scenery: undefined });   // from before the scenery was stored: its replay shows none either
+    expect(matchSeasons(to.app.session)).toEqual([]);
+    toMainMenu(to.app, to.deps);
+    expect(matchSeasons(to.app.session)).toBeUndefined();
   });
 
   it('still loads a stored match from before arenas: no arena, the stored light (arenas)', async () => {

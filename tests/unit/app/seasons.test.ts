@@ -6,19 +6,19 @@ describe('seasons', () => {
   const dec24 = new Date(2026, 11, 24);
   const jul1 = new Date(2026, 6, 1);
   it('takes the calendar seasons from the clock', () => {
-    const s = createSeasons({ now: () => dec24, onlineSeasons: () => undefined });
+    const s = createSeasons({ now: () => dec24, matchSeasons: () => undefined });
     expect(s.current()).toEqual(activeSeasons(2026, 12, 24));
   });
   it('re-reads the clock only on refresh', () => {
     let now = dec24;
-    const s = createSeasons({ now: () => now, onlineSeasons: () => undefined });
+    const s = createSeasons({ now: () => now, matchSeasons: () => undefined });
     now = jul1;
     expect(s.current()).toEqual(activeSeasons(2026, 12, 24));
     s.refresh();
     expect(s.current()).toEqual(activeSeasons(2026, 7, 1));
   });
   it('a pin overrides the calendar; null pins no season', () => {
-    const s = createSeasons({ now: () => dec24, onlineSeasons: () => undefined });
+    const s = createSeasons({ now: () => dec24, matchSeasons: () => undefined });
     const [first] = activeSeasons(2026, 12, 24);
     s.pin(first!);
     expect(s.current()).toEqual([first]);
@@ -27,7 +27,7 @@ describe('seasons', () => {
   });
   it('the online sky beats the pin and the calendar', () => {
     let online: readonly SeasonId[] | undefined;
-    const s = createSeasons({ now: () => dec24, onlineSeasons: () => online });
+    const s = createSeasons({ now: () => dec24, matchSeasons: () => online });
     const [first] = activeSeasons(2026, 12, 24);
     s.pin(first!);
     online = [];
@@ -40,7 +40,7 @@ describe('seasons', () => {
 describe('the day of a new match (#2950)', () => {
   const fixture = (start: Date) => {
     const state = { now: start, online: undefined as readonly SeasonId[] | undefined };
-    const seasons = createSeasons({ now: () => state.now, onlineSeasons: () => state.online });
+    const seasons = createSeasons({ now: () => state.now, matchSeasons: () => state.online });
     return { state, seasons, day: createMatchDay(seasons) };
   };
   it.each([
@@ -73,7 +73,7 @@ it('uses a fresh local acquisition calendar across rollover, independent of scen
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date(2026, 1, 28, 23, 59));
-    const sky = createSeasons({ now: () => new Date(), onlineSeasons: () => ['winter'] });
+    const sky = createSeasons({ now: () => new Date(), matchSeasons: () => ['winter'] });
     sky.pin('christmas');
     expect(itemSeasons()).toEqual(['winter']);
     vi.setSystemTime(new Date(2026, 2, 1, 0, 1));

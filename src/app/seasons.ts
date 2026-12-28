@@ -4,12 +4,12 @@ import { weekSets } from '../data/theme-weeks';
 interface Deps {
   /** The current date; the calendar season is derived from it. */
   now(): Date;
-  /** The host's seasons while an online match runs, else undefined. */
-  onlineSeasons(): readonly SeasonId[] | undefined;
+  /** The seasons the running match brings along: those of the host online, those of its start when it goes on after a reload; else undefined. */
+  matchSeasons(): readonly SeasonId[] | undefined;
 }
 
 export interface Seasons {
-  /** Online sky first, then the debug pin, then the calendar. */
+  /** Those of the match first, then the debug pin, then the calendar. */
   current(): readonly SeasonId[];
   /** This device's seasons right now (debug pin, else the clock), whatever match runs: what an online host sends. Changes nothing. */
   local(): readonly SeasonId[];
@@ -23,7 +23,7 @@ export function createSeasons(deps: Deps): Seasons {
   let calendar = itemSeasons(deps.now());
   let pinned: readonly SeasonId[] | undefined;
   return {
-    current: () => deps.onlineSeasons() ?? pinned ?? calendar,
+    current: () => deps.matchSeasons() ?? pinned ?? calendar,
     local: () => pinned ?? itemSeasons(deps.now()),
     refresh: () => { calendar = itemSeasons(deps.now()); },
     pin: id => { pinned = id === null ? [] : [id]; },
