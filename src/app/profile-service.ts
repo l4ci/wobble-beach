@@ -425,6 +425,14 @@ export function createProfileService(d: ProfileServiceDeps) {
     return true;
   }
 
+  /** Wins of a Bonus Run (#2976), noted after each of them: the most in one run stays. */
+  function recordRunBest(wins: number): void {
+    const p = S.profile;
+    if (!p) return;
+    const st = statsOf(p);
+    if (wins > (st.runBest ?? 0)) { st.runBest = wins; saveStatsOf(p.id); }
+  }
+
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
   function careerOf(): CareerContext | undefined {
     const o = careerMatch(S);
@@ -506,6 +514,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
-    recordVerifiedCareerWin, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
+    recordVerifiedCareerWin, recordRunBest, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

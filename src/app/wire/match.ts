@@ -1,3 +1,4 @@
+import { bonusRunLoader } from '../bonus-run-load';
 import { weekendBonusAt } from '@wobble/shared';
 import { createMatchDay, createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
@@ -82,6 +83,8 @@ export interface MatchGroup {
   session: ReturnType<typeof createSessionFacade>;
   /** The open bot match of the shown profile (#2407): its store, and what the notice and the start controls read. */
   openMatches: ReturnType<typeof createOpenMatches>;
+  /** The course of the Bonus Run (#2976), loaded on demand. */
+  bonusRun: ReturnType<typeof bonusRunLoader>;
   /** The local matches' server tickets; an online match on a newer ticket makes them forget older ones (#2794). */
   tickets: ReturnType<typeof createLocalTickets>;
   /** The one owner of match start and match end effects (#2095). */
@@ -160,7 +163,9 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
+  const bonusRun = bonusRunLoader(() => ({ S, kv: localStorageKv(), rng: mathRng, openMatches, profiles: h.core.profiles, session }));
   const session = createSessionFacade({
+    runRival: bonusRun.rival,
     openMatch: { entry: openMatches.entry, claim: openMatches.claim, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
       refused: () => toast(t('screens.menu.openMatchBlocked')), unusable: () => toast(t('screens.menu.openMatchLost')) },
     tickets, seatProfile, live: liveSeat,
@@ -191,13 +196,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const debug = createDebugSession(location.search);
   const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
-  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over' && runMatch(S)) session.startOrRestart(); }, ms); } });
+  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, bonusRun, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over' && runMatch(S)) session.startOrRestart(); }, ms); } });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, bonusRun, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean; /** Leaves a finished run match after `ms`; a tap or key does it sooner (#2976). */ runEnds(ms: number): void }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'bonusRun' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean; /** Leaves a finished run match after `ms`; a tap or key does it sooner (#2976). */ runEnds(ms: number): void }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -225,7 +230,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
-    showTournamentUi, ticketEnded: end => h.tickets.ended(end), openMatch: h.openMatches.sink,
+    showTournamentUi, ticketEnded: end => h.tickets.ended(end), openMatch: h.openMatches.sink, runEnded: outcome => h.bonusRun.course()?.ended(outcome),
     // The help line under the court names the devices of this match (#2645): the start may have changed them.
     flashControlHint: humans => { h.menu.menu.refreshHelp(); h.screens.showControlHint(humans); },
   };

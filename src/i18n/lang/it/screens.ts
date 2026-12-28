@@ -36,6 +36,7 @@ export const itScreens = {
   "screens.menu.ticketRefused": "Partita non verificata: nessuna ricompensa",
   "screens.menu.ticketStartRefused": "Avvio partita rifiutato: non verificata",
   "screens.menu.openMatchTitle": "Partita in corso",
+  "screens.menu.openRunTitle": "Corsa bonus · Partita {n}",
   "screens.menu.openMatchScore": "Contro {name} · Set {sets} · Punti {points}",
   "screens.menu.openMatchSure": "Arrendersi conta come una sconfitta.",
   "screens.menu.openMatchExpired": "Il tempo è scaduto. La partita termina come resa.",

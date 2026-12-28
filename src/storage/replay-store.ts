@@ -7,6 +7,9 @@ import { validateReplayDoc, type ReplayDoc } from './replay-codec';
 // Measured: a 10-minute (36,000 tick) match where both sides change dragX and axis every tick
 // (random walk, the densest input) is about 859 KB in UTF-16 (about 430 KB of UTF-8); one moving side or a calmer hand is about half.
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
+/** What may be a replay. A match of a Bonus Run is an open match at most (#2976): a client without these rules would play its replay by other ones. */
+export const isReplay = (doc: unknown): doc is ReplayDoc => validateReplayDoc(doc) && doc.rules.run === undefined;
+
 /** Most replays this device keeps; the Replays screen names the number. */
 export const MAX_ENTRIES = 5;
 const RESERVE_KEY = KEYS.replaysReserve;
@@ -88,7 +91,7 @@ export class ReplayStore {
   load(id: string): ReplayDoc | null {
     try {
       const doc: unknown = JSON.parse(this.kv.get(KEYS.replay(id)) ?? 'null');
-      return validateReplayDoc(doc) && doc.id === id ? doc : null;
+      return isReplay(doc) && doc.id === id ? doc : null;
     } catch { return null; }
   }
 
@@ -111,7 +114,7 @@ export class ReplayStore {
     let ids: string[] = [];
     const dropped = new Set<string>([doc.id]);
     try {
-      if (!validateReplayDoc(doc)) return false;
+      if (!isReplay(doc)) return false;
       const body = JSON.stringify(doc), key = KEYS.replay(doc.id);
       if (!uploadable(body)) return false;
       const owners = this.pendingOwners();

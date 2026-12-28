@@ -13,12 +13,12 @@ const key = (path: TextKey, params?: Record<string, string | number>) => () => t
 const rivals = (n: number): RunRivalView[] => CAREER_OPPONENTS.slice(0, n).map((o, i) => ({ name: t(o.nameKey), skin: o.skin, color: FREE_COLORS[(i * 2) % FREE_COLORS.length]! }));
 const PICKS: readonly RunBonusId[] = ['feet', 'net', 'feet', 'slow', 'boots'];
 const VIEWS: Readonly<Record<string, () => RunView>> = {
-  start: () => ({ kind: 'start', rivals: rivals(10) }),
+  start: () => ({ kind: 'start', rivals: rivals(10), best: 6 }),
   cards: () => ({ kind: 'cards', beaten: rivals(6)[5]!.name, score: '5 : 3', next: rivals(7)[6]!.name, offer: ['body', 'dizzy', 'feather'], picks: PICKS }),
   again: () => ({ kind: 'due', again: '3 : 5', next: rivals(7)[6]!, picks: [...PICKS, 'second'] }),
   left: () => ({ kind: 'due', again: null, next: rivals(7)[6]!, picks: PICKS }),
-  result: () => ({ kind: 'result', wins: 8, beaten: rivals(8), last: rivals(9)[8]!, gaveUp: false, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
-  'gave-up': () => ({ kind: 'result', wins: 0, beaten: [], last: rivals(1)[0]!, gaveUp: true, score: '1 : 2', picks: [] }),
+  result: () => ({ kind: 'result', best: 11, newBest: true, wins: 8, beaten: rivals(8), last: rivals(9)[8]!, gaveUp: false, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
+  'gave-up': () => ({ kind: 'result', best: 6, newBest: false, wins: 0, beaten: [], last: rivals(1)[0]!, gaveUp: true, score: '1 : 2', picks: [] }),
 };
 let show: ((state: string) => void) | null = null;
 const act = (state: string) => (): void => { if (!show) throw new Error('No Bonus Run fixture is mounted'); show(state); };

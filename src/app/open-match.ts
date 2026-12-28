@@ -67,20 +67,31 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
     const mine = refusal = Symbol('refused write');
     d.notStored(() => refusal === mine);
   };
+  /** The match this tab wrote last. */
+  let own: string | null = null;
+  /** Another tab continued this tab's match or started one since: this tab, left open, must not replace or remove what is stored now. */
+  const passedOn = (id: string | null, m: OpenMatch | null): boolean => id !== null && id === own && !!m?.claim && m.claim.tab !== d.tab;
   const close = (): void => { refusal = null; const id = activeId(); if (id !== null) store.remove(id); };
-  const entry = (): OpenMatch | null => { const id = activeId(); return id === null ? null : store.get(id); };
+  const entry = (): OpenMatch | null => {
+    const id = activeId(), m = id === null ? null : store.get(id);
+    // A match of a Bonus Run past its limit is forgotten, not lost: its run still has the match due and starts it again (#2976).
+    if (m?.variant?.kind === 'run' && d.now() >= m.expiresAt) { store.remove(m.profileId); return null; }
+    return m;
+  };
   return {
     entry,
     view() {
       const m = entry();
       if (!m) return null;
-      return { state: d.now() >= m.expiresAt ? 'expired' : 'open', opponent: m.replay.names[1], sets: [...m.replay.sets], score: [...m.replay.score], expiresAt: m.expiresAt };
+      return { state: d.now() >= m.expiresAt ? 'expired' : 'open', opponent: m.replay.names[1], sets: [...m.replay.sets], score: [...m.replay.score], expiresAt: m.expiresAt, ...(m.variant?.kind === 'run' && { run: m.variant.step }) };
     },
     sink: {
       write(snapshot) {
         const profileId = activeId();
         if (profileId === null) return;
         const prev = store.get(profileId), same = prev !== null && prev.replay.id === snapshot.replay.id;
+        if (passedOn(snapshot.replay.id, prev)) return;
+        own = snapshot.replay.id;
         const now = Math.trunc(d.now()), startedAt = same ? prev.startedAt : now;
         const ticket = snapshot.ticketId === null ? null : same && prev.ticket ? prev.ticket : ticketOf(snapshot.ticketId, d.tickets.takenOf(snapshot.ticketId), startedAt);
         // The server takes a finished log only before the ticket expires, so that is the limit (not the client start plus a day); no ticket, no server limit.
@@ -89,7 +100,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
         // A refused write (full storage) keeps the older state of this match, which is still a valid earlier state of it.
         put(next);
       },
-      clear: close,
+      clear() { const id = activeId(); if (id === null || !passedOn(own, store.get(id))) close(); },
     },
     claim() { const id = activeId(); return id === null ? null : store.claim(id, d.tab, d.now()); },
     markUnpaid() { const m = entry(); if (m && !m.unpaid) put({ ...m, unpaid: true }); },
@@ -99,7 +110,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
       const { entries, damaged } = inspectOpenMatches(d.kv);
       const owners = new Set(d.profileIds()), owned = entries.filter(m => owners.has(m.profileId)), keep = owned.filter(resumable);
       if (damaged > 0 || keep.length < entries.length) writeOpenMatches(d.kv, keep);
-      return { damaged, unusable: owned.length - keep.length };
+      return { damaged, unusable: owned.filter(m => !keep.includes(m) && m.variant?.kind !== 'run').length };   // a run starts its match again
     },
   };
 }

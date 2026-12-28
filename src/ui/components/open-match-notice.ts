@@ -67,7 +67,7 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
     }
     if (!view) return;
     const expired = view.state === 'expired';
-    write('[data-om-title]', t('screens.menu.openMatchTitle'));
+    write('[data-om-title]', view.run ? t('screens.menu.openRunTitle', { n: view.run }) : t('screens.menu.openMatchTitle'));
     write('[data-om-time]', expired ? t('screens.menu.openMatchExpired') : openMatchLimit(view.expiresAt, ports.now()));
     write('[data-om-continue]', t(expired ? 'screens.menu.openMatchResult' : 'menu.pause.resume'));
     q('[data-om-giveup]').hidden = expired;

@@ -50,6 +50,7 @@
 
 .br-foot{align-items:center;justify-content:space-between}
 .br-yours{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;font-weight:700;font-size:15px}
+.br-best{font:400 18px/1.1 var(--lucky)}
 #br-go{margin-left:auto}
 #br-go[aria-disabled=true]{opacity:.45;cursor:default}
 

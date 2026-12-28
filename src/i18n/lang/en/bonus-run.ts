@@ -29,6 +29,8 @@ export const enBonusRun = {
   'bonusRun.you': 'Only you',
   'bonusRun.rival': 'Rivals only',
   'bonusRun.both': 'Both sides',
+  'bonusRun.best': 'Your best: {n}',
+  'bonusRun.newBest': 'New best!',
   'bonusRun.name.feet': 'Quick Feet',
   'bonusRun.name.jump': 'High Jump',
   'bonusRun.name.body': 'Big Body',

@@ -1,20 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBonusRun } from '../../../src/app/bonus-run';
 import { createFxState } from '../../../src/fx/state';
-import { runMatch } from '../../../src/game/run-match';
+import { runMatch, type RunOutcome } from '../../../src/game/run-match';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import type { Profile } from '../../../src/config/types';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import type { OpenMatch } from '../../../src/storage/open-match';
 
-function setup() {
-  const session = createAppState({ rng: seededRng(1), createFxState }).session, startMatch = vi.fn();
-  let seed = 40, closed = false;
-  session.profile = { id: 'p1' } as Profile;
-  const run = createBonusRun({ session, seed: () => ++seed, closed: () => closed, startMatch });
-  return { session, run, startMatch, close: (v: boolean) => { closed = v; } };
+function setup(map = new Map<string, string>()) {
+  const session = createAppState({ rng: seededRng(1), createFxState }).session, startMatch = vi.fn(), continueOpen = vi.fn();
+  const f = { closed: false, open: null as OpenMatch | null, best: 0 };
+  session.profile = { id: 'p1', color: 'Blau' } as Profile;
+  const kv = { get: (k: string) => map.get(k) ?? null, set: (k: string, v: string) => { map.set(k, v); }, remove: (k: string) => { map.delete(k); } } as unknown as KeyValueStore;
+  let seed = 40;
+  const closeOpen = vi.fn(() => { f.open = null; });
+  const run = createBonusRun({ session, kv, profileIds: () => ['p1', 'p2'], seed: () => ++seed, closed: () => f.closed, startMatch, openRun: () => f.open, continueOpen, closeOpen, best: () => f.best, noteBest: n => { f.best = Math.max(f.best, n); } });
+  return { f, map, session, run, startMatch, continueOpen, closeOpen, close: (v: boolean) => { f.closed = v; } };
 }
+/** The match ends, then it is left: what the session does. */
+const end = (f: Setup, outcome: RunOutcome) => { f.run.ended(outcome); return f.run.left(outcome); };
+const stored = (at: { seed: number; step: number; picks: readonly string[] }) => ({ variant: { kind: 'run', seed: at.seed, step: at.step }, replay: { rules: { run: { v: 1, step: at.step, picks: at.picks } } } }) as unknown as OpenMatch;
 type Setup = ReturnType<typeof setup>;
-const win = (f: Setup) => f.run.left({ end: 'won', score: [5, 3] });
+const win = (f: Setup) => end(f, { end: 'won', score: [5, 3] });
 const cards = (f: Setup) => { const v = f.run.view(); if (v.kind !== 'cards') throw new Error(`expected cards, got ${v.kind}`); return v; };
 
 describe('#2976 the run on the screen', () => {
@@ -27,7 +35,7 @@ describe('#2976 the run on the screen', () => {
     expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [] });
     expect(win(f)).toBe(false);
     const v = cards(f);
-    expect([v.beaten, v.next, v.score]).toEqual([before.rivals[0]!.name, before.rivals[1]!.name, '5 : 3']);
+    expect([v.beaten, v.next, v.score]).toEqual([before.rivals[0]!.name, before.rivals[1]!.name, '5\u00a0:\u00a03']);
     f.run.take(v.offer[1]!);
     expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 2, picks: [v.offer[1]] });
     expect(f.run.match()).toEqual({ step: 2, picks: [v.offer[1]] });
@@ -36,34 +44,34 @@ describe('#2976 the run on the screen', () => {
   it('ends at the first lost match and the next run has other rivals', () => {
     const f = setup();
     f.run.start(); win(f); f.run.take(cards(f).offer[0]!);
-    expect(f.run.left({ end: 'lost', score: [2, 5] })).toBe(false);
+    expect(end(f, { end: 'lost', score: [2, 5] })).toBe(false);
     const v = f.run.view();
-    expect(v).toMatchObject({ kind: 'result', wins: 1, gaveUp: false, score: '2 : 5' });
+    expect(v).toMatchObject({ kind: 'result', wins: 1, gaveUp: false, score: '2\u00a0:\u00a05' });
     if (v.kind !== 'result') return;
     expect(v.beaten).toHaveLength(1);
     f.run.start();
     expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [] });
   });
   it('gives a lost match back once with the Second Chance, but not after giving up', () => {
-    const play = (end: 'lost' | 'gaveUp') => {
+    const play = (how: 'lost' | 'gaveUp') => {
       const f = setup();
       f.run.start();
       for (let i = 0; i < 60 && !f.run.match().picks.includes('second'); i++) { win(f); const { offer } = cards(f); f.run.take(offer.find(id => id === 'second') ?? offer[0]!); }
       const { step } = f.run.match();
-      f.run.left({ end, score: [3, 5] });
+      end(f, { end: how, score: [3, 5] });
       return { f, step };
     };
     const lost = play('lost');
-    expect(lost.f.run.view()).toMatchObject({ kind: 'due', again: '3 : 5' });
+    expect(lost.f.run.view()).toMatchObject({ kind: 'due', again: '3\u00a0:\u00a05' });
     lost.f.run.play();
     expect(runMatch(lost.f.session)!.rules.step).toBe(lost.step);
-    lost.f.run.left({ end: 'lost', score: [3, 5] });
+    end(lost.f, { end: 'lost', score: [3, 5] });
     expect(lost.f.run.view().kind).toBe('result');
     expect(play('gaveUp').f.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
   });
   it('a match left before it counted is due again', () => {
     const f = setup();
-    f.run.start(); f.run.left({ end: 'left', score: [0, 0] });
+    f.run.start(); end(f, { end: 'left', score: [0, 0] });
     expect(f.run.view()).toMatchObject({ kind: 'due', again: null });
   });
   it('goes straight on when no bonus is left', () => {
@@ -82,5 +90,86 @@ describe('#2976 the run on the screen', () => {
     f.close(false); f.run.start();
     f.session.profile = { id: 'p2' } as Profile;
     expect(f.run.view().kind).toBe('start');
+  });
+});
+
+describe('the stored run after a reload (#2976)', () => {
+  const lost: RunOutcome = { end: 'lost', score: [2, 5] };
+
+  it('shows the same three cards', () => {
+    const a = setup();
+    a.run.start(); a.run.ended({ end: 'won', score: [5, 3] });   // the page closes before the match is left
+    const before = cards(a);
+    expect(setup(a.map).run.view()).toEqual(before);
+  });
+  it('knows the result of a match at its last point: no win is lost, no lost match comes back', () => {
+    const a = setup();
+    a.run.start(); a.run.ended({ end: 'won', score: [5, 3] }); a.run.take(cards(a).offer[0]!);
+    a.run.ended(lost); a.run.ended(lost);
+    expect(a.run.view().kind).toBe('result');
+    expect(setup(a.map).run.view().kind).toBe('start');
+    expect(a.f.best).toBe(1);
+  });
+  it('goes on with the stored match of the run', () => {
+    const a = setup();
+    a.run.start();
+    const { seed, rules } = runMatch(a.session)!, b = setup(a.map);
+    b.f.open = stored({ seed, step: rules.step, picks: rules.picks }); b.close(true);
+    expect(b.run.view().kind).toBe('due');
+    expect(b.run.rivalOf(b.f.open)).toEqual(runMatch(a.session)!.rival);
+    b.run.play();
+    expect(b.continueOpen).toHaveBeenCalledOnce();
+    expect(b.startMatch).not.toHaveBeenCalled();
+  });
+  it.each([['another run', { seed: 1 }], ['another match', { step: 2 }], ['other bonuses', { picks: ['feet'] }]])('drops a stored match of %s and starts the one that is due', (_name, other) => {
+    const a = setup();
+    a.run.start();
+    const { seed, rules } = runMatch(a.session)!, b = setup(a.map);
+    b.f.open = stored({ seed, step: rules.step, picks: rules.picks, ...other });
+    expect(b.run.rivalOf(b.f.open)).toBeNull();
+    b.run.play();
+    expect(b.closeOpen).toHaveBeenCalledOnce();
+    expect(b.startMatch).toHaveBeenCalledOnce();
+  });
+  it.each(['won', 'lost', 'gaveUp'] as const)('a match of an older state of the run changes nothing when it ends: %s (H)', how => {
+    const a = setup();
+    a.run.start();   // match 1 stays open in this tab
+    const b = setup(a.map);
+    b.run.play(); end(b, { end: 'won', score: [5, 3] }); b.run.take(cards(b).offer[0]!);   // the other tab is at match 2
+    const before = b.run.view();
+    a.run.ended({ end: how, score: how === 'won' ? [5, 0] : [0, 5] });
+    expect(b.run.view()).toEqual(before);
+    expect(a.f.best).toBe(0);
+    expect(a.run.left({ end: how, score: [5, 0] })).toBe(false);   // back to the screen, which shows the newer state
+    expect(a.startMatch).toHaveBeenCalledOnce();
+  });
+  it('the lost match in an older tab does not end the repeat that the Second Chance gave (O)', () => {
+    const a = setup();
+    a.run.start();
+    for (let i = 0; i < 60 && !a.run.match().picks.includes('second'); i++) { win(a); const { offer } = cards(a); a.run.take(offer.find(id => id === 'second') ?? offer[0]!); }
+    const b = setup(a.map), at = runMatch(a.session)!;
+    b.f.open = stored({ seed: at.seed, step: at.rules.step, picks: at.rules.picks });
+    expect(b.run.rivalOf(b.f.open)).not.toBeNull();
+    b.session.matchVariant = a.session.matchVariant;   // the newer tab continued the same match
+    b.run.ended(lost);
+    expect(b.run.view()).toMatchObject({ kind: 'due' });
+    a.run.ended(lost);
+    expect(b.run.view()).toMatchObject({ kind: 'due' });
+    expect(b.run.rivalOf(b.f.open)).toBeNull();   // the stored first try is not the repeat
+  });
+  it('names a new best only above the one from before the run', () => {
+    const play = (best: number) => { const f = setup(); f.f.best = best; f.run.start(); end(f, { end: 'won', score: [5, 3] }); f.run.take(cards(f).offer[0]!); end(f, lost); return f.run.view(); };
+    expect(play(0)).toMatchObject({ kind: 'result', best: 1, newBest: true });
+    expect(play(1)).toMatchObject({ best: 1, newBest: false });
+    expect(play(4)).toMatchObject({ best: 4, newBest: false });
+  });
+  it('takes the colour of the profile, as the start of the match does, not the pick of the last local match', () => {
+    for (const color of ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'] as const) {
+      const f = setup();
+      f.session.profile = { id: 'p1', color } as Profile; f.session.playerColor = 'Lila';
+      const v = f.run.view();
+      if (v.kind !== 'start') throw new Error('expected the start');
+      expect(v.rivals.map(r => r.color)).not.toContain(color);
+    }
   });
 });

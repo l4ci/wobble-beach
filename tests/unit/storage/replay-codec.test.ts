@@ -62,10 +62,10 @@ describe('replay codec', () => {
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow('Invalid replay data');
     }
   });
-  it('2976 refuses a Bonus Run match: an older client would play it by other rules', () => {
-    const log = replayLog(), doc = codec.encodeReplay!(log, replayMeta()), run = { v: 1 as const, step: 2, picks: ['feet'] };
-    expect(codec.validateReplayDoc!({ ...doc, rules: { ...doc.rules, run } })).toBe(false);
-    expect(() => codec.encodeReplay!({ ...log, rules: { ...log.rules, run } }, replayMeta())).toThrow('Invalid replay data');
+  it('2976 takes a match of a Bonus Run, which the open match needs, but no unknown rules of one', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta()), withRun = (run: object) => ({ ...doc, rules: { ...doc.rules, run } });
+    expect(codec.validateReplayDoc!(withRun({ v: 1, step: 2, picks: ['feet'] }))).toBe(true);
+    for (const bad of [{ v: 2, step: 2, picks: [] }, { v: 1, step: 0, picks: [] }, { v: 1, step: 2, picks: ['wings'] }, { v: 1, step: 1, picks: ['feet'] }]) expect(codec.validateReplayDoc!(withRun(bad))).toBe(false);
   });
   it('rejects malformed metadata, rules and incomplete or oversized runs', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());

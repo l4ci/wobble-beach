@@ -39,6 +39,7 @@ export const plScreens = {
   "screens.menu.ticketRefused": "Mecz niezweryfikowany: bez nagrody",
   "screens.menu.ticketStartRefused": "Start meczu odrzucony: brak weryfikacji",
   "screens.menu.openMatchTitle": "Mecz w toku",
+  "screens.menu.openRunTitle": "Bieg bonusów · Mecz {n}",
   "screens.menu.openMatchScore": "Przeciw {name} · Sety {sets} · Punkty {points}",
   "screens.menu.openMatchSure": "Poddanie się liczy się jako porażka.",
   "screens.menu.openMatchExpired": "Czas minął. Mecz kończy się poddaniem.",

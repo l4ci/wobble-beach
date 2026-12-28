@@ -32,6 +32,8 @@ export const KEYS = {
   openMatch: 'bv.openMatch.v1',
   /** The running online match, for a page that was closed or crashed (#2964, `game/online-return.ts`); device-local, never synced, gone with the match. */
   onlineReturn: 'bv.onlineReturn.v1',
+  /** The running Bonus Run of each profile (#2976, `storage/bonus-run`); device-local, never synced. */
+  bonusRun: 'bv.bonusRun.v1',
   /** The ranked mode this device played last, `classic` or `turbo` (#2926); device-local, never synced. */
   rankedMode: 'bv.rankedMode.v1',
   /** Measurements of the last online match (#2967), only while Performance overlay is on; device-local, never synced. */

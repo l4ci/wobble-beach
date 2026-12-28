@@ -1,5 +1,5 @@
 import { playtestLevel } from './playtest';
-import { offRecord, runMatch } from './run-match';
+import { offRecord, runMatch, runOutcome, type RunOutcome } from './run-match';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -91,6 +91,8 @@ export interface SessionDeps {
   ticketEnded?(end: MatchTicketEnd): void;
   /** Keeps the open bot match of the profile (#2407): written at the start, at each point end, at each pause and on leaving. Absent: nothing is kept. */
   openMatch?: OpenMatchSink;
+  /** A match of a Bonus Run ended or was given up (#2976): the run stores it before the open match goes. */
+  runEnded?(outcome: RunOutcome): void;
 }
 
 /** The modes whose local matches play on a server ticket (#1346): against a bot, between two players, in a tournament. Never bot-vs-bot, the attract match or online. */
@@ -108,9 +110,9 @@ export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'seasons' | 'profileOf' |
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
-export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded' | 'openMatch'>;
+export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded' | 'openMatch' | 'runEnded'>;
 /** A local give-up: the settlement of the end, streak, and the closing of the pause menu. */
-export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu' | 'ticketEnded' | 'openMatch'>;
+export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu' | 'ticketEnded' | 'openMatch' | 'runEnded'>;
 /** Leaving a match for the main menu. */
 export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime' | 'openMatch'>;
 
@@ -273,7 +275,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
   pickSetDaytime(app);
   s.replayRecorder = null;
-  if (recorder && deps.replay && playtestLevel(s) === null && !runMatch(s)) try {   // no replay of a playtest (#2982): a later version may not know its moves
+  if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
     recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
@@ -313,11 +315,12 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   const s = app.session;
   if (s.mode === 'online') s.replayRecorder = null;
   const ticket = s.ticketLog; s.ticketLog = null;
+  if (runMatch(s)) deps.runEnded?.(runOutcome(s));   // first the run, then its match: a reload in between finds the match unfinished, never a win lost (#2976)
   if (s.mode === 'bot' && !s.attract) deps.openMatch?.clear();   // the match is finished: nothing is open any more (#2407)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
   if (s.replayRecorder) {
     const recorder = s.replayRecorder; s.replayRecorder = null;
-    try { deps.replay?.save(recorder.finish(s.match)); }
+    try { const doc = recorder.finish(s.match); if (!runMatch(s)) deps.replay?.save(doc); }
     catch (error) { replayFailed(s, error); }
   }
   matchEndEffects(app, idx, deps);
@@ -365,6 +368,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (from === null) return false;
   const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
+  if (runMatch(s)) deps.runEnded?.({ ...runOutcome(s), end: 'gaveUp' });
   if (s.mode === 'bot') deps.openMatch?.clear();   // a given-up match is no open match (#2407)
   s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
   const ticket = s.ticketLog; s.ticketLog = null;
@@ -497,7 +501,8 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (!attract && app.session.mode === 'bots') deps.recordBotWatchTime?.();
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
   // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
-  if (!attract && app.session.mode === 'bot' && app.session.localRng) deps.openMatch?.clear();
+  // A match of a Bonus Run stays open: abandoned, it would be due again from its first point (#2976).
+  if (!attract && app.session.mode === 'bot' && app.session.localRng) { if (runMatch(app.session)) keepOpenMatch(app, deps.openMatch); else deps.openMatch?.clear(); }
   app.session.resumedRules = null; app.session.resumedSeasons = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);

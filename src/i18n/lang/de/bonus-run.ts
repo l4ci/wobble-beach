@@ -29,6 +29,8 @@ export const deBonusRun = {
   'bonusRun.you': 'Nur du',
   'bonusRun.rival': 'Nur Gegner',
   'bonusRun.both': 'Beide Seiten',
+  'bonusRun.best': 'Dein Rekord: {n}',
+  'bonusRun.newBest': 'Neuer Rekord!',
   'bonusRun.name.feet': 'Flinke Füße',
   'bonusRun.name.jump': 'Hoher Sprung',
   'bonusRun.name.body': 'Dicker Bauch',

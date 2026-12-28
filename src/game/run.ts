@@ -1,26 +1,18 @@
 import { ARENAS } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
-import { RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { RUN_MAX_STEP, RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
 import { DAYTIMES } from '../config/sky';
 import { CAREER_OPPONENTS } from '../data/career';
 import { FREE_COLORS, type ColorName } from '../data/colors';
 import { seededRng, type Rng } from '../sim/rng';
+import type { RunState } from '../storage/bonus-run';
 import type { RunRival } from './run-match';
 
 /**
  * A Bonus Run (#2976): a chain of short bot matches; after each win the player takes one of three bonuses, the first lost match ends
  * it. Everything random follows from `seed` with its own random source, never from the stream of a match, so a reload shows the same.
  */
-export interface RunState {
-  readonly seed: number;
-  readonly wins: number;
-  readonly picks: readonly RunBonusId[];
-  /** The bonuses to choose from after a win; null while a match is due. */
-  readonly offer: readonly RunBonusId[] | null;
-  readonly lastOffer: readonly RunBonusId[];
-  readonly usedSecondChance: boolean;
-  readonly over: boolean;
-}
+export type { RunState };
 export const newRun = (seed: number): RunState => ({ seed: seed >>> 0, wins: 0, picks: [], offer: null, lastOffer: [], usedSecondChance: false, over: false });
 /** Number of the match that is due or running, from 1. */
 export const runStep = (run: RunState): number => run.wins + 1;
@@ -55,7 +47,7 @@ export function runOffer(seed: number, wins: number, picks: readonly RunBonusId[
 export function runAfterMatch(run: RunState, won: boolean): RunState {
   if (run.over || run.offer) return run;
   if (!won) return run.picks.includes('second') && !run.usedSecondChance ? { ...run, usedSecondChance: true } : { ...run, over: true };
-  const wins = run.wins + 1, offer = runOffer(run.seed, wins, run.picks, run.lastOffer);
+  const wins = Math.min(run.wins + 1, RUN_MAX_STEP), offer = runOffer(run.seed, wins, run.picks, run.lastOffer);
   return { ...run, wins, offer: offer.length ? offer : null, lastOffer: offer };
 }
 /** The run with bonus `id` of its offer taken; unchanged for anything that is not offered. */

@@ -3,9 +3,9 @@ import { ORIGIN } from '../config/language-meta';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
-import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
+import { decodeReplay, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
 import { ReplayRequestError, isPermanentReplayRejection, type ReplayCloudPort, type ReplayIdentity } from './replay-cloud';
-import type { ReplayStore } from '../storage/replay-store';
+import { isReplay, type ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
 export class ReplayService {
@@ -68,7 +68,7 @@ export class ReplayService {
           let doc: unknown;
           // Another device can delete a listed replay before its body loads: that row is gone, the rest stays.
           try { doc = await this.cloud!.load(row.id); } catch (error) { if (error instanceof ReplayRequestError && error.status === 404) return null; throw error; }
-          if (!validateReplayDoc(doc) || doc.id !== row.id) return unplayableSummary(row);
+          if (!isReplay(doc) || doc.id !== row.id) return unplayableSummary(row);
           if (generation === this.generation) loaded.set(row.id, doc);
           return { ...doc, createdAt: row.createdAt };
         }));
@@ -115,7 +115,7 @@ export class ReplayService {
     if (!shareId || !this.cloud) return 'gone';
     try {
       const doc = await this.cloud.loadShared(shareId);
-      return validateReplayDoc(doc) && this.verify(doc) === 'ok' ? doc : 'gone';
+      return isReplay(doc) && this.verify(doc) === 'ok' ? doc : 'gone';
     } catch (error) {
       if (error instanceof ReplayRequestError && error.status === 404) return 'gone';
       throw error;
@@ -128,7 +128,7 @@ export class ReplayService {
    */
   verify(doc: ReplayDoc): ReplayVerdict {
     try {
-      if (!validateReplayDoc(doc)) return 'invalid';
+      if (!isReplay(doc)) return 'invalid';
       return checksumMatch(replayMatch(decodeReplay(doc))) === doc.finalChecksum ? 'ok' : 'checksum';
     } catch { return 'invalid'; }
   }
