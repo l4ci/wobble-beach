@@ -123,7 +123,7 @@ test('persisted replays open through the dock and survive reload with Back and E
   };
   const assertList = async () => {
     await expect(page.locator('#m-replays')).toBeVisible();
-    await expect(page.locator('#m-title')).toHaveText('Replays');
+    await expect(page.locator('#m-title')).toHaveText('Zuschauen');
     const rows = page.locator('#replays-list article');
     await expect(rows).toHaveCount(2);
     // A bot match shows the opponent, the points (one set), and win or loss; a two-player match shows both names and no label.
@@ -142,7 +142,7 @@ test('persisted replays open through the dock and survive reload with Back and E
   };
   await page.goto('/dist/index.html?wbdebug=1');
   await boot();
-  await expect(page.locator('#m-replays1')).toHaveAccessibleName('Replays');
+  await expect(page.locator('#m-replays1')).toHaveAccessibleName('Zuschauen');
   await activate('#m-replays1');
   await assertList();
   // Opening one entry's confirmation leaves its neighbour's actions available.

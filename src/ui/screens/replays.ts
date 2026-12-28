@@ -1,6 +1,6 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import { replayOwnSide } from '../../storage/replay-own-side';
-import type { SessionQuery, SessionView, UiContext } from '../context';
+import type { SessionView, UiContext } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -19,10 +19,14 @@ import { COLORS, DEFAULT_COLOR } from '../../data/colors';
 import type { CountryCode } from '../../data/countries';
 import { normSkinRef } from '../../data/items';
 import { closeButton } from '../components/close-button';
+import { LIVE_SECTION, mountLiveSection, type LiveSectionPorts } from './watch-list';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { REPLAYS_DEF } from './defs';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
+  ${LIVE_SECTION}
+  <section id="rp-own" class="watch-part" aria-labelledby="rp-head">
+  <h2 id="rp-head" class="section-head" data-i18n="screens.title.replays"></h2>
   <p id="replays-notice" class="rp-note" role="status" hidden data-i18n="screens.replays.refused"></p>
   <p id="replays-offline" class="rp-note" role="status" hidden data-i18n="screens.replays.offline"></p>
   <div id="rp-share" class="rp-share" role="group" aria-labelledby="rp-share-title" hidden>
@@ -44,10 +48,12 @@ const HTML = `<div id="m-replays" class="cv" hidden>
   </div>
   <div id="replays-list" aria-live="polite"></div>
   <p id="replays-keeps" class="rp-keeps"></p>
+  </section>
   ${closeButton('m-replays-back', 'screens.common.close')}
 </div>`;
 export { REPLAYS_DEF } from './defs';
-export interface ReplaysHandle extends ScreenHandle { open(): void }
+/** `renderLive`: the running matches changed; the replays stay as they are. */
+export interface ReplaysHandle extends ScreenHandle { open(): void; renderLive(): void }
 
 const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort((a, b) => b.createdAt - a.createdAt);
 const delId = (i: number): string => `rp-del-${i}`;
@@ -161,16 +167,21 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface ReplaysPorts {
+export interface ReplaysPorts extends LiveSectionPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   replays: UiContext['replays'];
-  query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile'>;
 }
 
+/** Watch (#3081): the running matches of others, then the player's own replays. Purist shows only the running matches. */
 export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
+  /** The match or replay on show was opened from the card with this id: the return puts the focus there, once. */
+  let openedFrom: string | null = null;
+  const live = ctx.live ? mountLiveSection({ ...ctx, live: ctx.live }, id => { openedFrom = id; }) : null;
+  /** The share panel takes the place of both lists. */
+  function renderLive(): void { live?.render(); if (asked !== null) $('wl-live').hidden = true; }
   let shown: string[] = [];
   let drawn = '', sharedCard = '';
   let figures: ResizeObserver | null = null, sharedFigures: ResizeObserver | null = null;
@@ -207,6 +218,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     if (asked !== null && !doc && !links.has(asked)) { asked = null; copyStatus = null; offStack(); }
     const open = asked !== null, link = asked === null ? undefined : links.get(asked), busy = asked !== null && sharing.has(asked);
     $('rp-share').hidden = !open;
+    renderLive();
+    $('rp-head').hidden = open;
     $('replays-list').hidden = open; $('replays-keeps').hidden = open || !shown.length;
     if (doc) {
       const card = `<article class="rp-card">${picture(doc)}<div class="rp-foot">${info(doc, true, Date.now())}</div></article>`;
@@ -290,7 +303,9 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function render(): void {
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
-    if (!el.hidden) setCardTitle(t('screens.title.replays'));
+    if (!el.hidden) setCardTitle(t('menu.main.watch'));
+    $('rp-own').hidden = !ctx.query.features.replays;
+    if (!ctx.query.features.replays) { renderLive(); return; }
     $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = replayOrder(ctx.replays.list(), verdictOf);
@@ -325,7 +340,10 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     asked = null; copyStatus = null;
     offStack();
     render();
-    setCardTitle(t('screens.title.replays'));
+    setCardTitle(t('menu.main.watch'));
+    const from = openedFrom;
+    openedFrom = null;
+    if (from !== null) ([...el.querySelectorAll<HTMLElement>('[data-live-open],[data-replay-open]')].find(b => !b.hidden && (b.dataset.liveOpen ?? b.dataset.replayOpen) === from) ?? $('m-replays-back')).focus();
     void ctx.replays.refresh?.().then(() => render());
   }
   $('replays-list').addEventListener('click', e => {
@@ -347,7 +365,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
       return;
     }
     const doc = ctx.replays.list().find(doc => doc.id === id);
-    if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
+    if (doc && verdictOf(doc) === 'ok') { openedFrom = doc.id; ctx.replays.open?.(doc); }
   });
   $('rp-share-cancel').addEventListener('click', closeShare);
   $('rp-share-done').addEventListener('click', closeShare);
@@ -355,5 +373,5 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   $('rp-share-copy').addEventListener('click', () => { void copyLink(); });
   $('m-replays-back').addEventListener('click', () => ctx.home.to('m-step1'));
   render();
-  return { el, def: REPLAYS_DEF, render, open };
+  return { el, def: REPLAYS_DEF, render, open, renderLive };
 }

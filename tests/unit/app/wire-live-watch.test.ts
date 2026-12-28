@@ -8,10 +8,10 @@ it('loads an old list as soon as the browser says that the page shows again (#28
   const page = Object.assign(new EventTarget(), { hidden: false });
   const fetched = vi.fn(async () => new Response(JSON.stringify({ running: 0, matches: [] })));
   vi.stubGlobal('document', page); vi.stubGlobal('fetch', fetched);
-  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('location', new URL('https://game.test/'));
   const live = buildLiveWatch({
-    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } }, menuScreens: { modeSelect: { renderLive: () => {} } },
-    profileScreens: { watchList: { el: { hidden: true } }, watchView: { el: { hidden: true } } },
+    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } }, menuScreens: { mainMenu: { renderLive: () => {} } },
+    profileScreens: { replays: { el: { hidden: true } }, watchView: { el: { hidden: true } } },
   } as unknown as Parameters<typeof buildLiveWatch>[0]);
   const turn = (hidden: boolean) => { page.hidden = hidden; page.dispatchEvent(new Event('visibilitychange')); };
   live.want('list'); await vi.advanceTimersByTimeAsync(0);
@@ -27,7 +27,7 @@ it('loads an old list as soon as the browser says that the page shows again (#28
 describe('a match whose code still loads when something else takes the screen (#2895)', () => {
   /** The two loads of the view, answered by hand. */
   function setup() {
-    vi.stubGlobal('document', new EventTarget()); vi.stubGlobal('location', new URL('https://game.test/'));
+    vi.stubGlobal('document', new EventTarget()); vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('location', new URL('https://game.test/'));
     const loads: (() => void)[] = [], show = vi.fn(), start = vi.fn();
     const live = buildLiveWatch({
       core: { host: { S: {} } }, match: { debug: {} }, router: () => ({ show }),

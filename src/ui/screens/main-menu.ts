@@ -87,7 +87,7 @@ const HTML = `<div id="m-brand" hidden>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
-      <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
+      <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.watch"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="2.5" y="6.5" width="19" height="13" rx="3"/><path d="m10 10 5 3-5 3zM8 2.5l4 4 4-4"/></svg></button>
       <button class="home-icon" id="m-board1" type="button" data-i18n-aria-label="screens.title.leaderboard" hidden><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M9 21V5h6v16z"/><path d="M9 21V5h6v16M3 21v-7h6M15 21V10h6v11M2 21h20"/></svg></button>
     </div>
     <div class="home-quick fly d1">
@@ -131,7 +131,11 @@ export const MAIN_TAGLINES = [
 export const MAIN_MENU_DEF: ScreenDef = screenDef('m-step1');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
+/** `renderLive`: the running matches of others changed. */
+export interface MainMenuHandle extends ScreenHandle { renderLive(): void }
 export interface MainMenuPorts {
+  /** Running matches of others (#2895). Absent: none. */
+  live?: UiContext['live'];
   /** The server's numbers while its economy is live (#1346). */
   cloud?: {
     account: AccountUi;
@@ -160,7 +164,7 @@ export interface MainMenuPorts {
 }
 
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
-export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
+export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
@@ -231,7 +235,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const tooltips = [
     ...(['m-replays1', 'm-board1', 'm-news-icon'] as const).map(id =>
-      mountIconTooltip($(id), { enabled: visible, placement: 'beside', text: () => t(id === 'm-replays1' ? 'menu.main.replays' : id === 'm-board1' ? 'screens.title.leaderboard' : 'menu.news.icon') })),
+      mountIconTooltip($(id), { enabled: visible, placement: 'beside', text: () => t(id === 'm-replays1' ? 'menu.main.watch' : id === 'm-board1' ? 'screens.title.leaderboard' : 'menu.news.icon') })),
     // The wardrobe entry has a visible label; only the lock reason needs a tooltip.
     mountIconTooltip($('m-inv1'), {
       enabled: () => visible() && inventoryTile(ctx.session.profile).locked,
@@ -409,6 +413,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     dock.classList.toggle('bare', left + right === 0);
     dock.classList.toggle('loose', left + right === 1);
   }
+  /** Purist hides the replays, so Watch has something to show there only while the server offers live matches (#3081). */
+  function renderLive(): void {
+    const state = ctx.live?.list.state;
+    $('m-replays1').style.display = ctx.query.features.replays || state === 'ready' || state === 'failed' ? '' : 'none';
+  }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
     renderNews();
@@ -422,7 +431,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     wardrobe.classList.toggle('locked', locked); wardrobe.setAttribute('aria-disabled', String(locked));
     wardrobe.title = locked ? title : '';   // the entry has a visible label; only the lock reason needs a hint
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
-    const f = ctx.query.features;   // purist mode: bar without wardrobe, replays and achievements
+    const f = ctx.query.features;   // purist mode: bar without wardrobe and achievements
     const enabled = !!ctx.cloud?.account.view.enabled, signedIn = !!ctx.cloud?.account.view.session;
     // The check means in sync, the yellow mark that the account needs the player; everything else has no mark (#2888).
     const line = accountLine(ctx.cloud?.account, navigator.onLine !== false);
@@ -445,7 +454,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    renderLive();
     $('m-board1').hidden = !enabled;   // the leaderboard reads the account service: without it there is no board to open
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;
@@ -481,6 +491,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   applyI18n(el); applyI18n($('m-brand')); render();
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
   el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) renderWeek(); }, 1000);
-  const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
+  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, renderLive };
   return handle;
 }

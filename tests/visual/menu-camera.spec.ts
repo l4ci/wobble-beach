@@ -9,7 +9,7 @@ const MENUS: { name: string; button: string; row?: string; id: string; path: str
   { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
   { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
   { name: 'Profile', button: '#m-profile1', row: '#pm-me', id: 'm-me', path: '/me', back: '#me-back' },   // through the first row of the profile menu
-  { name: 'Replays', button: '#m-replays1', id: 'm-replays', path: '/replays', back: '#m-replays-back' },
+  { name: 'Watch', button: '#m-replays1', id: 'm-replays', path: '/watch', back: '#m-replays-back' },
   { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
   { name: 'Settings', button: '#settings-button', id: 'm-settings', path: '/settings', back: '#m-settings-back' },
 ];

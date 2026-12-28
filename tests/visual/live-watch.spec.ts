@@ -2,7 +2,6 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
 import { collectErrors } from './errors';
 import { SIM_VERSION } from '../../src/sim/version';
 import type { TourMatchView } from '@wobble/shared/protocol';
@@ -11,15 +10,15 @@ import type { TourMatchView } from '@wobble/shared/protocol';
 const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } });
 const match = (id: string) => ({ id, kind: 'quick', score: [0, 0], viewers: 1, full: false, looks: [look('Anna'), look('Ben')] });
 
-/** Returns once the main menu has the answer of the list, so the play screen has its strip; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
-async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string } = {}) {
+/** Returns once the main menu has the answer of the list, so Watch has its matches; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
+async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string; purist?: boolean } = {}) {
   const errors = collectErrors(page, m => /ERR_FAILED|WebSocket/.test(m.text())), opened: string[] = [];
   await page.route('**/watch/matches?sim=*', async route => {
     const got = await (options.list ?? (async () => [match('m1'), match('m2'), match('m3')]))();
     await route.fulfill(typeof got === 'number' ? { status: got, json: {} } : { json: { running: got.length, matches: got } });
   });
   await page.routeWebSocket(/\/watch$/, ws => { ws.onMessage(raw => { opened.push((JSON.parse(String(raw)) as { id: string }).id); options.socket?.(ws); }); });
-  await seedPage(page, { preset: PRESETS.player });
+  await seedPage(page, { preset: options.purist ? PRESETS.purist : PRESETS.player });
   const answered = options.late ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
   await page.goto(`/dist/de/index.html${options.search ?? ''}${options.hash ?? ''}`);
   await answered;
@@ -27,11 +26,12 @@ async function boot(page: Page, options: { list?: () => Promise<object[] | numbe
   return { errors, opened };
 }
 const shown = (page: Page, id: string) => expect(page.locator(id)).toHaveJSProperty('hidden', false);
+const openWatch = async (page: Page) => { await page.click('#m-replays1'); await shown(page, '#m-replays'); };
 const open = async (page: Page, id: string) => { await page.locator(`[data-live="${id}"] [data-live-open]`).click(); await shown(page, '#m-watch-view'); };
 
 test('a match that ended before its data came shows the end panel @desktop @mobile', async ({ page }) => {
   const { errors } = await boot(page, { socket: ws => { ws.send(JSON.stringify({ t: 'error', code: 'not-found' })); } });
-  await openPlay(page); await page.click('#live-strip'); await open(page, 'm1');
+  await openWatch(page); await open(page, 'm1');
   await expect(page.locator('#wv-end-title')).toHaveText('Nicht mehr live');
   await expect(page.locator('#wv-status')).toBeHidden();
   expect(errors).toEqual([]);
@@ -39,7 +39,7 @@ test('a match that ended before its data came shows the end panel @desktop @mobi
 
 test('a connection that fails at once offers Retry, and says so again when it fails again @desktop', async ({ page }) => {
   const { opened } = await boot(page, { socket: ws => { void ws.close(); } });
-  await openPlay(page); await page.click('#live-strip'); await open(page, 'm1');
+  await openWatch(page); await open(page, 'm1');
   for (let tries = 1; tries <= 3; tries++) {
     await expect(page.locator('#wv-end-title')).toHaveText('Verbindung verloren');
     await expect.poll(() => opened.length).toBe(tries);
@@ -49,55 +49,85 @@ test('a connection that fails at once offers Retry, and says so again when it fa
 
 test('one X leaves the list after any number of matches, and Back opens none that is over @desktop @mobile', async ({ page }) => {
   await boot(page, { socket: ws => { ws.send(JSON.stringify({ t: 'end', reason: 'unavailable' })); } });
-  await openPlay(page); await page.click('#live-strip');
+  await openWatch(page);
   for (const [id, way] of [['m1', '#wv-list'], ['m2', '#wv-back'], ['m3', '#wv-list']] as const) {
     await open(page, id); await expect(page.locator('#wv-end')).toBeVisible();
     // The panel covers the corner, so the X is pressed as Escape does it.
-    await page.locator(way).dispatchEvent('click'); await shown(page, '#m-watch');
+    await page.locator(way).dispatchEvent('click'); await shown(page, '#m-replays');
   }
   await expect(page).toHaveURL(/#\/watch$/);
-  await page.click('#wl-back'); await shown(page, '#m-sub');
-  await page.click('#live-strip'); await shown(page, '#m-watch');
-  await open(page, 'm1'); await page.click('#wv-list'); await shown(page, '#m-watch');
-  await page.goBack(); await shown(page, '#m-sub');
-  await page.goForward(); await shown(page, '#m-watch');
-  await page.goForward(); await shown(page, '#m-watch');
-  await page.click('#wl-back'); await shown(page, '#m-sub');
+  await page.click('#m-replays-back'); await shown(page, '#m-step1');
+  await openWatch(page); await shown(page, '#m-replays');
+  await open(page, 'm1'); await page.click('#wv-list'); await shown(page, '#m-replays');
+  await page.goBack(); await shown(page, '#m-step1');
+  await page.goForward(); await shown(page, '#m-replays');
+  await page.goForward(); await shown(page, '#m-replays');
+  await page.click('#m-replays-back'); await shown(page, '#m-step1');
 });
 
-test('a match without a free place leads back to the list with its notice, one X from the play screen @desktop', async ({ page }) => {
+test('a match without a free place leads back to the list with its notice, one X from the main menu @desktop', async ({ page }) => {
   await boot(page, { socket: ws => { ws.send(JSON.stringify({ t: 'error', code: 'full' })); } });
-  await openPlay(page); await page.click('#live-strip');
+  await openWatch(page);
   await page.locator('[data-live="m1"] [data-live-open]').click();
   await expect(page.locator('#wl-full')).toBeVisible();
-  await page.click('#wl-back'); await shown(page, '#m-sub');
+  await page.click('#m-replays-back'); await shown(page, '#m-step1');
 });
 
-test('nothing on the play screen moves when the answer comes, whatever it is @desktop @mobile', async ({ page }) => {
-  for (const answer of [[match('m1')], 404] as const) {
-    let release = (): void => {};
-    const late = new Promise<void>(resolve => { release = resolve; });
-    await boot(page, { hash: '#/play', late: true, list: async () => { await late; return answer as object[] | number; } });
-    await shown(page, '#m-sub');
-    const places = () => page.locator('#m-sub :is(button,h2,h3):visible').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.x), Math.round(r.y), Math.round(r.height)].join(); }));
-    // The entrance of the screen is over once two looks agree.
-    await expect(async () => { const now = await places(); await page.waitForTimeout(150); expect(await places()).toEqual(now); }).toPass();
-    const before = await places(), answered = page.waitForResponse('**/watch/matches?sim=*');
-    release(); await answered; await page.waitForTimeout(300);
-    expect(await places(), String(answer)).toEqual(before);
-    await page.unrouteAll();
+const section = (page: Page) => page.locator('#wl-live'), own = (page: Page) => page.locator('#rp-own');
+
+test('Watch shows the live matches first, then the replays, on every address it had (#3081) @desktop @mobile', async ({ page }) => {
+  for (const hash of ['#/watch', '#/replays', '#/watch/match']) {
+    await boot(page, { hash }); await shown(page, '#m-replays');
+    await expect(page.locator('#m-title')).toHaveText('Zuschauen');
+    await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3);
+    const [live, replays] = [await section(page).boundingBox(), await own(page).boundingBox()];
+    expect(live!.y + live!.height).toBeLessThanOrEqual(replays!.y);
+    await expect(page).toHaveURL(/#\/watch$/);
+    await page.unrouteAll(); await page.goto('about:blank');
   }
 });
 
-test('the play screen has the strip from the start once the main menu asked @desktop', async ({ page }) => {
-  await boot(page);
-  await openPlay(page);
-  await expect(page.locator('#live-strip small')).toHaveText('3 Matches laufen');
+test('Watch without live watching has only the replays, and offline too; the matches come back with the connection (#3081) @desktop', async ({ page, context }) => {
+  await boot(page, { list: async () => 404 }); await openWatch(page);
+  await expect(section(page)).toBeHidden(); await expect(own(page)).toBeVisible();
+  await page.unrouteAll(); await page.goto('about:blank');
+  await boot(page); await openWatch(page); await expect(section(page)).toBeVisible();
+  await context.setOffline(true); await expect(section(page)).toBeHidden(); await expect(own(page)).toBeVisible();
+  await context.setOffline(false); await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3);
+});
+
+test('a list that cannot be loaded offers a retry, and the replays stay (#3081) @desktop', async ({ page }) => {
+  let status: object[] | number = 500;
+  await boot(page, { list: async () => status }); await openWatch(page);
+  await expect(page.locator('#wl-none')).toContainText('Gerade nicht erreichbar'); await expect(own(page)).toBeVisible();
+  status = []; await page.click('#wl-retry');
+  await expect(page.locator('#wl-none')).toContainText('Gerade läuft kein Match');
+});
+
+test('Back from a live match puts the focus on the card that opened it, or on the X once that match is gone (#3081) @desktop', async ({ page }) => {
+  let list = [match('m1'), match('m2')];
+  await boot(page, { list: async () => list, socket: ws => { ws.send(JSON.stringify({ t: 'end', reason: 'unavailable' })); } });
+  await openWatch(page); await open(page, 'm2');
+  await page.goBack(); await shown(page, '#m-replays');
+  await expect(page.locator('[data-live="m2"] [data-live-open]')).toBeFocused();
+  await page.keyboard.press('Enter'); await shown(page, '#m-watch-view'); await page.keyboard.press('Escape');
+  await expect(page.locator('[data-live="m2"] [data-live-open]')).toBeFocused();
+  list = [match('m1')];
+  await expect(page.locator('[data-live="m2"]')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator('#m-replays-back')).toBeFocused();
+});
+
+test('Purist mode has the live matches without the replays, and no entry when there are none to offer (#3081) @desktop', async ({ page }) => {
+  await boot(page, { purist: true }); await openWatch(page);
+  await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3); await expect(own(page)).toBeHidden();
+  await page.unrouteAll(); await page.goto('about:blank');
+  await boot(page, { purist: true, list: async () => 404 });
+  await expect(page.locator('#m-replays1')).toBeHidden();
 });
 
 test('a match alone stands in the middle, and its score has room at the colon @desktop @mobile', async ({ page }) => {
   await boot(page, { list: async () => [match('m1')] });
-  await openPlay(page); await page.click('#live-strip'); await shown(page, '#m-watch');
+  await openWatch(page); await shown(page, '#m-replays');
   await finishAnimations(page);
   const at = await page.locator('[data-live="m1"]').evaluate(card => {
     const middle = (e: Element): number => { const r = e.getBoundingClientRect(); return r.x + r.width / 2; };

@@ -169,7 +169,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expect(inventory).toHaveCSS('opacity', '1');
-  await expectIconTooltip(page, 'm-replays1', 'Replays');
+  await expectIconTooltip(page, 'm-replays1', 'Zuschauen');
   await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
   const names = async (labels: readonly string[]) => {
@@ -183,14 +183,14 @@ test('home icon set inherits CSS color and keeps translated action names and sta
     }
     await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Umkleide', 'Replays', 'Erfolge']);
+  await names(['Einstellungen', 'Umkleide', 'Zuschauen', 'Erfolge']);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   // The language change unlocks the hidden polyglot achievement, so its tier gold is open to claim and the entry name carries the count (#1406).
-  await names(['Settings', 'Wardrobe', 'Replays', 'Achievements · 1 reward to claim']);
-  await expectIconTooltip(page, 'm-replays1', 'Replays');
+  await names(['Settings', 'Wardrobe', 'Watch', 'Achievements · 1 reward to claim']);
+  await expectIconTooltip(page, 'm-replays1', 'Watch');
 
   // Exercise CSS inheritance on every painted dock and rail shape.
   const icons = home.locator('nav.home-nav button, .home-rail button');
@@ -374,13 +374,13 @@ test.describe('language switch reaches hidden screens', () => {
     await page.reload();
     await onboard(page, 'Tip');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-replays1', 'Replays');
+    await expectIconTooltip(page, 'm-replays1', 'Zuschauen');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
     await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-replays1', 'Replays');
+    await expectIconTooltip(page, 'm-replays1', 'Watch');
   });
 });
 

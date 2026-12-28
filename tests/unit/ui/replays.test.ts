@@ -48,6 +48,14 @@ describe('local replay list (#377)', () => {
     c.ctx.query = { ...c.ctx.query, features: visibleFeatures({ purist: false }) }; screen.render();
     expect(d.get('m-replays1').style.display).toBe('');
   });
+  it('keeps the way to the live matches in purist mode while the server has them (#3081)', () => {
+    const d = dom(), c = context(true), at = (state: string) => ({ list: { state, running: 0, matches: [], full: false } });
+    c.ctx.live = at('loading') as never; const screen = mountMainMenu(d.root, c.ctx);
+    expect(d.get('m-replays1').style.display, 'not known yet').toBe('none');
+    for (const [state, display] of [['ready', ''], ['failed', ''], ['off', 'none']] as const) {
+      c.ctx.live = at(state) as never; screen.renderLive(); expect(d.get('m-replays1').style.display, state).toBe(display);
+    }
+  });
 });
 
 function doc(id: string, createdAt: number, name: string): ReplayDoc {
@@ -78,7 +86,7 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
   expect(d.get('replays-list').innerHTML).toContain('Latest'); expect(d.get('replays-keeps').hidden).toBe(false);
-  expect(d.get('m-title').textContent).toBe('Replays');
+  expect(d.get('m-title').textContent).toBe('Zuschauen');
   d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledExactlyOnceWith('m-step1');
   expect(screen.def.primary).toBe('m-replays-back');
 });

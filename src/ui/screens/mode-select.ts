@@ -4,7 +4,6 @@ import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import { bonusRunReason, mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
 import type { CupUi } from '../contracts/online-tournament';
 import type { OpenMatchPorts } from '../contracts/open-match';
-import type { LiveWatchUi } from '../contracts/live-watch';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
@@ -18,7 +17,6 @@ import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
-import { mountLiveStrip } from '../components/live-strip';
 import { mountOnlineCard } from '../components/online-card';
 import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
@@ -67,8 +65,6 @@ export interface ModeSelectHandle extends ScreenHandle {
   select(mode: GameMode, persist?: boolean): boolean;
   /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
   returnFocus(id: string): void;
-  /** The number of running matches changed: only its strip is written. */
-  renderLive(): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -78,7 +74,7 @@ export interface ModeSelectPorts {
   playtest?: object;
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest' | 'openWatchList'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
@@ -86,8 +82,6 @@ export interface ModeSelectPorts {
   bonusRun?: Pick<BonusRunPorts, 'now' | 'open'>;
   /** The match in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
-  /** The strip to the running matches of others (#2895). Absent: none. */
-  live?: Pick<LiveWatchUi, 'list'>;
   /** The tournament between devices (#2892). */
   cup?: Pick<CupUi, 'view' | 'leave' | 'go' | 'open'>;
   cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
@@ -146,7 +140,6 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     },
     retry: () => { ctx.actions.online.retryReach(); },
   });
-  const liveStrip = ctx.live ? mountLiveStrip(onlineCard.el, ctx.live, () => { returnFocus('live-strip'); ctx.actions.openWatchList(); }) : null;
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
@@ -217,7 +210,6 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     weeklyEvent?.render();
     weekend.render();
     onlineCard.render();
-    liveStrip?.render();
     renderCareer();
     if (ctx.router.visible() === 'm-sub') paintModeScenes(el, careerLook);
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
@@ -251,5 +243,5 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
   ctx.router.onShown(id => { if (id === 'm-sub') { ctx.cloud?.leaderboard.refreshPlace(); paintModeScenes(el, careerLook); } });
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render, select, returnFocus, renderLive: () => liveStrip?.render(), openEvent: () => weeklyEvent?.open() };
+  return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }

@@ -25,7 +25,7 @@ function setup(reply: () => Promise<{ status: number; body: unknown }> = async (
     return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
   };
   const d = {
-    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: Parameters<LiveWatchDeps['showMatch']>[0]) => { start((deps, host) => createWatchedMatch(deps, host, connect)); }),
+    session, now: () => now, visible: vi.fn(() => true), online: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: Parameters<LiveWatchDeps['showMatch']>[0]) => { start((deps, host) => createWatchedMatch(deps, host, connect)); }),
     setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
   };
   const watch = createLiveWatch(d);
@@ -42,12 +42,10 @@ describe('the list of running matches (#2895)', () => {
     f.watch.want('list'); await f.flush();
     expect(f.watch.list).toMatchObject({ state: 'ready', running: 3, matches: LIST.matches });
     await f.pass(10_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
-    f.watch.want('strip'); await f.pass(10_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
-    await f.pass(20_000); expect(f.d.fetchList).toHaveBeenCalledTimes(3);
-    f.watch.want(null); await f.pass(60_000); expect(f.d.fetchList).toHaveBeenCalledTimes(3);
+    f.watch.want(null); await f.pass(60_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
   });
-  it.each(['list', 'strip'] as const)('does not ask from a hidden page, and asks at once when a player returns to the %s', async screen => {
-    const f = setup(); f.watch.want(screen); await f.flush();
+  it('does not ask from a hidden page, and asks at once when a player returns to the list', async () => {
+    const f = setup(); f.watch.want('list'); await f.flush();
     f.d.visible.mockReturnValue(false); await f.pass(40_000); await f.pass(40_000);
     expect(f.d.fetchList).toHaveBeenCalledTimes(1);
     f.d.visible.mockReturnValue(true); f.watch.refresh(); await f.flush();
@@ -55,27 +53,35 @@ describe('the list of running matches (#2895)', () => {
     f.watch.refresh(); await f.flush(); expect(f.d.fetchList, 'fresh enough').toHaveBeenCalledTimes(2);
   });
   it('asks within a second after an own match, which shows no page change', async () => {
-    const f = setup(); f.watch.want('strip'); await f.flush();
+    const f = setup(); f.watch.want('list'); await f.flush();
     f.d.visible.mockReturnValue(false); for (let i = 0; i < 60; i++) await f.pass(1_000);
     f.d.visible.mockReturnValue(true); await f.pass(1_000);
     expect(f.d.fetchList).toHaveBeenCalledTimes(2);
   });
-  it('decides whether the play screen has the strip when it opens, and keeps to it while it shows', async () => {
-    let status = 200;
-    const f = setup(async () => ({ status, body: status === 200 ? LIST : null }));
-    f.watch.want('strip'); expect(f.watch.list.offered).toBe(false); await f.flush();
-    expect(f.watch.list, 'the answer came too late for this visit').toMatchObject({ state: 'ready', offered: false });
-    f.watch.want('list'); f.watch.want('strip'); expect(f.watch.list.offered).toBe(true);
-    status = 404; await f.pass(30_000); expect(f.watch.list).toMatchObject({ state: 'off', offered: true });
-    f.watch.want(null); f.watch.want('strip'); expect(f.watch.list.offered).toBe(false);
-  });
-  it('asks once on the main menu, so that the play screen knows it from the start', async () => {
+  it('asks once on the main menu, so that Watch knows the matches from the start (#3081)', async () => {
     const f = setup(); f.watch.want('home'); await f.flush(); await f.pass(100_000);
-    expect(f.d.fetchList).toHaveBeenCalledTimes(1);
-    f.watch.want('strip'); expect(f.watch.list.offered).toBe(true);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(1); expect(f.watch.list.state).toBe('ready');
+  });
+  it('has no live matches while the device is offline, and asks at once when it is back (#3081)', async () => {
+    const f = setup(); f.watch.want('list'); await f.flush();
+    f.d.online.mockReturnValue(false); f.watch.connection();
+    expect(f.watch.list).toMatchObject({ state: 'off', running: 0, matches: [] });
+    await f.pass(60_000); expect(f.d.fetchList, 'not while offline').toHaveBeenCalledTimes(1);
+    f.d.online.mockReturnValue(true); f.watch.connection();
+    expect(f.watch.list.state).toBe('loading'); await f.flush();
+    expect(f.watch.list).toMatchObject({ state: 'ready', running: 3 }); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+  });
+  it('drops an answer that was on its way when the device went offline (#3081)', async () => {
+    const f = setup(); f.watch.want('list'); f.d.online.mockReturnValue(false); f.watch.connection(); await f.flush();
+    expect(f.watch.list).toMatchObject({ state: 'off', matches: [] });
+  });
+  it('stays without live matches when the device is back and the server has none to offer (#3081)', async () => {
+    const f = setup(async () => ({ status: 404, body: null })); f.watch.want('list'); await f.flush();
+    f.d.online.mockReturnValue(false); f.watch.connection(); f.d.online.mockReturnValue(true); f.watch.connection();
+    expect(f.watch.list.state).toBe('off');
   });
   it.each([[404, 'off'], [500, 'failed'], [200, 'failed']] as const)('answers %i without a list with %s', async (status, state) => {
-    const f = setup(async () => ({ status, body: null })); f.watch.want('strip'); await f.flush();
+    const f = setup(async () => ({ status, body: null })); f.watch.want('list'); await f.flush();
     expect(f.watch.list.state).toBe(state);
   });
   it('asks again with the pass of the player who signs in, and drops what only friends may see when they sign out (#2895)', async () => {

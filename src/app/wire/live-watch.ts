@@ -1,5 +1,5 @@
 import { screenMeta } from '../../config/screens';
-import { WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { REPLAYS_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { readWatchList } from '../../net/watch';
 import type { AppCore } from '../core';
 import { createLiveWatch, watchUrls, type LiveWatch } from '../live-watch';
@@ -12,8 +12,8 @@ interface LiveWatchInputs {
   core: AppCore;
   match: Pick<MatchGroup, 'debug' | 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
-  menuScreens: Pick<MenuScreens, 'modeSelect'>;
-  profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView' | 'watchedMatch' | 'lazy'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu'>;
+  profileScreens: Pick<ProfileScreens, 'replays' | 'watchView' | 'watchedMatch' | 'lazy'>;
   router(): { show(id: 'm-watch-view'): void };
 }
 
@@ -22,20 +22,22 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
   const urls = watchUrls(h.match.debug.signalUrl || signalUrlFor(location));
   const live = createLiveWatch({
     session: h.core.host.S, now: () => performance.now(),
-    // A match keeps the play screen as the last one shown, behind the closed menu.
+    // A match keeps the last screen shown behind the closed menu.
     visible: () => !document.hidden && h.menu.menu.menuOpen(),
+    online: () => navigator.onLine !== false,
     fetchList: pass => readWatchList(urls.list, pass),
     setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => { clearTimeout(id as ReturnType<typeof setTimeout>); },
     changed: () => {
-      h.menuScreens.modeSelect.renderLive();
-      if (!h.profileScreens.watchList.el.hidden) h.profileScreens.watchList.render();
+      h.menuScreens.mainMenu.renderLive();
+      if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.renderLive();
       // The frame loop renders the view only while a match runs on it: a failure before that shows from here.
       if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick();
     },
     showMatch: (start, wanted) => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { if (wanted()) h.profileScreens.watchedMatch.use(m => { if (!wanted()) return; h.router().show('m-watch-view'); start((d, host) => m.createWatchedMatch(d, host, (id, pass) => m.connectWatch(urls.socket, id, pass))); h.profileScreens.watchView.render(); }); }); },
-    showList: () => { leaveWatched(h, () => { h.profileScreens.watchList.open(); }, screenMeta(WATCH_LIST_DEF.id).path); },
+    showList: () => { leaveWatched(h, () => { h.profileScreens.replays.open(); }, screenMeta(REPLAYS_DEF.id).path); },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });
+  for (const change of ['online', 'offline']) addEventListener(change, () => { live.connection(); });
   return live;
 }
 

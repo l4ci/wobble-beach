@@ -11,14 +11,15 @@ export interface ScreenNavDeps {
   home: Pick<HomeReturn, 'to'>;
   inventory: { show(options?: WardrobeOpenOptions): void };
   replays?: { open(): void };
-  features(): Pick<VisibleFeatures, 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
+  features(): Pick<VisibleFeatures, 'inventory'>;
 }
 
 /** The wardrobe is unreachable in purist mode: a direct call leads to the main menu. */
 export function createScreenNav(d: ScreenNavDeps) {
   const backToMainMenu = (): void => d.home.to('m-step1');
   return {
-    openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
+    /** Watch (#3081): Purist has it too, for the live matches; the screen itself leaves out the replays. */
+    openReplays(): void { d.replays?.open(); },
     openWardrobe(options?: WardrobeOpenOptions): void { if (d.features().inventory) d.inventory.show(options); else backToMainMenu(); },
     openInventory(): void { if (d.features().inventory) d.inventory.show(); else backToMainMenu(); },
   };
