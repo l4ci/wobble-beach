@@ -125,7 +125,7 @@ describe('TURN over signaling', () => {
     }
     const a = await connect('198.51.100.1'), b = await connect('198.51.100.2'); await pair(a, b);
     a.send({ t: 'turn', request: 9 }); expect(await a.next()).toEqual({ t: 'turn', request: 9, turnUnavailable: 'global' });
-    expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ event: 'turn-refused', reason: 'global', count: 1 }]);
+    expect(log.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([{ event: 'turn-refused', relay: 'own', reason: 'global', count: 1 }]);
   });
   it('logs which limit refused an address, without the address, and sends the client only the reason', async () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -139,11 +139,11 @@ describe('TURN over signaling', () => {
     for (let subnet = 0; subnet < 10; subnet++) for (const seat of await join(subnet)) { seat.send({ t: 'turn' }); expect(username(await seat.next())).toEqual(expect.any(String)); }
     const [late] = await join(10);
     late.send({ t: 'turn' }); expect(await late.next()).toEqual({ t: 'turn', turnUnavailable: 'address' });
-    expect(lines()).toEqual([{ event: 'turn-refused', reason: 'address', limit: 'network', count: 1 }]);
+    expect(lines()).toEqual([{ event: 'turn-refused', relay: 'own', reason: 'address', limit: 'network', count: 1 }]);
     const a = await connect(), b = await connect(); await pair(a, b);
     for (let i = 0; i < TURN_REQUESTS_PER_ADDRESS; i++) { a.send({ t: 'turn' }); await a.next(); }
     a.send({ t: 'turn' }); expect(await a.next()).toEqual({ t: 'turn', turnUnavailable: 'address' });
-    expect(lines()[1]).toEqual({ event: 'turn-refused', reason: 'address', limit: 'requests', count: 2 });
+    expect(lines()[1]).toEqual({ event: 'turn-refused', relay: 'own', reason: 'address', limit: 'requests', count: 2 });
   });
   it('keeps TURN-disabled signaling STUN-only', async () => {
     const { connect } = await setup({ turn: { urls: [], secret: '' } });

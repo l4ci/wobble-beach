@@ -1,7 +1,7 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, MATCH_LOG_TICKS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type RankedMode, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type Spectators, type WatchKind } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
-import { createRelayAccess } from './relay-access';
+import { createRelayAccess, type RelayName } from './relay-access';
 import type { TurnLimit, TurnRefusal } from './turn-credentials';
 import type { RelayMonthStore } from './relay-month-store';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
@@ -15,7 +15,7 @@ export interface RoomsOptions {
   /** Where the traffic estimate of Cloudflare's relay is kept (#3004). Absent: in memory. */
   relayMonths?: RelayMonthStore;
   /** Receives only a refusal reason, a cumulative counter and the limit behind an `address` refusal, never an address or credential. */
-  onTurnRefused?(reason: TurnRefusal, count: number, limit?: TurnLimit): void;
+  onTurnRefused?(reason: TurnRefusal, count: number, limit: TurnLimit | undefined, relay: RelayName): void;
   /** Idle lifetime for lone rooms and silent pairs. Running matches and pairs that relayed a signal are exempt. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
