@@ -78,3 +78,40 @@ describe('result board skip and cue', () => {
     expect(b.rewardSound).not.toHaveBeenCalled();
   });
 });
+
+/** Item names are late texts (#2947): a board can stand before they are there, after a short connection loss. */
+describe('level items on a board that stands before the late texts', () => {
+  const LATE = '../../../src/i18n/lang/de/late';
+  afterEach(() => { vi.unstubAllGlobals(); vi.doUnmock('../../../src/audio/reward-sounds'); vi.doUnmock(LATE); });
+
+  it.each([['asked for by the board', false], ['already on their way', true]] as const)('shows the name once they arrive, with one sound and one bar: %s', async (_, onTheWay) => {
+    vi.resetModules();
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.doMock(LATE, async () => { await held; return vi.importActual(LATE); });
+    const rewardSound = vi.fn(), bar = vi.fn(), cue = vi.fn(() => ({ finished: Promise.resolve(), cancel() {} }));
+    vi.doMock('../../../src/audio/reward-sounds', async importOriginal => ({ ...await importOriginal<object>(), rewardSound }));
+    stubDocument({ addEventListener() {} });
+    let lines: { textContent: string }[] = [];
+    const container = {
+      replaceChildren() { lines = []; }, lastElementChild: { querySelector: () => ({ animate: bar }) },
+      insertAdjacentHTML(_: string, html: string) { lines.push(...[...html.matchAll(/levelitem">([^<]*)</g)].map(m => ({ textContent: m[1]! }))); },
+      querySelectorAll: () => lines, getClientRects: () => [{}], animate: cue,
+    };
+    const i18n = await import('../../../src/i18n');
+    await i18n.loadLang('de'); i18n.setLang('de');
+    const { createAwardPresenter } = await import('../../../src/ui/components/award-presenter');
+    const present = createAwardPresenter({ querySelector: () => container, classList: { toggle() {} } } as unknown as HTMLElement);
+    const awards = [award({ levelItems: ['headband:gold'] }), null] as const;
+    const redraw = vi.fn(() => { present(awards, true); });
+    i18n.onLangChange(redraw);
+    if (onTheWay) void i18n.loadLateTexts();
+    present(awards, true); present(awards, true);
+    expect(lines.map(line => line.textContent)).toEqual([expect.stringContaining('headband (gold)')]);
+    const bars = bar.mock.calls.length;
+    release();
+    await vi.waitFor(() => expect(redraw).toHaveBeenCalledOnce());
+    expect(lines.map(line => line.textContent)).toEqual([expect.stringContaining('Stirnband (Gold)')]);
+    expect([rewardSound.mock.calls.length, cue.mock.calls.length, bar.mock.calls.length]).toEqual([1, 1, bars]);
+  });
+});

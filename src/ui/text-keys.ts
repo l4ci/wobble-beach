@@ -101,8 +101,11 @@ const family = <V extends string | number>(name: string, values: () => readonly 
   ({ name, keys: () => values().map(v => [String(v), key(v)] as const) });
 const unique = <V>(vs: readonly V[]): V[] => [...new Set(vs)];
 
-/** Every family with the values its call sites pass. Keep these data reads independent of drawing modules. */
-export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
+/**
+ * Every family with the values its call sites pass. Keep these data reads independent of drawing modules.
+ * Only tests read it; marked pure, so the build drops it from the first load (#2947).
+ */
+export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() => [
   family('rarity', () => Object.keys(RARITIES) as Rarity[], rarityKey),
   family('season', () => SEASON_IDS, seasonKey),
   family('cosmeticSet', () => COSMETIC_SETS.map(s => s.id), cosmeticSetKey),
@@ -127,7 +130,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('questGoal', () => QUEST_CATALOGUE.map(q => q.id), questGoalKey),
   family('questHelp', () => QUEST_CATALOGUE.map(q => q.id), questHelpKey),
   family('questModifier', () => unique(QUEST_MODIFIERS.map(([rule, value]) => questModifier({ rule, value }))), questModifierKey),
-];
+])();
 
 /** "Relay full" only when it is; otherwise the relay has no place for this network. */
 export const turnRefusalKey = (reason: TurnRefusal): TextKey => reason === 'global' ? 'online.turn.unavailable' : 'online.turn.limited';

@@ -16,7 +16,8 @@ let files;
 let items;
 try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
-  const { LANGS, loadLang, setLang, t } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
+  const { LANGS, loadLang, loadLateTexts, setLang, t } = await load('i18n/index.ts');   // the texts come from t(): load the tables first
+  await loadLateTexts();   // from here `loadLang` brings the late part too: it holds the item and set names
   await Promise.all(LANGS.map(loadLang));
   setLang('en');
   const [C, D, R, E, A, I, X, B, LR, Y] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts', 'data/level-rewards.ts', 'data/rarity.ts'].map(load));
