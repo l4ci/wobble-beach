@@ -3,6 +3,7 @@ import { createFxState } from '../../../src/fx/state';
 import { matchConfig, ruleInputs } from '../../../src/game/match-rules';
 import { snapshotOpenMatch } from '../../../src/game/open-match';
 import { gameOver, giveUp, newGame, pauseGame, tickGame, toMainMenu } from '../../../src/game/session';
+import { reactionsAvailable } from '../../../src/game/reaction-actions';
 import { createAppState } from '../../../src/game/state';
 import { offRecord } from '../../../src/game/run-match';
 import { selectTeam, teamMatch } from '../../../src/game/team-match';
@@ -95,4 +96,13 @@ it('pays nothing and counts for nothing, played to the end or given up', () => {
     else { pauseGame(app, all); expect(giveUp(app, all, null)).toBe(true); }
   }
   for (const f of [calls.recordProfileGame, calls.recordGiveUp, calls.saveStreak]) expect(f).not.toHaveBeenCalled();
+});
+
+it('has no reactions in any line-up: a bubble belongs to a side, and a sent one counts for an achievement', () => {
+  installTeam(TEAM);
+  for (const bots of LINE_UPS) {
+    const { app, s, deps } = setup();
+    selectTeam(s, bots, 1); newGame(app, deps); s.match.phase = 'play';
+    expect(reactionsAvailable(app)).toBe(false);
+  }
 });
