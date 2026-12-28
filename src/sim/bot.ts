@@ -16,7 +16,7 @@ export function botProfileOf(cfg: MatchConfig, place: Place): BotProfile {
   const errK = (cfg.simVersion ?? SIM_VERSION) >= 6 && cfg.level === 0 ? p.easyErrK ?? p.errK : p.errK;
   return {
     react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * errK + p.errAdd + runOf(cfg).err[idx], jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
-    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : widthOf(cfg) - 180 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
+    planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
   };
 }
 
@@ -59,7 +59,7 @@ export function botControl(m: MatchState, place: Place, cfg: MatchConfig, rng: R
   const serving = (cfg.simVersion ?? SIM_VERSION) >= 6 && serverOf(m) === place && ball.lastHitBy === -1 && (m.phase === 'serve' || m.phase === 'play');
   const timed = d.timedJump[PLAN_INDEX[bt.plan]];
   if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
-  const home = d.home;
+  const team = cfg.team?.bots, home = team ? team.home(m, place, cfg) : d.home;
   const mood = afterPoint ? (m.server === idx ? CHEER : SULK) : bt.waiting ? WAIT : null;
   let hop = false;
   if (mood) {
@@ -77,12 +77,14 @@ export function botControl(m: MatchState, place: Place, cfg: MatchConfig, rng: R
     const lift = timed ? JUMP_LIFT * jumpK : 0;
     const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
-    bt.waiting = !comingToMe;
-    if (comingToMe) {
+    const mine = comingToMe && (!team || team.isMine(m, place, cfg, p.x, p.t));
+    bt.waiting = !mine;
+    if (mine) {
       // A feinting bot re-picks its plan at every look at the ball, so its stand-off, and with it its run, keeps changing (one draw each)
       if (d.feint) pickPlan(m, place, cfg, rng);
       // Stand on the side of the ball away from the net so the hit goes to the opponent
       let off = d.planOff[PLAN_INDEX[bt.plan]];
+      if (team) off = team.standOff(m, place, cfg, p.x, off);
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // near the net: steeper over it
       bt.target = p.x + sg * off * reach + bt.noise;
       // Misread switches: the flight's apex (where the ball's speed upwards runs out; the same before and after it) tells a lob from a flat ball, and the bot stands off by the misjudged depth
@@ -103,10 +105,11 @@ export function botControl(m: MatchState, place: Place, cfg: MatchConfig, rng: R
   // Jump when the ball comes in range from above; the range follows the jump power (#1698)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
+  const hold = !!team && !team.mayJump(m, place, cfg);
   if (timed) {
     // Timed jump: no random draw; jump once the ball is in a fixed band above, so the contact comes while the wobble still rises and the ball leaves fast
-    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
-  } else if (!d.noAttackJump && !afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * jumpK && b.onGround) {
+    if (!afterPoint && !hold && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
+  } else if (!d.noAttackJump && !afterPoint && !hold && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }

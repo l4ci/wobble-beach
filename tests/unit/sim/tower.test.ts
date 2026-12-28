@@ -149,6 +149,17 @@ describe.each([0, 2] as const)('a tower on place %i (#3000)', lower => {
     }
   });
 
+  it('starts no dive for the carrier in the tick in which the upper one jumps; the press is lost', () => {
+    const { low, up, run, climb } = court(lower);
+    climb();
+    run(1, DIVE, JUMP);
+    expect(up.onGround).toBe(false);
+    run(10);
+    expect([low.mv!.diveT, low.mv!.rec]).toEqual([0, 0]);
+    run(1, DIVE);
+    expect(low.mv!.diveT).toBeGreaterThan(0);
+  });
+
   it('does not dive when the wish from the air ends on a head', () => {
     const { up, run, low } = court(lower);
     up.x = low.x; run(1, undefined, JUMP); while (up.vy <= 0 || height(up) > HEAD + 15) run(1);

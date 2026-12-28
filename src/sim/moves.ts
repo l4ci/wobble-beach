@@ -58,7 +58,7 @@ function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, in
   const loaded = !!mateOf(m, place)?.tw?.on, tw = b.tw;
   if (tw && (loaded || tw.on)) {   // a tower (#3000): neither of the two dives; the lower one cannot spike and stays down once it is down
     ask.dive = false; s.wish = 0;
-    if (loaded) { ask.press = false; if (ask.crouch) tw.hold = 1; ask.crouch = !!tw.hold; }
+    if (loaded) { ask.press = false; if (ask.crouch && !cfg.isBot[place]) tw.hold = 1; ask.crouch = !!tw.hold; }
   }
   s.press = s.push = s.late = 0;
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
@@ -160,13 +160,14 @@ function botAsk(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, rng
   if (s.botLow > 0) { s.botLow--; ask.crouch = true; return { ...ctl, jump: false }; }
   const sg = idx === 0 ? 1 : -1, k = cfg.blobK, NET_X = netXOf(cfg);
   if ((ball.x - NET_X) * sg > 0) { s.botSave = 0; return ctl; }
-  if (b.onGround && !s.botSave) {
+  const mine = !cfg.team || cfg.team.bots.mayPlay(m, place, cfg);
+  if (mine && b.onGround && !s.botSave) {
     const dir = slideTo(ball, b, cfg, ctl.speed * BLOB_SPEED);
     if (dir !== 0) { s.botSave = 1; if (rng.next() < BOT_DIVE[lv]!) { ask.dive = true; return { ...ctl, axis: dir, jump: false }; } }
   }
   if (s.botRoll) return ctl;
   if (!b.onGround) {
-    const t = canSpike(b, s) && b.cd === 0 ? meets(ball, b, BLOB_UP_Y * k, BLOB_R_UP * k + cfg.ballR, SPIKE_WINDOW - 1) : -1;
+    const t = mine && canSpike(b, s) && b.cd === 0 ? meets(ball, b, BLOB_UP_Y * k, BLOB_R_UP * k + cfg.ballR, SPIKE_WINDOW - 1) : -1;
     if (t > 0 && ball.y + ball.vy * t < cfg.netTop - 25 && (ball.x - b.x) * sg > -45) { s.botRoll = 1; ask.press = rng.next() < BOT_SPIKE[lv]!; }
   } else if (ball.lastHitBy !== idx && hypot(ball.vx, ball.vy) > BOT_FAST && meets(ball, b, BLOB_LOW_Y * k, BLOB_R_LOW * k + cfg.ballR + 12, 8) > 0 && rng.next() < BOT_CROUCH[lv]!) {
     s.botLow = 12; ask.crouch = true; return { ...ctl, jump: false };

@@ -7,13 +7,13 @@ import { MOVES } from '../../../../src/sim/moves';
 import { installMoves } from '../../../../src/sim/moves-port';
 import { predict } from '../../../../src/sim/predict';
 import { seededRng, type Rng } from '../../../../src/sim/rng';
-import { mateOf, netXOf, widthOf } from '../../../../src/sim/side';
+import { netXOf } from '../../../../src/sim/side';
 import type { InputFrame, MatchConfig, MatchState, Place, Side } from '../../../../src/sim/types';
 import { BOTS, freshState, IDLE, PEOPLE, teamConfig } from './team';
 
 /**
  * Strength of a tower at the net (#3000): scripted people play through the same inputs as a person. Both teams use the head of the
- * Medium bot and share the court; one of them keeps a tower at the net between its own touches.
+ * Medium bot, which also shares the court; one of them keeps a tower at the net between its own touches.
  */
 type Script = (m: MatchState, cfg: MatchConfig, inputs: InputFrame[]) => void;
 const MAX_TICKS = 60 * 60 * 15, HEAD = 93;
@@ -35,13 +35,10 @@ function scriptedPair(tower: boolean, side: Side, rng: Rng): Script {
     flew[p] = !b.onGround;
     return { ...IDLE, axis: Math.abs(d) < 4 ? 0 : Math.max(-1, Math.min(1, d / 14)), jump, jumpPressed: press };
   };
-  /** The bot's head as a person's input; the teammate farther from the ball's landing covers the free half. */
+  /** The bot's head as a person's input. */
   const single = (m: MatchState, p: Place, cfg: MatchConfig): InputFrame => {
-    const c = botControl(m, p, { ...cfg, isBot: BOTS }, rng), f = go(m, p, m.bots[p]!.target, c.jump, cfg);
-    const x = predict(m, cfg, GROUND - HEAD - cfg.ballR + 10).x, far = (b: { x: number }) => Math.abs(b.x - x), N = netXOf(cfg);
-    const own = far(m.blobs[p]!), other = far(mateOf(m, p)!), mine = own < other || (own === other && p === lo);
-    if (!mine && m.phase === 'play') { const home = N * (p === up ? 0.72 : 0.3); return go(m, p, side === 0 ? home : widthOf(cfg) - home, false, cfg); }
-    return { ...f, axis: c.left ? -1 : c.right ? 1 : 0, jump: c.jump || c.jumpHold };
+    const c = botControl(m, p, { ...cfg, isBot: BOTS }, rng);
+    return { ...go(m, p, m.bots[p]!.target, c.jump, cfg), axis: c.left ? -1 : c.right ? 1 : 0, jump: c.jump || c.jumpHold };
   };
   return (m, cfg, inputs) => {
     const { ball } = m, N = netXOf(cfg), L = m.blobs[lo]!, U = m.blobs[up]!;
