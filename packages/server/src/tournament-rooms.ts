@@ -71,8 +71,8 @@ interface Room {
   /** Accounts, devices and guest addresses that may not come back. */ banned: Set<string>;
   tour: Tournament | null; seeds: number[]; duels: Map<TourTreeMatch, Duel>; results: Map<TourTreeMatch, Result>; doneAt: number | null;
   startedAt: number; /** The matches two accounts played to their end. */ played: PlayedMatch[];
-  /** The gold for first place, once the bracket is done: `ask` is the time of the next question, null while one runs or when the answer is final. */
-  prize: { winner: Player; claim: PrizeClaim; ask: number | null; gold: number | null } | null;
+  /** The gold for first place, once the bracket is done: `ask` is the time of the next question, Infinity while one runs, null when the answer is final. */
+  prize: { winner: Player; claim: PrizeClaim; ask: number | null; gold: number | null; failed: boolean } | null;
 }
 
 /** The keys that name a player across pages. */
@@ -221,7 +221,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     if (room.doneAt === null && tour.order.every(m => m.done)) {
       room.doneAt = now();
       const first = podium(tour).first, winner = first === null ? undefined : room.players[first], account = winner?.who.account;
-      if (prize && winner && account) room.prize = { winner, claim: { winner: account, matches: room.played, since: room.startedAt, at: room.doneAt }, ask: room.doneAt, gold: null };
+      if (prize && winner && account) room.prize = { winner, claim: { winner: account, matches: room.played, since: room.startedAt, at: room.doneAt }, ask: room.doneAt, gold: null, failed: false };
     }
     show(room);
   }
@@ -230,10 +230,15 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
   function award(room: Room): void {
     const p = room.prize;
     if (!prize || !p || p.ask === null || now() < p.ask) return;
-    p.ask = null;
-    void prize(p.claim).catch((): PrizeResult => ({ kind: 'open' })).then(got => {
-      if (got.kind === 'open') p.ask = now() + PRIZE_MS;
-      else if (got.kind === 'paid') { p.gold = got.gold; tellPrize(room); }
+    p.ask = Infinity;
+    void prize(p.claim).catch((e: unknown): PrizeResult => {
+      // Once per room, and only the kind of error: its text may name an account.
+      if (!p.failed) console.error(JSON.stringify({ event: 'tournament-prize-failed', error: e instanceof Error ? e.name : typeof e }));
+      p.failed = true;
+      return { kind: 'open' };
+    }).then(got => {
+      p.ask = got.kind === 'open' ? now() + PRIZE_MS : null;
+      if (got.kind === 'paid') { p.gold = got.gold; tellPrize(room); }
     });
   }
   const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });

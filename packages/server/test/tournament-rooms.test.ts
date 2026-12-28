@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg } from '@wobble/shared';
 import { buildTree, newTournament } from '@wobble/shared/match';
 import type { PrizeClaim, PrizeResult } from '../src/online-podium';
@@ -507,8 +507,8 @@ describe('the gold for first place', () => {
   const NAMES = ['A', 'B', 'C', 'D'], account = (n: string): TourWho => ({ account: `acc-${n}`, device: n, address: `ip-${n}` });
   const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
   /** Four players through the whole bracket; the host of every pair wins. Both devices name the seed 100 + run. */
-  function cup(answers: (PrizeResult | Error)[], who: (n: string) => TourWho = account) {
-    const asked: PrizeClaim[] = [], w = world({ prize: async claim => { asked.push(structuredClone(claim)); const a = answers.length > 1 ? answers.shift()! : answers[0]!; if (a instanceof Error) throw a; return a; } });
+  function cup(answers: (PrizeResult | Error)[], who: (n: string) => TourWho = account, wait?: () => Promise<PrizeResult>) {
+    const asked: PrizeClaim[] = [], w = world({ prize: async claim => { asked.push(structuredClone(claim)); if (wait) return wait(); const a = answers.length > 1 ? answers.shift()! : answers[0]!; if (a instanceof Error) throw a; return a; } });
     const host = w.create('A', 4, who('A')), token = host.last('joined')!.token, pages = [host, ...NAMES.slice(1).map(n => w.join(n, token, who(n)))];
     w.say(host, { t: 'start' });
     const play = (match: number) => {
@@ -550,6 +550,25 @@ describe('the gold for first place', () => {
     const back = c.w.join(c.name, c.token, account(c.name));
     expect(back.last('prize')).toEqual({ t: 'prize', gold: 60 });
     expect(c.asked).toHaveLength(1);
+  });
+  it('reports a failed booking once per room, without a name or an account', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const c = cup([new Error(`no booking for acc-A`)]);
+    for (let i = 0; i < 4; i++) { c.w.pass(10_000); await flush(); }
+    const lines = log.mock.calls.map(([line]) => String(line));
+    log.mockRestore();
+    expect(c.asked.length).toBeGreaterThan(2);
+    expect(lines).toEqual([JSON.stringify({ event: 'tournament-prize-failed', error: 'Error' })]);
+  });
+  it('keeps a finished empty room until the answer is final, also when every room is taken', async () => {
+    let answer = (_: PrizeResult): void => {};
+    const c = cup([paid], account, () => new Promise(r => { answer = r; }));
+    c.w.pass(1000);
+    for (const p of c.pages) c.w.rooms.lost(p);
+    for (let i = 1; i < TOUR_ROOMS_MAX; i++) c.w.create(`R${i}`);
+    expect(c.w.create('late').end).toBe('limit');
+    answer(paid); await flush();
+    expect(c.w.join(c.name, c.token, account(c.name)).last('prize')).toEqual({ t: 'prize', gold: 60 });
   });
   it('says nothing when nothing is booked, and never asks for a guest', async () => {
     const none = cup([{ kind: 'none' }]);

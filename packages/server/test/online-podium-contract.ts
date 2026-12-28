@@ -12,7 +12,7 @@ type Harness = Awaited<ReturnType<typeof accountHarness>>;
 interface Player { proof: Harness['proof']; device: string; id: string }
 const DAY = 86_400_000, NOON = Date.UTC(2026, 11, 28, 12), GOLD = tournamentAward(1).gold;
 
-export function onlinePodiumContract(name: string, make: (economy?: { live?: boolean; openedAt?: number }) => Promise<Harness>): void {
+export function onlinePodiumContract(name: string, make: (economy?: { live?: boolean; openedAt?: number }) => Promise<Harness>, /** Marks an account as being deleted. */ fence?: (account: string) => Promise<void>): void {
   contractSuite(`2892 ${name} gold for the first place of an online tournament`, () => {
     /** `n` signed-in players with a profile `p`; the first one also has the profile `q`. */
     async function players(f: Harness, n: number): Promise<Player[]> {
@@ -91,6 +91,27 @@ export function onlinePodiumContract(name: string, make: (economy?: { live?: boo
       for (const wrong of [{ ...semi, seed: 1 }, { ...semi, winner: 1 as const }, { ...semi, host: semi.guest, guest: semi.host }, short])
         expect(await bookOnlinePrize(f.store, { ...claim, matches: [wrong, other, final] })).toEqual({ kind: 'none' });
       expect(await bookOnlinePrize(f.store, { ...claim, since: 101 })).toEqual({ kind: 'none' });
+      expect(await prizes(f, claim.winner)).toEqual([]);
+    });
+    it('counts only matches that the server has verified to the end, for the wins and for the accounts', async () => {
+      const f = await make(), { all, claim } = await cup(f), [a, b, c, d] = all as [Player, Player, Player, Player], [semi, other, final] = claim.matches as [PlayedMatch, PlayedMatch, PlayedMatch];
+      for (const ending of ['departure', 'afk', 'giveup'] as const) {
+        expect(await bookOnlinePrize(f.store, { ...claim, matches: [await match(f, a, b, 0, { ending }), other, final] }), ending).toEqual({ kind: 'none' });
+        expect(await bookOnlinePrize(f.store, { ...claim, matches: [semi, await match(f, b, d, 0, { ending }), await match(f, a, b, 0)] }), ending).toEqual({ kind: 'none' });
+      }
+      expect(await prizes(f, a.id)).toEqual([]);
+      // One device's log that the server played to the end is enough.
+      expect(await bookOnlinePrize(f.store, { ...claim, matches: [await match(f, a, b, 0, { ending: 'one-receipt' }), await match(f, c, d, 0, { ending: 'one-receipt' }), final] })).toEqual({ kind: 'paid', gold: 60 });
+    });
+    it('passes over a match without a ticket, whatever seed it had', async () => {
+      const f = await make(), { all, claim } = await cup(f), [, , c, d] = all as [Player, Player, Player, Player];
+      const matches = [{ host: c.id, guest: d.id, seed: 4_000_000_000, winner: 0 as const }, { host: d.id, guest: c.id, seed: 4_294_967_295, winner: 1 as const }, ...claim.matches];
+      expect(await bookOnlinePrize(f.store, { ...claim, matches })).toEqual({ kind: 'paid', gold: 60 });
+    });
+    it.runIf(fence)('books nothing for an account that is being deleted', async () => {
+      const f = await make(), { claim } = await cup(f);
+      await fence!(claim.winner);
+      expect(await bookOnlinePrize(f.store, claim)).toEqual({ kind: 'none' });
       expect(await prizes(f, claim.winner)).toEqual([]);
     });
     it('waits for a match that is not settled yet', async () => {

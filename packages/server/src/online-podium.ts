@@ -15,19 +15,20 @@ export type PrizeResult = { kind: 'paid'; gold: number } | { kind: 'open' } | { 
 /** What the tickets of the tournament say: the winner's profile, or why nothing is booked. The devices' own word about a match pays nothing. */
 export function decidePrize(claim: PrizeClaim, tickets: readonly (StoredTicket | null)[]): { kind: 'book'; profileId: string } | { kind: 'open' } | { kind: 'none' } {
   const accounts = new Set<string>();
-  let wins = 0, givenUp = 0, open = false, profileId: string | null = null;
+  let wins = 0, open = false, profileId: string | null = null;
   claim.matches.forEach((m, i) => {
     const t = tickets[i];
     if (!t || !podiumCounts(t.rules.custom)) return;
     if (t.status === 'open') { open = true; return; }
     if (t.status !== 'settled' || t.result?.winner !== m.winner) return;
+    // Only a match that the server has verified to the end counts, for the wins and for the accounts.
+    if (t.result.ending && t.result.ending !== 'one-receipt') return;
     accounts.add(m.host); accounts.add(m.guest);
     if ((m.winner === 0 ? m.host : m.guest) !== claim.winner) return;
     wins++;
-    if (t.result.ending === 'giveup') givenUp++;
     profileId = m.winner === 0 ? t.profileId : t.opponentProfileId;
   });
-  if (profileId !== null && accounts.size >= PRIZE_MIN_ACCOUNTS && podiumWinsEnough(wins, givenUp)) return { kind: 'book', profileId };
+  if (profileId !== null && accounts.size >= PRIZE_MIN_ACCOUNTS && podiumWinsEnough(wins, 0)) return { kind: 'book', profileId };
   return { kind: open ? 'open' : 'none' };
 }
 

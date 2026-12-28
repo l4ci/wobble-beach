@@ -17,4 +17,4 @@ onlinePodiumContract('postgres', async ({ live = true, openedAt = 50 } = {}) => 
   const store = pgStore(pool, {}, { economyLive: live });
   await store.cutover.open(openedAt);
   return accountHarness(store, pgAuthStore(pool));
-});
+}, async account => { await pool.query("INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,'{}')", [account]); });

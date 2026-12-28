@@ -65,6 +65,7 @@ export function pgTournamentStore(pool: pg.Pool, isLive: EconomyReader): Tournam
       return withTransaction(pool, async client => {
         // The account row first: two bookings for one account follow each other, so the second one reads the first one's entry.
         if (!(await lockOwnAccount(client, accountId, 'FOR NO KEY UPDATE')) || !(await holdsProfile(client, accountId, profileId))) return { kind: 'none' as const };
+        if ((await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id=$1', [accountId])).rowCount) return { kind: 'none' as const };
         await lockBalances(client, [[accountId, profileId]], at);
         // Read under the balance lock, as in `register`.
         const openedAt = await openedAtIn(client);
