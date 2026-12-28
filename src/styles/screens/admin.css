@@ -121,6 +121,7 @@
 .an-bar [hidden]{display:none}
 #m-admin .an-try-hint{margin:8px 0 0;font-size:12px}
 #m-admin .an-bar p.bad{color:#b3261e}
+#m-admin .an-bar .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 #m-admin .an-bar .btn[aria-disabled=true]{opacity:.45;cursor:default}
 .an-history{margin:0;padding:0;list-style:none}
 .an-history li{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--ink)}
@@ -129,6 +130,8 @@
 #m-admin .an-history .an-set{font-size:14px;font-weight:700}
 #m-admin .an-history .btn{flex:none;margin:0;font-size:13px;padding:4px 12px}
 #m-admin .an-history .an-result{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:2px 14px}
+.an-result>span{display:inline-flex;align-items:center;gap:4px}
+.an-result .ap-thumb{margin-right:4px}
 #admin-playtest-set[hidden]{display:none}
 #admin-playtest-sets{display:contents}
 #trial-bar{position:fixed;z-index:21;bottom:calc(max(12px,var(--safe-area-bottom)));left:0;right:0;width:fit-content;max-width:calc(100% - 24px);margin-inline:auto;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;padding:4px 6px 4px 12px;border:3px solid var(--ink);border-radius:18px;background:rgba(255,255,255,.94);box-shadow:0 3px 0 var(--ink);font:700 13px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);pointer-events:auto}

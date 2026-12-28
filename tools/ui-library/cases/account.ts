@@ -235,13 +235,19 @@ const demoNumbers = (saved: boolean): AdminPlaytestNumbers => {
     log: [{ set: 3, numbers: three, at: '2026-12-28T13:10:00.000Z', accountId: '00000000-0000-4000-8000-000000000001', name: 'Mika' }, { set: 2, numbers: two, at: '2026-12-27T18:05:00.000Z', accountId: null, name: null }],
     sets: [{ set: 3, players: 0, moves: VOTES([0, 0], [0, 0], [0, 0]), matches: { bot: 6, online: 1 } }, { set: 2, players: 15, moves: VOTES([10, 5], [14, 1], [13, 2]), matches: { bot: 50, online: 21 } }, ...old] };
 };
+const numbersPage = (saved: boolean): void => { setAdmin({ allowed: true, playtestNumbers: demoNumbers(saved), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-view [data-view="numbers"]'); };
 /** The next save ends like this. */
-const saveEnds = (how: PlaytestSave) => (): void => { cur().ctx.cloud!.admin!.savePlaytestNumbers = async () => { if (how === 'saved') Object.assign(cur().adminView, { playtestNumbers: demoNumbers(true) }); return Promise.resolve(how); }; typeNumber('spikePower', '190'); click('#admin-numbers-save'); };
+const saveEnds = (how: PlaytestSave) => async (): Promise<void> => {
+  numbersPage(false);
+  cur().ctx.cloud!.admin!.savePlaytestNumbers = () => { if (how === 'saved') Object.assign(cur().adminView, { playtestNumbers: demoNumbers(true) }); return Promise.resolve(how); };
+  typeNumber('spikePower', '190'); click('#admin-numbers-save');
+  await new Promise(done => { setTimeout(done); });   // the page shows the end of the save after the answer
+};
 const typeNumber = (id: string, value: string): void => { const field = document.querySelector<HTMLInputElement>(`#an-${id}`)!; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-playtest' ? [...adminSources, src('admin-playtest.ts', 'adminPlaytestFigures / mountAdminPlaytest', '#admin-playtest')] : id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
-  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : id === 'admin-connections' ? 'connections' : id === 'admin-playtest' ? 'playtest' : 'home'),
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : id === 'admin-connections' ? 'connections' : id === 'admin-playtest' || id === 'admin-numbers' ? 'playtest' : 'home'),
 });
 const adminCases: LibraryCase[] = [
   {
@@ -332,11 +338,11 @@ const adminCases: LibraryCase[] = [
     { state: 'error', selector: '#admin-playtest-status', text: key('admin.playtest.error'), act: setAdmin({ playtest: null, playtestStatus: 'error' }) },
     { state: 'rate-limited', selector: '#admin-playtest-status', text: key('admin.rate-limited'), act: setAdmin({ playtest: null, playtestStatus: 'rate-limited' }) },
     { state: 'denied', selector: '#admin-playtest[hidden]', act: setAdmin({ allowed: false }) },
-    { state: 'sets', selector: '#admin-playtest-sets [data-set="2"][aria-pressed="true"]', text: () => t('admin.numbers.set', { set: 2 }), act: () => { setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: demoNumbers(true), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-sets [data-set="2"]'); } },
+    { state: 'sets', selector: '#admin-playtest-sets [data-set="2"][aria-pressed="true"]', text: () => t('admin.numbers.set', { set: 2 }), act: () => { setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: demoNumbers(true), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-view [data-view="votes"]'); click('#admin-playtest-sets [data-set="2"]'); } },
     { state: 'sets', selector: '#admin-playtest-sets [data-set="0"]', text: key('admin.numbers.version1') },
   ]),
   adminCase('admin-numbers', 'Admin · numbers of the playtest moves', 'Every number as a slider and a field. A value out of range stays in its field with a message and stops the trial match.', [
-    { state: 'ready', selector: '[data-number="spikePower"] .an-foot span', text: () => t('admin.numbers.standardIs', { value: '160' }), act: () => { setAdmin({ allowed: true, playtestNumbers: demoNumbers(false), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-view [data-view="numbers"]'); } },
+    { state: 'ready', selector: '[data-number="spikePower"] .an-foot span', text: () => t('admin.numbers.standardIs', { value: '160' }), act: () => { numbersPage(false); } },
     { state: 'ready', selector: '#admin-numbers-save[aria-disabled="true"]' },
     { state: 'ready', selector: '#admin-numbers-discard[hidden]' },
     { state: 'changed', selector: '[data-number="spikePower"].new .an-new', text: key('admin.numbers.new'), act: () => { typeNumber('spikePower', '180'); typeNumber('diveTicks', (0.5).toLocaleString(getLang())); } },
@@ -351,9 +357,9 @@ const adminCases: LibraryCase[] = [
     { state: 'save-limited', selector: '#admin-numbers-status.bad', text: key('admin.numbers.limited'), act: saveEnds('rate-limited') },
     { state: 'saved', selector: '#admin-numbers-status:not(.bad)', text: () => t('admin.numbers.saved', { set: 3 }), act: saveEnds('saved') },
     { state: 'saved', selector: '#admin-numbers-history [data-set="3"] .an-new', text: key('admin.numbers.active') },
-    { state: 'load-set', selector: '#admin-numbers-history [data-set="2"] [data-load]', text: key('admin.numbers.load'), act: () => { click('#admin-numbers-history [data-set="2"] [data-load]'); } },
+    { state: 'load-set', selector: '#admin-numbers-history [data-set="2"] [data-load]', text: key('admin.numbers.load'), act: () => { numbersPage(true); click('#admin-numbers-history [data-set="2"] [data-load]'); } },
     { state: 'load-set', selector: '#an-diveLength', value: '60' },
-    { state: 'all-to-standard', selector: '#admin-numbers-all[hidden]', act: () => { click('#admin-numbers-all'); } },
+    { state: 'all-to-standard', selector: '#admin-numbers-all[hidden]', act: () => { numbersPage(true); click('#admin-numbers-all'); } },
     { state: 'loading', selector: '#admin-numbers-status', text: key('admin.numbers.loading'), act: () => { click('#admin-numbers-discard'); setAdmin({ playtestNumbers: null, playtestNumbersStatus: 'loading' })(); } },
     { state: 'not-loaded', selector: '#admin-numbers-status', text: key('admin.numbers.error'), act: setAdmin({ playtestNumbersStatus: 'error' }) },
     { state: 'rate-limited', selector: '#admin-numbers-status', text: key('admin.rate-limited'), act: setAdmin({ playtestNumbersStatus: 'rate-limited' }) },
