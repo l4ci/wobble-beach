@@ -66,7 +66,7 @@
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep the banner, the groups and the card on one screen at 375x667. */
   @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px}}
   /* 375x667: every tile stays in view; the playtest entry below them may need a scroll. */
-  @media (max-height:700px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}#m-sub:is(:not([hidden]),:has(#playtest-strip:not([hidden]))) :is(.modebtn,.mode-career){height:64px}#mg-solo .tiles{row-gap:var(--space-2)}}
+  @media (max-height:700px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}#m-sub :is(.modebtn,.mode-career){height:64px}#mg-solo .tiles{row-gap:var(--space-2)}}
   /* Short portrait (320x568): the content may scroll here (#1439 Q3); tighter gaps and 68 px tiles keep most of it in view. */
   @media (max-height:600px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}:is(.modebtn,.mode-career){height:68px}.online-card{row-gap:4px}}
 

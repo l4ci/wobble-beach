@@ -16,8 +16,8 @@
   #m-sub:has(.live-strip:not([hidden])):not([hidden]){padding-top:max(calc(9 * var(--vh)),calc(clamp(94px,calc(var(--strip-h) - 549px),116px) + var(--safe-area-top)))}
   #m-sub:has(#live-strip:not([hidden])):not([hidden]){gap:clamp(8px,calc(var(--strip-h) - 635px),16px)}
 }
-/* 375x667: the playtest entry (#2982) is a row of its own below the groups, so the gaps and the tiles give a little more. */
-@media (max-height:700px) and (max-width:639px){#m-sub:has(#playtest-strip:not([hidden])) > .cards{gap:var(--space-2)}#m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:69px}}
+/* 375x667: the playtest entry (#2982) is a row of its own below the groups, so the gaps give a little more. The tiles stay in view, the entry may need a scroll (#2976). */
+@media (max-height:700px) and (max-width:639px){#m-sub:has(#playtest-strip:not([hidden])) > .cards{gap:var(--space-2)}#m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:64px}}
 @media (max-height:600px) and (max-width:639px){#m-sub:has(.live-strip:not([hidden])) :is(.modebtn,.mode-career){height:68px}.live-strip{height:40px}}
 /* Short landscape: the strip takes the free column beside the online tiles and is as high as they are. The status line and Retry stand
    there while the server cannot be reached; nothing can be watched then. */

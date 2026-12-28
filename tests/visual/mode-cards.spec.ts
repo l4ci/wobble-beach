@@ -121,7 +121,8 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
     console.log('MODES #1096', `${width}x${height}`, JSON.stringify(geometry));
     expect(geometry.availableHeight, 'the content row remains usable').toBeGreaterThan(0);
     if (!mayScroll) {
-      expect(geometry.scrolls, 'nothing scrolls').toBe(false);
+      // 375x667: five rows of tiles since the Bonus Run (#2976). All of them show at once; only the playtest entry (#2982) below them needs the scroll.
+      expect(geometry.contentHeight - geometry.availableHeight, 'nothing but the playtest entry scrolls').toBeLessThanOrEqual(height === 667 ? 52 : 1);
       expect(geometry.tilesNeedingScroll, 'all entries are inside the scroll area at once').toBe(0);
       return;
     }
