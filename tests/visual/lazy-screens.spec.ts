@@ -193,6 +193,25 @@ for (const [name, url] of [['card', SETTINGS], ['texts', LATE_TEXTS]] as const) 
   });
 }
 
+test('the home screen draws its choices when it opens, not when a late text arrives during the boot @desktop', async ({ page }) => {
+  const preset = { ...PRESETS.playerGold }, settings = JSON.parse(preset['bv.settings']!);
+  preset['bv.settings'] = JSON.stringify({ ...settings, lastPlayedMode: 'career', playCounts: { ...settings.playCounts, career: 1 } });
+  await seedPage(page, { preset });
+  // Without `wblazy` the start waits for every screen's code, so the held one keeps the boot open.
+  const code = await hold(page, /\/assets\/career-[\w-]{8}\.js$/), texts = page.waitForResponse(LATE_TEXTS);
+  await page.goto('/dist/index.html', { waitUntil: 'commit' });
+  await (await texts).finished();
+  await page.evaluate(() => new Promise<void>(done => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  const quick = page.locator('#m-step1 .home-quick [data-quick]').first();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
+  await expect(quick).not.toHaveAttribute('data-quick', 'career');
+  code.release();
+  await expect(quick).toHaveAttribute('data-quick', 'career');
+  await quick.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/career$/);
+});
+
 test('the play list stays on show until the match setup is there @desktop', async ({ page }) => {
   await boot(page);
   const part = await hold(page, /\/assets\/match-setup-[\w-]{8}\.js$/);
