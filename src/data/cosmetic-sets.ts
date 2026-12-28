@@ -98,10 +98,10 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'flamingo', category: 'animals', items: ['flamingohood', 'flamingobody'] },
   // #2924, fourth group; permanent. The clown nose is the existing item. The builder's tool belt is drawn on the vest, because both need the
   // body slot. The farmer has an own hat, because the straw hat with flowers sells only at Midsummer.
-  { id: 'dragon', category: 'animals', items: ['dragonhood', 'dragonflame', 'dragonbody'] },
-  { id: 'alien', category: 'heroes', items: ['alienantennae', 'alieneyes', 'aliensuit'] },
+  { id: 'dragon', category: 'animals', items: ['dragonhood', 'dragonflame', 'dragonbody', 'ball:dragonegg'] },
+  { id: 'alien', category: 'heroes', items: ['alienantennae', 'alieneyes', 'aliensuit', 'ball:saucer'] },
   { id: 'clown', category: 'jobs', items: ['clownwig', 'clownnose', 'clownsuit'] },
-  { id: 'farmer', category: 'jobs', items: ['farmerhat', 'farmerstraw', 'farmeroveralls'] },
+  { id: 'farmer', category: 'jobs', items: ['farmerhat', 'farmerstraw', 'farmeroveralls', 'ball:haybale'] },
   { id: 'builder', category: 'jobs', items: ['hardhat', 'buildervest'] },
 ];
 
