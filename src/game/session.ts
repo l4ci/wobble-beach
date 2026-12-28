@@ -42,7 +42,7 @@ import { effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
 import { clearMatchVariant } from './match-variant';
 import { careerRuleInputs } from '../profile/career';
-import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
+import { isMatchPaused, isMatchRunning, isPausableOffline } from '../sim/phase-class';
 import { keepOpenMatch, type OpenMatchSink } from './open-match';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -440,6 +440,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
+    if (isMatchPaused(match.phase)) return;   // a gamepad is read in there and paused the match (#3066): this tick is not stepped, so no log may get its frame
     for (const i of [0, 1] as const) if (!app.session.inputSeen[i] && hasIntent(inputs[i])) app.session.inputSeen[i] = true;
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
     try { app.session.replayRecorder?.record(inputs, events, match); }
