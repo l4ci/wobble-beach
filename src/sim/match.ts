@@ -8,7 +8,7 @@ import type { SimEvent } from './events';
 import { STAND } from './moves-port';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
-import { catchUpFactor } from './side';
+import { catchUpFactor, runOf, sizeOf } from './side';
 import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
 import { SIM_VERSION } from './version';
 
@@ -37,7 +37,8 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
 
 /** MatchState part of legacy `newGame()` (host does applyCustomRules, colours, ball style, messages, zoomFx). */
 export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
-  m.score = [0, 0]; m.sets = [0, 0]; m.setScores = []; m.server = 0;
+  const [left, right] = runOf(cfg).start;
+  m.score = [left, right]; m.sets = [0, 0]; m.setScores = []; m.server = 0;
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
   for (const b of m.blobs) { b.cos.shrinkT = 0; }
   resetPositions(m, cfg, rng);
@@ -98,10 +99,10 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     // the ball floats over the server until the timer runs out –
     // or until a blob touches it, then play starts at once
     ball.y = 200 + sin(m.frame * 0.1) * 4;
-    const touching = blobs.some(b => {
-      const s = cfg.moves?.shape(b) ?? STAND;
-      return hypot(ball.x - b.x, ball.y - (b.y - s.upY * cfg.blobK)) < s.upR * cfg.blobK + BALL_R ||
-        hypot(ball.x - b.x, ball.y - (b.y - s.lowY * cfg.blobK)) < s.lowR * cfg.blobK + BALL_R;
+    const touching = blobs.some((b, i) => {
+      const s = cfg.moves?.shape(b) ?? STAND, k = sizeOf(cfg, i as Side);
+      return hypot(ball.x - b.x, ball.y - (b.y - s.upY * k)) < s.upR * k + BALL_R ||
+        hypot(ball.x - b.x, ball.y - (b.y - s.lowY * k)) < s.lowR * k + BALL_R;
     });
     if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
   }

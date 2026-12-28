@@ -11,7 +11,7 @@ const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
 
 
 export function previousBotControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
-  const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;
+  const d = difficultyOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;
   const sg = idx === 0 ? -1 : 1;              // side: -1 = left, +1 = right
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   if (m.phase !== 'play' && m.phase !== 'serve') return ctl;

@@ -124,6 +124,7 @@ describe('handshake', () => {
     ['unknown ball', m => ({ ...m, cosmetics: { ...m.cosmetics, ball: 'ball:unknown' } })],
     ['missing ball', m => ({ ...m, cosmetics: { ...m.cosmetics, ball: undefined } })],
     ['mode bot', m => ({ ...m, rules: { ...m.rules, mode: 'bot' } })],
+    ['a Bonus Run (#2976)', m => ({ ...m, rules: { ...m.rules, run: { v: 1, step: 1, picks: [] } } })],
     ['missing daytime', m => ({ ...m, daytime: undefined })],
     ['unknown daytime', m => ({ ...m, daytime: 'teatime' })],
     ['missing seasons', m => ({ ...m, seasons: undefined })],

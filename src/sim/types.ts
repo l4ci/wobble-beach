@@ -1,6 +1,7 @@
 import type { BotPersonalityId } from '../config/bot-personality';
 import type { Difficulty } from '../config/difficulty';
 import type { GameMode } from '../config/rules';
+import type { RunConfig } from '../config/run-bonuses';
 import type { MovesSim } from './moves-port';
 
 export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend' | 'over' | 'paused' | 'tourney';
@@ -74,6 +75,8 @@ export interface MatchConfig {
   speedUp: boolean; jumpK: number;
   /** The playtest moves (#2982); absent in every other match. */
   moves?: MovesSim;
+  /** Bonuses and rival of a Bonus Run match (#2976), read through `runOf`; absent in every other match. */
+  run?: RunConfig;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: readonly [BotPersonalityId, BotPersonalityId];

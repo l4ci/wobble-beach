@@ -4,6 +4,7 @@ import { GROUND, TICK_HZ, W, LABEL_FONT } from '../config/constants';
 import { formatSeconds } from '../config/display-format';
 import { catchUpFactor, rallyFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
+import type { RunConfig } from '../config/run-bonuses';
 import type { HudState, ZoomFx } from '../config/hud-state';
 import { t } from '../i18n';
 import { participantLabel, showLocalIdentity, type Participant, type ParticipantLabel } from '../profile/participant-label';
@@ -20,7 +21,7 @@ import { withGroupAlpha } from './group-alpha';
 import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
-  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number; /** time limit in ticks per set (#1695) and catch-up (#1696); off when absent */ timeLimit?: number; catchUp?: boolean; /** speed-up rally (#1697); off when absent */ speedUp?: boolean;
+  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number; /** net top edge (#1691) and wobble size (#1693) for the court; default when absent */ netTop?: number; blobK?: number; /** time limit in ticks per set (#1695) and catch-up (#1696); off when absent */ timeLimit?: number; catchUp?: boolean; /** speed-up rally (#1697); off when absent */ speedUp?: boolean; /** body size and touches per side in a Bonus Run (#2976); equal sides when absent */ run?: Pick<RunConfig, 'size' | 'touches'>;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {

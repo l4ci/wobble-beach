@@ -20,7 +20,7 @@ import { careerRuleInputs } from '../profile/career';
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
   // A continued match (#2407) plays the rules it started with, even when the settings, a career step or the event week moved on.
-  if (s.resumedRules) { const { mode, custom, turbo, setsMode } = s.resumedRules; return { mode, custom: { ...custom }, turbo, setsMode }; }
+  if (s.resumedRules) { const { mode, custom, turbo, setsMode, run } = s.resumedRules; return { mode, custom: { ...custom }, turbo, setsMode, ...(run ? { run } : {}) }; }
   // A weekly-event match plays the event's rules, a career match its opponent's (#1725), never the local settings.
   const event = botEvent(s), career = careerMatch(s);
   if (event) return eventRuleInputs(event, 'bot');

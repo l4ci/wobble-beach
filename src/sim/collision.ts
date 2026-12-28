@@ -3,7 +3,7 @@ import { collideNet } from './ball';
 import { wobble } from './blob';
 import { STAND } from './moves-port';
 import { pickPlan } from './bot';
-import { rallyFactor } from './side';
+import { rallyFactor, runOf, sizeOf, touchLimit } from './side';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot } from './math';
@@ -28,15 +28,15 @@ function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: numb
 }
 
 export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng, out: SimEvent[]): void {
-  const b = m.blobs[idx], ball = m.ball, k = cfg.blobK;
+  const b = m.blobs[idx], ball = m.ball, k = sizeOf(cfg, idx), powerK = cfg.bounceK * runOf(cfg).hit[idx];
   const fromX = ball.x, fromY = ball.y;
   // legacy used bitwise `|`: both circles are always tested, upper first
   // Speed-up rally (#1697): this hit is touch `rally + 1`; while the cool-down runs it is the touch already counted. Capped, so the ball never outruns the walls' and the net's reach.
   const rallyK = cfg.speedUp ? rallyFactor(m.stats.rally + (b.cd === 0 ? 1 : 0)) : 1;
   if (cfg.moves?.passes(m, idx, cfg, rallyK, out)) return;
   const s = cfg.moves?.shape(b) ?? STAND, half = s.half * k, normal = { x: 0, y: -1 };
-  const hitUp = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - s.upY * k, s.upR * k, b, half, normal);
-  const hitLow = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - s.lowY * k, s.lowR * k, b, half, normal);
+  const hitUp = circleHit(ball, cfg.ballR, powerK, rallyK, b.x, b.y - s.upY * k, s.upR * k, b, half, normal);
+  const hitLow = circleHit(ball, cfg.ballR, powerK, rallyK, b.x, b.y - s.lowY * k, s.lowR * k, b, half, normal);
   if (hitUp || hitLow) cfg.moves?.hit(m, idx, cfg, rallyK, normal.x, normal.y, out);
   if ((hitUp || hitLow) && (cfg.simVersion ?? SIM_VERSION) >= 7 && collideNet(m, cfg, out, fromX, fromY)) {
     // Keep the net correction from gifting the ball height. The pressing player
@@ -60,12 +60,12 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     ball.lastHitBy = idx;
     m.stats.rally++; m.stats.touches[idx]++;
     const speed = hypot(ball.vx, ball.vy) / rallyK;   // the speed-up makes no smash
-    const smash = speed > (HIT_SPEED + 1.5) * cfg.bounceK;
+    const smash = speed > (HIT_SPEED + 1.5) * powerK;   // nor does Hard Hit (#2976)
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
     out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
     if (cfg.isBot[idx]) pickPlan(m, idx, cfg, rng);
-    if (m.touches[idx] > cfg.maxTouches) {
+    if (m.touches[idx] > touchLimit(cfg, idx)) {
       m.stats.faults[idx]++;
       pointFor(m, (1 - idx) as Side, cfg, out, 'touches', true);
     }
