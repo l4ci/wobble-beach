@@ -179,6 +179,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'no-profile', selector: '#cup-open-note', text: key('cup.needsProfile'), absent: '#cup-open > :nth-child(2)', act: () => { rooms = { ...OPEN, canOpen: false, profile: false, friendsSee: null }; show({ ...BASE, page: 'form' }); } },
     { state: 'public', selector: '#cup-open .on', text: key('cup.public'), act: async () => { rooms = OPEN; show({ ...BASE, page: 'form' }); await click('#cup-open > :nth-child(2)'); } },
     { state: 'public', selector: '#cup-open-note', text: key('cup.publicNote') },
+    { state: 'not-known-public', selector: '#cup-open-note:not([hidden])', text: key('cup.publicNote'), act: async () => { rooms = { ...OPEN, profile: null, friendsSee: null }; show({ ...BASE, page: 'form' }); await click('#cup-open > :nth-child(2)'); } },
     { state: 'guest-form', selector: '#cup-access[hidden]', act: () => { rooms = { ...OPEN, canOpen: false, profile: null, friendsSee: null }; show({ ...BASE, page: 'form' }); } },
     { state: 'full-size', selector: '#cup-length', text: key('cup.length', { n: 16, min: 30 }), act: () => click('#cup-places > :nth-child(3)') },
     { state: 'custom', selector: '#cup-custom:not([hidden])', act: () => click('#cup-rules > :nth-child(2)') },

@@ -27,7 +27,7 @@ import { closestTarget, esc } from '../dom';
 import { entryLink } from '../entry-link';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { canStart, cupMaxSets, cupMinutes, cupRules, cupTable, cupTurn, type CupTurn } from './cup-model';
+import { canStart, cupMaxSets, cupMinutes, cupNote, cupRules, cupTable, cupTurn, type CupTurn } from './cup-model';
 import { CUP_DEF } from './defs';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
@@ -105,11 +105,10 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     return editing ? !v.players.some(p => p.me && p.guest) && (canOpen || v.settings.open === true) : canOpen;
   }
   function drawForm(): void {
-    const open = openable(), { profile, friendsSee } = cup.list(), isOpen = open && draft.open;
-    $('cup-access').hidden = !open && profile !== false;
+    const open = openable(), list = cup.list(), isOpen = open && draft.open;
+    $('cup-access').hidden = !open && list.profile !== false;
     chips($('cup-open'), [{ value: false, label: t('cup.private') }, ...(open ? [{ value: true, label: t('cup.public') }] : [])], isOpen, open => { draft.open = open; render(); });
-    // What the server has not said yet stays unsaid.
-    const note: TextKey | null = profile === null ? null : !profile ? 'cup.needsProfile' : isOpen ? 'cup.publicNote' : friendsSee === null ? null : friendsSee ? 'cup.privateNote' : 'cup.linkNote';
+    const note = cupNote(list, isOpen);
     $('cup-open-note').hidden = !note;
     $('cup-open-note').textContent = note ? t(note) : '';
     chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
