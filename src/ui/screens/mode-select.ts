@@ -10,6 +10,7 @@ import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
+import type { AgainMode } from '../../profile/play-history';
 import type { SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
@@ -19,7 +20,7 @@ import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountLiveStrip } from '../components/live-strip';
-import { mountOnlineCard } from '../components/online-card';
+import { mountOnlineCard, onlineCardModel } from '../components/online-card';
 import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
@@ -67,6 +68,8 @@ export interface ModeSelectHandle extends ScreenHandle {
   select(mode: GameMode, persist?: boolean): boolean;
   /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
   returnFocus(id: string): void;
+  /** Repeats a mode from the home screen in one tap (#3080), with the settings it was played with last. Career is the home screen's own. */
+  again(mode: Exclude<AgainMode, 'career'>): void;
   /** The number of running matches changed: only its strip is written. */
   renderLive(): void;
 }
@@ -148,7 +151,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   });
   const liveStrip = ctx.live ? mountLiveStrip(onlineCard.el, ctx.live, () => { returnFocus('live-strip'); ctx.actions.openWatchList(); }) : null;
   let preparedMode: GameMode | null = null;
-  function select(mode: GameMode, persist = false): boolean {
+  /** `now`: starts the match without the setup card, which opens only when a control must be chosen first. */
+  function select(mode: GameMode, persist = false, now = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
       return true;
@@ -174,9 +178,23 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       if (ctx.screens.whenTournament) ctx.screens.whenTournament(openTournament); else openTournament();
       return true;
     }
-    const open = late(() => { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2')); });
+    const open = late(() => {
+      if (now) {
+        if (ctx.router.visible() !== 'm-step1') return;   // the player went elsewhere while the setup loaded
+        if (ctx.screens.matchSetup.startNow()) return;
+      }
+      ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'));
+    });
     if (ctx.screens.whenMatchSetup) ctx.screens.whenMatchSetup(open); else open();
     return true;
+  }
+  function again(mode: Exclude<AgainMode, 'career'>): void {
+    if (mode !== 'online') { select(mode, true, true); return; }
+    if (onlineCardModel(ctx.query.online, null).quick.disabled) {   // offline or a search is under way: the Online card says so and has Retry
+      returnFocus('oc-quick'); ctx.router.show('m-sub'); render();
+      return;
+    }
+    ctx.actions.online.quick(); ctx.screens.onlineStatus.open('menu');
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
@@ -251,5 +269,5 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
   ctx.router.onShown(id => { if (id === 'm-sub') { ctx.cloud?.leaderboard.refreshPlace(); paintModeScenes(el, careerLook); } });
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render, select, returnFocus, renderLive: () => liveStrip?.render(), openEvent: () => weeklyEvent?.open() };
+  return { el, def: MODE_SELECT_DEF, render, select, again, returnFocus, renderLive: () => liveStrip?.render(), openEvent: () => weeklyEvent?.open() };
 }

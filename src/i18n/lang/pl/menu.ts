@@ -42,6 +42,7 @@ export const plMenu = {
   'menu.main.play': "GRAJ",
   'menu.main.nav': "Menu główne",
   'menu.main.quickBot': "Przeciw botowi",
+  'menu.main.again': "Jeszcze raz: {mode}",
   'menu.main.online': "Online",
   'menu.main.puristEdition': 'Edycja purysty',
 

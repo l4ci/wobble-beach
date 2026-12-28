@@ -87,6 +87,12 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     hosts.forEach(el => { el.hidden = false; });
     try { return { value: read(), probed: true }; } finally { hosts.forEach(el => { el.hidden = true; }); }
   };
+  /** The inner factor of the home for its own blocks and for the settings cog, which ends the home's icon row outside the menu (#3080). */
+  const publishHomeK = (k: number | null): void => {
+    for (const el of [document.querySelector<HTMLElement>('#menu'), document.querySelector<HTMLElement>('#app-controls')]) {
+      if (k === null) el?.style.removeProperty('--home-k'); else el?.style.setProperty('--home-k', String(Math.round(k * 1000) / 1000));
+    }
+  };
   /** The free stage of the Lobby home: below the logo and the top bar, above the quick-play row (#1126). */
   function homeViewport(): HomeViewport {
     const m = metrics();
@@ -95,18 +101,18 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
     const k = menuScale();   // the rects are in window pixels, laid out `cur` times larger than at factor 1
     // A window back at factor 1 drops the inner factor before the read: the rects below are then the final ones, and the camera aims once.
-    if (k <= 1 && homeKPublished) { root.style.removeProperty('--home-k'); homeKPublished = false; }
+    if (k <= 1 && homeKPublished) { publishHomeK(null); homeKPublished = false; }
     let { value: rects, probed } = read();
     const boxed = (r?: Rect | null): r is Rect => !!r && r.bottom > r.top;
     if (k > 1 && boxed(rects.brand) && boxed(rects.quick)) {
       const cur = Number.parseFloat(root.style.getPropertyValue('--home-k')) || k;
       const fit = homeScale(k, m, rects.brand.bottom / cur, (m.height - rects.quick.top) / cur);
       if (Math.abs(fit - cur) > .005) {   // a settled factor changes nothing: no resize, no second read
-        if (fit < k) { root.style.setProperty('--home-k', String(Math.round(fit * 1000) / 1000)); homeKPublished = true; }
-        else { root.style.removeProperty('--home-k'); homeKPublished = false; }
+        if (fit < k) { publishHomeK(fit); homeKPublished = true; }
+        else { publishHomeK(null); homeKPublished = false; }
         ({ value: rects, probed } = read());
       }
-    } else if (homeKPublished) { root.style.removeProperty('--home-k'); homeKPublished = false; }
+    } else if (homeKPublished) { publishHomeK(null); homeKPublished = false; }
     const top = Math.max(boxed(rects.brand) ? rects.brand.bottom : 0, 0) + 4;
     const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
     const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };

@@ -221,7 +221,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   const mainMenu = mountMainMenu(menuEl, h.context.uiCtx);
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
-  const matchSetup = h.lazy.screen(MATCH_SETUP_DEF, () => import('../../ui/screens/match-setup').then(m => () => m.mountMatchSetup($('cardwrap'), h.context.uiCtx)), { prepare: () => {} }).handle;   // a card (#1441)
+  const matchSetup = h.lazy.screen(MATCH_SETUP_DEF, () => import('../../ui/screens/match-setup').then(m => () => m.mountMatchSetup($('cardwrap'), h.context.uiCtx)), { prepare: () => {}, startNow: () => false }).handle;   // a card (#1441)
   const onlineLobby = mountOnlineLobby($('cardwrap'), h.context.uiCtx);
   const onlineStatus = mountOnlineStatus($('cardwrap'), h.context.uiCtx);   // a board card (#1623)
   const { profilePlayer, syncProfiles } = tournamentPlayers(h.context.uiCtx);   // the start syncs the players before the card is there

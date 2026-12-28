@@ -31,31 +31,33 @@
   @keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
   @keyframes logo-spin{to{transform:rotate(360deg)}}
   .pfpill{display:inline-flex;align-items:center;gap:var(--ctl-gap);box-sizing:border-box;height:var(--ctl-h);padding:0 14px 0 5px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:var(--ctl-font);color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0;transition:transform .1s,box-shadow .1s;max-width:min(360px,calc(80 * var(--vw)));white-space:nowrap;position:relative}
-  .pfpill>span:not(.lvring){min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
-  .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
-  .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
-  .pfpill .lvring{width:22px;height:22px}.pfpill .lvring svg{width:100%;height:100%}.pfpill .lvring b{width:16px;height:16px}
-  .lvring.lg{width:56px;height:56px}.lvring.lg b{width:40px;height:40px;font-size:17px}
+  .pfpill>span:not(.pf-xp){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* The level and the way to the next one (#3080). A narrow button gives up the length of the bar before the name. */
+  .pf-level{flex:none;font-variant-numeric:tabular-nums}
+  .pf-xp{flex:0 1000 62px;min-width:26px;height:9px;box-sizing:border-box;overflow:hidden;border:2px solid var(--ink);border-radius:9px;background:#fff}
+  .pf-xp u{display:block;height:100%;background:var(--p)}
   .pfpill:is(:active,.pressed){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
 
-  .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
-  .news-badge[hidden]{display:none}
+  .news-dot{position:absolute;top:-6px;right:-5px;width:13px;height:13px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#ff4b3a;pointer-events:none}
+  .news-dot[hidden]{display:none}
 
   #m-account-nudge{position:relative;width:100%;height:auto;min-height:54px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);font:600 17px/1.3 Fredoka,"Fredoka Fallback",sans-serif;text-align:left;box-shadow:0 4px 0 var(--ink);text-wrap:pretty}
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}
 
-  /* Lobby home (#1126): thin top bar, the player's wobble on the canvas, quick-play row, bottom bar with a raised Play. */
-  #m-step1{--nav-h:72px;--go-w:112px;--go-h:78px;--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
+  /* Lobby home (#1126, #3080): one top row, the player's wobble on the canvas, the event and Again, the bottom bar with PLAY. */
+  #m-step1{--nav-h:72px;--go-w:98px;--go-h:58px;--go-gap:10px;--gear:calc(var(--ctl-h) + 8px);--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
   .home-top{position:absolute;left:var(--home-edge);right:max(12px,var(--safe-area-right));top:var(--home-top);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
   .home-top>*{pointer-events:auto}
   .home-top .pfpill-wrap{position:relative;display:flex;min-width:0;flex:0 1 auto}
   .home-top .pfpill{min-width:0;max-width:100%;box-shadow:0 4px 0 var(--ink)}
-  /* The settings cog of #app-controls sits at the right edge; the gold chip (controls.css) clears it and opens wardrobe New. */
-  .home-top .gold-chip{margin-right:calc(var(--ctl-h) + 8px);cursor:pointer}
+  /* The settings cog of #app-controls ends the row at the right edge (`--gear`: its place, and that of the offline sign beside it). */
+  .home-tools{position:relative;display:flex;flex:none;gap:8px;margin-right:var(--gear)}
+  .home-top .gold-chip{cursor:pointer}
   .home-top .gold-chip small{font-size:.7em;font-weight:600;opacity:.75}
-  .home-rail{position:absolute;right:max(12px,var(--safe-area-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
+  .home-rail{display:flex;gap:8px}
+  /* An upright phone has no room for all of them in one row: gold and settings stay, the others go below the cog, news first. */
+  @media (max-width:600px) and (orientation:portrait){.home-rail{position:absolute;right:calc(-1 * var(--gear));top:calc(var(--ctl-h) + 14px);flex-direction:column-reverse}}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
   .home-icon[hidden]{display:none}
@@ -64,9 +66,8 @@
   /* The dock buttons have no border: they keep the ink ring (#2321). */
   #menu .home-nav-side>button:focus-visible,#menu.kb .home-nav-side>button:focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .news-badge{top:-8px;right:-8px}
   /* The nudge hangs under the profile chip and points up at it. */
-  .account-nudge-live{position:absolute;left:0;top:calc(100% + 14px);z-index:3;width:min(270px,calc(calc(100 * var(--vw)) - 24px))}
+  .account-nudge-live{position:absolute;left:0;top:calc(100% + 14px);z-index:3;width:min(270px,calc(calc(100 * var(--vw)) - 76px))}
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
   /* Flag of a theme week (#2950) under the profile chip. The notice of a match in progress and the account hint take the same place and go first. */
@@ -86,28 +87,29 @@
   @media (min-width:390px) and (max-width:600px) and (min-height:375px){#menu:has(#m-week:not([hidden])) .menu-brand .menu-subtitle{max-width:200px}}
   @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
 
-  /* Quick-play row above the bar: the weekly event banner between the history chips; a narrow portrait puts the banner on its own row. */
-  .home-quick{position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
-  .home-quick button{box-sizing:border-box;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+  /* The row above the bar: the weekly event and Again (#3080). Two that do not fit side by side stand one above the other. Its height holds when it is empty. */
+  .home-quick{position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);min-height:40px;display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;justify-content:center}
+  .home-quick button{box-sizing:border-box;min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px 0 9px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1.1 Fredoka,"Fredoka Fallback",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+  .home-quick button[hidden]{display:none}
+  .again .dock-icon{width:20px;height:20px;flex:none}
   .home-quick button.locked{filter:grayscale(.8) opacity(.6)}
   .home-quick button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   @media (hover:hover){.home-quick button:hover{background:#fff4dc}}
-  .home-quick button .mode-icon{font-size:1.15em}
-  .home-quick .event-chip{grid-column:1/-1;grid-row:1;justify-content:flex-start;padding:0 12px 0 8px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffb066,#ff7a1a);text-align:left}
+  .home-quick .event-chip{padding-left:5px;color:var(--ink);background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffb066,#ff7a1a)}
   @media (hover:hover){.home-quick .event-chip:hover{background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px),linear-gradient(#ffc58a,#ff8a36)}}
-  .event-chip[hidden]{display:none}
   .event-chip-icon{display:grid;place-items:center;flex:none}
   .event-chip-icon .mode-icon{box-sizing:content-box;width:24px;height:24px;padding:2px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font-size:24px}
-  .event-chip-text{display:flex;flex-direction:column;gap:3px;min-width:0}
-  .event-chip-text b{font:700 15px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .event-chip-text small{font:600 12.5px/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .event-chip-text{display:flex;align-items:baseline;gap:4px;min-width:0}
+  .event-chip-text small{font-weight:600;font-size:12.5px}
+  /* An upright phone names the event and its time only, so Again fits beside it. */
+  @media (max-width:600px) and (orientation:portrait){.event-chip-title{display:none}}
 
   /* A clock and the short time (#2989): the event strip and the weekend popup. The clock is the quests' saving mark without its disc. */
   .time-left{display:inline-flex;align-items:center;gap:3px;font-weight:700;font-variant-numeric:tabular-nums;vertical-align:bottom}
   .time-left svg{position:static;width:1.1em;height:1.1em;background:none;stroke-width:2}
 
   /* Bottom bar: entries left and right of a raised Play. A hidden entry leaves no gap: the rest moves up to Play, which stays centred. */
-  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-area-bottom));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--safe-area-bottom) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr var(--go-w) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
+  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-area-bottom));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--safe-area-bottom) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr calc(var(--go-w) + var(--go-gap)) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border-top:4px solid var(--ink)}
   .home-nav-side{display:flex;align-items:center;min-width:0}
   .home-nav-side:first-child{grid-column:1;justify-content:flex-end}
@@ -119,31 +121,22 @@
   @media (hover:hover){.home-nav-side>button:hover{background:rgba(255,255,255,.5)}}
   .home-nav-side>button:active{transform:translateY(2px)}
   .home-nav-side>button.locked{opacity:.5}
-  .home-nav .home-go{grid-column:2;align-self:end;justify-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;width:var(--go-w);height:var(--go-h);margin:0 0 12px;padding:0;border:4px solid var(--ink);border-radius:38px;background:linear-gradient(#fff09a,var(--sun));color:var(--ink);cursor:pointer;
-    font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;text-shadow:0 2px 0 rgba(255,255,255,.7);box-shadow:0 6px 0 var(--ink),0 14px 18px rgba(0,0,0,.25);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
-  .home-nav .home-go .go-icon{display:block;animation:go-bob 1.8s ease-in-out infinite}
-  .home-nav .home-go .dock-icon{width:22px;height:22px}
-  @keyframes go-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.08)}}
+  .home-nav .home-go{grid-column:2;align-self:end;justify-self:center;display:grid;place-items:center;box-sizing:border-box;width:var(--go-w);height:var(--go-h);margin:0 0 12px;padding:4px 6px 0;border:4px solid var(--ink);border-radius:22px;background:linear-gradient(#fff09a,var(--sun));color:var(--ink);cursor:pointer;
+    font:400 23px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-shadow:0 2px 0 rgba(255,255,255,.7);box-shadow:0 5px 0 var(--ink),0 12px 16px rgba(0,0,0,.2);transition:transform .12s cubic-bezier(.3,1.6,.6,1),box-shadow .12s,background .12s}
   @media (hover:hover){.home-nav .home-go:hover{background:linear-gradient(#fff4b4,#ffdb44);transform:translateY(-3px)}}
   .home-nav .home-go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
 
-  /* Roomy screens: one quick row, and on a desktop the bar floats as a board, as wide as its entries (96px and their margins each);
+  /* On a desktop the bar floats as a board, as wide as its entries (96px and their margins each);
      Play stays in the centre of the screen when the sides differ (#2823). */
-  @media (min-width:601px){
-    .home-quick{grid-template-columns:auto auto auto;justify-content:center;gap:12px}
-    .home-quick .event-chip{grid-column:auto;grid-row:auto;order:0}
-    .home-quick button:first-child{order:-1}
-    .home-quick button:last-child{order:1}
-  }
+  @media (min-width:601px),(orientation:landscape){.home-quick{gap:10px 12px}.home-quick button{font-size:15px;padding-right:16px}}
   @media (min-width:901px) and (min-height:501px){
-    #m-step1{--nav-h:80px;--go-w:152px;--go-h:94px}
+    #m-step1{--nav-h:80px;--go-w:138px;--go-h:70px;--go-gap:20px}
     .home-nav{--entry-w:100px;left:calc(50% + (var(--safe-area-left) - var(--safe-area-right))/2 + (var(--dock-right,2) - var(--dock-left,2))*var(--entry-w)/2);right:auto;width:max-content;padding:0 10px var(--safe-area-bottom);transform:translateX(-50%);
-      grid-template-columns:calc(var(--dock-left,2)*var(--entry-w)) var(--go-w) calc(var(--dock-right,2)*var(--entry-w));bottom:max(24px,var(--safe-area-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
-    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 36px)}
+      grid-template-columns:calc(var(--dock-left,2)*var(--entry-w)) calc(var(--go-w) + var(--go-gap)) calc(var(--dock-right,2)*var(--entry-w));bottom:max(24px,var(--safe-area-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
+    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 24px)}
     .home-nav-side>button{font-size:14px;flex-basis:96px}
     .home-nav-side>button .dock-icon{width:30px;height:30px}
-    .home-nav .home-go{font-size:28px;border-radius:44px}
-    .home-nav .home-go .dock-icon{width:26px;height:26px}
+    .home-nav .home-go{font-size:30px;margin-bottom:8px;border-radius:26px}
   }
   /* No entry on either side (Purist without accounts): Play stands on the sand. On wide screens a single entry (Friends) stands free beside it.
      The transparent border keeps the place of both. */
@@ -152,16 +145,16 @@
   /* Compact bottom bar on short landscape screens, including the Duo browser's 871x553 (#1560) and home-screen 867x669 (#1611).
      Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
   @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
-    #m-step1{--nav-h:56px;--go-w:104px;--go-h:62px}
-    .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 18px)}
+    #m-step1{--nav-h:56px;--go-w:106px;--go-h:48px;--go-gap:24px}
+    .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 16px)}
     .home-nav-side>button{height:42px;gap:3px}
     .home-nav-side>button .dock-icon{width:21px;height:21px}
-    .home-nav .home-go{font-size:20px;margin-bottom:10px;border-radius:32px}
-    .home-nav .home-go .dock-icon{width:18px;height:18px}
+    .home-nav .home-go{margin-bottom:7px;border-radius:20px}
   }
-  /* Short phones also need a smaller logo and quick-play pills. */
+  /* Short phones also need a smaller logo and row, and the profile button ends before the logo, which stands in the top row there. */
   @media (max-height:500px){
-    .home-quick button{min-height:36px}
+    .home-quick,.home-quick button{min-height:36px}
+    .home-top .pfpill-wrap{max-width:calc(50 * var(--vw) - 72px)}
     .menu-brand{top:6px;font-size:26px;padding:0}
     .menu-brand .menu-subtitle{margin-top:6px;font-size:12px;min-height:0;max-width:none;white-space:nowrap}
   }

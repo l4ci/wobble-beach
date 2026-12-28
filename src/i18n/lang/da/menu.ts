@@ -40,6 +40,7 @@ export const daMenu = {
   'menu.main.play': "SPIL",
   'menu.main.nav': "Hovedmenu",
   'menu.main.quickBot': "Mod bot",
+  'menu.main.again': "Igen: {mode}",
   'menu.main.online': "Online",
   'menu.main.puristEdition': 'Purist-udgave',
   'menu.news.icon': "Nyheder",

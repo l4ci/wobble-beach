@@ -1,31 +1,16 @@
-import { PLAY_HISTORY_MODES, type PlayHistoryMode, type Settings } from '../config/types';
+import type { PlayHistoryMode, Settings } from '../config/types';
 import { visibleFeatures } from './features';
 
 type History = Pick<Settings, 'playCounts' | 'lastPlayedMode'>;
-type OrdinaryMode = Exclude<PlayHistoryMode, 'event'>;
+export type AgainMode = Exclude<PlayHistoryMode, 'event'>;
 
 /**
- * Last played, the current event, most played. Keep the buttons distinct and fill gaps from played modes first.
- * `career: false` (Purist, no career port) skips Career like the event: its screen does not open there.
+ * The mode the home screen's Again button repeats (#3080): the last played one, or null when there is none, when it was the weekly event
+ * (it has its own button) or when it cannot be played here (`career: false`: Purist or no career port; `twoPlayers: false`: a phone
+ * without a second input device).
  */
-export function quickPlayModes({ playCounts, lastPlayedMode }: Partial<History>, { career = true } = {}): readonly [OrdinaryMode, 'event', OrdinaryMode] {
-  const offered = (mode: PlayHistoryMode | null | undefined): mode is OrdinaryMode => !!mode && mode !== 'event' && (career || mode !== 'career');
-  const played = PLAY_HISTORY_MODES.filter(mode => (playCounts?.[mode] ?? 0) > 0)
-    .sort((a, b) => playCounts![b] - playCounts![a]);
-  // Reserve both real choices before filling a duplicate: an event in the last slot must not displace the most-played slot.
-  const last = offered(lastPlayedMode) ? lastPlayedMode : undefined;
-  const mostPlayed = played.find(mode => mode === 'event' || offered(mode));
-  const most = offered(mostPlayed) && mostPlayed !== last ? mostPlayed : undefined;
-  const used = new Set<PlayHistoryMode>(['event']);
-  if (last) used.add(last);
-  if (most) used.add(most);
-  const candidates = [...played, 'bot', 'online'] as const;
-  const next = (): OrdinaryMode => {
-    const mode = candidates.find((mode): mode is OrdinaryMode => offered(mode) && !used.has(mode))!;
-    used.add(mode);
-    return mode;
-  };
-  return [last ?? next(), 'event', most ?? next()];
+export function againMode({ lastPlayedMode: mode }: Pick<History, 'lastPlayedMode'>, { career = true, twoPlayers = true } = {}): AgainMode | null {
+  return !mode || mode === 'event' || (mode === 'career' && !career) || (mode === '2p' && !twoPlayers) ? null : mode;
 }
 
 /** A new player's first match (#2160): `due` after onboarding in this page session, `playing` from its start, null otherwise. */

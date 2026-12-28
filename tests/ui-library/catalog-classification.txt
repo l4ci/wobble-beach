@@ -153,7 +153,6 @@ leaderboard-modes composition
 leaderboard-podium composition
 legal-links single-sheet-atom
 legal-page single-sheet-atom
-level-ring per-state-atom
 line-chart per-state-atom
 board-hosts per-state-atom
 match-viewers composition

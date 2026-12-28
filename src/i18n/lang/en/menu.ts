@@ -42,6 +42,7 @@ export const enMenu = {
   'menu.main.play': 'PLAY',
   'menu.main.nav': 'Main menu',
   'menu.main.quickBot': 'Vs Bot',
+  'menu.main.again': 'Again: {mode}',
   'menu.main.online': 'Online',
   'menu.main.puristEdition': 'Purist Edition',
 

@@ -23,7 +23,8 @@
   /* Dense layouts: half the gap between their controls. Rows (.row, 6 px apart) stack in settings and profile, and a control's
      place in its row follows its label's length, so every row control stops at the midpoint to the next row. */
   .row{--hit-half-y:3px}
-  .home-rail{--hit-half-y:4px}
+  .home-rail{--hit-half-x:4px}
+  @media (max-width:600px) and (orientation:portrait){.home-rail{--hit-half-x:initial;--hit-half-y:4px}}
   /* Chip groups set their chips --ctl-gap apart (32 px colour swatches, wide chips fill their half too). */
   :is(.chips,.chip-row){--hit-half-x:calc(var(--ctl-gap) / 2)}
   /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */
