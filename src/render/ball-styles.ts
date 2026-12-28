@@ -1,5 +1,6 @@
 import type { BallId } from '../config/balls';
 import { drawBall } from './ball';
+import { BALL_ART } from './ball-art';
 import { dot, line, polygon } from './drawing-primitives';
 /** Drawing of one ball; its display name lives with the id (`ballKey` in `ui/text-keys`). */
 export interface BallStyle {
@@ -460,6 +461,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
     line(ctx, -7, -20, 7, -20, '#ff5a5a', 4);
     ctx.restore();
   } },
+  ...BALL_ART,
 };
 
 // Small preview images for the menu: own offscreen canvas, no global ctx

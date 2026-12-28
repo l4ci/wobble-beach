@@ -40,6 +40,18 @@ const baseline = (stats: Record<string, unknown>, inventory: string[] = [], clai
 const tier = (r: ProgressRow, id: string, purchased: string[] = []) => reachedTier(r, purchased, id);
 
 describe('1481 achievement progress: what the server counts', () => {
+  it.each([
+    ['cat', ['catears', 'catbody'], 'ball:yarn'],
+    ['bee', ['beeantennae', 'beebody'], 'ball:honeycomb'],
+    ['sunset DJ', ['headphones', 'equaliser'], 'ball:vinyl'],
+    ['leprechaun', ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt'], 'ball:luckycoin'],
+  ])('counts the %s set without the ball it got after it went on sale (#2938)', (_, old, ball) => {
+    const none: ProgressRow = { baseline: null, progress: null };
+    expect(tier(none, 'sets', old)).toBe(1);
+    expect(tier(none, 'sets', [...old, ball])).toBe(1);
+    expect(tier(none, 'sets', [...old.slice(1), ball])).toBe(0);
+  });
+
   // One case per countable achievement: the tickets that reach its first tier, and the same play one short of it.
   const cases: [string, (p: AchievementProgress | null) => AchievementProgress | null, (p: AchievementProgress | null) => AchievementProgress | null][] = [
     ['arenas', () => [0, 1, 2].reduce<AchievementProgress | null>((p, arena) => count(1, () => won(), { custom: { ...custom, on: true, arena } }, p), null), () => count(3, () => won())],

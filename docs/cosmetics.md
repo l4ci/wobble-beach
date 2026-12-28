@@ -4,7 +4,7 @@
 
 ## Ball skins
 
-Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, have individual prices within their rarity bands, without level requirements. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
+Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, cost 40, 110 or 220 gold by rarity, and a new purchase needs a player level: 1 for Pebble (40), 10 for Shell (110), 20 for Starfish (220). Seasonal balls need no level and sell only in their season; New Year, Valentine's Day, St Patrick's Day, Easter, midsummer, Halloween, winter and Christmas each have at least one. A set with a ball needs the level of its rarest permanent part. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
 
 The equipped ball rests on the home screen's sand, beside the character on the left in Wardrobe. All categories show the same complete scene, including previews of unowned balls. Choosing Cancel, another category or the close X discards previews. Buy/Cancel sit at the bottom, the close X top-right.
 
