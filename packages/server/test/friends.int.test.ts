@@ -52,11 +52,14 @@ describe('2326 postgres rows outside the store', () => {
   }
 
   it('reads a public row an older server hid (hidden only) as private: the profile is not found and the entry says private', async () => {
-    const { f, one } = await pair();
+    const { f, other, one } = await pair();
     expect(await pgPublicProfileStore(pool).read(one)).not.toBeNull();
     await pool.query('UPDATE board_entries SET hidden = true WHERE account_id = $1', [f.proof.accountId]);
     expect(await pgPublicProfileStore(pool).read(one)).toBeNull();
     expect(await f.store.boardEntries.read(f.proof, f.device)).toMatchObject({ visibility: 'private', hidden: true });
+    const number = await pgAuthStore(pool).ensureTag(f.proof.accountId);
+    const found = async (q: string) => (await f.store.friends.search(other.accountId, q)).map(r => r.player.name);
+    expect({ name: await found('One'), number: await found(`#${number}`), both: await found(`One#${number}`) }).toEqual({ name: [], number: [], both: ['One'] });
   });
 
   it('keeps a Friends row an older server hid as friends', async () => {

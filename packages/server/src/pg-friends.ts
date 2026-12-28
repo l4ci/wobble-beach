@@ -217,9 +217,10 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
     async search(viewer, q) {
       const search = readFriendSearch(q);
       if (!search) return [];
-      const { rows } = search.form === 'name'
-        ? await pool.query<SearchDbRow>(SEARCH_NAME, [viewer, FINDS.name, search.name])
-        : await pool.query<SearchDbRow>(SEARCH_NUMBER, [viewer, FINDS[search.form], search.name, search.number]);
+      const { name, tag } = search;
+      const tagged = tag ? (await pool.query<SearchDbRow>(SEARCH_NUMBER, [viewer, FINDS[tag.form], tag.name, tag.number])).rows : [];
+      const named = name === null ? [] : (await pool.query<SearchDbRow>(SEARCH_NAME, [viewer, FINDS.name, name])).rows;
+      const rows = [...tagged, ...named.filter(n => !tagged.some(t => t.public_id === n.public_id))].slice(0, FRIEND_SEARCH_RESULTS_MAX);
       return rows.map(r => ({ player: player(r), relation: r.relation ?? 'none' }));
     },
     async purgeDeclined(now) {
