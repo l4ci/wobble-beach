@@ -97,7 +97,7 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career' | 'lazy'>;
+  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -170,7 +170,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: finished => { h.profileScreens.playtestScreen.left(finished); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),

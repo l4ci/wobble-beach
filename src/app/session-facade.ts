@@ -6,6 +6,7 @@ import type { GameMode } from '../config/rules';
 import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
+import { playtestLevel } from '../game/playtest';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
 import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
@@ -27,6 +28,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
+  /** A playtest match was left (#2982); `finished`: it was played to its end. */
+  afterPlaytest?(finished: boolean): void;
   /** A local match was given up and settled (#2410): the match end report of the funnel, the next Random picks, the pointer. */
   afterGiveUp?(mode: GameMode): void;
   /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
@@ -213,7 +216,14 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       announce(false);
     }), entry.replay.skins));
   };
-  const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
+  /** A playtest match ended before this one: a rematch left early still leaves a finished match behind (#2982). */
+  let playtestDone = false;
+  const toMainMenu = (): void => {
+    const playtest = playtestLevel(app.session) !== null, finished = playtestDone || app.session.match.phase === 'over';
+    playtestDone = false;
+    endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
+    if (playtest) d.afterPlaytest?.(finished);
+  };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
     newGame(): boolean {
@@ -230,6 +240,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
       if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
       if (over && (d.beforeNewMatch?.() === false || openBlocks())) return;
+      if (over && playtestLevel(app.session) !== null) playtestDone = true;
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });

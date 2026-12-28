@@ -1,0 +1,42 @@
+/** The moves of the running playtest (#2982). A new playtest changes this list, the columns of `playtest_votes` and the client's texts. */
+export const PLAYTEST_VOTE_MOVES = ['crouch', 'spike', 'dive'] as const;
+/** How the player steered in the match before the vote. `keyboard` includes the mouse, `touch` includes tilt. */
+export const PLAYTEST_DEVICES = ['keyboard', 'touch', 'gamepad'] as const;
+export const PLAYTEST_MATCHES = ['bot', 'online'] as const;
+export const PLAYTEST_COMMENT_MAX = 300;
+/** Four bytes per character, and the rest of the message. */
+export const PLAYTEST_BODY_BYTES = 2048;
+
+export type PlaytestVoteMove = typeof PLAYTEST_VOTE_MOVES[number];
+export type PlaytestDevice = typeof PLAYTEST_DEVICES[number];
+export type PlaytestMatch = typeof PLAYTEST_MATCHES[number];
+export type PlaytestThumbs = Partial<Record<PlaytestVoteMove, 'up' | 'down'>>;
+
+/** One device's whole opinion: it replaces what the device sent before. No thumb and no comment deletes it. */
+export interface PlaytestVoteMessage {
+  /** A random UUID the game made for the votes alone; it is no device key and no account id. */
+  id: string;
+  device: PlaytestDevice;
+  mode: PlaytestMatch;
+  votes: PlaytestThumbs;
+  comment: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
+const KEYS = ['id', 'device', 'mode', 'votes', 'comment'];
+const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The exact shape and nothing else, so no other data can come along. A comment may hold line breaks and no other control character. */
+export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
+  return plain(v) && Object.keys(v).length === KEYS.length && KEYS.every(k => Object.hasOwn(v, k))
+    && typeof v.id === 'string' && UUID.test(v.id)
+    && (PLAYTEST_DEVICES as readonly unknown[]).includes(v.device) && (PLAYTEST_MATCHES as readonly unknown[]).includes(v.mode)
+    && plain(v.votes) && Object.entries(v.votes).every(([move, thumb]) => (PLAYTEST_VOTE_MOVES as readonly string[]).includes(move) && (thumb === 'up' || thumb === 'down'))
+    && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
+}
+
+/** Answer of `GET /playtest`: whether the server takes votes now. */
+export interface PlaytestState { votes: boolean }
+export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean';

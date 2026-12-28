@@ -41,14 +41,14 @@ const HTML = `<div id="m-playtest" class="cv" hidden>
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PlaytestScreenPorts {
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile'>;
   playtest?: PlaytestPorts;
 }
 
 /** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
-export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void } {
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void; left(finished: boolean): void } {
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
@@ -64,15 +64,21 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
     $('pt-quick').hidden = $('pt-friend').hidden = !port?.online;
-    $('pt-rate').hidden = !question;
+    $('pt-rate').hidden = !port?.feedback?.offers();
   }
   $('pt-bot').addEventListener('click', () => port?.startBot(level));
   $('pt-quick').addEventListener('click', () => port?.online?.quick());
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
   $('pt-rate').addEventListener('click', () => question?.open());
   $('pt-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  /** The question by itself, when it is due and the card is what the player sees. */
+  const askWhenDue = (): void => { if (question && ctx.router.visible() === PLAYTEST_DEF.id && port?.feedback?.due()) question.open(); };
+  // Every visit asks the server again until it has answered, so a slow or missing first answer costs one visit and no reload.
+  ctx.router.onShown(id => { if (id === PLAYTEST_DEF.id) void port?.feedback?.refresh().then(() => { render(); askWhenDue(); }); });
+  const open = (): void => { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); askWhenDue(); };
   return {
-    el, def: PLAYTEST_DEF, render,
-    open() { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); if (port?.feedback?.due()) question?.open(); },
+    el, def: PLAYTEST_DEF, render, open,
+    /** Back from a playtest match: the card shows again, with the question when it is due. */
+    left(finished) { if (finished) port?.feedback?.finished('bot'); open(); },
   };
 }
