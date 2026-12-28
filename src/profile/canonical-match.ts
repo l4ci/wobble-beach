@@ -194,6 +194,10 @@ export interface VerifiedFacts {
   sets: readonly [number, number];
   setScores: readonly (readonly [number, number])[];
   smashes: readonly [number, number];
+  /** The achievement facts of the end state (#2937); absent reads 0, so a caller that counts clean wins checks `faults` itself. */
+  longest?: number;
+  deficits?: readonly [number, number];
+  faults?: readonly [number, number];
   playSeconds: number;
   ending?: 'one-receipt' | 'afk' | 'departure' | 'giveup';
   /** With `giveup`: the side that gave up, null for two players on one device (`VerifiedResult.giver`). */
@@ -203,13 +207,13 @@ export interface VerifiedFacts {
 /**
  * Settles one side of a server-verified result into `st` (mutated) with the client's rules: a finished match like `settleSide`,
  * an AFK or departure end with `settleEarlyEnd` (the client's rule). `idle` is the local two-player rule (`idleSides`) when the
- * caller re-simulated the log. The server keeps only the score facts, so the stats counters it passes on are the smashes; the
+ * caller re-simulated the log. The stats counters it passes on are the smashes, the longest rally and the faults; the
  * economy fields (gold, XP, reward streak, reward level) come out as the client's. Null when nothing is settled (bot vs bot).
  */
 export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
   if (rules.mode === 'bots') return null;
   const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, playtest: rules.moves !== undefined };
-  const stats: MatchStats = { longest: 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [0, 0], touches: [0, 0] };
+  const stats: MatchStats = { longest: v.longest ?? 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [v.faults?.[0] ?? 0, v.faults?.[1] ?? 0], touches: [0, 0] };
   const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
   if (v.ending === 'afk' || v.ending === 'departure') {
     return settleEarlyEnd(st, { kind: v.ending, name, side, winner: v.winner, end, rules, stats, playSeconds: v.playSeconds, receiptId: '' }, settle);
@@ -218,7 +222,7 @@ export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: Replay
   if (v.ending === 'giveup') return settleGiveUp(st, v, played, side, name, stats, end, ctx.idle?.[side] ?? false, settle);
   const f: FinishedMatch = {
     winner: v.winner, stats,
-    state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [0, 0], playSeconds: v.playSeconds },
+    state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [v.deficits?.[0] ?? 0, v.deficits?.[1] ?? 0], playSeconds: v.playSeconds },
   };
   const base = gameAwards(gameResultOf(f, played), [true, true], ctx.idle ?? [false, false])[side]!;
   return settleGame(st, { kind: 'game', name, side, result: matchResultOf(f, played), base, full }, settle);

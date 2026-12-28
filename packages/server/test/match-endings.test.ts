@@ -189,7 +189,8 @@ describe('design threats (section 9.6): each attack of one seat alone', () => {
     expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'open' });
     r.advance(31 * SECOND);
     const end = stateAt(frames, ticks);
-    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0, ticks, checksum: end.checksum, score: end.out.state.score } } });
+    expect(resultOf(await r.status(r.a))).toMatchObject({ status: 'settled', verdict: { result: { ending: 'departure', winner: 0, ticks, checksum: end.checksum, score: end.out.state.score, longest: end.out.state.stats.longest } } });
+    expect(end.out.state.stats.longest).toBeGreaterThan(0);
   });
 
   it('B: 32 junk checkpoints after the confirmed state do not push it out; the staying seat wins on it', async () => {

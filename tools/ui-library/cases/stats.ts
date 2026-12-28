@@ -8,6 +8,7 @@ import { cloudOf } from '../cloud-fixture';
 import { economyPorts, screenModel, settleClaims, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
+import { ACH_TIERS } from '../../../src/data/achievement-tiers';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
@@ -22,6 +23,10 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 let handle: StatsHandle | null = null;
 let showPendingRewards: ((offline: boolean) => void) | null = null;
 let showKnownRewards: ((offline: boolean) => void) | null = null;
+/** What the server always sends: every achievement it counts can pay all its tiers; here it has reached the first tier of each. */
+const COUNTED = ACH_TIERS.filter(a => !a.reported);
+const ALL_PAYABLE = Object.fromEntries(COUNTED.map(a => [a.id, a.thresholds.length])), COUNTED_ONCE = Object.fromEntries(COUNTED.map(a => [a.id, 1]));
+
 async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers, outfit?: readonly string[]): Promise<void> {
   const [{ mountStats }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/stats'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
@@ -96,33 +101,33 @@ export const stats: LibraryCase[] = [
   },
   {
     ...meta, ...decl('stats-achievement-claim'), title: 'Stats · achievement rewards to claim',
-    description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the mark; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. Lifetime gold (goldearned) pays nothing: check mark, no amount. A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
+    description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the mark; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. A hidden achievement only the game can report (sun) pays 25 (#2937). A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
 
     obligations: ['The unlock toast with its reward line and the claim toast are shown by feedback-toast; the open-claim badge on the home entry by home-ach-claims.'],
     expectations: [
       { state: 'row-claimable', selector: '#pf-ach .achr.claimable[data-ach="wins"] button.ach-claim[data-claim="wins"][aria-label] .gold-icon + span', text: '70' },
       { state: 'tier-gold', selector: '#pf-ach .achr[data-ach="wins"] small .ach-gold:has(.gold-icon)', text: '+100' },
-      { state: 'unpaid', selector: '#pf-ach .achr:not(.locked)[data-ach="goldearned"] .mark[aria-label]', absent: '#pf-ach [data-claim="goldearned"]' },
+      { state: 'reported-gold', selector: '#pf-ach .achr.claimable[data-ach="sun"] button[data-claim="sun"] .gold-icon + span', text: '25' },
       { state: 'claimed', selector: '#pf-ach .achr:not(.claimable)[data-ach="wins"] .mark[aria-label]', absent: '#pf-ach [data-claim="wins"]', act: () => click('#pf-ach button[data-claim="wins"]') },
       // Touches, not wins: a state's act may run after the claimed state's. Either way the next claim in list order is smashes.
       { state: 'claim-focus', selector: '#pf-ach button[data-claim="smashes"]', focused: true, absent: '#pf-ach [data-claim="touches"]', act: () => { document.querySelector<HTMLButtonElement>('#pf-ach button[data-claim="touches"]')!.focus(); click('#pf-ach button[data-claim="touches"]'); } },
       { state: 'pause-no-claim', selector: '#pf-ach .achr[data-ach="wins"] .mark', absent: '#pf-ach .ach-claim', act: reopen('pause', 'ach') },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.goldEarned = 600; }),
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.goldEarned = 600; stats.secret = { ...stats.secret, sun: 10 }; }),
   },
   {
     ...meta, ...decl('stats-achievement-no-gold'), title: 'Stats · reached tiers without server gold',
-    description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold, while the next counted tier still previews +100 gold. The higher local tier and the uncounted rally tier say no gold. Replays reached their frozen baseline: the next tier pays nothing. A known offline read keeps the preview and disables the claim; an unknown read explains the pending confirmation or missing connection. ${NOTE}`,
+    description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold, while the next counted tier still previews +100 gold. The higher local tier says that its gold needs the server. The server measures rally and lifetime gold itself (#2937): the rally keeps every tier unlocked on this device while its gold waits, and lifetime gold shows the server's higher count. Replays stand at the limit of the reported achievements: the next tier pays nothing. A known offline read keeps the preview and disables the claim; an unknown read explains the pending confirmation or missing connection. ${NOTE}`,
 
     expectations: [
-      { state: 'no-gold', selector: '#pf-ach .achr:not(.locked)[data-ach="rally"] .ach-no-gold', text: () => t('screens.ach.noGold'), absent: '#pf-ach [data-claim="rally"]' },
-      { state: 'mixed-gold', selector: '#pf-ach [data-ach="wins"] button[data-claim="wins"] span', text: '20', also: '#pf-ach [data-ach="wins"] .ach-no-gold' },
-      { state: 'unpaid-gold', selector: '#pf-ach [data-ach="goldearned"] .ach-no-gold', text: () => t('screens.ach.noGold') },
+      { state: 'server-behind', selector: '#pf-ach .achr:not(.locked)[data-ach="rally"] .ach-reward-pending', text: () => t('screens.ach.goldAgain'), also: '#pf-ach [data-ach="rally"] .pips i.on:last-child', absent: '#pf-ach [data-ach="rally"] :is(.ach-claim, .ach-no-gold)' },
+      { state: 'mixed-gold', selector: '#pf-ach [data-ach="wins"] button[data-claim="wins"] span', text: '20', also: '#pf-ach [data-ach="wins"] .ach-reward-pending', absent: '#pf-ach [data-ach="wins"] .ach-no-gold' },
+      { state: 'server-count', selector: '#pf-ach .achr.claimable[data-ach="goldearned"] .ach-part', text: '700 / 5000', also: '#pf-ach [data-ach="goldearned"] .ach-gold' },
       { state: 'next-tier-paid', selector: '#pf-ach [data-ach="wins"] .ach-gold', text: '+100' },
       { state: 'next-tier-unpaid', selector: '#pf-ach [data-ach="replays"] .ach-no-gold', text: () => t('screens.ach.noGold'), absent: '#pf-ach [data-ach="replays"] :is(.ach-gold, .ach-claim)' },
       { state: 'reward-offline', selector: '#pf-ach [data-ach="wins"] .ach-gold', text: '+100', also: '#pf-ach [data-ach="wins"] .ach-claim:disabled', act: () => showKnownRewards!(true) },
-      { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.ach.awaitingGold'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
+      { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.ach.checking'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
       { state: 'reward-pending-offline', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.shop.needsConnection'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(true) },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { wins: 1, replays: 1 }, payableTiers: { wins: 4, replays: 1 } }),
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { ...COUNTED_ONCE, comebacks: 0, clean: 0, tours: 0 }, payableTiers: ALL_PAYABLE, reported: { replays: 1 }, counts: { rally: 12, goldearned: 700 }, claimed: { rally: 2, replays: 1 } }),
   },
   {
     ...meta, ...decl('stats-achievement-claim-offline'), title: 'Stats · achievement claim without a connection',

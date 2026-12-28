@@ -26,9 +26,21 @@ export const isEconomyReply: Check<EconomyReply> = (v): v is EconomyReply =>
   isObj(v) && ((v.live === false && Object.keys(v).length === 1) || isLive(v));
 
 /** Claim ceilings now, and future paid-tier ceilings under the server's current counting rules (#1485). */
-export interface AchievementRewardTiers { tiers: Record<string, number>; payableTiers: Record<string, number> }
+export interface AchievementRewardTiers {
+  tiers: Record<string, number>; payableTiers: Record<string, number>;
+  /** Achievements only the game can report (#2937): the highest tier that pays or was claimed. Absent from an older server, as the next two. */
+  reported?: Record<string, number>;
+  /** The server's own value of each achievement it measures without the game's numbers: what its progress shows. */
+  counts?: Record<string, number>;
+  /** The highest tier any profile of the account claimed. */
+  claimed?: Record<string, number>;
+}
 export type AchievementRewardsReply = { live: false } | ({ live: true } & AchievementRewardTiers);
 const tierMap = (v: unknown): v is Record<string, number> => isObj(v) && Object.keys(v).length <= 100
   && Object.entries(v).every(([id, tier]) => /^[a-z0-9]+$/.test(id) && int(0, 100)(tier));
+const countMap = (v: unknown): v is Record<string, number> => isObj(v) && Object.keys(v).length <= 100
+  && Object.entries(v).every(([id, n]) => /^[a-z0-9]+$/.test(id) && int(0, Number.MAX_SAFE_INTEGER)(n));
+const absentOr = (v: unknown, check: (v: unknown) => boolean): boolean => v === undefined || check(v);
 export const isAchievementRewardsReply: Check<AchievementRewardsReply> = (v): v is AchievementRewardsReply =>
-  isObj(v) && ((v.live === false && Object.keys(v).length === 1) || (v.live === true && tierMap(v.tiers) && tierMap(v.payableTiers)));
+  isObj(v) && ((v.live === false && Object.keys(v).length === 1) || (v.live === true && tierMap(v.tiers) && tierMap(v.payableTiers)
+    && absentOr(v.reported, tierMap) && absentOr(v.counts, countMap) && absentOr(v.claimed, tierMap)));
