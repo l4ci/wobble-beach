@@ -30,7 +30,7 @@ function seatClosedWith(accounts: Record<string, Record<string, typeof entry>>):
   });
   const h = {
     core: { host: { S: {}, app: {} }, profiles: { inviteToken: () => null, recordLinkJoin() {}, secret() {}, recordLocalDeparture() {} } },
-    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasons: null },
+    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasonCalendar: {} },
     account: { economy, identity: { view: { session } }, board: { publicIdOf: () => null }, rating: { handOver() {} } },
   };
   buildOnline(h as never).onlineActions.retry();

@@ -19,9 +19,9 @@ function dom() {
   const get = (id: string) => appended.get(id) ?? d.get(id);
   return { ...d, get };
 }
-function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
+function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus' | 'playtest' | 'playtestStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), open } }, router: { show }});
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -228,4 +228,21 @@ it('3007 the Connections tab loads its own data once, shows it with its time, an
   d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(3);
   Object.assign(admin.view, { allowed: false }); screen.render(); Object.assign(admin.view, { allowed: true }); d.get('admin-tab-home').fire('click');
   d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(3);
+});
+
+it('2982 the Playtest tab shows its own data only, with their time', () => {
+  setLang('en');
+  expect(adminFigures(stats, 'playtest')).toBe('');
+  const d = dom(), asOf = '2026-12-28T10:00:00.000Z';
+  const votes = { asOf, votesOn: true, players: 0, matches: { bot: 0, online: 0 }, moves: { crouch: { up: 0, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 0 } }, comments: [], nextCursor: null };
+  const c = context({ allowed: true, stats, status: 'ready' });
+  Object.assign(c.ctx.cloud!.admin.view, { playtest: votes, playtestStatus: 'ready' });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); d.get('admin-tab-playtest').fire('click');
+  expect(c.ctx.cloud!.admin.loadPlaytest).toHaveBeenCalledWith({});
+  expect(d.get('admin-figures').innerHTML).toBe('');
+  expect(d.get('admin-asof').textContent).toContain('2026');
+  expect(d.get('admin-asof').textContent).toContain('12/28');
+  d.get('admin-tab-home').fire('click');
+  expect(d.get('admin-asof').textContent).toContain('11/3');
 });

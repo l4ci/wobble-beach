@@ -25,6 +25,8 @@ export interface PlaytestVoteMessage {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
+export const isPlaytestVotes = (v: unknown): v is PlaytestThumbs =>
+  plain(v) && Object.entries(v).every(([move, thumb]) => (PLAYTEST_VOTE_MOVES as readonly string[]).includes(move) && (thumb === 'up' || thumb === 'down'));
 const KEYS = ['id', 'device', 'mode', 'votes', 'comment'];
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -33,7 +35,7 @@ export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
   return plain(v) && Object.keys(v).length === KEYS.length && KEYS.every(k => Object.hasOwn(v, k))
     && typeof v.id === 'string' && UUID.test(v.id)
     && (PLAYTEST_DEVICES as readonly unknown[]).includes(v.device) && (PLAYTEST_MATCHES as readonly unknown[]).includes(v.mode)
-    && plain(v.votes) && Object.entries(v.votes).every(([move, thumb]) => (PLAYTEST_VOTE_MOVES as readonly string[]).includes(move) && (thumb === 'up' || thumb === 'down'))
+    && isPlaytestVotes(v.votes)
     && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
 }
 

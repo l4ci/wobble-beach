@@ -269,6 +269,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
    * the match started. Set by `adoptOpenMatch`, cleared by every new match and by leaving to the menu; null in every other match.
    */
   resumedRules: ReplayRules | null;
+  /** The seasons a continued match started in (#2950), as its replay keeps them; set and cleared with `resumedRules`. */
+  resumedSeasons: readonly SeasonId[] | null;
   /** Per side, the saved device a pad fallback replaced for this match (#2715); never persisted, see `chosenDevices`. */
   padStandIn: [PadStandIn | null, PadStandIn | null];
   /**
@@ -366,7 +368,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, ambienceVolume: _ambienceVolume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchVariant: null, resumedRules: null, padStandIn: [null, null], firstMatch: null,
+    matchVariant: null, resumedRules: null, resumedSeasons: null, padStandIn: [null, null], firstMatch: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],

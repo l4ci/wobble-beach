@@ -40,6 +40,13 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
   }, { lang });
   await stubApi(page, { session: () => admin === null ? null : accountJson(admin), rest: 200, answer: (route, path) => {
     hits.push(path);
+    if (path === '/api/admin/playtest') {
+      const q = new URL(route.request().url()).searchParams, touch = q.get('controls') === 'touch';
+      hits.push(`playtest?${q}`);
+      return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, votesOn: true, players: touch ? 1 : 3, matches: { bot: 7, online: 2 },
+        moves: { crouch: { up: touch ? 1 : 3, down: touch ? 0 : 1 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } },
+        comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '1793577600000-1' } });
+    }
     if (path === '/api/account/logout') { admin = null; return route.fulfill({ status: 204 }); }
     if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
       return route.fulfill({ json: { name: 'Ada <Beach>', country: 'DE', level: 1, rating: null, provisional: false, rank: null, look: null, stats: { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 } } });
@@ -78,7 +85,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(5);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
     await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
     expect(state.hits).not.toContain('/api/admin/accounts');
@@ -280,6 +287,50 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   expect(state.errors).toEqual([]);
 });
 
+/** The focus is there and stays: the menu moves it on, a moment later, from anything that is no control. */
+async function settled(page: Page, target: string): Promise<void> {
+  await expect(page.locator(target)).toBeFocused();
+  await page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
+  await expect(page.locator(target)).toBeFocused();
+}
+test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and role loss @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  expect(state.hits).not.toContain('/api/admin/playtest');
+  await page.locator('#admin-tab-playtest').click();
+  const crouch = page.locator('[data-move="crouch"]'), text = page.locator('.ap-text');
+  await expect(crouch.locator('dd')).toHaveText('75%');
+  await expect(page.locator('#admin-figures')).toBeEmpty();
+  await expect(text).toContainText('<b>x</b> https://example.com');
+  await expect(page.locator('#admin-playtest-body a, .ap-text *')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await text.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const touch = page.locator('#admin-playtest-controls [data-choice="touch"]');
+  await touch.click();
+  await expect(crouch.locator('dd')).toHaveText('100%');
+  await expect(touch).toHaveAttribute('aria-pressed', 'true');
+  await expect(touch).toBeFocused();
+  const next = page.locator('#admin-playtest-next');
+  let release = (): void => {};
+  const held = new Promise<void>(done => { release = done; });
+  await page.route(/\/api\/admin\/playtest\?.*cursor=/, async route => { await held; await route.fallback(); });
+  await next.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#admin-playtest-body')).toHaveAttribute('aria-busy', 'true');
+  await expect(text).toContainText('https://example.com');   // the old list stays until the new one is there
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');   // no second request
+  release();
+  await expect(text).toHaveText('Second page');
+  await expect(page.locator('#admin-playtest-next')).toBeHidden();
+  await settled(page, '#admin-tab-playtest');   // the last page has no button to go back to
+  expect(state.hits.filter(h => h.startsWith('playtest?'))).toEqual(['playtest?', 'playtest?controls=touch', 'playtest?controls=touch&cursor=1793577600000-1']);
+  state.fail(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-playtest-status')).toHaveText('The votes could not be loaded. Please refresh again.');
+  state.revoke(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-playtest')).toBeHidden();
+  expect(state.errors).toEqual([]);
+});
+
 test('3007 the Connections tab: loaded on demand, says why our own relay runs, fails apart from the statistics, and goes with the role @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
   await openAdmin(page);
@@ -321,3 +372,48 @@ for (const lang of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr'] as const) te
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+test('2982 the six tabs stand in two rows of three on phones, each 44 px high to the finger, and in one row above @mobile', async ({ page }) => {
+  await setup(page, 'fr');
+  await openAdmin(page);
+  await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
+  for (const [width, rows] of [[320, 2], [390, 2], [600, 2], [768, 1], [1280, 1]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    // The page follows a new window size a moment later.
+    await expect.poll(() => page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size), { message: `rows at ${width}` }).toBe(rows);
+    const seen = await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => {
+      const box = tabs.map(tab => tab.getBoundingClientRect()), row = tabs[0]!.parentElement!.getBoundingClientRect();
+      return {
+        tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), height: Math.min(...box.map(b => Math.round(b.height))), inside: box.every(b => b.left >= row.left && b.right <= row.right),
+        // 21 px above and below its middle a finger still meets the same tab; the browser rounds a point on the edge of two rows to the next one.
+        missed: tabs.flatMap((tab, i) => [-21, 21].map(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, (box[i]!.top + box[i]!.bottom) / 2 + dy))
+          .filter(hit => hit !== tab).map(hit => `${tab.id}: ${hit?.id || hit?.className} (${Math.round(box[i]!.top)}, ${Math.round(box[i]!.height)})`)),
+      };
+    });
+    expect(seen, `${width}`).toMatchObject({ inside: true, missed: [] });
+    if (rows === 2) {
+      expect(seen.height, `height at ${width}`).toBeGreaterThanOrEqual(44);
+      expect(new Set(seen.tops.slice(0, 3)).size, `first row at ${width}`).toBe(1);
+      expect(Math.max(...seen.widths) - Math.min(...seen.widths), `columns at ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+for (const [status, target] of [[500, '#admin-refresh'], [429, '#admin-tab-playtest']] as const)
+  test(`2982 after a failed next page (${status}) the focus is on a button that works @desktop`, async ({ page }) => {
+    await setup(page, 'en');
+    await openAdmin(page);
+    await page.locator('#admin-tab-playtest').click();
+    const next = page.locator('#admin-playtest-next');
+    let release = (): void => {};
+    const held = new Promise<void>(done => { release = done; });
+    await page.route(/\/api\/admin\/playtest\?.*cursor=/, async route => { await held; await route.fulfill({ status, headers: { 'Retry-After': '60' }, json: { error: 'failed' } }); });
+    await expect(next).toBeVisible();
+    await next.focus(); await page.keyboard.press('Enter');
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect.soft(next).toHaveCSS('opacity', '0.45');
+    release();
+    await expect(next).toBeHidden();
+    await settled(page, target);
+    await expect(page.locator(target)).toBeEnabled();
+  });

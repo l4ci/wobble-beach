@@ -1,5 +1,5 @@
 import { weekendBonusAt } from '@wobble/shared';
-import { createSeasons } from '../seasons';
+import { createMatchDay, createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
 import { createSessionWait } from '../session-wait';
@@ -75,6 +75,7 @@ export interface MatchGroup {
   fxRng: ReturnType<typeof createFxRng>;
   seasonCalendar: ReturnType<typeof createSeasons>;
   seasons: ReturnType<typeof createSeasons>['current'];
+  matchDay: ReturnType<typeof createMatchDay>;
   reducedMotion: () => boolean;
   navigationSlot: Slot<ReturnType<typeof createUrlNavigation>>;
   navigation: ReturnType<typeof createUrlNavigation>;
@@ -113,8 +114,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const { profileAt, profileById, rerollAfterQuit, refreshMenuBlobColor, rerollRandomPicks } = h.core.profiles;
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
-  const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
-  const seasons = seasonCalendar.current;
+  const seasonCalendar = createSeasons({ now: () => new Date(), matchSeasons: () => G.matchSeasons(S) });
+  const seasons = seasonCalendar.current, matchDay = createMatchDay(seasonCalendar);
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;
   // Session changes go through the facade: it reports each change exactly once to URL navigation (deps below, lazy)
@@ -181,19 +182,22 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     openCareer: () => h.profileScreens.career.open(),
     // #2648: only the two outfits of the first frame, so an unrelated part that is slow or gone holds no match up. Bot vs bot
     // restarts itself with new random looks and nothing waits then: it needs every part before the first start.
-    skinParts: stored => (!stored && S.mode === 'bots' ? pendingAllSkinParts() : pendingSkinParts(stored ?? G.startSkins(app, deps, bots.ahead()))),
+    skinParts: stored => {
+      if (!stored) matchDay.begin();
+      return !stored && S.mode === 'bots' ? pendingAllSkinParts() : pendingSkinParts(stored ?? G.startSkins(app, deps, bots.ahead()));
+    },
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
-  const bots = createBotStream(createFxRng(debug.botSeed));
-  const deps = createDeps({ ...h, fxRng, bots, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over') session.startOrRestart(); }, ms); } });
-  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
+  const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
+  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over') session.startOrRestart(); }, ms); } });
+  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean; /** Leaves a finished run match after `ms`; a tap or key does it sooner (#2976). */ runEnds(ms: number): void }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean; /** Leaves a finished run match after `ms`; a tap or key does it sooner (#2976). */ runEnds(ms: number): void }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -201,7 +205,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> &
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
-    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, pickPersonality,
+    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, seasons: h.seasons, pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
@@ -228,7 +232,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> &
 }
 
 /** Side effects of a sim tick (logic: game/effects-bridge.ts); `hud` is the same object the renderer reads */
-function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle'>): EffectSinks {
+function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'matchDay' | 'session' | 'lifecycle'>): EffectSinks {
   const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
@@ -244,7 +248,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app); },
     // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
-    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
+    onMatchRestarted: () => { const before = S.matchIdentity; h.matchDay.begin(); G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
     onTournamentDue: () => h.session.showTournament(),
   };
 }
@@ -261,5 +265,5 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
     spawnGimmick(fxState, mathRng, { arena: S.arena, fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined && fxState.gimmicks.length > before) fxState.gimmicks[before]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
-  debug.attach(coreDebugMembers(h.core));
+  debug.attach({ ...coreDebugMembers(h.core), seasons: h.seasons });
 }

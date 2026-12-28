@@ -305,6 +305,13 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'badgermask', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
   { kind: 'part', id: 'furcollar', slot: 'body', rarity: 'starfish', release: '0.38.0' },
   { kind: 'part', id: 'knotscarf', slot: 'neck', rarity: 'pebble', release: '0.38.0' },
+  { kind: 'part', id: 'squadhelmet', slot: 'head-top', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'squadsuit', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'squadscarf', slot: 'neck', rarity: 'pebble', release: '0.38.0' },
+  { kind: 'part', id: 'sheriffhat', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
+  { kind: 'part', id: 'sheriffcoat', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'foambeard', slot: 'mouth', rarity: 'pebble', release: '0.38.0' },
+  { kind: 'part', id: 'duckring', slot: 'body', rarity: 'shell', release: '0.38.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },

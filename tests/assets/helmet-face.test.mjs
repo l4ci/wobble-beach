@@ -1,4 +1,4 @@
-// Diving and knight helmet enclose the face (#2807), the owl and badger mask leave it free (#2947): real canvas pixels over every deformation, side and expression.
+// Diving and knight helmet enclose the face (#2807), the owl and badger mask and the squad helmet leave it free (#2947): real canvas pixels over every deformation, side and expression.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
@@ -26,9 +26,9 @@ const rows = await page.evaluate(async () => {
     return ctx.getImageData(0, 0, N, N).data;
   };
   const out = [];
-  for (const item of ITEMS.filter(i => ['divinghelmet', 'knighthelmet', 'owlmask', 'badgermask'].includes(i.part))) for (const state of SHEET_STATES) for (const idx of [0, 1]) {
+  for (const item of ITEMS.filter(i => ['divinghelmet', 'knighthelmet', 'owlmask', 'badgermask', 'squadhelmet', 'foambeard'].includes(i.part))) for (const state of SHEET_STATES) for (const idx of [0, 1]) {
     const frames = anchorFrames(blobGeometry({ ...state, wobT: 0 }, 0, 0), 0, 0, idx, PALETTES.Orange, idx ? Math.PI : 0);
-    const ink = raster(ctx => partForItem(item.id).draw(ctx, frames['head-top']));
+    const ink = raster(ctx => partForItem(item.id).draw(ctx, frames[partForItem(item.id).anchor]));
     let hidden = 0;
     for (const kind of SHEET_EXPRESSIONS) {
       const face = raster(ctx => drawFace(ctx, frames['eye-line'], kind));
@@ -52,8 +52,8 @@ const rows = await page.evaluate(async () => {
 });
 const of = part => rows.filter(r => r.part === part);
 
-test('eyes, brows and mouth stay clear of the helmets and masks in every pose and expression', () => {
-  assert.equal(rows.length, 8 * 7 * 2);
+test('eyes, brows and mouth stay clear of the helmets, masks and foam beard in every pose and expression', () => {
+  assert.equal(rows.length, 10 * 7 * 2);
   assert.deepEqual(rows.filter(r => r.hidden > 0), []);
 });
 test('the diving helmet closes a ring all around the face', () => {

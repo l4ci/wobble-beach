@@ -15,6 +15,9 @@ import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, Inven
 
 const RANDOM_PART = 'random';
 
+/** A theme week ends in words, without a counter (#2950): on its last day at most 24 hours are left. */
+export const weekEndKey = (remaining: number | undefined) => remaining === undefined || remaining > 86_400_000 ? 'menu.week.until' : 'menu.week.lastDay';
+
 /** First showcase destination, independent of ownership. */
 export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: string): ShopTabId {
   return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;

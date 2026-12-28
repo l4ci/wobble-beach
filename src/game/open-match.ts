@@ -19,7 +19,8 @@ import { applyCustomRules, resetMatchHud } from './match-rules';
 import { resetFaces } from './faces';
 import { resetCamera } from './camera';
 import { clearReason, clearZoom } from './hud-state';
-import { offRecord } from './run-match';
+import { playtestLevel } from './playtest';
+import { runMatch } from './run-match';
 import type { AppState, MatchVariant } from './state';
 import type { Profile } from '../config/types';
 
@@ -66,7 +67,7 @@ export function snapshotOpenMatch(app: AppState): OpenMatchSnapshot | null {
 }
 /** Keeps the open match now; a failed snapshot never interrupts the match. */
 export function keepOpenMatch(app: AppState, sink: Pick<OpenMatchSink, 'write'> | undefined): void {
-  if (!sink || offRecord(app.session)) return;   // a playtest's rules may be gone tomorrow (#2982)
+  if (!sink || playtestLevel(app.session) !== null || runMatch(app.session)) return;   // a playtest's rules may be gone tomorrow (#2982)
   try { const snapshot = snapshotOpenMatch(app); if (snapshot) sink.write(snapshot); }
   catch (error) { console.warn('Open match was not kept', error); }
 }
@@ -116,6 +117,7 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
     : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level } : null;
   s.resumedRules = structuredClone(doc.rules);
+  s.resumedSeasons = [...(doc.scenery?.seasons ?? [])];
   s.personality = doc.rules.personality ?? CLASSIC_PAIR;
   copyMatch(s.match, rebuilt.state);
   for (const i of [0, 1] as const) {

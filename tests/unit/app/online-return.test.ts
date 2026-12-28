@@ -320,6 +320,19 @@ describe('when there is no way back (#2964)', () => {
     expect([p.app.session.online.conn.phase, p.opened]).toEqual(['idle', []]);
     await w.until(() => w.o('host').phase === 'ended');
   });
+  it('a playtest whose moves load for more than 10 seconds ends for this page too (#2982)', async () => {
+    const w = await world({}, 'code', PLAYTEST_RULES);
+    await w.run(4_000);
+    w.close('guest', 'crash'); await w.run(500);
+    w.devs.guest.moves = () => new Promise(() => {});
+    const p = await w.reopen('guest');
+    p.returns.go();
+    await w.run(9_000);
+    expect(p.returns.view()).toMatchObject({ state: 'joining' });
+    await w.run(1_500);
+    expect(p.returns.view()).toMatchObject({ state: 'over' });
+    expect(p.app.session.online.conn.phase).toBe('idle');
+  });
   it('the other player ended the match in the meantime', async () => {
     const w = await world();
     await w.run(4_000);

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type FriendMatch, type RankedMode, type Spectators, type WatchHead, type WatchInputs, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
-import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
+import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, PLAIN_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
 import type { Member, RoomView } from './rooms';
 
 const PAIR_BYTES = 2 * FRAME_RECORD_BYTES;
@@ -264,7 +264,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
   /** Inputs from their sender. After a takeover the first of them are here already and count as its confirmation. True when the match got further by them. */
   function add(s: Stream, { from, n, body, sum }: WatchInputs): boolean {
     if (from !== s.said[s.sender]) return false;   // sent before the last `watch`
-    if (!scanInputBody(body, n, LIVE_INPUT_BOUNDS)) { drop(s, 'unavailable'); return false; }
+    if (!scanInputBody(body, n, PLAIN_INPUT_BOUNDS)) { drop(s, 'unavailable'); return false; }
     const frames = [...inputFrames(body, n)], records = Buffer.alloc(n * PAIR_BYTES), view = new DataView(records.buffer, records.byteOffset, records.length);
     let at = 0;
     for (const pair of frames) for (const f of pair) { writeFrameRecord(view, at, f); at += FRAME_RECORD_BYTES; }

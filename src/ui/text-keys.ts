@@ -64,6 +64,10 @@ export const relayStateKey = (s: RelayStateName): TextKey => `admin.connections.
 const CONNECT_REASON_IDS = [...CONNECT_FAILURE_REASONS, 'other'] as const;
 export const connectReason = (r: string): typeof CONNECT_REASON_IDS[number] => CONNECT_FAILURE_REASONS.find(known => known === r) ?? 'other';
 export const connectFailureKey = (r: typeof CONNECT_REASON_IDS[number]): TextKey => `admin.connections.reason.${r}`;
+/** Names in the Playtest tab of the admin screen (#2982): moves, controls, matches and the two choices. */
+export const ADMIN_PLAYTEST_NAMES = ['controls', 'match', 'all', 'keyboard', 'touch', 'gamepad', 'bot', 'online', 'crouch', 'spike', 'dive'] as const;
+export type AdminPlaytestName = typeof ADMIN_PLAYTEST_NAMES[number];
+export const adminPlaytestKey = (n: AdminPlaytestName): TextKey => `admin.playtest.${n}`;
 export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
 
 /** Account status lines that have a title and a `.hint` line. */
@@ -123,6 +127,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() =
   ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
   family('relayState', () => RELAY_STATES, relayStateKey),
   family('connectFailure', () => CONNECT_REASON_IDS, connectFailureKey),
+  family('adminPlaytest', () => ADMIN_PLAYTEST_NAMES, adminPlaytestKey),
   family('visitMode', () => VISIT_MODES, visitModeKey),
   family('accountStatus', () => ACCOUNT_STATUS_IDS, accountStatusKey),
   family('accountStatusHint', () => ACCOUNT_STATUS_IDS, accountStatusHintKey),

@@ -84,6 +84,12 @@ describe('local match recording through tickGame', () => {
     expect(doc.marks).toEqual(marks); expect(marks.length).toBeGreaterThan(0);
   });
 
+  it.each([[['weekFairy']], [[]]] as const)('records the seasons the match started with (#2950): %j', seasons => {
+    const { app, deps } = setup('bot');
+    newGame(app, { ...deps, seasons: () => [...seasons] });
+    expect(app.session.replayRecorder!.snapshot(app.session.match, 'play').scenery!.seasons).toEqual(seasons);
+  });
+
   it('replays a standard match with the same arena and lighting through breaks and backward seeks', async () => {
     const { app, deps, docs, tick } = setup('bot'), s = app.session;
     s.custom.on = false; s.setsMode = 3;

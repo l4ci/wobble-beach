@@ -8,12 +8,12 @@ import { editProfiles } from './seed-save';
 
 const NOW = new Date('2026-11-05T12:00:00');
 const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
-async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; purist?: boolean; xp?: number; games?: number; last?: number } = {}) {
-  const { cloud = true, signedIn = false, purist = false, xp = 100, games = 0, last = 0 } = options;
+async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; purist?: boolean; xp?: number; games?: number; last?: number; now?: Date } = {}) {
+  const { cloud = true, signedIn = false, purist = false, xp = 100, games = 0, last = 0, now = NOW } = options;
   // Install well before NOW: the clock runs in real time until pauseAt, so under load an install at NOW
   // has already passed NOW and pauseAt throws 'Cannot fast-forward to the past'. Pausing at NOW stays a forward jump.
-  await page.clock.install({ time: new Date(NOW.getTime() - CLOCK_HEADROOM_MS) });
-  await page.clock.pauseAt(NOW);
+  await page.clock.install({ time: new Date(now.getTime() - CLOCK_HEADROOM_MS) });
+  await page.clock.pauseAt(now);
   const preset = editProfiles(PRESETS.player, p => ({ ...p, stats: { xp, games } }));
   await seedPage(page, { preset, missing: 'bv.settings' }, ({ purist, last }) => {
     // Reloads retain the timestamp written by the app.
@@ -157,4 +157,13 @@ test('Escape dismisses the focused bubble and returns focus to the pill @desktop
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-account-nudge')).toBeHidden();
   await expect(page.locator('#m-profile1')).toBeFocused();
+});
+
+test('the flag of a theme week waits until the hint has gone (#2950) @desktop @mobile', async ({ page }) => {
+  await boot(page, { now: new Date('2027-04-22T12:00:00') });
+  await expect(page.locator('#m-account-nudge')).toBeVisible();
+  await expect(page.locator('#m-week')).toBeHidden();
+  await page.clock.runFor(7000);
+  await expect(page.locator('#m-account-nudge')).toBeHidden();
+  await expect(page.locator('#m-week')).toBeVisible();
 });
