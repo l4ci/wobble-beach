@@ -45,7 +45,7 @@ export interface OnlineInputs {
   /** The tournament between devices, which is built after this area. */
   cup(): CupReturn;
   core: AppCore;
-  match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
+  match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
@@ -84,7 +84,7 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
     app,
     matchCode: () => Promise.all([onlineCode.load(), h.returns.load()]), returns: () => h.returns.at,
     allowTurn: !debug.stunOnlyIce,
-    rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
+    rng: mathRng, seasons: h.match.seasonCalendar.local, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),

@@ -1,9 +1,10 @@
-import { bootPage } from './boot-page';
+import { bootPage, seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { pickLang } from './settings-lang';
 import { openPlay } from './menu-entry';
+import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -95,3 +96,37 @@ for (const mode of ['bot', 'bots'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+// #2950: in a theme week both bots wear a costume of the week, never the same one; career bots keep theirs.
+const FAIRY = { unicorn: 'unicornbody', wizard: 'wizardrobe', dragon: 'dragonbody' };
+const DRESSED = new Set(Object.values(FAIRY));
+for (const [date, dressed] of [['2027-04-22', true], ['2027-04-18', false]] as const)
+  test(`bots on ${date} ${dressed ? 'wear two different sets of the week' : 'look as always'} @desktop`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${date}T12:00:00`));
+    await seedPage(page, { preset: PRESETS.player });
+    await page.goto('/dist/index.html?wbdebug=1');
+    await expectBooted(page);
+    await openPlay(page);
+    await page.click('.modebtn[data-mode="bots"]');
+    const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.skin.parts.filter(id => DRESSED.has(id)));
+    if (dressed) { expect(costumes.map(parts => parts.length)).toEqual([1, 1]); expect(costumes[0]).not.toEqual(costumes[1]); }
+    else {
+      const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+      for (const bot of looks) expect(bot.skin.parts.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+// The page stays open over midnight: the next setup and the start read the date again.
+for (const [name, before, after, dressed] of [
+  ['start', '2027-04-18T23:59:00', '2027-04-19T00:01:00', true], ['end', '2027-04-25T23:59:00', '2027-04-26T00:01:00', false],
+] as const) test(`bots follow the ${name} of a week in a game that stays open @desktop`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date(before));
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
+  await page.clock.setFixedTime(new Date(after));
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="bots"]');
+  const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.storedSkin!.parts.filter(id => DRESSED.has(id)).length);
+  if (dressed) expect(costumes).toEqual([1, 1]); else expect(costumes).not.toEqual([1, 1]);
+});
