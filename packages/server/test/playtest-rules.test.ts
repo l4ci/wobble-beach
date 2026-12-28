@@ -7,7 +7,7 @@ import { storedRules } from '../src/match-submit';
 import '../src/match-verifier';
 
 const ask = (mode: 'bot' | '2p' | 'online', moves?: unknown) => ({
-  version: '1.0.0', declared: { color: 'Rot', skin: 'bumps', ball: 'classic' }, mode, level: 1,
+  version: '1.0.0', declared: { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } }, mode, level: 1,
   rules: { mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, ...(moves === undefined ? {} : { moves }) },
 }) as unknown as MatchTicketRequest;
 
@@ -37,6 +37,7 @@ it('refuses a moves version it does not know, and moves in a mode without a play
   expect(storedRules(ask('bot', 2))).toBeNull();
   expect(storedRules(ask('2p', 1))).toBeNull();
   expect(storedRules(ask('online', 2))).toBeNull();
+  expect(isMatchTicketRequest(ask('bot', 1))).toBe(true);
   expect(isMatchTicketRequest(ask('bot', 'x'))).toBe(false);
   expect(isMatchTicketRequest(ask('bot', 0))).toBe(false);
 });

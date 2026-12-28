@@ -9,6 +9,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { isPlaytest, PLAYTEST_RULES } from '../../../src/game/playtest';
 import { MOVES } from '../../../src/sim/moves';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
@@ -1547,7 +1548,7 @@ describe('online playtest (#2982)', () => {
   it('searches among playtest players, keeps that through retries, and forgets it for the next normal search', async () => {
     const t = make(moves());
     t.svc.quick(undefined, true); await flush();
-    expect(t.app.session.online.rules.moves).toBe(1);
+    expect(t.app.session.online.rules.moves).toEqual(MOVES_STANDARD);
     t.attempts[0]!.reject(new ConnectError('timeout')); await vi.advanceTimersByTimeAsync(5000);
     expect(wants(t).length).toBeGreaterThan(1);
     expect(new Set(wants(t))).toEqual(new Set([true]));
