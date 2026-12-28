@@ -1,15 +1,15 @@
-import { BALL_G0, GROUND, MAX_FALL, NET_W, NET_X, W } from '../config/constants';
+import { BALL_G0, GROUND, MAX_FALL, NET_W } from '../config/constants';
 import type { SimEvent } from './events';
 import { hypot } from './math';
 import { pointFor } from './rules';
-import { runOf } from './side';
+import { netXOf, runOf, widthOf } from './side';
 import type { MatchConfig, MatchState } from './types';
 import { SIM_VERSION } from './version';
 
 export function ballG(cfg: MatchConfig): number { return BALL_G0 * cfg.gravityK * runOf(cfg).ballFall; }
 
 export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): void {
-  const ball = m.ball, BALL_R = cfg.ballR;
+  const ball = m.ball, BALL_R = cfg.ballR, W = widthOf(cfg);
   const fromX = ball.x, fromY = ball.y;
   // A wall and a net side never add speed, so a bouncy ball (#1692) cannot pump itself up between them
   const wallK = Math.min(1, cfg.bounceK);
@@ -27,14 +27,14 @@ export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): vo
   // ground
   if (ball.y > GROUND - BALL_R) {
     ball.y = GROUND - BALL_R;
-    const side = ball.x < NET_X ? 0 : 1;
+    const side = ball.x < netXOf(cfg) ? 0 : 1;
     pointFor(m, side === 0 ? 1 : 0, cfg, out, 'ground');
   }
 }
 
 /** Net contact without advancing time; also used after a player displaces the ball (v7). */
 export function collideNet(m: MatchState, cfg: MatchConfig, out: SimEvent[], fromX = m.ball.x, fromY = m.ball.y): boolean {
-  const ball = m.ball, BALL_R = cfg.ballR, NET_TOP = cfg.netTop;
+  const ball = m.ball, BALL_R = cfg.ballR, NET_TOP = cfg.netTop, NET_X = netXOf(cfg);
   const sideK = Math.min(1, 0.8 * cfg.bounceK), capK = Math.min(1, 0.85 * cfg.bounceK);
   // Preserve the incoming side below the top, including an already squeezed historic state.
   const keepSide = (cfg.simVersion ?? SIM_VERSION) >= 7 && fromY >= NET_TOP && ball.y >= NET_TOP;

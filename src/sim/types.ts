@@ -48,12 +48,15 @@ export interface BotState { target: number; noise: number; hitCd: number; plan: 
 
 export interface MatchStats { longest: number; rally: number; smashes: [number, number]; faults: [number, number]; touches: [number, number] }
 
+/** One entry per place: two, or four in a team match (#3000). */
+export type PerPlace<T> = [T, T, ...T[]];
+
 export interface MatchState {
   phase: Phase; frame: number; timer: number; countdownN: number;
   score: [number, number]; sets: [number, number];
   /** Final score of every finished set (the last one too); `score` resets per set. */
   setScores: [number, number][]; touches: [number, number]; server: 0 | 1; hitStop: number;
-  blobs: [BlobState, BlobState]; ball: BallState; bots: [BotState, BotState]; stats: MatchStats;
+  blobs: PerPlace<BlobState>; ball: BallState; bots: PerPlace<BotState>; stats: MatchStats;
   maxDeficit: [number, number]; playSeconds: number; autoRestart: number; trail: { x: number; y: number }[];
   /** Ticks of play in the running set under a time limit (#1695); stays 0 without one. */
   clock: number;
@@ -77,9 +80,11 @@ export interface MatchConfig {
   moves?: MovesSim;
   /** Bonuses and rival of a Bonus Run match (#2976), read through `runOf`; absent in every other match. */
   run?: RunConfig;
-  isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
-  /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
-  personality: readonly [BotPersonalityId, BotPersonalityId];
+  /** The wider court of a team match (#3000), in px with the net in the middle; absent in every other match. */
+  team?: { w: number };
+  isBot: PerPlace<boolean>; difficulty: readonly Difficulty[];
+  /** Bot personality per place (#1724); `classic` is the bot of before, and what a match without a choice plays. */
+  personality: Readonly<PerPlace<BotPersonalityId>>;
   /** Display names (legacy `nameOf(i)`); since #1 the sim no longer reads them, the HUD text is built in game/hud-text.ts. */
   names: [string, string];
 }
@@ -88,3 +93,5 @@ export interface MatchConfig {
 export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number }
 
 export type Side = 0 | 1;
+/** One player on the court. Place `p` plays for side `p & 1`; places 2 and 3 exist only in a team match (#3000). */
+export type Place = Side | 2 | 3;

@@ -1,4 +1,4 @@
-import type { Side } from './types';
+import type { Place, Side } from './types';
 
 /** Why a point was scored. The German text lives in `game/hud-text.ts` (D23). */
 export type PointWhy = 'ground' | 'touches';
@@ -11,7 +11,8 @@ export type SimEvent =
   | { kind: 'move'; move: 'swing' | 'spike' | 'weak' | 'soft' | 'dive' | 'slide' | 'down' | 'save'; idx: Side; x: number; y: number }
   | { kind: 'jump'; idx: Side; x: number }
   | { kind: 'land'; idx: Side; x: number }
-  | { kind: 'hit'; idx: Side; smash: boolean; x: number; y: number }
+  /** `place` = who of the team touched it, given for places 2 and 3 only (#3000). */
+  | { kind: 'hit'; idx: Side; place?: Place; smash: boolean; x: number; y: number }
   /** `ends` = this point decided a set (more sets to play) or the whole game; absent = rally only. */
   | { kind: 'point'; winner: Side; reason: PointWhy; greedy: boolean; ends?: 'set' | 'game'; x: number; y: number }
   | { kind: 'setEnd'; winner: Side; setNumber: number }

@@ -1,6 +1,6 @@
-import { BLOB_G0, BLOB_G_HOLD0, BLOB_JUMP, BLOB_R_LOW, BLOB_SPEED, GROUND, NET_W, NET_X, W } from '../config/constants';
+import { BLOB_G0, BLOB_G_HOLD0, BLOB_JUMP, BLOB_R_LOW, BLOB_SPEED, GROUND, NET_W } from '../config/constants';
 import type { SimEvent } from './events';
-import { runOf, sizeOf } from './side';
+import { netXOf, runOf, sizeOf, widthOf } from './side';
 import type { BlobState, Control, MatchConfig, Side } from './types';
 
 export function mkBlob(x: number, color: string, light: string, name: string): BlobState {
@@ -23,8 +23,9 @@ export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConf
   b.x += b.vx; b.y += b.vy;
   if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.cos.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }
   const shape = cfg.moves?.shape(b), r = (shape?.half ? shape.lowR + shape.half : BLOB_R_LOW) * sizeOf(cfg, idx);
+  const NET_X = netXOf(cfg);
   const minX = idx === 0 ? r : NET_X + NET_W / 2 + r;
-  const maxX = idx === 0 ? NET_X - NET_W / 2 - r : W - r;
+  const maxX = idx === 0 ? NET_X - NET_W / 2 - r : widthOf(cfg) - r;
   const nx = Math.max(minX, Math.min(maxX, b.x));
   const atWall = nx !== b.x;
   if (atWall && !b.cos.atWall) wobble(b, 0.1);   // only on the first bump, not continuously

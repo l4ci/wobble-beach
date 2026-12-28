@@ -1,7 +1,7 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y } from '../config/constants';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
-import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState, PerPlace, Place } from './types';
 
 /** The two collision circles of a wobble, each stretched to a capsule by `half` px to both sides. */
 export interface Shape { lowY: number; lowR: number; upY: number; upR: number; half: number }
@@ -15,14 +15,14 @@ export interface MovesSim {
   /** Fresh move state at every serve. */
   reset(b: BlobState): void;
   /** Keeps presses that fall into a hit-stop. */
-  latch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame]): void;
+  latch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFrame>>): void;
   /** One tick of the move state; returns the control the body follows. */
-  control(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control, input: InputFrame, rng: Rng, out: SimEvent[]): Control;
+  control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, input: InputFrame, rng: Rng, out: SimEvent[]): Control;
   shape(b: BlobState): Shape;
   /** Before the contact test: a slightly late spike. True while the ball passes the body. */
-  passes(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, out: SimEvent[]): boolean;
+  passes(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, out: SimEvent[]): boolean;
   /** Reshapes the speed of a contact. `nx`, `ny` point from the wobble to the ball. */
-  hit(m: MatchState, idx: Side, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void;
+  hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void;
 }
 
 /** Version of the moves a match was played with, as its rules record it. */

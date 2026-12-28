@@ -52,7 +52,7 @@ export const overHoldTicks = (mode: MatchConfig['mode']): number => mode === 'to
 export function gameOverSim(m: MatchState, winner: Side, cfg: MatchConfig, out: SimEvent[]): void {
   const loser: Side = winner === 0 ? 1 : 0;
   m.phase = 'over';
-  m.blobs[loser].cos.shrinkT = 110;
+  m.blobs.forEach((b, p) => { if ((p & 1) === loser) b.cos.shrinkT = 110; });
   m.autoRestart = overHoldTicks(cfg.mode);
   out.push({ kind: 'gameOver', winner });
 }

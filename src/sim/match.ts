@@ -1,4 +1,4 @@
-import { GROUND, MAX_FALL, W } from '../config/constants';
+import { GROUND, MAX_FALL } from '../config/constants';
 import { clearMoves } from './moves-port';
 import { ballG, updateBall } from './ball';
 import { mkBlob, updateBlob } from './blob';
@@ -8,8 +8,8 @@ import type { SimEvent } from './events';
 import { STAND } from './moves-port';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
-import { catchUpFactor, runOf, sizeOf } from './side';
-import type { BlobState, Control, InputFrame, MatchConfig, MatchState, Side } from './types';
+import { catchUpFactor, netXOf, runOf, serverOf, sideOf, sizeOf, widthOf } from './side';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState, PerPlace, Place, Side } from './types';
 import { SIM_VERSION } from './version';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
@@ -24,14 +24,33 @@ export function newMatchState(colors: [[string, string], [string, string]], name
   };
 }
 
+/** Two places, or four in a team match (#3000). A teammate that joins looks like the first of its side. */
+function setPlaces(m: MatchState, cfg: MatchConfig): void {
+  if (!cfg.team) { m.blobs.length = m.bots.length = 2; return; }
+  for (const i of [0, 1] as const) {
+    const b = m.blobs[i];
+    m.blobs[i + 2] ??= mkBlob(b.x, b.color, b.light, b.name);
+    m.bots[i + 2] ??= { ...m.bots[i] };
+  }
+}
+
+/** Where the server and the teammate stand at the serve of a team match, as shares of their half from the wall. */
+const SERVE_AT = 0.35, MATE_AT = 0.72;
+
 export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void {
+  setPlaces(m, cfg);
   const { blobs, ball } = m;
   blobs[0].x = 200; blobs[1].x = 600;
+  const server = serverOf(m);
+  if (cfg.team) blobs.forEach((b, p) => {
+    const x = netXOf(cfg) * ((p >> 1) === (server >> 1) ? SERVE_AT : MATE_AT);
+    b.x = p & 1 ? widthOf(cfg) - x : x;
+  });
   for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; if (cfg.moves) cfg.moves.reset(b); else clearMoves(b); }
-  ball.x = m.server === 0 ? 200 : 600;
+  ball.x = blobs[server]!.x;
   ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
   m.touches = [0, 0];
-  for (const i of [0, 1] as const) { m.bots[i].noise = (rng.next() - 0.5) * 2 * botProfileOf(cfg, i).err * rubber(m, i); pickPlan(m, i, cfg, rng); }
+  m.bots.forEach((bot, p) => { const i = p as Place; bot.noise = (rng.next() - 0.5) * 2 * botProfileOf(cfg, i).err * rubber(m, sideOf(i)); pickPlan(m, i, cfg, rng); });
   m.stats.rally = 0; m.trail.length = 0; m.hitStop = 0;
 }
 
@@ -60,10 +79,9 @@ function caughtUp(m: MatchState, idx: Side, cfg: MatchConfig, ctl: Control): Con
   return k === 1 ? ctl : { ...ctl, speed: ctl.speed * k };
 }
 
-/** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. `drive` replaces the bot controller (strength measurement only). */
-export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame], rng: Rng, drive: typeof botControl = botControl): SimEvent[] {
+/** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. `drive` replaces the bot controller (strength measurement only). `inputs` has one frame per place. */
+export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFrame>>, rng: Rng, drive: typeof botControl = botControl): SimEvent[] {
   m.frame++;
-  const playerCtl = controlFrom(inputs[0], m.blobs[0]), player2Ctl = controlFrom(inputs[1], m.blobs[1]);
   if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];
   const out: SimEvent[] = [];
   const { blobs, ball } = m, BALL_R = cfg.ballR;
@@ -71,11 +89,11 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
 
   if (m.hitStop > 0) { cfg.moves?.latch(m, cfg, inputs); m.hitStop--; return out; }   // hit-stop: short freeze on smashes
   if ((m.phase === 'countdown' && legacyCountdown) || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
-    const body = (i: Side, player: Control): void => {
-      const ctl = caughtUp(m, i, cfg, cfg.isBot[i] ? drive(m, i, cfg, rng) : player);
-      updateBlob(blobs[i], i, cfg.moves ? cfg.moves.control(m, i, cfg, ctl, inputs[i], rng, out) : ctl, cfg, m.frame, out);
-    };
-    body(0, playerCtl); body(1, player2Ctl);
+    blobs.forEach((b, p) => {
+      const i = p as Place, side = sideOf(i), input = inputs[i]!;
+      const ctl = caughtUp(m, side, cfg, cfg.isBot[i] ? drive(m, i, cfg, rng) : controlFrom(input, b));
+      updateBlob(b, side, cfg.moves ? cfg.moves.control(m, i, cfg, ctl, input, rng, out) : ctl, cfg, m.frame, out);
+    });
   }
   if (m.phase === 'over' && --m.autoRestart <= 0) {
     if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }
@@ -100,7 +118,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     // or until a blob touches it, then play starts at once
     ball.y = 200 + sin(m.frame * 0.1) * 4;
     const touching = blobs.some((b, i) => {
-      const s = cfg.moves?.shape(b) ?? STAND, k = sizeOf(cfg, i as Side);
+      const s = cfg.moves?.shape(b) ?? STAND, k = sizeOf(cfg, sideOf(i as Place));
       return hypot(ball.x - b.x, ball.y - (b.y - s.upY * k)) < s.upR * k + BALL_R ||
         hypot(ball.x - b.x, ball.y - (b.y - s.lowY * k)) < s.lowR * k + BALL_R;
     });
@@ -114,6 +132,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
       blobBallCollision(m, 0, cfg, rng, out);
       // A touch by blob 0 can end the game (foul on match point); a touch in the game-over tick counts nowhere (#14).
       if ((m.phase as MatchState['phase']) !== 'over') blobBallCollision(m, 1, cfg, rng, out);   // cast: TS keeps the 'play' narrowing across the call
+      for (const p of [2, 3] as const) if (blobs[p] && (m.phase as MatchState['phase']) === 'play') blobBallCollision(m, p, cfg, rng, out);
     }
   } else if (m.phase === 'point' || m.phase === 'setend' || m.phase === 'over') {
     // a whistled-dead ball rolls out (also after game end; the players then stand still)
@@ -121,6 +140,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [Inp
     ball.ang += ball.vx * 0.3 / BALL_R;   // rolling: rotation matches the ground movement
     if (ball.y > GROUND - BALL_R) { ball.y = GROUND - BALL_R; ball.vy = Math.abs(ball.vy) < 1 ? 0 : -ball.vy * 0.4; ball.vx *= 0.8; ball.grounded = true; }
     if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx * 0.6; }
+    const W = widthOf(cfg);
     if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * 0.6; }
     if (m.phase === 'over') return out;
     if (--m.timer <= 0) {
