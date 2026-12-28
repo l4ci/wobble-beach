@@ -97,16 +97,18 @@ afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers();
 // A match result settles once per match identity (297); every test plays a fresh match.
 beforeEach(() => { S.matchIdentity++; S.weekendFactor = 1; });
 
-it('a match of a Bonus Run changes no statistics, gold or XP, played or given up (#2976)', () => {
+it.each([['played', 3], ['given up', 3], ['with a point from the Head Start', 2]] as const)('a match of a Bonus Run %s pays its own points and smashes, and changes nothing else (#2976)', (how, own) => {
   const mine = createProfile({ name: 'Runner', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-  S.match.score = [5, 3]; S.match.sets = [1, 0]; S.match.setScores = [[5, 3]];
-  selectRunMatch(S, { seed: 1, rules: { v: 1, step: 1, picks: [] }, rival: { person: CAREER_OPPONENTS[0]!, color: 'Rot', style: 'classic', level: 0, arena: 'beach', daytime: 'noon' } });
+  const lost = how !== 'given up', stats = { ...ST, smashes: [4, 1] as [number, number] };
+  S.weekendFactor = 1; S.mode = 'bot'; S.level = 1; S.setsMode = 1; S.custom = { ...CUSTOM_DEFAULT };
+  Object.assign(S.match, lost ? { score: [3, 5], sets: [0, 1], setScores: [[3, 5]] } : { score: [3, 1], sets: [0, 0], setScores: [] });
+  selectRunMatch(S, { seed: 1, rules: { v: 1, step: 4, picks: own === 2 ? ['start'] : [] }, rival: { person: CAREER_OPPONENTS[0]!, color: 'Rot', style: 'classic', level: 1, arena: 'beach', daytime: 'noon' } });
+  Object.assign(S.stats[mine.id], { rewardStreak: 3 });
   const before = structuredClone(S.stats[mine.id]);
-  recordProfileGame(0, ST);
-  S.matchIdentity++;
-  profileService.recordGiveUp(0, ST);
-  expect(S.stats[mine.id]).toEqual(before);
-  expect(S.lastAwards).toEqual([null, null]);
+  if (lost) recordProfileGame(1, stats); else profileService.recordGiveUp(0, stats);
+  expect(S.stats[mine.id]).toEqual({ ...before, gold: own, goldEarned: own, xp: own * 3 + 4 });
+  if (lost) recordProfileGame(1, stats); else profileService.recordGiveUp(0, stats);
+  expect(S.stats[mine.id].gold).toBe(own);   // the same match never pays twice
   clearMatchVariant(S);
 });
 

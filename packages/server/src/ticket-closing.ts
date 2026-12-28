@@ -1,4 +1,5 @@
 import type { VerifiedResult } from '@wobble/shared';
+import { offRecordRules } from '@wobble/shared/match';
 import type { StoredTicket, TicketPatch } from './match-store';
 import type { EndingLimits } from './match-endings';
 import { endingOf, heldPair, heldSeats, type HeldSeats, type PairRow } from './ending-counts';
@@ -36,7 +37,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
   return {
     ending: endingOf(t, p),
     effects(pair: PairRow | null): ClosingEffect[] {
-      const rating = t.rules?.moves !== undefined ? null : ratingDecision(t, p, heldPair(pair, t, p, lim)), effects: ClosingEffect[] = [];
+      const rating = offRecordRules(t.rules) ? null : ratingDecision(t, p, heldPair(pair, t, p, lim)), effects: ClosingEffect[] = [];
       if (rating?.kind === 'rate') effects.push({ kind: 'rate', result: rating.result });
       else if (rating?.kind === 'hold') effects.push({ kind: 'hold' });
       effects.push({ kind: 'write-ticket' });
@@ -44,7 +45,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
       if (p.status === 'settled' && p.result) {
         const held = heldSeats(pair, t, p, lim);
         effects.push({ kind: 'book', result: p.result, held, preopen });
-        if (t.rules?.moves !== undefined) return effects;   // a playtest match (#2982) pays gold and XP and counts nowhere else
+        if (offRecordRules(t.rules)) return effects;   // a playtest (#2982) or a match of a Bonus Run (#2976) pays gold and XP; besides those only `goldearned` moves, through the lifetime gold
         // Preopen seats credit neither store. Each effect carries the decision, independent of the credit order.
         for (const kind of ['progress', 'quests'] as const) effects.push({ kind, result: p.result, held: preopen ? [true, true] : held });
         if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });

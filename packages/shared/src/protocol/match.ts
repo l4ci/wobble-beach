@@ -70,7 +70,9 @@ export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 export type MatchCustomRules = CustomRules;
 /** Rules a ticket request names (no `level`, no ball or touch overrides). */
 /** `moves`: version of the playtest moves (#2982), absent in every other match. */
-export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: number }
+/** Which match of a Bonus Run it is (#2976), and the bonuses in it. The shape only: the ticket route checks them against the match rules (`isRunRules`). */
+export interface MatchRunRules { v: 1; step: number; picks: readonly string[] }
+export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: number; run?: MatchRunRules }
 /**
  * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
  * the client. The shape guards accept any short id; the ticket route refuses an id the canonical boundary does not know.
@@ -297,9 +299,11 @@ const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.leng
 
 const isCustom = (v: unknown): v is MatchCustomRules => isCustomShape(v, isNum);
 
+const isRunShape = (v: unknown): v is MatchRunRules => isObj(v) && hasOnly(v, ['v', 'step', 'picks']) && v.v === 1 && isInt(v.step, 1, 999)
+  && Array.isArray(v.picks) && v.picks.length < v.step && v.picks.length <= 64 && v.picks.every(p => typeof p === 'string' && p.length > 0 && p.length <= 16);
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5)
-  && (v.moves === undefined || isInt(v.moves, 1, 1000));
+  && (v.moves === undefined || isInt(v.moves, 1, 1000)) && (v.run === undefined || (mode === 'bot' && isRunShape(v.run)));
 
 const isPersonalityPair = (v: unknown): v is [MatchBotPersonality, MatchBotPersonality] =>
   Array.isArray(v) && v.length === 2 && v.every(p => typeof p === 'string' && p.length > 0 && p.length <= 32);

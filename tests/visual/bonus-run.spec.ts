@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BOT_FACTOR } from '../../src/data/economy';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
@@ -15,6 +16,7 @@ async function boot(page: Page): Promise<void> {
   await expect(page.locator('#m-bonus-run')).toBeVisible();
 }
 const state = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(), m = s.match; return { phase: m.phase, score: [...m.score], target: s.setsMode, games: Object.values(s.stats).map(x => x.games) }; });
+const PAID = Math.round(5 * BOT_FACTOR[0]!) + Math.round(BOT_FACTOR[0]!);
 const playing = (page: Page) => expect.poll(async () => (await state(page)).phase, { timeout: 15_000 }).toBe('play');
 /** The next point decides: the ball drops on the side of the one who loses. */
 async function finish(page: Page, winner: 'me' | 'rival'): Promise<void> {
@@ -62,6 +64,8 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(page.locator('.br-wins b')).toHaveText('1');
   await expect(page.locator('.br-best')).toHaveText('New best!');
   expect((await state(page)).games.every(n => !n)).toBe(true);
+  // Both matches paid their own points: 5 in the win, 1 in the loss, against an Easy rival.
+  expect(await page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; })).toBe(PAID);
   expect(errors).toEqual([]);
 });
 

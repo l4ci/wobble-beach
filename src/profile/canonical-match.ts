@@ -1,4 +1,5 @@
 import { customDiffers, customOn, effSets, targetScore, type GameMode, type RuleInputs } from '../config/rules';
+import { offRecordRules } from '../config/run-bonuses';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import { evidenceOf, type AfkEvidence } from '../sim/afk-decision';
@@ -49,7 +50,7 @@ export function matchResultOf(f: FinishedMatch, p: PlayedMatch): Omit<MatchResul
 export function gameResultOf(f: FinishedMatch, p: PlayedMatch): Omit<GameResult, 'side'> {
   const r = p.rules;
   return {
-    winner: f.winner, sets: f.state.sets, setScores: f.state.setScores, smashes: f.stats.smashes, mode: p.mode, botLevel: p.botLevel,
+    winner: f.winner, sets: f.state.sets, setScores: f.state.setScores, smashes: f.stats.smashes, mode: p.mode, botLevel: p.botLevel, ...(r.run && { run: r.run }),
     target: targetScore(!customOn(r) && r.turbo), ...payTerms(r, f.state.setScores),
   };
 }
@@ -212,7 +213,7 @@ export interface VerifiedFacts {
  */
 export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
   if (rules.mode === 'bots') return null;
-  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, playtest: rules.moves !== undefined };
+  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, playtest: offRecordRules(rules) };
   const stats: MatchStats = { longest: v.longest ?? 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [v.faults?.[0] ?? 0, v.faults?.[1] ?? 0], touches: [0, 0] };
   const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
   if (v.ending === 'afk' || v.ending === 'departure') {

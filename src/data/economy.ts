@@ -4,6 +4,9 @@
 // first match of a fresh profile lands on level 1 at Easy, on 2 at Medium and on at most 3 at Hard.
 export const XP_PER_POINT = 2;
 export const XP_PER_SMASH = 2;
+/** A match of a Bonus Run (#2976) pays only for own points (gold as `GOLD_PER_POINT`) and smashes. */
+export const RUN_XP_PER_POINT = 3;
+export const RUN_XP_PER_SMASH = 1;
 export const XP_PER_GAME = 40;
 export const XP_WIN_BONUS = 40;
 export const GOLD_PER_POINT = 1;

@@ -14,7 +14,7 @@ import { gameOver, newGame, type GameOverDeps, type MatchStartDeps } from '../..
 import { createAppState } from '../../../src/game/state';
 import { effectiveBotLevel } from '../../../src/game/weekly-event';
 import { seededRng } from '../../../src/sim/rng';
-import type { MatchTicketRequest } from '@wobble/shared/protocol';
+import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { createLocalTickets } from '../../../src/app/local-tickets';
 import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -100,8 +100,8 @@ describe('#2976 leaving a run match', () => {
   });
 });
 
-describe('#2976 a run match asks for no server ticket', () => {
-  it('and leaves the spare ticket of an ordinary match alone', async () => {
+describe('#2976 the server ticket of a run match', () => {
+  it('names the run, and the spare ticket of an ordinary match does not serve it', async () => {
     const { s } = due(), requests: MatchTicketRequest[] = [];
     clearMatchVariant(s);
     s.turbo = false; s.setsMode = 1; s.custom = { ...CUSTOM_DEFAULT };
@@ -122,8 +122,15 @@ describe('#2976 a run match asks for no server ticket', () => {
     const asked = requests.length;
     expect(asked).toBeGreaterThan(0);
     selectRunMatch(s, { seed: 9, rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1, 'random') });
-    expect(tickets.start(s, () => 'p0', () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    expect(requests).toHaveLength(asked);
+    s.level = 0;
+    const own = tickets.start(s, () => 'p0', () => true);
+    if (own.kind !== 'wait') throw new Error('the ticket of another match was taken');
+    await own.until;
+    expect(own.resume().ticket).not.toBeNull();
+    const asks = requests.slice(asked);
+    expect(asks).toHaveLength(1);   // no spare one: the next match of a run has other rules
+    expect(isMatchTicketRequest(asks[0])).toBe(true);
+    expect(asks[0]).toMatchObject({ mode: 'bot', profileId: 'p0', level: 0, rules: { turbo: false, setsMode: 1, run: { v: 1, step: 1, picks: [] } } });
   });
 });
 

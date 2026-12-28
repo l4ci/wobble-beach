@@ -74,7 +74,7 @@ export async function profileFacts(client: Client, accountId: string, profileId:
  */
 async function gapTickets(client: Client, accountId: string, profileId: string, from: TicketKey, to: TicketKey): Promise<TicketGap[]> {
   const r = await client.query<Pick<TicketGap, 'id' | 'status' | 'reason' | 'mode' | 'playtest'> & { issued_at: string; started_at: string | null }>(
-    `SELECT id, issued_at, status, reason, mode, started_at, rules->'moves' IS NOT NULL AS playtest FROM match_tickets
+    `SELECT id, issued_at, status, reason, mode, started_at, (rules->'moves' IS NOT NULL OR rules->'run' IS NOT NULL) AS playtest FROM match_tickets
       WHERE ((account_id=$1 AND profile_id=$2) OR (opponent_account_id=$1 AND opponent_profile_id=$2))
         AND issued_at BETWEEN $3 AND $5 AND (issued_at, id COLLATE "C") > ($3, $4::text COLLATE "C") AND (issued_at, id COLLATE "C") < ($5, $6::text COLLATE "C")`,
     [accountId, profileId, from.at, from.id, to.at, to.id]);
