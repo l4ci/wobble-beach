@@ -58,7 +58,7 @@ export type ClientMsg =
   /** Request credentials only for a currently paired room member; the hint grants no membership. */
   | { t: 'turn'; turnUser?: string; request?: number }
   | WatchPlayerMsg
-  /** The host of a custom match says who may watch (#2895), only to a server that takes it (`spectators` in `room` and `joined`). It stays with the room. */
+  /** The host of a custom match says who may watch (#2895), and in a tournament match both players do, where `none` of either counts. Only to a server that takes it (`spectators` in `room` and `joined`). It stays with the room. */
   | { t: 'spectators'; who: Spectators }
   | { t: 'leave' };
 
@@ -68,7 +68,7 @@ export type EventSignalMetadata = { playlist?: WeeklyEventDescriptor; serverTime
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
   | ({ t: 'room'; code: string; seat?: string; /** This server takes `spectators` from its host. */ spectators?: true } & EventSignalMetadata)
-  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host. */ spectators?: true } & EventSignalMetadata)
+  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host and for both players of a tournament match. */ spectators?: true } & EventSignalMetadata)
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }

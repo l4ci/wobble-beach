@@ -41,11 +41,12 @@ async function world(watch?: AppDeps['watch'], beside?: { app: Awaited<ReturnTyp
   for (const p of all) p.send({ t: 'ready', match: 0 });
   await until(() => all.filter(p => p.last('pair')).length === 2);
   const pair = all.filter(p => p.last('pair')).sort(p => (p.last('pair')!.role === 'host' ? -1 : 1)), rest = all.filter(p => !p.last('pair'));
-  /** The two devices of the pair start their match; `who` is the choice of its host, null from a client that sends none. */
-  const play = async (signedIn = false, who: 'friends' | 'none' | null = 'friends') => {
+  /** The two devices of the pair start their match; `who` and `guest` are the choices of its two sides, null from a client that sends none. */
+  const play = async (signedIn = false, who: 'friends' | 'none' | null = 'friends', guest: 'friends' | 'none' | null = null) => {
     const seats = [];
     for (const p of pair) { const s = await socket<{ t: string }>('/signal'); s.send({ t: 'join', code: p.last('pair')!.code, seat: p.last('pair')!.seat }); await until(() => s.inbox.some(m => m.t === 'joined')); seats.push(s); }
     if (who) seats[0]!.send({ t: 'spectators', who });
+    if (guest) seats[1]!.send({ t: 'spectators', who: guest });
     seats[0]!.send({ t: 'match', running: true }); await pause();
     for (const s of seats) s.send({ t: 'watch-head', signedIn, head });
     return seats;
@@ -54,6 +55,34 @@ async function world(watch?: AppDeps['watch'], beside?: { app: Awaited<ReturnTyp
   const list = async (pass?: string) => (await app.inject({ url: `${ROUTES.watchMatches.path}?sim=7`, headers: pass ? { authorization: `Watch ${pass}` } : {} })).json<WatchList>();
   return { app, all, pair, rest, play, open, list, later: (ms: number) => { now += ms; } };
 }
+
+describe('the choice of both players of a tournament match', () => {
+  const taken = (s: { inbox: { t: string }[] }) => (s.inbox.find(m => m.t === 'joined') as { spectators?: true }).spectators;
+  it.each([['friends', 'none', 0], ['none', 'friends', 0], ['none', 'none', 0], ['friends', 'friends', 1], ['friends', null, 1], ['none', null, 0], [null, 'friends', 0]] as const)('host %s, guest %s: %i match to watch', async (host, guest, n) => {
+    const w = await world(), seats = await w.play(false, host, guest);
+    expect(seats.map(taken), 'both sides hear that their word counts').toEqual([true, true]);
+    if (n) await until(() => w.rest.every(p => p.watch().length === 1), 'the bracket names the match');
+    else { await pause(1_300); expect(w.rest.map(p => p.watch())).toEqual([[], []]); }
+    expect(w.rest[0]!.last('bracket')!.matches[0]!.st).toBe('live');
+  });
+  it('ends the views when the guest says none during the match', async () => {
+    const w = await world(), [, guest] = await w.play(false, 'friends', 'friends'), [one] = w.rest;
+    await until(() => one!.watch().length === 1);
+    const id = one!.watch()[0]!.id, s = await w.open(id, one!.pass());
+    guest!.send({ t: 'spectators', who: 'none' });
+    await until(() => s.inbox.some(m => m.t === 'end'), 'the view ends');
+    expect(s.inbox.at(-1)).toEqual({ t: 'end', reason: 'unavailable' });
+    expect((await w.open(id, one!.pass())).inbox).toEqual([{ t: 'error', code: 'not-found' }]);
+  });
+  it('takes no word from the guest of a private match of two friends', async () => {
+    const app = await testApp({} as Partial<AppDeps>); await app.ready(); closers.push(() => app.close());
+    const socket = async () => { const ws = await app.injectWS('/signal'), inbox: { t: string; code?: string }[] = []; ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as { t: string }); }); return { ws, inbox, send: (m: unknown) => { ws.send(JSON.stringify(m)); } }; };
+    const host = await socket(), guest = await socket();
+    host.send({ t: 'create' }); await until(() => host.inbox.some(m => m.t === 'room'));
+    guest.send({ t: 'join', code: host.inbox.find(m => m.t === 'room')!.code }); await until(() => guest.inbox.some(m => m.t === 'joined'));
+    expect(taken(guest)).toBeUndefined();
+  });
+});
 
 describe('a match of a tournament between devices', () => {
   it('is named in the bracket to the players who wait, and opens for them with their pass', async () => {
