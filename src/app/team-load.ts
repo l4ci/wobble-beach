@@ -6,3 +6,8 @@ import { movesOn } from './playtest-load';
 export async function loadTeamCode(input: Pick<InputApi, 'installMoves' | 'installTeam'>, session: Session): Promise<void> {
   (await import('./team')).installTeamCode(input, session, movesOn(session));
 }
+
+/** Connected gamepads in the order of the browser. */
+export const connectedPads = (): Gamepad[] => Array.from(navigator.getGamepads?.() ?? []).filter(p => p !== null);
+/** The set-up screen, once it is there, takes the jump press of a free gamepad before the menu does. */
+export const teamPad: { take(pad: number): boolean } = { take: () => false };

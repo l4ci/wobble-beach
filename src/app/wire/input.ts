@@ -1,4 +1,4 @@
-import { teamPad } from '../team-looks';
+import { teamPad } from '../team-load';
 import { teamMatch } from '../../game/team-match';
 import { ownBodyK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';

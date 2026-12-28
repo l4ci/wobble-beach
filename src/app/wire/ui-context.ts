@@ -1,9 +1,7 @@
 import { selectTeam } from '../../game/team-match';
-import { lineUpOf, seatsOf } from '../../ui/screens/team-setup-model';
 import { defaultSkinRef } from '../../config/skin';
 import { DEFAULT_COLOR } from '../../data/colors';
-import { loadTeamCode } from '../team-load';
-import { connectedPads, teamLook, teamLooks, teamPad } from '../team-looks';
+import { connectedPads, loadTeamCode, teamPad } from '../team-load';
 import { t } from '../../i18n';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
@@ -121,8 +119,6 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh(), freshen: () => h.account.referralUi.freshen() },
     ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
   };
-  const teamSource = () => ({ own: { name: S.profile?.name ?? S.playerNames[0], color: S.profile?.color ?? DEFAULT_COLOR, skin: S.profile?.skin ?? defaultSkinRef() },
-    guest: (person: number) => t('menu.playerN', { n: person + 1 }), bot: t('menu.setup.bot') });
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,
@@ -166,13 +162,12 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     team: {
       load: () => loadTeamCode(h.input.inputApi, S),
-      look: (person, place) => teamLook(teamSource(), person, place),
+      own: () => ({ name: S.profile?.name ?? S.playerNames[0], color: S.profile?.color ?? DEFAULT_COLOR, skin: S.profile?.skin ?? defaultSkinRef() }),
       pads: () => connectedPads().length,
       padsChanged: redraw => { addEventListener('gamepadconnected', redraw); addEventListener('gamepaddisconnected', redraw); },
       padJump: take => { teamPad.take = take; },
-      start: (l, level) => {
-        if (h.match.session.openClosesStart()) return;
-        selectTeam(S, lineUpOf(l), level, { looks: teamLooks(teamSource(), l), seats: seatsOf(l) });
+      start: ({ bots, level, ...players }) => {
+        selectTeam(S, bots, level, players);
         h.match.session.startMatch();
       },
     },

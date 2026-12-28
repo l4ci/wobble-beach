@@ -2,8 +2,9 @@ import '../../styles/screens/team-setup.css';
 import { COLORS } from '../../data/colors';
 import { drawRobotPicture } from '../../render/robot-picture';
 import type { ResultFigure } from '../../render/skins/item-image';
+import type { TeamLooks } from '../../profile/team-look';
 import type { Place } from '../../sim/types';
-import type { Device } from '../../config/types';
+import { teamDevice } from '../../config/team';
 import { t } from '../../i18n';
 import { preferredInputs } from '../../profile/input-selection';
 import { chips } from '../components/chips';
@@ -20,7 +21,7 @@ import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { TEAM_DEF } from './defs';
-import { assign, controlsFor, join, ON_SCREEN, ownerOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
+import { assign, controlsFor, join, lineUpOf, looksOf, ON_SCREEN, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const placeHtml = (place: Place): string => `<button type="button" class="tm-place" data-place="${place}" aria-haspopup="dialog" aria-expanded="false">
@@ -47,8 +48,7 @@ const HTML = `<div id="m-team" class="cv" hidden>
 </div>`;
 
 const isPad = (c: TeamControl): boolean => c.startsWith('pad');
-const deviceOf = (c: TeamControl): Device => isPad(c) ? 'gamepad' : c as Device;
-const iconOf = (c: TeamControl): string => { const i = deviceIcon(deviceOf(c))!; return `<span class="inline-icon">${icon(i.id, i.registry)}</span>`; };
+const iconOf = (c: TeamControl): string => { const i = deviceIcon(teamDevice(c))!; return `<span class="inline-icon">${icon(i.id, i.registry)}</span>`; };
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface TeamScreenPorts {
@@ -71,13 +71,15 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   /** The player's usual control, when this screen has it. */
   function ownControl(): TeamControl {
     const free = controls(), usual = preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities());
-    for (const d of usual) { const c = free.find(o => deviceOf(o) === d); if (c) return c; }
+    for (const d of usual) { const c = free.find(o => teamDevice(o) === d); if (c) return c; }
     return free[0]!;
   }
   const current = (): LineUp => seats ??= startLineUp(ownControl());
   const controlName = (c: TeamControl): string => isPad(c) ? `${t('screens.device.gamepad')}${port.pads() > 1 ? ` ${c.slice(3)}` : ''}`
     : c === 'touch' || c === 'tilt' ? t(`screens.device.${c}`) : c === 'wasd' ? 'WASD' : '← ↑ →';
-  const nameOf = (s: Seat | null): string => s ? port.look(s.person, 0).name : t('menu.setup.bot');
+  const guest = (person: number): string => t('menu.playerN', { n: person + 1 });
+  const nameOf = (s: Seat | null): string => !s ? t('menu.setup.bot') : s.person === 0 ? port.own().name : guest(s.person);
+  const looks = (l: LineUp): TeamLooks => looksOf(l, port.own(), { guest, bot: t('menu.setup.bot') });
 
   function plate(s: Seat | null): string {
     if (!s) return `<b><span>${esc(t('menu.setup.bot'))}</span></b><small>${esc(t(diffKey(level)))}</small>`;
@@ -85,9 +87,9 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   }
   function draw(l: LineUp): void {
     for (const o of drawn) o.disconnect();
-    const canvases = ON_SCREEN.map(p => el.querySelector<HTMLCanvasElement>(`[data-place="${p}"] canvas`)!), people = ON_SCREEN.flatMap((p, i) => l[p] ? [i] : []);
+    const canvases = ON_SCREEN.map(p => el.querySelector<HTMLCanvasElement>(`[data-place="${p}"] canvas`)!), people = ON_SCREEN.flatMap((p, i) => l[p] ? [i] : []), all = looks(l);
     const figures = people.map((i): ResultFigure => {
-      const p = ON_SCREEN[i]!, look = port.look(l[p]!.person, p);
+      const p = ON_SCREEN[i]!, look = all[p];
       return { skin: look.skin, fill: COLORS[look.color][0], face: 'neutral', side: (p & 1) as 0 | 1, colorEffects: ctx.colorEffects?.() ?? true };
     });
     const robots = new ResizeObserver(entries => {
@@ -144,7 +146,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   addEventListener('keyup', e => { if (e.code === joinedBy) joinedBy = ''; });
   port.padJump(n => n >= 1 && n <= 4 && joins(`pad${n as 1 | 2 | 3 | 4}`));
   port.padsChanged(() => { if (!el.hidden) render(); });
-  $('tm-go').addEventListener('click', () => port.start(current(), level));
+  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level }); });
   $('tm-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
   return {
     el, def: TEAM_DEF, render,

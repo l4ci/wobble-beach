@@ -17,7 +17,6 @@ const lineUps = (own: TeamControl): Record<string, LineUp> => ({
   against: [null, seat(1, 'wasd'), seat(0, own), null],
   four: [seat(1, 'wasd'), seat(3, 'pad2'), seat(0, own), seat(2, 'pad1')],
 });
-const COLORS = ['Blau', 'Koralle', 'Mint', 'Gelb'] as const;
 let show: ((state: string) => void) | null = null;
 const act = (state: string) => (): void => { if (!show) throw new Error('No team set-up fixture is mounted'); show(state); };
 
@@ -38,10 +37,10 @@ const setupCase: LibraryCase = {
     const [{ mountTeamSetup }, { hasFine }, svc] = await Promise.all([import('../../../src/ui/screens/team-setup'), import('../../../src/ui/device'), serviceModel(fixture, { account: 'signed-in', profile: true, board: {} })]);
     const all = lineUps(hasFine() ? 'arrows' : 'touch');
     let name = 'Mika';
-    const look = (person: number): TeamLook => ({ name: person ? t('menu.playerN', { n: person + 1 }) : name, color: COLORS[person]!, skin: { id: 'default', parts: [] } });
+    const own = (): TeamLook => ({ name, color: 'Blau', skin: { id: 'default', parts: [] } });
     const port: TeamPorts = {
-      load: () => Promise.resolve(), look, pads: () => 2, padsChanged: () => {}, padJump: () => {},
-      start: (l, level) => fixture.emit({ name: 'team.start', value: `${l.map(s => s ? s.control : 'bot').join(' ')}, level ${level}` }),
+      load: () => Promise.resolve(), own, pads: () => 2, padsChanged: () => {}, padJump: () => {},
+      start: ({ seats, level }) => fixture.emit({ name: 'team.start', value: `${seats.map(c => c ?? 'bot').join(' ')}, level ${level}` }),
     };
     svc.ctx.team = port;
     const handle = mountTeamSetup(cardRoot(), svc.ctx);

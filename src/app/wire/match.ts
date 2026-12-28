@@ -1,5 +1,5 @@
 import { teamMatch } from '../../game/team-match';
-import { W } from '../../config/constants';
+import { GROUND, W } from '../../config/constants';
 import { TEAM_W } from '../../config/tower';
 import { bonusRunLoader } from '../bonus-run-load';
 import { weekendBonusAt } from '@wobble/shared';
@@ -216,7 +216,8 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, seasons: h.seasons, pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
-    burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
+    // Confetti is drawn on the normal court, a team match (#3000) on a wider one about the ground (`drawFrame`).
+    burstConfetti: (x, y, colors, n) => { const k = teamMatch(S) ? W / TEAM_W : 1; fxBurstConfetti(fxState, h.fxRng, fx.particles, x * k, GROUND + (y - GROUND) * k, colors, n); },
     buzz, recordBotWatchTime,
     recordProfileGame: (winner, ms) => {
       if (runMatch(S)) h.runEnds(RUN_END_MS);

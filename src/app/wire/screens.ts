@@ -43,6 +43,8 @@ import type { mountWatchView } from '../../ui/screens/watch-view';
 import type { mountCup } from '../../ui/screens/cup';
 import type { mountBonusRun } from '../../ui/screens/bonus-run';
 import type { mountPlaytest } from '../../ui/screens/playtest';
+import { sideDevices, teamDevice } from '../../config/team';
+import { teamMatch } from '../../game/team-match';
 import type { mountTeamSetup } from '../../ui/screens/team-setup';
 import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
@@ -267,7 +269,9 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
-  const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
+  // The list plays each replay through to check it, so a match of two against two (#3000) needs its code first. Without it that card is grey.
+  const teamReplays = (): Promise<void> | undefined => replayService.list().some(doc => doc.rules.team) ? uiCtx.team?.load().catch(() => undefined) : undefined;
+  const replays = lazy.screen(REPLAYS_DEF, () => Promise.all([import('../../ui/screens/replays'), teamReplays()]).then(([m]) => () => m.mountReplays(cardwrap, uiCtx)), {});
   // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088), and one without an arena shows the old beach (#3046).
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load(), loadOldVisitors()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
@@ -276,7 +280,6 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     service: replayService, whenMounted: run => { lazy.when(REPLAY_VIEWER_DEF.id, run); }, session: h.core.host.S, state: h.context.replayState,
     yieldFrame: () => new Promise(resolve => requestAnimationFrame(() => resolve())),
     show: () => { h.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
-    teamCode: () => uiCtx.team!.load(),
     failed: () => { replays.handle.open(); toast(t('screens.replayViewer.failed')); },
   });
   lazy.part(loadOldVisitors);   // the stand-in for late arena art gets its visitors with the idle downloads
@@ -337,12 +340,13 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
     return () => S.match.stats.touches[0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
   };
   const showControlHint: MatchScreens['showControlHint'] = humans => {
-    const hint = controlHint, two = twoHumans();
-    hint.setSelectedDevice(!two && devs[0] !== 'auto' ? devs[0] : null, S.bindings);
+    const hint = controlHint, seats = teamMatch(S)?.seats, people = seats?.flatMap(c => c ? [teamDevice(c)] : []);
+    const two = people ? people.length > 1 : twoHumans(), own = people?.[0] ?? devs[0];
+    hint.setSelectedDevice(!two && own !== 'auto' ? own : null, S.bindings);
     // Two people at one device: each court half shows the controls of its own device (#2645).
-    hint.setSides(two ? [devs[0], devs[1]] : null, S.bindings);
+    hint.setSides(!two ? null : seats ? [sideDevices(seats, 0), sideDevices(seats, 1)] : [devs[0], devs[1]], S.bindings);
     hint.setCourtZoom(effectiveCourtZoom(S.viewZoom ?? 1, fitView.s));
-    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
+    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !two); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
   };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);

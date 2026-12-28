@@ -1,5 +1,6 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
+import { peopleSide } from '../config/team';
 import { MOVES_VERSION } from '../sim/moves-port';
 import { TEAM_VERSION } from '../sim/tower-port';
 import { teamMatch, teamName } from './team-match';
@@ -56,13 +57,14 @@ export function twoHumans(app: AppState): boolean { const m = app.session.mode; 
 export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
 /** A person on this device lost: the bot beat the player, or the online opponent won (#2162). Two people on one device and bot vs bot always cheer the winner. */
 export function deviceLost(app: AppState, winner: number): boolean {
-  const s = app.session;
+  const s = app.session, team = teamMatch(s);
+  if (team) { const own = peopleSide(team.bots); return own !== null && own !== winner; }
   return (s.mode === 'bot' && winner === 1) || (s.mode === 'online' && winner !== s.online.side);
 }
 /** `deviceLost` for a replay: two people at one device always cheer the winner, also when a tournament replay knows the player's side. */
 export function replayLost(doc: ReplayDoc, winner: Side): boolean {
   const { mode } = doc.rules, own = replayOwnSide(doc);
-  return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
+  return (mode === 'bot' || mode === 'online' || !!doc.rules.team) && own !== null && own !== winner;
 }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {

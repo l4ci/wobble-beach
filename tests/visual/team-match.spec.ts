@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+import { collectPageErrors } from '../support/page-errors';
+import { seedPage } from './boot-page';
+import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
+
+// #3000: two against two on one device, from its address: each line-up starts, and the match leads back to the set-up screen.
+
+const URL = '/dist/en/index.html?wbdebug=1#';
+/** Two gamepads the test can press: `window.__pads[i]` holds the pressed buttons. */
+async function boot(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const down: number[][] = [[], []]; Object.assign(window, { __pads: down });
+    navigator.getGamepads = () => down.map((d, index) => ({ index, id: `pad ${index}`, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: d.includes(i), touched: false, value: d.includes(i) ? 1 : 0 })) })) as unknown as (Gamepad | null)[];
+  });
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto(`${URL}/play/2v2`);
+  await expect(page.locator('#m-team')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+}
+const place = (page: Page, p: number) => page.locator(`[data-place="${p}"]`);
+/** Who plays the four places from left to right, as the match knows it: true = a bot. */
+const bots = (page: Page) => page.evaluate(() => { const v = window.__wbDebug!.session().matchVariant; return v?.kind === 'team' ? [0, 2, 3, 1].map(p => v.bots[p]) : null; });
+async function kickOff(page: Page): Promise<void> {
+  await page.locator('#tm-go').click();
+  await expect.poll(() => page.evaluate(() => { const m = window.__wbDebug!.session().match; return `${m.phase} ${m.blobs.length}`; }), { timeout: 15_000 }).toBe('play 4');
+}
+const pressPad = async (page: Page, pad: number): Promise<void> => {
+  await page.evaluate(i => { (window as unknown as { __pads: number[][] }).__pads[i] = [0]; }, pad);
+  await page.waitForTimeout(120);
+  await page.evaluate(i => { (window as unknown as { __pads: number[][] }).__pads[i] = []; }, pad);
+};
+
+test('@desktop @mobile one person plays with a bot against two bots, and leaves to the set-up screen', async ({ page }) => {
+  const errors = collectPageErrors(page);
+  await boot(page);
+  await expect(page.locator('.tm-place.bot')).toHaveCount(3);
+  await kickOff(page);
+  expect(await bots(page)).toEqual([true, false, true, true]);
+  await page.locator('#menubtn').click();
+  await page.locator('#p-main').click();
+  await expect(page.locator('#m-team')).toBeVisible();
+  expect(await page.evaluate(() => window.__wbDebug!.session().match.blobs.length)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('@desktop two people play on one side after one press of jump', async ({ page }) => {
+  await boot(page);
+  await page.keyboard.press('KeyW');
+  await expect(place(page, 0)).not.toHaveClass(/bot/);
+  await kickOff(page);
+  expect(await bots(page)).toEqual([false, false, true, true]);
+  const x = () => page.evaluate(() => window.__wbDebug!.session().match.blobs.map(b => b.x));
+  const before = await x();
+  await page.keyboard.down('KeyA'); await page.keyboard.down('ArrowLeft');
+  await expect.poll(async () => { const now = await x(); return now[0]! < before[0]! - 20 && now[2]! < before[2]! - 20; }).toBe(true);
+});
+
+test('@desktop two people play on opposite sides after a tap on a place', async ({ page }) => {
+  await boot(page);
+  await place(page, 1).click();
+  await page.locator('.tm-opt[data-set="wasd"]').click();
+  await kickOff(page);
+  expect(await bots(page)).toEqual([true, false, true, false]);
+});
+
+test('@desktop four people join with their jump buttons and all steer their own wobble', async ({ page }) => {
+  await boot(page);
+  await page.keyboard.press('KeyW');
+  await pressPad(page, 0); await expect(page.locator('.tm-place.bot')).toHaveCount(1);
+  await pressPad(page, 1); await expect(page.locator('.tm-place.bot')).toHaveCount(0);
+  await expect(page.locator('.tm-level')).toBeHidden();
+  await kickOff(page);
+  expect(await bots(page)).toEqual([false, false, false, false]);
+  const y = () => page.evaluate(() => window.__wbDebug!.session().match.blobs.map(b => b.y));
+  const ground = await y();
+  await page.evaluate(() => { (window as unknown as { __pads: number[][] }).__pads[1] = [0]; });
+  await expect.poll(async () => (await y()).map((v, i) => v < ground[i]! - 10), { intervals: [30] }).toEqual([false, true, false, false]);
+});

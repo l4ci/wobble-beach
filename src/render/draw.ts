@@ -91,7 +91,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
   const { team } = scene;
-  if (team) { const k = W / TEAM_W; ctx.save(); ctx.translate(0, GROUND * (1 - k)); ctx.scale(k, k); }   // the sand stays where it is
+  const wideCourt = (): void => { const k = W / TEAM_W; ctx.save(); ctx.translate(0, GROUND * (1 - k)); ctx.scale(k, k); };   // the sand stays where it is
+  if (team) wideCourt();
   const net = (post: boolean): void => {
     if (team) { ctx.save(); ctx.translate(TEAM_W / 2 - NET_X, 0); }
     drawNet(ctx, shadow, post, rules.netTop);
@@ -153,10 +154,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     ctx.restore();
   }
   if (ballBehind && !scene.noNet) net(true);
+  if (team) ctx.restore();   // confetti falls over the whole view
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
   }
+  if (team) wideCourt();
   // Dust cloud & sand grains in front of the figures
   for (const q of puffs) {
     const p = q.t / 24;
