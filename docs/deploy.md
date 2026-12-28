@@ -392,9 +392,96 @@ pnpm build && PORT=20200 pnpm test:deploy
 
 `pnpm test:deploy` also runs `tests/deploy/edge-redirects.mjs`: it validates the edge snippet with `caddy validate` inside a stand-in for the shared host Caddyfile (free ports, Caddy's local CA, temp storage), starts it and checks that `www.wobble-beach.gg` answers one `301` to `https://wobble-beach.gg{uri}` on HTTP and HTTPS, and that the retired `wobble-beach.fun` names get no such redirect. It also runs `tests/deploy/caddyfile-mutation.mjs`: it removes the last registry language from the `@index`, then from the `@preview` path list of a Caddyfile copy, and expects the smoke to fail each time. The checkout path may hold a space (`root * "{$WEB_ROOT:/srv}"`). Languages come from `packages/shared/src/languages.ts`, so a new public language needs no test edit. The preview upstream takes any free port (no `SIGNAL_PORT` needed). The smoke runs an isolated native Caddy, or a disposable `caddy:2-alpine` container, against the actual `deploy/Caddyfile` and `dist/`, checks redirects, localized HTML in a JavaScript-disabled browser, asset status/MIME, caching and language-aware crawler rewrites, and removes its container/process on exit. Its preview upstream is only a routing probe; `pnpm -F @wobble/server test test/preview.test.ts` checks the API's real preview HTML and path validation. `LANGUAGE_DIST=dist-cloud` selects the cloud build. Optional `WEB_ROOT` and `API_UPSTREAM` Caddy environment variables support this local smoke; production defaults remain `/srv` and `api:3000`.
 
+## Cloudflare relay (#3004)
+
+`TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Keep coturn running and its settings in place while Cloudflare is in use: it is the way back.
+
+Every online player contacts Cloudflare at the start of a match. The privacy pages must name Cloudflare on the live site before you switch.
+
+### Set up and switch
+
+1. In the Cloudflare dashboard, open **Realtime > TURN Server** and create a TURN app. Set a budget alert for the account under **Manage Account > Billing**: Cloudflare has no spending limit, and the alert is the second line behind the [monthly stop](#free-traffic).
+2. Enter both values in `deploy/.env` (mode 600). They have no effect yet. They never go into the repository, a ticket, a log or a `VITE_` variable.
+   - `CLOUDFLARE_TURN_KEY_ID`: the ID of the key.
+   - `CLOUDFLARE_TURN_KEY_SECRET`: its secret.
+3. Set `TURN_PROVIDER=cloudflare`, leave `STUN_URLS` empty, and recreate the API:
+
+   ```sh
+   docker compose -f deploy/docker-compose.yml up -d --no-deps --force-recreate api
+   curl -s https://wobble-beach.gg/api/healthz   # "relay":"ok"
+   ```
+
+4. Play a match between two networks. The browser console names the path (`candidate pair: srflx`, `prflx` or `relay`). To test the relay over 443, block UDP on one device and play again; the pair must be `relay`.
+
+The API recreation closes the signalling sockets; clients connect again on their own, and running matches go on.
+
+**Way back:** set `TURN_PROVIDER=own` and recreate the API with the same command. New matches use coturn from then on. No client or server release is needed.
+
+**Change the key:** create a second TURN app, enter its two values, recreate the API and check `"relay":"ok"`. Delete the old app after six hours; a match still running on it loses its relay when you delete it earlier.
+
+### What players get
+
+The API asks Cloudflare for access and sends the player the username, the credential and two addresses:
+
+- `turn:turn.cloudflare.com:3478?transport=udp`, the fast path.
+- `turns:turn.cloudflare.com:443?transport=tcp`, for networks that block UDP.
+
+Cloudflare offers more addresses. The browser asks every one of them before a match, so the API names one per case. The STUN address is `stun:stun.cloudflare.com:3478`; `STUN_URLS` replaces it.
+
+Four accesses are ready while anyone is in a room, so a match does not wait for Cloudflare. If none is left, a request waits at most 500 ms, then the match connects without a relay. An access lives six hours and is reused until three hours are left, because Cloudflare cuts a connection when its access runs out and the longest match takes three hours. The API ends an access at Cloudflare five minutes after its last match.
+
+Limits with Cloudflare (`packages/server/src/config.ts`):
+
+| Limit | Value |
+| --- | --- |
+| `TURN_REQUESTS_PER_ADDRESS` | 240 requests per address per hour |
+| `TURN_ADDRESSES_TOTAL` / `TURN_ADDRESSES_PER_NETWORK` | 100 addresses with access / 20 per IPv6 /56 network |
+| `TURN_SEATS_PER_ADDRESS` / `TURN_SEATS_PER_NETWORK` | 20 players with access at the same time per address / 28 per IPv6 /56 network |
+| `TURN_SEATS_TOTAL` | 200 players with access at the same time |
+| `RELAY_BUDGET_BYTES` | 350 GB per calendar month, see [Free traffic](#free-traffic) |
+
+An address is one IPv4 address or one IPv6 /64. The limits of our own relay are under [Relay limits in force and capacity](#relay-limits-in-force-and-capacity). Cloudflare receives the lifetime of an access and nothing about the player who gets it.
+
+### State and failures
+
+`relay` in `/healthz` exists only with `TURN_PROVIDER=cloudflare`. The status code stays 200, because direct matches go on in every state.
+
+| `relay` | Meaning | Log line |
+| --- | --- | --- |
+| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
+| `ok` | access is available | `{"event":"relay-access","state":"ok"}` after a failure |
+| `failing` | Cloudflare gives no access | `{"event":"relay-access","state":"failing","reason":"…"}` |
+| `used-up` | the free traffic is nearly used, see below | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
+
+Reasons: `no-key` (a value is missing), `http-403` and other status codes (Cloudflare refused; check the key), `answer` (unexpected content), `timeout` (over 3 s), `network`. The API tries again every 30 seconds. The line `{"event":"relay-access","state":"not-ended"}` says that Cloudflare refused several times to end an access; the API keeps trying.
+
+### Free traffic
+
+Cloudflare sends 1,000 GB a month free of charge and then takes $0.05 per GB, with no upper limit. STUN is free. Only the traffic from Cloudflare to the players counts. The API gives no more relay access when the sum of a calendar month (UTC) reaches 350 GB. This stop is an estimate of our server; the budget alert at Cloudflare is the second line. When the alert comes, read the real number (below) and set `TURN_PROVIDER=own` if needed.
+
+```text
+estimate = time of all seats with relay access x 25 kB/s
+         + time these accesses can still last x 25 kB/s for each seat
+```
+
+A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s adds the relay's headers and a margin. The second part is a reserve: at most 540 MB per seat when an access is handed out. It goes back when the access ends. After a restart of the API, the reserve stored before stays in the sum until the month ends.
+
+350 GB leaves room because Cloudflare's billing month may start on any day and then holds parts of two calendar months, and because matches that run at the stop go on. For each month that is 350 GB plus at most 108 GB (200 seats x 6 hours x 25 kB/s): 2 x 458 GB = 916 GB.
+
+The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
+
+At the stop, players see "Relay full" and direct matches go on. Access comes back with the next month.
+
+To read the real number at Cloudflare, use this query; its [analytics](https://developers.cloudflare.com/realtime/turn/analytics/) are up to date within about 30 seconds. Use an API token with the permission "Account Analytics", which you keep off the server:
+
+```sh
+curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CF_ANALYTICS" -H 'Content-Type: application/json' \
+  -d '{"query":"query($a:string!,$from:Date!,$to:Date!){viewer{accounts(filter:{accountTag:$a}){callsTurnUsageAdaptiveGroups(filter:{date_geq:$from,date_leq:$to},limit:1){sum{egressBytes}}}}}","variables":{"a":"<account ID>","from":"2027-01-01","to":"2027-01-31"}}'
+```
+
 ## TURN relay
 
-The optional coturn service on Eve adds to the direct ICE paths. Host and srflx candidates keep their normal priority; TURN is the fallback when mDNS or NAT hairpinning blocks the direct path. Signaling and game protocol stay the same. The maintainer runs the steps below on Eve after the merge.
+This section is about our own relay, in use with `TURN_PROVIDER=own` or empty. The optional coturn service on Eve adds to the direct ICE paths. Host and srflx candidates keep their normal priority; TURN is the fallback when mDNS or NAT hairpinning blocks the direct path. Signaling and game protocol stay the same. The maintainer runs the steps below on Eve after the merge.
 
 1. In `deploy/.env`, set `TURN_EXTERNAL_IP` to Eve's public IPv4. Create a private shared secret and write it straight into the file without printing it:
 
@@ -561,7 +648,7 @@ c down -v; docker run --rm --net=host --cap-add NET_ADMIN alpine ip addr del "$I
 
 ## Health route, request log and monitoring
 
-`GET /healthz` (public: `https://wobble-beach.gg/api/healthz`) answers `200` only if `SELECT 1` against the database succeeds, otherwise `503`. The body holds only status, no identifiers: `{"status":"ok","database":true,"cloud":true,"version":"x.y.z"}` (`version` is the image's release version, see [Image labels](#image-labels); if it is missing, the field is missing). Only with `ECONOMY_LIVE=1` does the body also hold `"economy":"live"` or `"closed"` (#1530). `cloud:false` means: cloud and accounts are locked after a deletion journal error (see `docs/account-operations.md`); the status stays `200`, because signaling keeps running. No rate limit, `Cache-Control: no-store`. The API's Compose healthcheck and `deploy/deploy.sh` use it and read only the status code (`200` = healthy); the web service starts only once the API is healthy (`depends_on` with `condition: service_healthy`).
+`GET /healthz` (public: `https://wobble-beach.gg/api/healthz`) answers `200` only if `SELECT 1` against the database succeeds, otherwise `503`. The body holds only status, no identifiers: `{"status":"ok","database":true,"cloud":true,"version":"x.y.z"}` (`version` is the image's release version, see [Image labels](#image-labels); if it is missing, the field is missing). Only with `ECONOMY_LIVE=1` does the body also hold `"economy":"live"` or `"closed"` (#1530), and only with `TURN_PROVIDER=cloudflare` the [state of the relay](#state-and-failures) as `relay`. `cloud:false` means: cloud and accounts are locked after a deletion journal error (see `docs/account-operations.md`); the status stays `200`, because signaling keeps running. No rate limit, `Cache-Control: no-store`. The API's Compose healthcheck and `deploy/deploy.sh` use it and read only the status code (`200` = healthy); the web service starts only once the API is healthy (`depends_on` with `condition: service_healthy`).
 
 Request log: the API process writes one JSON line per finished request to stdout: `{"event":"request","id":"req-1","method":"GET","route":"/v4/account/saves/poll","status":200,"ms":4,"session":"3f9a0c1b7e","build":"0123456789ab"}`. `route` is the route pattern, never the URL. `session` (#1655) appears only for a signed-in session: a truncated HMAC of the session with a random per-process key. `build` is the client build ID from the header `X-Wobble-Build`; only exactly 12 hex digits are logged, otherwise the field is missing. Reading it: `docs/account-operations.md`, section on counting requests per session. The log holds no query, headers, cookies, tokens, raw session IDs, body, email addresses or IP addresses. `/healthz` is not logged. Failed database checks write a line to stderr (`health check failed: database …`).
 

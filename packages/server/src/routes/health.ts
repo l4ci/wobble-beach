@@ -16,6 +16,8 @@ export interface HealthDeps {
    * `economy: 'live'` or `'closed'`, so a failed or deferred opening shows without the log. Absent: the body omits it.
    */
   economyLive?: () => Promise<boolean>;
+  /** Cloudflare's relay (#3004): the body says `relay` with `starting`, `ok`, `failing` or `used-up`. The status stays 200: direct matches go on. Undefined (our own relay): the body omits it. */
+  relay?: () => string | undefined;
 }
 
 /**
@@ -28,14 +30,15 @@ export function healthRoutes(app: FastifyInstance, deps: HealthDeps): void {
     reply.header('Cache-Control', 'no-store');
     const cloud = deps.cloudReady?.() !== false;
     const version = deps.version ? { version: deps.version } : {};
+    const state = deps.relay?.(), relay = state ? { relay: state } : {};
     let economy = {};
     try {
       await deps.ping?.();
       if (deps.economyLive) economy = { economy: (await deps.economyLive()) ? 'live' : 'closed' };
     } catch (e) {
       console.error(`health check failed: database ${describeError(e)}`);
-      return reply.code(503).send({ status: 'unavailable', database: false, cloud, ...version });
+      return reply.code(503).send({ status: 'unavailable', database: false, cloud, ...relay, ...version });
     }
-    return { status: 'ok', database: true, cloud, ...economy, ...version };
+    return { status: 'ok', database: true, cloud, ...economy, ...relay, ...version };
   });
 }

@@ -106,4 +106,16 @@ describe('signal lifecycle', () => {
     expect(life.session.current()).toBeNull();
     expect(life.session.state).toBe('dead');
   });
+
+  it('leaving tells the server before the socket closes; a socket that is only replaced says nothing', () => {
+    const { sockets, life, seat } = setup();
+    life.open(); seat(sockets[0]!); life.close();
+    expect(sockets[0]!.sent.filter(m => m.t === 'leave')).toEqual([]);
+    life.open(); seat(sockets[1]!); life.leave();
+    expect(sockets[1]!.sent.at(-1)).toEqual({ t: 'leave' });
+    expect(sockets[1]!.closeCalled).toBe(true);
+    expect(life.session.current()).toBeNull();
+    life.open(); life.leave();   // not in a room yet
+    expect(sockets[2]!.sent).toEqual([]);
+  });
 });

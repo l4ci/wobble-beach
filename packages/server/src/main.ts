@@ -17,6 +17,7 @@ import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
 import { pgConnectOutcomeStore } from './pg-connect-outcome-store';
+import { pgRelayMonthStore } from './relay-month-store';
 import { pgPlaytestStore } from './pg-playtest-store';
 import { startPlaytestPurge } from './playtest-store';
 import { economyAtBoot } from './economy-cutover';
@@ -69,6 +70,7 @@ const app = await buildApp({
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,
   turn,
+  relayMonths: pgRelayMonthStore(pool),
   stunUrls: loadStunUrls(process.env),
   leaderboard: loadLeaderboardConfig(process.env),
   rankedTurbo: loadRankedTurbo(process.env),
