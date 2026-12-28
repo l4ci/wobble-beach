@@ -3,6 +3,7 @@ import { CUSTOM_DEFAULT } from '../../../../src/config/rules';
 import { newMatchState, restartMatch } from '../../../../src/sim/match';
 import { configFromRules, type ReplayRules } from '../../../../src/sim/replay';
 import { seededRng, type SeededRng } from '../../../../src/sim/rng';
+import { TOWER } from '../../../../src/sim/tower';
 import type { InputFrame, MatchConfig, MatchState } from '../../../../src/sim/types';
 
 /** The court of a 2v2 match (#3000): drawn at 0.7, it fills the usual screen. */
@@ -15,7 +16,7 @@ export const soloConfig = (rules: Partial<ReplayRules> = {}): MatchConfig =>
 
 /** Rules of a match with four places; `isBot` per place. */
 export const teamConfig = (isBot: [boolean, boolean, boolean, boolean], rules: Partial<ReplayRules> = {}): MatchConfig =>
-  ({ ...soloConfig(rules), team: { w: TEAM_W }, isBot, personality: ['classic', 'classic', 'classic', 'classic'] });
+  ({ ...soloConfig(rules), team: { w: TEAM_W, tower: TOWER }, isBot, personality: ['classic', 'classic', 'classic', 'classic'] });
 
 export const PEOPLE: [boolean, boolean, boolean, boolean] = [false, false, false, false];
 export const BOTS: [boolean, boolean, boolean, boolean] = [true, true, true, true];
