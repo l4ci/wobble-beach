@@ -3,10 +3,11 @@ import type { Msg } from '../../types';
 
 export const esScreens = {
   'screens.weekend.title': 'Bono de fin de semana',
-  'screens.weekend.rewards': '×{factor} XP + oro',
-  'screens.weekend.badge': 'Fin de semana ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} oro',
+  'screens.weekend.badge': 'Fin de semana',
   'screens.weekend.open': 'Ver los detalles del bono de fin de semana',
-  'screens.weekend.rule': 'Sábado y domingo (UTC), cada partido da ×{factor} XP y oro.',
+  'screens.weekend.rule': 'Cada partido, sábado y domingo (UTC).',
   "screens.fullscreen.homeHint": "Añade esta página a la pantalla de inicio para jugar sin las barras del navegador.",
   "screens.settings.fullscreen": "Pantalla completa",
   "screens.fullscreen.title": "¿Jugar a pantalla completa?",

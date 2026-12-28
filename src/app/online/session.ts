@@ -68,7 +68,7 @@ export function createOnlineSession(ports: OnlineSessionPorts): OnlineSession {
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
-      signalLife.close();
+      signalLife.leave();
       r.link?.close(); r.link = null; r.linkState = 'none'; ports.setLink(false);
       r.inbox?.dispose(); r.inbox = null;
     },

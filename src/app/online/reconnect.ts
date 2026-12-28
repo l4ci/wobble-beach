@@ -64,17 +64,31 @@ export interface Reconnect<S extends RelinkState> {
   reconnect(g: Attempt<S>): Promise<void>;
   /**
    * The link of `g` may be going: looks for another one while the match stays on the old one, and changes over once the new
-   * one is open. When the old one ends first, `reconnect` goes on with the try that is already under way.
+   * one is open. When the old one ends first, `reconnect` goes on with the try that is already under way. `more` is asked before each
+   * connection; a later call without it lifts that limit.
    */
-  prepare(g: Attempt<S>): Promise<void>;
+  prepare(g: Attempt<S>, more?: () => boolean): Promise<void>;
   /** The old link works again: a new one is not needed. Nothing once the match counts it as lost. */
   recovered(g: Attempt<S>): void;
+}
+
+/** One search for a link. */
+interface Search {
+  stop: AbortController;
+  /** The new link is open here, so the other side may change over to it at any moment: `recovered` no longer takes it back. */
+  open: boolean;
+  /** Whether it may ask for one more connection while the old link is in use. An early search has a budget (`EARLY_MAX`), others do not. */
+  more(): boolean;
+  /** Play went on over the old link meanwhile: no further try when the open one fails. */
+  over: boolean;
+  /** The old link ended: no reason to wait for the new one any longer. */
+  lost(): void;
 }
 
 export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>): Reconnect<S> {
   const { signal, match } = ports;
   /** Attempts with a loop running: a second request for the same attempt is refused, a later attempt starts its own. A new link is `up` before its loop ends, so the state alone cannot say it. */
-  const looping = new WeakMap<Attempt<S>, AbortController>();
+  const looping = new WeakMap<Attempt<S>, Search>();
   /**
    * Finds the other side again in the room under the same code; nobody leaves the room for it. The socket is the one
    * that is open: a member says where it is, one outside joins again, and a dead one is replaced by a new one that joins.
@@ -117,9 +131,25 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
   }
   /** A committed result may need replay after loss; the match stays ended during that bounded recovery. */
   const canRelink = (): boolean => ports.phase() === 'reconnecting' || (match.holdsResult() && ports.reconnectSince() !== null);
-  async function loop(g: Attempt<S>): Promise<void> {
+  /**
+   * The old link stays in use until the new one has carried a message. Each side says something as soon as its end is open (a ping that
+   * asks for no answer), so both hear one. The old link's end ends the wait; false when the new link ends first, or is not `wanted` any more.
+   */
+  function carries(l: PeerLink, search: Search, wanted: () => boolean): Promise<boolean> {
+    let look: ReturnType<typeof setInterval> | undefined;
+    return new Promise<boolean>(resolve => {
+      search.open = true;
+      search.lost = () => resolve(true);
+      void l.heard.then(search.lost);
+      l.onClose(() => resolve(false));
+      look = setInterval(() => { if (!wanted()) resolve(false); }, RELINK_RETRY_MS);
+      l.channel.send({ t: 'netPing', n: 0 });
+    }).finally(() => { clearInterval(look); });
+  }
+  async function loop(g: Attempt<S>, more = (): boolean => true): Promise<void> {
     const stop = new AbortController(), preparedUntil = ports.now() + PREPARE_MS;
-    looping.set(g, stop);
+    const search: Search = { stop, open: false, over: false, more, lost() {} };
+    looping.set(g, search);
     let fulls = 0;
     /** Until when to look: the match deadline once the match counts the link as lost, before that the time to prepare another one. */
     const deadlineOf = (): number | null => { match.checkDeadlines(); return canRelink() ? match.reconnectDeadline() : ports.linkNeeded() ? preparedUntil : null; };
@@ -128,14 +158,16 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       while (g.isCurrent() && !stop.signal.aborted) {
         const deadline = deadlineOf();
         if (!wanted(deadline)) { ports.changed(); return; }
+        if (!canRelink() && !search.more()) return;
         try {
           const l = await relink(g, deadline - ports.now(), stop.signal);
           if (!g.isCurrent() || stop.signal.aborted) { l.close(); return; }
           // Anyone with the room code may take the freed seat: only the peer the match began with gets the seed and the match.
           const pinned = g.run(r => r.pinned) ?? null;
           if (pinned === null || l.remoteFingerprint !== pinned) { l.close(); throw new ConnectError('peer-left'); }
+          if (!canRelink() && !await carries(l, search, () => g.isCurrent() && wanted(deadlineOf()))) { l.close(); throw new ConnectError('peer-left'); }
           // A suspended tab may not have ticked while the transport promise was pending.
-          if (!wanted(deadlineOf())) { l.close(); ports.changed(); return; }
+          if (!g.isCurrent() || !wanted(deadlineOf())) { l.close(); ports.changed(); return; }
           if (!canRelink()) match.linkLost();   // the match ran on over the old link until now
           if (!ports.adopt(g, l)) return;
           match.linkRestored(l.channel);
@@ -143,13 +175,14 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
           signal.announce();   // a new socket: re-state whether the match runs
           return;
         } catch (e) {
-          if (!g.isCurrent() || stop.signal.aborted) return;
+          if (!g.isCurrent() || stop.signal.aborted || (search.over && !canRelink())) return;
+          search.open = false;
           const pause = e instanceof ConnectError && e.reason === 'full' ? Math.min(RELINK_RETRY_MS * 2 ** fulls++, RELINK_FULL_MAX_MS) : RELINK_RETRY_MS;
           await new Promise<void>(resolve => { setTimeout(resolve, pause); });
         }
       }
     } finally {
-      if (looping.get(g) === stop) {
+      if (looping.get(g) === search) {
         looping.delete(g);
         g.run(r => { if (r.linkState === 'relinking') r.linkState = 'down'; });   // an adopted link is `up` already
       }
@@ -159,14 +192,20 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
     async reconnect(g) {
       if (!g.isCurrent()) return;
       g.run(r => { if (r.linkState !== 'up') r.linkState = 'relinking'; });
-      if (!looping.has(g)) await loop(g);
+      const search = looping.get(g);
+      if (search) search.lost(); else await loop(g);
     },
-    async prepare(g) {
-      if (g.isCurrent() && !looping.has(g) && !canRelink() && ports.linkNeeded()) await loop(g);
+    async prepare(g, more) {
+      const search = looping.get(g);
+      if (search) { search.over = false; if (!more) search.more = () => true; }
+      else if (g.isCurrent() && !canRelink() && ports.linkNeeded()) await loop(g, more);
     },
     recovered(g) {
-      if (canRelink()) return;
-      looping.get(g)?.abort();
+      const search = looping.get(g);
+      if (!search || canRelink()) return;
+      search.over = true;
+      if (search.open) return;
+      search.stop.abort();
       looping.delete(g);
     },
   };

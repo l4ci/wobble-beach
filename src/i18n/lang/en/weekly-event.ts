@@ -9,6 +9,7 @@ export const enWeeklyEvent = {
   'event.name.heat-up': 'Heat-up', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Giants', 'event.name.ants': 'Ants',
   'event.name.trampoline': 'Trampoline', 'event.name.moon-wall': 'Moon wall', 'event.name.smash-court': 'Smash court', 'event.name.rubber-ball': 'Rubber ball',
   'event.remainingDays': '{days} {days|day|days} and {hours} {hours|hour|hours} left', 'event.remainingHours': '{hours} {hours|hour|hours} and {minutes} {minutes|minute|minutes} left', 'event.remainingMinutes': '{minutes} {minutes|minute|minutes} left',
+  'event.shortDays': '{days}d {hours}h', 'event.shortHours': '{hours}h {minutes}m', 'event.shortMinutes': '{minutes}m',
   'event.bannerDays': '{days} {days|day|days}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.format': '1 set to 15 · win by 2 · maximum 3 contacts',
   'event.ends': 'Ends {date} at {time}',

@@ -127,7 +127,58 @@ export const TURN_PAIR_MIN_MS = 10_000;
 export const ECONOMY_READS_PER_MINUTE = 30;
 export const ECONOMY_RATE_WINDOW = '1 minute';
 
-export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string }
+/** `endpoint`: tests name a local double; there is no setting for it. */
+export interface CloudflareTurnKey { keyId: string; keySecret: string; endpoint?: string }
+export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string; /** Set: Cloudflare is the relay (#3004), `secret` is empty. */ cloudflare?: CloudflareTurnKey }
+
+/**
+ * Cloudflare's relay (#3004): UDP first, and TLS on 443 for networks that block UDP. Only two of the addresses it offers, because a browser
+ * asks each one before every match; browsers refuse port 53.
+ */
+const CLOUDFLARE_TURN_URLS = ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'] as const;
+const CLOUDFLARE_STUN_URLS = ['stun:stun.cloudflare.com:3478'] as const;
+/**
+ * Lifetime of an access from Cloudflare, and the least that is left when a player gets it. Cloudflare cuts a running connection when its
+ * access runs out (coturn does not), so what is left must cover the longest match, three hours (`MATCH_LOG_TICKS`). The server ends an
+ * access `TURN_TTL_SECONDS` after its last seat, long before that.
+ */
+export const CLOUDFLARE_TTL_SECONDS = 6 * 3600;
+export const CLOUDFLARE_REUSE_SECONDS = 3 * 3600;
+/** Accesses kept ready while anyone is in a room: two matches that start together. */
+export const CLOUDFLARE_SPARES = 4;
+
+/**
+ * Seats with relay access at the same time: in total, per client address (an IPv4 address or an IPv6 /64) and per network (an IPv6 /56). A seat is
+ * one player in one match. Ten matches behind one address suit a school: six hours on 22 days a month are 238 GB, and 333 GB for a network.
+ */
+export const TURN_SEATS_TOTAL = 200;
+export const TURN_SEATS_PER_ADDRESS = 20;
+export const TURN_SEATS_PER_NETWORK = 28;
+/** Hold time of a seat after its room lost both players. */
+export const SEAT_HOLD_MS = 15 * 60_000;
+
+/**
+ * Relay access stops at this sum for a calendar month (`relay-budget.ts`). Cloudflare's free amount is 1,000 GB a month, and its billing month may
+ * start on any day, so it can hold parts of two calendar months: twice this limit and twice the traffic of all seats still running at the stop stays below it.
+ */
+export const RELAY_BUDGET_BYTES = 350e9;
+/** What the relay sends to one player: 15.7 kB/s measured at the peak (docs/deploy.md), plus the relay's own headers and a margin. */
+export const RELAY_BYTES_PER_SECOND = 25_000;
+
+/** `TURN_PROVIDER`: which relay and STUN server players use. Unset is `own` (coturn). Anything else is a startup error. */
+function usesCloudflare(env: Readonly<Record<string, string | undefined>>): boolean {
+  const value = env.TURN_PROVIDER?.trim().toLowerCase() ?? '';
+  if (!['', 'own', 'cloudflare'].includes(value)) throw new Error('TURN_PROVIDER must be own or cloudflare');
+  return value === 'cloudflare';
+}
+
+/** A missing key does not stop the API: direct matches go on, and `/healthz` says `relay: 'failing'`. A malformed one does; the message never echoes it. */
+function loadCloudflareKey(env: Readonly<Record<string, string | undefined>>): CloudflareTurnKey {
+  const keyId = env.CLOUDFLARE_TURN_KEY_ID?.trim() ?? '', keySecret = env.CLOUDFLARE_TURN_KEY_SECRET?.trim() ?? '';
+  if (!/^[\w-]{0,128}$/.test(keyId)) throw new Error('CLOUDFLARE_TURN_KEY_ID must be letters, digits, - and _');
+  if (!/^[\w.~+/=-]{0,512}$/.test(keySecret)) throw new Error('CLOUDFLARE_TURN_KEY_SECRET must be one token without spaces');
+  return { keyId, keySecret };
+}
 
 /** `scheme:host` or `scheme:host:port` as a browser reads it: at most 128 characters, a port of 1 to 65535, nothing after it. */
 function isIceAddress(url: string, scheme: 'stun' | 'turn'): boolean {
@@ -138,6 +189,7 @@ function isIceAddress(url: string, scheme: 'stun' | 'turn'): boolean {
 
 /** TURN is optional. Partial configuration disables it; a supplied weak secret or malformed enabled URLs fail at startup. */
 export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
+  if (usesCloudflare(env)) return { urls: CLOUDFLARE_TURN_URLS, secret: '', cloudflare: loadCloudflareKey(env) };
   const secret = env.TURN_SECRET ?? '';
   // Checked before the URLs so a weak key never starts silently; the message never echoes the key.
   if (secret && !/^[0-9a-f]{32,}$/i.test(secret)) throw new Error('TURN_SECRET must be at least 32 hexadecimal characters');
@@ -153,10 +205,11 @@ export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>
 
 /**
  * The STUN addresses every signalling socket hears first (#2935). coturn answers STUN on the port of its relay, so they follow from
- * `TURN_URLS`. `STUN_URLS` names others, for example while the relay is switched off. Neither: players connect on local addresses only.
+ * `TURN_URLS`; with `TURN_PROVIDER=cloudflare` it is Cloudflare's. `STUN_URLS` names others, for example while the relay is switched off. Neither: players connect on local addresses only.
  */
 export function loadStunUrls(env: Readonly<Record<string, string | undefined>>): readonly string[] {
-  const own = env.STUN_URLS?.trim();
+  const own = env.STUN_URLS?.trim(), cloudflare = usesCloudflare(env);
+  if (!own && cloudflare) return CLOUDFLARE_STUN_URLS;
   if (!own) return [...new Set(loadTurnConfig(env).urls.filter(url => /^turn:/i.test(url)).map(url => url.replace(/^turn:/i, 'stun:').replace(/\?.*$/, '')))];
   const urls = own.split(',').map(url => url.trim());
   if (urls.length > 4 || !urls.every(url => isIceAddress(url, 'stun'))) throw new Error('STUN_URLS must contain 1..4 STUN URLs (stun:host or stun:host:port) of at most 128 characters');

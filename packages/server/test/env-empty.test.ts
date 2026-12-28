@@ -19,7 +19,7 @@ describe('empty environment values behave like unset', () => {
     expect(loadPoolConfig(emptyFor(['PG_POOL_MAX', 'PG_CONNECT_TIMEOUT_MS', 'PG_STATEMENT_TIMEOUT_MS', 'PG_LOCK_TIMEOUT_MS']))).toEqual(DEFAULT_POOL_CONFIG);
     expect(loadPort({ PORT: '' })).toBe(3000);
     expect(loadSignalBuildIds({ SIGNAL_BUILD_IDS: '' })).toBeUndefined();
-    expect(loadTurnConfig({ TURN_URLS: '', TURN_SECRET: '' })).toEqual({ urls: [], secret: '' });
+    expect(loadTurnConfig({ TURN_URLS: '', TURN_SECRET: '', TURN_PROVIDER: '', CLOUDFLARE_TURN_KEY_ID: '', CLOUDFLARE_TURN_KEY_SECRET: '' })).toEqual({ urls: [], secret: '' });
     expect(parseTrustProxy('')).toBe(false);
   });
 

@@ -7,21 +7,35 @@ import { mkChip } from './chips';
 import { closeButton } from './close-button';
 import { ruleChanges, rulePills } from './rule-pills';
 import { mountModalPopup } from './modal-popup';
+import { questSavingMark } from './quest-icons';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
+
+/** Whole minutes to the end, rounded up and never zero, as days, hours and minutes. */
+function timeParts(endsAt: number, now: number): { days: number; hours: number; minutes: number } {
+  const total = Math.max(1, Math.ceil((endsAt - now) / 60000)), hours = Math.floor(total / 60);
+  return { days: Math.floor(hours / 24), hours: hours % 24, minutes: total % 60 };
+}
 
 /** Human units, never a second-by-second live announcement. */
 export function eventRemaining(endsAt: number, now: number): string {
-  const minutes = Math.max(1, Math.ceil((endsAt - now) / 60000));
-  const hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
-  return days ? t('event.remainingDays', { days, hours: hours % 24 }) : hours ? t('event.remainingHours', { hours, minutes: minutes % 60 }) : t('event.remainingMinutes', { minutes });
+  const { days, hours, minutes } = timeParts(endsAt, now);
+  return days ? t('event.remainingDays', { days, hours }) : hours ? t('event.remainingHours', { hours, minutes }) : t('event.remainingMinutes', { minutes });
 }
 
 /** The banner's short form (#1439): only the largest unit, so the event name and the countdown share one 48 px line. The popup keeps the full sentence. */
 export function eventRemainingShort(endsAt: number, now: number): string {
-  const minutes = Math.max(1, Math.ceil((endsAt - now) / 60000));
-  const hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+  const { days, hours, minutes } = timeParts(endsAt, now);
   return days ? t('event.bannerDays', { days }) : hours ? t('event.bannerHours', { hours }) : t('event.bannerMinutes', { minutes });
 }
+
+/** The short time beside a clock (#2989), "2d 5h", "7h 37m" or "37m": the home strip and the weekend popup. */
+export function eventTimeLeft(endsAt: number, now: number): string {
+  const { days, hours, minutes } = timeParts(endsAt, now);
+  return days ? t('event.shortDays', { days, hours }) : hours ? t('event.shortHours', { hours, minutes }) : t('event.shortMinutes', { minutes });
+}
+
+/** Clock and an empty slot for `eventTimeLeft`; `attr` names the slot. */
+export const timeLeftHtml = (attr: string): string => `<span class="time-left">${questSavingMark()}<span ${attr}></span></span>`;
 
 /** The one end time of the popup (#2822): weekday, date and time on the player's clock, in the format of the chosen language. */
 export function eventEnds(endsAt: number): string {

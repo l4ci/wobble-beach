@@ -62,7 +62,7 @@ async function room(rules: RuleInputs, choice: { who: Who }) {
   };
   const host = make(1, { spectators: () => choice.who }), guest = make(11, { spectators: () => 'friends' });
   link.ends[1].onMessage(m => { if (m.t === 'hello') hellos.push((m as { spectators?: unknown }).spectators); });
-  const end = (i: 0 | 1): PeerLink => ({ channel: link.ends[i], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint: `sha-256 END${i}` });
+  const end = (i: 0 | 1): PeerLink => ({ channel: link.ends[i], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: `sha-256 END${i}` });
   const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
   host.svc.host(rules); await run(100);
   seat(host.sockets[0]!); host.attempts[0]!.opts.onRoom!('ABCD');

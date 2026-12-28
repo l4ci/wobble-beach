@@ -3,10 +3,11 @@ import type { Msg } from '../../types';
 
 export const plScreens = {
   'screens.weekend.title': 'Bonus weekendowy',
-  'screens.weekend.rewards': '×{factor} XP + złoto',
-  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} złoto',
+  'screens.weekend.badge': 'Weekend',
   'screens.weekend.open': 'Pokaż szczegóły bonusu weekendowego',
-  'screens.weekend.rule': 'W sobotę i niedzielę (UTC) każdy mecz daje ×{factor} XP i złoto.',
+  'screens.weekend.rule': 'Każdy mecz, sobota i niedziela (UTC).',
   "screens.fullscreen.homeHint": "Dodaj tę stronę do ekranu głównego, aby grać bez pasków przeglądarki.",
   "screens.settings.fullscreen": "Pełny ekran",
   "screens.fullscreen.title": "Grać na pełnym ekranie?",

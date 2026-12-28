@@ -9,6 +9,7 @@ export const plWeeklyEvent = {
   'event.name.heat-up': 'Rozgrzewka', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Olbrzymy', 'event.name.ants': 'Mrówki',
   'event.name.trampoline': 'Trampolina', 'event.name.moon-wall': 'Księżycowy mur', 'event.name.smash-court': 'Kort smeczy', 'event.name.rubber-ball': 'Gumowa piłka',
   'event.remainingDays': "Do końca: {days} {days|dzień|dni|dni} i {hours} {hours|godzina|godziny|godzin}", 'event.remainingHours': "Do końca: {hours} {hours|godzina|godziny|godzin} i {minutes} {minutes|minuta|minuty|minut}", 'event.remainingMinutes': "Do końca: {minutes} {minutes|minuta|minuty|minut}",
+  'event.shortDays': '{days}d {hours}h', 'event.shortHours': '{hours}h {minutes}m', 'event.shortMinutes': '{minutes}m',
   'event.bannerDays': '{days} {days|dzień|dni|dni}', 'event.bannerHours': '{hours} godz.', 'event.bannerMinutes': '{minutes} min',
   'event.format': "1 set do 15 · 2 punkty przewagi · maksymalnie 3 odbicia",
   'event.ends': 'Koniec: {date}, {time}',
