@@ -180,6 +180,11 @@ const homeCases: LibraryCase[] = [
     { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
     ]),
+  ...([['home-theme-week', 'Home · theme week', 80], ['home-theme-week-last-day', 'Home · theme week, last day', 9]] as const).map(([id, title, hours]) =>
+    home(id, title, 'The violet flag under the profile chip in a theme week (#2950): the ball of the week, its name and its end in words. It opens the wardrobe at the week. Below 390 px width or 375 px height it shows only the ball. It hides in Purist, without a profile, and while the notice of a match in progress takes its place.',
+      { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'
+        ? [{ state: 'week-flag', selector: '#m-week:not([hidden])[data-week="weekFairy"] img[src^="data:"]' }, { state: 'until-sunday', selector: '#m-week-end', text: () => t('menu.week.until') }]
+        : [{ state: 'last-day', selector: '#m-week-end', text: () => t('menu.week.lastDay') }], false, true)),
   home('home-news', 'Home · unread news icon', 'The round news icon at the top right with its unread badge. The clock is pinned to the day after the newest post.', {},
      [
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },

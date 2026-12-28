@@ -414,8 +414,6 @@ export const enLateScreens = {
   "screens.shop.season.weekHeroes": "Superhero Week only",
   "screens.shop.season.weekTime": "Time Travel Week only",
   "screens.inv.week.only": "Only this week",
-  "screens.inv.week.until": "until Sunday",
-  "screens.inv.week.lastDay": "last day",
   "screens.inv.week.note": "It comes back every year. Once you have it, it is yours to keep.",
   "screens.inv.week.sets": "Sets of the week",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

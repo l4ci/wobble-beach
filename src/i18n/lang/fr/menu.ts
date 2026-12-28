@@ -209,5 +209,8 @@ export const frMenu = {
   "menu.setup.help.catchup": "Le joueur qui mène dans le set court plus lentement. Une avance plus grande augmente le ralentissement.",
   "menu.setup.help.speedup": "Le ballon accélère à chaque touche pendant l’échange, jusqu’à une limite. La vitesse repart de zéro à l’échange suivant.",
   "menu.setup.help.jump": "Modifie la hauteur à laquelle les deux joueurs peuvent sauter.",
+  "menu.week.weekFairy": "Semaine des contes",
+  "menu.week.until": "jusqu’à dimanche",
+  "menu.week.lastDay": "dernier jour",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;
