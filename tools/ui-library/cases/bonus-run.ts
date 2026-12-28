@@ -50,7 +50,7 @@ const cardCase: LibraryCase = {
 };
 
 const marksCase: LibraryCase = {
-  ...decl('bonus-run-marks'), title: 'Bonus Run · Pictures and marks', group: 'Foundations', owners: ['m-bonus-run'],
+  ...decl('bonus-run-marks'), presentation: 'atom', title: 'Bonus Run · Pictures and marks', group: 'Foundations', owners: ['m-bonus-run'],
   description: 'Each of the 14 bonuses as a card picture and as a round mark, the strip beside the court during a match and the list on the pause card (#2976). Blue counts for the player, orange for the rivals, green for both.',
   sources: [{ file: 'src/ui/components/run-marks.ts', symbol: 'marksHtml', selector: '.br-marks' }, { file: 'src/ui/components/bonus-art.ts', symbol: 'bonusPictureSvg', selector: '.br-pic' }], obligations: ['The strip in a match is covered by tests/visual/bonus-run.spec.ts.'], capabilities: 'Real markup and styles.',
   expectations: [
