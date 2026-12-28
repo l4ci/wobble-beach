@@ -263,6 +263,86 @@ describe('the dragon', () => {
   });
 });
 
+describe('the stadium', () => {
+  const wide = { x0: -249, x1: 1049, y0: 0 }, upright = { x0: 0, x1: 800, y0: 0 };
+  it('sends the bird more often than the crowd wave, and in every match of three minutes or more', () => {
+    for (const view of [wide, upright]) {
+      let waves = 0, birds = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const { st, env, tick } = world('stadium', seed);
+        env.view = view;
+        let wave = false, bird = false, visits = 0;
+        for (let i = 0; i < 3 * 60 * SECOND; i++) {
+          tick();
+          const w = st.actors.length > 0, b = st.extra!.turn >= 0;
+          if (w && !wave) waves++;
+          if (b && !bird) visits++;
+          wave = w; bird = b;
+        }
+        expect(visits).toBeGreaterThan(0);
+        birds += visits;
+      }
+      expect(birds).toBeGreaterThan(waves);
+    }
+  });
+  it('sends the sweeper once per set break, only where the screen has a strip beside the court', () => {
+    for (const [view, call] of [[wide, 0], [{ ...wide, x0: -150 }, 0], [{ ...wide, x0: -149 }, -1], [upright, -1]] as const) {
+      const { st, env, tick } = world('stadium');
+      env.view = view; tick(); env.match = { ...START, setBreak: 1 }; tick();
+      expect(st.extra!.call).toBe(call);
+      tick(690);
+      expect(st.extra!.call).toBe(-1);
+    }
+  });
+  it('keeps the bird and the sweeper apart', () => {
+    const { st, env, tick } = world('stadium');
+    env.view = wide; tick(); Object.assign(st.extra!, { turn: 100, end: 690 });
+    env.match = { ...START, setBreak: 1 }; tick();
+    expect(st.extra!.call).toBe(-1);
+    const other = world('stadium');
+    other.env.view = wide; other.tick(); other.env.match = { ...START, setBreak: 1 }; other.tick(); other.st.extra!.wait = 0; other.tick(300);
+    expect(other.st.extra).toMatchObject({ turn: -1, call: 300 });
+  });
+  it('waits two to three minutes after the sweeper before the bird comes alone', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const { st, env, tick } = world('stadium', seed);
+      env.view = wide; tick(); env.match = { ...START, setBreak: 1 }; tick();
+      expect(st.extra!.call).toBe(0);
+      st.extra!.wait = 0; tick(690);
+      expect(st.extra).toMatchObject({ call: -1, turn: -1 });
+      expect(st.extra!.wait).toBeGreaterThanOrEqual(120 * SECOND - 1);
+      expect(st.extra!.wait).toBeLessThanOrEqual(180 * SECOND);
+    }
+  });
+  it('lets the sweeper come only when no wave runs or starts while it is out', () => {
+    let came = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { st, env, tick } = world('stadium', seed);
+      env.view = wide; tick(100 * SECOND + seed * 97);
+      env.match = { ...START, setBreak: 1 }; tick();
+      if (st.extra!.call < 0) continue;
+      came++;
+      for (let i = 0; i < 689; i++) { expect(st.actors).toHaveLength(0); tick(); }
+    }
+    expect(came).toBeGreaterThan(30);
+  });
+  it('answers a tap on the bird and on the sweeper, and nothing when both are away', () => {
+    const { st, tick } = world('stadium');
+    tick(); expect(tapExtra(st)).toBe(false);
+    for (const out of [{ turn: 100, end: 690, call: -1 }, { turn: -1, call: 100 }]) {
+      Object.assign(st.extra!, { tap: -1, ...out });
+      expect(tapExtra(st)).toBe(true);
+      expect(tapExtra(st)).toBe(false);
+    }
+  });
+  it('shows neither with reduced motion', () => {
+    const { st, env, tick } = world('stadium');
+    env.view = wide; env.reducedMotion = true; tick(5 * 60 * SECOND);
+    env.match = { ...START, setBreak: 1 }; tick();
+    expect(st.extra).toMatchObject({ turn: -1, call: -1, turns: 0 });
+  });
+});
+
 describe('the lighthouse keeper', () => {
   it('pulls out the next thing after a turn and after a tap', () => {
     const { st, tick } = world('cove');
