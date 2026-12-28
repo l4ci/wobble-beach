@@ -2,6 +2,7 @@ import type { Profile } from '../config/types';
 import type { QuestState } from '../config/quests';
 import type { MatchStats, Side } from '../sim/types';
 import { matchLiveness } from '../game/match-liveness';
+import { loadLateTexts } from '../i18n';
 import type { Session } from '../game/state';
 import type { ScoredDeparture } from '../game/online-terminal';
 import type { SaveRepository, SaveResult } from '../storage/repository';
@@ -106,6 +107,9 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
       if (S.profile && foreground()) {
         visited?.(S.profile.id);
         await quests.activate(S.profile.id, true);
+        // A wear quest names an item on the first screen, and item names are late texts (#2947): the boot waits for texts asked for here.
+        const shown = quests.view(S.profile.id)?.state;
+        if (shown && [...shown.daily.quests, ...shown.weekly.quests].some(q => q.params.item)) void loadLateTexts().catch(() => undefined);
       }
     },
     activateQuestProfile(): void {

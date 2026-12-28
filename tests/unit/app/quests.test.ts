@@ -16,7 +16,9 @@ const api = vi.hoisted(() => ({
   retry: vi.fn(),
   dispose: vi.fn()
 }));
+const loadLateTexts = vi.hoisted(() => vi.fn(async () => { }));
 vi.mock('../../../src/app/quest-service', () => ({ createQuestService: () => api }));
+vi.mock('../../../src/i18n', async original => ({ ...await original<typeof import('../../../src/i18n')>(), loadLateTexts }));
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -181,4 +183,11 @@ describe('abandon rule at the quest module seam', () => {
     binding.observeQuestMatch();
     expect(api.abandon).not.toHaveBeenCalled();
   });
+});
+// Item names come with the late texts (#2947); the boot waits for texts that were asked for, so the first screen shows no raw id.
+it.each([[[{ params: { item: 'musketeerhat' } }], 1], [[{ params: { ball: 'ball:golf' } }], 0]] as const)('asks for the late texts at the start only for a quest that names an item', async (daily, calls) => {
+  const { binding } = await fixture();
+  api.view.mockReturnValue({ state: { daily: { quests: daily }, weekly: { quests: [] } } });
+  await binding.initializeQuests();
+  expect(loadLateTexts).toHaveBeenCalledTimes(calls);
 });

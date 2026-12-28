@@ -67,6 +67,13 @@ describe('texts of the late screens', () => {
     expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.(news\.(title|prev|next)|tour\.\w+|tsetup\.(title|format|start|addPlayer)))$/.test(key))).toEqual([]);
   });
 
+  // Every costume adds names in eight languages, so they must not grow the first load (#2947).
+  it('keeps the names of items, colours, sets, categories and seasons out of the start', () => {
+    const names = (texts: Record<string, unknown>): string[] => Object.keys(texts).filter(key => /^screens\.(item|variant|cosmeticSet|setCategory|part|inv\.cat|shop\.season(Name)?)\./.test(key));
+    expect(names(table(START_TEXTS, 'de'))).toEqual([]);
+    expect(names(table(LATE_FILES, 'de')).length).toBeGreaterThan(300);
+  });
+
   // A late key on the first screen would show its name until the late part is there.
   it('holds no text the start, or later code that is no late screen, can show', () => {
     for (const file of LATER) expect(START.has(file), file).toBe(false);
