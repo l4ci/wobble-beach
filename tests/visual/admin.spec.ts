@@ -373,6 +373,29 @@ for (const lang of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr'] as const) te
   }
 });
 
+test('2982 the six tabs stand in two rows of three on phones, each 44 px high to the finger, and in one row above @mobile', async ({ page }) => {
+  await setup(page, 'fr');
+  await openAdmin(page);
+  await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
+  for (const [width, rows] of [[320, 2], [390, 2], [600, 2], [768, 1], [1280, 1]] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    const seen = await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => {
+      const box = tabs.map(tab => tab.getBoundingClientRect()), row = tabs[0]!.parentElement!.getBoundingClientRect();
+      return {
+        tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), inside: box.every(b => b.left >= row.left && b.right <= row.right),
+        // 21.5 px above and below its middle a finger still meets the same tab.
+        touch: tabs.every((tab, i) => [-21.5, 21.5].every(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, (box[i]!.top + box[i]!.bottom) / 2 + dy) === tab)),
+      };
+    });
+    expect(seen, `${width}`).toMatchObject({ inside: true, touch: true });
+    expect(new Set(seen.tops).size, `rows at ${width}`).toBe(rows);
+    if (rows === 2) {
+      expect(new Set(seen.tops.slice(0, 3)).size, `first row at ${width}`).toBe(1);
+      expect(Math.max(...seen.widths) - Math.min(...seen.widths), `columns at ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 for (const [status, target] of [[500, '#admin-refresh'], [429, '#admin-tab-playtest']] as const)
   test(`2982 after a failed next page (${status}) the focus is on a button that works @desktop`, async ({ page }) => {
     await setup(page, 'en');
