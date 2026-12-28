@@ -249,6 +249,19 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | wizardrobe | body | 240 | Starfish | ![wizardrobe](../item-images/wizardrobe.png) | – | – |
 | flamingohood | head-top | 130 | Shell | ![flamingohood](../item-images/flamingohood.png) | – | – |
 | flamingobody | body | 240 | Starfish | ![flamingobody](../item-images/flamingobody.png) | – | – |
+| dragonhood | head-top | 130 | Shell | ![dragonhood](../item-images/dragonhood.png) | – | – |
+| dragonflame | mouth | 90 | Shell | ![dragonflame](../item-images/dragonflame.png) | – | – |
+| dragonbody | body | 240 | Starfish | ![dragonbody](../item-images/dragonbody.png) | – | – |
+| alienantennae | head-top | 130 | Shell | ![alienantennae](../item-images/alienantennae.png) | – | – |
+| alieneyes | eyes | 90 | Shell | ![alieneyes](../item-images/alieneyes.png) | – | – |
+| aliensuit | body | 240 | Starfish | ![aliensuit](../item-images/aliensuit.png) | – | – |
+| clownwig | hair | 110 | Shell | ![clownwig](../item-images/clownwig.png) | – | – |
+| clownsuit | body | 240 | Starfish | ![clownsuit](../item-images/clownsuit.png) | – | – |
+| farmerhat | head-top | 130 | Shell | ![farmerhat](../item-images/farmerhat.png) | – | – |
+| farmerstraw | mouth | 20 | Pebble | ![farmerstraw](../item-images/farmerstraw.png) | – | – |
+| farmeroveralls | body | 240 | Starfish | ![farmeroveralls](../item-images/farmeroveralls.png) | – | – |
+| hardhat | head-top | 130 | Shell | ![hardhat](../item-images/hardhat.png) | – | – |
+| buildervest | body | 240 | Starfish | ![buildervest](../item-images/buildervest.png) | – | – |
 
 ## Level rewards
 

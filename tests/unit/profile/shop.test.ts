@@ -49,9 +49,9 @@ describe('shopItems', () => {
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
     ]);
   });
-  it('sells ten permanent eye styles, nine of them in blue, green, brown and purple', () => {
+  it('sells eleven permanent eye styles, nine of them in blue, green, brown and purple', () => {
     const eyes = bodyItems().filter(i => i.slot === 'eyes');
-    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes', 'roboteyes']);
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes', 'roboteyes', 'alieneyes']);
     for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']) {
       expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
         part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
