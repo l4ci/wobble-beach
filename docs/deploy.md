@@ -349,7 +349,7 @@ After a playtest match a player can rate the new moves and leave a comment of up
 
 `PLAYTEST_VOTES=off` in `deploy/.env` stops only the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
 
-Read the result (read-only):
+Admins read the result in the game: Admin, tab Playtest. It shows the thumbs per move, the finished matches of signed-in players and the comments, 50 per page, and filters votes and comments by controls and by bot or online. The same figures on the server (read-only):
 
 ```sh
 docker compose -f deploy/docker-compose.yml exec api node dist/playtest-report.mjs

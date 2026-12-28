@@ -206,3 +206,20 @@ it('2374 renders older server rows unchanged and escapes published names', () =>
   expect(d.get('admin-account-list').innerHTML).toContain('&lt;img src=x&gt;</a>');
   expect(d.get('admin-account-list').innerHTML).not.toContain('<img');
 });
+
+it('2982 the Playtest tab shows its own data only, with their time', () => {
+  setLang('en');
+  expect(adminFigures(stats, 'playtest')).toBe('');
+  const d = dom(), asOf = '2026-12-28T10:00:00.000Z';
+  const votes = { asOf, votesOn: true, players: 0, matches: { bot: 0, online: 0 }, moves: { crouch: { up: 0, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 0 } }, comments: [], nextCursor: null };
+  const c = context({ allowed: true, stats, status: 'ready' });
+  Object.assign(c.ctx.cloud!.admin.view, { playtest: votes, playtestStatus: 'ready' });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); d.get('admin-tab-playtest').fire('click');
+  expect(c.ctx.cloud!.admin.loadPlaytest).toHaveBeenCalledWith({});
+  expect(d.get('admin-figures').innerHTML).toBe('');
+  expect(d.get('admin-asof').textContent).toContain('2026');
+  expect(d.get('admin-asof').textContent).toContain('12/28');
+  d.get('admin-tab-home').fire('click');
+  expect(d.get('admin-asof').textContent).toContain('11/3');
+});

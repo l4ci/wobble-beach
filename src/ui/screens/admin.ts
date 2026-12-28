@@ -127,6 +127,7 @@ const chartsOf = (specs: ChartSpec[], id: string) => specs.find(c => c.spec.id =
 
 /** Only known aggregate keys enter the screen; zeros and unknowns stay distinct. */
 export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 7 | 30 = 7, view: AdminChartView = {}): string {
+  if (tab === 'playtest') return '';   // its own data, not the statistics (admin-playtest.ts)
   const charts = adminCharts(stats, tab, period, view);
   function group(name: AdminGroup, hint?: TextKey): string {
     const values: Record<string, number | null> = stats[name];
@@ -234,7 +235,8 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
       $(`admin-period-${days}`).setAttribute('aria-pressed', String(period === days));
     }
     $('admin-go-statistics').hidden = tab !== 'home';
-    $('admin-asof').textContent = stats ? t('admin.asOf', { time: new Date(stats.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
+    const shown = tab === 'playtest' ? view?.playtest : stats;
+    $('admin-asof').textContent = shown ? t('admin.asOf', { time: new Date(shown.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-status').textContent = !allowed ? t('admin.denied') : view.status === 'ready' ? '' : t(`admin.${view.status}`);
     $('admin-figures').setAttribute('aria-busy', String(view?.status === 'loading'));
     const page = allowed ? view.accounts : null;

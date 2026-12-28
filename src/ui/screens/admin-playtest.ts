@@ -14,7 +14,7 @@ const count = (n: number): string => n.toLocaleString(getLang());
 
 /** The Playtest tab of the admin screen (#2982). The chips stay in place, so a click on one keeps the focus while the answer loads. */
 export const ADMIN_PLAYTEST_HTML = `<section id="admin-playtest" class="sect" hidden>
-    ${GROUPS.map(g => `<div class="admin-periods" id="admin-playtest-${g}" role="group">${CHOICES[g].map(c => `<button class="chip" data-choice="${c}"></button>`).join('')}</div>`).join('')}
+    ${GROUPS.map(g => `<div class="admin-periods" id="admin-playtest-${g}" role="group" aria-labelledby="admin-playtest-${g}-name"><span class="ap-name" id="admin-playtest-${g}-name"></span>${CHOICES[g].map(c => `<button class="chip" data-choice="${c}"></button>`).join('')}</div>`).join('')}
     <p id="admin-playtest-status" role="status" aria-live="polite"></p>
     <div id="admin-playtest-body"></div>
     <button id="admin-playtest-next" class="btn" data-i18n="admin.playtest.next" hidden></button>
@@ -57,7 +57,7 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined): { render(a
     $('admin-playtest').hidden = !active || !allowed;
     if (!active) return;
     for (const g of GROUPS) {
-      $(`admin-playtest-${g}`).setAttribute('aria-label', name(g));
+      $(`admin-playtest-${g}-name`).textContent = name(g);
       for (const chip of chips(g)) {
         chip.textContent = name(chip.dataset.choice as AdminPlaytestName);
         chip.setAttribute('aria-pressed', String(chip.dataset.choice === filter[g]));

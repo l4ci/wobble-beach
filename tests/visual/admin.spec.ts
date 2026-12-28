@@ -81,7 +81,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(4);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(5);
     await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
     expect(state.hits).not.toContain('/api/admin/accounts');
@@ -290,6 +290,7 @@ test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and ro
   await page.locator('#admin-tab-playtest').click();
   const crouch = page.locator('[data-move="crouch"]'), text = page.locator('.ap-text');
   await expect(crouch.locator('dd')).toHaveText('75%');
+  await expect(page.locator('#admin-figures')).toBeEmpty();
   await expect(text).toContainText('<b>x</b> https://example.com');
   await expect(page.locator('#admin-playtest-body a, .ap-text *')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -308,4 +309,17 @@ test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and ro
   state.revoke(); await page.locator('#admin-refresh').click();
   await expect(page.locator('#admin-playtest')).toBeHidden();
   expect(state.errors).toEqual([]);
+});
+
+test('2982 five tabs keep their words whole on narrow phones @mobile', async ({ page }) => {
+  await setup(page, 'es');
+  await openAdmin(page);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => tabs.filter(tab => {
+      const text = document.createRange(); text.selectNodeContents(tab);
+      const word = text.getBoundingClientRect(), own = tab.getBoundingClientRect(), row = tab.parentElement!.getBoundingClientRect();
+      return text.getClientRects().length > 1 || word.left < own.left || word.right > own.right || own.right > row.right;
+    }).map(tab => tab.textContent)), `${width}`).toEqual([]);
+  }
 });
