@@ -46,7 +46,8 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(page.locator('.br-card')).toHaveCount(3);
   await go.click({ force: true });   // nothing chosen yet: the button (`aria-disabled`) only says what to do
   await expect(page.locator('.br-card')).toHaveCount(3);
-  const chosen = page.locator('.br-card').first(), name = await chosen.locator('strong').innerText();
+  // The offer is random: Head Start gives points that are not paid, and the Second Chance would give the lost match back.
+  const chosen = page.locator('.br-card:not([data-bonus="start"],[data-bonus="second"])').first(), name = await chosen.locator('strong').innerText();
   await chosen.click();
   await expect(chosen).toHaveAttribute('aria-pressed', 'true');
   await go.click();

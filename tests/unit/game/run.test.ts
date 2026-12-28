@@ -22,21 +22,24 @@ describe('#2976 the offer after a win', () => {
     expect(new Set(Array.from({ length: 30 }, (_, seed) => runOffer(seed, 1, [], []).join())).size).toBeGreaterThan(15);
   });
   it('keeps its rules in 1,000 random runs of 32 wins, until nothing is left', () => {
+    const broken: string[] = [];   // one check at the end: an `expect` per rule and offer took most of the time
     for (let seed = 0; seed < 1000; seed++) {
       let before: readonly RunBonusId[] = [];
       const end = play(seed, 32, ({ offer, picks, wins }) => {
-        const o = offer!, left = (Object.keys(RUN_BONUSES) as RunBonusId[]).filter(id => runPicksAllowed([...picks, id]) && (id !== 'second' || wins >= 3)), at = `seed ${seed} win ${wins}: ${o.join()}`;
-        expect(o.length, at).toBe(Math.min(3, left.length));
-        expect(new Set(o).size, at).toBe(o.length);
-        expect(o.every(id => left.includes(id)), at).toBe(true);
+        const o = offer!, left = (Object.keys(RUN_BONUSES) as RunBonusId[]).filter(id => runPicksAllowed([...picks, id]) && (id !== 'second' || wins >= 3));
+        const rule = (name: string, holds: boolean): void => { if (!holds) broken.push(`${name}: seed ${seed} win ${wins}: ${o.join()}`); };
+        rule('three, or all that is left', o.length === Math.min(3, left.length));
+        rule('no bonus twice', new Set(o).size === o.length);
+        rule('only allowed ones', o.every(id => left.includes(id)));
         const mine = left.filter(id => group(id) === 'you').length;
-        if (mine) expect(o.some(id => group(id) === 'you'), at).toBe(true);
-        if (mine >= 3) for (const g of ['rival', 'both'] as const) expect(o.filter(id => group(id) === g).length, at).toBeLessThanOrEqual(1);
-        if (left.some(id => !before.includes(id))) expect(o.some(id => !before.includes(id)), at).toBe(true);
+        rule('one for the player', !mine || o.some(id => group(id) === 'you'));
+        rule('at most one of each other group', mine < 3 || (['rival', 'both'] as const).every(g => o.filter(id => group(id) === g).length <= 1));
+        rule('one that was not offered last time', !left.some(id => !before.includes(id)) || o.some(id => !before.includes(id)));
         before = o;
       });
-      expect(runPicksAllowed(end.picks)).toBe(true);
+      if (!runPicksAllowed(end.picks)) broken.push(`picks of seed ${seed}`);
     }
+    expect(broken).toEqual([]);
   });
 });
 
