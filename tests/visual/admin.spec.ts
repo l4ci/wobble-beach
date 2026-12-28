@@ -85,7 +85,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(5);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
     await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
     expect(state.hits).not.toContain('/api/admin/accounts');
@@ -379,17 +379,20 @@ test('2982 the six tabs stand in two rows of three on phones, each 44 px high to
   await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
   for (const [width, rows] of [[320, 2], [390, 2], [600, 2], [768, 1], [1280, 1]] as const) {
     await page.setViewportSize({ width, height: 700 });
+    // The page follows a new window size a moment later.
+    await expect.poll(() => page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size), { message: `rows at ${width}` }).toBe(rows);
     const seen = await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => {
       const box = tabs.map(tab => tab.getBoundingClientRect()), row = tabs[0]!.parentElement!.getBoundingClientRect();
       return {
-        tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), inside: box.every(b => b.left >= row.left && b.right <= row.right),
-        // 21.5 px above and below its middle a finger still meets the same tab.
-        touch: tabs.every((tab, i) => [-21.5, 21.5].every(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, (box[i]!.top + box[i]!.bottom) / 2 + dy) === tab)),
+        tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), height: Math.min(...box.map(b => Math.round(b.height))), inside: box.every(b => b.left >= row.left && b.right <= row.right),
+        // 21 px above and below its middle a finger still meets the same tab; the browser rounds a point on the edge of two rows to the next one.
+        missed: tabs.flatMap((tab, i) => [-21, 21].map(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, (box[i]!.top + box[i]!.bottom) / 2 + dy))
+          .filter(hit => hit !== tab).map(hit => `${tab.id}: ${hit?.id || hit?.className} (${Math.round(box[i]!.top)}, ${Math.round(box[i]!.height)})`)),
       };
     });
-    expect(seen, `${width}`).toMatchObject({ inside: true, touch: true });
-    expect(new Set(seen.tops).size, `rows at ${width}`).toBe(rows);
+    expect(seen, `${width}`).toMatchObject({ inside: true, missed: [] });
     if (rows === 2) {
+      expect(seen.height, `height at ${width}`).toBeGreaterThanOrEqual(44);
       expect(new Set(seen.tops.slice(0, 3)).size, `first row at ${width}`).toBe(1);
       expect(Math.max(...seen.widths) - Math.min(...seen.widths), `columns at ${width}`).toBeLessThanOrEqual(1);
     }
