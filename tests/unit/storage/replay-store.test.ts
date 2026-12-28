@@ -4,6 +4,9 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { KEYS } from '../../../src/storage/keys';
 import { KvRepository, type KeyValueStore } from '../../../src/storage/kv-repository';
 import { decodeReplay, encodeReplay, type ReplayDoc } from '../../../src/storage/replay-codec';
+import { fromFlags } from '../../../src/sim/input-frame';
+import { quantAxis } from '../../../src/sim/input-grid';
+import type { PlaceFrames } from '../../../src/sim/replay';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch, type InputLog } from '../../../src/sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
@@ -85,6 +88,19 @@ describe('bounded replay persistence', () => {
     expect(utf8(body)).toBeGreaterThan(REPLAY_BODY_BYTES);
     expect(store.save(doc)).toBe(false);
     expect(values.size).toBe(0);
+  });
+
+  it('keeps the densest 10 minutes of four people (#3000), also through the next save: such a replay never uploads', () => {
+    const r = seededRng(7), frame = () => fromFlags(Math.floor(r.next() * 16), quantAxis(r.next() * 2 - 1), null);
+    const frames = Array.from({ length: 36_000 }, () => [frame(), frame(), frame(), frame()] as unknown as PlaceFrames);
+    const team = (id: string, more = 0) => ({ ...encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: 1, team: { v: 1, bots: [false, false, false, false] } }, frames }, metaOf(id, 0)), build: 'x'.repeat(more + 1) });
+    const { kv } = storage(), store = new ReplayStore(kv), doc = team('1');
+    expect(utf8(JSON.stringify(doc))).toBeGreaterThan(REPLAY_BODY_BYTES);
+    expect(store.save(doc)).toBe(true);
+    expect(store.save(fixture('2'))).toBe(true);
+    expect(store.list().map(d => d.id)).toEqual(['2', '1']);
+    expect(store.load('1')).toEqual(doc);
+    expect(store.save(team('3', 200_000))).toBe(false);   // it still has a limit
   });
 
   it('clears a stale reserve filler left by a crash', () => {
