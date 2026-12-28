@@ -149,7 +149,10 @@ export function wire(core: AppCore): Wired {
   const perf = createPerfOverlay({
     app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
     visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()),
-    line: { limit: () => matchScreensSlot.ref.perfLine.limit(), moved: bottom => matchScreensSlot.ref.perfLine.moved(bottom) },
+    line: {
+      home: () => menuSlot.ref.menu.menuOpen() && routing.router.visible() === 'm-step1',
+      limit: () => matchScreensSlot.ref.perfLine.limit(), moved: bottom => matchScreensSlot.ref.perfLine.moved(bottom),
+    },
   });
   const context = buildUiContext({
     challenges, live, cup, invites, perf,

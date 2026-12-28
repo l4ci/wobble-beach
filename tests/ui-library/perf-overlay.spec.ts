@@ -60,7 +60,11 @@ test('performance overlay: leaves out the least important values where the line 
   await page.evaluate(view => window.__perfView!(view), WIDE);
   for (const part of ['.po-wait', '.po-transport', '.po-jitter', '.po-frame', '.po-step', '.po-path']) await expect(page.locator(`#perf-overlay ${part}`)).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.evaluate(view => window.__perfView!(view), WIDE);
+  // The toolbar reports its new place after the resize; the app draws again half a second later.
+  await expect(async () => {
+    await page.evaluate(view => window.__perfView!(view), WIDE);
+    await expect(page.locator('#perf-overlay .po-wait')).toBeVisible({ timeout: 100 });
+  }).toPass();
   await expect(page.locator('#perf-overlay')).toHaveText(/^120 FPS · 128\.4 ms.* · 1320 ms ± 1170 ms.* · TCP.*118/);
   for (const part of ['.po-wait', '.po-transport', '.po-jitter', '.po-frame', '.po-step', '.po-path']) await expect(page.locator(`#perf-overlay ${part}`)).toBeVisible();
 });

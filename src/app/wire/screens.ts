@@ -187,7 +187,7 @@ export interface MatchScreens {
   linkStatus: ReturnType<typeof mountLinkStatus>;
   /** Where the canvas draws the score block, in CSS pixels; null without a match. */
   /** What the line of the performance overlay needs from the match screen. */
-  perfLine: PerfLinePorts;
+  perfLine: Omit<PerfLinePorts, 'home'>;
   /** The eye with the number of spectators, for the two players (#2895). */
   matchViewers: ReturnType<typeof mountMatchViewers>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
@@ -361,6 +361,6 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
   const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); }, line: hud.line });
   const rotateHint = mountRotateHint(document.body);
-  const perfLine: PerfLinePorts = { limit: () => matchViewers.left() ?? appControls.bounds()?.x, moved: hud.setLine };
+  const perfLine: MatchScreens['perfLine'] = { limit: () => matchViewers.left() ?? appControls.bounds()?.x, moved: hud.setLine };
   return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, perfLine, matchViewers, onlinePause, appControls, hud, showControlHint };
 }

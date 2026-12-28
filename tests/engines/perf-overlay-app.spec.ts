@@ -17,7 +17,7 @@ async function display(page: Page): Promise<void> {
   await page.click('#settings-tab-display');
 }
 /** One line at the top centre that touches no control on screen (#3068). */
-async function expectLine(page: Page, label: string): Promise<void> {
+async function expectLine(page: Page, label: string, home = false): Promise<void> {
   const seen = await page.evaluate(() => {
     const rect = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
     const own = rect(document.querySelector('#perf-overlay')!);
@@ -30,7 +30,7 @@ async function expectLine(page: Page, label: string): Promise<void> {
   });
   expect(seen.hit, label).toEqual([]);
   expect(seen.own.bottom - seen.own.top, `${label}: one line`).toBeLessThanOrEqual(18);
-  expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
+  if (!home) expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
 }
 async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
 
@@ -50,7 +50,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   for (const [width, height] of SIZES) {
     await a.page.setViewportSize({ width, height });
     await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
-    await expectLine(a.page, `main menu at ${width}x${height}`);
+    await expectLine(a.page, `main menu at ${width}x${height}`, true);
     await a.page.screenshot({ path: info.outputPath(`menu-${width}x${height}.png`) });
   }
   await a.page.setViewportSize(shown);
@@ -126,4 +126,25 @@ test('shows the real connection to the player with the switch on, and keeps the 
   await expect(a.page.locator('#settings-perf')).toBeHidden();
   expect(await stored(a.page)).toBeNull();
   expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('is one line clear of the controls in a bot match and on its pause card', async ({ browser }, info) => {
+  test.setTimeout(60_000);
+  const { page, errors } = await openApp(browser, 'Anna');
+  page.setDefaultTimeout(10_000);
+  await display(page); await toggle(page); await page.keyboard.press('Escape');
+  await expect(page.locator('#perf-overlay')).toHaveAttribute('data-home', '');
+  await page.click('#m-playbig');   // a new player's first PLAY starts the match
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#perf-overlay')).not.toHaveAttribute('data-home');
+  await expectLine(page, 'bot match');
+  await page.click('#menubtn');
+  await expect(page.locator('#p-main')).toBeVisible();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(page, `pause at ${width}x${height}`);
+    await page.screenshot({ path: info.outputPath(`pause-${width}x${height}.png`) });
+  }
+  expect(errors).toEqual([]);
 });

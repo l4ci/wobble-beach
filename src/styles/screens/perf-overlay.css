@@ -2,6 +2,9 @@
 /* One line above the score (#3068), and under every menu card, as the counter on the canvas was: it never takes the place of a control. */
 #perf-overlay{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:19;display:flex;gap:8px;width:max-content;pointer-events:none;box-sizing:border-box;padding:0 7px;border-radius:8px;background:rgba(var(--overlay-rgb),.74);color:#fff;font:600 11px/16px Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre}
 #perf-overlay[hidden],#perf-overlay [hidden]{display:none}
+/* Main menu: under the profile button. On a narrow screen the logo leaves room for the frame rate only. */
+#perf-overlay[data-home]{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 10px);left:max(12px,env(safe-area-inset-left));transform:none}
+@media (max-width:520px){#perf-overlay[data-home] .po-frame{display:none}}
 #perf-overlay [data-rate=good]{color:#9f9}
 #perf-overlay [data-rate=fair]{color:var(--sun)}
 #perf-overlay [data-rate=poor]{color:#ffa29b}
