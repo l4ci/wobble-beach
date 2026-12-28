@@ -23,6 +23,7 @@ export const itCup = {
   'cup.needMore': "Puoi iniziare da 3 giocatori in su.",
   'cup.guestPay': "Le partite con un ospite non danno né oro né XP.",
   'cup.waitHost': "{name} avvia il torneo.",
+  'cup.watchNote': "Qui tutti possono guardare le partite.",
   'cup.leave': "Lascia la stanza",
   'cup.giveUp': "Abbandona",
   'cup.giveUpAsk': "Vuoi davvero abbandonare? Sei fuori e il tuo avversario avanza.",

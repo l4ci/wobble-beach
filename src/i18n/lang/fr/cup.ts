@@ -23,6 +23,7 @@ export const frCup = {
   'cup.needMore': "Tu peux lancer à partir de 3 joueurs.",
   'cup.guestPay': "Les matchs avec un invité ne rapportent ni or ni XP.",
   'cup.waitHost': "{name} lance le tournoi.",
+  'cup.watchNote': "Tous ici peuvent regarder les matchs.",
   'cup.leave': "Quitter la salle",
   'cup.giveUp': "Abandonner",
   'cup.giveUpAsk': "Vraiment abandonner\u202f? Tu es éliminé et ton adversaire avance.",
