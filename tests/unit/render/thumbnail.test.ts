@@ -53,6 +53,13 @@ it.each([['dragonhood', -36, 40], ['alienantennae', -34, 35], ['farmerhat', -27,
   expect(-y - half).toBeLessThanOrEqual(crown.y + top);
   expect(-x + half).toBeGreaterThanOrEqual(crown.x + side);
 });
+it('shows the knot of eyemask in its tile, which ends outside the head (#2947)', () => {
+  const { ctx, calls } = recordingCanvas();
+  drawItemThumb(ctx, 64, 'eyemask', PALETTES.Blau);
+  const half = 32 / (calls.find(c => c[0] === 'scale')![1] as number), [, x] = calls[3] as [string, number, number];
+  const eyes = anchorFrames(blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0), 0, 0, 0, PALETTES.Blau, 0)['eye-line'];
+  expect(-x - half).toBeLessThanOrEqual(eyes.x - 42);
+});
 it('set colour overrides the player palette and draws the snow texture', () => {
   const { ctx, calls } = recordingCanvas();
   drawSetThumb(ctx, 64, ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann'], PALETTES.Blau);

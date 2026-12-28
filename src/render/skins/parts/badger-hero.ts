@@ -2,7 +2,7 @@ import { beginBody } from '../body-transform';
 import type { SkinPart } from '../types';
 import { edgesAt, facingEdges } from '../wrap-band';
 import { fillStroke } from './hat';
-import { beginHelmet, eyeOpening, inFaceFrame, maskInside } from './helmet-face';
+import { beginHelmet, inFaceFrame, maskInside, maskOpening, mouthEdge } from './helmet-face';
 import { dot } from '../../drawing-primitives';
 
 const WHITE = '#f6f4ee', BLACK = '#2b2a30', EDGE = '#4c4a52', PINK = '#d99aa0';
@@ -20,7 +20,7 @@ export const badgermask: SkinPart = {
   id: 'badgermask', anchor: 'head-top', swatch: WHITE,
   drawBehind(ctx, f) { maskInside(ctx, f, BLACK, hood); },
   draw(ctx, f) {
-    beginHelmet(ctx, f, eyeOpening, 1.8);
+    beginHelmet(ctx, f, maskOpening, 1.8);
     for (const x of [-21, 23]) { dot(ctx, x, -3, 6.6, BLACK, EDGE, 1.8); dot(ctx, x, -2, 3, PINK); }
     hood(ctx); ctx.fillStyle = WHITE; ctx.fill();
     ctx.save(); hood(ctx); ctx.clip(); ctx.fillStyle = BLACK;
@@ -29,7 +29,8 @@ export const badgermask: SkinPart = {
     ctx.restore();
     hood(ctx); ctx.strokeStyle = EDGE; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.restore();
-    inFaceFrame(ctx, f, c => { c.beginPath(); c.ellipse(0, 9.2, 3.6, 2.5, 0, 0, Math.PI * 2); c.lineWidth = 1; fillStroke(c, BLACK, '#17161a'); });
+    mouthEdge(ctx, f, EDGE, hood);
+    inFaceFrame(ctx, f, c => { c.beginPath(); c.ellipse(0, 7.8, 3.6, 2.4, 0, 0, Math.PI * 2); c.lineWidth = 1; fillStroke(c, BLACK, '#17161a'); });
   },
 };
 

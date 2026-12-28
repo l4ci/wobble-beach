@@ -30,8 +30,8 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   if (part) {
     const envelope = fitFrameFor(part.id, part.anchor);
     // Cheek ink is wholly inside the head. Its facing-union fit envelope must
-    // not enlarge the approved head crop merely because the eye anchor moves. Ink of `drawOver` ends outside the head (#2947).
-    const clippedCheeks = part.clipToBody && !part.drawOver && part.anchor === 'eye-line';
+    // not enlarge the approved head crop merely because the eye anchor moves.
+    const clippedCheeks = part.clipToBody && part.anchor === 'eye-line';
     if (envelope !== SLOT_FRAMES[part.anchor] && !clippedCheeks) {
       const f = frames[part.anchor], pad = 4;
       const x0 = Math.min(-windowSize / 2, f.x + envelope.x0 - pad), x1 = Math.max(windowSize / 2, f.x + envelope.x1 + pad);
