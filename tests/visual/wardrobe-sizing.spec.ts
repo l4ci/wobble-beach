@@ -4,8 +4,8 @@ import { pickTab } from './wardrobe-tabs';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS, unlockedWardrobe } from './presets';
-import { deScreens } from '../../src/i18n/lang/de/screens';
-import { esScreens } from '../../src/i18n/lang/es/screens';
+import { deCosmetics } from '../../src/i18n/lang/de/cosmetics';
+import { esCosmetics } from '../../src/i18n/lang/es/cosmetics';
 import { waitForStable } from './wait-for-state';
 import { editProfiles } from './seed-save';
 import { expectPx } from '../support/menu-scale';
@@ -224,7 +224,7 @@ function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
     'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }) };
 }
 
-const LONG_NAMES = { de: deScreens, es: esScreens } as const;
+const LONG_NAMES = { de: deCosmetics, es: esCosmetics } as const;
 
 // #2295, #2814 (maintainer decision 2026-12-24, replaces the ellipsis of 2026-12-11): a roomy tile name takes at most two lines and a longer
 // one gets smaller, so every tile keeps one height in every language and the tile shows the full name, as its accessible name and the item panel do.
