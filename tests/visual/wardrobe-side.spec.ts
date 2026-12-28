@@ -21,14 +21,17 @@ const chosen = (page: Page) => page.locator('#inv-cats [aria-selected="true"]');
 const button = (page: Page, tab: string) => page.locator(`#inv-cats [data-chip="${tab}"]`);
 const measure = (page: Page) => page.evaluate(() => {
   const el = (q: string) => document.querySelector<HTMLElement>(q)!, box = (q: string) => el(q).getBoundingClientRect();
-  const card = box('#cardwrap'), zoom = card.width / el('#cardwrap').offsetWidth, edge = parseFloat(getComputedStyle(el('#cardwrap')).borderLeftWidth) * zoom;
+  const card = box('#cardwrap'), zoom = card.width / el('#cardwrap').offsetWidth;
+  // The inside of the outline as it is laid out: under a zoom the engines round a border and name its width differently.
+  const probe = el('#cardwrap').appendChild(document.createElement('i')); probe.style.cssText = 'position:absolute;inset:0;margin:0';
+  const inside = probe.getBoundingClientRect(); probe.remove();
   const nav = el('#inv-cats'), strip = nav.getBoundingClientRect(), chips = [...nav.querySelectorAll('.chip')].map(c => c.getBoundingClientRect());
   const grid = box('#inv-grid'), foot = box('#inv-foot'), end = Math.min(grid.bottom, foot.height ? foot.top : innerHeight);
   const tiles = [...document.querySelectorAll('#inv-grid .inv-tile')].map(t => t.getBoundingClientRect()), picked = el('#inv-grid .inv-tile.picked')?.getBoundingClientRect();
   const inner = (q: string) => { const b = document.querySelector(q)?.getBoundingClientRect(); if (!b) return false; return b.left >= card.left && b.right <= innerWidth + 1 && b.top >= 0 && b.bottom <= innerHeight + 1; };
   return {
     zoom, whole: tiles.filter(t => t.top >= grid.top - 1 && t.bottom <= end + 1).length, count: chips.length, wide: Math.min(...chips.map(c => c.width)), high: Math.min(...chips.map(c => c.height)),
-    gutters: [chips[0]!.left - card.left - edge, Math.min(...tiles.map(t => t.left)) - chips[0]!.right, card.right - edge - Math.max(...tiles.map(t => t.right))],
+    gutters: [chips[0]!.left - inside.left, Math.min(...tiles.map(t => t.left)) - chips[0]!.right, inside.right - Math.max(...tiles.map(t => t.right))],
     more: nav.scrollHeight > nav.clientHeight + 1, cut: chips.filter(c => c.top < strip.bottom - 8 && c.bottom > strip.bottom + 8 || c.top < strip.top - 8 && c.bottom > strip.top + 8).length,
     chosenWhole: (r => r.top >= strip.top - 1 && r.bottom <= strip.bottom + 1)(nav.querySelector('.on')!.getBoundingClientRect()), sheetScrolls: el('#m-inventory').scrollHeight > el('#m-inventory').clientHeight + 1,
     pickedTop: picked ? picked.top - grid.top : null, pickedClear: picked ? end - picked.bottom : null, scroll: el('#inv-grid').scrollTop, stripTop: strip.top, stripEnd: strip.bottom,

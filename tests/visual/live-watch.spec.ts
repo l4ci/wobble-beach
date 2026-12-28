@@ -12,7 +12,7 @@ const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'b
 const match = (id: string) => ({ id, kind: 'quick', score: [0, 0], viewers: 1, full: false, looks: [look('Anna'), look('Ben')] });
 
 /** Returns once the main menu has the answer of the list, so the play screen has its strip; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
-async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean } = {}) {
+async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string } = {}) {
   const errors = collectErrors(page, m => /ERR_FAILED|WebSocket/.test(m.text())), opened: string[] = [];
   await page.route('**/watch/matches?sim=*', async route => {
     const got = await (options.list ?? (async () => [match('m1'), match('m2'), match('m3')]))();
@@ -21,7 +21,7 @@ async function boot(page: Page, options: { list?: () => Promise<object[] | numbe
   await page.routeWebSocket(/\/watch$/, ws => { ws.onMessage(raw => { opened.push((JSON.parse(String(raw)) as { id: string }).id); options.socket?.(ws); }); });
   await seedPage(page, { preset: PRESETS.player });
   const answered = options.late ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
-  await page.goto(`/dist/de/index.html${options.hash ?? ''}`);
+  await page.goto(`/dist/de/index.html${options.search ?? ''}${options.hash ?? ''}`);
   await answered;
   await finishAnimations(page);
   return { errors, opened };
@@ -116,7 +116,7 @@ const TOKEN = 'room-token-room-token', NAMES = ['Anna', 'Ben', 'Cem', 'Dan'], /*
 const none: TourMatchView = { st: 'wait', ready: [false, false], left: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false };
 const won: TourMatchView = { ...none, st: 'done', score: [15, 9], sets: [1, 0], winner: 0, how: 'played' }, runs: TourMatchView = { ...none, st: 'live', score: [4, 2] };
 /** Anna has won her semi-final and waits for the winner of the other one, which runs. */
-async function bracket(page: Page, socket?: (ws: WebSocketRoute) => void) {
+async function bracket(page: Page, socket?: (ws: WebSocketRoute) => void, search?: string) {
   let room: WebSocketRoute | null = null;
   await page.route('**/tournament/pass', route => route.fulfill({ status: 201, json: { pass: 'p'.repeat(22) } }));
   const say = (m: object): void => { room!.send(JSON.stringify(m)); };
@@ -130,7 +130,7 @@ async function bracket(page: Page, socket?: (ws: WebSocketRoute) => void) {
       show([won, runs]);
     });
   });
-  const got = await boot(page, { socket, hash: `#/t/${TOKEN}` });
+  const got = await boot(page, { socket, search, hash: `#/t/${TOKEN}` });
   await shown(page, '#m-cup');
   return { ...got, show };
 }
@@ -163,14 +163,13 @@ test('the bracket calls a watching player back once the next opponent is known @
 });
 
 test('a match that still loads stays closed when the own match asks for Ready @desktop', async ({ page }) => {
-  let release = (): void => {}, tapped = false, asked = false;
+  let release = (): void => {}, asked = false;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/watched-match-[^/]*\.js$/, async route => {
-    if (!tapped) { await route.abort(); return; }   // the page fetches it ahead: only the load after the tap counts
-    asked = true; await held; await route.continue();
-  });
-  const { show, opened } = await bracket(page);
-  tapped = true; await watchButton(page).click();
+  await page.route(/watched-match-[^/]*\.js$/, async route => { asked = true; await held; await route.continue(); });
+  // `wblazy`: nothing is fetched ahead, so the code loads only after the tap.
+  const { show, opened } = await bracket(page, undefined, '?wblazy=1');
+  expect(asked).toBe(false);
+  await watchButton(page).click();
   await expect.poll(() => asked).toBe(true);
   show([{ ...none, st: 'ready', left: 90_000 }, runs]);
   await expect(page.locator('#cup-foot [data-act="ready"]')).toBeEnabled();
