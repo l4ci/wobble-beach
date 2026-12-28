@@ -5,7 +5,7 @@ import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
 import { sceneFx, sceneHit, type SceneFxEnv } from '../fx/scene-fx';
 import { tapExtra } from '../fx/arena-extras';
-import { catPurr, cuckooCall, dogWhistle, glassRing } from '../audio/sfx';
+import { catPurr, cuckooCall, dogWhistle, dragonBubbles, glassRing, splash } from '../audio/sfx';
 import type { ArenaExtraId } from '../config/arena-extras';
 import type { Cloud } from '../fx/clouds';
 import type { FxState } from '../fx/state';
@@ -58,7 +58,7 @@ const ARENA_COUNTERS: Record<string, string> = {
 };
 
 /** The extras are silent by themselves; only a tap of the player makes a sound (#2943). */
-const EXTRA_SOUNDS: Record<ArenaExtraId, () => void> = { cat: catPurr, flower: glassRing, dogs: dogWhistle, cuckoo: cuckooCall, chameleon: () => {} };
+const EXTRA_SOUNDS: Record<ArenaExtraId, () => void> = { cat: catPurr, flower: glassRing, dogs: dogWhistle, cuckoo: cuckooCall, chameleon: () => {}, dragon: dragonBubbles, keeper: splash };
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */

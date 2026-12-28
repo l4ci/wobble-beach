@@ -17,12 +17,14 @@ export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
 /** The poses of each arena's small extra, by day and by night. `at` is the middle of the picture in art units. */
-export const EXTRA_POSES: { arena: 'city' | 'moon' | 'canyon' | 'snow' | 'jungle'; id: ArenaExtra['id']; at: [number, number]; pose: string; state: Partial<ArenaExtra> }[] = [
+export const EXTRA_POSES: { arena: 'city' | 'moon' | 'canyon' | 'snow' | 'jungle' | 'lake' | 'cove'; id: ArenaExtra['id']; at: [number, number]; pose: string; state: Partial<ArenaExtra> }[] = [
   ...([['sleep', {}], ['yawn', { turn: 170 }], ['walk', { turn: 370 }], ['watch', { turn: 600, ballX: 760 }], ['tap', { tap: 62 }]] as const).map(([pose, state]) => ({ arena: 'city' as const, id: 'cat' as const, at: [46, 118] as [number, number], pose, state })),
   ...([['seed', {}], ['sprout', { step: 1 }], ['leaves', { step: 2 }], ['bud', { step: 3 }], ['open', { step: 4, opened: 40 }], ['tap', { step: 3, tap: 40 }]] as const).map(([pose, state]) => ({ arena: 'moon' as const, id: 'flower' as const, at: [59, 410] as [number, number], pose, state })),
   ...([['up', { turn: 300, end: 738, ballX: 760 }], ['tap', { turn: 300, end: 738, ducks: [-1, 40, -1] }], ['smash', { turn: 300, end: 738, smash: 70 }]] as const).map(([pose, state]) => ({ arena: 'canyon' as const, id: 'dogs' as const, at: [60, 480] as [number, number], pose, state })),
   ...([['shut', {}], ['call', { call: 70, calls: 2 }], ['tap', { tap: 60 }]] as const).map(([pose, state]) => ({ arena: 'snow' as const, id: 'cuckoo' as const, at: [833, 372] as [number, number], pose, state })),
   ...([['rest', {}], ['blend', { to: '#ff7a1a', tint: 39 }], ['colour', { to: '#ff7a1a' }], ['tap', { tap: 88 }]] as const).map(([pose, state]) => ({ arena: 'jungle' as const, id: 'chameleon' as const, at: [125, 225] as [number, number], pose, state })),
+  ...([['lily', { turn: 180, end: 690 }], ['up', { turn: 440, end: 690 }], ['wink', { turn: 530, end: 690 }], ['tap', { turn: 400, stop: 120, end: 690 }]] as const).map(([pose, state]) => ({ arena: 'lake' as const, id: 'dragon' as const, at: [pose === 'tap' ? 870 : 915, 400] as [number, number], pose, state })),
+  ...([['fish', {}], ['boot', { tap: 120 }], ['duck', { tap: 120, turns: 1 }], ['catch', { tap: 120, turns: 2 }], ['sock', { tap: 120, turns: 3 }]] as const).map(([pose, state]) => ({ arena: 'cove' as const, id: 'keeper' as const, at: [150, 395] as [number, number], pose, state })),
 ];
 export const EXTRA_STATES = EXTRA_POSES.flatMap(p => ['day', 'night'].map(light => `${p.id}-${p.pose}-${light}`));
 /** Every reaction as the device's emoji and as the text sign of a device without colour emojis. */

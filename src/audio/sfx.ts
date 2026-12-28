@@ -90,5 +90,7 @@ export function catPurr(): void { const ac = audioCtx(); if (!ac) return; const 
 export function glassRing(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 1568, 1560, 0.7, 0.06); tone(ac, t0, 'sine', 3140, 3130, 0.35, 0.02); }
 // Prairie dog: a short double whistle
 export function dogWhistle(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 2100, 3000, 0.09, 0.045); tone(ac, t0 + 0.1, 'sine', 2900, 2000, 0.12, 0.045); }
+// Lake dragon: six rising bubbles
+export function dragonBubbles(): void { const ac = audioCtx(); if (!ac) return; for (let i = 0; i < 6; i++) tone(ac, ac.currentTime + i * 0.11, 'sine', 240 + i * 50, 520 + i * 70, 0.08, 0.06); }
 // Cuckoo: one call, when the bird is out of its door
 export function cuckooCall(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0 + 0.75, 'triangle', 784, 778, 0.24, 0.08); tone(ac, t0 + 1.07, 'triangle', 622, 617, 0.4, 0.08); }
