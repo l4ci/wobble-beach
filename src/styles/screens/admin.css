@@ -12,7 +12,7 @@
 .admin-tile{min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:var(--edge-w) solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
 .admin-tile dt{font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .admin-tile dd{margin:5px 0 0;font:30px/1.15 "Luckiest Guy","Luckiest Guy Fallback",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.admin-tile dd[data-unavailable]{font:700 18px/1.25 Fredoka,"Fredoka Fallback",sans-serif}
+.admin-tile dd[data-unavailable],.admin-tile dd[data-word]{font:700 18px/1.25 Fredoka,"Fredoka Fallback",sans-serif}
 #m-admin [data-admin-group=storage] .admin-tiles{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .admin-tile small{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
 #m-admin .admin-home{max-width:420px;margin:28px auto 22px;text-align:center}
@@ -35,8 +35,8 @@
 #admin-account-list [data-account-name] a{color:inherit;text-underline-offset:3px}
 #admin-account-list [data-account-hidden]{font-weight:400}
 @container (max-width:420px){
-  #m-admin .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
-  #m-admin .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:8px 3px;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}
+  #m-admin .tabrow{flex-wrap:wrap;row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w));width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
+  #m-admin .tabrow [role=tab]{flex:1 1 auto;height:auto;padding:8px 2px;font-size:12px;border-radius:12px}
   #m-admin .admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   #admin-account-list dt{font-size:clamp(10px,3.7cqi,13px)}
   .admin-tile{padding:8px}
@@ -60,6 +60,10 @@
 .admin-bots-table td.admin-bots-small{background:#ffe9a8;color:var(--ink)}
 #admin-bots .admin-periods{justify-content:flex-start;margin:10px 0}
 #admin-bots .admin-periods button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Connections (#3007): a note that needs a look. */
+#m-admin .ac-note{padding:8px 12px;border:var(--edge-w) solid var(--ink);border-radius:12px;background:var(--sun)}
+#m-admin #admin-connections-status:empty{display:none}
 
 /* Keep the room table's presentation out of the lazy screen's JavaScript budget. */
 .admin-rooms-table{width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums}

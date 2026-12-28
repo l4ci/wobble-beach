@@ -68,7 +68,7 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | `GET /account/replays`, `/account/replays/:id` | read | — |
 | `POST /account/heartbeat` | read | still requires origin and CSRF |
 | `POST /account/matches/tickets/:id/public-id` | read | own `m:read` 20/min, 1200/hour (formerly shared `m:st`) |
-| `GET /admin/accounts`, `/admin/stats` | strict | heavy admin reads keep the existing cap |
+| `GET /admin/accounts`, `/admin/stats`, `/admin/connections` | strict | heavy admin reads keep the existing cap |
 | `GET /account/matches/tickets/:id` | strict | `m:st` 20/min, 1200/hour; can settle/void tickets |
 | `POST /account/logout`, `/account/delete-link`, `/account/delete` | strict | deletion mail/confirm limits unchanged |
 | `POST /account/logout-others/code`, `/account/logout-others` | strict | the code request uses the mail limits, the confirmation the confirm IP budget (`AUTH_CONFIRM_PER_IP`) |

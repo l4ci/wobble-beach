@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
 import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
+import { CONNECT_FAILURE_REASONS } from '../../packages/shared/src/protocol/connect-failure';
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
 import { installMenuPad } from '../support/menu-pad';
@@ -29,7 +30,8 @@ const stats: AdminStats = {
   storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
-async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true, publishedNames = false) {
+type Lang = 'de' | 'en' | 'da' | 'es' | 'fr' | 'it' | 'pl' | 'tr';
+async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
   const hits: string[] = [], errors = collectPageErrors(page);
@@ -50,6 +52,8 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
       ];
       return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts, nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} });
     }
+    if (path === '/api/admin/connections') return route.fulfill({ status: statsStatus, json: { asOf: '2026-12-28T10:00:00.000Z', relay: { active: 'own', cloudflare: 'used-up', ownSingles: 4, since: '2026-12-27T08:30:00.000Z' },
+      month: { bytes: 350_000_000_000, limit: 350_000_000_000, resets: '2027-01-01' }, outcomes: { days: 30, opened: 24, relayed: 6, minOpened: 100, failures: CONNECT_FAILURE_REASONS.map((reason, i) => ({ reason, count: 14 - i })) } } });
     if (path === '/api/admin/stats') return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} });
     return undefined;
   } });
@@ -74,7 +78,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(4);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(5);
     await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
     expect(state.hits).not.toContain('/api/admin/accounts');
@@ -274,4 +278,46 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   await expect(page).toHaveURL(/#\/p\/AAAAAAAAAAAAAAAAAAAAAA$/);
   await expect(page.locator('#m-player .pcard-name')).toContainText('Ada <Beach>');
   expect(state.errors).toEqual([]);
+});
+
+test('3007 the Connections tab: loaded on demand, says why our own relay runs, fails apart from the statistics, and goes with the role @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  expect(state.hits).not.toContain('/api/admin/connections');
+  await page.locator('#admin-tab-connections').click();
+  await expect(page.locator('.ac-note[data-relay-state]')).toContainText('the limit of the month is reached');
+  await expect(page.locator('[data-estimate]')).toHaveText('350 GB');
+  await expect(page.locator('[data-share]')).toHaveText('25%');
+  await expect(page.locator('[data-connections="outcomes"] .ac-note')).toContainText('fewer than 100 connections');
+  await expect(page.locator('#admin-connections .admin-referrers > div')).toHaveCount(14);
+  await expect(page.locator('#admin-figures')).toBeEmpty();
+  await page.locator('#admin-tab-home').click(); await page.locator('#admin-tab-connections').click();
+  expect(state.hits.filter(h => h === '/api/admin/connections')).toHaveLength(1);
+  state.fail(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-connections-status')).toHaveText('The connections could not be loaded. Please refresh again.');
+  await expect(page.locator('#admin-connections-body')).toBeEmpty();
+  state.revoke(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-connections')).toBeHidden();
+  expect(state.errors).toEqual([]);
+});
+
+for (const lang of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr'] as const) test(`3007 tabs and the Connections tab fit narrow phones in ${lang} @mobile`, async ({ page }) => {
+  await setup(page, lang);
+  await openAdmin(page);
+  await page.locator('#admin-tab-connections').click();
+  await expect(page.locator('[data-estimate]')).toBeVisible();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => tabs.filter(tab => {
+      const text = document.createRange(); text.selectNodeContents(tab);
+      const word = text.getBoundingClientRect(), own = tab.getBoundingClientRect(), row = tab.parentElement!.getBoundingClientRect();
+      return text.getClientRects().length > 1 || word.left < own.left || word.right > own.right || own.right > row.right;
+    }).map(tab => tab.textContent)), `${width}`).toEqual([]);
+    // No word of a tile or a row is wider than its box, and none is broken in two.
+    expect(await page.locator('#admin-connections :is(dt, dd, small, p, h3, h4)').evaluateAll(els => els.filter(el => {
+      const wrap = el.style.overflowWrap; el.style.overflowWrap = 'normal';
+      const wide = el.scrollWidth > el.clientWidth; el.style.overflowWrap = wrap; return wide;
+    }).map(el => el.textContent)), `${width}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });

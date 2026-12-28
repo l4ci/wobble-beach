@@ -19,9 +19,9 @@ function dom() {
   const get = (id: string) => appended.get(id) ?? d.get(id);
   return { ...d, get };
 }
-function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
+function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open } }, router: { show }});
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -205,4 +205,22 @@ it('2374 renders older server rows unchanged and escapes published names', () =>
   screen.render();
   expect(d.get('admin-account-list').innerHTML).toContain('&lt;img src=x&gt;</a>');
   expect(d.get('admin-account-list').innerHTML).not.toContain('<img');
+});
+
+it('3007 the Connections tab loads its own data once, shows it with its time, and Refresh loads it again', () => {
+  setLang('en');
+  expect(adminFigures(stats, 'connections')).toBe('');
+  const d = dom(), c = context({ allowed: true, stats, status: 'ready' }), admin = c.ctx.cloud!.admin;
+  const connections = { asOf: '2026-12-28T10:00:00.000Z', relay: { active: 'cloudflare', cloudflare: 'ok', ownSingles: 0, since: '2026-12-28T00:00:00.000Z' }, month: null, outcomes: { days: 30, opened: 0, relayed: 0, minOpened: 100, failures: [] } };
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); expect(admin.loadConnections).not.toHaveBeenCalled();
+  d.get('admin-tab-connections').fire('click'); d.get('admin-tab-home').fire('click'); d.get('admin-tab-connections').fire('click');
+  expect(admin.loadConnections).toHaveBeenCalledOnce();
+  Object.assign(admin.view, { connections, connectionsStatus: 'ready' }); screen.render();
+  expect(d.get('admin-figures').innerHTML).toBe('');
+  expect(d.get('admin-connections-body').innerHTML).toContain('Cloudflare');
+  expect(d.get('admin-asof').textContent).toContain('12/28');
+  d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(2);
+  Object.assign(admin.view, { allowed: false }); screen.render();
+  expect(d.get('admin-connections-body').innerHTML).toBe('');
 });
