@@ -8,7 +8,7 @@ import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml, lockSpoken, tileLockHtml } from '../cosmetic-tiles';
-import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
+import { ballById, weekBall, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, OutfitUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -24,7 +24,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -88,8 +88,6 @@ function partLabel(part: string): string {
 
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
-/** What is left on the last day of a theme week, at most. */
-const DAY_MS = 86_400_000;
 /** How long after a swipe's release a pointer click still belongs to that swipe (#1556). */
 const SWIPE_CLICK_MS = 500;
 
@@ -219,7 +217,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** The button of a theme week (#2950) shows its name and its ball, in the place of Seasons. */
   function weekChip(): ChipSpec | null {
-    const week = themeWeekOf(shopTabSeason(shownTabs[0] ?? '')), ball = BALL_ITEMS.find(item => week && item.season === week);
+    const week = themeWeekOf(shopTabSeason(shownTabs[0] ?? '')), ball = week && weekBall(week);
     return week ? { id: 'seasons', icon: 'achievement:clock', label: t(seasonNameKey(week)), art: ball && `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` } : null;
   }
   const categorySpec = (id: WardrobeCategory): ChipSpec => id === 'featured' ? { id, icon: 'achievement:star', label: t('screens.shop.new') }
@@ -275,8 +273,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
-  /** A theme week ends in words, without a counter (#2950). */
-  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t((ctx.query.itemSeasonRemaining?.(season) ?? Infinity) > DAY_MS ? 'screens.inv.week.until' : 'screens.inv.week.lastDay') : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
   /** A theme week (#2950): the ball that is sold only now, then the sets of the week, each with the level it still needs. */
   function weekHtml(week: SeasonId, ball: string, sets: readonly WardrobeSet[]): string {
     const p = s.profile, own = p && s.stats[p.id];

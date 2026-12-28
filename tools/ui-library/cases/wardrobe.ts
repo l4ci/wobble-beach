@@ -153,7 +153,7 @@ const wardrobeShowcases: LibraryCase[] = [
     description: `A theme week (#2950) stands first in the categories, with its ball as the picture. It shows the ball that is sold only now, then every set of the week. This player is at level 1: the ball costs 110 gold and needs no level, the sets show the level they need. ${NOTE}`,
     expectations: [
       { state: 'week-first', selector: '#inv-cats > [data-chip="seasons"]:first-child.on img.cat-art', absent: '#inv-subcats:not([hidden])' },
-      { state: 'until-sunday', selector: '#inv-grid > .inv-week-head #inv-countdown[data-season="weekFairy"]', text: () => t('screens.inv.week.until') },
+      { state: 'until-sunday', selector: '#inv-grid > .inv-week-head #inv-countdown[data-season="weekFairy"]', text: () => t('menu.week.until') },
       { state: 'week-ball', selector: '#inv-grid > .inv-week-head + .inv-tile.locked:has([data-part="ball:frogking"]) + .inv-week-note' },
       { state: 'week-sets', selector: '#inv-grid > #inv-season-sets + [data-set="unicorn"] + [data-set="wizard"] + [data-set="dragon"]:last-child' },
       { state: 'set-level', selector: '#inv-grid [data-set="dragon"] .inv-lock' },
@@ -167,7 +167,7 @@ const wardrobeShowcases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-theme-week-last-day'), title: 'Wardrobe · Fairy Tale Week · last day, owned',
     description: `The Sunday of a theme week (#2950): "last day" in place of "until Sunday". The player owns the ball and the wizard set and has the level for the others. ${NOTE}`,
     expectations: [
-      { state: 'last-day', selector: '#inv-countdown', text: () => t('screens.inv.week.lastDay') },
+      { state: 'last-day', selector: '#inv-countdown', text: () => t('menu.week.lastDay') },
       { state: 'week-ball-owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:frogking"])' },
       { state: 'week-set-owned', selector: '#inv-grid [data-set="wizard"].complete [data-wear-set="wizard"]' },
       { state: 'week-set-buyable', selector: '#inv-grid [data-set="unicorn"] .inv-set-prices', absent: '#inv-grid .inv-set .inv-lock' },
