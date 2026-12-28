@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { THEME_WEEK_IDS } from '../../../src/config/sky';
 import { resolveSceneryType, sceneryChecksum, sceneryDraws, sceneryFrom, sceneryPlan, type SceneryEnv } from '../../../src/fx/scenery-plan';
 
 const DAY: SceneryEnv = { night: false, seasons: [] };
@@ -29,6 +30,10 @@ describe('sceneryPlan', () => {
     expect(resolveSceneryType('gulls', { night: true, seasons: [] })).toEqual({ type: 'bats', plainType: 'bats' });
     expect(resolveSceneryType('gulls', { night: true, seasons: ['midsummer'] })).toEqual({ type: 'fireflies', plainType: 'bats' });   // the season swap sees the night swap's result
     expect(resolveSceneryType('gulls', { night: false, seasons: ['valentine'] })).toEqual({ type: 'heartBirds', plainType: 'gulls' });
+  });
+  it('a theme week changes no scenery (#2950)', () => {
+    for (const night of [false, true]) for (const week of THEME_WEEK_IDS)
+      expect(first(7, { night, seasons: [week] }), week).toEqual(first(7, { night, seasons: [] }));
   });
   it('depends on nothing but seed and env: the draw stream does not change with env', () => {
     const a = [...Array(20)].map(() => 0), it = sceneryDraws(42);
