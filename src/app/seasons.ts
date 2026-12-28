@@ -1,4 +1,5 @@
 import { activeSeasons, seasonLastDay, type SeasonId } from '../data/seasons';
+import { weekSets } from '../data/theme-weeks';
 
 interface Deps {
   /** The current date; the calendar season is derived from it. */
@@ -10,25 +11,32 @@ interface Deps {
 export interface Seasons {
   /** Online sky first, then the debug pin, then the calendar. */
   current(): readonly SeasonId[];
-  /** Recompute the calendar seasons from the clock (once per set). */
+  /** This device's seasons right now (debug pin, else the clock), whatever match runs: what an online host sends. Changes nothing. */
+  local(): readonly SeasonId[];
+  /** Recompute the calendar seasons from the clock (at a match start and once per set). */
   refresh(): void;
   /** Debug hook: pin one season, or `null` to pin none (empty list). */
   pin(id: SeasonId | null): void;
 }
 
 export function createSeasons(deps: Deps): Seasons {
-  let calendar: readonly SeasonId[] = [];
+  let calendar = itemSeasons(deps.now());
   let pinned: readonly SeasonId[] | undefined;
-  const refresh = (): void => {
-    const date = deps.now();
-    calendar = activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  };
-  refresh();
   return {
     current: () => deps.onlineSeasons() ?? pinned ?? calendar,
-    refresh,
+    local: () => pinned ?? itemSeasons(deps.now()),
+    refresh: () => { calendar = itemSeasons(deps.now()); },
     pin: id => { pinned = id === null ? [] : [id]; },
   };
+}
+
+/**
+ * The costumes of the bots for the coming match (#2950). `begin` reads the clock for scenery and bots, before the outfits are read
+ * ahead; `sets` then stays the same until the next `begin`, so the match draws the outfits that were loaded.
+ */
+export function createMatchDay(seasons: Pick<Seasons, 'refresh' | 'local'>): { begin(): void; sets(): readonly string[] } {
+  let sets = weekSets(seasons.local());
+  return { begin: () => { seasons.refresh(); sets = weekSets(seasons.local()); }, sets: () => sets };
 }
 
 /** Fresh local calendar for acquisitions; online scenery and debug pins never extend a sale. */

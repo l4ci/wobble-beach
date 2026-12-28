@@ -1,5 +1,5 @@
 import { weekendBonusAt } from '@wobble/shared';
-import { createSeasons } from '../seasons';
+import { createMatchDay, createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
 import { createSessionWait } from '../session-wait';
@@ -32,7 +32,6 @@ import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
 import { createBotStream, type BotStream } from '../../profile/bot-identity';
-import { weekSets } from '../../data/theme-weeks';
 import { newId } from '../../profile/model';
 import { equippedBall } from '../../data/balls';
 import { defaultSkinRef } from '../../config/skin';
@@ -74,6 +73,7 @@ export interface MatchGroup {
   fxRng: ReturnType<typeof createFxRng>;
   seasonCalendar: ReturnType<typeof createSeasons>;
   seasons: ReturnType<typeof createSeasons>['current'];
+  matchDay: ReturnType<typeof createMatchDay>;
   reducedMotion: () => boolean;
   navigationSlot: Slot<ReturnType<typeof createUrlNavigation>>;
   navigation: ReturnType<typeof createUrlNavigation>;
@@ -110,7 +110,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
   const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
-  const seasons = seasonCalendar.current;
+  const seasons = seasonCalendar.current, matchDay = createMatchDay(seasonCalendar);
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;
   // Session changes go through the facade: it reports each change exactly once to URL navigation (deps below, lazy)
@@ -177,16 +177,19 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     openCareer: () => h.profileScreens.career.open(),
     // #2648: only the two outfits of the first frame, so an unrelated part that is slow or gone holds no match up. Bot vs bot
     // restarts itself with new random looks and nothing waits then: it needs every part before the first start.
-    skinParts: stored => (!stored && S.mode === 'bots' ? pendingAllSkinParts() : pendingSkinParts(stored ?? G.startSkins(app, deps, bots.ahead()))),
+    skinParts: stored => {
+      if (!stored) matchDay.begin();
+      return !stored && S.mode === 'bots' ? pendingAllSkinParts() : pendingSkinParts(stored ?? G.startSkins(app, deps, bots.ahead()));
+    },
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
-  const bots = createBotStream(createFxRng(debug.botSeed), () => weekSets(seasons()));
+  const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
   const deps = createDeps({ ...h, fxRng, bots, tickets, openMatches, unpaid: () => session.unpaid() });
-  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
+  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean }): SessionDeps {
@@ -223,7 +226,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> &
 }
 
 /** Side effects of a sim tick (logic: game/effects-bridge.ts); `hud` is the same object the renderer reads */
-function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle'>): EffectSinks {
+function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'matchDay' | 'session' | 'lifecycle'>): EffectSinks {
   const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
@@ -239,7 +242,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app); },
     // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
-    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
+    onMatchRestarted: () => { const before = S.matchIdentity; h.matchDay.begin(); G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
     onTournamentDue: () => h.session.showTournament(),
   };
 }

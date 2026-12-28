@@ -115,3 +115,18 @@ for (const [date, dressed] of [['2027-04-22', true], ['2027-04-18', false]] as c
       for (const bot of looks) expect(bot.skin.parts.length).toBeGreaterThanOrEqual(3);
     }
   });
+
+// The page stays open over midnight: the next setup and the start read the date again.
+for (const [name, before, after, dressed] of [
+  ['start', '2027-04-18T23:59:00', '2027-04-19T00:01:00', true], ['end', '2027-04-25T23:59:00', '2027-04-26T00:01:00', false],
+] as const) test(`bots follow the ${name} of a week in a game that stays open @desktop`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date(before));
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
+  await page.clock.setFixedTime(new Date(after));
+  await openPlay(page);
+  await page.click('.modebtn[data-mode="bots"]');
+  const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.storedSkin!.parts.filter(id => DRESSED.has(id)).length);
+  if (dressed) expect(costumes).toEqual([1, 1]); else expect(costumes).not.toEqual([1, 1]);
+});

@@ -1,5 +1,6 @@
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { AchievementRewardsUi } from '../ui/context';
+import { joinReported, type JoinedRewards } from '../profile/server-achievements';
 
 /** The server side of the reward tiers: who is signed in, whose economy is the server's, and the read itself. */
 export interface AchievementRewardSource {
@@ -22,7 +23,7 @@ export const ACHIEVEMENT_READ_WAIT_MS = 60_000;
  */
 export function createAchievementRewards(source: AchievementRewardSource): AchievementRewardsUi {
   const listeners = new Set<() => void>();
-  let scope = '', reply: AchievementRewardTiers | null | undefined, reading = false, seq = 0;
+  let scope = '', reply: JoinedRewards | null | undefined, reading = false, seq = 0;
   let refreshAt = -Infinity, retryAt = -Infinity;
   const live = (profileId: string): boolean => source.mode(profileId) !== 'local';
   const scopeOf = (profileId: string): string => `${source.scope() ?? ''}/${profileId}/${live(profileId)}`;
@@ -45,7 +46,7 @@ export function createAchievementRewards(source: AchievementRewardSource): Achie
       reading = true; refreshAt = now + ACHIEVEMENT_READ_WAIT_MS;
       source.read(profileId).then(tiers => {
         if (mine !== seq || scopeOf(profileId) !== scope) return;
-        reply = tiers; reading = false;
+        reply = tiers && joinReported(tiers); reading = false;
         if (tiers === null) retryAt = Date.now() + ACHIEVEMENT_READ_WAIT_MS;
         for (const fn of listeners) fn();
       }, () => { if (mine === seq) { reading = false; retryAt = Date.now() + ACHIEVEMENT_READ_WAIT_MS; } });

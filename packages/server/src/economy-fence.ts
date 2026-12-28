@@ -1,6 +1,5 @@
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection, type ProtectedProfileField } from '@wobble/shared';
 import { clampCareerStep, defaultSkinRef, FREE_ITEMS, LEGACY_MILESTONE_LEVELS, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
-import { claimOf } from './achievement-claims';
 import { profileIdOf } from './account-save-view';
 import { AccountSaveError } from './account-save-store';
 import { EMPTY_BALANCE } from './ledger';
@@ -90,24 +89,17 @@ export function earnedMilestones(xp: number): Set<string> {
 /**
  * The server's view of each profile: gold, XP and owned items from the economy read (`profileEconomy`, the numbers
  * `GET /account/economy/:profileId` serves), the reward counters from the ledger balance settlement reads, and the claimed
- * achievement tiers from the frozen baseline (#1481) plus the tiers the ledger booked since. Read before the save's own
+ * achievement tiers of the whole account (#2937: a tier pays once per account, so no profile offers it again). Read before the save's own
  * transaction: a booking between the two reaches the save on its next write.
  */
 export async function profileViews(store: Pick<DocStore, 'ledger' | 'achievements'> & { matches: Pick<MatchStore, 'careerStep'> }, accountId: string, ids: readonly string[]): Promise<Map<string, ProfileView>> {
   const views = new Map<string, ProfileView>();
   const unique = [...new Set(ids)];
   if (!unique.length) return views;
-  const booked = new Map<string, Record<string, number>>();
-  for (const e of await store.ledger.entries(accountId)) {
-    const c = e.source === 'achievement' ? claimOf(e) : null;
-    if (!c) continue;
-    const tiers = booked.get(c.profileId) ?? {};
-    tiers[c.id] = Math.max(tiers[c.id] ?? 0, c.tier); booked.set(c.profileId, tiers);
-  }
+  const achClaims = await store.achievements.claimed(accountId);
   for (const id of unique) {
-    const [economy, balance, progress, careerStep, firstWinGold] = await Promise.all([store.ledger.profileEconomy(accountId, id), store.ledger.balance(accountId, id), store.achievements.progress(accountId, id), store.matches.careerStep(accountId, id), store.ledger.firstWinPaid(accountId, id)]);
-    const b = balance ?? EMPTY_BALANCE, achClaims: Record<string, number> = { ...progress.baseline?.claims };
-    for (const [a, tier] of Object.entries(booked.get(id) ?? {})) achClaims[a] = Math.max(achClaims[a] ?? 0, tier);
+    const [economy, balance, careerStep, firstWinGold] = await Promise.all([store.ledger.profileEconomy(accountId, id), store.ledger.balance(accountId, id), store.matches.careerStep(accountId, id), store.ledger.firstWinPaid(accountId, id)]);
+    const b = balance ?? EMPTY_BALANCE;
     views.set(id, { gold: economy.gold, xp: economy.xp, inventory: economy.owned, goldEarned: b.goldEarned, rewardStreak: b.rewardStreak, rewardLevel: b.rewardLevel, achClaims, careerStep, ...(firstWinGold ? { firstWinGold: true } : {}) });
   }
   return views;

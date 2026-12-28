@@ -59,7 +59,7 @@ describe('achievement claim route', () => {
       [{ profileId: 'ghost', requestId: 'q1' }, 400, { error: 'unknown-profile' }],
       [{ id: 'nosuch', requestId: 'q2' }, 400, { error: 'unknown-tier' }],
       [{ tier: 5, requestId: 'q3' }, 400, { error: 'unknown-tier' }],
-      [{ id: 'goldearned', requestId: 'q4' }, 400, { error: 'unpaid' }],
+      [{ id: 'goldearned', requestId: 'q4' }, 409, { error: 'unreached' }],
       [{ tier: 2, requestId: 'q5' }, 409, { error: 'unreached' }],
       [{ requestId: 'q6' }, 409, { error: 'claimed' }],
       [{ id: 'sun' }, 409, { error: 'request-reused' }],
@@ -73,7 +73,7 @@ describe('achievement claim route', () => {
 
   it('refuses a tier that only the uploaded statistics reach (#1481): 409 unreached, nothing booked', async () => {
     const r = await setup(), a = await r.account('ach-forged', false);
-    for (const over of [{}, { id: 'sun', requestId: 'req-2' }]) {
+    for (const over of [{}, { id: 'rally', requestId: 'req-2' }]) {
       const res = await r.post(a, body(over));
       expect([res.statusCode, res.json()]).toEqual([409, { error: 'unreached' }]);
     }

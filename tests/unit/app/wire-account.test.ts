@@ -289,7 +289,7 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After (nothi
   expect(b.group.economy!.unconfirmed()).toBe(false);
   b.group.achievementRewards!.load('p1');
   await vi.advanceTimersByTimeAsync(0);
-  expect(b.group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
+  expect(b.group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 }, kept: { games: 1 } });
   // The server allows tier 1 of `games`, which the profile reached: one claim, booked by the server.
   expect(claimable()).toBe(1);
 });
