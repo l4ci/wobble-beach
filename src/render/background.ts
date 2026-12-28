@@ -9,7 +9,7 @@ import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../config/types';
 import { drawClouds } from './clouds';
 import { daytimeLook, glitterSource, type DaytimeLook, STAR_FIELD, sunPosition, type Shadow } from './daytime';
-import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './old-visitors';
 import { farToNear } from './gimmicks/distance';
 import { roundPostGradient } from './net';
 import { bandRect, LayerCache, type LayerKey } from './layer-cache';

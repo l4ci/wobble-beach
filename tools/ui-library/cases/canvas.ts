@@ -513,6 +513,7 @@ const canvasSeasons: LibraryCase = {
   async mount() {
     const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { isNight }, sand] = await Promise.all([
       import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
+      import('../../../src/render/old-visitors').then(m => m.loadOldVisitors()),   // drawBackground() shows no visitors before (#3046)
     ]);
     const grid = sheet('Seasons'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
     const night = (season: HolidayId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');

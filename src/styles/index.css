@@ -22,15 +22,11 @@
 @import './screens/transitions-mobile.css';
 @import './screens/profile-credits.css';
 @import './screens/profile.css';
-@import './screens/leaderboard.css';
 @import './screens/friends.css';
-@import './screens/replays.css';
 @import './screens/watch.css';
 @import './screens/career.css';
 @import './screens/referral.css';
-@import './screens/admin.css';
 @import './screens/settings.css';
-@import './screens/stats.css';
 @import './toast.css';
 @import './spinner.css';
 @import './tournament.css';
@@ -43,8 +39,6 @@
 @import './match-viewers.css';
 
 @import './components/control-bar.css';
-@import './components/chart.css';
-@import './screens/replay-viewer.css';
 
 @import './quests.css';
 @import './legal.css';

@@ -1,4 +1,5 @@
 import '../../src/styles/index.css';
+import '../../src/styles/late.css';
 import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';
 import { gateEmit } from './emit-gate';
