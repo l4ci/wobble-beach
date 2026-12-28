@@ -1615,6 +1615,38 @@ describe('online playtest (#2982)', () => {
     expect(t.app.session.online.rules.moves).toEqual(OTHER);
     t.svc.leave();
   });
+  it('3065 AC-3 AC-4 a rematch takes the numbers the host knows then, and the guest plays them', async () => {
+    const t = make(moves()), link = fakeLink(), ch = link.channel as ReturnType<typeof handChannel>;
+    t.svc.quick(undefined, true); await flush();
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD'); t.attempts[0]!.resolve(link); await flush();
+    const answers = async (): Promise<unknown> => {
+      const sent = ch.sent.filter(m => m.t === 'hello').at(-1) as Extract<NetMsg, { t: 'hello' }>;
+      ch.deliver({ t: 'welcome', cosmetics: sent.cosmetics });
+      for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+      ch.deliver({ t: 'accept' }); await flush();
+      return sent.rules.moves;
+    };
+    const o = t.app.session.online;
+    expect(await answers()).toEqual(MOVES_STANDARD); expect(o.rules.moves).toEqual(MOVES_STANDARD);
+    await vi.advanceTimersByTimeAsync(1500); expect(o.phase).toBe('playing');
+    ch.deliver({ t: 'leave', match: o.seed }); t.app.session.playtestNumbers = OTHER;
+    t.svc.rematch(); await flush();
+    expect(await answers()).toEqual(OTHER); expect(o.rules.moves).toEqual(OTHER);
+    t.svc.leave();
+
+    const g = make(moves()), guest = fakeLink(), gc = guest.channel as ReturnType<typeof handChannel>, og = g.app.session.online;
+    g.svc.quick(undefined, true); await flush();
+    g.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD'); g.attempts[0]!.resolve(guest); await flush();
+    gc.deliver(hello({ ...PLAYTEST_RULES })); await flush();
+    gc.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+    expect([og.phase, og.rules.moves]).toEqual(['playing', MOVES_STANDARD]);
+    gc.deliver({ t: 'leave', match: og.seed });
+    g.svc.rematch(); await flush();
+    gc.deliver(hello({ ...PLAYTEST_RULES, moves: OTHER })); await flush();
+    gc.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+    expect(og.rules.moves).toEqual(OTHER);
+    g.svc.leave();
+  });
   it('a room with the moves lets nobody watch, whatever the player chose for normal rooms', async () => {
     for (const [rules, spectators] of [[PLAYTEST_RULES, 'none'], [NORMAL, 'friends']] as const) {
       const t = make(moves(), { spectators: () => 'friends' }), link = fakeLink();

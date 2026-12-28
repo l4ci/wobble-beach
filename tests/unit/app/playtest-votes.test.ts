@@ -37,7 +37,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('lets a player who voted delete while the votes are switched off, asks nothing, and offers nothing to others', async () => {
     const kv = new Map<string, string>();
-    await make({ kv }).votes.send(opinion);
+    const first = make({ kv }); await first.votes.refresh(); await first.votes.send(opinion);
     const { votes, sent } = make({ kv, state: { votes: false } });
     await votes.refresh(); votes.finished('bot', 1);
     expect([votes.offers(), votes.due()]).toEqual(['delete', false]);
@@ -47,7 +47,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('two tabs share one number: a match left in one tab keeps the vote of the other', async () => {
     const kv = new Map<string, string>(), a = make({ kv }), b = make({ kv });
-    await b.votes.refresh();
+    await a.votes.refresh(); await b.votes.refresh();
     await a.votes.send(opinion);
     b.votes.finished('bot', 1);
     expect([b.votes.due(), b.votes.last()]).toEqual([false, opinion]);
@@ -60,6 +60,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('a refusal in one tab does not take back what another tab sent since', async () => {
     const kv = new Map<string, string>(), a = make({ kv, status: 429 }), b = make({ kv });
+    await a.votes.refresh(); await b.votes.refresh();
     const refused = a.votes.send({ votes: { dive: 'down' }, comment: '' });
     await b.votes.send(opinion);
     await expect(refused).rejects.toThrow();
@@ -81,11 +82,13 @@ describe('playtest votes (#2982)', () => {
     let n = 0, lose = true;
     const device = () => createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', offline: () => false, time: () => 0, useNumbers: () => {}, kv: { get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); } },
       fetch: (_url, init) => {
+        if (init?.method === 'GET') return Promise.resolve(new Response('{"votes":true}'));
         const { id, votes, comment } = JSON.parse(init!.body as string) as { id: string; votes: object; comment: string };
         if (Object.keys(votes).length || comment) rows.set(id, votes); else rows.delete(id);
         return lose ? Promise.reject(new Error('lost')) : Promise.resolve(new Response(null, { status: 204 }));
       } });
-    await expect(device().send(opinion)).rejects.toThrow();
+    const first = device(); await first.refresh();
+    await expect(first.send(opinion)).rejects.toThrow();
     lose = false;
     const reloaded = device();
     expect(reloaded.last()).toEqual(opinion);
@@ -111,7 +114,7 @@ describe('playtest votes (#2982)', () => {
   });
   it('remembers the last opinion on this device, and forgets it when it is taken back', async () => {
     const kv = new Map<string, string>();
-    await make({ kv }).votes.send(opinion);
+    const first = make({ kv }); await first.votes.refresh(); await first.votes.send(opinion);
     const later = make({ kv });
     expect(later.votes.last()).toEqual(opinion);
     await later.votes.send({ votes: {}, comment: '' });
@@ -120,7 +123,7 @@ describe('playtest votes (#2982)', () => {
     expect(kv.get(KEYS.playtest)).not.toContain(ID);
   });
   it('fails when the server refuses, and keeps the earlier opinion', async () => {
-    const { votes, answer } = make();
+    const { votes, answer } = make(); await votes.refresh();
     await votes.send(opinion);
     answer(429);
     await expect(votes.send({ votes: { dive: 'down' }, comment: '' })).rejects.toThrow();
@@ -175,7 +178,7 @@ describe('3065 the numbers of the moves and the votes on them', () => {
   it('AC-7 ignores numbers this version cannot play, from the server and from the storage', async () => {
     for (const bad of [{ ...OTHER, spikePower: 9 }, { ...OTHER, v: 3 }, { v: 2 }]) {
       const r = rig({ votes: true, set: { no: 3, numbers: bad } }); await r.votes.refresh();
-      expect([r.votes.offers(), r.use]).toEqual(['vote', []]);
+      expect([r.votes.offers(), r.use]).toEqual([null, []]);   // no vote about a set this version cannot name
       expect(rig(null, new Map([[KEYS.playtest, JSON.stringify({ active: { no: 3, numbers: bad } })]])).use).toEqual([]);
     }
   });
@@ -198,6 +201,37 @@ describe('3065 the numbers of the moves and the votes on them', () => {
     await r.votes.refresh();
     expect([r.asked(), r.votes.due()]).toEqual([2, true]);
     await r.votes.send(opinion); expect(r.sent[0]).toMatchObject({ set: 2, mode: 'online' });
+  });
+  it('AC-7 keeps the last known set while the server cannot read its sets, or has the playtest switched off', async () => {
+    for (const state of [{ votes: true, online: true, set: null }, { votes: false, set: null }]) {
+      const r = rig({ votes: true, set: two }); await r.votes.refresh();
+      r.to(state, 60_000); await r.votes.refresh();
+      expect(r.use).toEqual([OTHER]); expect(rig(null, r.kv).use).toEqual([OTHER]);
+    }
+  });
+  it('AC-7 goes back to the standard numbers at a server that has no sets', async () => {
+    const r = rig({ votes: true, set: two }); await r.votes.refresh();
+    r.to({ votes: true }, 60_000); await r.votes.refresh();
+    expect(r.use).toEqual([OTHER, null]); expect(rig(null, r.kv).use).toEqual([]);
+  });
+  it('AC-8 takes no vote while the set is unknown, so none is counted for version 1', async () => {
+    const r = rig({ votes: true, online: true, set: null }); await r.votes.refresh();
+    expect(r.votes.offers()).toBeNull();
+    r.votes.finished('bot', MOVES_STANDARD);
+    expect([r.votes.offers(), r.votes.due()]).toEqual([null, false]);
+    await expect(r.votes.send(opinion)).rejects.toThrow('not known'); expect(r.sent).toEqual([]);
+    r.to({ votes: true, online: true, set: one }); await r.votes.refresh();
+    expect([r.votes.offers(), r.votes.due()]).toEqual(['vote', true]);
+    await r.votes.send(opinion); expect(r.sent[0]).toMatchObject({ set: 1 });
+  });
+  it('AC-8 a match on an unknown set stays unknown after a reload, until the server names its set', async () => {
+    const r = rig({ votes: true, set: one }); await r.votes.refresh(); r.votes.finished('online', OTHER);
+    const again = rig({ votes: true, set: one }, r.kv); await again.votes.refresh();
+    expect([again.votes.offers(), again.votes.due()]).toEqual([null, false]);
+    await expect(again.votes.send(opinion)).rejects.toThrow('not known');
+    const named = rig({ votes: true, set: two }, r.kv); await named.votes.refresh();
+    expect(named.votes.offers()).toBe('vote');
+    await named.votes.send(opinion); expect(named.sent[0]).toMatchObject({ set: 2, mode: 'online' });
   });
   it('sends no set to a server that names none, and lets a player delete the votes on older sets', async () => {
     const old = rig({ votes: true }); await old.votes.refresh(); await old.votes.send(opinion);

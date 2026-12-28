@@ -105,6 +105,11 @@ describe('session facade', () => {
     expect(playtestMoves(s)).toEqual(next);
     facade.toMainMenu();
     expect(left).toEqual([MOVES_STANDARD]);
+    // The rematch is played to its end: the vote is about its own set, not about the match before.
+    s.playtestNumbers = MOVES_STANDARD; selectPlaytest(s, 1); s.match.phase = 'over'; facade.startOrRestart();
+    await vi.waitFor(() => { expect(s.match.phase).toBe('serve'); });
+    s.match.phase = 'over'; facade.toMainMenu();
+    expect(left).toEqual([MOVES_STANDARD, next]);
   });
   it('3065 a trial match leads back to the numbers and asks for no vote', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) }), left: string[] = [], s = app.session;

@@ -1,4 +1,4 @@
-import { isMovesRules, sameMoves, type MovesRules } from '../config/moves';
+import { isMovesRules, MOVES_STANDARD, sameMoves, type MovesRules } from '../config/moves';
 import type { InputDevice } from '../config/types';
 import { KEYS } from '../storage/keys';
 import type { PlaytestFeedback, PlaytestFeedbackPort } from '../ui/contracts/playtest';
@@ -35,6 +35,8 @@ interface Kept extends PlaytestFeedback {
   votedOn: number; playedOn: number | null;
   /** The last set the server named: the next visit starts from it, also without a network. */
   active: Active | null;
+  /** Numbers of the last match that no known set has: a host may know a newer set than this device. Kept, so a reload does not move the opinion to another set. */
+  unnamed: MovesRules | null;
 }
 /** Numbers this version can play; another version's set is ignored. */
 const activeOf = (v: unknown): Active | null => isPlaytestSet(v) && isMovesRules(v.numbers) ? { no: v.no, numbers: v.numbers as MoveSet } : null;
@@ -52,15 +54,15 @@ const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/[\
 
 /** The player's opinion on the moves (#2982): when to ask, what this device said last, and the way to the server. Loads with the playtest card. */
 export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort {
-  let kept: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot', votedOn: 0, playedOn: null, active: null };
+  let kept: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot', votedOn: 0, playedOn: null, active: null, unnamed: null };
   let ask = false, blocked = false;
   /** The server's word; null until it came. */
   let open: boolean | null = null, online = false, asking: Promise<void> | null = null;
   let answeredAt = 0, stale = false;
   /** Sets seen in this visit: a match may have begun before a change. */
   const known: Active[] = [];
-  /** Numbers of the last match that no known set has: a host may know a newer set than this device. */
-  let unnamed: MovesRules | null = null;
+  /** The server answered and has no sets at all: every match there is played with the standard numbers. */
+  let noSets = false;
   /** Other tabs write the same record, so every use starts from what is stored now; a page that cannot store keeps to its own copy. */
   function now(): Kept {
     if (blocked) return kept;
@@ -69,22 +71,21 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
       if (typeof v !== 'object' || v === null) return kept;
       const played = Number.isSafeInteger(v.played) && (v.played as number) > 0 ? v.played as number : 0, mode = v.mode === 'online' ? 'online' : 'bot';
       // A record from before the sets (#3065) is about version 1.
-      const rest: Pick<Kept, 'played' | 'mode' | 'votedOn' | 'playedOn' | 'active'> = { played, mode, votedOn: setNoOf(v.votedOn) ?? 0, playedOn: 'playedOn' in v ? setNoOf(v.playedOn) : played > 0 ? 0 : null, active: activeOf(v.active) };
+      const rest: Pick<Kept, 'played' | 'mode' | 'votedOn' | 'playedOn' | 'active' | 'unnamed'> = { played, mode, votedOn: setNoOf(v.votedOn) ?? 0, playedOn: 'playedOn' in v ? setNoOf(v.playedOn) : played > 0 ? 0 : null, active: activeOf(v.active), unnamed: isMovesRules(v.unnamed) ? v.unnamed : null };
       return kept = typeof v.id === 'string' ? { id: v.id, votes: thumbsOf(v.votes), comment: typeof v.comment === 'string' ? clean(v.comment) : '', ...rest } : { id: null, votes: {}, comment: '', ...rest };
     } catch { return kept; }
   }
   const said = (v: PlaytestFeedback): boolean => Object.keys(v.votes).length > 0 || v.comment !== '';
   function keep(change: Partial<Kept>): void { kept = { ...now(), ...change }; try { d.kv.set(KEYS.playtest, JSON.stringify(kept)); } catch { blocked = true; } }
-  /** The set an opinion is about now: that of the last match, else the active one. Null while the server has not named it. */
-  const target = (): number | null => unnamed ? null : now().playedOn ?? kept.active?.no ?? 0;
+  /** The set an opinion is about now: that of the last match, else the active one, else that of the opinion this device has. Null while it is not known: such an opinion is not sent, so it never counts for version 1. */
+  const target = (): number | null => now().playedOn ?? (kept.played > 0 ? null : kept.active?.no ?? (noSets ? 0 : said(kept) ? kept.votedOn : null));
   const last = (): PlaytestFeedback => { const { votes, comment, votedOn } = now(); return votedOn === target() ? { votes: { ...votes }, comment } : { votes: {}, comment: '' }; };
   const learn = (set: Active): void => { if (!known.some(k => k.no === set.no)) known.push(set); };
-  const setOf = (moves: MovesRules): number | null => moves === 1 ? 0 : known.find(k => sameMoves(k.numbers, moves))?.no ?? (open !== null && !now().active ? 0 : null);
+  const setOf = (moves: MovesRules): number | null => moves === 1 ? 0 : known.find(k => sameMoves(k.numbers, moves))?.no ?? (noSets && sameMoves(moves, MOVES_STANDARD) ? 0 : null);
   function played(moves: MovesRules, change: Partial<Kept> = {}): void {
     const no = setOf(moves);
-    unnamed = no === null ? moves : null;
     if (no === null) stale = true;
-    keep({ ...change, playedOn: no });
+    keep({ ...change, playedOn: no, unnamed: no === null ? moves : null });
   }
   async function askServer(): Promise<void> {
     try {
@@ -95,12 +96,12 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
         return isPlaytestState(answer) ? answer : null;
       }, ASK_MS);
       if (!state) return;
-      open = state.votes; online = state.online === true; answeredAt = d.time(); stale = false;
+      open = state.votes; online = state.online === true; answeredAt = d.time(); stale = false; noSets = state.set === undefined;
       const active = activeOf(state.set);
       if (active) learn(active);
-      // A set this version cannot play changes nothing: the last known one stays.
-      if (active || !state.set) { if (JSON.stringify(now().active) !== JSON.stringify(active)) keep({ active }); d.useNumbers(active?.numbers ?? null); }
-      if (unnamed) played(unnamed);
+      // A set this version cannot play, or one the server cannot name now, changes nothing: the last known one stays.
+      if (active || noSets) { if (JSON.stringify(now().active) !== JSON.stringify(active)) keep({ active }); d.useNumbers(active?.numbers ?? null); }
+      const { unnamed } = now(); if (unnamed) played(unnamed);
     } catch { /* no answer: the next visit asks again */ }
   }
   const stored = now().active;

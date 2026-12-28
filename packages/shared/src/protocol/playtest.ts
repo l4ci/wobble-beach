@@ -49,6 +49,6 @@ export interface PlaytestSet { no: number; numbers: Readonly<Record<string, numb
 export const isPlaytestNumbers = (v: unknown): v is PlaytestSet['numbers'] => plain(v) && Object.values(v).every(n => typeof n === 'number' && Number.isFinite(n));
 export const isPlaytestSet = (v: unknown): v is PlaytestSet => plain(v) && isPlaytestSetNo(v.no) && isPlaytestNumbers(v.numbers);
 
-/** Answer of `GET /playtest`: whether the server takes votes now, whether it pairs playtest players online, and the numbers new matches use. */
-export interface PlaytestState { votes: boolean; online?: true; set?: PlaytestSet }
-export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true) && (v.set === undefined || isPlaytestSet(v.set));
+/** Answer of `GET /playtest`: whether the server takes votes now, whether it pairs playtest players online, and the numbers new matches use. `set` null: the server has sets but cannot name the active one now (not readable, or `PLAYTEST=off`), so the game keeps the last one it knows. No `set`: a server from before the sets (#3065), where the standard numbers apply. */
+export interface PlaytestState { votes: boolean; online?: true; set?: PlaytestSet | null }
+export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true) && (v.set === undefined || v.set === null || isPlaytestSet(v.set));

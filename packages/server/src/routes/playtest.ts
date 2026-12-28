@@ -30,9 +30,9 @@ function createTotal(now: () => number) {
 export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, sets: Pick<PlaytestSetStore, 'active' | 'has'>, now: () => number, open: { on: boolean; votes: boolean }, perMinute = PLAYTEST_VOTES_PER_MINUTE): void {
   const enabled = open.on && open.votes;
   app.get(ROUTES.playtest.path, async (_req, reply) => {
-    // The numbers new matches use (#3065). Without them the game plays its own standard numbers, and everything else still works.
-    const set = open.on ? await sets.active().catch(() => { console.error('playtest numbers not read'); return undefined; }) : undefined;
-    return reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}), ...(set && { set }) } satisfies PlaytestState);
+    // The numbers new matches use (#3065). Null: not readable now, or switched off; the game keeps the last ones it knows, and everything else still works.
+    const set = open.on ? await sets.active().catch(() => { console.error('playtest numbers not read'); return null; }) : null;
+    return reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}), set } satisfies PlaytestState);
   });
   const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false), total = createTotal(now);
   const sweep = setInterval(() => { hourly.prune(); }, HOUR_MS);

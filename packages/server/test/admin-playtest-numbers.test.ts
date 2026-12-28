@@ -72,9 +72,9 @@ it('3065 AC-3 tells every player the active set at once after a change', async (
   expect((await f.state()).set).toEqual({ no: 2, numbers: OTHER });
   await f.app.close();
 });
-it('3065 names no set when the sets cannot be read, and still takes votes', async () => {
+it('3065 says that the set is unknown when the sets cannot be read, and still takes votes', async () => {
   const f = await make(); f.sets.active = () => Promise.reject(new Error('down'));
-  expect(await f.state()).toEqual({ votes: true, online: true });
+  expect(await f.state()).toEqual({ votes: true, online: true, set: null });
   expect((await f.vote({})).statusCode).toBe(204);
   await f.app.close();
 });

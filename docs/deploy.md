@@ -349,7 +349,7 @@ Since #3065 an admin sets the numbers of the moves in the game (Admin, Playtest,
 
 Way back from migration 059: the three tables are additions, so an older API runs on the migrated database. It ignores the sets and plays version 1. It also neither shows, purges nor deletes the rows of `playtest_set_votes`. If the older API stays for more than a short time, empty that table by hand (`TRUNCATE playtest_set_votes`), so the privacy policy's 90 days hold. The next newer API uses the tables again; the migration does not run twice.
 
-`PLAYTEST=off` in `deploy/.env` ends the playtest on the server; recreate the `api` container. The game then no longer offers Quick match and a room with a code on the playtest card, and the server refuses such a search or room, also from a page that was open before. It takes no votes, as with `PLAYTEST_VOTES=off`. A match that runs goes on. The playtest against the bot runs in the browser and stays.
+`PLAYTEST=off` in `deploy/.env` ends the playtest on the server; recreate the `api` container. The game then no longer offers Quick match and a room with a code on the playtest card, and the server refuses such a search or room, also from a page that was open before. It takes no votes, as with `PLAYTEST_VOTES=off`. A match that runs goes on. The playtest against the bot runs in the browser and stays, with the last set of numbers the game knows (`GET /playtest` answers `set: null`).
 
 `PLAYTEST_VOTES=off` in `deploy/.env` stops only the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
 
