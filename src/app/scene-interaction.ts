@@ -4,6 +4,9 @@ import type { Daytime } from '../data/daytime';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
 import { sceneFx, sceneHit, type SceneFxEnv } from '../fx/scene-fx';
+import { tapExtra } from '../fx/arena-extras';
+import { catPurr, glassRing } from '../audio/sfx';
+import type { ArenaExtraId } from '../config/arena-extras';
 import type { Cloud } from '../fx/clouds';
 import type { FxState } from '../fx/state';
 import type { SceneClick } from '../input/types';
@@ -53,6 +56,9 @@ const ARENA_COUNTERS: Record<string, string> = {
   fruit: 'coconuts', window: 'windows', beacon: 'beacon', radio: 'radio', flip: 'cactus', lantern: 'lanterns',
 };
 
+/** The extras are silent by themselves; only a tap of the player makes a sound (#2943). */
+const EXTRA_SOUNDS: Record<ArenaExtraId, () => void> = { cat: catPurr, flower: glassRing };
+
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */
   const scenery = () => d.sceneryView?.() ?? d.view;
@@ -85,6 +91,8 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
         env.secretSun = false;
         env.fx = { ...env.fx, sea: arena.sea, gimmicks: env.fx.gimmicks && !d.session.purist };
         env.backgroundTap = () => {
+          const extra = arena.tapExtra(sx, sy, scenery().s);
+          if (extra) { if (tapExtra(d.fxState)) EXTRA_SOUNDS[extra](); return; }
           const reaction = arena.tap(sx, sy, ground);
           if (!reaction || !d.session.profile || d.menuOpen()) return;
           const counter = ARENA_COUNTERS[reaction];

@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ARENA_EXTRAS, type ArenaExtra } from '../../../src/config/arena-extras';
+import type { Arena } from '../../../src/config/arenas';
+import { createIllustration } from '../../../src/render/arenas/illustration';
+import { recordingCanvas } from '../fx/recording-canvas';
+
+const FX = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: false, particles: false, fps: false, screenShake: true };
+beforeEach(() => {
+  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} });
+  vi.stubGlobal('document', { createElement: () => recordingCanvas({ width: 1000, height: 600 }).canvas });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const PHONE = { scale: 1.298, css: 0.65 }, UPRIGHT = { scale: 0.8, css: 0.4875 };
+const state = (id: ArenaExtra['id'], more: Partial<ArenaExtra> = {}): ArenaExtra => ({ id, match: 1, turn: -1, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400, ...more });
+function stage(arena: Arena, { gimmicks = true, scale = PHONE.scale } = {}) {
+  const target = recordingCanvas({ width: 1000, height: 600 });
+  const art = createIllustration(target.ctx, arena, 'noon', { ...FX, gimmicks }, 1000, scale);
+  /** What the foreground paints for the figure, `seconds` into the match. */
+  const front = (extra: ArenaExtra | null, seconds = 1, reduced = false) => {
+    art.paintBack(seconds, reduced, 0);
+    const from = target.raw.length;
+    art.paintFront(600, [], extra);
+    return JSON.stringify(target.raw.slice(from).map(call => call.map(v => (typeof v === 'object' ? 'object' : v))));   // a canvas argument is not what differs
+  };
+  return { art, front };
+}
+
+describe('tap spots', () => {
+  it('finds the figure before the older target under it', () => {
+    for (const [arena, x, y] of [['city', 24, 127], ['moon', 59, 416]] as const) {
+      const { art, front } = stage(arena);
+      front(null);
+      expect(art.tapExtra(x, y, PHONE.css)).toBe(ARENA_EXTRAS[arena]!.id);
+      expect(art.tapExtra(500, y, PHONE.css)).toBeNull();
+    }
+  });
+  it('has a round spot of 24 CSS pixels on the screen, whatever the stretch of the art', () => {
+    for (const { scale, css } of [PHONE, UPRIGHT]) {
+      const { art, front } = stage('moon', { scale });
+      front(null);
+      const middle = 448 - 21 / 0.65, reach = 24 / css;
+      for (const k of [0.95, 1.05]) {
+        const found = k < 1 ? 'flower' : null;
+        expect(art.tapExtra(59 + reach * k / scale, middle, css)).toBe(found);
+        expect(art.tapExtra(59, middle - reach * k, css)).toBe(found);
+      }
+    }
+  });
+  it('follows the cat across the roof and stays where the walk ended', () => {
+    const { art, front } = stage('city');
+    front(state('cat', { turn: 60 * 10 }));
+    expect(art.tapExtra(69, 127, PHONE.css)).toBe('cat');
+    expect(art.tapExtra(24, 127, PHONE.css)).toBeNull();
+    front(state('cat', { turns: 1 }));
+    expect(art.tapExtra(69, 127, PHONE.css)).toBe('cat');
+    front(state('cat', { turns: 1, turn: 60 * 10 }));
+    expect(art.tapExtra(24, 127, PHONE.css)).toBe('cat');
+  });
+  it('is gone with the gimmicks off', () => {
+    const { art, front } = stage('city', { gimmicks: false });
+    expect(front(state('cat'))).toBe(front(null));
+    expect(art.tapExtra(24, 127, PHONE.css)).toBeNull();
+  });
+});
+
+describe('reduced motion', () => {
+  it('stands still: time, a turn and a tap change nothing', () => {
+    for (const arena of ['city', 'moon'] as const) {
+      const id = ARENA_EXTRAS[arena]!.id, { front } = stage(arena), rest = front(state(id), 1, true);
+      expect(front(state(id), 9, true)).toBe(rest);
+      expect(front(state(id, { tap: 10, turn: 300 }), 9, true)).toBe(rest);
+      expect(front(null, 9, true)).toBe(rest);
+    }
+  });
+  it('still shows what the match changed', () => {
+    const { front } = stage('moon');
+    expect(front(state('flower', { step: 2 }), 1, true)).not.toBe(front(state('flower'), 1, true));
+  });
+});

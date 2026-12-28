@@ -6,12 +6,12 @@ import { seededRng } from '../../../src/sim/rng';
 import { GROUND, NET_X, NET_TOP, SEA_BOTTOM } from '../../../src/config/constants';
 import type { Gimmick } from '../../../src/config/gimmick-state';
 import type { Daytime } from '../../../src/data/daytime';
-import { postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
+import { catPurr, postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
 import { hitTestBlob, hitTestMenuBall, hitTestSun, sceneHits } from '../../../src/fx/scene';
 
 vi.mock('../../../src/audio/sfx', async importOriginal => ({
   ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
-  flagFlap: vi.fn(), postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
+  catPurr: vi.fn(), flagFlap: vi.fn(), postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
 }));
 vi.mock('../../../src/fx/scene', async importOriginal => {
   const scene = await importOriginal<typeof import('../../../src/fx/scene')>();
@@ -399,5 +399,38 @@ describe('home scene ground occlusion (#1574)', () => {
     expect(splash).toHaveBeenCalledExactlyOnceWith();
     f.click(650, 490);
     expect(sandCrunch).toHaveBeenCalledTimes(phase === 'point' ? 0 : 1);
+  });
+});
+
+describe('2943 a tap on the figure of an arena', () => {
+  const extra = () => ({ id: 'cat' as const, match: 1, turn: -1, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400 });
+  function scene(under: 'cat' | null, menuOpen = false) {
+    vi.mocked(catPurr).mockClear();
+    const fxState = createFxState(), secret = vi.fn(), tap = vi.fn(() => 'window');
+    fxState.extra = extra();
+    const s = createSceneInteraction({
+      arena: () => ({ sea: false, sun: () => undefined, tap, tapExtra: () => under }) as never,
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false, gimmicks: true } as never, fxState, rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false }, match: { phase: 'play', ball: { x: 700, y: 100 } },
+      blobs: [], clouds: [], menuOpen: () => menuOpen, secret, postVisible: () => false, boundsVisible: () => false,
+    });
+    return { fxState, secret, tap, click: () => s.sceneClick(30, 120, { ground: true }) };
+  }
+  it('makes one sound and leaves the older target and its counter alone', () => {
+    const { fxState, secret, tap, click } = scene('cat');
+    expect(catPurr).not.toHaveBeenCalled();
+    click();
+    expect(fxState.extra!.tap).toBe(0);
+    click();   // the answer to the first tap still runs
+    expect(catPurr).toHaveBeenCalledTimes(1);
+    expect(tap).not.toHaveBeenCalled();
+    expect(secret).not.toHaveBeenCalled();
+  });
+  it('beside the figure is a tap on the arena, as before', () => {
+    const { fxState, secret, click } = scene(null);
+    click();
+    expect(catPurr).not.toHaveBeenCalled();
+    expect(fxState.extra!.tap).toBe(-1);
+    expect(secret).toHaveBeenCalledWith('windows');
   });
 });

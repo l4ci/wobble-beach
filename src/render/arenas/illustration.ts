@@ -5,7 +5,9 @@ import type { FxFlags } from '../../config/types';
 import type { Gimmick, GimmickType } from '../../config/gimmick-state';
 import { brushes, type Paint } from './brushes';
 import { ACTOR_TICKS_PER_SECOND, WAVE_BREAK_SECONDS, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
+import type { ArenaExtra, ArenaExtraId } from '../../config/arena-extras';
 import { discoveries, type Bottle } from './discoveries';
+import { extraPainter } from './extras';
 import { fadeMask } from './fade';
 import { RISE, SKY_FADE, SKY_TOP } from './height';
 import { visitorPainter } from './visitors';
@@ -2728,6 +2730,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     clock = 0,
     still = false;
   const extras = discoveries(ctx, key, light === 2, groundCast, bottle);
+  const figure = extraPainter(ctx, key, light === 2, sceneScale);
   const lower = surface(8);
   // Blend the lower edge into an extended ground on portrait screens. Downsampling removes the streaks that stretching a single
   // full-resolution row of sand grains would create.
@@ -2815,6 +2818,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       if (!fx.sea && ['water', 'fish'].includes(hit.kind)) return null;
       return activateSpot(hit, x, y);
     },
+    /** The small figure of the arena under a tap (#2943). It lies over the older targets, so ask it before `tap`. */
+    tapExtra: (x: number, y: number, viewScale: number): ArenaExtraId | null => (fx.gimmicks ? figure.hit(x, y, viewScale) : null),
     /** Sky, clouds and water, without the rocks of the cove (`paintHeadlands`). The sea and sky gimmicks go over this and under `paintFront`. */
     paintBack(seconds: number, reduced: boolean, y0: number) {
       still = reduced;
@@ -2827,17 +2832,18 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     paintHeadlands() {
       if (key === 'cove') drawMid();
     },
-    /** The beach and foreground, then the actors that cross the scene and the taps. */
-    paintFront(y1: number, actors: readonly ArenaActor[]) {
+    /** The beach and foreground, then the figure of the arena, the actors that cross the scene and the taps. */
+    paintFront(y1: number, actors: readonly ArenaActor[], extra?: ArenaExtra | null) {
       const t = still ? 0 : clock;
       drawFront(t);
       // The extra ground below goes over the foreground, so that nothing in the art ends in a cut at the bottom.
       if (y1 > 600) ctx.drawImage(groundBelow, 0, 600 - BLEND, 1000, groundHeight);
       if (fx.gimmicks && !still) {
         extras.draw(t, fx.sea);
+        figure.draw(t, extra, false);
         if (selected === 7) glow(818, 189, 22, '#fff37c68');
         for (const a of actors) actor(a.id, a.t / ACTOR_TICKS_PER_SECOND);
-      }
+      } else if (fx.gimmicks) figure.draw(t, extra, true);
       drawTouches();
     },
   };
