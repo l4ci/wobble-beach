@@ -116,7 +116,7 @@ export function wire(core: AppCore): Wired {
   });
   account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected, watchPass: live.identify });
   resetChallengeIdentity = challenges.reset;
-  const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
+  const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, live, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const perf = createPerfOverlay({
     app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
     visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()), scoreBox: () => matchScreensSlot.ref.scoreBox(),

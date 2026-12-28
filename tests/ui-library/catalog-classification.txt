@@ -71,6 +71,7 @@ cup-room-guest composition
 cup-room-host composition
 cup-run-ready composition
 cup-run-wait composition
+cup-run-watch composition
 device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom

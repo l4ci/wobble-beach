@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveWatch } from '../../../src/app/wire/live-watch';
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); });
@@ -22,4 +22,29 @@ it('loads an old list as soon as the browser says that the page shows again (#28
   turn(false);
   expect(fetched).toHaveBeenCalledTimes(2);
   live.want(null);
+});
+
+describe('a match whose code still loads when something else takes the screen (#2895)', () => {
+  /** The two loads of the view, answered by hand. */
+  function setup() {
+    vi.stubGlobal('document', new EventTarget()); vi.stubGlobal('location', new URL('https://game.test/'));
+    const loads: (() => void)[] = [], show = vi.fn(), start = vi.fn();
+    const live = buildLiveWatch({
+      core: { host: { S: {} } }, match: { debug: {} }, router: () => ({ show }),
+      profileScreens: { lazy: { when: (_: string, then: () => void) => { loads.push(then); } }, watchView: { el: { hidden: true }, render() {} },
+        watchedMatch: { use: (then: (m: unknown) => void) => { loads.push(() => { then({ createWatchedMatch: () => ({ view: null, start, again() {}, close() {} }) }); }); } } },
+    } as unknown as Parameters<typeof buildLiveWatch>[0]);
+    return { live, show, start, next: () => { loads.shift()?.(); } };
+  }
+  it('opens once both loads are there', () => {
+    const w = setup(); w.live.open('m1'); w.next(); w.next();
+    expect(w.show).toHaveBeenCalledWith('m-watch-view'); expect(w.start).toHaveBeenCalledWith('m1');
+  });
+  it.each([['the bracket asks for Ready', 'cancel', 0], ['the bracket asks for Ready', 'cancel', 1], ['the own match starts', 'close', 0], ['the own match starts', 'close', 1]] as const)('stays closed when %s (%s after %i loads)', (_, way, after) => {
+    const w = setup(); w.live.open('m1');
+    for (let i = 0; i < after; i++) w.next();
+    w.live[way](); w.next(); w.next();
+    expect(w.show).not.toHaveBeenCalled(); expect(w.start).not.toHaveBeenCalled();
+    w.live.open('m2'); w.next(); w.next(); expect(w.start).toHaveBeenCalledWith('m2');
+  });
 });
