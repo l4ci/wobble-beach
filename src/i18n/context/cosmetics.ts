@@ -48,6 +48,8 @@ const ITEM_NOTES: Partial<Record<Extract<keyof typeof deCosmetics, `screens.item
   'screens.item.squadsuit': 'One-piece suit (overall) of the Colour Squad, in the colour of the player.',
   'screens.item.squadscarf': 'Short plain neckerchief of the Colour Squad.',
   'screens.item.sheriffcoat': 'Long open coat of a sheriff in the Wild West, with a plain star.',
+  'screens.item.foambeard': 'Funny beard made of white bath foam and soap bubbles, not of hair.',
+  'screens.item.duckring': 'Inflatable swim ring worn around the belly, with a yellow rubber duck sitting on it.',
   'screens.item.goldchain': 'Thin gold chain.',
   'screens.item.lei': 'Flower garland (Hawaiian lei).',
   'screens.item.piratebelt': 'Pirate belt (worn at the waist).',
