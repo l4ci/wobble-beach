@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newProfileStats } from '../../../src/profile/model';
 import type { ProfileStats } from '../../../src/config/types';
 import { reconcileClaimGold } from '../../../src/profile/claim-reconciliation';
+import { claimAchievement } from '../../../src/profile/achievements';
 import { ACH } from '../../../src/data/achievements';
 import { mergeStats } from '../../../src/storage/sync-core';
 
@@ -26,7 +27,7 @@ describe('claim gold reconciliation', () => {
     expect(merge(b, a)).toEqual(b);
   });
   it('different achievements keep both claims and both payouts', () => {
-    expect(merge(stats(20, { games: 1 }), stats(25, { sun: 1 }))).toMatchObject({ gold: 45, goldEarned: 45, achClaims: { games: 1, sun: 1 } });
+    expect(merge(stats(20, { games: 1 }), { ...stats(25, { sun: 1 }), achLowFrom: { sun: 0 } })).toMatchObject({ gold: 45, goldEarned: 45, achClaims: { games: 1, sun: 1 } });
   });
   it('a crafted unearned claim pays zero and does not merge', () => {
     const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };
@@ -43,6 +44,20 @@ describe('claim gold reconciliation', () => {
   it('inventory claims are still capped at the catalogue tier count', () => {
     const tiers = ACH.find(a => a.id === 'wardrobe')!.tiers.length;
     expect(merge(newProfileStats(), { ...newProfileStats(), achClaims: { wardrobe: 99 } })).toMatchObject({ gold: 370, achClaims: { wardrobe: tiers } });
+  });
+  it('a reported claim keeps the gold it was paid: the old amount before #2937, the lower one after', () => {
+    const old = { ...stats(170, { reactions: 3 }), secret: { reactions: 9_999, sun: 10 } }, open = { ...stats(0), secret: old.secret };
+    expect(merge(stats(0), old)).toMatchObject({ gold: 170, goldEarned: 170 });
+    const low = structuredClone(open);
+    expect(claimAchievement(low, 'sun')).toBe(25);
+    expect(merge(stats(0), low)).toMatchObject({ gold: 25, goldEarned: 25 });
+    const both = structuredClone(old);
+    expect(claimAchievement(both, 'reactions')).toBe(10);
+    expect(merge(stats(0), both)).toMatchObject({ gold: 180, goldEarned: 180 });
+    const merged = merge(low, both);
+    expect(merged).toMatchObject({ gold: 205, achClaims: { sun: 1, reactions: 4 } });
+    expect(merge(merged, low)).toEqual(merged);
+    expect(merge(merged, both)).toEqual(merged);
   });
   it('a second merge adds nothing', () => {
     const winner = stats(20, { games: 1 }), loser = stats(50, { sun: 1 });

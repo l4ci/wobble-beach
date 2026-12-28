@@ -4,14 +4,15 @@ import { ACH_REPORTED_MAX, ACH_TIERS, achReported, achTierGold } from '@wobble/s
 import type { AccountProof } from './account-save-store';
 import { paidEntry, postEntries, priorUnder, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile } from './account-save-view';
-import { reachedTier, type AchievementBaseline, type LookedUp, type ProgressRow } from './achievement-progress';
+import { keptTier, reachedTier, type AchievementBaseline, type LookedUp, type ProgressRow } from './achievement-progress';
 
 /**
  * Achievement claims on the server (#1409): a command (profile, achievement, tier, request id) that books the tier's gold from
  * the shared tier table (`ACH_TIERS`, `achTierGold`) as one `achievement` ledger entry, once per (account, achievement, tier)
  * (#2937), when the server's own facts reach the tier (#1481, option A; `achievement-progress.ts`). The statistics the client
  * uploads are never read. An achievement only the game can report (`achReported`) has no server facts: its claim is taken at its
- * word, and all of them together pay an account at most `ACH_REPORTED_MAX`.
+ * word, and all of them together pay an account at most `ACH_REPORTED_MAX`. Outside that limit, a tier its frozen baseline reached
+ * keeps the amount of before #2937 (`keptTier`).
  */
 export interface ClaimInput { profileId: string; id: string; tier: number; requestId: string; at: number }
 export interface Claim { requestId: string; profileId: string; id: string; tier: number; gold: number; bookedAt: number }
@@ -48,8 +49,13 @@ export interface AccountClaims {
   receipts: ReadonlySet<string>;
   /** The highest tier a profile had claimed before the cutover, per achievement: its gold is in that profile's opening balance. */
   baseline: Readonly<Record<string, number>>;
-  /** Gold the ledger booked for reported achievements, at whatever amount the tier paid then. */
+  /** Gold the ledger booked for reported achievements at the amounts of #2937. A row at the higher amount of before does not count toward the limit; the two never coincide. */
   reportedGold: number;
+}
+/** What a tier of a reported achievement pays since #2937; null for every other receipt. */
+function reportedAmount(r: { id: string; tier: number } | null): number | null {
+  const a = r && achReported(r.id) ? ACH_TIERS.find(x => x.id === r.id) : undefined;
+  return a ? achTierGold(a, r!.tier) : null;
 }
 const raise = (tiers: Record<string, number>, id: string, tier: number): void => { tiers[id] = Math.max(tiers[id] ?? 0, tier); };
 export function accountClaims(booked: readonly Pick<LedgerEntry, 'ticketId' | 'gold'>[], baselines: readonly Readonly<Record<string, number>>[]): AccountClaims {
@@ -57,7 +63,7 @@ export function accountClaims(booked: readonly Pick<LedgerEntry, 'ticketId' | 'g
   for (const claims of baselines) for (const [id, tier] of Object.entries(claims)) raise(baseline, id, tier);
   return {
     receipts: new Set(booked.flatMap(e => e.ticketId ?? [])), baseline,
-    reportedGold: booked.reduce((n, e) => n + (achReported(receiptOf(e.ticketId)?.id ?? '') ? e.gold : 0), 0),
+    reportedGold: booked.reduce((n, e) => n + (reportedAmount(receiptOf(e.ticketId)) === e.gold ? e.gold : 0), 0),
   };
 }
 /** The highest claimed tier per achievement, booked or from before the cutover. */
@@ -66,11 +72,24 @@ export function claimedTiers(c: AccountClaims): Record<string, number> {
   for (const receipt of c.receipts) { const r = receiptOf(receipt); if (r) raise(tiers, r.id, r.tier); }
   return tiers;
 }
-/** The highest tier of each reported achievement the account can still get gold for or has claimed, within `ACH_REPORTED_MAX`. */
-export function reportedTiers(c: AccountClaims): Record<string, number> {
-  const claimed = claimedTiers(c), left = ACH_REPORTED_MAX - c.reportedGold;
-  return Object.fromEntries(ACH_TIERS.filter(a => achReported(a.id)).map(a => [a.id, achTierGold(a, 1) <= left ? a.thresholds.length : claimed[a.id] ?? 0]));
+/**
+ * The highest tier of each reported achievement a claim of every tier up to it would pay or has paid: the claimed tiers, the kept
+ * ones of `row`, then as many as the gold left within `ACH_REPORTED_MAX` covers. One achievement on its own, as one button claims it.
+ */
+export function reportedTiers(c: AccountClaims, row: ProgressRow): Record<string, number> {
+  const claimed = claimedTiers(c);
+  return Object.fromEntries(ACH_TIERS.filter(a => achReported(a.id)).map(a => {
+    const kept = keptTier(row, a.id);
+    let left = ACH_REPORTED_MAX - c.reportedGold, top = 0;
+    for (let tier = 1; tier <= a.thresholds.length; tier++) {
+      if (!hasClaimed(c, a.id, tier) && tier > kept) left -= achTierGold(a, tier);
+      if (left < 0) break;
+      top = tier;
+    }
+    return [a.id, Math.max(top, claimed[a.id] ?? 0)];
+  }));
 }
+const hasClaimed = (c: AccountClaims, id: string, tier: number): boolean => c.receipts.has(claimReceipt(id, tier)) || tier <= (c.baseline[id] ?? 0);
 
 /** The server's facts of one profile, and the claims of its account. */
 export interface ProfileFacts { row: ProgressRow; found: LookedUp; claims: AccountClaims }
@@ -87,8 +106,8 @@ export interface ClaimState {
 /**
  * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile,
  * achievement or tier, or a request id a purchase booked); then the profile, the achievement and tier, a tier any profile of the
- * account booked before or claimed before the cutover (its gold is in an opening balance), then the limit of the reported
- * achievements (`unpaid`) or, for every other one, the server's facts. Shared by both stores so they cannot disagree.
+ * account booked before or claimed before the cutover (its gold is in an opening balance), then the server's facts, or
+ * for a reported tier the baseline did not reach the limit of those (`unpaid`). Shared by both stores so they cannot disagree.
  */
 export function decideClaim(input: ClaimInput, state: ClaimState): ClaimResult {
   const { prior } = state;
@@ -97,11 +116,13 @@ export function decideClaim(input: ClaimInput, state: ClaimState): ClaimResult {
   if (!state.holdsProfile) return { kind: 'unknown-profile' };
   const a = ACH_TIERS.find(x => x.id === input.id);
   if (!a || !Number.isInteger(input.tier) || input.tier < 1 || input.tier > a.thresholds.length) return { kind: 'unknown-tier' };
-  const gold = achTierGold(a, input.tier);
   const { row, purchased, found, claims } = state.facts();
-  if (claims.receipts.has(claimReceipt(input.id, input.tier)) || input.tier <= (claims.baseline[input.id] ?? 0)) return { kind: 'claimed' };
-  if (achReported(input.id)) { if (claims.reportedGold + gold > ACH_REPORTED_MAX) return { kind: 'unpaid' }; }
-  else if (reachedTier(row, purchased, input.id, found) < input.tier) return { kind: 'unreached' };
+  if (hasClaimed(claims, input.id, input.tier)) return { kind: 'claimed' };
+  const gold = achTierGold(a, input.tier, keptTier(row, input.id));
+  if (reachedTier(row, purchased, input.id, found) < input.tier) {
+    if (!achReported(input.id)) return { kind: 'unreached' };
+    if (claims.reportedGold + gold > ACH_REPORTED_MAX) return { kind: 'unpaid' };
+  }
   return { kind: 'ok', claim: { requestId: input.requestId, profileId: input.profileId, id: input.id, tier: input.tier, gold, bookedAt: input.at } };
 }
 
@@ -134,7 +155,7 @@ export function memoryAchievementClaimStore(
 ): AchievementClaimStore {
   const factsOf = (me: string, profileId: string, entries: readonly LedgerEntry[]): ProfileFacts => ({
     row: progress.read(me, profileId),
-    found: { ...lookUp(me, profileId), goldearned: entries.reduce((n, e) => n + (e.profileId === profileId && paidEntry(e) ? Math.max(0, e.gold) : 0), 0) },
+    found: { ...lookUp(me, profileId), goldearned: entries.reduce((n, e) => n + (e.profileId === profileId && paidEntry(e) && receiptOf(e.ticketId)?.id !== 'goldearned' ? Math.max(0, e.gold) : 0), 0) },
     claims: accountClaims(entries.filter(e => e.source === 'achievement'), progress.baselineClaims(me)),
   });
   const read = (me: string, profileId: string): ProfileFacts => ledger.post(me, profileId, entries => ({ result: factsOf(me, profileId, entries) }));

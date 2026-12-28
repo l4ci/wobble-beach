@@ -1,9 +1,8 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
-import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
-import { asServerCounts } from '../../profile/server-achievements';
+import { asServerCounts, type JoinedRewards } from '../../profile/server-achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
@@ -80,7 +79,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
   let achievementOrder: readonly AchievementDef[] | null = null, orderReady = false;
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
-  const rewardTiers = (): AchievementRewardTiers | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
+  const rewardTiers = (): JoinedRewards | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
   // A reply lands, possibly read for the menu: repaint the open screen.
   ctx.achievementRewards?.subscribe(() => { if (!el.hidden) render(); });
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
@@ -142,7 +141,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.cloud?.economy?.mode?.(s.profile!.id) === 'offline' };
     const focused = focusedClaim();   // the new markup replaces every claim button: the focus stays on the same achievement
     $('pf-ach').innerHTML = shown.map(ac => {
-      const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0 };
+      const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0, keptTier: tiers?.kept?.[ac.id] };
       return achievementRow(ac, st, owned, { ...rowOpts, ...reward });
     }).join('');
     if (focused) claims().find(b => b.dataset.claim === focused)?.focus();

@@ -146,15 +146,14 @@ describe('1481 achievement progress: baseline and counters together', () => {
     expect(tier(row(p, b), 'streak')).toBe(0); // max(2, 2)
   });
 
-  it('leaves the baseline out of every value the server measures itself, and gives a reported achievement no tier (#2937)', () => {
+  it('never adds the baseline to a value the server measures itself, but keeps the tiers it reached alone (#2937)', () => {
     const b = baseline({ longestRally: 25, secret: { reactions: 150, sun: 0 }, comebacks: 1 });
     const p = count(5, () => won());
-    expect(tier(row(p, b), 'rally')).toBe(0);
-    expect(tier(row(p, b), 'reactions')).toBe(0);
-    expect(tier(row(p, b), 'comebacks')).toBe(0);
+    expect(['rally', 'reactions', 'comebacks', 'goldearned'].map(id => tier(row(p, b), id))).toEqual([2, 2, 1, 0]);
+    expect(['rally', 'reactions', 'comebacks'].map(id => tier(row(p, null), id))).toEqual([0, 0, 0]);
     const facts = count(2, i => won({ longest: 12 - i, deficits: [5, 0], faults: [i, 0] }));
     expect(facts!.counters).toMatchObject({ longestRally: 12, comebacks: 2, cleanWins: 1 });
-    expect(['rally', 'comebacks', 'clean'].map(id => tier(row(facts, b), id))).toEqual([1, 1, 1]);
+    expect(['rally', 'comebacks', 'clean'].map(id => tier(row(facts, null), id))).toEqual([1, 1, 1]);
     expect(count(1, () => lost({ longest: 30, deficits: [9, 0], faults: [0, 0] }))!.counters).toMatchObject({ longestRally: 30, comebacks: 0, cleanWins: 0 });
     // An AFK or departure ending is a win, but only its rally counts, as on the client.
     expect(count(1, () => won({ mode: 'online', ending: 'departure', longest: 11 }), { mode: 'online' })!.counters).toMatchObject({ wins: 1, longestRally: 11, comebacks: 0, cleanWins: 0 });

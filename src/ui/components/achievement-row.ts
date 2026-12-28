@@ -20,7 +20,7 @@ const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3"
  * a running preview). The button is compact (coin and amount, so a phone row keeps its title whole); its aria-label
  * carries the full wording. It has `data-claim` with the achievement id; the screen delegates the click.
  */
-export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** Server reached tier; undefined for local rewards, null while unknown. */ rewardTier?: number | null; /** Highest tier the server can pay once reached; independent of its current progress. */ payableTier?: number | null; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
+export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** Server reached tier; undefined for local rewards, null while unknown. */ rewardTier?: number | null; /** Highest tier the server can pay once reached; independent of its current progress. */ payableTier?: number | null; /** Tier up to which a reported achievement pays its amount of before #2937. */ keptTier?: number; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
 export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts, opts: AchievementRowOpts = {}): string {
   const tier = achTier(ac, st, owned), tiers = ac.tiers, maxed = tier >= tiers.length;
   if (ac.hidden && tier === 0) {
@@ -34,7 +34,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const payableTier = opts.payableTier === undefined ? opts.rewardTier : opts.payableTier;
   // A tier claimed before the server started its own count (#2937), or by another profile of the account, pays nothing again.
   const nextClaimed = tier + 1 <= achClaimed(ac, st);
-  const nextGold = opts.gold && !maxed && !nextClaimed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1) : 0;
+  const nextGold = opts.gold && !maxed && !nextClaimed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1, opts.keptTier) : 0;
   const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
   const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
@@ -43,7 +43,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
     : '';
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
-  const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier) : 0;
+  const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier, opts.keptTier) : 0;
   // Tiers unlocked here that are neither claimed nor reached on the server: their gold waits for its count, or never comes (#2937).
   const settled = opts.rewardTier == null ? tier : Math.max(opts.rewardTier, achClaimed(ac, st));
   const waits = opts.gold && tier > settled && payableTier != null && settled < payableTier;

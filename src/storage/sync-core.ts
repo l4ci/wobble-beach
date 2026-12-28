@@ -256,7 +256,7 @@ export function mergeStats(winner: ProfileStats, loser: ProfileStats): ProfileSt
     // that correlation when indexing a union of callback signatures.
     const policy = STATS_MERGE_POLICIES[key] as StatsMergePolicy<K>;
     if (policy === 'lww') return;
-    const value = policy.merge(winner[key], loser[key], loser);
+    const value = policy.merge(winner[key], loser[key], loser, winner);
     if (value === winner[key]) return;
     out[key] = value;
     changed = true;

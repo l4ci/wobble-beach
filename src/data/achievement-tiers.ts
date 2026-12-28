@@ -52,6 +52,8 @@ export interface AchievementTiers {
 
 const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: { hidden?: boolean; fromInventory?: boolean; reported?: boolean } = {}): AchievementTiers =>
   ({ id, ...flags, thresholds, val: (st, owned = NO_OWNED) => val(st, owned) });
+/** What the lifetime gold achievement paid itself: `goldEarned` holds it, but it must not count toward the next tier (#2937). */
+export const goldOfItself = (st: Pick<ProfileStats, 'achClaims'>): number => ACH_TIER_GOLD.slice(0, st.achClaims?.goldearned ?? 0).reduce((n, gold) => n + gold, 0);
 const secret = (st: ProfileStats, key: string): number => (st.secret || {})[key] || 0;
 
 export const ACH_TIERS: readonly AchievementTiers[] = [
@@ -73,7 +75,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('reactions', [10, 100, 500, 2000], st => secret(st, 'reactions'), { reported: true }),
   tiers('replays', [1, 10, 50, 200], st => secret(st, 'replays'), { reported: true }),
   tiers('onlinewins', [1, 10, 50, 200], st => st.onlineWins ?? 0),
-  tiers('goldearned', [500, 5000, 25000, 100000], st => st.goldEarned ?? 0),
+  tiers('goldearned', [500, 5000, 25000, 100000], st => Math.max(0, (st.goldEarned ?? 0) - goldOfItself(st))),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
   tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),
   tiers('invites', [5], st => (st.linkJoins || []).length),
@@ -112,9 +114,12 @@ const REPORTED: ReadonlySet<string> = new Set(ACH_TIERS.filter(a => a.reported).
 /** Whether only the game can report achievement `id` (`AchievementTiers.reported`). */
 export const achReported = (id: string): boolean => REPORTED.has(id);
 
-/** Gold of tier `tier` (1-based) of `a` (data/economy `ACH_TIER_GOLD`, #2937 for the reported ones); a tier it does not have pays 0. */
-export function achTierGold(a: Pick<AchievementTiers, 'id' | 'hidden' | 'thresholds'>, tier: number): number {
+/**
+ * Gold of tier `tier` (1-based) of `a` (data/economy `ACH_TIER_GOLD`, #2937 for the reported ones); a tier it does not have pays 0.
+ * `kept`: a reported achievement pays its amount of before #2937 up to this tier.
+ */
+export function achTierGold(a: Pick<AchievementTiers, 'id' | 'hidden' | 'thresholds'>, tier: number, kept = 0): number {
   if (tier < 1 || tier > a.thresholds.length) return 0;
-  if (achReported(a.id)) return a.hidden ? ACH_REPORTED_HIDDEN_GOLD : ACH_REPORTED_TIER_GOLD;
+  if (achReported(a.id) && tier > kept) return a.hidden ? ACH_REPORTED_HIDDEN_GOLD : ACH_REPORTED_TIER_GOLD;
   return a.hidden ? ACH_HIDDEN_GOLD : ACH_TIER_GOLD[Math.min(tier, ACH_TIER_GOLD.length) - 1]!;
 }

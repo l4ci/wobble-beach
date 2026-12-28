@@ -3,7 +3,7 @@ import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { ACH } from '../../../src/data/achievements';
 import { achStatus, achTier, openClaimCount } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
-import { asServerCounts, joinReported, serverMeasured, serverUnlockGold } from '../../../src/profile/server-achievements';
+import { asServerCounts, joinReported, serverMeasured, serverUnlockGold, type JoinedRewards } from '../../../src/profile/server-achievements';
 import { achievementRow } from '../../../src/ui/components/achievement-row';
 import { t } from '../../../src/i18n';
 
@@ -11,7 +11,7 @@ import { t } from '../../../src/i18n';
 const def = (id: string) => ACH.find(a => a.id === id)!;
 const NONE = { wardrobe: 0, sets: 0 };
 const counts = { rally: 12, comebacks: 0, clean: 24, tours: 0, goldearned: 480, invites: 2, rematch: 0 };
-const reply = (over: Partial<AchievementRewardTiers> = {}): AchievementRewardTiers => joinReported({
+const reply = (over: Partial<AchievementRewardTiers> = {}): JoinedRewards => joinReported({
   tiers: { rally: 1, clean: 1, comebacks: 0, sun: 0, reactions: 0, games: 1 }, payableTiers: { rally: 4, clean: 3, comebacks: 3, sun: 0, reactions: 0, games: 4 },
   reported: { sun: 1, reactions: 4 }, counts, claimed: {}, ...over,
 });
@@ -80,6 +80,14 @@ describe('2937 achievement rows of a server-paid profile', () => {
   });
 });
 
+describe('2937 gold a frozen baseline could claim before the release', () => {
+  it('shows the old amounts up to the frozen tier and the new ones above it', () => {
+    const r = reply({ tiers: { reactions: 1 } });
+    const row = achievementRow(def('reactions'), asServerCounts(local(), r), NONE, { gold: true, claim: true, rewardTier: r.tiers.reactions, payableTier: r.payableTiers.reactions, keptTier: r.kept?.reactions });
+    expect(row).toMatch(/data-claim="reactions".*>30<\/span>/);   // 20 as before, then 10
+  });
+});
+
 describe('2937 the gold an unlock notice names', () => {
   it.each([
     ['a counted tier', 'games', 2, reply(), 50],
@@ -88,7 +96,8 @@ describe('2937 the gold an unlock notice names', () => {
     ['a reported tier past the limit', 'sun', 1, reply({ reported: { sun: 0 } }), 0],
     ['a reported tier without a reply', 'sun', 1, null, 0],
     ['a tier the account claimed', 'games', 2, reply({ claimed: { games: 2 } }), 0],
-    ['a rally', 'rally', 3, reply(), 100],
+    ['a rally the server has not counted', 'rally', 3, reply(), 0],
+    ['a rally the server counted', 'rally', 3, reply({ tiers: { rally: 3 } }), 100],
     ['a rally without a reply', 'rally', 3, null, 0],
     ['the clean win the server is one short of', 'clean', 2, reply(), 50],
     ['a comeback the server is behind on', 'comebacks', 2, reply(), 0],

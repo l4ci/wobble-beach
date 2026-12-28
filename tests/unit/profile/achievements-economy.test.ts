@@ -3,7 +3,7 @@ import { ACH } from '../../../src/data/achievements';
 import { FREE_ITEMS, ITEMS, WARDROBE_PAID_TOTAL, cosmeticById, wardrobeOwned } from '../../../src/data/items';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { SEASON_IDS } from '../../../src/data/seasons';
-import { achTier } from '../../../src/profile/achievements';
+import { achTier, claimAchievement } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { applyAward } from '../../../src/profile/economy';
 import { buy, buyStatus } from '../../../src/profile/shop';
@@ -63,6 +63,12 @@ describe('gold earned', () => {
     const item = shopItems().find(i => buyStatus(p, st, i.id).kind === 'buyable')!;
     buy(p, st, item.id);
     expect(st.gold).toBeLessThan(500); expect(def('goldearned').val(st)).toBe(500);
+  });
+  it('the gold of the achievement itself does not count toward its next tier (#2937)', () => {
+    const st = newProfileStats(); applyAward(st, { gold: 500, xp: 0 });
+    expect(claimAchievement(st, 'goldearned')).toBe(20);
+    expect(st).toMatchObject({ gold: 520, goldEarned: 520 });   // the lifetime total itself keeps every payment
+    expect(def('goldearned').val(st)).toBe(500);
   });
   it('a settled game adds its award and first-win bonus, boost included', () => {
     const st = newProfileStats();

@@ -128,6 +128,11 @@ export interface ProfileStats {
   firstWinGold?: true;
   /** Highest tier whose gold was claimed, per achievement id (#1406); absent until the first claim, a missing id reads as 0. */
   achClaims?: Record<string, number>;
+  /**
+   * Claimed tier of a reported achievement above which this save was paid the lower gold of #2937; a claimed id without an entry was
+   * paid the amounts of before. Written by a local claim, read when two saves merge (`reconcileClaimGold`).
+   */
+  achLowFrom?: Record<string, number>;
   /** Career opponents beaten in ladder order (#1725), 0..20 (`data/career`); absent until the first career win, read as 0. Merged by "highest wins". */
   careerStep?: number;
   /** Optional quest payload; preserve opaque future or malformed data and parse before use. */

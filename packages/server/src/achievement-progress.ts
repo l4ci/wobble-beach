@@ -11,9 +11,9 @@ import type { HeldSeats } from './ending-counts';
  * - counters of the verified tickets settled since (since the baseline once it exists), counted with the client's own rules
  *   (`settleVerified`), so a verified match moves each counter exactly as it moves the client's statistics.
  * An achievement the server counts (`COUNTED`) reaches baseline + counters. The seven of `CHECKED` (#2937) never read the baseline,
- * because its numbers came from the game: rally, comebacks and clean count from the release on, the others from the server's own
- * tables (`LookedUp`). Wardrobe and sets read the baseline inventory plus the items the ledger booked as purchases. The
- * achievements only the game can report (`achReported`) have no server tier; `achievement-claims.ts` pays them on its word.
+ * for their count, because its numbers came from the game: rally, comebacks and clean count from the release on, the others from the
+ * server's own tables (`LookedUp`). A tier the server already paid on the frozen baseline stays claimable (`keptTier`). Wardrobe and sets read the baseline inventory plus the items the ledger booked as purchases. The
+ * achievements only the game can report (`achReported`) have no other server tier; `achievement-claims.ts` pays them on its word.
  */
 export type Stats = ReturnType<typeof newProfileStats>;
 export interface AchievementBaseline { stats: Stats; inventory: string[]; claims: Record<string, number>; at: number }
@@ -40,7 +40,7 @@ export const COUNTED: Readonly<Record<string, 'sum' | 'max' | 'union'>> = {
 export interface LookedUp {
   /** Tournaments the profile won: brackets whose podium the server registered. */
   tours: number;
-  /** Gold the ledger paid the profile. The opening balance is not in it: that number came from the game. */
+  /** Gold the ledger paid the profile, without what this achievement itself paid. The opening balance is not in it: that number came from the game. */
   goldearned: number;
   /** Players bound to the account's invitation. */
   invites: number;
@@ -121,12 +121,24 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
 }
 
 /**
+ * The tier of achievement `id` the frozen baseline reaches, outside the counted ones: until #2937 the server paid these tiers on the
+ * baseline alone, so they stay claimable at the amounts of then. 0 for lifetime gold, which paid nothing.
+ */
+export function keptTier(row: ProgressRow, id: string): number {
+  const a = ACH_TIERS.find(x => x.id === id);
+  if (!a || !row.baseline || id === 'goldearned' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
+  const value = a.val(row.baseline.stats);
+  return a.thresholds.filter(n => value >= n).length;
+}
+
+/**
  * The tier of achievement `id` the server's facts reach for one profile: `row` (baseline and counters) and `purchased`, the
- * items the ledger booked as the profile's purchases, and `found`. 0 for an unknown id and for one only the game can report.
+ * items the ledger booked as the profile's purchases, and `found`. 0 for an unknown id; for one only the game can report, the tier of `keptTier`.
  */
 export function reachedTier(row: ProgressRow, purchased: readonly string[], id: string, found: LookedUp): number {
   const a = ACH_TIERS.find(x => x.id === id);
-  if (!a || achReported(id)) return 0;
+  if (!a) return 0;
+  if (achReported(id)) return keptTier(row, id);
   const base = row.baseline?.stats ?? newProfileStats();
   let value: number;
   if (Object.hasOwn(CHECKED, id)) value = checkedCounts(row, found)[id]!;
@@ -139,7 +151,7 @@ export function reachedTier(row: ProgressRow, purchased: readonly string[], id: 
     const own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
     value = COUNTED[id] === 'max' ? Math.max(own, counted) : own + counted;
   }
-  return a.thresholds.filter(n => value >= n).length;
+  return Math.max(keptTier(row, id), a.thresholds.filter(n => value >= n).length);
 }
 
 /** A stored count as a whole number of at least 0: the public reply carries integers only. */

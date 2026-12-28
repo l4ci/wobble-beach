@@ -7,7 +7,8 @@ import { AT, freeze, withDocs } from './achievement-claims-contract';
 import { V, declared, input, limits, ok, opponent, ticket } from './ledger-contract';
 import { localMatch } from './tournament-contract';
 import { profileBody } from './quest-fixtures';
-import type { ClaimInput } from '../src/achievement-claims';
+import { claimEntry, type ClaimInput } from '../src/achievement-claims';
+import type { LedgerEntry } from '../src/ledger';
 import { profileViews } from '../src/economy-fence';
 
 // Gold for every achievement (#2937): seven more the server measures itself, and 19 only the game can report, which pay less and
@@ -38,7 +39,8 @@ async function win(f: Harness, facts: Partial<VerifiedResult>): Promise<void> {
     .toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
 }
 
-export function achievementGoldContract(name: string, make: () => Promise<Harness>): void {
+/** `seed` books rows past every command, for a state no player can reach. */
+export function achievementGoldContract(name: string, make: () => Promise<Harness>, seed: (rows: readonly LedgerEntry[]) => Promise<void>): void {
   contractSuite(`2937 ${name} reported achievements`, () => {
     it('pays every reported tier at the reduced gold, 505 in all, once per account over profiles and requests', async () => {
       const f = await make();
@@ -69,9 +71,49 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
         expect(await send(f, claim('sun', 1, { profileId }))).toEqual({ kind: 'claimed' });
         expect(await send(f, claim('reactions', 1, { profileId }))).toEqual({ kind: 'claimed' });
       }
-      expect(await send(f, claim('reactions', 2))).toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+      expect(await send(f, claim('reactions', 2)), 'expected the amount of before the release for a frozen tier').toMatchObject({ kind: 'ok', claim: { gold: 50 } });
       const views = await profileViews(f.store, f.proof.accountId, ['p1', 'p2']);
       for (const id of ['p1', 'p2']) expect(views.get(id)!.achClaims).toMatchObject({ sun: 1, reactions: 2 });
+    });
+
+    it('keeps the gold a frozen baseline could claim before the release, outside the 505', async () => {
+      const f = await make();
+      const docs = await withDocs(f, { ids: ['p1', 'p2'], stats: { longestRally: 50, goldEarned: 999_999, secret: { reactions: 9_999, sun: 10 } } });
+      await freeze(f, docs);
+      expect(await send(f, claim('goldearned')), 'expected no old gold where nothing was paid before').toEqual({ kind: 'unreached' });
+      for (const [i, gold] of [20, 50, 100, 200].entries()) for (const id of ['rally', 'reactions']) {
+        expect(await send(f, claim(id, i + 1)), `${id} ${i + 1}`).toMatchObject({ kind: 'ok', claim: { gold } });
+        expect(await send(f, claim(id, i + 1, { profileId: 'p2' }))).toEqual({ kind: 'claimed' });
+      }
+      expect(await send(f, claim('sun'))).toMatchObject({ kind: 'ok', claim: { gold: 50 } });
+      expect(await paid(f)).toBe(790);
+      for (const [id, golds] of Object.entries(REPORTED)) if (id !== 'reactions' && id !== 'sun') for (const [i, gold] of golds.entries()) {
+        expect(await send(f, claim(id, i + 1)), `${id} ${i + 1}`).toMatchObject({ kind: 'ok', claim: { gold } });
+      }
+      expect(await paid(f)).toBe(790 + 505 - 40 - 25);
+    });
+
+    it('pays the old amount only up to the tier the baseline of that profile reached', async () => {
+      const f = await make();
+      await freeze(f, await withDocs(f, { ids: ['p1', 'p2'], stats: { secret: { reactions: 10 } } }));
+      expect(await send(f, claim('reactions', 1, { profileId: 'p2' })), 'expected the new amount for a profile without a baseline').toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+      expect(await send(f, claim('reactions', 1))).toEqual({ kind: 'claimed' });
+      expect(await send(f, claim('reactions', 2))).toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+    });
+
+    it('pays one of two different tiers sent at once when the limit has room for one', async () => {
+      const f = await make();
+      await withDocs(f, { ids: ['p1', 'p2'] });
+      // Rows of other profiles under a receipt each, as only the ledger itself could hold them: 480 of the 505 are used.
+      const used = Object.entries(REPORTED).flatMap(([id, golds]) => golds.map((gold, i) => ({ id, tier: i + 1, gold }))).filter(r => r.id !== 'sun' && r.id !== 'fish');
+      const extra = used.filter(r => r.gold === 25).slice(0, 1);
+      for (const [profileId, rows] of [['old-1', used], ['old-2', extra]] as const) {
+        await seed(rows.map((r, i) => claimEntry(f.proof.accountId, { requestId: `seed-${profileId}-${i}`, profileId, ...r, bookedAt: AT }, 1)));
+      }
+      expect(await paid(f)).toBe(480);
+      const kinds = (await Promise.all([send(f, claim('sun')), send(f, claim('fish', 1, { profileId: 'p2' }))])).map(r => r.kind);
+      expect(kinds.sort()).toEqual(['ok', 'unpaid']);
+      expect(await paid(f)).toBe(505);
     });
 
     it('pays a counted tier once per account as well', async () => {
@@ -85,9 +127,9 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
   });
 
   contractSuite(`2937 ${name} achievements the server measures`, () => {
-    it('pays none of the seven on numbers from the game, neither uploaded nor frozen at the cutover', async () => {
+    it('pays none of the seven on uploaded numbers from the game', async () => {
       const f = await make();
-      await freeze(f, await withDocs(f, { stats: FORGED }));
+      await withDocs(f, { stats: FORGED });
       for (const id of SEVEN) expect(await send(f, claim(id)), id).toEqual({ kind: 'unreached' });
       expect(await paid(f)).toBe(0);
     });
@@ -136,6 +178,18 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
       expect(earned).toBeGreaterThanOrEqual(500);
       expect(await send(f, claim('goldearned'))).toMatchObject({ kind: 'ok', claim: { gold: 20 } });
       expect(await send(f, claim('goldearned', 2))).toEqual({ kind: 'unreached' });
+      const counted = (await f.store.achievements.facts(me, 'p1')).found.goldearned;
+      expect(counted, 'expected its own payment to stay out').toBe(earned);
+    });
+
+    it('counts the gold of an online tournament', async () => {
+      const f = await make();
+      await withDocs(f);
+      await f.store.cutover.open(50);
+      expect(await f.store.tournaments.bookOnline({ accountId: f.proof.accountId, profileId: 'p1', since: 60, at: AT })).toMatchObject({ kind: 'paid', gold: 60 });
+      expect((await f.store.achievements.facts(f.proof.accountId, 'p1')).found).toMatchObject({ goldearned: 60, tours: 0 });
+      expect(await send(f, claim('sun'))).toMatchObject({ kind: 'ok' });
+      expect((await f.store.achievements.facts(f.proof.accountId, 'p1')).found.goldearned).toBe(85);
     });
 
     it('counts the accounts bound to the invitation', async () => {
@@ -188,8 +242,8 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
         const body = res.json() as Record<'tiers' | 'payableTiers' | 'reported' | 'counts' | 'claimed', Record<string, number>>;
         expect(body.counts).toMatchObject({ rally: 12, comebacks: 1, clean: 1, tours: 0, invites: 0, rematch: 0 });
         expect(Object.keys(body.counts).sort()).toEqual([...SEVEN].sort());
-        expect(body.tiers).toMatchObject({ rally: 1, comebacks: 1, clean: 1, tours: 0, goldearned: 0, sun: 0, reactions: 0 });
-        expect(body.payableTiers).toMatchObject({ rally: 4, goldearned: 4, rematch: 1, sun: 0, reactions: 0 });
+        expect(body.tiers, 'expected the tiers of the frozen baseline to stay').toMatchObject({ rally: 4, comebacks: 3, clean: 3, tours: 3, goldearned: 0, sun: 1, reactions: 0 });
+        expect(body.payableTiers).toMatchObject({ rally: 4, goldearned: 4, rematch: 1, sun: 1, reactions: 0 });
         expect(body.reported).toEqual(Object.fromEntries(Object.entries(REPORTED).map(([id, golds]) => [id, golds.length])));
         expect(body.claimed).toEqual({ rally: 1, sun: 1 });
         expect(Object.keys(body.tiers).sort()).toEqual(ACH_TIERS.map(a => a.id).sort());

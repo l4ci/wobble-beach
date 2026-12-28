@@ -49,12 +49,13 @@ export async function accountClaimsIn(client: Client, accountId: string): Promis
 
 /**
  * The facts a claim of (account, profile) is decided on (#2937). `rematch` follows `countsInScore`: settled online tickets with
- * both seats set. `goldearned` leaves the opening out, which is a number the game sent.
+ * both seats set. `goldearned` leaves the opening out, which is a number the game sent, and its own payments.
  */
 export async function profileFacts(client: Client, accountId: string, profileId: string): Promise<ProfileFacts> {
   const found = (await client.query<{ tours: number; goldearned: string; invites: number; rematch: boolean }>(
     `SELECT (SELECT count(*)::int FROM tournament_brackets WHERE account_id=$1 AND paid_profile_id=$2) AS tours,
-            (SELECT COALESCE(sum(gold), 0) FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND gold > 0 AND ${PAID_ROW_SQL}) AS goldearned,
+            (SELECT COALESCE(sum(gold), 0) FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND gold > 0 AND ${PAID_ROW_SQL}
+               AND (ticket_id IS NULL OR ticket_id NOT LIKE 'achievement:goldearned:%')) AS goldearned,
             (SELECT count(*)::int FROM referrals WHERE inviter_account_id=$1) AS invites,
             EXISTS (SELECT 1 FROM (
               SELECT opponent_account_id AS other FROM match_tickets WHERE account_id=$1 AND mode='online' AND status='settled' AND opponent_account_id IS NOT NULL

@@ -112,4 +112,11 @@ describe('stats codec', () => {
     expect(st.achClaims).toEqual({ games: 2, wins: 1 });
     for (const bad of ['x', 5, null, [1], { games: 0 }]) expect(decodeStats(JSON.stringify({ achClaims: bad })).achClaims, JSON.stringify(bad)).toBeUndefined();
   });
+
+  it('keeps the mark of low-gold claims only for claimed achievements, never above the claim (#2937)', () => {
+    const read = (body: unknown) => decodeStats(JSON.stringify(body)).achLowFrom;
+    expect(read({ achClaims: { reactions: 3, sun: 1 }, achLowFrom: { reactions: 2, sun: 0, fish: 0 } })).toEqual({ reactions: 2, sun: 0 });
+    expect(read({ achClaims: { reactions: 1 }, achLowFrom: { reactions: 9 } })).toEqual({ reactions: 1 });
+    for (const achLowFrom of [undefined, [], 'x', { fish: 0 }]) expect(read({ achClaims: { reactions: 1 }, achLowFrom })).toBeUndefined();
+  });
 });
