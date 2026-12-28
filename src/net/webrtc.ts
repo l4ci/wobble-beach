@@ -17,7 +17,7 @@ export { canonicalEventDescriptor, ConnectError, EventConnectError, type Connect
 export type PairType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
 
 export interface PeerLink {
-  /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached. */
+  /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached, and gives them to every listener that attaches in the same turn. */
   channel: Channel;
   close(): void;
   /** Once, when the channel closes, ICE fails or stays `disconnected` past the grace, also after `close()`. Returns the unsubscribe. */
@@ -220,7 +220,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
   const backlog: NetMsg[] = [];
   const closeCbs = new Set<() => void>();
   const weakCbs = new Set<(weak: boolean) => void>();
-  let closed = false, weak = false, heardAt = Date.now(), first = (): void => {};
+  let closed = false, weak = false, draining = false, heardAt = Date.now(), first = (): void => {};
   const heard = new Promise<void>(resolve => { first = resolve; });
 
   const setWeak = (next: boolean) => {
@@ -236,12 +236,16 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     dc.close(); pc.close();
     for (const cb of [...closeCbs]) cb();
   };
+  const drain = () => {
+    draining = false;
+    if (listeners.size) for (const msg of backlog.splice(0)) for (const cb of [...listeners]) cb(msg);
+  };
   dc.addEventListener('message', e => {
     heardAt = Date.now();
     const msg = decodeNetMsg(e.data);
     if (!msg) return;
     first();
-    if (listeners.size === 0) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
+    if (listeners.size === 0 || draining) { if (backlog.length < MAX_PEER_BACKLOG) backlog.push(msg); }
     else for (const cb of [...listeners]) cb(msg);
   });
   dc.addEventListener('close', ended);
@@ -266,7 +270,8 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
       send(msg) { if (dc.readyState === 'open') dc.send(JSON.stringify(msg)); },
       onMessage(cb) {
         listeners.add(cb);
-        for (const msg of backlog.splice(0)) cb(msg);
+        // Later in this turn: the hello inbox, the runner and the match attach one after the other, and each needs what waits here.
+        if (backlog.length && !draining) { draining = true; queueMicrotask(drain); }
         return () => { listeners.delete(cb); };
       },
     },

@@ -5,9 +5,9 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 function setup() {
-  const st = { running: true, waiting: false }, log: string[] = [];
+  const st = { running: true, waiting: false, left: (): boolean => false }, log: string[] = [];
   const early = watchEarlyLink({
-    running: () => st.running, waiting: () => st.waiting, prepare: () => { log.push('prepare'); }, recovered: () => { log.push('recovered'); }, now: () => Date.now(),
+    running: () => st.running, waiting: () => st.waiting, prepare: more => { log.push('prepare'); st.left = more; more(); }, recovered: () => { log.push('recovered'); }, now: () => Date.now(),
     timers: { set: (fn, ms) => setTimeout(fn, ms), clear: h => { clearTimeout(h as ReturnType<typeof setTimeout>); } },
   });
   const gap = (ms: number) => { st.waiting = true; vi.advanceTimersByTime(ms); st.waiting = false; vi.advanceTimersByTime(200); };
@@ -36,6 +36,13 @@ describe('watchEarlyLink (#2970)', () => {
     vi.advanceTimersByTime(EARLY_PAUSE_MS);
     gap(2000);
     expect(log).toEqual(['prepare', 'recovered', 'prepare', 'recovered']);
+  });
+  it('counts the connections of a try that has to repeat, and starts no other one once they are used up', () => {
+    const { log, gap, st } = setup();
+    st.waiting = true; vi.advanceTimersByTime(1000);
+    expect(Array.from({ length: EARLY_MAX }, () => st.left())).toEqual([...Array<boolean>(EARLY_MAX - 1).fill(true), false]);
+    gap(0); vi.advanceTimersByTime(EARLY_PAUSE_MS); gap(2000);
+    expect(log).toEqual(['prepare', 'recovered']);
   });
   it('gives one match a limited number of tries', () => {
     const { log, gap } = setup();

@@ -324,6 +324,19 @@ describe('createReconnect', () => {
       expect(adopt).toHaveBeenCalledTimes(1);
     });
 
+    it.each([[false, 2], [true, 3]])('asks before each connection of a search with a budget (another reason to look came up: %s)', async (lifted, connections) => {
+      const { r, g, calls, connectPeer, linkLost } = playing();
+      let left = 2;
+      void r.prepare(g, () => left-- > 0);
+      calls[0]!.reject(new ConnectError('ice-failed'));
+      await vi.advanceTimersByTimeAsync(500);
+      if (lifted) void r.prepare(g);
+      calls[1]!.reject(new ConnectError('ice-failed'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(connectPeer).toHaveBeenCalledTimes(connections);
+      expect(linkLost).not.toHaveBeenCalled();
+    });
+
     it('stops after 15 s without a new link and leaves the match alone', async () => {
       const { r, g, st, calls, connectPeer, linkLost } = playing();
       const p = r.prepare(g);

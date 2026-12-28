@@ -376,7 +376,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     early = watchEarlyLink({
       running: () => g.isCurrent() && o.runner === runner && isLive(o.phase),
       waiting: () => o.phase === 'playing' && !!runner?.netStats().waiting,
-      prepare: () => prepareLink(g),
+      prepare: more => prepareLink(g, more),
       recovered: () => { if (!iceWeak) reconnector.recovered(g); },
       now: d.now, timers,
     });
@@ -402,8 +402,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** The link in use may be going: another one is prepared beside it while the match goes on. */
-  function prepareLink(g: OnlineAttempt): void {
-    if (g.run(r => r.linkState) === 'up') void reconnector.prepare(g);
+  function prepareLink(g: OnlineAttempt, more?: () => boolean): void {
+    if (g.run(r => r.linkState) === 'up') void reconnector.prepare(g, more);
   }
   /**
    * The signaling socket died. A phone that changes its network loses it at once, seconds before ICE says `disconnected`; a

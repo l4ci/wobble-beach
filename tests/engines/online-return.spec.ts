@@ -42,7 +42,7 @@ async function end(page: Page, how: 'close' | 'crash'): Promise<Page> {
 }
 const notice = (page: Page) => page.locator('[data-open-match]:visible');
 
-for (const [who, how] of [[0, 'close'], [1, 'crash']] as const) {
+for (const [who, how] of [[0, 'close'], [0, 'crash'], [1, 'crash']] as const) {
   test(`${who === 0 ? 'host' : 'guest'}, ${how}: the new page goes on with the same match`, async ({ browser }) => {
     test.setTimeout(120_000);
     const sides = await pair(browser), stay = sides[1 - who]!.page;
@@ -54,6 +54,8 @@ for (const [who, how] of [[0, 'close'], [1, 'crash']] as const) {
     await expect(notice(back).locator('[data-om-line]')).toContainText(before.side === 0 ? 'Ben' : 'Anna');
     await expect(notice(back).locator('[data-om-time]')).toHaveText(/^Noch \d+ Sekunden für die Rückkehr$/);
     await notice(back).locator('[data-om-continue]').click();
+    // A page asks once per link and waits 8 s for the inputs: after a crash the player who stays still has the old link, and the first request must reach the match (#2970).
+    if (how === 'crash') await expect.poll(() => phase(back), { timeout: 7_000 }).toBe('playing');
     await playing(back, stay);
     await play(back, 3);
     const after = await state(back);

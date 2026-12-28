@@ -64,9 +64,10 @@ export interface Reconnect<S extends RelinkState> {
   reconnect(g: Attempt<S>): Promise<void>;
   /**
    * The link of `g` may be going: looks for another one while the match stays on the old one, and changes over once the new
-   * one is open. When the old one ends first, `reconnect` goes on with the try that is already under way.
+   * one is open. When the old one ends first, `reconnect` goes on with the try that is already under way. `more` is asked before each
+   * connection; a later call without it lifts that limit.
    */
-  prepare(g: Attempt<S>): Promise<void>;
+  prepare(g: Attempt<S>, more?: () => boolean): Promise<void>;
   /** The old link works again: a new one is not needed. Nothing once the match counts it as lost. */
   recovered(g: Attempt<S>): void;
 }
@@ -76,6 +77,8 @@ interface Search {
   stop: AbortController;
   /** The new link is open here, so the other side may change over to it at any moment: `recovered` no longer takes it back. */
   open: boolean;
+  /** Whether it may ask for one more connection while the old link is in use. An early search has a budget (`EARLY_MAX`), others do not. */
+  more(): boolean;
   /** Play went on over the old link meanwhile: no further try when the open one fails. */
   over: boolean;
   /** The old link ended: no reason to wait for the new one any longer. */
@@ -143,9 +146,9 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       l.channel.send({ t: 'netPing', n: 0 });
     }).finally(() => { clearInterval(look); });
   }
-  async function loop(g: Attempt<S>): Promise<void> {
+  async function loop(g: Attempt<S>, more = (): boolean => true): Promise<void> {
     const stop = new AbortController(), preparedUntil = ports.now() + PREPARE_MS;
-    const search: Search = { stop, open: false, over: false, lost() {} };
+    const search: Search = { stop, open: false, over: false, more, lost() {} };
     looping.set(g, search);
     let fulls = 0;
     /** Until when to look: the match deadline once the match counts the link as lost, before that the time to prepare another one. */
@@ -155,6 +158,7 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       while (g.isCurrent() && !stop.signal.aborted) {
         const deadline = deadlineOf();
         if (!wanted(deadline)) { ports.changed(); return; }
+        if (!canRelink() && !search.more()) return;
         try {
           const l = await relink(g, deadline - ports.now(), stop.signal);
           if (!g.isCurrent() || stop.signal.aborted) { l.close(); return; }
@@ -191,10 +195,10 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
       const search = looping.get(g);
       if (search) search.lost(); else await loop(g);
     },
-    async prepare(g) {
+    async prepare(g, more) {
       const search = looping.get(g);
-      if (search) search.over = false;
-      else if (g.isCurrent() && !canRelink() && ports.linkNeeded()) await loop(g);
+      if (search) { search.over = false; if (!more) search.more = () => true; }
+      else if (g.isCurrent() && !canRelink() && ports.linkNeeded()) await loop(g, more);
     },
     recovered(g) {
       const search = looping.get(g);
