@@ -1,3 +1,5 @@
+import { patternOf } from '../../patterns';
+import { patternPaths } from '../../patterns/draw';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 import { beginHelmet, clipOutsideFace, inFaceFrame } from './helmet-face';
@@ -28,6 +30,13 @@ export const squadhelmet: SkinPart = {
     const { fill, edge, trim, trimEdge } = squadColors(f);
     beginHelmet(ctx, f, opening, 1.8);
     shell(ctx); fillStroke(ctx, fill, edge);
+    const pattern = patternOf(f.palette);
+    if (pattern?.layers.length) {
+      // The body pattern a little larger, with its free face window on the opening
+      ctx.save(); shell(ctx); ctx.clip(); ctx.translate(0, 98); ctx.scale(1.2, 1.2);
+      patternPaths(pattern).forEach((p, i) => { ctx.fillStyle = pattern.layers[i]!.fill; ctx.fill(p); });
+      ctx.restore(); shell(ctx); ctx.strokeStyle = edge; ctx.stroke();
+    }
     ctx.beginPath(); ctx.moveTo(-24, 6); ctx.quadraticCurveTo(-22, -9, -9, -14); ctx.strokeStyle = f.palette.patch; ctx.lineWidth = 3; ctx.stroke();
     ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-18, 24, 5, 0, Math.PI * 2); fillStroke(ctx, trim, trimEdge);
     ctx.restore();
