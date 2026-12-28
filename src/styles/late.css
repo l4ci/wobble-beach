@@ -3,6 +3,8 @@
 @import './screens/leaderboard.css';
 @import './screens/friends-row.css';
 @import './screens/replays.css';
+@import './screens/watch-view.css';
+@import './screens/career-list.css';
 @import './screens/admin.css';
 @import './screens/stats.css';
 @import './components/chart.css';

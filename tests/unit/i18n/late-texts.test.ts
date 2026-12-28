@@ -58,7 +58,7 @@ it('keeps the styles of late screens out of the start, and no start code uses th
   const code = [...START].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
   const inStart = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
   const shown = late.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
-    .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|admin|replay-viewer)\b/.test(selector))
+    .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer)\b/.test(selector))
     // `you` marks the own row of a ranking; the start names it for other things. `#replay-toggle` stands in the replay viewer.
     .filter(selector => selector !== '.you small' && !selector.startsWith('#replay-toggle'))
     .filter(selector => (selector.match(/[.#][a-z][\w-]*/gi) ?? []).every(inStart)).map(selector => `${file}: ${selector}`));
