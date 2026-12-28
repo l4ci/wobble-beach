@@ -223,4 +223,9 @@ it('3007 the Connections tab loads its own data once, shows it with its time, an
   d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(2);
   Object.assign(admin.view, { allowed: false }); screen.render();
   expect(d.get('admin-connections-body').innerHTML).toBe('');
+  // The account was only busy: Refresh loads the open tab, and a closed one waits until it is opened.
+  Object.assign(admin.view, { allowed: true, connections: null, connectionsStatus: 'idle' }); screen.render();
+  d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(3);
+  Object.assign(admin.view, { allowed: false }); screen.render(); Object.assign(admin.view, { allowed: true }); d.get('admin-tab-home').fire('click');
+  d.get('admin-refresh').fire('click'); expect(admin.loadConnections).toHaveBeenCalledTimes(3);
 });

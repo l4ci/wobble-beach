@@ -1,6 +1,6 @@
 // Runtime-built text keys, one builder per family. `t()` shows an unknown key raw, so every family lists the values
 // its call sites pass; tests/unit/i18n/dynamic-keys.test.ts proves each key exists in every language.
-import { CONNECT_FAILURE_REASONS, type ConnectFailureReport } from '@wobble/shared/protocol';
+import { CONNECT_FAILURE_REASONS } from '@wobble/shared/protocol';
 import type { AdminStats } from '@wobble/shared';
 import { VISIT_MODES, type VisitMode } from '@wobble/shared';
 import { textKey, type TextKey } from '../i18n';
@@ -57,10 +57,13 @@ export const ADMIN_FIELDS = {
 export type AdminGroup = keyof typeof ADMIN_FIELDS;
 export const adminFieldKey = (group: AdminGroup, field: string): TextKey => textKey(`admin.${group}.${field}`);
 /** What the relays do, in the Connections tab of the admin screen (#3007): the relay in use, then what Cloudflare's does. */
-export const RELAY_STATES = ['cloudflare-ok', 'cloudflare-starting', 'cloudflare-failing', 'cloudflare-used-up', 'own-starting', 'own-failing', 'own-used-up', 'own', 'none'] as const;
+export const RELAY_STATES = ['cloudflare-ok', 'cloudflare-starting', 'cloudflare-failing', 'cloudflare-no-key', 'cloudflare-used-up', 'own-starting', 'own-failing', 'own-no-key', 'own-used-up', 'own', 'none'] as const;
 export type RelayStateName = typeof RELAY_STATES[number];
 export const relayStateKey = (s: RelayStateName): TextKey => `admin.connections.state.${s}`;
-export const connectFailureKey = (r: ConnectFailureReport['reason']): TextKey => `admin.connections.reason.${r}`;
+/** `other`: a reason of a newer server, which this page does not know. */
+const CONNECT_REASON_IDS = [...CONNECT_FAILURE_REASONS, 'other'] as const;
+export const connectReason = (r: string): typeof CONNECT_REASON_IDS[number] => CONNECT_FAILURE_REASONS.find(known => known === r) ?? 'other';
+export const connectFailureKey = (r: typeof CONNECT_REASON_IDS[number]): TextKey => `admin.connections.reason.${r}`;
 export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
 
 /** Account status lines that have a title and a `.hint` line. */
@@ -116,7 +119,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),
   ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
   family('relayState', () => RELAY_STATES, relayStateKey),
-  family('connectFailure', () => CONNECT_FAILURE_REASONS, connectFailureKey),
+  family('connectFailure', () => CONNECT_REASON_IDS, connectFailureKey),
   family('visitMode', () => VISIT_MODES, visitModeKey),
   family('accountStatus', () => ACCOUNT_STATUS_IDS, accountStatusKey),
   family('accountStatusHint', () => ACCOUNT_STATUS_IDS, accountStatusHintKey),

@@ -4,7 +4,7 @@ import { createTurnCredentials, type TurnLimit, type TurnRefusal } from './turn-
 
 export type RelayName = 'cloudflare' | 'own';
 /** For the admin screen (#3007). `cloudflare`: what Cloudflare's relay does, also after ours took over; null: not set up. `ownSingles`: see `issue`; counted since `since`. */
-export interface RelayStatus { active: RelayName | null; cloudflare: 'starting' | 'ok' | 'failing' | 'used-up' | null; ownSingles: number; since: number }
+export interface RelayStatus { active: RelayName | null; cloudflare: 'starting' | 'ok' | 'failing' | 'no-key' | 'used-up' | null; ownSingles: number; since: number }
 
 /**
  * The relay players get access to (#3004). With Cloudflare and our own relay set up, new access comes from our own one while Cloudflare's is not
@@ -18,6 +18,7 @@ export function createRelayAccess(turn: TurnConfig | undefined, now: () => numbe
   // `occupancy` is coturn's own count: it says nothing about Cloudflare.
   const main = createTurnCredentials(turn, now, refused(turn?.cloudflare ? 'cloudflare' : 'own'), turn?.cloudflare ? undefined : occupancy, months);
   const own = turn?.cloudflare && turn.fallback && createTurnCredentials(turn.fallback, now, refused('own'), occupancy);
+  const noKey = !!turn?.cloudflare && !(turn.cloudflare.keyId && turn.cloudflare.keySecret);
   const active = () => own && main.state() !== 'ok' ? own : main;
   let last: typeof main = main;
   /** The relay that gives new access now; null without one. */
@@ -34,7 +35,7 @@ export function createRelayAccess(turn: TurnConfig | undefined, now: () => numbe
     },
     state: () => { const state = main.state(); return own && (state === 'failing' || state === 'used-up') ? 'fallback' as const : state; },
     provider,
-    status: (): RelayStatus => ({ active: provider(), cloudflare: main.state() ?? null, ownSingles, since }),
+    status: (): RelayStatus => ({ active: provider(), cloudflare: noKey ? 'no-key' : main.state() ?? null, ownSingles, since }),
     whenReady: (...args: Parameters<typeof main.whenReady>) => { active().whenReady(...args); },
     issue(...args: Parameters<typeof main.issue>) {
       const relay = active(), before = refusals, ice = relay.issue(...args);

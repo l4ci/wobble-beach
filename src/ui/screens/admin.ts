@@ -275,7 +275,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     if (!ctx.cloud?.admin.view.allowed) return;
     void ctx.cloud?.admin.refresh();
     if (accountsLoaded) void ctx.cloud?.admin.loadAccounts();
-    connections.refresh();
+    connections.refresh(tab === 'connections');
   }
   $('admin-refresh').addEventListener('click', refresh);
   $('admin-go-statistics').addEventListener('click', () => { selectTab('statistics'); $('admin-tab-statistics').focus(); });

@@ -67,6 +67,16 @@ it('3007 says why our own relay has taken over: the limit of the month, or no ac
   expect((await alone.until(b => b.relay?.cloudflare === 'failing')).relay.active).toBe('cloudflare');
   await alone.app.close();
 });
+it('3007 names a missing Cloudflare key as such, since the server never asks without one', async () => {
+  for (const key of [{ keyId: '', keySecret: 'test-key-secret' }, { keyId: 'test-key-id', keySecret: '' }]) {
+    const turn = { ...CLOUDFLARE, cloudflare: key }, own = await make({ turn: { ...turn, fallback: OWN } }), alone = await make({ turn });
+    const [taken, stopped] = [(await own.get()).json<AdminConnections>(), (await alone.get()).json<AdminConnections>()];
+    expect([taken.relay, stopped.relay]).toMatchObject([{ active: 'own', cloudflare: 'no-key' }, { active: 'cloudflare', cloudflare: 'no-key' }]);
+    expect([isAdminConnections(taken), isAdminConnections(stopped)]).toEqual([true, true]);
+    await own.app.close(); await alone.app.close();
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
 it('3007 has no month without Cloudflare, but keeps one that was counted before the switch back', async () => {
   const none = await make(), own = await make({ turn: OWN }), relayMonths = memoryRelayMonthStore();
   expect((await none.get()).json()).toMatchObject({ relay: { active: null, cloudflare: null }, month: null, outcomes: { opened: 0, relayed: 0, failures: [] } });

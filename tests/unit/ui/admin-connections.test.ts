@@ -28,6 +28,10 @@ it('3007 names the relay in use, whether it gives access, and why our own relay 
   expect(shown()).toContain('Relay in use Cloudflare New relay access Available');
   expect(shown({ relay: { active: 'own', cloudflare: 'used-up' } })).toMatch(/taken over: the limit of the month is reached\..*Jan 1\. Relay in use Our own relay New relay access Available/);
   expect(shown({ relay: { active: 'own', cloudflare: 'failing' } })).toMatch(/Our own relay has taken over: Cloudflare gives no access/);
+  expect(shown({ relay: { active: 'own', cloudflare: 'no-key' } })).toMatch(/Our own relay is in use: the key for Cloudflare is missing.*New relay access Available/);
+  const noKey = shown({ relay: { cloudflare: 'no-key' } });
+  expect(noKey).toMatch(/key for Cloudflare is missing.*New relay access Stopped/);
+  expect(noKey).not.toContain('30 seconds');
   expect(shown({ relay: { cloudflare: 'used-up' } })).toMatch(/until Jan 1\. Relay in use Cloudflare New relay access Stopped/);
   expect(shown({ relay: { cloudflare: 'failing' } })).toContain('New relay access Stopped');
   expect(shown({ relay: { cloudflare: 'starting' } })).toContain('New relay access Starting');
@@ -54,4 +58,15 @@ it('3007 names every reason of a failure in plain words, never its code', () => 
   expect(html).toContain('Failed connections 14,091');
   for (const reason of CONNECT_FAILURE_REASONS) expect(html).toContain(t(`admin.connections.reason.${reason}`));
   expect(html).not.toMatch(/ice-failed|not-found|handshake|signaling/);
+});
+it('3007 counts reasons it does not know as one "Other reason", and never prints them', () => {
+  setLang('en');
+  const html = adminConnectionFigures(data({ outcomes: { failures: [{ reason: '<img src=x>', count: 4 }, { reason: 'timeout', count: 3 }, { reason: 'toString', count: 2 }] } }));
+  expect(html).not.toMatch(/<img|toString/);
+  expect(text(html)).toMatch(/Failed connections 9 .*Other reason 6 No connection in time 3/);
+});
+it('3007 shows a small amount as below 0.1 GB, and only a true zero as 0', () => {
+  const amount = (bytes: number) => /data-estimate>([^<]*)</.exec(adminConnectionFigures(data({ month: { bytes, limit: 350e9, resets: '2027-01-01' } })))?.[1];
+  setLang('en'); expect([0, 1, 49_999_999, 50_000_000].map(amount)).toEqual(['0 GB', '&lt; 0.1 GB', '&lt; 0.1 GB', '0.1 GB']);
+  setLang('de'); expect(amount(1)).toBe('&lt; 0,1 GB');
 });

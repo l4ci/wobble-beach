@@ -20,7 +20,7 @@ export const caseDecls = [
   kase('save-conflict-economy-live', 'selection', 'confirm'),
   kase('admin-bots', 'data', 'sparse', 'none', 'unavailable', 'period-30', 'level-filter'),
   kase('admin-accounts', 'ready', 'linked-name', 'hidden-name', 'no-name', 'older-server', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied', 'rate-limited'),
-  kase('admin-connections', 'ready', 'limit-reached', 'fault', 'starting', 'own-limit-reached', 'own-fault', 'own-starting', 'own-only', 'no-relay', 'few-connections', 'empty', 'all-reasons', 'idle', 'loading', 'error', 'rate-limited', 'denied'),
+  kase('admin-connections', 'ready', 'limit-reached', 'fault', 'no-key', 'starting', 'own-limit-reached', 'own-fault', 'own-no-key', 'own-starting', 'own-only', 'no-relay', 'few-connections', 'small-amount', 'empty', 'all-reasons', 'other-reason', 'idle', 'loading', 'error', 'rate-limited', 'denied'),
   kase('admin-tile', 'number', 'zero', 'unavailable', 'size', 'word'),
   kase('admin-home', 'ready', 'loading', 'error', 'denied', 'unavailable'),
   kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable', 'rooms-chart', 'rooms-table'),
@@ -83,7 +83,7 @@ export const obligations: readonly Obligation[] = [
   ...same(XM, 'AdminView.connectionsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'connections status', 'admin-connections'),
   ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),
   // Label lists moved into ui/text-keys.ts so their text keys are checked; each list is still rendered by its screen.
-  ...([['cloudflare-ok', 'ready'], ['cloudflare-starting', 'starting'], ['cloudflare-failing', 'fault'], ['cloudflare-used-up', 'limit-reached'], ['own-starting', 'own-starting'], ['own-failing', 'own-fault'], ['own-used-up', 'own-limit-reached'], ['own', 'own-only'], ['none', 'no-relay']] as const)
+  ...([['cloudflare-ok', 'ready'], ['cloudflare-starting', 'starting'], ['cloudflare-failing', 'fault'], ['cloudflare-no-key', 'no-key'], ['cloudflare-used-up', 'limit-reached'], ['own-starting', 'own-starting'], ['own-failing', 'own-fault'], ['own-no-key', 'own-no-key'], ['own-used-up', 'own-limit-reached'], ['own', 'own-only'], ['none', 'no-relay']] as const)
     .map(([name, state]) => at('src/ui/text-keys.ts', `registry:RELAY_STATES.${name}`, 'what the relays do', [state], ['admin-connections'])),
   ...(['accounts', 'devices', 'storage'] as const).map(group => at('src/ui/text-keys.ts', `registry:ADMIN_FIELDS.${group}`, 'admin figure rows', [group], ['admin-figures'])),
 ];

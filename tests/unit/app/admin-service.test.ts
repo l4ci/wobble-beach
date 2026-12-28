@@ -123,11 +123,13 @@ describe('3007 how players connect', () => {
   it('takes no answer of another shape, and one 403 closes every part', async () => {
     const { service, queue } = setup(), { relay, month, outcomes } = connections;
     const bad = [null, {}, { ...connections, relay: { ...relay, active: 'other' } }, { ...connections, relay: { ...relay, cloudflare: 'broken' } }, { ...connections, month: { ...month, bytes: -1 } }, { ...connections, month: { ...month, resets: '<b>' } },
-      { ...connections, outcomes: { ...outcomes, relayed: 41 } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: '<img>', count: 1 }] } }];
+      { ...connections, outcomes: { ...outcomes, relayed: 41 } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: 'x'.repeat(65), count: 1 }] } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: '', count: 1 }] } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: 7, count: 1 }] } }];
     for (const body of bad) {
       queue.push(ok(body)); await service.loadConnections();
       expect([service.view.connections, service.view.connectionsStatus], JSON.stringify(body)).toEqual([null, 'error']);
     }
+    // A reason this page does not know, from a newer server or before a rollback, must not empty the tab.
+    queue.push(ok({ ...connections, outcomes: { ...outcomes, failures: [{ reason: 'new-reason', count: 1 }] } })); await service.loadConnections(); expect(service.view.connectionsStatus).toBe('ready');
     queue.push(ok({ ...connections, month: null })); await service.loadConnections(); expect(service.view.connectionsStatus).toBe('ready');
     queue.push(replyOf(403)); await service.loadConnections(); expect(service.view.allowed).toBe(false);
   });
