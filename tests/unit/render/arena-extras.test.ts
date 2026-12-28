@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARENA_EXTRAS, type ArenaExtra } from '../../../src/config/arena-extras';
 import type { Arena } from '../../../src/config/arenas';
+import { createFxState } from '../../../src/fx/state';
+import { createDecorInterpolator } from '../../../src/render/interpolate-decor';
 import { createIllustration } from '../../../src/render/arenas/illustration';
 import { recordingCanvas } from '../fx/recording-canvas';
 
@@ -83,5 +85,23 @@ describe('reduced motion', () => {
   it('still shows what the match changed', () => {
     const { front } = stage('moon');
     expect(front(state('flower', { step: 2 }), 1, true)).not.toBe(front(state('flower'), 1, true));
+  });
+});
+
+describe('between two ticks', () => {
+  function halfway(from: Partial<ArenaExtra>, to: Partial<ArenaExtra>) {
+    const source = { ...createFxState(), extra: state('cat', from), clouds: [], glitter: [], sandTex: {} as HTMLCanvasElement }, blend = createDecorInterpolator(source);
+    blend.capture();
+    source.extra = state('cat', to);
+    return blend.view(0.5).extra!;
+  }
+  it('draws a running turn halfway', () => {
+    expect(halfway({ turn: 100, ballX: 200 }, { turn: 101, ballX: 220 })).toMatchObject({ turn: 100.5, ballX: 210 });
+  });
+  it('starts a turn, a tap and a new match at their own values', () => {
+    expect(halfway({ turn: -1 }, { turn: 0 }).turn).toBe(0);
+    expect(halfway({ tap: -1 }, { tap: 0 }).tap).toBe(0);
+    expect(halfway({ match: 1, step: 4 }, { match: 2, step: 0 }).step).toBe(0);
+    expect(halfway({ turn: 755 }, { turn: -1, turns: 1 }).turn).toBe(-1);
   });
 });
