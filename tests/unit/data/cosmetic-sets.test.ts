@@ -169,6 +169,9 @@ const COSTUMES: Record<string, string[]> = {
   moonowl: ['owlmask', 'feathercape'],
   beetlehero: ['beetlegoggles', 'wingcase'],
   badgerhero: ['badgermask', 'furcollar', 'knotscarf'],
+  coloursquad: ['squadhelmet', 'squadsuit', 'squadscarf'],
+  // The walrus moustache is the existing item.
+  sheriff: ['sheriffhat', 'walrus', 'sheriffcoat'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -292,14 +295,16 @@ it('ships the dragon, alien, clown, farmer and builder sets all year in 0.38.0, 
 });
 
 it('ships the own hero sets all year in 0.38.0, one item per slot (#2947)', () => {
-  const ids = ['classichero', 'moonowl', 'beetlehero', 'badgerhero'];
+  const ids = ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad', 'sheriff'];
   expect(ids.map(id => cosmeticSetById(id)?.category)).toEqual(ids.map(() => 'heroes'));
   const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
   expect(slots('classichero')).toEqual(['eye-line', 'body']);
   expect(slots('moonowl')).toEqual(['head-top', 'body']);
   expect(slots('beetlehero')).toEqual(['head-top', 'body']);
   expect(slots('badgerhero')).toEqual(['head-top', 'body', 'neck']);
-  const records = ids.flatMap(id => wearables(id) ?? []).filter(id => id !== 'superherosuit').map(id => cosmeticById(id));
+  expect(slots('coloursquad')).toEqual(['head-top', 'body', 'neck']);
+  expect(slots('sheriff')).toEqual(['head-top', 'mouth', 'body']);
+  const records = ids.flatMap(id => wearables(id) ?? []).filter(id => id !== 'superherosuit' && id !== 'walrus').map(id => cosmeticById(id));
   expect(records.map(item => [item && releaseOf(item), item?.season])).toEqual(records.map(() => ['0.38.0', undefined]));
 });
 

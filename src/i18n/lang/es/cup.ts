@@ -23,6 +23,7 @@ export const esCup = {
   'cup.needMore': "Puedes empezar a partir de 3 jugadores.",
   'cup.guestPay': "Los partidos con un invitado no dan oro ni XP.",
   'cup.waitHost': "{name} empieza el torneo.",
+  'cup.watchNote': "Todos aquí pueden ver los partidos.",
   'cup.leave': "Salir de la sala",
   'cup.giveUp': "Rendirse",
   'cup.giveUpAsk': "¿Seguro que te rindes? Quedas fuera y tu rival avanza.",
