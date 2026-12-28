@@ -4,7 +4,7 @@ import { seedPage } from './boot-page';
 import { openPlay, settleHome } from './menu-entry';
 import { PRESETS, twoKontoDocs } from './presets';
 import { sessionJson, stubApi } from '../support/cloud-api';
-import { CUSTOM_DEFAULT, encodeChallengeRules } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT, encodeChallengeRules } from '../../packages/shared/src/protocol';
 
 /** A friend's invitation to a tournament (#2892) in the real game: the test plays the presence server, everything else is the real wiring. */
 test.use({ locale: 'en-US' });
