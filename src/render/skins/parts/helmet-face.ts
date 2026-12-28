@@ -32,3 +32,8 @@ export function beginHelmet(ctx: CanvasRenderingContext2D, f: PartFrame, opening
   hatTransform(ctx, f, true);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lineWidth;
 }
+
+/** Opening of an animal mask in the face frame: a round hole for each eye and a bridge between them, wide enough for a single eye too. */
+export function eyeOpening(ctx: CanvasRenderingContext2D): void {
+  ctx.moveTo(-2, -7.6); ctx.ellipse(-8, 0, 8, 8.6, 0, -0.9, 0.9, true); ctx.lineTo(3, 6.7); ctx.ellipse(8, 0, 8, 8.6, 0, Math.PI - 0.9, Math.PI + 0.9, true); ctx.closePath();
+}
