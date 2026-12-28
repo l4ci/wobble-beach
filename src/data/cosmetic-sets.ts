@@ -112,6 +112,19 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   // The walrus moustache is the existing item; the cowboy hat belongs to the cowboy set.
   { id: 'sheriff', category: 'heroes', items: ['sheriffhat', 'walrus', 'sheriffcoat'] },
   { id: 'bathtime', category: 'style', items: ['showercap', 'foambeard', 'duckring'] },
+  { id: 'racingdriver', category: 'sport', items: ['racinghelmet', 'racingsuit', 'ball:tyre'] },
+  // The champion's belt is part of the robe: both would need the body slot.
+  { id: 'boxer', category: 'sport', items: ['headguard', 'boxerrobe'] },
+  // An own white band, because the headband belongs to the ninja.
+  { id: 'karate', category: 'sport', items: ['karateband', 'karatesuit'] },
+  // Cape and trunks are one part: both would need the body slot.
+  { id: 'wrestler', category: 'sport', items: ['wrestlermask', 'wrestleroutfit'] },
+  { id: 'caveman', category: 'heroes', items: ['bonehair', 'cavebeard', 'cavefur', 'ball:fossil'] },
+  { id: 'jester', category: 'style', items: ['jestercap', 'jestersuit'] },
+  { id: 'merfolk', category: 'beach', items: ['shellcrown', 'merfolktail', 'pearlnecklace'] },
+  // The sleep mask hangs round the neck, so the eyes stay free.
+  { id: 'pyjamaparty', category: 'style', items: ['nightcap', 'sleepmask', 'pyjamas'] },
+  { id: 'beekeeper', category: 'jobs', items: ['beekeeperhat', 'beekeepersuit'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

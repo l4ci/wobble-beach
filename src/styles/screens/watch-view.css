@@ -1,0 +1,28 @@
+/* Live matches of others (#2895): the list with the cards of replays.css, and the spectator's view. */
+/* List: the cards of the replays with the number on top. */
+#m-watch [hidden]{display:none}
+.live-pic{cursor:pointer}
+.live-pic .live-count{position:absolute;top:7px;left:50%;transform:translateX(-50%);padding:3px 10px;border:2px solid var(--ink);border-radius:99px;background:#fff}
+.live-pic .rp-score{bottom:13px;font-size:36px}
+/* One match alone stands in the middle. */
+@media (min-width:641px){#wl-grid:has(> :only-child){grid-template-columns:minmax(0,calc(50% - 7px));justify-content:center}}
+.rp-card[data-full] .rp-pic{filter:grayscale(1);opacity:.6}
+.rp-card [data-live-full]{opacity:.6}
+.wl-act{margin:14px 0 0;text-align:center}
+.wl-act .btn.primary,.live-end .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.wl-act .btn:disabled{opacity:.45;cursor:default}
+/* Spectator: the court is free, only the corners carry something. */
+#m-watch-view:not([hidden]){position:absolute;inset:0}
+#m-watch-view [hidden]{display:none}
+#m-watch-view > .pclose{top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right))}
+.live-pill{position:absolute;top:max(12px,var(--safe-area-top));left:max(12px,var(--safe-area-left));display:flex;align-items:center;gap:8px;box-sizing:border-box;height:32px;padding:0 10px 0 5px;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink)}
+.live-badge{display:flex;align-items:center;gap:5px;height:20px;box-sizing:border-box;padding:3px 8px 0;border-radius:99px;background:#c9331f;color:#fff;font:400 13px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+.live-badge::before{content:"";width:8px;height:8px;margin-top:-3px;border-radius:50%;background:#fff}
+.live-status{position:absolute;left:50%;bottom:max(24px,calc(var(--safe-area-bottom) + 12px));transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);margin:0;padding:8px 18px;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink);font-weight:700;font-size:16px;line-height:1.25;text-align:center}
+.live-end{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:calc(36px + var(--safe-area-top)) calc(12px + var(--safe-area-right)) calc(12px + var(--safe-area-bottom)) calc(12px + var(--safe-area-left));background:rgba(var(--overlay-rgb),var(--overlay-alpha));animation:dim-in var(--motion-panel) ease}
+/* No X on this board's corner, so the ribbon can be wider. */
+.live-end .ptitle{max-width:calc(100% - 44px)}
+@media (max-width:520px){.live-end .ptitle{font-size:20px}}
+.live-end-pic{height:124px;border:3px solid var(--ink);border-radius:16px}
+.live-end .st-none-text:not(:first-child){margin:14px 0 4px}
+@media (prefers-reduced-motion:reduce){.live-end{animation:none}}

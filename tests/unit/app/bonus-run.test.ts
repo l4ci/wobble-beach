@@ -143,6 +143,20 @@ describe('the stored run after a reload (#2976)', () => {
     expect(a.run.left({ end: how, score: [5, 0] })).toBe(false);   // back to the screen, which shows the newer state
     expect(a.startMatch).toHaveBeenCalledOnce();
   });
+  it('the lost match in an older tab does not end the repeat that the Second Chance gave (O)', () => {
+    const a = setup();
+    a.run.start();
+    for (let i = 0; i < 60 && !a.run.match().picks.includes('second'); i++) { win(a); const { offer } = cards(a); a.run.take(offer.find(id => id === 'second') ?? offer[0]!); }
+    const b = setup(a.map), at = runMatch(a.session)!;
+    b.f.open = stored({ seed: at.seed, step: at.rules.step, picks: at.rules.picks });
+    expect(b.run.rivalOf(b.f.open)).not.toBeNull();
+    b.session.matchVariant = a.session.matchVariant;   // the newer tab continued the same match
+    b.run.ended(lost);
+    expect(b.run.view()).toMatchObject({ kind: 'due' });
+    a.run.ended(lost);
+    expect(b.run.view()).toMatchObject({ kind: 'due' });
+    expect(b.run.rivalOf(b.f.open)).toBeNull();   // the stored first try is not the repeat
+  });
   it('names a new best only above the one from before the run', () => {
     const play = (best: number) => { const f = setup(); f.f.best = best; f.run.start(); end(f, { end: 'won', score: [5, 3] }); f.run.take(cards(f).offer[0]!); end(f, lost); return f.run.view(); };
     expect(play(0)).toMatchObject({ kind: 'result', best: 1, newBest: true });

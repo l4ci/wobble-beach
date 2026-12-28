@@ -64,6 +64,7 @@ import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
 import { createLazyScreens, type LazyScreen, type LazyScreens } from '../lazy-screen';
+import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
@@ -78,6 +79,7 @@ import type { MenuGroup } from './menu';
 import type { NavigationGroup } from '../navigation/wire';
 import type { InputGroup } from './input';
 import type { ReplayDoc } from '../../storage/replay-codec';
+import { loadOldVisitors } from '../../render/old-visitors';
 import { loadAllSkinParts } from '../../render/skins/registry';
 import type { AppCore } from '../core';
 
@@ -203,7 +205,7 @@ interface MatchScreensInputs {
 /** The loader of the late screens, shared by the menu and the profile area. */
 export function buildLazyScreens(h: { routing: Pick<RoutingGroup, 'router'> }): LazyScreens {
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
-  return createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, texts: loadLateTexts, mounted: screen => { applyI18n(screen.el, true); } });
+  return createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, texts: async () => { await Promise.all([loadLateTexts(), loadLateStyles()]); }, mounted: screen => { applyI18n(screen.el, true); } });
 }
 
 /** Menu area: the match-flow cards inside `#menu`, mounted in the DOM order of the old index.html. */
@@ -264,8 +266,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
-  // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088).
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
+  // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088), and one without an arena shows the old beach (#3046).
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load(), loadOldVisitors()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openSharedReplay = bindReplayOpener({
@@ -274,6 +276,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     show: () => { h.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
     failed: () => { replays.handle.open(); toast(t('screens.replayViewer.failed')); },
   });
+  lazy.part(loadOldVisitors);   // the stand-in for late arena art gets its visitors with the idle downloads
   const watchList = lazy.screen(WATCH_LIST_DEF, () => withParts(import('../../ui/screens/watch-list')).then(m => () => m.mountWatchList(cardwrap, uiCtx)), {}).handle;
   // Like the replay viewer: the HUD and every part a player can wear come first.
   const watchView = lazy.screen(WATCH_VIEW_DEF, () => withParts(Promise.all([import('../../ui/screens/watch-view'), gameView.load()])).then(([m]) => () => m.mountWatchView(menuEl, uiCtx)), { tick: () => {} }).handle;

@@ -1,0 +1,33 @@
+{
+  "headline": "Version 0.38.0: Zurück ins Match, Playtest, 21 Kostüme",
+  "extract": "Steig nach einem geschlossenen Tab wieder ins Online-Match ein, probier neue Aktionen im Playtest aus und trag eins von 21 neuen Kostümen.",
+  "body": [
+    "## Neu",
+    "",
+    "- Wenn du während eines Online-Matches den Tab schließt oder der Browser abstürzt, kannst du wieder einsteigen. Das geht auch in Event- und Turnier-Matches",
+    "- Playtest ist ein neuer Modus mit drei Aktionen, die wir noch ausprobieren: Ducken, Schmettern und Hechten. Spiel ihn gegen einen Bot oder online, bewerte jede Aktion mit Daumen hoch oder runter und schreib einen Kommentar dazu",
+    "- Online-Turniere haben eine Liste offener Räume, du kannst Freunde direkt einladen und bei laufenden Matches zuschauen. Jeder Spieler kann Zuschauer ablehnen",
+    "- Freunde können bei deinen privaten Matches zuschauen",
+    "- Für den ersten Platz in einem Online-Turnier gibt es Gold, und für jeden Erfolg auch",
+    "- 21 Kostüm-Sets: Drache, Alien, Clown, Bauer, Bauarbeiter, vier Helden, Farbteam, Sheriff, Badetag, Rennfahrer, Boxer, Karate, Wrestler, Steinzeit, Hofnarr, Meervolk, Pyjamaparty und Imkerei",
+    "- 22 neue Bälle. Liebesherzen, Feuerwerk und Glücksmünze gibt es nur in ihrer Saison zu kaufen",
+    "- In den Arenen gibt es neue Besucher, zum Beispiel Präriehunde, ein Chamäleon, einen Seedrachen und eine Dachkatze",
+    "",
+    "## Verbessert",
+    "",
+    "- Elf Tierkostüme reichen jetzt über den Körper hinaus, und Schwänze, Arme und Flügel schwingen mit, wenn du dich bewegst",
+    "- Nach einer Pause zählt das Match 3, 2, 1 herunter, bevor es weitergeht",
+    "- Online-Matches kommen besser mit einer Verbindung zurecht, die schwankt oder kurz ausfällt",
+    "- Aus der FPS-Anzeige ist eine Leistungsanzeige geworden. Sie zeigt auch die Qualität und die Art deiner Verbindung",
+    "- Auf breiten Bildschirmen stehen die Kategorien der Umkleide in einer Spalte neben dem Strand",
+    "- Das Siegertreppchen der Rangliste zeigt die Wobbles der ersten drei",
+    "- Aktionen bei Freunden haben farbige Symbole, und „Entfernen“ liegt hinter den drei Punkten, damit du es nicht aus Versehen drückst",
+    "- Das Menü lädt schneller",
+    "",
+    "## Behoben",
+    "",
+    "- Eine neue Farbe bleibt erhalten, nachdem du sie ausgerüstet hast",
+    "- Der Wobble im Menü trägt in jedem Modus deine Profilfarbe",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

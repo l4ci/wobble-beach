@@ -48,7 +48,7 @@ export interface OpenMatchSink {
 }
 
 const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' ? null   // never kept (`keepOpenMatch`)
-  : v.kind === 'run' ? { kind: 'run', seed: v.seed, step: v.rules.step }
+  : v.kind === 'run' ? { kind: 'run', seed: v.seed, step: v.rules.step, ...(v.again && { again: true }) }
   : v.kind === 'career' ? { kind: 'career', opponent: v.opponent }
     : { kind: 'event', weekId: v.event.weekId, catalogVersion: v.event.catalogVersion, eventId: v.event.eventId, level: v.level };
 
@@ -117,7 +117,7 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   s.mode = 'bot'; s.attract = null; s.giveUp = null;
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
     : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level }
-      : variant.kind === 'run' && extra.rival && doc.rules.run ? { kind: 'run', seed: variant.seed, rules: doc.rules.run, rival: extra.rival } : null;
+      : variant.kind === 'run' && extra.rival && doc.rules.run ? { kind: 'run', seed: variant.seed, again: variant.again, rules: doc.rules.run, rival: extra.rival } : null;
   s.resumedRules = structuredClone(doc.rules);
   s.resumedSeasons = [...(doc.scenery?.seasons ?? [])];
   s.personality = doc.rules.personality ?? CLASSIC_PAIR;

@@ -25,7 +25,7 @@ export interface LazyScreensDeps {
   visible(): ScreenId | null;
   /** The module did not arrive; `retry` repeats the action that wanted it. `repeated`: a retry failed too. */
   failed(retry: () => void, repeated: boolean): void;
-  /** The late screens' texts (#2951): part of what a screen waits for, so none ever shows a key. */
+  /** The late screens' texts (#2951) and styles (#3046): part of what a screen waits for, so none ever shows a key or stands unstyled. */
   texts(): Promise<void>;
   /** A screen just mounted, before any waiting action runs on it. */
   mounted(screen: ScreenHandle): void;

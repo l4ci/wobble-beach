@@ -41,6 +41,30 @@ it('leaves the Settings, Account and match setup cards, the tournament and the c
   expect([...START.keys()].filter(f => /^src\/(ui\/screens\/(settings|account|match-setup|tournament-setup|tournament-overlay)|net\/(webrtc|handshake|lockstep|runner))\.ts$/.test(f))).toEqual([]);
 });
 
+// The painted arenas draw their own visitors, so the drawings of the old beach are for old replays and the stand-in only (#3046).
+it('leaves the visitors of the old beach out of the start and of the arenas', () => {
+  const drawings = (files: Map<string, string>): string[] => [...files.keys()].filter(f => /^src\/render\/gimmicks\/(index|santa|octopus|castle)\.ts$/.test(f));
+  expect(START.has('src/render/background.ts')).toBe(true);
+  expect(drawings(START)).toEqual([]);
+  expect(drawings(reached(['src/render/arenas/index.ts']))).toEqual([]);
+});
+
+// The styles of late screens stay out of the first load too (#3046): neither the menu nor a match, whose code loads later without waiting for them, may need a rule of them.
+it('keeps the styles of late screens out of the start, and no code without a wait uses them', () => {
+  const sheets = (file: string): string[] => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').matchAll(/^@import '\.\/([^']+)';/gm)].map(m => m[1]);
+  const late = sheets('late.css');
+  expect(late).toContain('screens/leaderboard.css');
+  expect(sheets('index.css').filter(file => late.includes(file))).toEqual([]);
+  const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
+  const inUse = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
+  const shown = late.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
+    .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer)\b/.test(selector))
+    // `you` marks the own row of a ranking; the start names it for other things. `#replay-toggle` stands in the replay viewer.
+    .filter(selector => selector !== '.you small' && !selector.startsWith('#replay-toggle'))
+    .filter(selector => (selector.match(/[.#][a-z][\w-]*/gi) ?? []).every(inUse)).map(selector => `${file}: ${selector}`));
+  expect(shown).toEqual([]);
+});
+
 const LATE_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/late.ts', { eager: true });
 const START_TEXTS = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/start.ts', { eager: true });
 const table = (modules: typeof LATE_FILES, lang: string): Record<string, unknown> => {

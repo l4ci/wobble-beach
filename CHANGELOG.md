@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.38.0 — 2026-12-28
+
+Go back into an online match after a closed tab, try new moves in Playtest, and pick from 21 new costumes and 22 new balls.
+
+## New
+- If you close the tab or the browser crashes during an online match, you can go back into it. This also works in event and tournament matches.
+- Playtest is a new mode with three moves we are still trying out: crouch, spike and dive. Play it against a bot or online, then give each move a thumbs up or down and leave a comment.
+- Online tournaments have a list of open rooms, you can invite friends directly, and you can watch the matches that are running. Each player can refuse spectators.
+- Friends can watch your private matches.
+- First place in an online tournament pays gold, and so does every achievement.
+- 21 costume sets: dragon, alien, clown, farmer, builder, four heroes, Colour Squad, sheriff, bath time, racing driver, boxer, karate, wrestler, caveman, jester, merfolk, pyjama party and beekeeper.
+- 22 new balls. Love Hearts, Fireworks and Lucky Coin are on sale only in their season.
+- The arenas have new visitors, among them prairie dogs, a chameleon, a lake dragon and a roof cat.
+
+## Improved
+- Eleven animal costumes now reach past the body, and tails, arms and wings swing when you move.
+- A paused match counts down 3, 2, 1 before it goes on.
+- Online matches cope better with a connection that varies or drops out for a moment.
+- The FPS counter is now a performance overlay. It also shows your connection quality and how you are connected.
+- The wardrobe has its categories in a column beside the beach on wide screens.
+- The leaderboard podium shows the wobbles of the top three.
+- Friend actions have coloured icons, and Remove sits behind the dots so you don't press it by accident.
+- The menu loads faster.
+
+## Fixed
+- A new colour stays after you equip it.
+- The wobble in the menu wears your profile colour in every mode.
+- Security, performance and server optimisations.
+
+## Stats
+534 commits, 1146 files changed, +38221 −8003 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.37.0...v0.38.0
+
 ## v0.37.0 — 2026-12-27
 
 Watch online matches live, play tournaments with your friends, and wear twelve new costumes.
