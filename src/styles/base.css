@@ -88,7 +88,10 @@
   #m-brand[inert]{pointer-events:none}
   /* The title is the ribbon on the top edge; the content (.cv) scrolls in the panel, its footer stays at the bottom. .cv is not positioned, so it does not clip the close X (.pclose): that one is positioned against #cardwrap. */
   .cardwrap > .cv:not(#m-inventory),.board > .board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
-  @media (max-width:700px){.cardwrap > .cv.menu-style:not(#m-inventory){padding-inline:14px}}
+  .menu-style{--cv-pad:var(--space-6)}
+  @media (max-width:700px){.menu-style{--cv-pad:14px}}
+  .cardwrap > .cv.menu-style:not(#m-inventory){padding-inline:var(--cv-pad)}
+  .cardwrap > .cv.menu-style:not(#m-inventory):has(> .tab-head){padding-top:0}
   /* Default bottom padding (#1234): a card without its own sticky footer keeps the footer's 20px below its last row; the footer brings its own. */
   .cardwrap > .cv:not(#m-inventory):not(:has(> .actions:not([hidden]),> .ob-body:not([hidden]) > .actions)){padding-bottom:var(--space-5)}
   /* Scroll fade (#1113): src/ui/components/scroll-fade.ts puts one overlay per edge beside each scrolling area and switches them (data-on) where content continues. Drawn, not masked: a mask clips the close X, which overhangs the card body, and WebKit ignores mask-clip:no-clip. The overlays take no pointer events, sit under the ribbon (z 2) and the X (z 3), and the bottom one ends above the card's sticky footer. A focused control scrolls clear of the fade (scroll-padding). */
@@ -104,6 +107,7 @@
   .scroll-fade-edge[data-edge="r"]{background:linear-gradient(to left,var(--fade-top-color,var(--panel-fill)),transparent)}
   [data-fade]{scroll-padding-block:var(--fade-size)}
   .inv-cats[data-fade]{scroll-padding-inline:var(--fade-size)}
+  .cardwrap > .cv[data-fade]:has(> .tab-head){scroll-padding-top:calc(var(--fade-size) + var(--fade-head,0px))}
   .cardwrap > .cv[data-fade],.board > .board-body[data-fade]{scroll-padding-bottom:calc(var(--fade-size) + var(--fade-foot,0px))}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{--fade-top-color:var(--panel-fill);--fade-bottom-color:var(--panel-fill)}
   /* Only the card's own footer row sticks (a card, or an onboarding view, directly holds it); nested .actions rows such as the account deletion stay in the flow. */

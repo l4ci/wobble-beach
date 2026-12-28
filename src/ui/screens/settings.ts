@@ -24,7 +24,7 @@ import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { keepControlFocus } from '../components/chips';
 import { choiceStrip } from '../components/choice-strip';
-import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
+import { cardRow, sectionHeading, tabHead, settingCard } from '../components/setting-card';
 import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
@@ -103,7 +103,7 @@ const SOUND = settingCard(
 const PANEL: Record<SettingsTab, string> = { general: GENERAL, input: INPUT, display: DISPLAY, sound: SOUND };
 
 const HTML = `<div id="m-settings" class="cv menu-style" hidden>
-      <div id="settings-tabs"></div>
+      ${tabHead('settings-tabs')}
       ${TABS.map(id => `<div class="sect" id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"${id === 'general' ? '' : ' hidden'}>${PANEL[id]}</div>`).join('\n      ')}
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;

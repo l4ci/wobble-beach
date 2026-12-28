@@ -28,3 +28,6 @@
 @media (max-width:700px){.menu-style .tabrow [role=tab]{padding-inline:11px}}
 /* Tabs on two lines keep their 44px touch areas (touch-hit.css) apart. */
 @media (pointer:coarse){.menu-style .tabrow{row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w))}}
+/* The tab bar stays while the rows scroll under it. It covers the panel's whole width with the panel's own gradient (measured in scroll-fade.ts). */
+.tab-head{position:sticky;top:0;z-index:1;margin-inline:calc(-1 * var(--cv-pad));padding:var(--space-2) var(--cv-pad) 12px;background:var(--panel-fill) linear-gradient(var(--panel-fill),var(--panel-shade)) 0 calc(-1 * var(--head-y,0px))/100% var(--panel-h,100%) no-repeat}
+.tab-head > .tabrow{margin-bottom:0}

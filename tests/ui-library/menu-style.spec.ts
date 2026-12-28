@@ -47,3 +47,45 @@ for (const [locale, width] of [['de', 390], ['en', 390], ['fr', 320]] as const) 
     if (width === 390) expect(new Set(tabs.map(tab => tab.top)).size, 'one row').toBe(1);
   });
 }
+
+for (const [locale, width, height, tab] of [['de', 844, 390, 'sound'], ['de', 390, 480, 'general'], ['fr', 360, 640, 'display'], ['de', 1280, 480, 'display']] as const) {
+  test(`the tab bar stays above the scrolled rows at ${width}x${height} in ${locale}`, async ({ page }) => {
+    await open(page, width, height, locale);
+    await page.click(`#settings-tab-${tab}`);
+    const bar = () => page.evaluate(() => {
+      const head = document.querySelector<HTMLElement>('.tab-head')!, r = head.getBoundingClientRect(), panel = document.getElementById('m-settings')!;
+      // Every point of the bar, from the panel's top edge down and from side to side, shows the bar and never a row.
+      const row = [0.02, 0.1, 0.5, 0.9, 0.97].flatMap(x => [1, r.height / 2, r.height - 2].map(y => document.elementFromPoint(r.left + r.width * x, r.top + y))).filter(el => el?.closest('.sect')).length;
+      return { top: r.top, gap: r.top - panel.getBoundingClientRect().top, row, lines: new Set([...head.querySelectorAll('[role=tab]')].map(el => el.getBoundingClientRect().top)).size };
+    });
+    const rest = await bar();
+    expect(rest).toMatchObject({ gap: 0, row: 0, lines: width === 360 ? 2 : 1 });
+    const scrolled = await page.locator('#m-settings').evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+    expect(scrolled, 'the rows scroll').toBeGreaterThan(20);
+    expect(await bar()).toEqual(rest);
+
+    // From the last control back to the first, by Tab key and the way the arrow keys and the gamepad move (focus, then scroll into view).
+    const controls = page.locator(`#s-${tab} :is(button,input,a):visible:enabled`), count = await controls.count();
+    const clear = () => page.evaluate(() => document.activeElement!.getBoundingClientRect().top - document.querySelector('.tab-head')!.getBoundingClientRect().bottom);
+    expect(count).toBeGreaterThan(3);
+    await controls.last().focus();
+    for (let i = count - 2; i >= 0; i--) {
+      await page.keyboard.press('Shift+Tab');
+      if (await page.evaluate(tab => !document.activeElement?.closest(`#s-${tab}`), tab)) break;   // a group with one tab stop ends the way earlier
+      expect(await clear(), `Tab, control ${i}`).toBeGreaterThanOrEqual(0);
+    }
+    await page.locator('#m-settings').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    for (let i = count - 1; i >= 0; i--) {
+      await controls.nth(i).evaluate(el => { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      expect(await clear(), `arrow keys, control ${i}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+}
+
+test('a new tab starts at its top', async ({ page }) => {
+  await open(page, 844, 390);
+  await page.click('#settings-tab-sound');
+  await page.locator('#m-settings').evaluate(el => { el.scrollTop = 60; });
+  await page.click('#settings-tab-display');
+  expect(await page.locator('#m-settings').evaluate(el => el.scrollTop)).toBe(0);
+});

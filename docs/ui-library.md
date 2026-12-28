@@ -119,7 +119,7 @@ Every menu panel follows these rules. Settings is the first screen that uses the
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
 3. Section headings are plain dark comic text without a pill or an outline. Part: `sectionHeading`, case `foundation-section-heading`.
 4. The selected option and a switch that is on are blue.
-5. Tabs are a small centred bar; the selected tab is yellow.
+5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`.
 6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
 7. The main button is yellow, on the right or on top.
 8. Cards have 16 px corners (`--card-corner`). Only a card the player can tap has a dark lower edge.

@@ -41,12 +41,6 @@
   /* In the profile and login footers the buttons sit at the right, so nothing touches the links from above: they reach down
      through the footer's bottom padding to its edge, which is the card's clip edge. */
   #m-onboard .ob-body > .actions > .legal-links a{--hit-bottom:calc(-1 * var(--ob-foot-pad, var(--space-5)))}
-  /* One side only (--hit-top, --hit-bottom: the inset from the padding box). Settings tabs in two rows (settings.css): the rows
-     touch, so each row extends away from the other only. */
-  @container (width < 21rem){
-    #m-settings .tabrow [role=tab]:nth-child(-n+2){--hit-bottom:0px}
-    #m-settings .tabrow [role=tab]:nth-child(n+3){--hit-top:0px}
-  }
   /* The tab row clipped its tabs on both axes; clip only sideways so the tabs' extenders reach above and below the row. */
   .tabrow{overflow:visible;overflow-x:clip}
 }

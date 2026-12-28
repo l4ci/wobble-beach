@@ -32,3 +32,11 @@ export const settingCard = (...rows: string[]): string => `<div class="menu-card
 
 /** Plain dark heading above a card. */
 export const sectionHeading = (text: TextKey): string => `<h2 class="section-head" data-i18n="${text}"></h2>`;
+
+/**
+ * The place of a panel's tab bar: it stays at the top while the rows scroll under it. A direct child of the panel, before the
+ * tab panels; the owner fills the host with `tabRow`. scroll-fade.ts measures it, so the fade and a focused row stay below it.
+ */
+export function tabHead(id: string): string {
+  return `<div class="tab-head"><div id="${id}"></div></div>`;
+}
