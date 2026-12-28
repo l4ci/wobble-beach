@@ -10,7 +10,8 @@ export const squadsuit: SkinPart = {
   draw(ctx, f) {
     const { fill, edge, trim, trimEdge } = squadColors(f);
     beginBody(ctx, f); ctx.lineWidth = 1.4;
-    ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
+    // A patterned body shows through, so two light patterned wobbles stay easy to tell apart.
+    if (f.palette.pattern === undefined) { ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46); }
     // collar
     ctx.beginPath(); ctx.moveTo(-41, -6); ctx.quadraticCurveTo(0, 5, 41, -6); ctx.lineTo(41, 0); ctx.quadraticCurveTo(0, 11, -41, 0); ctx.closePath(); fillStroke(ctx, trim, trimEdge);
     // zip and its ring

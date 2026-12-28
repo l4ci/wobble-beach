@@ -18,4 +18,9 @@ describe('Colour Squad takes the colour of its wobble (#2947)', () => {
     const [trim] = fills('squadscarf', palette);
     expect(Math.abs(luma(trim) - luma(base))).toBeGreaterThan(38);
   });
+  it.each(COLOR_NAMES)('%s: the suit lets a body pattern show and covers a plain body', name => {
+    const { ctx, calls } = recordingCanvas(), part = PARTS.squadsuit;
+    part.draw(ctx, anchorFrames(blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0), 0, 0, 0, PALETTES[name], 0)[part.anchor]);
+    expect(calls.some(c => c[0] === 'fillRect')).toBe(PALETTES[name].pattern === undefined);
+  });
 });
