@@ -27,6 +27,7 @@ canvas-arena-actors single-sheet-atom
 canvas-arena-extras single-sheet-atom
 canvas-arena-edges single-sheet-atom
 canvas-arena-screens single-sheet-atom
+canvas-arena-weeks single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
@@ -66,11 +67,14 @@ controls-compact per-state-atom
 credits composition
 cup-end composition
 cup-ended composition
+cup-invite composition
+cup-list composition
 cup-new composition
 cup-room-guest composition
 cup-room-host composition
 cup-run-ready composition
 cup-run-wait composition
+cup-run-watch composition
 device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom
@@ -101,6 +105,8 @@ home-account-signed-in composition
 home-account-signed-out composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-theme-week composition
+home-theme-week-last-day composition
 home-event composition
 home-friends composition
 home-friends-signed-out composition
@@ -368,6 +374,7 @@ tilt-hud per-state-atom
 time-left per-state-atom
 toggle-switch per-state-atom
 touch-sticks per-state-atom
+tour-offer composition
 tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition

@@ -54,6 +54,8 @@ export interface SessionDeps {
   padFallbackNotice?(notices: readonly PadFallbackNotice[]): void;
   rng: Rng;
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
+  /** The seasons the scenery shows; a replay keeps those of its start (#2950). */
+  seasons?(): readonly SeasonId[];
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
   generateBot?(): BotIdentity;
   /** App-owned draw of a bot personality (#1724); absent (headless hosts, tests), the queued draws are not renewed. */
@@ -101,7 +103,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords' | 'openMatch'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'seasons' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords' | 'openMatch'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -267,7 +269,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   pickSetDaytime(app);
   s.replayRecorder = null;
   if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
+    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       ...tournamentOwnSide(s, deps.profileOf),
@@ -296,7 +298,7 @@ function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void
   if (career && words.length) showReason(app.session.hud, [t(career.nameKey), ...words].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'weekendFactor' | 'ruleWords' | 'openMatch'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'seasons' | 'weekendFactor' | 'ruleWords' | 'openMatch'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }

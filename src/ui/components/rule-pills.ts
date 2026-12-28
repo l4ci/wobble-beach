@@ -1,4 +1,5 @@
 import { arenaLabel, daytimeLabel } from './custom-rule-rows';
+import type { ChallengeRules } from '@wobble/shared/protocol';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
 import { TOUCHES_UNLIMITED } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
@@ -67,3 +68,14 @@ export function customRulePills(c: CustomRules): RulePill[] {
 export function rulePills(pills: readonly RulePill[]): string {
   return pills.map(p => `<span class="pill${p.changed ? ' changed' : ''}">${p.changed ? '<span class="pill-mark" aria-hidden="true"></span>' : ''}${p.icon ? `<span class="inline-icon" data-icon="${p.icon.id}">${icon(p.icon.id, p.icon.registry)}</span> ` : ''}${esc(p.label)}${p.changed ? `<span class="sr-only">, ${esc(t('menu.tsetup.ruleChanged'))}</span>` : ''}</span>`).join('');
 }
+
+/** The rules of a tournament room in one line: speed and length, or what the Custom rules change. */
+export function tourRuleLine(rules: ChallengeRules): string {
+  const changes = ruleChanges({ ...rules, mode: 'online' });
+  const pills = !rules.custom.on ? [{ label: t(rules.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal') }, { label: matchLengthLabel(rules.setsMode) }] : changes.length ? changes : customRulePills(rules.custom);
+  return pills.map(p => p.label).join(' · ');
+}
+
+/** The rules of a tournament room: every Custom rule, or the length and the speed. */
+export const tourRulePills = (rules: ChallengeRules): string =>
+  rulePills(rules.custom.on ? customRulePills(rules.custom) : [{ label: matchLengthLabel(rules.setsMode) }, { label: t(rules.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal') }]);

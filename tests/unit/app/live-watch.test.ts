@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WatchHead, WatchList, WatchRules, WatchServerMsg } from '@wobble/shared/protocol';
 import { createLiveWatch, watchUrls, type LiveWatchDeps } from '../../../src/app/live-watch';
 import { createWatchedMatch } from '../../../src/app/watched-match';
-import type { WatchSocket } from '../../../src/net/watch';
+import type { WatchSocket } from '../../../src/net/watch-socket';
 import { replayFixture } from '../../support/replay-fixture';
 import { encodeInputBody } from '../../../src/storage/input-body';
 import { SIM_VERSION } from '../../../src/sim/version';
@@ -18,15 +18,15 @@ function setup(reply: () => Promise<{ status: number; body: unknown }> = async (
   const timers = new Map<number, { at: number; fn: () => void }>(); let ids = 0;
   const sockets: { id: string; pass: string | null; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
   const session: LiveWatchDeps['session'] = { replayPlayer: null };
+  const connect = (id: string, pass: string | null): WatchSocket => {
+    let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
+    const s = { id, pass, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
+    sockets.push(s);
+    return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
+  };
   const d = {
-    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: (create: typeof createWatchedMatch) => void) => { start(createWatchedMatch); }),
+    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: Parameters<LiveWatchDeps['showMatch']>[0]) => { start((deps, host) => createWatchedMatch(deps, host, connect)); }),
     setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
-    connect: (id: string, pass: string | null): WatchSocket => {
-      let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
-      const s = { id, pass, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
-      sockets.push(s);
-      return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
-    },
   };
   const watch = createLiveWatch(d);
   const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -201,4 +201,26 @@ describe('watching one match (#2895)', () => {
 it('finds the watch addresses next to signaling', () => {
   expect(watchUrls('wss://x.test/api/signal')).toEqual({ socket: 'wss://x.test/api/watch', list: `https://x.test/api/watch/matches?sim=${SIM_VERSION}` });
   expect(watchUrls('ws://127.0.0.1:4000/signal').list).toBe(`http://127.0.0.1:4000/watch/matches?sim=${SIM_VERSION}`);
+});
+
+describe('a match picked in the bracket of a tournament (#2895)', () => {
+  const from = () => ({ pass: 'cup-pass', back: vi.fn(), full: vi.fn() });
+  it('opens with the pass of the tournament, also on Retry, and leads back to the bracket', () => {
+    const f = setup(), by = from(); f.watch.identify('own-pass');
+    f.watch.open('t1', by); expect(f.last()).toMatchObject({ id: 't1', pass: 'cup-pass' });
+    f.last().drop(); f.watch.again(); expect(f.last()).toMatchObject({ id: 't1', pass: 'cup-pass' });
+    f.watch.others(); expect(by.back).toHaveBeenCalledTimes(1); expect(f.d.showList).not.toHaveBeenCalled();
+  });
+  it('goes back to the bracket when the last place is gone, without a notice in the list', () => {
+    const f = setup(), by = from(); f.watch.open('t1', by);
+    f.last().say({ t: 'error', code: 'full' });
+    expect(by.full).toHaveBeenCalledTimes(1); expect(f.d.showList).not.toHaveBeenCalled();
+    expect(f.watch.list.full).toBe(false); expect(f.watch.match).toBeNull();
+  });
+  it('is nothing to the next match, which comes from the list', () => {
+    const f = setup(), by = from(); f.watch.identify('own-pass'); f.watch.open('t1', by); f.watch.close();
+    f.watch.others(); expect(f.d.showList).toHaveBeenCalledTimes(1);
+    f.watch.open('a'); expect(f.last()).toMatchObject({ id: 'a', pass: 'own-pass' });
+    f.watch.others(); expect(f.d.showList).toHaveBeenCalledTimes(2); expect(by.back).not.toHaveBeenCalled();
+  });
 });
