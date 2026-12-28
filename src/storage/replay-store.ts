@@ -20,8 +20,14 @@ const lastEvictable = (ids: string[], owners: Record<string, string>): number =>
   return -1;
 };
 const bytes = (key: string, value: string): number => 2 * (key.length + value.length);
-/** A body the server takes: its UTF-8 bytes within `REPLAY_BODY_BYTES`, the unit and limit of the upload and share check. */
-const uploadable = (body: string): boolean => new TextEncoder().encode(body).length <= REPLAY_BODY_BYTES;
+/**
+ * The largest body of a team match (#3000), in UTF-8 bytes. It never uploads, so the limit of the server does not bind it, and it
+ * holds four inputs, not two. Measured for 10 minutes with four sticks: about 600 KB when each moves every tick, 933 KB when the
+ * buttons change every tick too. In UTF-16 one such replay still fits `MAX_STORE_BYTES`; it can push out older ones.
+ */
+const TEAM_BODY_BYTES = 2 * REPLAY_BODY_BYTES - 4096;
+/** A body this store keeps: what the server takes (`REPLAY_BODY_BYTES`, the unit and limit of the upload and share check), or a team match. */
+const storable = (body: string, doc: ReplayDoc): boolean => new TextEncoder().encode(body).length <= (doc.rules.team ? TEAM_BODY_BYTES : REPLAY_BODY_BYTES);
 
 /** Device-local replay bodies and a small id index, independent of profile sync. */
 export class ReplayStore {
@@ -116,7 +122,7 @@ export class ReplayStore {
     try {
       if (!isReplay(doc)) return false;
       const body = JSON.stringify(doc), key = KEYS.replay(doc.id);
-      if (!uploadable(body)) return false;
+      if (!storable(body, doc)) return false;
       const owners = this.pendingOwners();
       // Protect the new upload before a seventh match can evict an earlier pending body.
       if (accountId) {
@@ -125,8 +131,8 @@ export class ReplayStore {
       }
       const sizes = new Map<string, number>();
       for (const id of this.ids()) {
-        const raw = this.kv.get(KEYS.replay(id));
-        if (id !== doc.id && raw !== null && uploadable(raw) && this.load(id)) {
+        const raw = this.kv.get(KEYS.replay(id)), kept = id === doc.id ? null : this.load(id);
+        if (raw !== null && kept && storable(raw, kept)) {
           ids.push(id); sizes.set(id, bytes(KEYS.replay(id), raw));
         } else {
           // A listed id without a body is another tab between its index write and its body write: keep it listed.

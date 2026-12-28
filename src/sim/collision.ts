@@ -3,7 +3,7 @@ import { collideNet } from './ball';
 import { wobble } from './blob';
 import { STAND } from './moves-port';
 import { pickPlan } from './bot';
-import { mateCdOf, opp, rallyFactor, runOf, sideOf, sizeOf, touchLimit } from './side';
+import { mateCdOf, opp, rallyFactor, runOf, sideOf, sizeOf, touchLimit, whoOf } from './side';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot } from './math';
@@ -64,7 +64,7 @@ export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig,
     const speed = hypot(ball.vx, ball.vy) / rallyK;   // the speed-up makes no smash
     const smash = speed > (HIT_SPEED + 1.5) * powerK;   // nor does Hard Hit (#2976)
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
-    out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y, ...(place > 1 && { place }) });
+    out.push({ kind: 'hit', ...whoOf(place), smash, x: ball.x, y: ball.y });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
     if (cfg.isBot[place]) pickPlan(m, place, cfg, rng);
     if (m.touches[idx] > touchLimit(cfg, idx)) {
