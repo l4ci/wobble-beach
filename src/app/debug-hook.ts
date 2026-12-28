@@ -83,6 +83,8 @@ export interface DebugApi {
   pinDaytime(d: Daytime | null): void;
   /** Pin one season; null explicitly disables the calendar for stable previews. */
   pinSeason(id: SeasonId | null): void;
+  /** The seasons the scenery shows now. Attached by the match wiring. */
+  seasons?(): readonly SeasonId[];
   /** Forces a gimmick (type, optional fixed x position), e.g. bat or hedgehog at night. */
   spawnGimmick(type: GimmickType, x?: number): void;
   /** News posts for the home panel specs; attached by wiring once the main menu exists (`debug.attach`). */
