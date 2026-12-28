@@ -72,12 +72,12 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   skinParts?(stored?: readonly SkinRef[]): Promise<void> | null;
   /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
   partsFailed?(retry: () => void): void;
+  /** The rival of a stored match of a Bonus Run (#2976), with the code of the run loaded; null when the run is not at that match. */
+  runRival?(open: OpenMatch): Promise<RunRival | null>;
   /**
    * The open bot match of the shown profile (#2407). While one exists, a free bot, career or weekly event match cannot start
    * (`refused` says why); `continueOpenMatch` and `giveUpOpenMatch` rebuild it from its stored inputs.
    */
-  /** The rival of a stored match of a Bonus Run (#2976), with the code of the run loaded; null when the run is not at that match. */
-  runRival?(open: OpenMatch): Promise<RunRival | null>;
   openMatch?: {
     entry(): OpenMatch | null;
     /** The match for this tab to continue; null when another tab plays it: the notice of this tab then says the match cannot be continued. */
@@ -219,7 +219,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       d.matchStarted?.('bot', 'resume');
       if (settle || expired) {
         // Before the first played point nothing counts: the match just closes, as a give-up of today leaves.
-        if (game.giveUpLeaves(app)) { game.toMainMenu(app, deps); open.close(); d.afterMainMenu(); announce(); return; }
+        if (game.giveUpLeaves(app)) { toMainMenu(); open.close(); announce(); return; }   // a run match stays open on leaving: close it after
         if (game.giveUp(app, deps, 0)) { d.afterGiveUp?.('bot'); announce(); }
         return;
       }

@@ -33,6 +33,14 @@ it('a shared replay keeps its own side for the end sound; only the callouts igno
   const f = setup({ ...doc, ownSide: 1 });
   expect(await f.service.openShared('secret')).toEqual({ ...doc, ownSide: 1 });
 });
+it('2976 opens no match of a Bonus Run, not even a sound one', async () => {
+  const runLog = { ...log, rules: { ...log.rules, mode: 'bot' as const, run: { v: 1 as const, step: 1, picks: [] } } };
+  const { v: _v, finalChecksum: _c, ...meta } = doc as unknown as Record<string, unknown>;
+  const run = encodeReplay(runLog, { ...meta, finalChecksum: checksumMatch(replayMatch(runLog)) } as never);
+  const f = setup(run);
+  expect(await f.service.openShared('secret')).toBe('gone');
+  expect(f.service.verify(run)).toBe('invalid');
+});
 it.each(['unknown', 'checksum', 'invalid'] as const)('returns gone for %s shares', async kind => {
   const f = setup(kind === 'checksum' ? { ...doc, finalChecksum: doc.finalChecksum ^ 1 } : kind === 'invalid' ? {} : null, kind === 'unknown' ? 404 : 200);
   expect(await f.service.openShared('secret')).toBe('gone');

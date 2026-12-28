@@ -1,4 +1,4 @@
-import { RUN_BONUS_IDS, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { RUN_BONUS_IDS, RUN_MAX_STEP, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 
@@ -38,7 +38,7 @@ const known = (v: unknown): v is RunBonusId => RUN_BONUS_IDS.includes(v as RunBo
 /** Null for anything this build cannot play on, such as a bonus it does not know: such a run is over, and its wins already count. */
 function runOf(v: Record<string, unknown>): StoredRun | null {
   const { seed, wins, picks, offer, lastOffer, usedSecondChance, last, before } = v;
-  if (!natural(seed) || seed > 0xffffffff || !natural(wins) || !natural(before) || typeof usedSecondChance !== 'boolean') return null;
+  if (!natural(seed) || seed > 0xffffffff || !natural(wins) || wins > RUN_MAX_STEP || !natural(before) || typeof usedSecondChance !== 'boolean') return null;
   if (!Array.isArray(picks) || !picks.every(known) || !runPicksAllowed(picks) || !Array.isArray(lastOffer) || !lastOffer.every(known)) return null;
   if (offer !== null && !(Array.isArray(offer) && offer.length > 0 && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
   if (picks.length + (offer ? 1 : 0) > wins) return null;

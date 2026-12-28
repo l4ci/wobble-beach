@@ -36,7 +36,7 @@ describe('the stored Bonus Run (#2976)', () => {
     ['no document', 'x'], ['another version', { version: 2, runs: [] }],
     ['an unknown bonus', { picks: ['wings'] }], ['a bonus above its highest level', { wins: 9, picks: Array(9).fill('second') }],
     ['more bonuses than wins', { wins: 0, picks: ['feet'] }], ['an offer of an unknown bonus', { offer: ['wings'] }], ['an empty offer', { offer: [] }],
-    ['a broken seed', { seed: -1 }], ['broken wins', { wins: 1.5 }], ['a broken end', { last: { end: 'left', score: [1, 1] } }], ['a broken score', { last: { end: 'won', score: [1] } }], ['a broken best', { before: 'x' }],
+    ['a broken seed', { seed: -1 }], ['broken wins', { wins: 1.5 }], ['more wins than a run can have', { wins: 1000 }], ['a broken end', { last: { end: 'left', score: [1, 1] } }], ['a broken score', { last: { end: 'won', score: [1] } }], ['a broken best', { before: 'x' }],
   ])('drops a record with %s', (_name, change) => {
     const { kv, map } = memoryKv(), store = createBonusRunStore(kv);
     store.put('p1', { ...atCards(), run: runPick(atCards().run, atCards().run.offer![0]!) });

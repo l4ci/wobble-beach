@@ -1,6 +1,6 @@
 import { ARENAS } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
-import { RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { RUN_MAX_STEP, RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
 import { DAYTIMES } from '../config/sky';
 import { CAREER_OPPONENTS } from '../data/career';
 import { FREE_COLORS, type ColorName } from '../data/colors';
@@ -47,7 +47,7 @@ export function runOffer(seed: number, wins: number, picks: readonly RunBonusId[
 export function runAfterMatch(run: RunState, won: boolean): RunState {
   if (run.over || run.offer) return run;
   if (!won) return run.picks.includes('second') && !run.usedSecondChance ? { ...run, usedSecondChance: true } : { ...run, over: true };
-  const wins = run.wins + 1, offer = runOffer(run.seed, wins, run.picks, run.lastOffer);
+  const wins = Math.min(run.wins + 1, RUN_MAX_STEP), offer = runOffer(run.seed, wins, run.picks, run.lastOffer);
   return { ...run, wins, offer: offer.length ? offer : null, lastOffer: offer };
 }
 /** The run with bonus `id` of its offer taken; unchanged for anything that is not offered. */

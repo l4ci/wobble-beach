@@ -85,6 +85,41 @@ test('@desktop Back at the cards keeps the run, giving up ends it', async ({ pag
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
 });
 
+test('@desktop the strip comes when its code arrives after the match', async ({ page }) => {
+  await boot(page);
+  await page.locator('#br-go').click();
+  await playing(page);
+  // The code of the screen arrives late on the next page.
+  await page.route('**/assets/bonus-run-*.js', async route => {
+    const response = await route.fetch(), body = await response.text();
+    if (body.includes('br-ladder')) await new Promise(resolve => { setTimeout(resolve, 4_000); });
+    await route.fulfill({ response, body });
+  });
+  await page.reload();
+  await page.locator('#m-step1 [data-om-continue]').click();
+  await expect.poll(async () => (await state(page)).phase, { timeout: 15_000 }).toBe('paused');
+  // Another late screen opened meanwhile must not cost the strip.
+  await page.locator('#p-stats').click();
+  await expect(page.locator('#run-strip')).toContainText('Match 1', { timeout: 10_000 });
+});
+
+test('@desktop a match left and given up before its first point leaves nothing of the run on show', async ({ page }) => {
+  await boot(page);
+  await page.locator('#br-go').click();
+  await playing(page);
+  await page.goBack();
+  await expect.poll(async () => (await state(page)).phase).toBe('paused');
+  expect((await state(page)).score).toEqual([0, 0]);
+  await page.getByRole('dialog', { name: /leave this match/i }).getByRole('button', { name: /^leave$/i }).click();
+  await expect(page.locator('#m-bonus-run')).toHaveAttribute('data-view', 'due');
+  await page.locator('#br-back').click();
+  await page.locator('#m-sub [data-om-giveup]').click();
+  await page.locator('#m-sub [data-om-sure] button').filter({ hasText: /give up/i }).click();
+  await expect(page.locator('#m-bonus-run')).toBeVisible();
+  await expect(page.locator('#run-strip')).toBeHidden();
+  await expect(page.locator('#p-run')).toHaveCount(0);
+});
+
 test('@desktop @mobile a reload keeps the three cards, and the match at its score', async ({ page }) => {
   const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go'), names = page.locator('.br-card strong');
   const reload = async () => {

@@ -131,6 +131,18 @@ describe('the stored run after a reload (#2976)', () => {
     expect(b.closeOpen).toHaveBeenCalledOnce();
     expect(b.startMatch).toHaveBeenCalledOnce();
   });
+  it.each(['won', 'lost', 'gaveUp'] as const)('a match of an older state of the run changes nothing when it ends: %s (H)', how => {
+    const a = setup();
+    a.run.start();   // match 1 stays open in this tab
+    const b = setup(a.map);
+    b.run.play(); end(b, { end: 'won', score: [5, 3] }); b.run.take(cards(b).offer[0]!);   // the other tab is at match 2
+    const before = b.run.view();
+    a.run.ended({ end: how, score: how === 'won' ? [5, 0] : [0, 5] });
+    expect(b.run.view()).toEqual(before);
+    expect(a.f.best).toBe(0);
+    expect(a.run.left({ end: how, score: [5, 0] })).toBe(false);   // back to the screen, which shows the newer state
+    expect(a.startMatch).toHaveBeenCalledOnce();
+  });
   it('names a new best only above the one from before the run', () => {
     const play = (best: number) => { const f = setup(); f.f.best = best; f.run.start(); end(f, { end: 'won', score: [5, 3] }); f.run.take(cards(f).offer[0]!); end(f, lost); return f.run.view(); };
     expect(play(0)).toMatchObject({ kind: 'result', best: 1, newBest: true });

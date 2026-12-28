@@ -1,6 +1,6 @@
 import { RUN_MAX_STEP, type RunBonusId } from '../config/run-bonuses';
 import { newRun, runAfterMatch, runGivenUp, runPick, runRivalAt, runStep, type RunState } from '../game/run';
-import { selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
+import { runMatch, selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
 import type { Session } from '../game/state';
 import { t } from '../i18n';
 import { createBonusRunStore, type StoredRun } from '../storage/bonus-run';
@@ -49,7 +49,9 @@ export const wireBonusRun = ({ S, kv, rng, openMatches, profiles, session }: Bon
 });
 
 const step = (r: RunState): number => Math.min(runStep(r), RUN_MAX_STEP);
-const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => !r.over && !r.offer && v?.kind === 'run' && v.seed === r.seed && v.step === step(r) && replay.rules.run?.picks.join() === r.picks.join();
+/** Whether the match of run `seed` with these rules is the one that is due. */
+const isDue = (r: RunState, seed: number, m: { step: number; picks: readonly string[] } | undefined): boolean => !r.over && !r.offer && seed === r.seed && m?.step === step(r) && m.picks.join() === r.picks.join();
+const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => v?.kind === 'run' && isDue(r, v.seed, replay.rules.run);
 
 /** The course of a Bonus Run (#2976): which match is due, what was picked, what the screen shows. Each step is stored on the device. */
 export function createBonusRun(d: BonusRunDeps): BonusRun {
@@ -59,6 +61,8 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
   let seed = d.seed();
   /** What the store does not hold: the result of a finished run until the next one starts, or a run the store refused. */
   let held: { owner: string; stored: StoredRun } | null = null;
+  /** Whether the last match that ended moved the run on. */
+  let counted = false;
   const owner = (): string => d.session.profile?.id ?? '';
   const own = (): StoredRun | null => { const id = owner(); return held?.owner === id ? held.stored : store.get(id); };
   function save(stored: StoredRun): void {
@@ -97,15 +101,17 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     take(id: RunBonusId) { const s = own(); if (!s) return; const run = runPick(s.run, id); if (run !== s.run) { save({ ...s, run }); play(); } },
     match: () => { const r = own()?.run; return { step: r ? step(r) : 1, picks: r?.picks ?? [] }; },
     ended({ end, score }) {
-      const s = own();
-      if (!s || end === 'left' || s.run.over || s.run.offer) return;
+      const s = own(), m = runMatch(d.session);
+      // Another tab may have played on: a match of an older state of the run then changes nothing.
+      counted = !!s && !!m && isDue(s.run, m.seed, m.rules);
+      if (!s || end === 'left' || !counted) return;
       const run = end === 'gaveUp' ? runGivenUp(s.run) : runAfterMatch(s.run, end === 'won');
       if (end === 'won') d.noteBest(run.wins);
       save({ ...s, run, last: { end, score } });
     },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },
     left({ end }) {
-      if (end !== 'won' || own()?.run.offer !== null) return false;
+      if (end !== 'won' || !counted || own()?.run.offer !== null) return false;
       play();
       return true;
     },
