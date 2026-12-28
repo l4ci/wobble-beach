@@ -1,3 +1,4 @@
+import type { ColorName } from '../data/colors';
 import type { Arena } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
 import type { RunRules } from '../config/run-bonuses';
@@ -11,7 +12,7 @@ import type { Session } from './state';
  * One match of a Bonus Run (#2976) as the session plays it: like a career match a transient choice, with its rules and its rival
  * already decided. The course of the run (`game/run`) stays out of here, so the first load does not carry it.
  */
-export interface RunRival { /** Name and clothes only; the run never touches the career. */ readonly person: CareerOpponent; readonly style: BotPersonalityId; readonly level: number; readonly arena: Arena; readonly daytime: Daytime }
+export interface RunRival { /** Name and clothes only; the run never touches the career. */ readonly person: CareerOpponent; readonly color: ColorName; readonly style: BotPersonalityId; readonly level: number; readonly arena: Arena; readonly daytime: Daytime }
 export interface RunMatch { readonly rules: RunRules; readonly rival: RunRival }
 /** How a run match was left: played to its end, given up, or closed before anything counted. */
 export interface RunOutcome { readonly end: 'won' | 'lost' | 'gaveUp' | 'left'; readonly score: readonly [number, number] }

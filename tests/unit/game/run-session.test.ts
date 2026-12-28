@@ -24,8 +24,8 @@ const DECLARED = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: '
 const deps = () => ({ rng: seededRng(5), profileOf: () => null, pickPersonality: () => 'sprinter', generateBot: () => ({ name: 'RANDOM', skin: { id: 'classic', parts: [] } }),
   replay: { meta: () => ({ id: 'r', createdAt: 0, build: 'b' }), save: vi.fn() }, openMatch: { write: vi.fn(), clear: vi.fn() } }) as unknown as MatchStartDeps;
 /** A session that is about to play match `step` of run 9, with ordinary settings that must not reach it. */
-function due(step = 4) {
-  const app = createAppState({ rng: seededRng(1), createFxState }), s = app.session, rival = runRivalAt(newRun(9).seed, step);
+function due(step = 4, mine: 'Blau' | 'random' = 'random') {
+  const app = createAppState({ rng: seededRng(1), createFxState }), s = app.session, rival = runRivalAt(newRun(9).seed, step, mine);
   s.turbo = true; s.setsMode = 5; s.level = 2; s.custom = { ...s.custom, on: true, target: 21 } as typeof s.custom;
   selectRunMatch(s, { rules: { v: 1, step, picks: ['feet', 'start'] }, rival });
   return { app, s, rival };
@@ -60,6 +60,14 @@ describe('#2976 a run match in the session', () => {
     gameOver(app, 1, s.match.stats!, { burstConfetti() {}, buzz() {}, recordProfileGame() {}, saveStreak } as unknown as GameOverDeps);
     expect(saveStreak).not.toHaveBeenCalled();
     expect(s.streaks[1]).toEqual({ cur: 4, best: 6 });
+  });
+  it.each(['Blau', 'random'] as const)('the rival wears the colour of the run, whatever colour the bot has in the settings (player: %s)', mine => {
+    const { app, s, rival } = due(4, mine);
+    s.playerColor = mine; s.botColorChoice = rival.color === 'Rot' ? 'Gelb' : 'Rot';
+    newGame(app, deps());
+    expect(s.resolvedColor[1]).toBe(rival.color);
+    expect(s.resolvedColor[0]).not.toBe(rival.color);
+    expect(s.botColorChoice).not.toBe(rival.color);
   });
   it('the next ordinary match has the player\'s own rules again', () => {
     const { s } = due();
@@ -112,7 +120,7 @@ describe('#2976 a run match asks for no server ticket', () => {
     expect(ordinary.resume().ticket).not.toBeNull();
     const asked = requests.length;
     expect(asked).toBeGreaterThan(0);
-    selectRunMatch(s, { rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1) });
+    selectRunMatch(s, { rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1, 'random') });
     expect(tickets.start(s, () => 'p0', () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
     expect(requests).toHaveLength(asked);
   });

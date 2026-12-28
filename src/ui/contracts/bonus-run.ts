@@ -1,7 +1,8 @@
 import type { RunBonusId } from '../../config/run-bonuses';
+import type { ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 
-export interface RunRivalView { readonly name: string; readonly skin: SkinRef }
+export interface RunRivalView { readonly name: string; readonly skin: SkinRef; readonly color: ColorName }
 /** What the Bonus Run screen (#2976) shows now. `score` has the player first. */
 export type RunView =
   /** No run yet; the first ten rivals of the next one. */

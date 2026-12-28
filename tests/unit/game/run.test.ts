@@ -1,3 +1,4 @@
+import { FREE_COLORS } from '../../../src/data/colors';
 import { describe, expect, it } from 'vitest';
 import { RUN_BONUSES, runLevelOf, runPicksAllowed, type RunBonusId } from '../../../src/config/run-bonuses';
 import { newRun, runAfterMatch, runOffer, runPick, runRivalAt, runStep, type RunState } from '../../../src/game/run';
@@ -72,7 +73,7 @@ describe('#2976 the course of a run', () => {
 describe('#2976 the rivals of a run', () => {
   it('no person comes twice in the first ten, never the same one twice in a row, and the level fits the step', () => {
     for (let seed = 0; seed < 200; seed++) {
-      const all = Array.from({ length: 30 }, (_, i) => runRivalAt(seed, i + 1)), ids = all.map(r => r.person.id);
+      const all = Array.from({ length: 30 }, (_, i) => runRivalAt(seed, i + 1, 'random')), ids = all.map(r => r.person.id);
       expect(new Set(ids.slice(0, 10)).size).toBe(10);
       expect(ids.some((id, i) => id === ids[i + 1])).toBe(false);
       expect(all.every(r => r.person.level === r.level)).toBe(true);
@@ -80,7 +81,22 @@ describe('#2976 the rivals of a run', () => {
     }
   });
   it('is the same after a reload, and from rival 10 on plays Classic', () => {
-    expect(runRivalAt(9, 6)).toEqual(runRivalAt(9, 6));
-    expect(Array.from({ length: 50 }, (_, seed) => runRivalAt(seed, 10 + seed % 9).style).every(s => s === 'classic')).toBe(true);
+    expect(runRivalAt(9, 6, 'random')).toEqual(runRivalAt(9, 6, 'random'));
+    expect(Array.from({ length: 50 }, (_, seed) => runRivalAt(seed, 10 + seed % 9, 'random').style).every(s => s === 'classic')).toBe(true);
+  });
+});
+
+describe('the colour of a rival (#2976)', () => {
+  it('is a free colour, follows the seed and the step, and is never the one of the player', () => {
+    for (let seed = 1; seed <= 40; seed++) for (let step = 1; step <= 12; step++) {
+      const any = runRivalAt(seed, step, 'random').color;
+      expect(FREE_COLORS).toContain(any);
+      expect(runRivalAt(seed, step, 'random').color).toBe(any);
+      for (const mine of FREE_COLORS) {
+        const { color } = runRivalAt(seed, step, mine);
+        expect(color).not.toBe(mine);
+        if (any !== mine) expect(color).toBe(any);
+      }
+    }
   });
 });

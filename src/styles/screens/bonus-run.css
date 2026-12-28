@@ -75,6 +75,7 @@
   #br-go{width:100%;min-height:2.75rem;margin-left:0}
 }
 @media (max-width:359px){
+  .br-card[aria-pressed=true]::after{right:7px;top:6px;width:24px;height:24px}
   .br-pic{width:76px}
   .br-words{padding:8px 9px 10px}
   .br-words strong{font-size:18px;letter-spacing:0}

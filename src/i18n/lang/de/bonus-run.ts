@@ -15,7 +15,7 @@ export const deBonusRun = {
   'bonusRun.playAgain': 'Nochmal spielen',
   'bonusRun.newRun': 'Neuer Lauf',
   'bonusRun.tap': 'Tippe auf eine Karte',
-  'bonusRun.take': '{name} nehmen',
+  'bonusRun.take': 'Nehmen: {name}',
   'bonusRun.yours': 'Dein Lauf:',
   'bonusRun.lead': '{name} besiegt, {score}. Nächster Gegner: {next}.',
   'bonusRun.againText': '{name} gewinnt {score}. Mit der Zweiten Chance spielst du dieses Match nochmal.',

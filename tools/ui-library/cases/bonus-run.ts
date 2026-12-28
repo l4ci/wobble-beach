@@ -1,3 +1,4 @@
+import { FREE_COLORS } from '../../../src/data/colors';
 import { RUN_BONUS_IDS, type RunBonusId } from '../../../src/config/run-bonuses';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { t, type TextKey } from '../../../src/i18n';
@@ -9,7 +10,7 @@ import { decl } from './bonus-run.decl';
 export { order } from './bonus-run.decl';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const rivals = (n: number): RunRivalView[] => CAREER_OPPONENTS.slice(0, n).map(o => ({ name: t(o.nameKey), skin: o.skin }));
+const rivals = (n: number): RunRivalView[] => CAREER_OPPONENTS.slice(0, n).map((o, i) => ({ name: t(o.nameKey), skin: o.skin, color: FREE_COLORS[(i * 2) % FREE_COLORS.length]! }));
 const PICKS: readonly RunBonusId[] = ['feet', 'net', 'feet', 'slow', 'boots'];
 const VIEWS: Readonly<Record<string, () => RunView>> = {
   start: () => ({ kind: 'start', rivals: rivals(10) }),

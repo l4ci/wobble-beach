@@ -19,13 +19,13 @@ export function createBonusRun(d: BonusRunDeps): BonusRunCourse {
   let seed = d.seed(), run: RunState | null = null, last: RunOutcome | null = null, owner: string | undefined;
   /** A run belongs to the profile that started it. */
   const own = (): RunState | null => { if (run && owner !== d.session.profile?.id) { run = null; last = null; } return run; };
-  const rival = (of: number, step: number): RunRivalView => { const { person } = runRivalAt(of, step); return { name: t(person.nameKey), skin: person.skin }; };
+  const rival = (of: number, step: number): RunRivalView => { const { person, color } = runRivalAt(of, step, d.session.playerColor); return { name: t(person.nameKey), skin: person.skin, color }; };
   const rivals = (of: number, n: number): RunRivalView[] => Array.from({ length: n }, (_, i) => rival(of, i + 1));
   const step = (r: RunState): number => Math.min(runStep(r), RUN_MAX_STEP);
   function play(): void {
     const r = own();
     if (!r || r.over || r.offer || d.closed()) return;
-    selectRunMatch(d.session, { rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: runRivalAt(r.seed, step(r)) });
+    selectRunMatch(d.session, { rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: runRivalAt(r.seed, step(r), d.session.playerColor) });
     d.startMatch();
   }
   return {

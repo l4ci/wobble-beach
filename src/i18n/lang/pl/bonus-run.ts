@@ -17,7 +17,7 @@ export const plBonusRun = {
   'bonusRun.tap': 'Dotknij karty',
   'bonusRun.take': 'Weź: {name}',
   'bonusRun.yours': 'Twój bieg:',
-  'bonusRun.lead': '{name} pokonany, {score}. Następny rywal: {next}.',
+  'bonusRun.lead': 'Pokonany rywal: {name}, {score}. Następny rywal: {next}.',
   'bonusRun.againText': '{name} wygrywa {score}. Dzięki drugiej szansie zagrasz ten mecz ponownie.',
   'bonusRun.due': 'Następny rywal: {name}',
   'bonusRun.wins': 'Wygrane',

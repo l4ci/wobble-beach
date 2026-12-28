@@ -15,7 +15,7 @@ export const enBonusRun = {
   'bonusRun.playAgain': 'Play again',
   'bonusRun.newRun': 'New run',
   'bonusRun.tap': 'Tap a card',
-  'bonusRun.take': 'Take {name}',
+  'bonusRun.take': 'Take: {name}',
   'bonusRun.yours': 'Your run:',
   'bonusRun.lead': '{name} beaten {score}. Next rival: {next}.',
   'bonusRun.againText': '{name} won {score}. Your Second Chance lets you play this match again.',

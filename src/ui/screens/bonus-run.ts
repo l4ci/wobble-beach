@@ -45,8 +45,6 @@ function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
       ${v.picks.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.bonuses'))}</h2>${marksHtml(v.picks)}</section>` : ''}`;
   }
 }
-/** Blue is the player on every picture of this mode, pink the rival. */
-const RIVAL_COLOR = COLORS.Pink[0];
 /** Who is on the canvases of a view, in their order. */
 const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [v.last, ...v.beaten.slice(-SHOWN)] : [];
 const goLabel = (v: RunView, chosen: RunBonusId | null): string =>
@@ -79,7 +77,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
       body.innerHTML = html; shown = html;
       figures?.disconnect();
       const plain = { id: 'bumps', parts: [] };
-      figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: RIVAL_COLOR, face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
+      figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: COLORS[r.color][0], face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
     }
     for (const card of body.querySelectorAll<HTMLElement>('.br-card')) card.setAttribute('aria-pressed', String(card.dataset.bonus === chosen));
     yours.innerHTML = (v.kind === 'cards' || v.kind === 'due') && v.picks.length ? `<span>${esc(t('bonusRun.yours'))}</span>${marksHtml(v.picks)}` : '';

@@ -3,6 +3,7 @@ import type { BotPersonalityId } from '../config/bot-personality';
 import { RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
 import { DAYTIMES } from '../config/sky';
 import { CAREER_OPPONENTS } from '../data/career';
+import { FREE_COLORS, type ColorName } from '../data/colors';
 import { seededRng, type Rng } from '../sim/rng';
 import type { RunRival } from './run-match';
 
@@ -73,12 +74,13 @@ export const RUN_STYLES: readonly (readonly BotPersonalityId[])[] = [
   ['classic', 'lobber'], ['classic', 'smasher', 'lobber'], ['classic', 'wall', 'smasher'], ['classic'],
 ];
 
-/** Who waits in match `step`, and where. No person comes twice in the first ten matches; later the eight hard ones take turns. */
-export function runRivalAt(seed: number, step: number): RunRival {
+/** Who waits in match `step`, and where; `mine` is the colour of the player, which no rival wears. No person comes twice in the first ten matches; later the eight hard ones take turns. */
+export function runRivalAt(seed: number, step: number, mine: ColorName | 'random'): RunRival {
   const level = runBotLevel(step), people = shuffled(CAREER_OPPONENTS.filter(o => o.level === level), drawOf(seed, 2, level));
   const styles = RUN_STYLES[Math.min(step, RUN_STYLES.length) - 1]!, first = [1, 4, 7][level]!;
   const turn = <T>(list: readonly T[], purpose: number): T => shuffled(list, drawOf(seed, purpose))[(step - 1) % list.length]!;
-  return { person: people[(step - first) % people.length]!, level, style: styles[Math.floor(drawOf(seed, 3, step).next() * styles.length)]!, arena: turn(ARENAS, 4), daytime: turn(DAYTIMES, 5) };
+  const color = turn(FREE_COLORS, 6), other = shuffled(FREE_COLORS, drawOf(seed, 6))[step % FREE_COLORS.length]!;
+  return { color: color === mine ? other : color, person: people[(step - first) % people.length]!, level, style: styles[Math.floor(drawOf(seed, 3, step).next() * styles.length)]!, arena: turn(ARENAS, 4), daytime: turn(DAYTIMES, 5) };
 }
 /** The run after its player gave a match up: over, Second Chance or not. */
 export const runGivenUp = (run: RunState): RunState => run.over || run.offer ? run : { ...run, over: true };

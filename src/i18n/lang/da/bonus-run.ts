@@ -15,7 +15,7 @@ export const daBonusRun = {
   'bonusRun.playAgain': 'Spil igen',
   'bonusRun.newRun': 'Nyt løb',
   'bonusRun.tap': 'Tryk på et kort',
-  'bonusRun.take': 'Tag {name}',
+  'bonusRun.take': 'Tag: {name}',
   'bonusRun.yours': 'Dit løb:',
   'bonusRun.lead': '{name} slået, {score}. Næste modstander: {next}.',
   'bonusRun.againText': '{name} vandt {score}. Med Ny chance spiller du kampen igen.',
