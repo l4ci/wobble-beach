@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BALL_IDS, legacyReplayBall } from '../../../src/config/balls';
+import { BALL_IDS, legacyReplayBall, type BallId } from '../../../src/config/balls';
 import { setLang, t } from '../../../src/i18n';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { ballKey } from '../../../src/ui/text-keys';
@@ -10,6 +10,11 @@ describe('ball styles keyed by BallId', () => {
   it('gives every BallId exactly one drawing', () => {
     expect(Object.keys(BALL_STYLES).sort()).toEqual([...BALL_IDS].sort());
     for (const id of BALL_IDS) expect(BALL_STYLES[id].draw, id).toBeTypeOf('function');
+  });
+
+  it('lets only the present and the hedgehog leave the circle, the hedgehog by at most 8 %', () => {
+    expect(BALL_IDS.filter(id => BALL_STYLES[id].overlay)).toEqual(['ball:present', 'ball:hedgehog']);
+    expect(BALL_STYLES['ball:hedgehog' as BallId]?.overlayExtent).toBeLessThanOrEqual(1.08);
   });
 
   it('derives the name key from the id, so a reordered list cannot swap names', () => {

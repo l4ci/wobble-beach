@@ -111,7 +111,7 @@ To set up the connection and for the relay I use Cloudflare (Cloudflare, Inc., 1
 
 Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is that online matches connect reliably, also between different networks. The data processing agreement under Art. 28 GDPR is part of Cloudflare's terms of service. Cloudflare runs servers worldwide; data may be transferred to the USA. Basis of the transfer: the certification under the EU-U.S. Data Privacy Framework (Art. 45 GDPR). If this certification lapses, standard contractual clauses apply (Art. 46 (2) (c) GDPR). Cloudflare does not state a fixed retention period for this connection data; for details, see [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
-If Cloudflare's service fails, my own server can take over both tasks. Cloudflare then receives no data.
+If Cloudflare's relay is not available or its monthly amount of data is used up, my own server takes over the relay for new connections. Cloudflare still receives the data named above while a connection is being set up. If I move both tasks to my own server, Cloudflare receives no data.
 
 To see how often online connections succeed, my server keeps daily totals of connection results (failure reason, whether the connection ran directly or through a relay, and a rough time range) for 30 days. These totals are not stored together with any address, account, device or room.
 
