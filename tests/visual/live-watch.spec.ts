@@ -163,11 +163,14 @@ test('the bracket calls a watching player back once the next opponent is known @
 });
 
 test('a match that still loads stays closed when the own match asks for Ready @desktop', async ({ page }) => {
-  let release = (): void => {}, asked = false;
+  let release = (): void => {}, tapped = false, asked = false;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/watched-match-[^/]*\.js$/, async route => { asked = true; await held; await route.continue(); });
+  await page.route(/watched-match-[^/]*\.js$/, async route => {
+    if (!tapped) { await route.abort(); return; }   // the page fetches it ahead: only the load after the tap counts
+    asked = true; await held; await route.continue();
+  });
   const { show, opened } = await bracket(page);
-  await watchButton(page).click();
+  tapped = true; await watchButton(page).click();
   await expect.poll(() => asked).toBe(true);
   show([{ ...none, st: 'ready', left: 90_000 }, runs]);
   await expect(page.locator('#cup-foot [data-act="ready"]')).toBeEnabled();
