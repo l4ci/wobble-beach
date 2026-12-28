@@ -45,6 +45,7 @@ export const WATCH_LIST_DEF: ScreenDef = screenDef('m-watch');
 export const WATCH_VIEW_DEF: ScreenDef = screenDef('m-watch-view');
 export const RANKED_DEF: ScreenDef = screenDef('m-ranked');
 export const PLAYTEST_DEF: ScreenDef = screenDef('m-playtest');
+export const BONUS_RUN_DEF: ScreenDef = screenDef('m-bonus-run');
 export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');

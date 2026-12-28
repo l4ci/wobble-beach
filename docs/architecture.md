@@ -119,6 +119,12 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 
 A Bonus Run match carries only `rules.run`: version, step and picked bonuses. `configFromRules` turns it into `MatchConfig.run`, the values per side and the numbers of the rival. The sim reads them through `runOf` in `sim/side.ts`, which is neutral in every other match, so `SIM_VERSION` and the golden files do not change. Unknown bonuses, too high levels and forbidden pairs throw. The online handshake and the replay codec refuse `run`. A changed value in the bonus table changes how a match already played replays.
 
+`configFromRules` also refuses a run with other rules: only against a bot (or bot against bot in tests), one set, no Turbo, no custom rules, no playtest moves.
+
+The course of a run is pure data in `game/run.ts` (`RunState`): seed, wins, picks, the open offer and the Second Chance. Offer, rival, arena and time of day each come from the seed and the step, so the same seed gives the same run. The step also limits the play styles a rival may have (`RUN_STYLES`), because styles differ in strength by more than several steps do. `bot-strength-run-styles-*.test.ts` hold that order; run them after every change to the table or the bots.
+
+`app/bonus-run.ts` drives the course and starts each match; `game/run-match.ts` puts one into the session. `offRecord` names the matches that count nowhere (playtest and run): no statistics, streak, quests, history, ticket or saved replay. The screen is `ui/screens/bonus-run.ts`, a lazy part at `/play/bonus-run`. A run is only in memory so far.
+
 ## Lockstep (`src/net`)
 
 `src/net` is browser-free like `sim/`; only the adapter `channel-broadcast.ts` touches the browser. The import rules are in the architecture test (section `net layer`).

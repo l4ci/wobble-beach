@@ -167,6 +167,7 @@ export interface GameOverPorts {
   actions: Pick<UiActions, 'exitToMenu' | 'newRound' | 'showTournament'>;
   query: Pick<SessionQuery, 'features' | 'matchOverview' | 'matchScore' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
+  bonusRun?: { playing(): boolean };
 }
 
 /** Overlay above the canvas; not a router screen (the menu stays closed, input keeps running). */
@@ -189,7 +190,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     /** Called per frame: derive visibility from phase/mode; rebuild ribbon, set score and buttons only on change. */
     render() {
       const { mode } = ctx.session, { phase } = ctx.query;
-      const show = gameOverVisible(phase, mode);
+      const show = gameOverVisible(phase, mode) && !ctx.bonusRun?.playing();   // the card of a Bonus Run follows instead (#2976)
       if (!show) scoreFloor(null);
       if (!focus.show(show)) return;
       const overview = ctx.query.matchOverview, result = ctx.query.matchScore;

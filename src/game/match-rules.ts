@@ -3,6 +3,7 @@ import * as R from '../config/rules';
 import { MOVES_VERSION } from '../sim/moves-port';
 import { configFromRules, type ReplayRules } from '../sim/replay';
 import { playtestLevel } from './playtest';
+import { runMatch } from './run-match';
 import type { MatchConfig, Side } from '../sim/types';
 import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
@@ -27,6 +28,9 @@ export function ruleInputs(s: Session): R.RuleInputs {
   if (career) return careerRuleInputs(career);
   // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
   if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION };
+  // A Bonus Run (#2976) has its own rules only; what the player set for other matches would undo its limits.
+  const run = runMatch(s);
+  if (run) return { mode: 'bot', custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run: run.rules };
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   // The attract match behind onboarding is scenery: it never plays by the saved Custom rules.
@@ -99,7 +103,7 @@ export function startPersonality(s: Session, draw: PersonalityPair): Personality
   if (s.attract) return CLASSIC_PAIR;
   if (s.mode === 'bots') return [draw[0], draw[1]];
   if (s.mode !== 'bot' || botEvent(s) || playtestLevel(s) !== null) return CLASSIC_PAIR;
-  return ['classic', careerMatch(s)?.personality ?? draw[1]];   // a career opponent's own personality (#1725), never a draw
+  return ['classic', careerMatch(s)?.personality ?? runMatch(s)?.rival.style ?? draw[1]];   // a career opponent (#1725) and a run rival (#2976) bring their own
 }
 export const isClassicPair = (p: PersonalityPair): boolean => p[0] === 'classic' && p[1] === 'classic';
 export const samePersonality = (a: PersonalityPair | undefined, b: PersonalityPair | undefined): boolean => {

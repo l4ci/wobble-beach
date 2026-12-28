@@ -29,6 +29,7 @@ import { late } from '../late';
 import { recordStartedPlay } from '../play-history';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
+import { runMatch } from '../../game/run-match';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
 import { touchLimit } from '../../sim/side';
@@ -90,6 +91,9 @@ export interface MatchGroup {
   sinks: EffectSinks;
 }
 
+/** How long the end of a run match stays on the court before the cards come (#2976). */
+const RUN_END_MS = 2200;
+
 interface MatchInputs {
   core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
@@ -99,7 +103,7 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen'>;
+  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen' | 'bonusRunScreen'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -172,8 +176,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterGiveUp: mode => lifecycle.givenUp(mode),
-    matchStarted: (mode, how) => lifecycle.started(mode, how),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    matchStarted: (mode, how) => { lifecycle.started(mode, how); if (runMatch(S)) h.profileScreens.bonusRunScreen.started(); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),
     // #2648: only the two outfits of the first frame, so an unrelated part that is slow or gone holds no match up. Bot vs bot
@@ -187,13 +191,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const debug = createDebugSession(location.search);
   const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
-  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid() });
+  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over' && runMatch(S)) session.startOrRestart(); }, ms); } });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
   return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean; /** Leaves a finished run match after `ms`; a tap or key does it sooner (#2976). */ runEnds(ms: number): void }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -207,10 +211,11 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
     buzz, recordBotWatchTime,
     recordProfileGame: (winner, ms) => {
+      if (runMatch(S)) h.runEnds(RUN_END_MS);
       if (S.mode === 'bot' && h.unpaid()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
     },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
-    recordGiveUp: (giver, ms) => { recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); },
+    recordGiveUp: (giver, ms) => { if (runMatch(S)) h.runEnds(0); recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); },
     tourRecord: (winIdx, ms, givenUp) => { tourRecord(winIdx, ms, givenUp); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,

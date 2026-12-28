@@ -7,6 +7,7 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import { isPlaytest, onlinePlaytest } from '../game/playtest';
+import { runMatch, runOutcome, type RunOutcome } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
 import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
@@ -30,6 +31,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   afterMainMenu(): void;
   /** A playtest match was left (#2982); `finished`: it was played to its end. */
   afterPlaytest?(finished: boolean, mode: 'bot' | 'online'): void;
+  /** A match of a Bonus Run was left (#2976): the run goes on with this outcome. */
+  afterRun?(outcome: RunOutcome): void;
   /** A local match was given up and settled (#2410): the match end report of the funnel, the next Random picks, the pointer. */
   afterGiveUp?(mode: GameMode): void;
   /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
@@ -223,8 +226,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const toMainMenu = (): void => {
     const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), finished = playtestDone || app.session.match.phase === 'over';
     playtestDone = false; leftOnline = null;
+    const run = runMatch(app.session) && runOutcome(app.session);
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot');
+    if (run) d.afterRun?.(run);
   };
   return {
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */
@@ -247,6 +252,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     startOrRestart(): void {
       if (waiting !== null) return;
       const over = app.session.match.phase === 'over';
+      if (over && runMatch(app.session)) { toMainMenu(); return; }   // the run decides what comes next (#2976)
       // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
       if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
       if (over && (d.beforeNewMatch?.() === false || openBlocks())) return;

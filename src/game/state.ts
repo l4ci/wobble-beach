@@ -1,3 +1,4 @@
+import type { RunMatch } from './run-match';
 import type { ResumeCountdown } from './resume-countdown';
 import type { FirstMatch } from '../profile/play-history';
 import { DEFAULT_BALL, type BallId } from '../data/balls';
@@ -234,11 +235,13 @@ export function createOnlineState(): OnlineState {
  * `event`: the captured weekly-event rules (#1586) with the chosen event bot level, separate from the saved level. `career`: the id of
  * the career opponent (#1725, `data/career`), whose record supplies level, personality, rules, name and look. `playtest` (#2982): a match with
  * the moves under test and the chosen bot level; it pays gold and XP and counts for nothing else.
+ * `run` (#2976): one match of a Bonus Run with its rules and rival.
  */
 export type MatchVariant =
   | { readonly kind: 'event'; readonly event: WeeklyEventDescriptor; readonly level: number }
   | { readonly kind: 'career'; readonly opponent: string }
-  | { readonly kind: 'playtest'; readonly level: number };
+  | { readonly kind: 'playtest'; readonly level: number }
+  | ({ readonly kind: 'run' } & RunMatch);
 
 /** #2715: a side whose saved pad was absent at the start plays `played`; `chosen` is the saved device it stands in for. */
 export interface PadStandIn { chosen: Device; played: Device }

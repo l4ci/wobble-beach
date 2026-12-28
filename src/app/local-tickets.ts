@@ -8,6 +8,7 @@ import type { Session } from '../game/state';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
+import { runMatch } from '../game/run-match';
 import { estimateFor, type MatchAwards } from './settlement';
 import type { CareerConfirmation, ResultParticipant } from '../storage/account-economy';
 
@@ -69,7 +70,7 @@ export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resum
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
 function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): LocalTicketRequest | null {
   const mode = s.mode, personality = startPersonality(s, draw);
-  if (!isTicketMode(mode) || s.attract) return null;
+  if (!isTicketMode(mode) || s.attract || runMatch(s)) return null;   // a run match pays nothing yet, and no ticket of another match fits it (#2976)
   const profiles: SideProfiles = mode === 'bot' ? [seat(0), null] : [seat(0), seat(1)];
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
@@ -86,7 +87,7 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
 }
 /** The ticket side of the match the session would start now. `live` is read only for a ticket mode outside the attract match. */
 function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
-  const ticketing = isTicketMode(s.mode) && !s.attract;
+  const ticketing = isTicketMode(s.mode) && !s.attract && !runMatch(s);
   return ticketing ? { ticketing, req: startRequest(s, seat), next: startRequest(s, seat, s.personalityDraws[1]), live: live() } : { ticketing, req: null, next: null, live: false };
 }
 

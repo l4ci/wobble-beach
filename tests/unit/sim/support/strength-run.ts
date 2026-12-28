@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
-import type { RunRules } from '../../../../src/config/run-bonuses';
+import type { BotPersonalityId } from '../../../../src/config/bot-personality';
+import { DIFF } from '../../../../src/config/difficulty';
+import { runBotLevel, type RunRules } from '../../../../src/config/run-bonuses';
 import { CUSTOM_DEFAULT } from '../../../../src/config/rules';
+import { RUN_STYLES } from '../../../../src/game/run';
 import { newMatchState, restartMatch, stepMatch } from '../../../../src/sim/match';
 import { seededRng } from '../../../../src/sim/rng';
 import type { MatchConfig, Side } from '../../../../src/sim/types';
@@ -59,5 +62,29 @@ export function lateRivalTest(steps: readonly number[]): void {
     const rates = steps.map(step => beatsTenth(step, MATCHES / 2));
     console.log(steps.map((step, i) => `rival ${step}: ${percent(rates[i]!)}`).join(', '));
     rates.slice(1).forEach((rate, i) => expect(rate).toBeGreaterThan(rates[i]! + 0.02));
+  }, 600_000);
+}
+
+const STYLE_MATCHES = 600;
+/** Mean share of matches the rival of `step` wins with `style` against Easy, Medium and Hard Classic, so that no single pairing decides. */
+function styleRate(step: number, style: BotPersonalityId): number {
+  let wins = 0;
+  for (const reference of DIFF) {
+    const base = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: runBotLevel(step), personality: ['classic', style], run: { v: 1, step, picks: [] } });
+    const cfg: MatchConfig = { ...base, difficulty: [reference, reference, reference] };
+    for (let i = 0; i < STYLE_MATCHES; i++) if (play(cfg, 7000 + i) === 1) wins++;
+  }
+  return wins / (DIFF.length * STYLE_MATCHES);
+}
+/** #2976: whatever style a step draws, its rival is at least as hard as any rival of the step before (one point for the spread of the draw). */
+export function styleOrderTest(from: number, to: number): void {
+  measured(`the weakest style of rival ${from + 1} to ${to} is no easier than the strongest one before it`, () => {
+    let strongest = 0;
+    for (let step = from; step <= to; step++) {
+      const rates = RUN_STYLES[step - 1]!.map(style => styleRate(step, style));
+      console.log(`rival ${step}: ${RUN_STYLES[step - 1]!.map((style, i) => `${style} ${percent(rates[i]!)}`).join(', ')}`);
+      if (step > from) expect(Math.min(...rates), `rival ${step}`).toBeGreaterThanOrEqual(strongest - 0.01);
+      strongest = Math.max(...rates);
+    }
   }, 600_000);
 }

@@ -23,6 +23,8 @@ admin-tile per-state-atom
 admin-status composition
 admin-tracking composition
 back-control per-state-atom
+bonus-run-card composition
+bonus-run-marks per-state-atom
 boot-error per-state-atom
 canvas-arena-actors single-sheet-atom
 canvas-arena-extras single-sheet-atom

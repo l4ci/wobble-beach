@@ -4,14 +4,14 @@ import { defaultSettings } from '../storage/settings-codec';
 import type { Session } from '../game/state';
 import { onlineView } from '../game/online-match';
 import { botEvent } from '../game/weekly-event';
-import { isPlaytest } from '../game/playtest';
+import { offRecord } from '../game/run-match';
 import { recordPlay } from '../profile/play-history';
 import { careerMatch } from '../game/career';
 
 /** Match-start callbacks already exclude refused starts and resumes. Weekly rules have distinct local/online captures; a career match counts as career, not vs Bot (#1839). */
 export function recordStartedPlay(session: Session, save: (mode: PlayHistoryMode) => void): void {
   session.firstMatch = session.firstMatch === 'due' ? 'playing' : null;   // any started match is the new player's first one (#2160)
-  if (isPlaytest(session)) return;   // the history feeds the quick-play buttons, and a playtest is none of them (#2982)
+  if (offRecord(session)) return;   // the history feeds the quick-play buttons, and a playtest (#2982) or a run is none of them
   const event = session.mode === 'online' ? onlineView(session).playlist : botEvent(session);
   const mode = event ? 'event' : careerMatch(session) ? 'career' : session.mode;
   recordPlay(session, mode);

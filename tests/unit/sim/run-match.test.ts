@@ -87,6 +87,19 @@ describe('#2976 the frame of a run match', () => {
   ])('refuses %s instead of playing other rules', (_name, bad) => {
     expect(() => cfgFrom({ ...plain, run: bad } as ReplayRules)).toThrow(/run/);
   });
+  it.each([
+    ['a player\'s best of 3', { setsMode: 3 }],
+    ['Turbo', { turbo: true }],
+    ['custom rules', { custom: { ...CUSTOM_DEFAULT, on: true } }],
+    ['a custom size that is switched off', { custom: { ...CUSTOM_DEFAULT, blob: 1.2 } }],
+    ['a time limit', { custom: { ...CUSTOM_DEFAULT, on: true, time: 60 } }],
+    ['the moves of the playtest', { moves: 1 }],
+    ['two players', { mode: '2p' }],
+    ['a tournament', { mode: 'tournament' }],
+    ['an online match', { mode: 'online' }],
+  ])('refuses a run with %s', (_name, other) => {
+    expect(() => cfgFrom({ ...rules(['feet']), ...other } as ReplayRules)).toThrow(/run/);
+  });
   it('replays bit for bit, and a bonus changes the match', () => {
     const frames = Array.from({ length: 900 }, (_, i) => [{ ...IDLE, axis: i % 80 < 40 ? 1 : -1, jump: i % 30 < 10 }, IDLE] as const);
     const sum = (picks: string[]) => checksumMatch(replayMatch({ seed: 5, rules: rules(picks), frames }));

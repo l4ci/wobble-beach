@@ -51,7 +51,7 @@ export interface OnlineInputs {
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect' | 'mainMenu'>;
-  profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen' | 'bonusRunScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'rankedMode' | 'board' | 'presence'>;
@@ -122,6 +122,7 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
       }
+      h.profileScreens.bonusRunScreen.interrupted();
       if (h.input.settingsUi.matchStarted()) return;
       h.menu.menu.closeMenu(); h.menu.menu.refreshHelp(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
     changed: () => {

@@ -1,4 +1,5 @@
-import { isPlaytest, playtestLevel } from './playtest';
+import { playtestLevel } from './playtest';
+import { offRecord, runMatch } from './run-match';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -119,7 +120,7 @@ export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity
   app.session.botsPrepared = true;
 }
 function newBotIdentities(app: AppState, generate?: () => BotIdentity): Session['botIdentities'] {
-  const career = careerMatch(app.session), bots: Session['botIdentities'] = [null, null];
+  const career = careerMatch(app.session) ?? runMatch(app.session)?.rival.person, bots: Session['botIdentities'] = [null, null];
   if (career) bots[1] = { name: t(career.nameKey), skin: { id: career.skin.id, parts: [...career.skin.parts] } };
   else for (const i of [0, 1] as const) if (isBot(app, i) && generate) {
     const b = generate();
@@ -165,7 +166,7 @@ export function sideColor(app: AppState, side: Side): string {
 function resolveColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
   // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
-  const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, s.botColorChoice];
+  const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, runMatch(s)?.rival.color ?? s.botColorChoice];
   // Local bot and two-player matches draw from the host profile's owned colours; bots, online and tournaments keep the catalogue,
   // pattern skins included (#1273, maintainer decision 2026-11-21)
   const keys = s.mode === 'bot' || s.mode === '2p' ? ownedColors(s.profile) : Object.keys(COLORS) as ColorName[];
@@ -258,7 +259,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
   const replayRules = matchReplayRules(s);
-  const career = careerMatch(s);
+  const career = careerMatch(s) ?? runMatch(s)?.rival;
   s.arena = s.attract ? undefined : career?.arena ?? matchArena(replayRules.custom, seed);
   s.matchIdentity++;
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
@@ -272,7 +273,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
   pickSetDaytime(app);
   s.replayRecorder = null;
-  if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
+  if (recorder && deps.replay && playtestLevel(s) === null && !runMatch(s)) try {   // no replay of a playtest (#2982): a later version may not know its moves
     recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
@@ -344,7 +345,7 @@ function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
   const s = app.session, level = effectiveBotLevel(s), st = s.streaks[level];
-  if (isPlaytest(s)) return;   // a playtest win is no record (#2982)
+  if (offRecord(s)) return;
   if (winner === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
   deps.saveStreak(level, st);
 }

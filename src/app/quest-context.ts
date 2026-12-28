@@ -4,14 +4,14 @@ import type { Session } from '../game/state';
 import type { MatchStats, Side } from '../sim/types';
 import { ruleInputs } from '../game/session';
 import { atSetBreak } from '../profile/settle';
-import { isPlaytest } from '../game/playtest';
+import { offRecord } from '../game/run-match';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { COLORS, type ColorName } from '../data/colors';
 
 export { questInventory } from '../profile/quest-inventory';
 /** Snapshot logical equipment before renderer suppression, previews, Random rerolls or profile changes. */
 export function questParticipants(s: Session, profileAt: (side: Side) => Profile | null): QuestCaptureInput[] {
-  if (s.mode === 'bots' || s.replayPlayer || isPlaytest(s)) return [];
+  if (s.mode === 'bots' || s.replayPlayer || offRecord(s)) return [];
   const seen = new Set<string>(), result: QuestCaptureInput[] = [];
   // only a weekly-event match counts toward the event quest (#1586)
   const event = s.mode === 'online' ? s.online.playlist : botEvent(s);
