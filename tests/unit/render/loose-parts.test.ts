@@ -20,6 +20,8 @@ const LOOSE = [
   'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody',
   // Colour Squad and Sheriff (#2947)
   'squadscarf', 'sheriffcoat',
+  // Boxer, karate and wrestler (#2924)
+  'boxerrobe', 'karateband', 'karatesuit', 'wrestleroutfit',
 ] as const;
 
 /** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */
@@ -28,6 +30,7 @@ const RIGID = [
   'deerstalker', 'kabuto', 'soldierhelmet', 'strawsunhat', 'catears', 'pandahood', 'giraffehorns', 'combover',
   'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'fangs', 'icecreamcone',
   'piratebelt', 'toga', 'sharkbody', 'wingcase', 'eyemask', 'furcollar', 'squadhelmet', 'squadsuit', 'sheriffhat', 'foambeard', 'duckring',
+  'racinghelmet', 'racingsuit', 'headguard', 'wrestlermask',
 ] as const;
 
 const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0) / pts.length;

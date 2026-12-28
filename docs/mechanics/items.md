@@ -277,6 +277,14 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | sheriffcoat | body | 240 | Starfish | ![sheriffcoat](../item-images/sheriffcoat.png) | – | – |
 | foambeard | mouth | 20 | Pebble | ![foambeard](../item-images/foambeard.png) | – | – |
 | duckring | body | 130 | Shell | ![duckring](../item-images/duckring.png) | – | – |
+| racinghelmet | head-top | 130 | Shell | ![racinghelmet](../item-images/racinghelmet.png) | – | – |
+| racingsuit | body | 240 | Starfish | ![racingsuit](../item-images/racingsuit.png) | – | – |
+| headguard | head-top | 130 | Shell | ![headguard](../item-images/headguard.png) | – | – |
+| boxerrobe | body | 240 | Starfish | ![boxerrobe](../item-images/boxerrobe.png) | – | – |
+| karateband | head-top | 60 | Pebble | ![karateband](../item-images/karateband.png) | – | – |
+| karatesuit | body | 240 | Starfish | ![karatesuit](../item-images/karatesuit.png) | – | – |
+| wrestlermask | head-top | 130 | Shell | ![wrestlermask](../item-images/wrestlermask.png) | – | – |
+| wrestleroutfit | body | 240 | Starfish | ![wrestleroutfit](../item-images/wrestleroutfit.png) | – | – |
 
 ## Level rewards
 
