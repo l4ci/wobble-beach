@@ -58,9 +58,10 @@ describe('the list of running matches (#2895)', () => {
     f.d.visible.mockReturnValue(true); await f.pass(1_000);
     expect(f.d.fetchList).toHaveBeenCalledTimes(2);
   });
-  it('asks once on the main menu, so that Watch knows the matches from the start (#3081)', async () => {
-    const f = setup(); f.watch.want('home'); await f.flush(); await f.pass(100_000);
-    expect(f.d.fetchList).toHaveBeenCalledTimes(1); expect(f.watch.list.state).toBe('ready');
+  it('asks once a minute on the main menu, so that Watch knows on which tab to open (#3081)', async () => {
+    const f = setup(); f.watch.want('home'); await f.flush(); expect(f.watch.list.state).toBe('ready');
+    await f.pass(59_000); expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    await f.pass(1_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
   });
   it('has no live matches while the device is offline, and asks at once when it is back (#3081)', async () => {
     const f = setup(); f.watch.want('list'); await f.flush();

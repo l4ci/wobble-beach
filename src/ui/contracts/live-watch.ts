@@ -33,7 +33,7 @@ export interface LiveMatchView {
 export interface LiveWatchUi {
   readonly list: LiveMatchesView;
   readonly match: LiveMatchView | null;
-  /** Which screen needs the list now; it stays fresh only while Watch shows it. The main menu asks once, so that Watch opens with it. */
+  /** Which screen needs the list now; it stays fresh only while one does. Watch reads it every 10 seconds; the main menu every minute, for the tab Watch opens on. */
   want(screen: 'home' | 'list' | null): void;
   /** The page shows again: an old list loads at once. */
   refresh(): void;

@@ -4,8 +4,8 @@ import type { Session } from '../game/state';
 import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../ui/contracts/live-watch';
 
-/** How old the list may get while a screen needs it. */
-const REFRESH_MS = { home: Infinity, list: 10_000 } as const;
+/** How old the list may get while a screen needs it: Watch shows it, the main menu only has to know on which tab Watch opens (#3081). */
+const REFRESH_MS = { home: 60_000, list: 10_000 } as const;
 /** How often a list that nobody sees is looked at, so that it loads soon after an own match. */
 const HIDDEN_MS = 1_000;
 /** Both addresses sit next to signaling, so a test server moves all three at once. */
@@ -72,7 +72,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   function schedule(): void {
     if (timer !== null) d.clearTimeout(timer);
     timer = null;
-    if (!wanted || wanted === 'home' || !d.online()) return;
+    if (!wanted || !d.online()) return;
     timer = d.setTimeout(due, Math.max(0, REFRESH_MS[wanted] - (d.now() - loadedAt)));
   }
   function due(): void { timer = null; if (d.visible()) void load(); else timer = d.setTimeout(due, HIDDEN_MS); }
@@ -126,7 +126,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
         request++;
         const open = list.matches.filter(m => m.kind !== 'private'), gone = list.matches.length - open.length;
         if (gone) setList({ running: list.running - gone, matches: open });
-      } else if (wanted === 'home') return;   // the menu needs only whether there is a list; the next screen loads it
+      }
       if (!wanted) return;
       if (timer !== null) d.clearTimeout(timer);
       due();

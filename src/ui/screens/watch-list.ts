@@ -12,13 +12,12 @@ import type { ScreenRegistry, SessionQuery, UiActions } from '../context';
 import type { LiveMatchesView, LiveWatchUi } from '../contracts/live-watch';
 import { $, closestTarget, esc } from '../dom';
 
-/** The section of the running matches at the top of Watch (#3081). */
-export const LIVE_SECTION = `<section id="wl-live" class="watch-part" aria-labelledby="wl-head" hidden>
-    <h2 id="wl-head" class="section-head" data-i18n="watch.live"></h2>
+/** The Live tab of Watch (#3081). */
+export const LIVE_PANEL = `<div id="wl-live" role="tabpanel" aria-labelledby="watch-tab-live" hidden>
     <p id="wl-full" class="rp-note" role="status" hidden data-i18n="watch.fullText"></p>
     <div id="wl-grid" class="rp-grid" hidden></div>
     <div id="wl-none" hidden></div>
-  </section>`;
+  </div>`;
 const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg>';
 
 export const WATCH_KINDS: Record<WatchKind, TextKey> = { quick: 'menu.online.quick', ranked: 'menu.online.ranked', event: 'event.title', private: 'watch.private' };
@@ -44,19 +43,15 @@ function cardHtml(m: WatchMatch): string {
 
 type LineAction = 'quick' | 'retry';
 export interface LiveLine { title: TextKey; text?: TextKey; action?: LineAction }
-/**
- * What stands in place of the cards: one line, null while there are matches, `hidden` without live watching or offline. Purist has no
- * replays (`replays`), so there the section stays and offers a retry.
- */
-export function liveLine({ state, matches }: Pick<LiveMatchesView, 'state' | 'matches'>, replays: boolean): LiveLine | 'hidden' | null {
+/** The line in place of the cards; null while there are matches. */
+export function liveLine({ state, matches }: Pick<LiveMatchesView, 'state' | 'matches'>): LiveLine | null {
   if (state === 'loading') return { title: 'watch.loading' };
-  if (state === 'off' && replays) return 'hidden';
   if (state !== 'ready') return { title: 'watch.failed', text: 'watch.failedText', action: 'retry' };
   return matches.length ? null : { title: 'watch.none', text: 'watch.noneText', action: 'quick' };
 }
 
-/** The slice of `UiContext` this section reads; wiring passes the full context. */
-export interface LiveSectionPorts {
+/** The slice of `UiContext` this tab reads; wiring passes the full context. */
+export interface LivePanelPorts {
   live?: LiveWatchUi;
   actions: { online: Pick<UiActions['online'], 'quick'> };
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
@@ -67,8 +62,8 @@ export interface LiveSectionPorts {
  * The running matches a player may watch (#2895). They refresh while Watch shows: a card keeps its nodes, only its numbers change.
  * `opens`: a match opens, so Back can return to its card.
  */
-export function mountLiveSection(ctx: LiveSectionPorts & { live: LiveWatchUi }, opens: (id: string) => void): { render(): void } {
-  const live = ctx.live, grid = $('wl-grid'), none = $('wl-none');
+export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (id: string) => void): { render(): void } {
+  const grid = $('wl-grid'), none = $('wl-none');
   let drawn = '';
   const cards = new Map<string, { el: HTMLElement; html: string; figures: ResizeObserver | null }>();
 
@@ -101,14 +96,13 @@ export function mountLiveSection(ctx: LiveSectionPorts & { live: LiveWatchUi }, 
     return `<div class="wl-line"${action ? '' : ' role="status"'}><p><b>${esc(t(title))}</b>${text ? `<small>${esc(t(text))}</small>` : ''}</p>${button}</div>`;
   }
   function render(): void {
-    const { matches, full } = live.list, line = liveLine(live.list, ctx.query.features.replays), some = line === null;
+    const { matches, full } = live.list, line = liveLine(live.list), some = line === null;
     // What had the focus may go with its match or its line: the close button takes it then.
     const held = $('wl-live').contains(document.activeElement);
-    $('wl-live').hidden = line === 'hidden';
     $('wl-full').hidden = !(full && some);
     grid.hidden = !some; none.hidden = some;
     renderCards(some ? matches : []);
-    const html = line && line !== 'hidden' ? lineHtml(line) : '';
+    const html = line ? lineHtml(line) : '';
     if (html !== drawn) none.innerHTML = drawn = html;
     if (held && !$('wl-live').contains(document.activeElement)) $('m-replays-back').focus({ preventScroll: true });
   }

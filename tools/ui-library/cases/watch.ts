@@ -6,7 +6,6 @@ import { click } from '../acts';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { replayFixture } from '../../../tests/support/replay-fixture';
-import { visibleFeatures } from '../../../src/profile/features';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { decl } from './watch.decl';
 export { order } from './watch.decl';
@@ -49,23 +48,19 @@ const actionsFor = (fixture: FixtureContext, svc: Awaited<ReturnType<typeof serv
 
 /** As in the game: no match to return to, so its menu button is away. */
 const noMatchBehind = (): void => { document.getElementById('menubtn')!.classList.add('hidden'); };
-/** Watch as the game mounts it: the live section above the player's replays. */
+/** Watch as the game mounts it, on its Live tab: without a match the player opens that tab. */
 async function mountList(fixture: FixtureContext, list: LiveMatchesView, options: ServiceOptions = {}): Promise<void> {
   const [{ mountReplays }, svc] = await Promise.all([import('../../../src/ui/screens/replays'), serviceModel(fixture, { profile: true, docs: [replayFixture(240).doc], ...options })]);
   let render = (): void => {};
   svc.ctx.live = livePort(fixture, list, null, () => render()); actionsFor(fixture, svc);
   (svc.ctx as { screens: unknown }).screens = { onlineStatus: { open: (from: string) => fixture.emit({ name: 'onlineStatus.open', value: from }) } };
-  const query = svc.ctx.query, features = query.features;
-  let purist = false;
-  (svc.ctx as { query: unknown }).query = new Proxy(query, { get: (target, name) => name === 'features' ? (purist ? visibleFeatures({ purist }) : features) : Reflect.get(target, name) as unknown });
   const handle = mountReplays(cardRoot(), svc.ctx);
   // The disabled Quick-Match belongs to a search that starts while the empty list shows.
   searching = () => { svc.online.conn.phase = 'waiting'; svc.online.conn.quick = true; render(); };
-  setPurist = on => { purist = on; handle.render(); };
   render = () => handle.renderLive();
   svc.ctx.router.register(handle.def, handle.el); handle.open(); noMatchBehind();
+  if (!list.running) click('#watch-tab-live');
 }
-let setPurist: (on: boolean) => void = () => {};
 let searching = (): void => {};
 const LIVE: LiveMatchView = { phase: 'live', looks: matches()[0]!.looks, kind: 'quick', viewers: 23, score: [12, 9], winner: null, rematch: false };
 async function mountView(fixture: FixtureContext, watched: LiveMatchView): Promise<void> {
@@ -78,13 +73,13 @@ async function mountView(fixture: FixtureContext, watched: LiveMatchView): Promi
 }
 
 const listCase = (id: string, title: string, description: string, list: LiveMatchesView, expectations: StateExpectation[], options?: ServiceOptions): LibraryCase => ({
-  ...decl(id), title: `Watch · ${title}`, group: 'Screens', description: `${description} ${NOTE}`, sources: [src('watch-list.ts', 'mountLiveSection', '#wl-live')], owners: ['m-replays'],
+  ...decl(id), title: `Watch · ${title}`, group: 'Screens', description: `${description} ${NOTE}`, sources: [src('watch-list.ts', 'mountLivePanel', '#wl-live')], owners: ['m-replays'],
   obligations: ['The connection to the server and its refresh every 10 seconds are covered by unit and engine tests.'], capabilities: 'Real list factory; controlled list port.',
   expectations, mount: fixture => mountList(fixture, list, options),
 });
 const card = (id: string, inside = ''): string => `#wl-grid:not([hidden]) > [data-live="${id}"] ${inside}`;
 const listCases: LibraryCase[] = [
-  listCase('watch-list', 'matches', 'The live section stands above the replays; it is away without a connection or live watching, and Purist has only this section. Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. ', READY, [
+  listCase('watch-list', 'matches', 'Watch has the tabs Live and Replays; Live shows how many matches run. Without a connection or live watching there are no tabs, only the replays. Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. ', READY, [
     { state: 'matches', selector: card('m1', '[data-live-open]:not([hidden])') },
     // A ranked match of the Turbo mode (#2926) in place of the Classic one.
     { state: 'ranked-turbo', selector: card('m2', '.rp-sub'), text: key('menu.online.rankedTurboMatch'), act: () => act().list({ matches: matches().map(m => m.id === 'm2' ? { ...m, turbo: true as const, score: [8, 6] as [number, number] } : m) }) },
@@ -98,10 +93,11 @@ const listCases: LibraryCase[] = [
     { state: 'full-notice', selector: '#wl-full:not([hidden])', text: key('watch.fullText'), act: () => click('[data-live="m3"] [data-live-full]') },
     { state: 'refreshed', selector: card('m1', '.rp-score'), text: '13:9', act: () => act().list({ full: false, matches: matches().map(m => m.id === 'm1' ? { ...m, score: [13, 9], viewers: 24 } : m) }) },
     { state: 'single', selector: '#wl-grid > [data-live="m1"]:only-child', act: () => act().list({ full: false, running: 1, matches: matches().slice(0, 1) }) },
-    { state: 'offline', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden])', act: () => act().list({ state: 'off', running: 0, matches: [] }) },
-    { state: 'purist', selector: card('m1', '[data-live-open]:not([hidden])'), absent: '#rp-own:not([hidden])', act: () => { act().list(READY); setPurist(true); } },
+    { state: 'replays-tab', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden])', act: () => { act().list(READY); click('#watch-tab-replays'); } },
+    { state: 'matches', selector: '#watch-tabs:not([hidden]) #watch-tab-live .tab-count:not([hidden])', text: '4' },
+    { state: 'offline', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden]), #watch-tabs:not([hidden])', act: () => act().list({ state: 'off', running: 0, matches: [] }) },
   ]),
-  listCase('watch-list-empty', 'no match', 'Nobody plays: one line with Quick-Match (emits online.quick); the replays stay in view. While a search runs already the button is disabled.', EMPTY, [
+  listCase('watch-list-empty', 'no match', 'Nobody plays: one line with Quick-Match (emits online.quick). While a search runs already the button is disabled.', EMPTY, [
     { state: 'empty', selector: '#wl-none:not([hidden]) .wl-line b', text: key('watch.none') },
     { state: 'empty', selector: '#wl-quick:enabled', text: key('menu.online.quick') },
     { state: 'empty-searching', selector: '#wl-quick:disabled', act: () => searching() },

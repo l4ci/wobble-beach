@@ -1,12 +1,14 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import { replayOwnSide } from '../../storage/replay-own-side';
 import type { SessionView, UiContext } from '../context';
+import type { LiveMatchesView } from '../contracts/live-watch';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
 import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { dismissStack } from '../dismiss-stack';
 import { flagIcon } from '../components/participant-mark';
@@ -19,14 +21,14 @@ import { COLORS, DEFAULT_COLOR } from '../../data/colors';
 import type { CountryCode } from '../../data/countries';
 import { normSkinRef } from '../../data/items';
 import { closeButton } from '../components/close-button';
-import { LIVE_SECTION, mountLiveSection, type LiveSectionPorts } from './watch-list';
+import { LIVE_PANEL, mountLivePanel, type LivePanelPorts } from './watch-list';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { REPLAYS_DEF } from './defs';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
-  ${LIVE_SECTION}
-  <section id="rp-own" class="watch-part" aria-labelledby="rp-head">
-  <h2 id="rp-head" class="section-head" data-i18n="screens.title.replays"></h2>
+  <div id="watch-tabs" hidden></div>
+  ${LIVE_PANEL}
+  <div id="rp-own">
   <p id="replays-notice" class="rp-note" role="status" hidden data-i18n="screens.replays.refused"></p>
   <p id="replays-offline" class="rp-note" role="status" hidden data-i18n="screens.replays.offline"></p>
   <div id="rp-share" class="rp-share" role="group" aria-labelledby="rp-share-title" hidden>
@@ -48,7 +50,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
   </div>
   <div id="replays-list" aria-live="polite"></div>
   <p id="replays-keeps" class="rp-keeps"></p>
-  </section>
+  </div>
   ${closeButton('m-replays-back', 'screens.common.close')}
 </div>`;
 export { REPLAYS_DEF } from './defs';
@@ -167,21 +169,42 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface ReplaysPorts extends LiveSectionPorts {
-  router: Pick<ScreenRouter, 'show'>;
+export interface ReplaysPorts extends LivePanelPorts {
+  router: Pick<ScreenRouter, 'show' | 'visible'>;
   home: Pick<HomeReturn, 'to'>;
   replays: UiContext['replays'];
   session: Pick<SessionView, 'profile'>;
 }
 
-/** Watch (#3081): the running matches of others, then the player's own replays. Purist shows only the running matches. */
+export type WatchTab = 'live' | 'replays';
+/** The tab Watch opens on: Live while a match runs, else Replays. Chosen once, so a late answer never changes the tab under the player. */
+export const watchTab = (list: Pick<LiveMatchesView, 'state' | 'running'> | undefined): WatchTab => list?.state === 'ready' && list.running > 0 ? 'live' : 'replays';
+
+/** Watch (#3081): the running matches of others and the player's own replays, each on its tab. Without live watching or offline there are only the replays, without tabs. */
 export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
-  /** The match or replay on show was opened from the card with this id: the return puts the focus there, once. */
-  let openedFrom: string | null = null;
-  const live = ctx.live ? mountLiveSection({ ...ctx, live: ctx.live }, id => { openedFrom = id; }) : null;
-  /** The share panel takes the place of both lists. */
-  function renderLive(): void { live?.render(); if (asked !== null) $('wl-live').hidden = true; }
+  let tab: WatchTab = 'replays';
+  /** The match or replay on show was opened from this card: the return shows its tab and puts the focus on it, once. */
+  let openedFrom: { tab: WatchTab; id: string } | null = null;
+  const live = ctx.live ? mountLivePanel(ctx, ctx.live, id => { openedFrom = { tab: 'live', id }; }) : null;
+  function renderTabs(): void {
+    const list = ctx.live?.list, offered = !!list && list.state !== 'off', tabs = $('watch-tabs'), panel = $('wl-live'), own = $('rp-own');
+    if (!offered) tab = 'replays';
+    const held = !offered && (tabs.contains(document.activeElement) || panel.contains(document.activeElement));
+    // The share panel takes the place of everything while it is open.
+    tabs.hidden = !offered || asked !== null;
+    panel.hidden = tab !== 'live'; own.hidden = tab !== 'replays';
+    if (!offered) { own.removeAttribute('role'); own.removeAttribute('aria-labelledby'); if (held) $('m-replays-back').focus({ preventScroll: true }); return; }
+    own.setAttribute('role', 'tabpanel'); own.setAttribute('aria-labelledby', 'watch-tab-replays');
+    tabs.setAttribute('aria-label', t('menu.main.watch'));
+    tabRow(tabs, [{ id: 'live', label: t('watch.live'), controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
+      id => { hideActions(); tab = id as WatchTab; renderLive(); });
+    // The number stands beside the label, so a new one does not build the tabs again and the focus stays.
+    let count = tabs.querySelector<HTMLElement>('.tab-count');
+    if (!count) { count = document.createElement('span'); count.className = 'tab-count'; $('watch-tab-live').append(count); }
+    count.hidden = !list.running; count.textContent = String(list.running);
+  }
+  function renderLive(): void { renderTabs(); if (tab === 'live') live?.render(); }
   let shown: string[] = [];
   let drawn = '', sharedCard = '';
   let figures: ResizeObserver | null = null, sharedFigures: ResizeObserver | null = null;
@@ -219,7 +242,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     const open = asked !== null, link = asked === null ? undefined : links.get(asked), busy = asked !== null && sharing.has(asked);
     $('rp-share').hidden = !open;
     renderLive();
-    $('rp-head').hidden = open;
     $('replays-list').hidden = open; $('replays-keeps').hidden = open || !shown.length;
     if (doc) {
       const card = `<article class="rp-card">${picture(doc)}<div class="rp-foot">${info(doc, true, Date.now())}</div></article>`;
@@ -304,8 +326,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) setCardTitle(t('menu.main.watch'));
-    $('rp-own').hidden = !ctx.query.features.replays;
-    if (!ctx.query.features.replays) { renderLive(); return; }
     $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = replayOrder(ctx.replays.list(), verdictOf);
@@ -335,15 +355,18 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     }, { onCancel: () => { if (acting === i) hideActions(true); else $(delId(i)).focus(); }, onToggle: asking => { if (asking) $(`${delId(i)}-cancel`).focus(); } }));
   }
   function open(): void {
+    const home = ctx.router.visible() === 'm-step1';
     ctx.router.show(REPLAYS_DEF.id);
     hideActions();
     asked = null; copyStatus = null;
     offStack();
+    // A viewer can also lead home: the way in from there starts anew.
+    const from = home ? null : openedFrom;
+    openedFrom = null;
+    tab = from?.tab ?? watchTab(ctx.live?.list);
     render();
     setCardTitle(t('menu.main.watch'));
-    const from = openedFrom;
-    openedFrom = null;
-    if (from !== null) ([...el.querySelectorAll<HTMLElement>('[data-live-open],[data-replay-open]')].find(b => !b.hidden && (b.dataset.liveOpen ?? b.dataset.replayOpen) === from) ?? $('m-replays-back')).focus();
+    if (from) ([...$(from.tab === 'live' ? 'wl-live' : 'rp-own').querySelectorAll<HTMLElement>('[data-live-open],[data-replay-open]')].find(b => !b.hidden && (b.dataset.liveOpen ?? b.dataset.replayOpen) === from.id) ?? $('m-replays-back')).focus();
     void ctx.replays.refresh?.().then(() => render());
   }
   $('replays-list').addEventListener('click', e => {
@@ -365,7 +388,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
       return;
     }
     const doc = ctx.replays.list().find(doc => doc.id === id);
-    if (doc && verdictOf(doc) === 'ok') { openedFrom = doc.id; ctx.replays.open?.(doc); }
+    if (doc && verdictOf(doc) === 'ok') { openedFrom = { tab: 'replays', id: doc.id }; ctx.replays.open?.(doc); }
   });
   $('rp-share-cancel').addEventListener('click', closeShare);
   $('rp-share-done').addEventListener('click', closeShare);

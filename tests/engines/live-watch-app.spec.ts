@@ -26,7 +26,7 @@ test('a guest watches a running quick match of two others, from Watch to its end
   const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
   const v = viewer.page;
-  await v.click('#m-replays1');
+  await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await expect(v.locator('#wl-none .wl-line b')).toHaveText('Gerade läuft kein Match');
 
   await host.page.click('#m-playbig'); await host.page.click('#oc-quick');
@@ -87,7 +87,7 @@ test('a spectator follows the rematch, also when the player who sends the inputs
   await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
   for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
   await play(host.page, 0); await play(guest.page, 5);
-  await v.click('#m-replays1');
+  await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await v.locator('#wl-grid [data-live] [data-live-open]').click({ timeout: 25_000 });
   await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
 

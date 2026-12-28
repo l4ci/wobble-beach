@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 37;
 export const caseDecls = [
-  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed', 'single', 'ranked-turbo', 'private', 'offline', 'purist'),
+  kase('watch-list', 'matches', 'full-match', 'full-notice', 'refreshed', 'single', 'ranked-turbo', 'private', 'replays-tab', 'offline'),
   kase('watch-list-empty', 'empty', 'empty-searching'),
   kase('watch-list-loading', 'loading'),
   kase('watch-list-failed', 'failed'),
@@ -32,6 +32,7 @@ export const obligations: readonly Obligation[] = [
   ...([['ui-module', L]] as const).map(([id, file]) => at(file, id, 'list of running matches', ['matches', 'empty', 'loading', 'failed'], ['watch-list', 'watch-list-empty', 'watch-list-loading', 'watch-list-failed'])),
   ...(['quick', 'ranked', 'event'] as const).map(kind => at(L, `registry:WATCH_KINDS.${kind}`, 'kind of match on a card', ['matches'], ['watch-list'])),
   at(L, 'registry:WATCH_KINDS.private', 'kind of match on a card', ['private'], ['watch-list']),
+  ...(['live', 'replays'] as const).map(tab => at(`${U}replays.ts`, `state:WatchTab.${tab}`, 'tab of Watch', [tab === 'live' ? 'matches' : 'replays-tab'], ['watch-list'])),
   at(L, 'control:button.rp-round', 'watch a match', ['matches', 'refreshed'], ['watch-list']),
   at(L, 'control:button.btn', 'match without a free place', ['full-match', 'full-notice'], ['watch-list']),
   at(L, 'control:button#wl-quick', 'start an own match', ['empty', 'empty-searching'], ['watch-list-empty']),

@@ -20,7 +20,7 @@ function dom() {
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
-  const ctx = fakePorts<ReplaysPorts & MainMenuPorts>({ router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
+  const ctx = fakePorts<ReplaysPorts & MainMenuPorts>({ router: { show, visible: () => 'm-step1' }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
     actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   return { ctx, openReplays, show, to };
 }
@@ -47,14 +47,6 @@ describe('local replay list (#377)', () => {
     expect(d.get('m-replays1').style.display).toBe('none');
     c.ctx.query = { ...c.ctx.query, features: visibleFeatures({ purist: false }) }; screen.render();
     expect(d.get('m-replays1').style.display).toBe('');
-  });
-  it('keeps the way to the live matches in purist mode while the server has them (#3081)', () => {
-    const d = dom(), c = context(true), at = (state: string) => ({ list: { state, running: 0, matches: [], full: false } });
-    c.ctx.live = at('loading') as never; const screen = mountMainMenu(d.root, c.ctx);
-    expect(d.get('m-replays1').style.display, 'not known yet').toBe('none');
-    for (const [state, display] of [['ready', ''], ['failed', ''], ['off', 'none']] as const) {
-      c.ctx.live = at(state) as never; screen.renderLive(); expect(d.get('m-replays1').style.display, state).toBe(display);
-    }
   });
 });
 

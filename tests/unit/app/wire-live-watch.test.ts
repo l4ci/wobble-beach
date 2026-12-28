@@ -10,7 +10,7 @@ it('loads an old list as soon as the browser says that the page shows again (#28
   vi.stubGlobal('document', page); vi.stubGlobal('fetch', fetched);
   vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('location', new URL('https://game.test/'));
   const live = buildLiveWatch({
-    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } }, menuScreens: { mainMenu: { renderLive: () => {} } },
+    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } },
     profileScreens: { replays: { el: { hidden: true } }, watchView: { el: { hidden: true } } },
   } as unknown as Parameters<typeof buildLiveWatch>[0]);
   const turn = (hidden: boolean) => { page.hidden = hidden; page.dispatchEvent(new Event('visibilitychange')); };

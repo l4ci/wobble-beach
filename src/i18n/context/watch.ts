@@ -7,7 +7,7 @@ export const ctxWatch = {
   'watch.fullText': 'Notice after a tap on a full match.',
   'watch.open': 'Spoken label of the yellow play button on a match: watch it. A verb. Keep under 16 characters.',
   'watch.private': 'Kind of a match, below the names on its card: a private match that only friends of the players can see. Neutral about who the friend is. Keep under 24 characters.',
-  'watch.live': 'Heading above the running matches on the Watch screen, and small red badge on a running match: it is shown live. Keep under 12 characters.',
+  'watch.live': 'Tab with the running matches on the Watch screen, and small red badge on a running match: it is shown live. Keep under 12 characters.',
   'watch.connecting': 'Status in the spectator view before the match appears. Keep under 40 characters.',
   'watch.waiting': 'Status in the spectator view while no play arrives, for example during a pause of the players. Keep under 40 characters.',
   'watch.ended': 'Ribbon title when a watched match ended without a winner. Keep under 26 characters.',

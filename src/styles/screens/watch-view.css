@@ -1,9 +1,9 @@
 /* Live matches of others (#2895): their section on Watch with the cards of replays.css, and the spectator's view. */
-/* Watch (#3081): the running matches, then the replays. The cards carry the number of spectators on top. */
-.watch-part[hidden],.watch-part [hidden]{display:none}
-.watch-part + .watch-part{margin-top:20px}
-#wl-live > .section-head,#wl-live[hidden] + .watch-part,#wl-live[hidden] + .watch-part > .section-head{margin-top:0}
-/* None running, loading or not reachable: one flat line, so the replays stay in view. */
+/* Watch (#3081): two tabs. The number of running matches stands beside the name of the Live tab. */
+#watch-tabs[hidden],#wl-live[hidden],#wl-live [hidden],#rp-own[hidden]{display:none}
+.tab-count{display:inline-block;box-sizing:border-box;min-width:22px;margin-left:6px;padding:0 5px;border:2px solid var(--ink);border-radius:99px;background:#fff;font-size:13px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.tab-count[hidden]{display:none}
+/* None running, loading or not reachable: one flat line. */
 .wl-line{display:flex;align-items:center;gap:8px 14px;padding:10px 14px;border:2px solid var(--ink);border-radius:16px;background:var(--panel-light);color:var(--ink)}
 .wl-line p{flex:1 1 0;min-width:0;margin:0;font-size:16px;line-height:1.25}
 .wl-line small{display:block;margin-top:2px;font-size:14px;line-height:1.3;color:var(--text-hint)}

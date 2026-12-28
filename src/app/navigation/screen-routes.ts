@@ -202,7 +202,10 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     // Watch (#3081). The former address of the replays becomes `/watch` through route(). A reload of a live match has no match any more: the list is where the next one is.
     if (path === screenPath('m-watch-view') && d.watching()) { show('m-watch-view'); return; }
-    if (path === screenPath('m-replays') || path === '/replays' || path === screenPath('m-watch-view')) { d.menu.showContainer(); d.openReplays(); return; }
+    if (path === screenPath('m-replays') || path === '/replays' || path === screenPath('m-watch-view')) {
+      if (visibleFeatures(s).replays) { d.menu.showContainer(); d.openReplays(); } else unavailable();
+      return;
+    }
     if (path === '/t') { d.cup.list(); show('m-cup'); return; }
     if (path.startsWith('/t/')) {
       // The link of a tournament room (#2892). A place this tab holds already is not asked for again.

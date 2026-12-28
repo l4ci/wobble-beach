@@ -405,12 +405,11 @@ describe('quests history routes (#2307)', () => {
     expect(f.visibleScreen()).toBe('m-quests-screen');
     expect(f.routes.route()).toBe('/quests');
   });
-  it.each(['/watch', '/replays'])('opens Watch on %s, also in Purist, and writes /watch (#3081)', path => {
-    for (const purist of [false, true]) {
-      const f = routeFixture(); f.app.session.purist = purist;
-      f.routes.apply(at(path), 'initial');
-      expect(f.visibleScreen()).toBe('m-replays'); expect(f.routes.route()).toBe('/watch'); expect(f.notice).not.toHaveBeenCalled();
-    }
+  it.each(['/watch', '/replays', '/watch/match'])('opens Watch on %s and writes /watch; Purist hides it (#3081)', path => {
+    const f = routeFixture(); f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-replays'); expect(f.routes.route()).toBe('/watch'); expect(f.notice).not.toHaveBeenCalled();
+    const p = routeFixture(); p.app.session.purist = true; p.routes.apply(at(path), 'initial');
+    expect(p.visibleScreen()).toBe('m-step1'); expect(p.notice).toHaveBeenCalledOnce();
   });
   it('guards quests when Purist hides them', () => {
     const f = routeFixture(); f.app.session.purist = true;

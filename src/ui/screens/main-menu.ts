@@ -131,11 +131,7 @@ export const MAIN_TAGLINES = [
 export const MAIN_MENU_DEF: ScreenDef = screenDef('m-step1');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-/** `renderLive`: the running matches of others changed. */
-export interface MainMenuHandle extends ScreenHandle { renderLive(): void }
 export interface MainMenuPorts {
-  /** Running matches of others (#2895). Absent: none. */
-  live?: UiContext['live'];
   /** The server's numbers while its economy is live (#1346). */
   cloud?: {
     account: AccountUi;
@@ -164,7 +160,7 @@ export interface MainMenuPorts {
 }
 
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
-export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
+export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
@@ -413,11 +409,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     dock.classList.toggle('bare', left + right === 0);
     dock.classList.toggle('loose', left + right === 1);
   }
-  /** Purist hides the replays, so Watch has something to show there only while the server offers live matches (#3081). */
-  function renderLive(): void {
-    const state = ctx.live?.list.state;
-    $('m-replays1').style.display = ctx.query.features.replays || state === 'ready' || state === 'failed' ? '' : 'none';
-  }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
     renderNews();
@@ -431,7 +422,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     wardrobe.classList.toggle('locked', locked); wardrobe.setAttribute('aria-disabled', String(locked));
     wardrobe.title = locked ? title : '';   // the entry has a visible label; only the lock reason needs a hint
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
-    const f = ctx.query.features;   // purist mode: bar without wardrobe and achievements
+    const f = ctx.query.features;   // purist mode: bar without wardrobe, Watch and achievements
     const enabled = !!ctx.cloud?.account.view.enabled, signedIn = !!ctx.cloud?.account.view.session;
     // The check means in sync, the yellow mark that the account needs the player; everything else has no mark (#2888).
     const line = accountLine(ctx.cloud?.account, navigator.onLine !== false);
@@ -454,8 +445,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
-    renderLive();
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
     $('m-board1').hidden = !enabled;   // the leaderboard reads the account service: without it there is no board to open
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;
@@ -491,6 +481,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   applyI18n(el); applyI18n($('m-brand')); render();
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
   el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) renderWeek(); }, 1000);
-  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, renderLive };
+  const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WatchLook } from '@wobble/shared/protocol';
 import { setLang } from '../../../src/i18n';
 import { liveLine } from '../../../src/ui/screens/watch-list';
+import { watchTab } from '../../../src/ui/screens/replays';
 import { watchEnd } from '../../../src/ui/screens/watch-view';
 
 const list = { state: 'ready', matches: [] } as const;
@@ -9,16 +10,18 @@ const look = (name: string): WatchLook => ({ name, country: 'DE', color: 'Rot', 
 const looks = [look('Mia'), look('Ben')] as const;
 
 describe('what live watching says (#2895)', () => {
-  it('the live section shows the matches, or one line that says why there are none (#3081)', () => {
+  it('the Live tab shows the matches, or one line that says why there are none (#3081)', () => {
     const match = { id: 'a', kind: 'quick', score: [0, 0], viewers: 0, full: false, looks: [look('Mia'), look('Ben')] } as const;
-    expect(liveLine({ ...list, matches: [match as never] }, true)).toBeNull();
-    expect(liveLine(list, true)).toEqual({ title: 'watch.none', text: 'watch.noneText', action: 'quick' });
-    expect(liveLine({ ...list, state: 'loading' }, true)).toEqual({ title: 'watch.loading' });
-    expect(liveLine({ ...list, state: 'failed' }, true)).toEqual({ title: 'watch.failed', text: 'watch.failedText', action: 'retry' });
+    expect(liveLine({ ...list, matches: [match as never] })).toBeNull();
+    expect(liveLine(list)).toEqual({ title: 'watch.none', text: 'watch.noneText', action: 'quick' });
+    expect(liveLine({ ...list, state: 'loading' })).toEqual({ title: 'watch.loading' });
+    expect(liveLine({ ...list, state: 'failed' })).toEqual({ title: 'watch.failed', text: 'watch.failedText', action: 'retry' });
   });
-  it('there is no live section without live watching, except in Purist, where nothing else is on the screen (#3081)', () => {
-    expect(liveLine({ ...list, state: 'off' }, true)).toBe('hidden');
-    expect(liveLine({ ...list, state: 'off' }, false)).toEqual({ title: 'watch.failed', text: 'watch.failedText', action: 'retry' });
+  it('Watch opens on Live only while a match runs (#3081)', () => {
+    expect(watchTab({ state: 'ready', running: 2 })).toBe('live');
+    expect(watchTab({ state: 'ready', running: 0 })).toBe('replays');
+    for (const state of ['loading', 'failed', 'off'] as const) expect(watchTab({ state, running: 2 }), state).toBe('replays');
+    expect(watchTab(undefined), 'no live watching in this build').toBe('replays');
   });
   it('the end names a winner only for a match played to its last point, and offers a retry only for a lost connection', () => {
     setLang('de');
