@@ -2,7 +2,8 @@ import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../co
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
-import { asServerCounts, type JoinedRewards } from '../../profile/server-achievements';
+import type { JoinedRewards } from '../../profile/server-achievements';
+import { asServerCounts } from '../../profile/server-counts';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';

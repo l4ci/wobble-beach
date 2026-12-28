@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { ACH } from '../../../src/data/achievements';
-import { achStatus, achTier, openClaimCount } from '../../../src/profile/achievements';
+import { achStatus, achTier } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
-import { asServerCounts, joinReported, serverMeasured, serverUnlockGold, type JoinedRewards } from '../../../src/profile/server-achievements';
+import { asServerCounts } from '../../../src/profile/server-counts';
+import { joinReported, serverClaimCount, serverMeasured, serverUnlockGold, type JoinedRewards } from '../../../src/profile/server-achievements';
 import { achievementRow } from '../../../src/ui/components/achievement-row';
 import { t } from '../../../src/i18n';
 
@@ -36,9 +37,10 @@ describe('2937 the server\'s counts', () => {
   });
 
   it('open the tiers the server pays in the badge, less every tier the account claimed', () => {
-    const open = (r: AchievementRewardTiers) => openClaimCount(asServerCounts(local(), r), NONE, r.tiers);
+    const open = (r: AchievementRewardTiers) => serverClaimCount(local(), NONE, r);
     expect(open(reply())).toBe(4);   // rally, clean, sun, reactions
     expect(open(reply({ claimed: { rally: 1, sun: 1 } }))).toBe(2);
+    expect(serverClaimCount(newProfileStats(), NONE, reply()), 'expected the two the server measured on its own').toBe(2);
   });
 
   it('keep an older server\'s reply as it was', () => {

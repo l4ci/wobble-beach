@@ -47,17 +47,15 @@ export function normStats(raw: unknown, clamp = true): ProfileStats {
     if (ids.length) st.afkReceipts = ids; else delete st.afkReceipts;
   } else delete st.afkReceipts;
   // Optional claimed achievement tiers (#1406): short ids with a whole tier >= 1; absent until the first claim, so old documents keep their bytes.
-  if (st.achClaims && typeof st.achClaims === 'object' && !Array.isArray(st.achClaims)) {
-    const claims = Object.entries(st.achClaims as Record<string, unknown>).map(([k, v]) => [k, Math.min(wholeNonNeg(v), ACH_CLAIM_MAX)] as const)
-      .filter(([k, v]) => k.length > 0 && k.length <= ACH_CLAIM_ID_MAX_LEN && v > 0).slice(0, ACH_CLAIM_CAP);
-    if (claims.length) st.achClaims = Object.fromEntries(claims); else delete st.achClaims;
-  } else delete st.achClaims;
-  // Which of those claims were paid the lower gold (#2937): a whole tier >= 0 for a claimed id; absent until the first such claim.
-  if (st.achLowFrom && typeof st.achLowFrom === 'object' && !Array.isArray(st.achLowFrom)) {
-    const claimed = (st.achClaims ?? {}) as Record<string, number>;
-    const from = Object.entries(st.achLowFrom as Record<string, unknown>).filter(([k]) => Object.hasOwn(claimed, k)).map(([k, v]) => [k, Math.min(wholeNonNeg(v), claimed[k]!)] as const);
-    if (from.length) st.achLowFrom = Object.fromEntries(from); else delete st.achLowFrom;
-  } else delete st.achLowFrom;
+  const tierMap = (v: unknown, keep: (id: string, tier: number) => boolean): Record<string, number> | undefined => {
+    const all = v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).map(([k, n]) => [k, Math.min(wholeNonNeg(n), ACH_CLAIM_MAX)] as const).filter(([k, n]) => keep(k, n)).slice(0, ACH_CLAIM_CAP) : [];
+    return all.length ? Object.fromEntries(all) : undefined;
+  };
+  const claims = tierMap(st.achClaims, (k, n) => k.length > 0 && k.length <= ACH_CLAIM_ID_MAX_LEN && n > 0);
+  if (claims) st.achClaims = claims; else delete st.achClaims;
+  // Which of those claims were paid the lower gold (#2937): a tier from 0 up to the claimed one; absent until the first such claim.
+  const low = tierMap(st.achLowFrom, (k, n) => n <= (claims?.[k] ?? -1));
+  if (low) st.achLowFrom = low; else delete st.achLowFrom;
   // Optional career step (#1725): absent until the first career win, so old documents keep their bytes; a stored number outside
   // the ladder or not whole reads as the nearest valid step, anything else is dropped (read as 0).
   if (typeof st.careerStep === 'number' && !Number.isNaN(st.careerStep)) st.careerStep = clampCareerStep(st.careerStep); else delete st.careerStep;

@@ -8,7 +8,7 @@ import { firstMatchDue, quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
 import type { CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
-import { asServerCounts } from '../../profile/server-achievements';
+import { serverClaimCount } from '../../profile/server-achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
 import type { TextKey } from '../../i18n';
@@ -208,8 +208,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
     if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
     const reply = profile ? ctx.achievementRewards?.tiers(profile.id) : undefined;
-    const tiers = reply === undefined ? undefined : reply?.tiers ?? null;
-    const n = profile && st && ctx.query.features.progression ? openClaimCount(asServerCounts(st, reply), ownedCounts(profile.inventory), tiers) : 0;
+    const n = profile && st && ctx.query.features.progression ? reply === null ? 0 : reply ? serverClaimCount(st, ownedCounts(profile.inventory), reply) : openClaimCount(st, ownedCounts(profile.inventory)) : 0;
     const badge = $('m-ach1-badge'), entry = $('m-ach1');
     badge.hidden = n === 0;
     if (badge.textContent !== String(n)) badge.textContent = String(n);
