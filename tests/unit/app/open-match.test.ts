@@ -156,6 +156,7 @@ describe('the open bot match across a reload (#2407)', () => {
       p => { G.gameOver(p.app, 0, p.s.match.stats, p.deps); },
       p => { p.s.match.score = [1, 0]; p.s.pausedFrom = p.s.match.phase; p.s.match.phase = 'paused'; expect(G.giveUp(p.app, p.deps, null)).toBe(true); },
       p => { p.facade.toMainMenu(); },
+      p => { p.s.match.score = [0, 0]; p.s.pausedFrom = p.s.match.phase; p.s.match.phase = 'paused'; p.facade.giveUp(); expect(p.s.match.phase).toBe('menu'); },   // before the first point
     ];
     for (const end of ends) {
       const p = page(kv, clock);

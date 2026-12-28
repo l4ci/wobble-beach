@@ -290,7 +290,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     giveUp(giver?: Side): void {
       endWait();
       // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
-      if (game.giveUpLeaves(app)) { const bot = app.session.mode === 'bot'; toMainMenu(); if (bot) d.openMatch?.close(); return; }
+      if (game.giveUpLeaves(app)) { const own = app.session.mode === 'bot' && !teamMatch(app.session); toMainMenu(); if (own) d.openMatch?.close(); return; }
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },
