@@ -84,3 +84,7 @@ export function cloudFwump(): void {
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
   o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.3);
 }
+// Roof cat of the City Court: a short purr that rises
+export function catPurr(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 9; i++) tone(ac, t0 + i * 0.035, 'triangle', 330 + i * 22, 360 + i * 24, 0.05, 0.05); }
+// Moon flower: its glass bell rings
+export function glassRing(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 1568, 1560, 0.7, 0.06); tone(ac, t0, 'sine', 3140, 3130, 0.35, 0.02); }
