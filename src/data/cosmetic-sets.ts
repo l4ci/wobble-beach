@@ -103,6 +103,9 @@ export const SET_DISCOUNT_PERCENT = 20;
 
 export const cosmeticSetById = (id: string): CosmeticSet | undefined => COSMETIC_SETS.find(s => s.id === id);
 
-/** Number of sets whose every part is in the inventory. */
+/** Balls that joined a set after it went on sale (#2938): the set needs them to be complete, the sets achievement does not. */
+const ADDED_AFTER_SALE: ReadonlySet<string> = new Set(['ball:honeycomb', 'ball:yarn', 'ball:vinyl', 'ball:luckycoin']);
+
+/** Number of sets the sets achievement counts: every part is in the inventory, except a ball the set got later. */
 export const completeSets = (inventory: readonly string[], sets: readonly CosmeticSet[] = COSMETIC_SETS): number =>
-  sets.filter(s => s.items.every(id => inventory.includes(id))).length;
+  sets.filter(s => s.items.every(id => ADDED_AFTER_SALE.has(id) || inventory.includes(id))).length;

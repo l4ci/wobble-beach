@@ -197,13 +197,19 @@ describe.each([
     const restored = decodeProfiles(encodeProfiles([p]), 'p', () => 'unused').profiles[0]!;
     expect(restored.inventory).toEqual(expect.arrayContaining(p.inventory));
     expect(restored.skin).toEqual(p.skin);
-    expect(completeSets(restored.inventory)).toBe(0);
+    expect(setOffer(restored.inventory, set, seasons).complete).toBe(false);
     const owned = [...restored.inventory];
     buySet(restored, st, id, seasons);
     expect(restored.inventory).toEqual([...owned, ball]);
     expect(restored.skin).toEqual(p.skin);
     expect(st.gold).toBe(12);
+    expect(setOffer(restored.inventory, set, seasons).complete).toBe(true);
     expect(completeSets(restored.inventory)).toBe(1);
+  });
+  it('can still claim the sets achievement without the ball, but not without an old part', () => {
+    expect(ownedCounts(old).sets).toBe(1);
+    expect(claimAchievement(stats(0), 'sets', ownedCounts(old))).toBeGreaterThan(0);
+    expect(ownedCounts([...old.slice(1), ball]).sets).toBe(0);
   });
   it('keeps a reward already claimed for the set and is not paid again', () => {
     const st = stats(0);
