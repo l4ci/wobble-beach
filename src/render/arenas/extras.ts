@@ -366,7 +366,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     for (let i = 0, x = -22; x < to; x = -22 + ++i * 9) if (x > from) { const y = i % 2 ? 3 : -2; line('#96683c', 1.1, x - 2, y - 2, x + 1, y, x - 2, y + 2); line('#96683c', 1.1, x - 3, y, x + 1, y); }
   }
   function bird(x: number, t: number, walks: boolean, face: number, sings: number) {
-    const hop = walks ? Math.abs(sin(t * 9)) * 3.5 : shown.tap >= 0 ? Math.abs(sin(seconds(shown.tap) / 1.4 * PI * 2)) * 7 : 0;
+    const hop = (walks ? Math.abs(sin(t * 9)) * 3.5 : 0) + (shown.tap < 0 ? 0 : Math.abs(sin(seconds(shown.tap) / 1.4 * PI * 2)) * 7);
     local(x, -hop, 1.15, () => {
       oval(0, 2.2 + hop, 7, 1.3, '#29134030'); for (const s of [-1.6, 1.6]) line('#e5802e', 1.2, s, -1, s, 2);
       oval(-face, -5, 6.4, 4.8, '#fbfbff', -0.2 * face, ink, 1.1); poly('#9aa6cf', -3 * face, -6, -10 * face, -6.5, -4 * face, -2.4);

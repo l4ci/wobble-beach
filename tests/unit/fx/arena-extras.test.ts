@@ -272,7 +272,7 @@ describe('the stadium', () => {
         const { st, env, tick } = world('stadium', seed);
         env.view = view;
         let wave = false, bird = false, visits = 0;
-        for (let i = 0; i < 4 * 60 * SECOND; i++) {
+        for (let i = 0; i < 3 * 60 * SECOND; i++) {
           tick();
           const w = st.actors.length > 0, b = st.extra!.turn >= 0;
           if (w && !wave) waves++;
@@ -302,6 +302,17 @@ describe('the stadium', () => {
     const other = world('stadium');
     other.env.view = wide; other.tick(); other.env.match = { ...START, setBreak: 1 }; other.tick(); other.st.extra!.wait = 0; other.tick(300);
     expect(other.st.extra).toMatchObject({ turn: -1, call: 300 });
+  });
+  it('waits two to three minutes after the sweeper before the bird comes alone', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const { st, env, tick } = world('stadium', seed);
+      env.view = wide; tick(); env.match = { ...START, setBreak: 1 }; tick();
+      expect(st.extra!.call).toBe(0);
+      st.extra!.wait = 0; tick(690);
+      expect(st.extra).toMatchObject({ call: -1, turn: -1 });
+      expect(st.extra!.wait).toBeGreaterThanOrEqual(120 * SECOND - 1);
+      expect(st.extra!.wait).toBeLessThanOrEqual(180 * SECOND);
+    }
   });
   it('lets the sweeper come only when no wave runs or starts while it is out', () => {
     let came = 0;

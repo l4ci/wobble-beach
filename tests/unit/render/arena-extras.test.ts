@@ -237,6 +237,10 @@ describe('the bird and the sweeper of the stadium', () => {
       expect(art.tapExtra(x, y - 60, 0.65)).toBeNull();
     }
   });
+  it('shows the hop after a tap while the bird walks and while it stands', () => {
+    const { front } = stage('stadium');
+    for (const turn of [100, 230, 400]) expect(front(alone({ turn, tap: 21 })), `at ${turn}`).not.toBe(front(alone({ turn })));
+  });
   it('sends the bird back from where it is when the plan ends its turn', () => {
     const { art, front } = stage('stadium', { scale: 0.8 });
     const place = (turn: number, end: number) => { front(alone({ turn, end })); const hits = Array.from({ length: 400 }, (_, x) => x).filter(x => art.tapExtra(x, 540, 0.65)); return hits.length ? hits.at(-1)! : -1; };

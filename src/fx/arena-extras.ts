@@ -55,7 +55,9 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
   e.tap = next(e.tap, answer);
   if (e.id === 'keeper' && answering && e.tap < 0) e.turns++;
   e.ducks = e.ducks.map(ticks => next(ticks, answer));
+  const sweeping = e.id === 'sweeper' && e.call >= 0, pause = () => Math.round(EXTRA_TICKS_PER_SECOND * rnd(rng, ...EXTRA_BREAK_SECONDS));
   follow(e, match, reducedMotion, () => !!view && view.x0 <= SWEEP_VIEW_X0 && free(SWEEP_SECONDS * EXTRA_TICKS_PER_SECOND));
+  if (sweeping && e.call < 0) e.wait = pause();   // the bird came with the sweeper
   const goal = Math.max(flowerStep(match), e.step);
   e.step = reducedMotion ? goal : Math.min(goal, e.step + GROWTH);
   if (e.step === 4) e.opened++;
@@ -64,7 +66,7 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
   if (e.turn >= 0) {
     if (!reducedMotion && (stopped(e) || ++e.turn < e.end)) return;
     if (e.id !== 'cat' || e.turn >= WALK_END) e.turns++;   // a cat that never walked lies down where it was
-    e.turn = -1; e.wait = Math.round(EXTRA_TICKS_PER_SECOND * rnd(rng, ...EXTRA_BREAK_SECONDS));
+    e.turn = -1; e.wait = pause();
   } else if (e.turns >= (def.perMatch ?? Infinity)) return;
   else if (e.wait > 0) e.wait--;
   else if (!reducedMotion && e.tap < 0 && e.call < 0 && free(length)) { e.turn = 0; e.end = length; e.stop = DRAGON_UP * EXTRA_TICKS_PER_SECOND; }
