@@ -5,6 +5,9 @@ import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/
 import { setOffer, setPrice, setSeason, setSections } from '../../../src/profile/cosmetic-sets';
 import { buy, buySet, buyStatus, setBuyStatus } from '../../../src/profile/shop';
 import { thresholdFor } from '../../../src/profile/level';
+import { claimAchievement } from '../../../src/profile/achievements';
+import { ownedCounts } from '../../../src/data/achievements';
+import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 
@@ -174,6 +177,42 @@ it('Snowman prices and buys the missing colour and ball for an owner of its old 
   buySet(p, st, 'snowman', winter);
   expect(p.inventory).toEqual([...old, ...missing]);
   expect(st.gold).toBe(5000 - setPrice(missing.map(id => cosmeticById(id)!.price)));
+});
+
+// #2938: four sets on sale got a ball. The parts are the complete set of an owner from before.
+describe.each([
+  ['cat', ['catears', 'catbody'], 'ball:yarn', []],
+  ['bee', ['beeantennae', 'beebody'], 'ball:honeycomb', []],
+  ['sunsetdj', ['headphones', 'equaliser'], 'ball:vinyl', []],
+  ['leprechaun', ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt'], 'ball:luckycoin', ['stPatrick']],
+] as const)('an owner of the old complete %s set', (id, old, ball, seasons) => {
+  const set = cosmeticSetById(id)!;
+  it('sees a set price 88 gold higher and pays only for the ball', () => {
+    expect(setPrice(set.items.map(i => cosmeticById(i)!.price))).toBe(setPrice(old.map(i => cosmeticById(i)!.price)) + 88);
+    expect(setOffer(old, set, seasons)).toMatchObject({ owned: old, missing: [ball], complete: false, offered: true, price: 88 });
+  });
+  it('keeps every item and the worn outfit, and completes the set with the ball', () => {
+    const p = profile(['bumps', ...old]), st = stats(100), worn = old.filter(i => !i.startsWith('color:'));
+    p.skin = { id: 'bumps', parts: [...worn] };
+    const restored = decodeProfiles(encodeProfiles([p]), 'p', () => 'unused').profiles[0]!;
+    expect(restored.inventory).toEqual(expect.arrayContaining(p.inventory));
+    expect(restored.skin).toEqual(p.skin);
+    expect(completeSets(restored.inventory)).toBe(0);
+    const owned = [...restored.inventory];
+    buySet(restored, st, id, seasons);
+    expect(restored.inventory).toEqual([...owned, ball]);
+    expect(restored.skin).toEqual(p.skin);
+    expect(st.gold).toBe(12);
+    expect(completeSets(restored.inventory)).toBe(1);
+  });
+  it('keeps a reward already claimed for the set and is not paid again', () => {
+    const st = stats(0);
+    expect(claimAchievement(st, 'sets', { wardrobe: 0, sets: 1 })).toBeGreaterThan(0);
+    const paid = structuredClone(st);
+    expect(claimAchievement(st, 'sets', ownedCounts(old))).toBe(0);
+    expect(claimAchievement(st, 'sets', ownedCounts([...old, ball]))).toBe(0);
+    expect(st).toEqual(paid);
+  });
 });
 
 

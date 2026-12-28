@@ -8,7 +8,7 @@ import { priceOf } from '../../../src/data/rarity';
 import { withItem } from '../../../src/profile/inventory';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
-import type { SeasonId } from '../../../src/data/seasons';
+import { SEASON_IDS, type SeasonId } from '../../../src/data/seasons';
 import { BALL_ITEMS, DEFAULT_BALL } from '../../../src/data/balls';
 import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
 import { normalizeCurrentCollection } from '../../../src/storage/account-protocol';
@@ -213,12 +213,31 @@ describe('buy', () => {
   });
 });
 
-it('offers all twenty-five permanent paid balls through the shared purchase catalogue', () => {
+/** #2938: the permanent balls by price. */
+const NEW_BALLS = {
+  40: ['ball:lollipop', 'ball:stitched', 'ball:haybale'],
+  110: ['ball:sushi', 'ball:dragonfruit', 'ball:bowling', 'ball:marble', 'ball:vinyl', 'ball:yarn', 'ball:turtle', 'ball:ladybird', 'ball:honeycomb', 'ball:tyre', 'ball:fossil'],
+  220: ['ball:hedgehog', 'ball:galaxy', 'ball:ringedplanet', 'ball:saucer', 'ball:dragonegg'],
+} as const;
+const NEW_SEASON_BALLS = { 'ball:hearts': 'valentine', 'ball:fireworks': 'newYear', 'ball:luckycoin': 'stPatrick' } as const;
+
+it('sells the balls of #2938 at the approved prices, three of them only in their season', () => {
+  const priceIn = (id: string, seasons: readonly SeasonId[] = []) => shopItems(seasons).find(i => i.id === id)?.price;
+  for (const [price, ids] of Object.entries(NEW_BALLS)) for (const id of ids) expect(priceIn(id), id).toBe(Number(price));
+  for (const [id, season] of Object.entries(NEW_SEASON_BALLS)) {
+    expect(priceIn(id, [season]), id).toBe(110);
+    expect(SEASON_IDS.filter(s => priceIn(id, [s]) !== undefined), id).toEqual([season]);
+    expect(priceIn(id), id).toBeUndefined();
+  }
+});
+
+it('offers all forty-four permanent paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(25);
+  expect(balls).toHaveLength(44);
   const paid = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:football', 'ball:basketball', 'ball:tennis',
     'ball:sunset', 'ball:watermelon', 'ball:smiley', 'ball:donut', 'ball:coconut', 'ball:eight', 'ball:pizza', 'ball:moon',
-    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass', 'ball:golf', 'ball:robot'];
+    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass', 'ball:golf', 'ball:robot',
+    ...Object.values(NEW_BALLS).flat()];
   expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual(Object.fromEntries(paid.map(id => [id, priceOf(id)])));
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
