@@ -659,6 +659,8 @@ export interface MemoryMatches extends MatchStore {
   botMatchesPerDay(now: number): Promise<AdminBotDay[]>;
   /** The score of `accountId` against each of `others` (#2329, `countsInScore`); a pair that never played is absent. */
   headToHead(accountId: string, others: readonly string[]): Map<string, HeadToHead>;
+  /** Whether the account settled two online matches with one other account (`countsInScore`). */
+  rematched(accountId: string): boolean;
   /** Test seed, as the PostgreSQL tests insert rows: stores a copy of `ticket` as given, past every rule. */
   seed(ticket: StoredTicket): void;
 }
@@ -757,6 +759,16 @@ export function memoryMatchStore(
         out.set(other, score);
       }
       return out;
+    },
+    rematched(accountId) {
+      const met = new Set<string>();
+      for (const t of tickets.values()) {
+        if (!countsInScore(t) || (t.accountId !== accountId && t.opponentAccountId !== accountId)) continue;
+        const other = t.accountId === accountId ? t.opponentAccountId : t.accountId;
+        if (met.has(other)) return true;
+        met.add(other);
+      }
+      return false;
     },
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {

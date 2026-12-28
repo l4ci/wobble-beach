@@ -1,6 +1,6 @@
 import type { AchievementDef, OwnedCounts } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
-import { achOpenGold, achTier, achTierGold } from '../../profile/achievements';
+import { achClaimed, achOpenGold, achTier, achTierGold } from '../../profile/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { achievementGlyph, ACH_QUESTION } from './achievement-icons';
@@ -32,7 +32,9 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
   const title = (prev ?? tiers[0])?.[1] ?? '';
   const payableTier = opts.payableTier === undefined ? opts.rewardTier : opts.payableTier;
-  const nextGold = opts.gold && !maxed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1) : 0;
+  // A tier claimed before the server started its own count (#2937), or by another profile of the account, pays nothing again.
+  const nextClaimed = tier + 1 <= achClaimed(ac, st);
+  const nextGold = opts.gold && !maxed && !nextClaimed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1) : 0;
   const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
   const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
@@ -42,8 +44,8 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier) : 0;
-  const noGold = opts.gold && ((reached && (achTierGold(ac, tier) === 0 || (opts.rewardTier != null && tier > opts.rewardTier)))
-    || (!maxed && payableTier != null && tier + 1 > payableTier));
+  const noGold = opts.gold && ((reached && opts.rewardTier != null && tier > opts.rewardTier)
+    || (!maxed && (nextClaimed || (payableTier != null && tier + 1 > payableTier))));
   const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
     : opts.gold && opts.claim && opts.rewardTier === null ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span></span>` : '';
   // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).

@@ -117,6 +117,8 @@ export interface BracketBook {
   addTicket(bracketId: string, ticketId: string): void;
   /** The ids of every ticket issued for the bracket, in issue order. */
   ticketsOf(bracketId: string): readonly string[];
+  /** How many brackets a podium of the profile was registered for. */
+  wonBy(accountId: string, profileId: string): number;
   deleteAllForAccount(accountId: string): void;
 }
 export function memoryBracketBook(): BracketBook {
@@ -126,6 +128,7 @@ export function memoryBracketBook(): BracketBook {
     set: b => { rows.set(b.id, b); },
     addTicket: (bracketId, ticketId) => { issued.set(bracketId, [...(issued.get(bracketId) ?? []), ticketId]); },
     ticketsOf: bracketId => issued.get(bracketId) ?? [],
+    wonBy: (accountId, profileId) => [...rows.values()].filter(b => b.accountId === accountId && b.paid?.profileId === profileId).length,
     deleteAllForAccount: accountId => { for (const [id, b] of rows) if (b.accountId === accountId) { rows.delete(id); issued.delete(id); } },
   };
 }

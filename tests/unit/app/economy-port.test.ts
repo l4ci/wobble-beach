@@ -81,6 +81,28 @@ function rig(kind: 'local' | 'server', start: { gold: number; owned?: string[]; 
   return { port, p, st, claimQuest, server, gold: () => (server ? server.book.gold : st.gold) };
 }
 
+describe('2937 a live claim follows the server', () => {
+  const tiersOf = (st: Partial<ProfileStats>) => rig('server', { gold: 0, stats: st });
+  it('claims every tier the server measured, also past this device\'s own count', async () => {
+    const r = tiersOf({ longestRally: 5 });
+    expect(await r.port.claimTier(r.p, 'rally', 2)).toMatchObject({ kind: 'claimed', gold: 70 });
+  });
+  it('claims no measured tier the server did not reach', async () => {
+    const r = tiersOf({ longestRally: 60 });
+    expect(await r.port.claimTier(r.p, 'rally', 0)).toEqual({ kind: 'none' });
+    expect(r.server!.sent).toEqual([]);
+  });
+  it('claims a reported tier only once this device reached it', async () => {
+    const r = tiersOf({ secret: { reactions: 100 } });
+    expect(await r.port.claimTier(r.p, 'reactions', 4)).toMatchObject({ kind: 'claimed', gold: 20 });
+  });
+  it('names the table gold for a local profile and the server\'s for a live one', () => {
+    const unlock = { id: 'sun', tier: 1, gold: 25 };
+    expect(rig('local', { gold: 0 }).port.unlockGold('p1', unlock)).toBe(25);
+    expect(rig('server', { gold: 0 }).port.unlockGold('p1', unlock)).toBe(0);
+  });
+});
+
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 14, 12)); });   // elf parts are Christmas items
 afterEach(() => { vi.useRealTimers(); });
 

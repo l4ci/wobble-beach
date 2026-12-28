@@ -3,6 +3,7 @@ import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
+import { asServerCounts } from '../../profile/server-achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
@@ -122,8 +123,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     // Reads once per scope while open: a new account, profile or economy mode, or a failed read, reads again.
     if (!el.hidden) ctx.achievementRewards?.load(profile.id);
     const tiers = rewardTiers();
-    const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    renderStats(profile, st);
+    const local = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
+    renderStats(profile, local);
+    // The achievements show the server's own counts where it pays by them (#2937); the statistics stay this device's.
+    const st = asServerCounts(local, tiers);
     renderTabs();
     const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);

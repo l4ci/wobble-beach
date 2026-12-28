@@ -87,6 +87,8 @@ export interface MemoryReferralBook extends ReferralStore {
   bind(deviceId: string, accountId: string, at: number, firstLink: boolean): void;
   /** The synchronous body of `payoutIfDue`, run right after a ledger booking. */
   payoutNow(inviteeAccountId: string, at: number): boolean;
+  /** How many accounts are bound to the inviter. */
+  invited(inviterAccountId: string): number;
   /** The device left the store (expiry or purge): its pending code goes. */
   dropDevice(deviceId: string): void;
   /** Inside the deletion purge: the account's code and its rows as inviter go; its rows as invitee stay, without the account. */
@@ -168,6 +170,7 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
       pending.set(deviceId, { code, at });
       return 'stored';
     },
+    invited: inviter => records.filter(r => r.inviterAccountId === inviter).length,
     async payoutIfDue(invitee, at) { return payoutNow(invitee, at); },
     async list(inviter) {
       return records.filter(r => r.inviterAccountId === inviter).map(r => ({

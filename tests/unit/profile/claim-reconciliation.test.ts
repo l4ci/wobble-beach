@@ -26,7 +26,7 @@ describe('claim gold reconciliation', () => {
     expect(merge(b, a)).toEqual(b);
   });
   it('different achievements keep both claims and both payouts', () => {
-    expect(merge(stats(20, { games: 1 }), stats(50, { sun: 1 }))).toMatchObject({ gold: 70, goldEarned: 70, achClaims: { games: 1, sun: 1 } });
+    expect(merge(stats(20, { games: 1 }), stats(25, { sun: 1 }))).toMatchObject({ gold: 45, goldEarned: 45, achClaims: { games: 1, sun: 1 } });
   });
   it('a crafted unearned claim pays zero and does not merge', () => {
     const crafted = { ...newProfileStats(), achClaims: { games: 99, sun: 99, nope: 5 } };

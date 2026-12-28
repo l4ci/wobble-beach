@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { ACH_TIERS, CANONICAL_VERSION, newProfileStats } from '@wobble/shared/match';
 import {
-  COUNTED, advanceProgress, baselineClaimed, baselineOf, breaksStreak, progressSeats, publicStatsOf, reachedTier,
+  COUNTED, NOTHING_LOOKED_UP, advanceProgress, baselineOf, breaksStreak, progressSeats, publicStatsOf, reachedTier,
   type AchievementBaseline, type AchievementProgress, type ProgressRow, type TicketGap,
 } from '../src/achievement-progress';
 import type { StoredTicket } from '../src/match-store';
@@ -37,7 +37,7 @@ const row = (progress: AchievementProgress | null, baseline: AchievementBaseline
 const baseline = (stats: Record<string, unknown>, inventory: string[] = [], claims: Record<string, number> = {}): AchievementBaseline => baselineOf(
   [{ key: 'profile:p1', body: { id: 'p1', name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory }, updatedAt: 1 },
     { key: 'stats:p1', body: { ...stats, achClaims: claims }, updatedAt: 1 }], 'p1', 7);
-const tier = (r: ProgressRow, id: string, purchased: string[] = []) => reachedTier(r, purchased, id);
+const tier = (r: ProgressRow, id: string, purchased: string[] = [], found = NOTHING_LOOKED_UP) => reachedTier(r, purchased, id, found);
 
 describe('1481 achievement progress: what the server counts', () => {
   it.each([
@@ -125,9 +125,9 @@ describe('1481 achievement progress: what the server counts', () => {
     expect(p!.counters.games).toBe(4);
   });
 
-  it('never counts rally, comebacks, clean or any achievement the server cannot see, however many tickets settle', () => {
+  it('counts no rally, comeback or clean win for results without those facts, and nothing only the game can report', () => {
     const p = count(30, () => won({ smashes: [9, 0] }), { level: 2 });
-    // settleVerified fills faults, longest and maxDeficit with 0: a won match must not raise clean (relay of #1481).
+    // settleVerified reads absent faults as 0: a won match must not raise clean (relay of #1481).
     expect(p!.counters).toMatchObject({ cleanWins: 0, comebacks: 0, longestRally: 0 });
     for (const id of ['rally', 'comebacks', 'clean', 'tours', 'reactions', 'replays', 'screensaver', 'invites', 'rematch', 'newsreader', 'owl', 'sun', 'polyglot', 'credits']) {
       expect(tier(row(p), id)).toBe(0);
@@ -146,12 +146,19 @@ describe('1481 achievement progress: baseline and counters together', () => {
     expect(tier(row(p, b), 'streak')).toBe(0); // max(2, 2)
   });
 
-  it('holds an achievement the server cannot count at its baseline tier: new progress pays nothing', () => {
+  it('leaves the baseline out of every value the server measures itself, and gives a reported achievement no tier (#2937)', () => {
     const b = baseline({ longestRally: 25, secret: { reactions: 150, sun: 0 }, comebacks: 1 });
     const p = count(5, () => won());
-    expect(tier(row(p, b), 'rally')).toBe(2);
-    expect(tier(row(p, b), 'reactions')).toBe(2);
-    expect(tier(row(p, b), 'comebacks')).toBe(1);
+    expect(tier(row(p, b), 'rally')).toBe(0);
+    expect(tier(row(p, b), 'reactions')).toBe(0);
+    expect(tier(row(p, b), 'comebacks')).toBe(0);
+    const facts = count(2, i => won({ longest: 12 - i, deficits: [5, 0], faults: [i, 0] }));
+    expect(facts!.counters).toMatchObject({ longestRally: 12, comebacks: 2, cleanWins: 1 });
+    expect(['rally', 'comebacks', 'clean'].map(id => tier(row(facts, b), id))).toEqual([1, 1, 1]);
+    expect(count(1, () => lost({ longest: 30, deficits: [9, 0], faults: [0, 0] }))!.counters).toMatchObject({ longestRally: 30, comebacks: 0, cleanWins: 0 });
+    // An AFK or departure ending is a win, but only its rally counts, as on the client.
+    expect(count(1, () => won({ mode: 'online', ending: 'departure', longest: 11 }), { mode: 'online' })!.counters).toMatchObject({ wins: 1, longestRally: 11, comebacks: 0, cleanWins: 0 });
+    expect(['tours', 'goldearned', 'invites', 'rematch'].map(id => tier(row(null, b), id, [], { tours: 5, goldearned: 500, invites: 5, rematch: 1 }))).toEqual([2, 1, 1, 1]);
     expect(tier(row(p, b), 'sun')).toBe(0);
   });
 
@@ -163,11 +170,9 @@ describe('1481 achievement progress: baseline and counters together', () => {
     expect(tier(row(null, null), 'wardrobe', ['cap:rot', 'cap:gelb', 'sunglasses:gelb', 'headband:rot', 'spacesuit'])).toBe(1);
   });
 
-  it('marks the tiers the client claimed before the cutover as claimed: their gold is in the opening balance', () => {
+  it('keeps the claims of before the cutover in the baseline', () => {
     const b = baseline({ games: 60 }, [], { games: 1 });
-    expect(baselineClaimed(row(null, b), 'games', 1)).toBe(true);
-    expect(baselineClaimed(row(null, b), 'games', 2)).toBe(false);
-    expect(baselineClaimed(row(null, null), 'games', 1)).toBe(false);
+    expect(b.claims).toEqual({ games: 1 });
     expect(tier(row(null, b), 'games')).toBe(2);
   });
 
