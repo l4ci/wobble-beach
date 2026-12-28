@@ -394,7 +394,7 @@ pnpm build && PORT=20200 pnpm test:deploy
 
 ## Cloudflare relay (#3004)
 
-`TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Keep coturn running and its settings in place while Cloudflare is in use: it is the way back.
+`TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Coturn must keep running with its settings (`TURN_URLS`, `TURN_SECRET`) in place while Cloudflare is in use: it [takes over](#our-own-relay-takes-over) when Cloudflare's relay is not available, and it is the way back.
 
 Every online player contacts Cloudflare at the start of a match. The privacy pages must name Cloudflare on the live site before you switch.
 
@@ -448,12 +448,25 @@ An address is one IPv4 address or one IPv6 /64. The limits of our own relay are 
 
 | `relay` | Meaning | Log line |
 | --- | --- | --- |
-| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
+| `starting` | no first answer from Cloudflare yet, or the stored traffic of the month is not read; coturn serves until then | `{"event":"relay-budget","state":"not-stored"}` if the database refused |
 | `ok` | access is available | `{"event":"relay-access","state":"ok"}` after a failure |
-| `failing` | Cloudflare gives no access | `{"event":"relay-access","state":"failing","reason":"…"}` |
-| `used-up` | the free traffic is nearly used, see below | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
+| `fallback` | our own relay has [taken over](#our-own-relay-takes-over) | `{"event":"relay-provider","relay":"own"}` |
+| `failing` | Cloudflare gives no access, and coturn is not set up | `{"event":"relay-access","state":"failing","reason":"…"}` |
+| `used-up` | the monthly stop is reached, see below, and coturn is not set up | `{"event":"relay-budget","state":"used-up","estimateGb":…}` |
 
 Reasons: `no-key` (a value is missing), `http-403` and other status codes (Cloudflare refused; check the key), `answer` (unexpected content), `timeout` (over 3 s), `network`. The API tries again every 30 seconds. The line `{"event":"relay-access","state":"not-ended"}` says that Cloudflare refused several times to end an access; the API keeps trying.
+
+### Our own relay takes over
+
+With `TURN_PROVIDER=cloudflare` and coturn set up, new relay access comes from coturn:
+
+- from the [monthly stop](#free-traffic) until the next month (UTC) begins, also after a restart of the API;
+- while Cloudflare gives no access. The API asks Cloudflare again every 30 seconds and goes back when it answers;
+- after a start, until the sum of the month is read.
+
+Running matches keep the access they have. Players see no message; "Relay full" appears only when coturn is full too. The two players of a match may use different relays. Access from coturn has coturn's [limits](#relay-limits-in-force-and-capacity) and does not count for the month. STUN stays at Cloudflare.
+
+`/healthz` says `"relay":"fallback"` while coturn has taken over. The log says `{"event":"relay-provider","relay":"own"}`, and `"relay":"cloudflare"` when it goes back; the line before it gives the reason (`used-up` or `failing`). Without `TURN_URLS` and `TURN_SECRET` nothing takes over, and `/healthz` says `failing` or `used-up`.
 
 ### Free traffic
 
@@ -470,7 +483,7 @@ A player receives 15.7 kB/s at the peak ([measurement](#turn-relay)); 25 kB/s ad
 
 The table `relay_month` keeps one row a month: `month`, `estimated_bytes` (the sum above, with the reserve) and `limit_bytes`. Relay access is stopped while `estimated_bytes >= limit_bytes` in the row of the current month. The API writes it every minute, within about 10 seconds after new access, and when it stops. Because the reserve is stored, matches that run through a restart stay counted. A failed write is logged once as `not-stored` and goes into the next one. After a start the API gives no relay access until it has read the sum.
 
-At the stop, players see "Relay full" and direct matches go on. Access comes back with the next month.
+At the stop, coturn takes over until the next month begins. Without coturn, players see "Relay full" and direct matches go on. The sum stays at the limit until then, also when running matches end.
 
 To read the real number at Cloudflare, use this query; its [analytics](https://developers.cloudflare.com/realtime/turn/analytics/) are up to date within about 30 seconds. Use an API token with the permission "Account Analytics", which you keep off the server:
 
