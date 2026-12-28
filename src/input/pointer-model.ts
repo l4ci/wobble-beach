@@ -34,6 +34,11 @@ export function mouseDragMoved(side: Pick<Side, 'moved' | 'downX' | 'downY'>, x:
   return side.moved || Math.hypot(x - side.downX, y - side.downY) > TAP_PX;
 }
 
+/** A press that offers itself to the figure of the arena: never with a captured mouse, whose place on the screen nobody sees, nor a jump during a rally. */
+export function mayTapFigure(press: PointerPress, locked: boolean, rally: boolean): boolean {
+  return !locked && !(rally && (press.kind === 'touch-jump' || press.kind === 'tilt-jump'));
+}
+
 /** Co-op stick tap. A browser cancellation ends the contact without a jump: the player did not lift the finger (#2650). */
 export function stickTapJump(side: Pick<Side, 'moved' | 'downT'>, event: { type: string }, twoHumans: boolean, now: number): boolean {
   return event.type === 'pointerup' && twoHumans && !side.moved && now - side.downT < 180;

@@ -48,8 +48,9 @@ export interface SceneInteraction {
    * One click into the scene (canvas CSS pixels), one scene hit test: in a match it counts the secret of the hit target
    * while the menu is closed; on the free main menu (#577) the menu ball rerolls the Random ball and blob 0 the Random colour.
    * Then the click effect (sun, post knock, gimmick reaction, sand puffs, water splashes).
+   * A press on the figure of an arena does nothing yet: it returns the answer for the case that the press turns out to be a tap.
    */
-  sceneClick(canvasX: number, canvasY: number, click: SceneClick): void;
+  sceneClick(canvasX: number, canvasY: number, click: SceneClick): (() => void) | undefined;
 }
 
 const ARENA_COUNTERS: Record<string, string> = {
@@ -83,7 +84,8 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds };
   }
   return {
-    sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false }) {
+    sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false, figure = false }) {
+      let answer: (() => void) | undefined;
       const [wx, wy] = world(canvasX, canvasY), [sx, sy] = world(canvasX, canvasY, scenery());   // figures and grains; what the scenery paints
       const arena = menu ? undefined : d.arena?.();
       const env = { ...fxEnv(arena ? arena.sun() : sunHit(), pointerType), sceneryPoint: { x: sx, y: sy } };
@@ -91,8 +93,8 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
         env.secretSun = false;
         env.fx = { ...env.fx, sea: arena.sea, gimmicks: env.fx.gimmicks && !d.session.purist };
         env.backgroundTap = () => {
-          const extra = arena.tapExtra(sx, sy, scenery().s);
-          if (extra) { if (tapExtra(d.fxState)) EXTRA_SOUNDS[extra](); return; }
+          const extra = figure && !d.menuOpen() ? arena.tapExtra(sx, sy, scenery().s) : null;
+          if (extra) { answer = () => { if (!d.menuOpen() && d.fxState.extra?.id === extra && tapExtra(d.fxState)) EXTRA_SOUNDS[extra](); }; return; }
           const reaction = arena.tap(sx, sy, ground);
           if (!reaction || !d.session.profile || d.menuOpen()) return;
           const counter = ARENA_COUNTERS[reaction];
@@ -105,6 +107,7 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
         if (env.menuBall && d.rerollPicks) { if (hits.menuBall) d.rerollPicks(['ball']); else if (hits.blob) d.rerollPicks(['color']); }
       } else if (hits.secret && d.session.profile && !d.menuOpen()) d.secret(hits.secret === 'ball' ? 'deadball' : hits.secret);   // the net post's knock sound comes from sceneFx
       sceneFx(d.fxState, d.rng, env, wx, wy, ground, hits);
+      return answer;
     },
   };
 }

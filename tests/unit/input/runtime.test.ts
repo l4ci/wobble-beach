@@ -40,7 +40,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   const host = {
     env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
     canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5, bindings: () => DEFAULT_BINDINGS,
-    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo',
+    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo', blobX: () => 200,
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
@@ -170,16 +170,55 @@ describe('input runtime', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it('tells the scenery about a tap only after a short press without movement (#2943)', () => {
+    const tapped = vi.fn(), t = setup(['mouse', 'touch']);
+    (t.sceneClick as ReturnType<typeof vi.fn>).mockReturnValue(tapped);
+    const press = (type: string, hold: number, dx: number, end = 'pointerup') => {
+      tapped.mockClear();
+      t.pointer('pointerdown', 1, 200, 300, type); vi.advanceTimersByTime(hold);
+      if (dx) t.pointer('pointermove', 1, 200 + dx, 300, type);
+      t.pointer(end, 1, 200, 300, type);
+      return tapped.mock.calls.length;
+    };
+    for (const type of ['touch', 'mouse']) {
+      expect(press(type, 80, 0)).toBe(1);
+      expect(press(type, 400, 0)).toBe(0);
+      expect(press(type, 80, 30)).toBe(0);
+      expect(press(type, 80, 0, 'pointercancel')).toBe(0);
+    }
+  });
+
+  it('keeps the stick and the jump as fast as before when the press may be a tap', () => {
+    const t = setup(['touch']);
+    (t.sceneClick as ReturnType<typeof vi.fn>).mockReturnValue(vi.fn());
+    t.pointer('pointerdown', 1, 200, 300); t.pointer('pointermove', 1, 260, 300);
+    expect(t.sample().axis).toBeGreaterThan(0);
+  });
+
+  it('never offers a press to the figures while the mouse is captured, nor a jump press during a rally', () => {
+    const t = setup(['mouse', 'touch']), figure = () => (t.sceneClick as ReturnType<typeof vi.fn>).mock.lastCall![2].figure;
+    t.cfg.jump = 'button';
+    t.pointer('pointerdown', 1, 600, 400);
+    expect(figure()).toBe(false);
+    t.setPhase('point'); t.pointer('pointerdown', 2, 600, 400);
+    expect(figure()).toBe(true);
+    t.pointer('pointerdown', 3, 300, 200, 'mouse');
+    expect(figure()).toBe(true);
+    Object.assign(document, { pointerLockElement: t.host.canvas }); t.emit('pointerlockchange');
+    t.pointer('pointerdown', 4, 300, 200, 'mouse');
+    expect(figure()).toBe(false);
+  });
+
   it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {
     const t = setup(['mouse', 'touch']);
     t.cfg.jump = 'button';   // right-half tap jumps only with a jump button (#345)
     t.pointer('pointerdown', 1, 600, 400);
-    expect(t.sceneClick).toHaveBeenLastCalledWith(600, 400, { ground: false, pointerType: 'touch' });
+    expect(t.sceneClick).toHaveBeenLastCalledWith(600, 400, { ground: false, pointerType: 'touch', figure: false });
     expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
     t.pointer('pointercancel', 1, 600, 400);
     expect(t.sample().jump).toBe(false);
     t.pointer('pointerdown', 2, 300, 200, 'mouse');
-    expect(t.sceneClick).toHaveBeenLastCalledWith(300, 200, { ground: false, pointerType: 'mouse' });
+    expect(t.sceneClick).toHaveBeenLastCalledWith(300, 200, { ground: false, pointerType: 'mouse', figure: true });
     const calls = (t.sceneClick as ReturnType<typeof vi.fn>).mock.calls.length;
     t.pointer('pointerdown', 3, 300, 200, 'mouse', 2);
     expect(t.sceneClick).toHaveBeenCalledTimes(calls);

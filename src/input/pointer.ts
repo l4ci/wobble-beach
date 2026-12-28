@@ -3,7 +3,7 @@ import { clientToCanvas, view } from '../render/view';
 import { t } from '../i18n';
 import { mousePlayer, pointerControlled } from './devices';
 import type { Sticks } from './stick';
-import { jumpAfterPointerRelease, mouseDragMoved, mouseTapJump, pauseAfterPointerUnlock, pointerPress, pointerReactionEnd, reactionAim, stickTapJump } from './pointer-model';
+import { jumpAfterPointerRelease, mayTapFigure, mouseDragMoved, mouseTapJump, pauseAfterPointerUnlock, pointerPress, pointerReactionEnd, reactionAim, stickTapJump, TAP_MS } from './pointer-model';
 import { cancelReaction, mkSide, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 
 export { TAP_MS, TAP_PX } from './pointer-model';
@@ -21,6 +21,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   const tiltSides = [mkSide(), mkSide()];
   /** Mouse reaction menu: the right button holds it open, the movement aims it (pointer-lock deltas, else the offset from the press). */
   const reacts = core.reactions, AIM_PX = 60;
+  /** The press on the figure of the arena, until it ends as a tap or as something else (#2943). */
+  let figureTap: { id: number; downX: number; downY: number; downT: number; moved: boolean; answer(): void } | null = null;
   let rightOwner = -1, rightOx = 0, rightOy = 0;
   const reactOn = () => !!reacts && (host.reactionsOn?.() ?? true);
   function aimTo(x: number, y: number): void {
@@ -59,8 +61,9 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     }
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
-    if (e.button !== 2) host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType });
     const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump());
+    const answer = e.button === 2 ? undefined : host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType, figure: mayTapFigure(press, mouseLocked, host.phase() === 'play') });
+    if (answer) figureTap = { id: e.pointerId, downX: e.clientX, downY: e.clientY, downT: performance.now(), moved: false, answer };
     if (press.kind === 'ignore') return;
     const si = press.side;
     switch (press.kind) {
@@ -111,6 +114,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('pointermove', e => {
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     look.x = (point.x - view.ox) / view.s; look.y = (point.y - view.oy) / view.s;
+    if (figureTap?.id === e.pointerId) figureTap.moved = mouseDragMoved(figureTap, e.clientX, e.clientY);
     for (let si = 0; si < 2; si++) {
       if (e.pointerId === sides[si].stickId) { e.preventDefault(); stickMove(si, e); }
       if (e.pointerId === mouseSides[si].dragId) {
@@ -132,6 +136,10 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   function pointerEnd(e: PointerEvent): void {
     const reactionEnd = pointerReactionEnd(e);
     if (reactionEnd) rightUp(reactionEnd === 'cancel');
+    if (figureTap?.id === e.pointerId) {
+      if (e.type === 'pointerup' && !figureTap.moved && performance.now() - figureTap.downT < TAP_MS) figureTap.answer();
+      figureTap = null;
+    }
     for (let si = 0; si < 2; si++) {
       const sd = sides[si];
       if (e.pointerId === sd.stickId) {
@@ -159,7 +167,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('pointercancel', pointerEnd);
   addEventListener('blur', e => {
     if (e.target === window) host.autoPause();   // blur of INPUT fields does not bubble; still count only window
-    core.resetAll?.();
+    core.resetAll?.(); figureTap = null;
     for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { core.resetAll?.(); host.autoPause(); } });
