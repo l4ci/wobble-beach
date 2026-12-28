@@ -60,7 +60,7 @@ export interface BonusRunScreenPorts {
 }
 
 /** The Bonus Run (#2976): how it works, the choice after a win, the match that is due, the result; and the strip beside the court. */
-export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; left(end: RunMatchEnd): void } {
+export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; interrupted(): void; left(end: RunMatchEnd): void } {
   const el = insertCard(root, BONUS_RUN_DEF.id, HTML), course: BonusRunCourse | undefined = ctx.bonusRun?.course;
   const body = el.querySelector<HTMLElement>('.br-body')!, yours = el.querySelector<HTMLElement>('.br-yours')!, go = el.querySelector<HTMLButtonElement>('#br-go')!;
   const strip = insertBefore('help', 'run-strip', '<div id="run-strip" hidden></div>');
@@ -92,6 +92,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
   go.addEventListener('click', () => {
     const kind = course?.view().kind;
     if (kind === 'cards') { if (chosen) course!.take(chosen); } else if (kind === 'due') course!.play(); else course?.start();
+    render();   // a match whose code or outfits did not load leaves this card open: it now shows the match that is due
   });
   el.querySelector('#br-back')!.addEventListener('click', () => { ctx.home.to('m-sub'); });
 
@@ -109,6 +110,8 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
   return {
     el, def: BONUS_RUN_DEF, render, open,
     started() { drawMatch(true); },
+    /** An online match took the place of the match of the run. */
+    interrupted() { drawMatch(false); },
     /** Back from a match of the run: the cards, the match again or the result. */
     left(end) { drawMatch(false); if (!course?.left(end)) open(); },
   };

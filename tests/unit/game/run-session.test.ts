@@ -1,3 +1,6 @@
+import { onlineMatch } from '../../../src/game/online-match';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import { fakeLink } from '../net/fake-channel';
 import { describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { questParticipants } from '../../../src/app/quest-context';
@@ -78,9 +81,10 @@ describe('#2976 a run match in the session', () => {
   });
   it.each([
     ['won', 'over', [1, 0], null], ['lost', 'over', [0, 1], null], ['gaveUp', 'over', [0, 0], { giver: 0 }], ['left', 'paused', [0, 0], null],
-  ] as const)('reports %s', (end, phase, sets, giveUp) => {
+    ['lost', 'paused', [0, 1], null, 'over'], ['won', 'paused', [1, 0], null, 'over'],   // a pause over the finished match
+  ] as const)('reports %s (%s)', (end, phase, sets, giveUp, pausedFrom: 'over' | 'play' = 'play') => {
     const { s } = due();
-    s.match.phase = phase; s.match.sets = [...sets]; s.match.score = [5, 3]; s.giveUp = giveUp;
+    s.match.phase = phase; s.pausedFrom = phase === 'paused' ? pausedFrom : null; s.match.sets = [...sets]; s.match.score = [5, 3]; s.giveUp = giveUp;
     expect(runOutcome(s)).toEqual({ end, score: [5, 3] });
   });
 });
@@ -123,5 +127,43 @@ describe('#2976 a run match asks for no server ticket', () => {
     selectRunMatch(s, { rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1, 'random') });
     expect(tickets.start(s, () => 'p0', () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
     expect(requests).toHaveLength(asked);
+  });
+});
+
+describe('#2976 an online match opens during a run', () => {
+  const look = (name: string) => ({ name, color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
+  const HANDSHAKE = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 7, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [look('Hanna'), look('Gus')] } as unknown as HandshakeResult;
+  const online = (app: ReturnType<typeof due>['app'], side: 0 | 1) => onlineMatch(app).start({ result: HANDSHAKE, side, channel: fakeLink({ seed: 3 }).ends[side], build: 'b' });
+  const facadeOf = (app: ReturnType<typeof due>['app'], left: RunOutcome[], extra: object = {}) => createSessionFacade({
+    app, deps: () => ({} as never), navigation: () => ({ changed() {} }), rerollAfterQuit() {}, afterMainMenu() {}, afterRun: o => { left.push(o); },
+    game: { startMatch: vi.fn(), toMainMenu: () => { onlineMatch(app).leave(); app.session.match.phase = 'menu'; } } as unknown as SessionOps, ...extra,
+  });
+
+  it.each([['host', 0], ['guest', 1]] as const)('as %s: the online result is not the one of the run', (_, side) => {
+    const { app, s } = due(), left: RunOutcome[] = [];
+    s.match.phase = 'play';
+    online(app, side);
+    expect(runMatch(s)).toBeNull();
+    s.match.phase = 'over'; s.match.sets = [1, 0];
+    onlineMatch(app).leave();
+    expect(s.mode).toBe('bot');
+    expect(runMatch(s)).toBeNull();
+    facadeOf(app, left).toMainMenu();
+    expect(left).toEqual([]);
+  });
+  it('a start that still waits for its code loses to the online match', async () => {
+    const { app, s } = due(), left: RunOutcome[] = [], started = vi.fn();
+    s.match.phase = 'menu';
+    let loaded = (): void => {};
+    const code = new Promise<void>(resolve => { loaded = resolve; });
+    const facade = facadeOf(app, left, { view: { ready: () => false, load: () => code, failed() {} }, game: { startMatch: started, toMainMenu: () => { onlineMatch(app).leave(); } } });
+    facade.startMatch();
+    online(app, 0);
+    loaded(); await code; await Promise.resolve();
+    expect(started).not.toHaveBeenCalled();
+    s.match.phase = 'over'; s.match.sets = [0, 1];
+    onlineMatch(app).leave();
+    facade.toMainMenu();
+    expect(left).toEqual([]);
   });
 });

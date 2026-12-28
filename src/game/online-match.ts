@@ -1,3 +1,4 @@
+import { clearMatchVariant } from './match-variant';
 import { matchArena } from '../config/arenas';
 import { setDaytimes } from '../data/daytime';
 import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/colors';
@@ -470,6 +471,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   if (verify) verifies.set(app, { port: verify, idle: false, done: false }); else verifies.delete(app);
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
+  if (s.matchVariant?.kind === 'run') clearMatchVariant(s);   // the match of a Bonus Run ends unplayed and stays due (#2976); left here, the online result would count for the run
   s.mode = 'online';
   s.resumedRules = null; s.resumedSeasons = null;   // the local match that went on after a reload is over (#2407)
   o.side = side;

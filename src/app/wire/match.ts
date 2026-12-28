@@ -191,7 +191,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const debug = createDebugSession(location.search);
   const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
-  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over') session.startOrRestart(); }, ms); } });
+  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid(), runEnds: ms => { const id = S.matchIdentity; setTimeout(() => { if (S.matchIdentity === id && S.match.phase === 'over' && runMatch(S)) session.startOrRestart(); }, ms); } });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
   return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };

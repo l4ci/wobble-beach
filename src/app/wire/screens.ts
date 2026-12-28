@@ -281,7 +281,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
-  const bonusRunScreen = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
+  const bonusRunScreen = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), { interrupted() {} }, { onOpen: true }).handle;
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));

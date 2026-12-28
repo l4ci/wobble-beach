@@ -31,7 +31,8 @@ export function runMatch(session: Pick<Session, 'mode' | 'matchVariant'>): RunMa
 export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null;
 
 /** What the run learns when its match is left; read before the session forgets it. */
-export function runOutcome(s: Pick<Session, 'match' | 'giveUp'>): RunOutcome {
+export function runOutcome(s: Pick<Session, 'match' | 'giveUp' | 'pausedFrom'>): RunOutcome {
   const { phase, sets, score, setScores } = s.match, [a, b] = setScores[0] ?? score;
-  return { end: s.giveUp ? 'gaveUp' : phase !== 'over' ? 'left' : sets[0] > sets[1] ? 'won' : 'lost', score: [a, b] };
+  const over = phase === 'over' || (phase === 'paused' && s.pausedFrom === 'over');   // a finished match can be paused too
+  return { end: s.giveUp ? 'gaveUp' : !over ? 'left' : sets[0] > sets[1] ? 'won' : 'lost', score: [a, b] };
 }
