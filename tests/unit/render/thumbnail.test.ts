@@ -45,15 +45,14 @@ it('preserves the chosen head crop for body-clipped cheek ink with a wider fit e
   } finally { envelope.mockRestore(); }
 });
 
-it.each([['dragonhood', -36], ['alienantennae', -34]] as const)('shows the whole height of %s in its tile (#2924)', (id, top) => {
+it.each([['dragonhood', -36, 40], ['alienantennae', -34, 35], ['farmerhat', -27, 47], ['hardhat', -27, 42]] as const)('shows the whole of %s in its tile (#2924)', (id, top, side) => {
   const { ctx, calls } = recordingCanvas();
   drawItemThumb(ctx, 64, id, PALETTES.Blau);
-  const scale = calls.find(c => c[0] === 'scale')![1] as number;
-  const upperEdge = -(calls[3][2] as number) - 32 / scale;
-  const crown = anchorFrames(blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0), 0, 0, 0, PALETTES.Blau, 0)['head-top'].y;
-  expect(upperEdge).toBeLessThanOrEqual(crown + top);
+  const half = 32 / (calls.find(c => c[0] === 'scale')![1] as number), [, x, y] = calls[3] as [string, number, number];
+  const crown = anchorFrames(blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0), 0, 0, 0, PALETTES.Blau, 0)['head-top'];
+  expect(-y - half).toBeLessThanOrEqual(crown.y + top);
+  expect(-x + half).toBeGreaterThanOrEqual(crown.x + side);
 });
-
 it('set colour overrides the player palette and draws the snow texture', () => {
   const { ctx, calls } = recordingCanvas();
   drawSetThumb(ctx, 64, ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann'], PALETTES.Blau);
