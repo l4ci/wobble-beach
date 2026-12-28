@@ -329,6 +329,12 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
       return withAccountsTransaction(pool, [host, guest], client => issueIn(client, host.proof.accountId, rankedIssueTicket(t, host), maxOpen,
         { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt }));
     },
+    async playedOnline(host, guest, seed, since) {
+      const res = await pool.query<Row>(
+        `SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id
+          WHERE t.opponent_account_id=$2 AND t.account_id=$1 AND t.mode='online' AND t.seed=$3 AND t.issued_at>=$4 ORDER BY t.issued_at LIMIT 1`, [host, guest, seed, since]);
+      return res.rows[0] ? rowTicket(res.rows[0]) : null;
+    },
     voidOpen(id, now) {
       // The void line is logged after COMMIT, like every other closing (#1331).
       return commit(after => withTransaction(pool, async client => {

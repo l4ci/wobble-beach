@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg } from '@wobble/shared';
 import { buildTree, newTournament } from '@wobble/shared/match';
+import type { PrizeClaim, PrizeResult } from '../src/online-podium';
 import { createTournamentRooms, LOBBY_IDLE_MS, LOBBY_RETURN_MS, SILENT_MS, TOUR_ROOMS_MAX, type TourConn, type TourLog, type TourWho } from '../src/tournament-rooms';
 
 // The room of an online tournament (#2892): lobby, host, removal and ban, the draw, results of two devices, and who is gone.
@@ -20,10 +21,10 @@ class Page implements TourConn {
   get end(): string | undefined { return this.last('end')?.reason; }
 }
 
-function world(options: { verify?: (log: TourLog) => Promise<0 | 1 | null>; pick?: (max: number) => number } = {}) {
+function world(options: { verify?: (log: TourLog) => Promise<0 | 1 | null>; pick?: (max: number) => number; prize?: (claim: PrizeClaim) => Promise<PrizeResult> } = {}) {
   let now = 1_000, reserved = 0;
   const rooms = createTournamentRooms({
-    now: () => now, randomInt: options.pick ?? (() => 0), verify: options.verify ?? (async () => null),
+    now: () => now, randomInt: options.pick ?? (() => 0), verify: options.verify ?? (async () => null), ...(options.prize ? { prize: options.prize } : {}),
     reserve: () => { reserved++; return { code: `C${reserved}`, hostSeat: `host-seat-${reserved}-0123456789`, guestSeat: `guest-seat-${reserved}-0123456789` }; },
   });
   const say = (page: Page, msg: TourClientMsg): void => { rooms.receive(page, msg); };
@@ -499,5 +500,63 @@ describe('what the second review of #2892 found', () => {
     expect(w.matches(watcher)[0]!.st).toBe('live');
     for (let min = 0; min < 90; min++) { w.pass(60_000); w.say(m.host, { t: 'here', run: m.run, seed: 5 }); }
     expect(w.matches(watcher)[0]).toMatchObject({ st: 'done', how: 'drawn' });
+  });
+});
+
+describe('the gold for first place', () => {
+  const NAMES = ['A', 'B', 'C', 'D'], account = (n: string): TourWho => ({ account: `acc-${n}`, device: n, address: `ip-${n}` });
+  const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  /** Four players through the whole bracket; the host of every pair wins. Both devices name the seed 100 + run. */
+  function cup(answers: (PrizeResult | Error)[], who: (n: string) => TourWho = account) {
+    const asked: PrizeClaim[] = [], w = world({ prize: async claim => { asked.push(structuredClone(claim)); const a = answers.length > 1 ? answers.shift()! : answers[0]!; if (a instanceof Error) throw a; return a; } });
+    const host = w.create('A', 4, who('A')), token = host.last('joined')!.token, pages = [host, ...NAMES.slice(1).map(n => w.join(n, token, who(n)))];
+    w.say(host, { t: 'start' });
+    const play = (match: number) => {
+      const m = w.play(pages, match);
+      for (const p of [m.host, m.guest]) w.say(p, { t: 'here', run: m.run, seed: 100 + m.run });
+      for (const p of [m.host, m.guest]) w.report(p, m.run);
+      return m;
+    };
+    const semis = [play(0), play(1)], order = pages[0]!.last('bracket')!.matches;
+    const rest = order.flatMap((m, i) => (m.st === 'ready' ? [i] : [])).map(play), final = rest.at(-1)!;
+    const winner = semis.map(m => m.host).find(p => p === final.host)!;
+    return { w, token, pages, asked, winner, name: NAMES[pages.indexOf(winner)]!, others: pages.filter(p => p !== winner) };
+  }
+  const paid = { kind: 'paid', gold: 60 } as const;
+
+  it('goes to the winner only, once, and names the played matches of accounts', async () => {
+    const c = cup([paid]);
+    c.w.pass(1000); await flush(); c.w.pass(60_000); await flush();
+    expect(c.winner.got.filter(m => m.t === 'prize')).toEqual([{ t: 'prize', gold: 60 }]);
+    for (const p of c.others) expect(p.last('prize')).toBeUndefined();
+    expect(c.asked).toHaveLength(1);
+    expect(c.asked[0]).toMatchObject({ winner: `acc-${c.name}` });
+    expect(c.asked[0]!.matches).toHaveLength(4);
+    for (const m of c.asked[0]!.matches) { expect(m.winner).toBe(0); expect(m.seed).toBeGreaterThan(100); expect(m.host).toMatch(/^acc-/); expect(m.guest).toMatch(/^acc-/); }
+  });
+  it('asks again while a match is not settled or the store fails, always with the same end, never two at once', async () => {
+    const c = cup([{ kind: 'open' }, new Error('store down'), paid]);
+    c.w.pass(1000); await flush();
+    expect(c.asked).toHaveLength(1);
+    for (let i = 0; i < 4; i++) { c.w.pass(10_000); await flush(); }
+    expect(c.asked).toHaveLength(3);
+    expect(new Set(c.asked.map(a => a.at)).size).toBe(1);
+    expect(c.winner.got.filter(m => m.t === 'prize')).toHaveLength(1);
+  });
+  it('tells a winner who comes back later, without a second booking', async () => {
+    const c = cup([paid]);
+    c.w.rooms.lost(c.winner); c.w.pass(1000); await flush();
+    expect(c.winner.last('prize')).toBeUndefined();
+    const back = c.w.join(c.name, c.token, account(c.name));
+    expect(back.last('prize')).toEqual({ t: 'prize', gold: 60 });
+    expect(c.asked).toHaveLength(1);
+  });
+  it('says nothing when nothing is booked, and never asks for a guest', async () => {
+    const none = cup([{ kind: 'none' }]);
+    none.w.pass(30_000); await flush();
+    expect([none.asked.length, none.winner.last('prize')]).toEqual([1, undefined]);
+    const guests = cup([paid], guest);
+    guests.w.pass(30_000); await flush();
+    expect([guests.asked.length, guests.winner.last('prize')]).toEqual([0, undefined]);
   });
 });
