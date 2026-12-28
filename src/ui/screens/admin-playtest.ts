@@ -53,7 +53,7 @@ const canPage = (status: AdminUi['view']['playtestStatus']): boolean => status =
 
 /** Loads on the first look at the tab, on another choice and on Refresh; every one of them starts at the newest comment. */
 export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () => TrialPorts | undefined): { render(active: boolean): void; open(): void; refresh(): void; reset(): void; trialLeft(): void } {
-  const numbers = mountAdminNumbers(trial);
+  let numbers: ReturnType<typeof mountAdminNumbers> | null = null;   // built at the first look
   let shown: typeof VIEWS[number] = 'numbers';
   const filter: Filter = { controls: 'all', match: 'all' };
   let loaded = false;
@@ -70,7 +70,7 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     $('admin-playtest').hidden = !active || !allowed;
     if (!active) return;
     for (const chip of views) chip.setAttribute('aria-pressed', String(chip.dataset.view === shown));
-    numbers.show(shown === 'numbers'); $('admin-playtest-votes').hidden = shown !== 'votes';
+    if (shown === 'numbers') (numbers ??= mountAdminNumbers(trial)).show(true); else numbers?.show(false); $('admin-playtest-votes').hidden = shown !== 'votes';
     for (const g of GROUPS) {
       $(`admin-playtest-${g}-name`).textContent = name(g);
       for (const chip of chips(g)) {
@@ -97,6 +97,6 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     open() { if (!loaded && admin()?.view.allowed) load(); },
     refresh() { if (loaded) load(); },
     reset() { loaded = false; filter.controls = 'all'; filter.match = 'all'; shown = 'numbers'; },
-    trialLeft: numbers.trialLeft,
+    trialLeft: () => numbers?.trialLeft(),
   };
 }
