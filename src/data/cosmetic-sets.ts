@@ -108,6 +108,9 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'moonowl', category: 'heroes', items: ['owlmask', 'feathercape'] },
   { id: 'beetlehero', category: 'heroes', items: ['beetlegoggles', 'wingcase'] },
   { id: 'badgerhero', category: 'heroes', items: ['badgermask', 'furcollar', 'knotscarf'] },
+  { id: 'coloursquad', category: 'heroes', items: ['squadhelmet', 'squadsuit', 'squadscarf'] },
+  // The walrus moustache is the existing item; the cowboy hat belongs to the cowboy set.
+  { id: 'sheriff', category: 'heroes', items: ['sheriffhat', 'walrus', 'sheriffcoat'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

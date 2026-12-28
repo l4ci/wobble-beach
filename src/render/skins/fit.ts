@@ -48,9 +48,11 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   owlmask: { x0: -36, y0: -19, x1: 36, y1: 38 },
   badgermask: { x0: -36, y0: -14, x1: 36, y1: 39 },
   beetlegoggles: { x0: -37, y0: -35, x1: 37, y1: 17 },
+  squadhelmet: { x0: -38, y0: -24, x1: 38, y1: 50 },
+  sheriffcoat: { x0: -54, y0: -16, x1: 54, y1: 48 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924', dragonhood: '#2924', alienantennae: '#2924', farmerhat: '#2924', hardhat: '#2924', eyemask: '#2947', owlmask: '#2947', badgermask: '#2947', beetlegoggles: '#2947' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924', dragonhood: '#2924', alienantennae: '#2924', farmerhat: '#2924', hardhat: '#2924', eyemask: '#2947', owlmask: '#2947', badgermask: '#2947', beetlegoggles: '#2947', squadhelmet: '#2947', sheriffcoat: '#2947' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */
