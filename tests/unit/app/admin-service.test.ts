@@ -107,6 +107,34 @@ describe('429 from the per-session budget (#1655)', () => {
   });
 });
 
+describe('3007 how players connect', () => {
+  const connections = { asOf: '2026-12-28T00:00:00.000Z', relay: { active: 'own', cloudflare: 'used-up', ownSingles: 2, since: '2026-12-27T00:00:00.000Z' }, month: { bytes: 350e9, limit: 350e9, resets: '2027-01-01' },
+    outcomes: { days: 30, opened: 40, relayed: 8, minOpened: 100, failures: [{ reason: 'timeout', count: 3 }] } };
+  const ok = (body: unknown): AccountReply => ({ kind: 'ok', status: 200, body }) as AccountReply;
+  it('asks the one route, as an admin only, and forgets the numbers with the role', async () => {
+    const { service, queue, requests, account } = setup(); queue.push(ok(connections));
+    await service.loadConnections();
+    expect(requests).toEqual([{ method: 'GET', path: '/admin/connections', body: null, auth: SESSION_ONLY }]);
+    expect([service.view.connections, service.view.connectionsStatus]).toEqual([connections, 'ready']);
+    account.value = { ...account.value, session: { ...account.value.session!, isAdmin: false } };
+    await service.loadConnections(); expect(requests).toHaveLength(1);
+    expect([service.view.connections, service.view.connectionsStatus]).toEqual([null, 'denied']);
+  });
+  it('takes no answer of another shape, and one 403 closes every part', async () => {
+    const { service, queue } = setup(), { relay, month, outcomes } = connections;
+    const bad = [null, {}, { ...connections, relay: { ...relay, active: 'other' } }, { ...connections, relay: { ...relay, cloudflare: 'broken' } }, { ...connections, month: { ...month, bytes: -1 } }, { ...connections, month: { ...month, resets: '<b>' } },
+      { ...connections, outcomes: { ...outcomes, relayed: 41 } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: 'x'.repeat(65), count: 1 }] } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: '', count: 1 }] } }, { ...connections, outcomes: { ...outcomes, failures: [{ reason: 7, count: 1 }] } }];
+    for (const body of bad) {
+      queue.push(ok(body)); await service.loadConnections();
+      expect([service.view.connections, service.view.connectionsStatus], JSON.stringify(body)).toEqual([null, 'error']);
+    }
+    // A reason this page does not know, from a newer server or before a rollback, must not empty the tab.
+    queue.push(ok({ ...connections, outcomes: { ...outcomes, failures: [{ reason: 'new-reason', count: 1 }] } })); await service.loadConnections(); expect(service.view.connectionsStatus).toBe('ready');
+    queue.push(ok({ ...connections, month: null })); await service.loadConnections(); expect(service.view.connectionsStatus).toBe('ready');
+    queue.push(replyOf(403)); await service.loadConnections(); expect(service.view.allowed).toBe(false);
+  });
+});
+
 describe('2982 what players think of the playtest', () => {
   const votes = { asOf: '2026-12-28T00:00:00.000Z', votesOn: true, players: 1, moves: { crouch: { up: 1, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } }, matches: { bot: 3, online: 1 },
     comments: [{ day: '2026-12-27', device: 'touch', mode: 'bot', votes: { crouch: 'up', dive: 'down' }, comment: 'Good' }], nextCursor: '1798329600000-1' };

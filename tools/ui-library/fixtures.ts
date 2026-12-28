@@ -18,11 +18,11 @@ import type { FixtureContext } from './types';
 /** The admin port over a fixture view: every call emits `admin.<call>` and changes nothing. */
 export function adminPorts(fixture: FixtureContext, view: AdminView): AdminUi {
   const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
-  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadPlaytest: async query => emit('admin.loadPlaytest', query), open: () => emit('admin.open') };
+  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadConnections: async () => emit('admin.loadConnections'), loadPlaytest: async query => emit('admin.loadPlaytest', query), open: () => emit('admin.open') };
 }
 
 /** An admin view that is allowed and has read nothing yet; fresh per call, so no two mounts share one view object. */
-export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', playtest: null, playtestStatus: 'idle' });
+export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle' });
 
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 

@@ -1,10 +1,11 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
+import type { ArenaExtra } from '../../../src/config/arena-extras';
 import { REACTION_IDS } from '../../../src/config/reactions';
 import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
 import { GIMMICKS } from '../../../src/fx/gimmicks/table';
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { DAYTIMES as DAYS, SEASON_IDS as SEASONS } from '../../../src/config/sky';
+import { DAYTIMES as DAYS, HOLIDAY_IDS as HOLIDAYS } from '../../../src/config/sky';
 import { PATTERN_IDS, C, at, members } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
@@ -15,6 +16,18 @@ export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket',
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
+/** The poses of each arena's small extra, by day and by night. `at` is the middle of the picture in art units. */
+export const EXTRA_POSES: { arena: 'city' | 'moon' | 'canyon' | 'snow' | 'jungle' | 'lake' | 'cove' | 'stadium'; id: ArenaExtra['id']; at: [number, number]; pose: string; state: Partial<ArenaExtra> }[] = [
+  ...([['sleep', {}], ['yawn', { turn: 170 }], ['walk', { turn: 370 }], ['watch', { turn: 600, ballX: 760 }], ['tap', { tap: 62 }]] as const).map(([pose, state]) => ({ arena: 'city' as const, id: 'cat' as const, at: [46, 118] as [number, number], pose, state })),
+  ...([['seed', {}], ['sprout', { step: 1 }], ['leaves', { step: 2 }], ['bud', { step: 3 }], ['open', { step: 4, opened: 40 }], ['tap', { step: 3, tap: 40 }]] as const).map(([pose, state]) => ({ arena: 'moon' as const, id: 'flower' as const, at: [59, 410] as [number, number], pose, state })),
+  ...([['up', { turn: 300, end: 738, ballX: 760 }], ['tap', { turn: 300, end: 738, ducks: [-1, 40, -1] }], ['smash', { turn: 300, end: 738, smash: 70 }]] as const).map(([pose, state]) => ({ arena: 'canyon' as const, id: 'dogs' as const, at: [60, 480] as [number, number], pose, state })),
+  ...([['shut', {}], ['call', { call: 70, calls: 2 }], ['tap', { tap: 60 }]] as const).map(([pose, state]) => ({ arena: 'snow' as const, id: 'cuckoo' as const, at: [833, 372] as [number, number], pose, state })),
+  ...([['rest', {}], ['blend', { to: '#ff7a1a', tint: 39 }], ['colour', { to: '#ff7a1a' }], ['tap', { tap: 88 }]] as const).map(([pose, state]) => ({ arena: 'jungle' as const, id: 'chameleon' as const, at: [125, 225] as [number, number], pose, state })),
+  ...([['lily', { turn: 180, end: 690 }], ['up', { turn: 440, end: 690 }], ['wink', { turn: 530, end: 690 }], ['tap', { turn: 400, stop: 120, end: 690 }]] as const).map(([pose, state]) => ({ arena: 'lake' as const, id: 'dragon' as const, at: [pose === 'tap' ? 870 : 915, 400] as [number, number], pose, state })),
+  ...([['fish', {}], ['boot', { tap: 120 }], ['duck', { tap: 120, turns: 1 }], ['catch', { tap: 120, turns: 2 }], ['sock', { tap: 120, turns: 3 }]] as const).map(([pose, state]) => ({ arena: 'cove' as const, id: 'keeper' as const, at: [150, 395] as [number, number], pose, state })),
+  ...([['bird', { turn: 230, end: 690 }], ['tap', { turn: 230, end: 690, tap: 20 }], ['prints', { turn: 560, end: 690 }], ['sweep', { call: 150 }], ['look', { call: 285 }], ['cap', { call: 285, tap: 42 }]] as const).map(([pose, state]) => ({ arena: 'stadium' as const, id: 'sweeper' as const, at: [pose === 'bird' || pose === 'tap' || pose === 'prints' ? 85 : 110, 470] as [number, number], pose, state })),
+];
+export const EXTRA_STATES = EXTRA_POSES.flatMap(p => ['day', 'night'].map(light => `${p.id}-${p.pose}-${light}`));
 /** Every reaction as the device's emoji and as the text sign of a device without colour emojis. */
 export const REACTION_STATES = ['emoji', 'sign'].flatMap(kind => REACTION_IDS.map(id => `${kind}-${id}`));
 /** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
@@ -32,6 +45,7 @@ export const caseDecls = [
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
+  kase('canvas-arena-extras', ...EXTRA_STATES),
   kase('canvas-arena-edges', ...ARENAS, 'beach-wide'),
   kase('canvas-arena-screens', ...ARENA_SCREEN_STATES),
   kase('canvas-visitors', ...VISITORS),
@@ -41,7 +55,7 @@ export const caseDecls = [
   kase('canvas-octopus', 'rising', 'waving', 'sinking', 'tapped'),
   kase('canvas-jellyfish', 'day', 'night'),
   kase('canvas-crabs', 'red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party'),
-  kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
+  kase('canvas-seasons', ...HOLIDAYS),
   kase('canvas-monocle', ...['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`))),
   kase('canvas-beards', 'beard-thumbnail', 'beard-court', 'beard-large'),
   kase('canvas-santa-beard', 'beard-thumbnail', 'beard-court', 'beard-large'),
@@ -63,6 +77,6 @@ export const obligations: readonly Obligation[] = [
   at('src/data/colors.ts', 'state:Palette.material.snow', 'body material', ['snowman', 'snowman-purist'], ['canvas-winter']),
   ...members('src/data/colors.ts', ['registry:PATTERN_IDS.*'], PATTERN_IDS, 'body pattern', 'canvas-patterns'),
   ...DAYS.flatMap(d => [at(SKY, `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at(SKY, `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
-  ...SEASONS.flatMap(id => [at(SKY, `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:SEASON_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
+  ...HOLIDAYS.flatMap(id => [at(SKY, `state:HolidayId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:HOLIDAY_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
   ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
 ];

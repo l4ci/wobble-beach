@@ -4,7 +4,7 @@ import { openVerifiedFrame } from './verified-frame';
 import { ARENAS } from '../../src/config/arenas';
 import { DAYTIMES } from '../../src/config/sky';
 import { GIMMICKS } from '../../src/fx/gimmicks/table';
-import { ACTOR_STATES, ARENA_SCREEN_STATES, SEA_DISTANCE_STATES, VISITORS } from '../../tools/ui-library/cases/canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, EXTRA_STATES, SEA_DISTANCE_STATES, VISITORS } from '../../tools/ui-library/cases/canvas.decl';
 
 test('arena catalog draws every setting in every light', async ({ page }) => {
   await openVerifiedFrame(page, 'canvas-arenas', 'beach-dawn', 'noon');
@@ -21,6 +21,14 @@ test('actor catalog paints each actor into its arena', async ({ page }) => {
   expect(ACTOR_STATES.length).toBeGreaterThanOrEqual(9);
   const images = await sheets.evaluateAll((nodes) => new Set(nodes.map((el) => (el as HTMLCanvasElement).toDataURL())).size);
   expect(images).toBe(ACTOR_STATES.length);
+});
+
+test('2943 extras catalog paints each pose by day and by night', async ({ page }) => {
+  await openVerifiedFrame(page, 'canvas-arena-extras', EXTRA_STATES[0]!, 'noon');
+  const sheets = page.locator('canvas[data-arena-extra][data-drawn]');
+  await expect(sheets).toHaveCount(EXTRA_STATES.length);
+  const images = await sheets.evaluateAll((nodes) => new Set(nodes.map((el) => (el as HTMLCanvasElement).toDataURL())).size);
+  expect(images).toBe(EXTRA_STATES.length);
 });
 
 test('sea distance catalog paints each water gimmick in each arena that shows it', async ({ page }) => {

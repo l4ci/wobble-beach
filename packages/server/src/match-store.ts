@@ -210,6 +210,8 @@ export interface MatchStore {
    * broke while it was issued (#1363). A void ticket counts toward no open-ticket limit. False when no open ticket `id` exists.
    */
   voidOpen(id: string, now: number): Promise<boolean>;
+  /** The online ticket of two accounts with this seed, issued at `since` or later, without a session: a tournament asks for the matches of its bracket (#2892). */
+  playedOnline(host: string, guest: string, seed: number, since: number): Promise<StoredTicket | null>;
   /** The start mark of a local ticket the account issued (`startMarkStep`), under the ticket's row lock. */
   markStarted(proof: AccountProof, device: string, id: string, now: number, serverVersion: string): Promise<StartResult>;
   /** Releases a local ticket the account issued and never marked started (`ticketReleaseStep`), under the ticket's row lock. */
@@ -784,6 +786,10 @@ export function memoryMatchStore(
       return guard(host.proof, host.device, () => guard(guest.proof, guest.device, () => {
         return issueIn(host.proof.accountId, rankedIssueTicket(t, host), maxOpen, { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt });
       }));
+    },
+    async playedOnline(host, guest, seed, since) {
+      const t = [...tickets.values()].find(x => x.mode === 'online' && x.accountId === host && x.opponentAccountId === guest && x.seed === seed && x.issuedAt >= since);
+      return t ? copyTicket(t) : null;
     },
     async voidOpen(id, now) {
       const t = tickets.get(id);

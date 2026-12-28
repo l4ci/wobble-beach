@@ -24,9 +24,16 @@ const MAX_INVITE = 64;
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 
-/** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
-export function delayFor(rttMs: number, tickMs: number): number {
-  return Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.ceil((rttMs / 2 + 8) / tickMs)));
+/** Time the input delay spares beyond half the round trip: on a steady link, and at most on one whose round trip varies. */
+const SPARE_MS = 8, SPARE_MAX_MS = 16;
+
+/**
+ * Input delay in ticks for a measured round trip: half of it plus the time to spare, rounded up. A varying link spares twice its
+ * variation more (#2930), because five pings see only a part of what a match will see. A steady link would only get slower by it.
+ */
+export function delayFor(rttMs: number, tickMs: number, variationMs = 0): number {
+  const spareMs = Math.min(SPARE_MAX_MS, SPARE_MS + 2 * variationMs);
+  return Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.ceil((rttMs / 2 + spareMs) / tickMs)));
 }
 
 /** The wire carries any string; an unknown reason counts as `invalid`. */
@@ -159,9 +166,10 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     } else if (msg.t === 'pong' && guest && sentAt.has(msg.n) && msg.n === rtts.length) {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
-      const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
-      const delay = delayFor(median, tickMs);
-      waitMs = startDelayMs(Math.min(...rtts), { delay, tickMs });   // the shortest, as the alignment in the match reads it
+      const sorted = [...rtts].sort((a, b) => a - b), shortest = sorted[0]!, median = sorted[PING_COUNT >> 1]!;
+      const variation = sorted[PING_COUNT - 2]! - shortest;   // without the longest: one slow answer is no variation
+      const delay = delayFor(median, tickMs, variation);
+      waitMs = startDelayMs(shortest, { delay, tickMs });   // the shortest, as the alignment in the match reads it
       ready = { rules: cloneRules(rules), seed, daytime, seasons: [...seasons], delay, maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest], ...(playlist ? { playlist: { ...playlist } } : {}) };
       result.resolve(ready);
     }

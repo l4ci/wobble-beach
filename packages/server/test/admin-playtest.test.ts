@@ -11,7 +11,7 @@ async function make(count: number, over: { on?: boolean; enabled?: boolean; matc
   const store = memoryPlaytestStore();
   for (let i = 0; i < count; i++) await store.save({ id: id(i), device: (['keyboard', 'touch', 'gamepad'] as const)[i % 3]!, mode: i % 2 ? 'online' : 'bot',
     votes: { crouch: i % 4 ? 'up' : 'down', ...(i % 5 ? {} : { dive: 'up' as const }) }, comment: i % 2 ? '' : `Comment <b>${i}</b>` } satisfies PlaytestVoteMessage, START - 1000 + i);
-  const f = await adminFixture(START, { store, matches: () => Promise.resolve(MATCHES), ...over }), admin = await f.signIn('admin@example.test', true);
+  const f = await adminFixture(START, { playtest: { store, matches: () => Promise.resolve(MATCHES), ...over } }), admin = await f.signIn('admin@example.test', true);
   const get = (query = '', cookie: string | undefined = admin.cookie) => f.app.inject({ method: 'GET', url: `/admin/playtest${query}`, headers: cookie ? { cookie } : {} });
   return { ...f, store, get };
 }

@@ -2,9 +2,11 @@ import type pg from 'pg';
 import { startMarkSince } from './db';
 import { issuedBeforeOpening } from './issued-before-opening';
 import { lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
-import { lockBracket } from './pg-locks';
+import { lockBracket, lockOwnAccount } from './pg-locks';
+import { withTransaction } from './pg-transaction';
+import type { EconomyReader } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
-import { decideRegistration, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
+import { decideRegistration, onlinePrizeEntry, onlinePrizeReceipt, priorPrize, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
 import { holdsProfile, withAccountTransaction } from './pg-account-transaction';
 import { loadOwnTickets } from './pg-match-store';
 
@@ -24,7 +26,7 @@ const rowBracket = (r: BracketRow): StoredBracket => ({
  * the same profile also takes. The bracket's `paid_*` columns pay it once; the ledger's unique key on the receipt is the last
  * fence. The bracket rows go with the account (`tournament_brackets.account_id`, and their tickets with them).
  */
-export function pgTournamentStore(pool: pg.Pool): TournamentStore {
+export function pgTournamentStore(pool: pg.Pool, isLive: EconomyReader): TournamentStore {
   return {
     openBracket(proof, device, input) {
       return withAccountTransaction(pool, proof, device, async client => {
@@ -56,6 +58,23 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
         // A `preopen` row books and moves nothing (the posting step's unpaid rule).
         await pgPostEntries(client, [e], input.at, 'throw');
         return { kind: 'booked' as const };
+      });
+    },
+    bookOnline(input) {
+      const { accountId, profileId, since, at } = input;
+      return withTransaction(pool, async client => {
+        // The account row first: two bookings for one account follow each other, so the second one reads the first one's entry.
+        if (!(await lockOwnAccount(client, accountId, 'FOR NO KEY UPDATE')) || !(await holdsProfile(client, accountId, profileId))) return { kind: 'none' as const };
+        if ((await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id=$1', [accountId])).rowCount) return { kind: 'none' as const };
+        await lockBalances(client, [[accountId, profileId]], at);
+        // Read under the balance lock, as in `register`.
+        const openedAt = await openedAtIn(client);
+        if (openedAt === null || !(await isLive(async () => true)) || issuedBeforeOpening(since, openedAt)) return { kind: 'none' as const };
+        const prior = (await client.query<{ gold: string; booked_at: string }>("SELECT gold, booked_at FROM ledger_entries WHERE account_id=$1 AND ticket_id=$2 AND source='tournament'", [accountId, onlinePrizeReceipt(at)])).rows[0];
+        if (prior) return priorPrize({ gold: Number(prior.gold), bookedAt: Number(prior.booked_at) }, at);
+        const entry = onlinePrizeEntry(input, ECONOMY_VERSION);
+        await pgPostEntries(client, [entry], at, 'throw');
+        return { kind: 'paid' as const, gold: entry.gold };
       });
     },
     // Nothing to purge: the rows cascade with the account (`tournament_brackets.account_id`).

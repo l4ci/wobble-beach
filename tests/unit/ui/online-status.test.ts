@@ -72,6 +72,14 @@ describe('statusModel: Ranked (#1330)', () => {
     expect(statusModel(waiting(0), true, 65_000).detail).toBe('1:05');
     expect(statusModel(waiting(0), true, 65_000)).toMatchObject({ canBot: false, canShare: false });
   });
+  it('2926 offers the other mode only while somebody waits there and this search still waits', () => {
+    const search = (rankedMode: 'classic' | 'turbo' | null, over: Partial<OnlineView['conn']> = {}) => statusModel(view({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, otherWaits: true, searchSince: 0, ...over }), true, 14_000).switchTo;
+    expect([search('turbo'), search('classic')]).toEqual(['classic', 'turbo']);
+    expect(search('turbo', { otherWaits: false })).toBeNull();
+    expect(search(null)).toBeNull();
+    expect(search('turbo', { phase: 'connecting' })).toBeNull();
+    expect(search('turbo', { phase: 'failed', error: 'other' })).toBeNull();
+  });
   it('an ordinary quick search never offers it', () => {
     expect(statusModel(view({ phase: 'waiting', quick: true }), true, 99_000).canQuickInstead).toBe(false);
   });
@@ -432,18 +440,34 @@ describe('the own rating on the Ranked search (#1426)', () => {
     let online = view();
     const reads: { signal: AbortSignal; mode: string; answer(r: RatingRead): void }[] = [];
     const rating = { read: (signal: AbortSignal, mode: string) => new Promise<RatingRead>(answer => { reads.push({ signal, mode, answer }); }) };
-    const leave = vi.fn(() => { online = view(); });
+    const leave = vi.fn(() => { online = view(); }), ranked = vi.fn();
     const home = { to: vi.fn(), title: vi.fn(), back: vi.fn() };
     const ctx = {
       router: { show: vi.fn() }, home, query: { get online() { return online; } }, session: { purist: false },
-      actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
+      actions: { online: { leave, ranked, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
       cloud: withRating ? { rating } : null,
     } as unknown as OnlineStatusPorts;
     const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
     const line = () => doc.getElementById('os-rating')!;
     const show = (v: OnlineView) => { online = v; handle.render(); };
-    return { reads, line, show, home, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
+    return { reads, line, show, home, ranked, doc, get: (id: string) => doc.getElementById(id)!, back: () => doc.getElementById('os-back')!.click(), title: () => doc.getElementById('os-title')!.textContent, el: handle.el };
   }
+
+  it.each([['turbo', 'classic', 'Classic'], ['classic', 'turbo', 'Turbo']] as const)('a %s search says that somebody waits in the other mode; one tap changes to it (#2926)', (rankedMode, other, name) => {
+    const s = screen(), search = (otherWaits: boolean) => view({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, otherWaits, searchSince: 1 });
+    s.show(search(false));
+    expect([s.get('os-other').hidden, s.get('os-switch').hidden]).toEqual([true, true]);
+    s.show(search(true));
+    expect(s.get('os-other')).toMatchObject({ hidden: false, textContent: `In ${name} wartet gerade jemand.` });
+    expect(s.get('os-switch')).toMatchObject({ hidden: false, textContent: `Zu ${name} wechseln` });
+    expect(s.ranked).not.toHaveBeenCalled();
+    s.get('os-switch').click();
+    expect(s.ranked).toHaveBeenCalledExactlyOnceWith(other);
+    s.show(search(false));
+    s.get('os-switch').click();   // a tap that lands after the hint went
+    expect(s.ranked).toHaveBeenCalledTimes(1);
+    expect([s.get('os-other').hidden, s.get('os-switch').hidden]).toEqual([true, true]);
+  });
 
   it.each(['classic', 'turbo'] as const)('a %s search reads and names the rating of this mode (#2926)', async rankedMode => {
     const s = screen();

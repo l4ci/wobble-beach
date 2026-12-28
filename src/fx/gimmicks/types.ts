@@ -17,6 +17,8 @@ export interface GimmickEnv {
   night?: boolean;
   seasons?: readonly SeasonId[];
   reducedMotion?: boolean;
+  /** The running match, for the extra of the arena (#2943); absent: the figure stays at rest. */
+  match?: import('../../config/arena-extras').ExtraMatch;
 }
 
 /** What a kind's tick may touch besides its own gimmick. */

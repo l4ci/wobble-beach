@@ -67,6 +67,23 @@ describe('texts of the late screens', () => {
     expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.(news\.(title|prev|next)|tour\.\w+|tsetup\.(title|format|start|addPlayer)))$/.test(key))).toEqual([]);
   });
 
+  // Every costume adds names in eight languages, so they must not grow the first load (#2947).
+  it('keeps the names of items, colours, sets, categories and seasons out of the start', () => {
+    const names = (texts: Record<string, unknown>): string[] => Object.keys(texts).filter(key => /^screens\.(item|variant|cosmeticSet|setCategory|part|inv\.cat|shop\.season(Name)?)\./.test(key));
+    expect(names(table(START_TEXTS, 'de'))).toEqual([]);
+    expect(names(table(LATE_FILES, 'de')).length).toBeGreaterThan(300);
+  });
+
+  /** Files without a wait that may name an item, set, category or season, and why no id stays on the screen (#2947). */
+  const MAY_NAME: Readonly<Record<string, string>> = {
+    'src/ui/text-keys.ts': 'defines the builders',
+    'src/ui/item-label.ts': 'defines itemLabel and variantName',
+    'src/ui/cosmetic-tiles.ts': 'the tiles stand in the wardrobe only; other files take its icons and colours',
+    'src/app/profile-feedback.ts': 'reads the name when a purchase starts, and only the wardrobe sells',
+    'src/ui/components/quest-help.ts': 'the quest card builds the rows; the main menu takes only the counts from its module',
+    'src/ui/components/award-presenter.ts': 'the result board writes the names again when the late texts arrive',
+  };
+
   // A late key on the first screen would show its name until the late part is there.
   it('holds no text the start, or later code that is no late screen, can show', () => {
     for (const file of LATER) expect(START.has(file), file).toBe(false);
@@ -81,9 +98,12 @@ describe('texts of the late screens', () => {
         const hit = late.find(key => key.startsWith(prefix));
         if (hit) found.push(`${file}: ${prefix}… reaches ${hit}`);
       }
-      if (/\b(adminFieldKey|visitModeKey)\b/.test(text)) found.push(`${file}: builds admin keys`);
+      if (/\b(adminFieldKey|visitModeKey|relayStateKey|connectFailureKey)\b/.test(text)) found.push(`${file}: builds admin keys`);
+      const name = /\b(itemPartKey|variantKey|cosmeticSetKey|setCategoryKey|seasonKey|seasonNameKey|inventoryCategoryKey|headShapeKey|itemLabel|variantName)\b/.exec(text)?.[1];
+      if (name && !(file in MAY_NAME)) found.push(`${file}: names an item, set, category or season (${name})`);
     }
     expect(found).toEqual([]);
+    expect(Object.keys(MAY_NAME).filter(file => !NO_WAIT.has(file)), 'no longer needed').toEqual([]);
   });
 });
 

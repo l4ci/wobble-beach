@@ -1,10 +1,11 @@
 import { artworkGroup } from './registry';
+import { extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
-import type { SeasonId } from '../../../src/data/seasons';
+import { HOLIDAY_IDS, type HolidayId } from '../../../src/config/sky';
 import type { FaceKind } from '../../../src/game/faces';
 import type { Decor, Scene } from '../../../src/render/draw';
 import type { Gimmick } from '../../../src/fx/gimmicks';
@@ -321,6 +322,26 @@ const canvasArenaActors: LibraryCase = {
   },
 };
 
+const canvasArenaExtras: LibraryCase = {
+  ...decl('canvas-arena-extras'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena extras', group: artworkGroup,
+  description: 'The small figure of an arena in each of its poses, by day and by night. The city cat sleeps on the roof, wakes up by itself every two to three minutes and watches the ball. The moon flower grows with the points and opens at the end of the match. The prairie dogs come out by themselves and duck after a smash, the cuckoo calls the number of the set in the set break, and the chameleon takes the colour of the last scorer. All answer a tap.',
+  sources: [{ file: 'src/render/arenas/extras.ts', symbol: 'extraPainter' }, { file: 'src/fx/arena-extras.ts', symbol: 'updateExtra' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers with the figure held in one pose.',
+  expectations: EXTRA_STATES.map(state=>({state,selector:`canvas[data-arena-extra="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
+    const grid=sheet('Arena extras'),owner=createFxState();
+    // The arenas change least often: each one is built once by day and once by night.
+    for(const arena of ['city','moon','canyon','snow','jungle','lake','cove','stadium'] as const)for(const light of ['day','night'] as const)for(const {id,pose,at,state} of EXTRA_POSES.filter(p=>p.arena===arena)){
+      const {canvas,paint}=figure(grid,'arenaExtra',`${id}-${pose}-${light}`,200,160),x0=-249,x1=1049,ox=100-(x0+at[0]*(x1-x0)/1000),oy=80-at[1];
+      paint.setTransform(1,0,0,1,ox,oy);
+      drawArena(paint,{id:arena,owner,identity:0,reduced:false},{view:{s:1,ox,oy,dpr:1,x0,x1,y0:0,y1:600},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:60,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],extra:{...extraAtRest(id),...state},sandTex:canvas,rng:seededRng(490),daytime:light==='day'?'noon':'night'});
+      drawn(canvas);
+    }
+    forgetArena(owner);
+  },
+};
+
 const canvasVisitors: LibraryCase = {
   ...decl('canvas-visitors'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena visitors', group: artworkGroup,
   description: 'Every ambient, seasonal and nighttime visitor at its in-game pose.',
@@ -462,21 +483,20 @@ const canvasOctopus: LibraryCase = {
   },
 };
 
-const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 const canvasSeasons: LibraryCase = {
   ...decl('canvas-seasons'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
-  sources: [{ file: 'src/config/sky.ts', symbol: 'SeasonId / SEASON_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'HolidayId / HOLIDAY_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
   owners: ['backdrop'], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
   capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
-  expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
+  expectations: HOLIDAY_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
   async mount() {
     const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { isNight }, sand] = await Promise.all([
       import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
     ]);
     const grid = sheet('Seasons'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
-    const night = (season: SeasonId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
-    for (const season of SEASON_IDS) {
+    const night = (season: HolidayId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
+    for (const season of HOLIDAY_IDS) {
       const wanted = new Set(Object.values(gimmicks.SEASON_SWAP[season])), daytime = night(season);
       const state = createFxState();
       // The first seed whose natural draw is this season's festive gimmick; the search is deterministic.
@@ -918,7 +938,7 @@ const canvasReactionBubbles: LibraryCase = {
 const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'hit', 'settled'] as const;
 /** Animal bodies whose tails, arms, wings, claws or raised tentacles swing (#2997), as 7 columns. */
 const LOOSE_ANIMALS = ['catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody',
-  'octopusbody', 'chickenbody', 'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody'] as const;
+  'octopusbody', 'chickenbody', 'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody'] as const;
 const ANIMAL_STATES = ['rest', 'run-forward', 'run-back', 'fall', 'hit'] as const;
 const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
@@ -959,7 +979,7 @@ const canvasLooseParts: LibraryCase = {
     const animalGrid = sheet('Loose parts · animal bodies, facing right / left');
     const animals = LOOSE_ANIMALS.map(id => resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, id] }));
     for (const state of ANIMAL_STATES) {
-      const { canvas, paint } = figure(animalGrid, 'loose', `animals-${state}`, 840, 600);
+      const { canvas, paint } = figure(animalGrid, 'loose', `animals-${state}`, 840, 8 + 296 * Math.ceil(animals.length / 7));
       animals.forEach((skin, i) => {
         for (const idx of [0, 1] as const) pose(paint, state, skin, idx, 1.25, 60 + 120 * (i % 7), 138 + 148 * (2 * Math.floor(i / 7) + idx));
       });
@@ -969,7 +989,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

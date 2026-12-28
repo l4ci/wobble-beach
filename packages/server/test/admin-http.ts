@@ -7,11 +7,11 @@ import { loadAuthPolicy } from '../src/auth-config';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 /** An app on memory stores with a settable server clock; `signIn` activates the account at the current time. */
-export async function adminFixture(start: number, playtest?: AppDeps['playtest']) {
+export async function adminFixture(start: number, extra: Partial<AppDeps> = {}) {
   let time = start;
   const { store, auth } = memoryWorld(() => time), visits = memoryVisitStore();
   const app = await testApp({
-    store, newSecret: () => 'unused', cloudReady: () => true, visits: { store: visits }, now: () => time, ...(playtest ? { playtest } : {}),
+    store, newSecret: () => 'unused', cloudReady: () => true, visits: { store: visits }, now: () => time, ...extra,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_IP: '100', AUTH_SESSION_PER_SESSION: '100' }) },
   });
   async function signIn(email: string, admin = false) {

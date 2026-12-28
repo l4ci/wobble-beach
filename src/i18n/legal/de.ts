@@ -113,7 +113,7 @@ Für den Verbindungsaufbau und das Relay nutze ich Cloudflare (Cloudflare, Inc.,
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, dass Online-Partien auch zwischen verschiedenen Netzen zuverlässig zustande kommen. Der Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO ist Teil der Nutzungsbedingungen von Cloudflare. Cloudflare betreibt Server weltweit; Daten können in die USA übermittelt werden. Grundlage der Übermittlung: die Zertifizierung nach dem EU-U.S. Data Privacy Framework (Art. 45 DSGVO). Entfällt diese Zertifizierung, gelten Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Eine feste Speicherfrist für diese Verbindungsdaten nennt Cloudflare nicht; Näheres steht in der [Datenschutzerklärung von Cloudflare](https://www.cloudflare.com/privacypolicy/).
 
-Fällt der Dienst von Cloudflare aus, kann mein eigener Server beide Aufgaben übernehmen. Dann erhält Cloudflare keine Daten.
+Ist das Relay von Cloudflare nicht verfügbar oder dessen monatliche Datenmenge aufgebraucht, übernimmt mein eigener Server das Relay für neue Verbindungen. Beim Verbindungsaufbau erhält Cloudflare auch dann die oben genannten Daten. Stelle ich beide Aufgaben auf meinen eigenen Server um, erhält Cloudflare keine Daten.
 
 Um zu sehen, wie oft Online-Verbindungen gelingen, speichert mein Server 30 Tage lang Tagessummen der Verbindungsergebnisse (Fehlergrund, ob die Verbindung direkt oder über ein Relay lief, und einen groben Zeitbereich). Diese Summen werden nicht zusammen mit Adresse, Konto, Gerät oder Raum gespeichert.
 
@@ -132,6 +132,8 @@ Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien ende
 ## 7. Rangliste, Profilname und öffentliches Profil
 
 Ab deiner ersten gewerteten Partie hat dein Konto eine Wertung nach dem Elo-System. Sie ändert sich nur durch gewertete Online-Duelle, deren Ergebnis der Server geprüft hat (Abschnitt 6). Zu jedem gewerteten Online-Duell speichert der Server deine Wertung vor und nach der Partie, oder dass sich deine Wertung nicht geändert hat. Damit zeigt dir der Endbildschirm die Änderung. Diese Einträge liest nur dein Konto; sie werden mit dem Konto gelöscht.
+
+Gewertete Duelle gibt es in den Modi Classic und Turbo. Zu jedem gewerteten Duell speichert der Server auch den Modus. In jedem Modus, in dem du gewertet gespielt hast, hat dein Konto eine eigene Wertung und einen eigenen Rang. Was dieser Abschnitt über Wertung und Rangliste sagt, gilt für jeden Modus getrennt. Deine Einstellung „Öffentlich“, „Freunde“ oder „Privat“ gilt für beide.
 
 Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Stehst du unter den ersten 100, sieht jeder, der die Rangliste aufruft, auch ohne Konto, deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Stehst du auf einer der Ranglisten (gesamt, Kontinent oder Land) unter den ersten drei, zeigt sie dort auch das Aussehen deines Profils (Kopfform, Teile und Farbe), so wie dein öffentliches Profil. Deinen eigenen Eintrag mit Rang siehst du dort immer, auch außerhalb der ersten 100. Deine E-Mail-Adresse und deine Konto-ID zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
 
@@ -225,5 +227,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 17. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 27. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 28. Dezember 2026.
 `;

@@ -40,6 +40,18 @@ const baseline = (stats: Record<string, unknown>, inventory: string[] = [], clai
 const tier = (r: ProgressRow, id: string, purchased: string[] = []) => reachedTier(r, purchased, id);
 
 describe('1481 achievement progress: what the server counts', () => {
+  it.each([
+    ['cat', ['catears', 'catbody'], 'ball:yarn'],
+    ['bee', ['beeantennae', 'beebody'], 'ball:honeycomb'],
+    ['sunset DJ', ['headphones', 'equaliser'], 'ball:vinyl'],
+    ['leprechaun', ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt'], 'ball:luckycoin'],
+  ])('counts the %s set without the ball it got after it went on sale (#2938)', (_, old, ball) => {
+    const none: ProgressRow = { baseline: null, progress: null };
+    expect(tier(none, 'sets', old)).toBe(1);
+    expect(tier(none, 'sets', [...old, ball])).toBe(1);
+    expect(tier(none, 'sets', [...old.slice(1), ball])).toBe(0);
+  });
+
   // One case per countable achievement: the tickets that reach its first tier, and the same play one short of it.
   const cases: [string, (p: AchievementProgress | null) => AchievementProgress | null, (p: AchievementProgress | null) => AchievementProgress | null][] = [
     ['arenas', () => [0, 1, 2].reduce<AchievementProgress | null>((p, arena) => count(1, () => won(), { custom: { ...custom, on: true, arena } }, p), null), () => count(3, () => won())],
@@ -259,5 +271,14 @@ describe('2325 the public statistics of a profile', () => {
     const row: ProgressRow = { baseline: baseline({ games: 10, wins: 14 }), progress: counted({ games: 2, wins: 1 }) };
     expect(publicStatsOf(row)).toMatchObject({ matches: 12, wins: 12 });
     expect(publicStatsOf({ baseline: baseline({ games: 0, wins: 3 }), progress: null })).toMatchObject({ matches: 0, wins: 0 });
+  });
+});
+
+describe('2926 achievements of a ranked match', () => {
+  it('a Turbo win counts what a Classic win counts, and one Turbo win more', () => {
+    const progress = (turbo: boolean) => advanceProgress(null, { ...ticketOf('r', { mode: 'online', turbo }), ranked: true }, 0, won({ mode: 'online' }), null, false)!;
+    const classic = progress(false), turbo = progress(true);
+    expect(classic.counters).toMatchObject({ onlineWins: 1, turboWins: 0 });
+    expect(turbo).toEqual({ ...classic, counters: { ...classic.counters, turboWins: 1 } });
   });
 });

@@ -78,6 +78,8 @@ export type ServerMsg =
   | { t: 'peer-left' }
   /** The ranked ticket of this seat, sent once both seats of a ranked room are paired and the server issued it. */
   | { t: 'ticket'; ticket: MatchTicket }
+  /** To a player who waits in the ranked queue (#2926): whether somebody waits in the other mode now. No name and no number; an older client ignores it. */
+  | { t: 'ranked-other'; waiting: boolean }
   | { t: 'signal'; data: SignalPayload }
   | WatchAsk
   | WatchCount
@@ -106,6 +108,7 @@ const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   turn: variant({ ice: opt(SIGNAL_ICE), turnUnavailable: opt(lit('address', 'global')), request: opt((v): v is number => Number.isSafeInteger(v) && (v as number) >= 1) }),
   'peer-left': variant({}),
   ticket: variant({ ticket: isMatchTicket }),
+  'ranked-other': variant({ waiting: (v): v is boolean => typeof v === 'boolean' }),
   signal: variant({ data: SIGNAL_PAYLOAD }),
   watch: (v): v is WatchAsk => isObj(v) && str(1, 64)(v.key) && (v.on === false || (v.on === true && lit('inputs', 'check')(v.as) && int(0)(v.from))),
   viewers: variant({ n: int(0) }),

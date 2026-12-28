@@ -142,3 +142,10 @@ describe('weekly event wire contract', () => {
     }
   });
 });
+
+describe('parseServerMsg ranked-other', () => {
+  it('2926 takes yes or no and nothing else', () => {
+    for (const waiting of [true, false]) expect(parseServerMsg(JSON.stringify({ t: 'ranked-other', waiting }))).toEqual({ t: 'ranked-other', waiting });
+    for (const bad of [{}, { waiting: 1 }, { waiting: 'classic' }]) expect(parseServerMsg(JSON.stringify({ t: 'ranked-other', ...bad }))).toBeNull();
+  });
+});

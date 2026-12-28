@@ -4,7 +4,7 @@
 
 ## Ball skins
 
-Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, have individual prices within their rarity bands, without level requirements. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
+Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, cost 40, 110 or 220 gold by rarity, and a new purchase needs a player level: 1 for Pebble (40), 10 for Shell (110), 20 for Starfish (220). Seasonal balls need no level and sell only in their season; New Year, Valentine's Day, St Patrick's Day, Easter, midsummer, Halloween, winter and Christmas each have at least one. A set with a ball needs the level of its rarest permanent part. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
 
 The equipped ball rests on the home screen's sand, beside the character on the left in Wardrobe. All categories show the same complete scene, including previews of unowned balls. Choosing Cancel, another category or the close X discards previews. Buy/Cancel sit at the bottom, the close X top-right.
 
@@ -52,6 +52,24 @@ Selected holidays occasionally replace familiar decorations. The device's local 
 | Winter | December to February, including leap day | Snowman |
 
 All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
+
+## Theme weeks
+
+Six theme weeks a year (#2950) fill gaps between the holidays. A week is a season of its own (`ThemeWeekId`), so shop and server use the same sale window code. It runs Monday to Sunday by the device's local calendar and changes no visitors.
+
+`src/data/theme-weeks.ts` holds both lists that decide what runs:
+
+- `THEME_WEEKS`: the Monday of each week per year. A year without a row has no weeks. For a new year, add one row; `tests/unit/data/theme-weeks.test.ts` checks for Mondays and for overlaps with a holiday (Easter moves) or another week.
+- `OPEN_WEEKS`: the weeks whose ball and sets are in the game. A week that is dated but not open shows nothing anywhere.
+
+| Week | 2027 | Open |
+| --- | --- | --- |
+| Fairy Tale | April 19 to 25 | no |
+| Space | May 17 to 23 | no |
+| Ocean | July 19 to 25 | no |
+| Champions | August 16 to 22 | no |
+| Superhero | September 13 to 19 | no |
+| Time Travel | November 8 to 14 | no |
 
 ## Contact sheet and quality checks
 

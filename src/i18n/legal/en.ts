@@ -111,7 +111,7 @@ To set up the connection and for the relay I use Cloudflare (Cloudflare, Inc., 1
 
 Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is that online matches connect reliably, also between different networks. The data processing agreement under Art. 28 GDPR is part of Cloudflare's terms of service. Cloudflare runs servers worldwide; data may be transferred to the USA. Basis of the transfer: the certification under the EU-U.S. Data Privacy Framework (Art. 45 GDPR). If this certification lapses, standard contractual clauses apply (Art. 46 (2) (c) GDPR). Cloudflare does not state a fixed retention period for this connection data; for details, see [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
-If Cloudflare's service fails, my own server can take over both tasks. Cloudflare then receives no data.
+If Cloudflare's relay is not available or its monthly amount of data is used up, my own server takes over the relay for new connections. Cloudflare still receives the data named above while a connection is being set up. If I move both tasks to my own server, Cloudflare receives no data.
 
 To see how often online connections succeed, my server keeps daily totals of connection results (failure reason, whether the connection ran directly or through a relay, and a rough time range) for 30 days. These totals are not stored together with any address, account, device or room.
 
@@ -130,6 +130,8 @@ For online matches between two accounts, the server counts how the matches end. 
 ## 7. Leaderboard, profile name and public profile
 
 From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6). For each ranked online duel the server stores your rating before and after the match, or that your rating did not change. The end screen uses this to show you the change. Only your account reads these entries; they are deleted with the account.
+
+Ranked duels come in two modes, Classic and Turbo. For each ranked duel the server also stores the mode. In each mode in which you have played a ranked duel, your account has its own rating and its own rank. What this section says about the rating and the leaderboard applies to each mode separately. Your setting “Public”, “Friends” or “Private” applies to both.
 
 If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, anyone who opens the leaderboard, also without an account, sees your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. If you are among the first three of one of the leaderboards (overall, continent or country), it also shows the look of your profile there (head shape, parts and colour), as your public profile does. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address or your account ID. Choose a name that does not identify you if you do not want to be recognised.
 
@@ -223,5 +225,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 17. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 27 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 28 December 2026.
 `;

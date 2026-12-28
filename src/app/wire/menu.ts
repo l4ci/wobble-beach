@@ -35,7 +35,9 @@ export function buildMenu(h: MenuInputs): MenuGroup {
   const { refreshQuests } = h.core.quests;
   applyI18n(document);   // fixed texts of the screens and of index.html in the start language
   // Menu cards one returns to without their own render() (Back from settings/profile): redraw them even while hidden
-  const rerenderMenuCards = (): void => { for (const s of [h.menuScreens.mainMenu, h.menuScreens.modeSelect, h.menuScreens.pauseMenu, h.menuScreens.matchSetup, h.menuScreens.tournamentSetup, h.menuScreens.onlineLobby, h.menuScreens.onlineStatus]) s.render(); };
+  // The home screen waits for its first opening, which draws it: a late text that arrives during the boot must not show its choices on a screen still hidden.
+  let homeOpened = false;
+  const rerenderMenuCards = (): void => { for (const s of [...(homeOpened ? [h.menuScreens.mainMenu] : []), h.menuScreens.modeSelect, h.menuScreens.pauseMenu, h.menuScreens.matchSetup, h.menuScreens.tournamentSetup, h.menuScreens.onlineLobby, h.menuScreens.onlineStatus]) s.render(); };
   installLanguageEffects({ rerenderVisible: () => { h.menuScreens.matchStatus.render(); rerenderMenuCards(); h.routing.rerenderAllVisible(); if (rendersGameOver(match.phase)) h.matchScreens.gameOver.render(); menu.refreshHelp(); } });
   registerScreens(h);
   const menu = createMenu({
@@ -44,7 +46,7 @@ export function buildMenu(h: MenuInputs): MenuGroup {
     screens: () => ({ onboarding: h.profileScreens.onboarding, mainMenu: h.menuScreens.mainMenu, pauseMenu: h.menuScreens.pauseMenu, profile: h.profileScreens.profileScreen, tournamentSetup: h.menuScreens.tournamentSetup, settings: h.profileScreens.settingsScreen, matchSetup: h.menuScreens.matchSetup, onlineLobby: h.menuScreens.onlineLobby }),
     pauseGame: h.match.session.pauseGame, releasePointerLock, resetInput: () => h.input.inputApi.resetAll(),
     tiltDenied: () => h.input.inputApi.tilt.permission() === 'denied',
-    menuEntered: () => { refreshQuests(true); h.account.saveConflictGate.menuEntered(); },
+    menuEntered: () => { homeOpened = true; refreshQuests(true); h.account.saveConflictGate.menuEntered(); },
   });
   return { menu, rerenderMenuCards };
 }

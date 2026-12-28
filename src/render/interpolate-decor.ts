@@ -65,13 +65,16 @@ export function createDecorInterpolator(source: Decor) {
   const puffs = createListBlend<Decor['puffs'][number]>(['t']);
   const ripples = createListBlend<Decor['ripples'][number]>(['t']);
   const actors = createListBlend<Decor['actors'][number]>(['t']);
+  /** A new turn, a new tap or a new match starts at its own value; blending from the old one would show a pose of neither. */
+  const extra = createTickBlend<NonNullable<Decor['extra']>>(['turn', 'tap', 'step', 'opened', 'ballX', 'smash', 'call', 'tint'],
+    (a, b) => a.match === b.match && a.turns === b.turns && (['turn', 'tap', 'smash', 'call', 'tint'] as const).every(k => b[k] >= a[k] && a[k] < 0 === b[k] < 0));
   const clouds = createListBlend<Decor['clouds'][number]>(['x', 'wob'], (a, b) => a.img === b.img && Math.abs(a.x - b.x) < 100);
   const drawn: Decor = { ...source, flagFlapT: [0, 0] };
   let flag0 = 0, flag1 = 0, sun = 0, captured = false;
   return {
     capture(): void {
       particles.capture(source.particles); confetti.capture(source.confetti);
-      puffs.capture(source.puffs); ripples.capture(source.ripples); clouds.capture(source.clouds); actors.capture(source.actors);
+      puffs.capture(source.puffs); ripples.capture(source.ripples); clouds.capture(source.clouds); actors.capture(source.actors); if (source.extra) extra.capture(source.extra);
       flag0 = source.flagFlapT[0]; flag1 = source.flagFlapT[1]; sun = source.sunFlash; captured = true;
     },
     view(alpha: number): Decor {
@@ -79,6 +82,7 @@ export function createDecorInterpolator(source: Decor) {
       drawn.particles = particles.view(source.particles, alpha); drawn.confetti = confetti.view(source.confetti, alpha);
       drawn.puffs = puffs.view(source.puffs, alpha); drawn.ripples = ripples.view(source.ripples, alpha);
       drawn.clouds = clouds.view(source.clouds, alpha); drawn.actors = actors.view(source.actors, alpha);
+      drawn.extra = source.extra && extra.view(source.extra, alpha);
       const a = Math.max(0, alpha);
       drawn.flagFlapT[0] = flag0 + (source.flagFlapT[0] - flag0) * a;
       drawn.flagFlapT[1] = flag1 + (source.flagFlapT[1] - flag1) * a;

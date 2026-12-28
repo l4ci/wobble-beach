@@ -167,13 +167,16 @@ it('quotes and books the Snowman colour and ball, and refuses the old catalogue 
 it('quotes the sets with a matching colour or ball at the client price and refuses the catalogue before them', () => {
   const approved: Readonly<Record<string, { add: readonly string[]; price: number; seasons: readonly string[] }>> = {
     hawaii: { add: ['ball:coconut'], price: 416, seasons: [] },
-    leprechaun: { add: ['color:Kleeblatt'], price: 640, seasons: ['stPatrick'] },
+    leprechaun: { add: ['color:Kleeblatt', 'ball:luckycoin'], price: 728, seasons: ['stPatrick'] },
     easterbunny: { add: ['color:Ostereier', 'ball:easteregg'], price: 744, seasons: ['easter'] },
     halloweenghost: { add: ['ball:pumpkin'], price: 384, seasons: ['halloween'] },
     gingerbread: { add: ['color:Lebkuchen'], price: 512, seasons: ['winter'] },
     sandcastle: { add: ['color:Sand', 'ball:beach'], price: 272, seasons: [] },
     frog: { add: ['color:Frosch'], price: 480, seasons: [] },
     giraffe: { add: ['color:Giraffe'], price: 424, seasons: [] },
+    bee: { add: ['ball:honeycomb'], price: 328, seasons: [] },
+    cat: { add: ['ball:yarn'], price: 328, seasons: [] },
+    sunsetdj: { add: ['ball:vinyl'], price: 296, seasons: [] },
   };
   for (const [id, { add, price, seasons }] of Object.entries(approved)) {
     const set = COSMETIC_SETS.find(s => s.id === id)!;

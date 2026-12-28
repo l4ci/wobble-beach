@@ -1,5 +1,5 @@
 import type { AdminAccounts, AdminPlaytest, AdminStats } from '@wobble/shared';
-import { ROUTES } from '@wobble/shared/protocol';
+import { ROUTES, type AdminConnections } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
 import type { AdminView, PlaytestQuery } from '../ui/contracts/admin';
 import type { AccountReply, AccountRequests } from './account-request';
@@ -27,7 +27,7 @@ const idleRead = <T>(): AdminRead<T> => ({ data: null, status: 'idle', request: 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
   let generation = 0;
-  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), playtest = idleRead<AdminPlaytest>(), reads = [stats, accounts, playtest];
+  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), playtest = idleRead<AdminPlaytest>(), reads = [stats, accounts, connections, playtest];
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
   /** A 429 holds all admin reads until this time: refusals are shown, never retried in a loop (#1655). */
@@ -66,6 +66,8 @@ export function createAdminService(d: AdminDeps) {
     get allowed() { return allowed(); },
     get stats() { return allowed() ? stats.data : null; },
     get accounts() { return allowed() ? accounts.data : null; },
+    get connections() { return allowed() ? connections.data : null; },
+    get connectionsStatus() { return allowed() ? connections.status : 'denied'; },
     get playtest() { return allowed() ? playtest.data : null; },
     get playtestStatus() { return allowed() ? playtest.status : 'denied'; },
     get accountsStatus() { return allowed() ? accounts.status : 'denied'; },
@@ -101,6 +103,7 @@ export function createAdminService(d: AdminDeps) {
     view,
     refresh: () => load(stats, ROUTES.adminStats),
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
+    loadConnections: () => load(connections, ROUTES.adminConnections),
     loadPlaytest: (query: PlaytestQuery) => {
       const q = new URLSearchParams({ ...query }).toString();
       // Only the next page of the same choice may stand beside the old one. Another choice clears it, also when the request must wait.

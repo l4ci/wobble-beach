@@ -86,6 +86,11 @@ describe('handshake', () => {
     expect(s.started.value).toMatchObject({ daytime: 'dusk', seasons: ['winter'] });
     expect(s.host_.value).toMatchObject({ daytime: 'dusk', seasons: ['winter'] });
   });
+  it('carries a theme week of the host to the guest (#2950)', async () => {
+    const s = setup({ tamper: m => (m.t === 'hello' ? { ...m, seasons: ['weekFairy'] } as NetMsg : m) });
+    await s.pump(); s.host.start(); await s.pump(5);
+    expect(s.started.value).toMatchObject({ seasons: ['weekFairy'] });
+  });
 
   it('AC-2: differing builds reject on both sides and no start is sent', async () => {
     const s = setup({ hostBuild: 'aaa', guestBuild: 'bbb' });

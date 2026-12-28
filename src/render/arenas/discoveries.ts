@@ -95,7 +95,6 @@ export function discoveries(ctx: CanvasRenderingContext2D, arena: Arena, night: 
         if (y > 468 && y < 600) play('boots', x, y, 4.2);
       }
       if (arena === 'cove') {
-        if (kind === 'beacon') play('keeper', 818, 233, 2.5, 2.25);
         if (kind === 'water' && night && sea) play('plankton', x, y, 1.65);
       }
       if (arena === 'beach' && sea && !bottle.spent() && Math.hypot(x - bottleX(), y - bottleY()) < 22) {
@@ -310,7 +309,6 @@ export function discoveries(ctx: CanvasRenderingContext2D, arena: Arena, night: 
           });
           break;
         case 'cove':
-          animate('keeper', (x, y, u) => wave(x, y, '#2d6ccb', u));
           animate('plankton', (x, y, u) => {
             for (let j = 0; j < 18; j++) {
               const a = x + (j - 9) * 11 * u,
