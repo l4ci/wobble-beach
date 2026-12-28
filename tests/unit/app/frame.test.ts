@@ -1005,6 +1005,14 @@ describe('2943 the figure of the arena', () => {
     s.matchIdentity++; s.match.score = [0, 0];
     frame.step();
     expect(shown()).toMatchObject({ match: s.matchIdentity, step: 0 });
+    s.arena = 'jungle'; s.match.score = [1, 0]; s.match.server = 1; s.match.blobs[1].color = '#ff7a1a';
+    frame.step();
+    expect(shown()).toMatchObject({ id: 'chameleon', to: '#ff7a1a' });
+    s.arena = 'snow'; frame.step();
+    s.match.phase = 'setend'; s.match.setScores = [[15, 3], [4, 15]]; frame.step();
+    expect(shown()).toMatchObject({ id: 'cuckoo', call: 0, calls: 2 });
+    s.arena = 'canyon'; s.match.phase = 'play'; s.match.stats.smashes = [1, 2]; frame.step();
+    expect(shown()).toMatchObject({ id: 'dogs', smashes: 3, turn: -1 });
     const player = new ReplayPlayer(); await player.load(replayFixture().doc);
     s.replayPlayer = player;
     frame.step();

@@ -10,7 +10,7 @@ const DAY = 86_400_000;
 const dateOf = (t: number): [number, number, number] => { const day = new Date(t); return [day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()]; };
 /** The seasons `offset` days after the Monday of a week, with every week open. */
 const seasonsAfter = (year: number, id: ThemeWeekId, offset: number) => {
-  const [m, d] = THEME_WEEKS[year]![id];
+  const [m, d] = THEME_WEEKS[year]![id]!;
   return activeSeasons(...dateOf(Date.UTC(year, m - 1, d) + offset * DAY), THEME_WEEK_IDS);
 };
 
@@ -18,15 +18,20 @@ describe('theme week dates (#2950)', () => {
   it('holds the approved dates of 2027', () => {
     expect(THEME_WEEKS[2027]).toEqual({ weekFairy: [4, 19], weekSpace: [5, 17], weekOcean: [7, 19], weekChampions: [8, 16], weekHeroes: [9, 13], weekTime: [11, 8] });
   });
+  it('has a date for every open week in 2027 and 2028: the week comes back every year', () => {
+    for (const year of [2027, 2028]) for (const id of OPEN_WEEKS) expect(THEME_WEEKS[year]?.[id], `${year} ${id}`).toBeDefined();
+    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24] });
+  });
   describe.each(Object.keys(THEME_WEEKS).map(Number))('%i', year => {
-    it.each(THEME_WEEK_IDS)('%s starts on a Monday', id => {
-      const [m, d] = THEME_WEEKS[year]![id];
+    const dated = THEME_WEEK_IDS.filter(id => THEME_WEEKS[year]![id]);
+    it.each(dated)('%s starts on a Monday', id => {
+      const [m, d] = THEME_WEEKS[year]![id]!;
       expect(new Date(Date.UTC(year, m - 1, d)).getUTCDay()).toBe(1);
     });
-    it.each(THEME_WEEK_IDS)('%s runs alone for seven days: no holiday season, no other week', id => {
+    it.each(dated)('%s runs alone for seven days: no holiday season, no other week', id => {
       for (let offset = 0; offset < 7; offset++) expect(seasonsAfter(year, id, offset), `day ${offset + 1}`).toEqual([id]);
     });
-    it.each(THEME_WEEK_IDS)('%s is off one day before and one day after', id => {
+    it.each(dated)('%s is off one day before and one day after', id => {
       expect(seasonsAfter(year, id, -1)).not.toContain(id);
       expect(seasonsAfter(year, id, 7)).not.toContain(id);
     });
@@ -34,11 +39,11 @@ describe('theme week dates (#2950)', () => {
       const days = new Map<string, number>();
       for (let t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += DAY)
         for (const id of activeSeasons(...dateOf(t), THEME_WEEK_IDS)) days.set(id, (days.get(id) ?? 0) + 1);
-      expect(THEME_WEEK_IDS.map(id => days.get(id))).toEqual(THEME_WEEK_IDS.map(() => 7));
+      expect(THEME_WEEK_IDS.map(id => days.get(id))).toEqual(THEME_WEEK_IDS.map(id => dated.includes(id) ? 7 : undefined));
     });
     it('shows nothing in a week that is not complete in the game', () => {
-      for (const id of THEME_WEEK_IDS.filter(week => !OPEN_WEEKS.includes(week))) {
-        const [m, d] = THEME_WEEKS[year]![id];
+      for (const id of dated.filter(week => !OPEN_WEEKS.includes(week))) {
+        const [m, d] = THEME_WEEKS[year]![id]!;
         expect(activeSeasons(year, m, d), id).toEqual([]);
       }
     });
@@ -46,6 +51,8 @@ describe('theme week dates (#2950)', () => {
   it('opens Fairy Tale Week: off the day before, on from its Monday to its Sunday, off the day after', () => {
     expect([18, 19, 25, 26].map(d => activeSeasons(2027, 4, d))).toEqual([[], ['weekFairy'], ['weekFairy'], []]);
     expect(seasonLastDay('weekFairy', 2027, 4, 19)).toEqual({ y: 2027, m: 4, d: 25 });
+    expect([23, 24, 30].map(d => activeSeasons(2028, 4, d))).toEqual([[], ['weekFairy'], ['weekFairy']]);
+    expect(activeSeasons(2028, 5, 1)).toEqual([]);
   });
   it('gives every open week one ball for 110 gold that is on sale only then and is part of no set', () => {
     for (const id of OPEN_WEEKS) {
