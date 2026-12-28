@@ -141,7 +141,7 @@ The switch in Settings, Display (stored as `fx.fps`) shows the frame rate everyw
 
 ## Live watching (#2895)
 
-A player can watch a running quick, ranked or event match of others, and a private match (room code, challenge) when a friend plays in it, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). The friends list has the button Watch in the place of Challenge while a friend plays a match the player can watch. Tournament matches cannot be watched. The server does not see the inputs of a match, so the players send them.
+A player can watch a running quick, ranked or event match of others, and a private match (room code, challenge) when a friend plays in it, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). The friends list has the button Watch in the place of Challenge while a friend plays a match the player can watch. The players of a tournament between devices can watch its running matches from the bracket ([below](#watching-a-tournament)). The server does not see the inputs of a match, so the players send them.
 
 What the players send, over the signalling socket:
 
@@ -165,7 +165,7 @@ What the server does (`packages/server/src/watch.ts`):
 - Every field of a message has a strict check with bounds, and an error in a message handler closes that socket only (`socket-guard.ts`).
 - One number of spectators for the players, the list and the spectators, so all of them show the same; it can be up to 5 seconds old. Whether a match is full follows the real number.
 - No database, and no name in the server log.
-- The host of a private match says who may watch it, `friends` or `none`, with the message `spectators`. `room` and `joined` tell the host with `spectators: true` that the server takes it; an older server gets nothing. The server keeps the choice with the room, so it holds after a reconnect, for a rematch and for a restarted log, and takes it from the host only. If another person gets the host seat, the choice is gone. With `none` nobody can watch and no player is asked for inputs. Without a choice, as from an older client, nobody can watch. The choice is no rule of the match: it goes to the other player in `hello` beside the rules, and both see it before the match. Only the room for a custom match asks for it; the saved answer counts for private matches with standard rules and for challenges too, and is `friends` until the host changes it. A tournament match sends no choice. `FRIENDS_CAN_WATCH` (`src/config/net.ts`) turns the choice on in the client.
+- The host of a private match says who may watch it, `friends` or `none`, with the message `spectators`. `room` and `joined` tell the host with `spectators: true` that the server takes it; an older server gets nothing. The server keeps the choice with the room, so it holds after a reconnect, for a rematch and for a restarted log, and takes it from the host only. If another person gets the host seat, the choice is gone. With `none` nobody can watch and no player is asked for inputs. Without a choice, as from an older client, nobody can watch. The choice is no rule of the match: it goes to the other player in `hello` beside the rules, and both see it before the match. Only the room for a custom match asks for it; the saved answer counts for private matches with standard rules and for challenges too, and is `friends` until the host changes it. A tournament match sends no choice, because its spectators are the players of the tournament. `FRIENDS_CAN_WATCH` (`src/config/net.ts`) turns the choice on in the client.
 - `LIVE_WATCH=off` turns all of it off ([deploy.md](deploy.md#live-watching-2895)).
 
 What the players see: the eye with that number beside the menu button (`ui/components/match-viewers.ts`), and nothing while nobody watches. On narrow phones held upright, where the score reaches up to the button, it stands under the score and the reaction button. The place follows the window alone, so it does not jump with the number, and it moves nothing else.
@@ -176,6 +176,15 @@ What the spectator's device does:
 - After the end it shows the result and, while a rematch is possible, says so; the rematch replaces the result by itself.
 - Watching starts no reward, statistic, quest, replay or "in a match" status. The court sounds and the background of the arena play as in a match.
 - `app/live-watch.ts` reads the list every 10 seconds while it shows, and every 30 seconds for the number on the strip. It does not ask while the page is hidden or an own match runs, and asks at once after that. The start of an own match ends watching.
+
+<a id="watching-a-tournament"></a>
+In a tournament between devices:
+
+- Whoever has a place in the tournament can watch its running matches, also after a lost match. Nobody else can, friends of the players included, and no list shows them. A player who gives the tournament up stops watching at once. The delay, the limits and the rule about a hidden online status are the same as for every match.
+- `joined` of the tournament socket brings a pass (`watch`) for this player, and `bracket` names the matches that can be watched: number in the bracket, id, simulation version, and whether the match is full. The client sends the pass with `open`, as a signed-in player does. Clients from before this ignore both fields. The server looks once a second whether that list changed, because a match can be watched only a moment after its start.
+- The match room carries the tournament (`RoomView.tour`), so `mayWatch` decides here too. A repeat of a match has a room of its own, so no rematch is promised.
+- The button Watch stands beside the two names, or Full. The close button of the match and "Other matches" lead back to the bracket.
+- When the own next match is known, the bracket comes back by itself, which ends watching. The player then has the usual 90 seconds to press Ready.
 
 In a test build, `?wbdebug=1&wbwatch=on` makes this side send without a spectator and `wbwatch=off` stops it from sending. Every other build ignores the switch.
 
