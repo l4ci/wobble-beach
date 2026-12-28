@@ -26,7 +26,7 @@ export interface CupInputs {
   account: Pick<AccountGroup, 'identity'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
-  online(): Pick<OnlineGroup, 'onlineActions' | 'look'>;
+  online(): Pick<OnlineGroup, 'onlineActions' | 'look' | 'returns'>;
   profileScreens: Pick<ProfileScreens, 'cupScreen' | 'lazy'>;
   router(): { show(id: 'm-cup'): void; visible(): string | null };
 }
@@ -111,5 +111,10 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
   });
   document.addEventListener('visibilitychange', () => { cup.visible(!document.hidden); awake.want(cup.view().phase === 'running'); });
   addEventListener('online', () => { cup.visible(true); });
-  return Object.assign(cup, { resume: () => { const room = seats.room(); if (room) cup.join(room); } });
+  const { leave } = cup;
+  return Object.assign(cup, { leave: () => {
+    const { phase, token } = cup.view();
+    leave();   // also clears a screen whose place is gone, moved or not reached: nobody gave anything up then
+    if (token && (phase === 'room' || phase === 'running')) h.online().returns.at?.cupLeft(token);
+  }, resume: () => { const room = seats.room(); if (room) cup.join(room); } });
 }

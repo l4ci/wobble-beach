@@ -59,11 +59,13 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
 const BASE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;
 const ONLINE: Record<'away' | 'joining' | 'over', OnlineReturnState> = {
   away: { ...BASE, state: 'away', seconds: 42, counts: true }, joining: { ...BASE, state: 'joining' },
-  over: { ...BASE, state: 'over' },
+  over: { ...BASE, state: 'over', end: 'unknown' },
 };
+let show: (next: OnlineReturnState) => void = () => { throw new Error('No online match card is mounted'); };
+const ended = (end: 'lost' | 'won' | 'void') => () => { show({ ...BASE, state: 'over', end }); };
 for (const state of ['away', 'joining', 'over'] as const) cases.push({
   ...decl(`open-match-online-${state}`), title: `Online match of a closed page · ${state}`, group: 'Screens',
-  description: 'The same card for an online match whose page was closed or crashed: back into the match or give it up while the other player waits, the search for that player, and the notice when there is no way back.',
+  description: 'The same card for an online match whose page was closed or crashed: back into the match or give it up while the other player waits, the search for that player, and the notice when there is no way back: a loss after the time ran out, or what the server says about the match.',
   sources: [{ file: 'src/ui/components/open-match-notice.ts', symbol: 'mountOpenMatchNotice' }, { file: 'src/ui/components/online-return-texts.ts', symbol: 'onlineReturnTexts' }],
   owners: ['m-step1'],
   capabilities: 'Production home screen and card with fixed fixture ports; no store, link or match.',
@@ -81,12 +83,16 @@ for (const state of ['away', 'joining', 'over'] as const) cases.push({
     { state, selector: '[data-om-title]', text: () => t('screens.return.over') },
     { state, selector: '[data-om-time]', text: () => t('screens.return.gone') },
     { state, selector: '[data-om-continue]', text: () => t('screens.common.close') },
+    { state: 'lost', selector: '[data-om-time]', text: () => t('screens.return.lost'), act: ended('lost') },
+    { state: 'won', selector: '[data-om-time]', text: () => t('screens.return.won'), act: ended('won') },
+    { state: 'void', selector: '[data-om-time]', text: () => t('screens.return.noCount'), act: ended('void') },
   ],
   async mount(fixture) {
-    const shown = ONLINE[state];
+    let shown = ONLINE[state];
     const model = await screenModel(fixture, { profile: true });
     model.ctx.openMatch = { view: () => null, now: () => NOW, continue() {}, giveUp() {}, online: () => ({ view: () => ({ ...shown, texts: onlineReturnTexts(shown) }), go() {}, dismiss() {} }) };
     const handle = mountHomeMenu(model.ctx, document.getElementById('menu')!);
+    show = next => { shown = next; handle.render(); };
     model.ctx.router.show(handle.def.id); handle.render();
   },
 });

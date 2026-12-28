@@ -9,6 +9,7 @@ import type { Match } from '../../tournament/model';
 import type { ResultFigure } from '../../render/skins/item-image';
 import { beachFigure, beachPart, beachPicture } from '../components/beach-picture';
 import { bracketHtml } from '../components/bracket';
+import { mountOpenMatchNotice } from '../components/open-match-notice';
 import { chips, keepControlFocus } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { createPodium } from '../components/podium';
@@ -17,6 +18,7 @@ import { matchLengthLabel } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { toast } from '../components/toast';
 import type { SessionQuery } from '../context';
+import type { OpenMatchPorts } from '../contracts/open-match';
 import type { CupSettings, CupUi, CupView } from '../contracts/online-tournament';
 import { closestTarget, esc } from '../dom';
 import { entryLink } from '../entry-link';
@@ -36,6 +38,7 @@ const HTML = `<div id="m-cup" class="cv" hidden>
     ${ruleControlsHtml('cup-', 'cupcu-')}
   </div>
   <p id="cup-link" class="cup-note" role="status" hidden data-i18n="cup.reconnect"></p>
+  <div id="cup-return"></div>
   <div id="cup-top"></div>
   <div id="cup-podium"></div>
   <div id="cup-main"></div>
@@ -48,6 +51,7 @@ export const cupLink = (loc: Pick<Location, 'origin' | 'pathname'>, token: strin
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface CupPorts {
   cup?: CupUi;
+  openMatch?: OpenMatchPorts;
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   query: Pick<SessionQuery, 'features'>;
@@ -71,6 +75,12 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   const form = $('cup-new'), top = $('cup-top'), main = $('cup-main'), foot = $('cup-foot');
   const writeTop = beachPart(top), writeMain = beachPart(main), showPodium = createPodium($('cup-podium'));
   const draft: { places: TourPlaces; rules: CupSettings['rules'] } = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
+  /** The way back into the own match after its page was closed (#2964); how it ended stands in the bracket. */
+  const offered = () => { const v = ctx.openMatch?.online?.()?.view(); return v?.cup && v.state !== 'over' ? v : null; };
+  const wayBack = mountOpenMatchNotice($('cup-return'), {
+    view: () => null, now: () => 0, continue() {}, giveUp() {},
+    online: () => { const ui = ctx.openMatch?.online?.(); return ui ? { view: offered, go: ui.go, dismiss: ui.dismiss } : null; },
+  });
   /** The host changes the open room; the host's chosen player; the question before giving up. */
   let editing = false, picked: number | null = null, asking = false, shownFoot = '', shownTurn = '', until: number | null = null;
   const drawRules = mountRuleControls('cup-', 'cupcu-', draft.rules, () => { render(); }, () => cupMaxSets(draft.places));
@@ -204,7 +214,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     el.dataset.phase = making ? 'new' : v.phase;
     applyI18n(el);
     if (!el.hidden) setCardTitle(title(v));
-    form.hidden = !making; top.hidden = making; main.hidden = making;
+    wayBack.render();
+    form.hidden = !making; top.hidden = making || offered() !== null; main.hidden = making;
     $('cup-link').hidden = making || v.linked || (v.phase !== 'room' && v.phase !== 'running');
     if (v.phase !== 'over') showPodium([], false);
     if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
