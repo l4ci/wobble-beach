@@ -38,7 +38,7 @@ const HTML = `<div id="m-cup" class="cv" hidden>
   <div id="cup-new" hidden>
     <div id="cup-access" hidden>
       <div class="row"><span class="rl" data-i18n="cup.room"></span><span class="chips" id="cup-open"></span></div>
-      <p class="hint" id="cup-open-note" data-i18n="cup.privateNote"></p>
+      <p class="hint" id="cup-open-note"></p>
     </div>
     <div class="row"><span class="rl" data-i18n="cup.places"></span><span class="chips" id="cup-places"></span></div>
     <p class="hint" id="cup-length"></p>
@@ -105,9 +105,10 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     return editing ? !v.players.some(p => p.me && p.guest) && (canOpen || v.settings.open === true) : canOpen;
   }
   function drawForm(): void {
-    $('cup-access').hidden = !openable();
-    chips($('cup-open'), [{ value: false, label: t('cup.private') }, { value: true, label: t('cup.public') }], draft.open, open => { draft.open = open; render(); });
-    $('cup-open-note').hidden = draft.open;
+    const open = openable(), { needsProfile, friendsSee } = cup.list(), isOpen = open && draft.open;
+    $('cup-access').hidden = !open && !needsProfile;
+    chips($('cup-open'), [{ value: false, label: t('cup.private') }, ...(open ? [{ value: true, label: t('cup.public') }] : [])], isOpen, open => { draft.open = open; render(); });
+    $('cup-open-note').textContent = t(isOpen ? 'cup.publicNote' : !open ? 'cup.needsProfile' : friendsSee ? 'cup.privateNote' : 'cup.linkNote');
     chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
     Object.assign(draft.rules, { setsMode: cupRules(draft.places, draft.rules).setsMode });
     draft.rules.custom.sets = Math.min(draft.rules.custom.sets, cupMaxSets(draft.places));
@@ -128,9 +129,10 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     const others = rooms.filter(r => r.room !== v.token).sort((a, b) => Number(b.friend) - Number(a.friend) || Number(a.taken >= a.places) - Number(b.taken >= b.places));
     const cards = [...(mine ? [roomCard({ room: v.token!, friend: false, places: v.settings.places, taken: v.players.length, rules: v.settings.rules }, mine.me ? t('cup.mine') : t('cup.of', { name: mine.look.name }), true)] : []),
       ...others.map(r => roomCard({ ...r, friend: r.friend && !r.open }, t('cup.of', { name: r.look.name }), false))];
+    const say = state === 'failed' ? t('cup.offline') : v.reason ? t(REASONS[v.reason]) : '', note = say ? `<p class="cup-note" role="status">${esc(say)}</p>` : '';
     writeTop('', []);
     const p = ctx.session.profile, colorEffects = ctx.query.features.skins;
-    if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>${state === 'failed' ? `<p class="cup-note" role="status">${esc(t('cup.offline'))}</p>` : ''}`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
+    if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>${note}`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
     else if (state === 'ready') writeMain(`${beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })}<h3 class="st-none">${esc(t('cup.none'))}</h3><p class="st-none-text">${esc(t('cup.noneText'))}</p>`,
       [p ? profileFigure(p, 'neutral', colorEffects) : { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }]);
     else writeMain(`<p class="cup-note" role="status">${esc(t(state === 'failed' ? 'cup.offline' : 'cup.connecting'))}</p>`, []);
@@ -307,10 +309,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); } catch { toast(url); }
   }
   const settings = (): CupSettings => ({ places: draft.places, rules: cupRules(draft.places, draft.rules), ...(draft.open && openable() ? { open: true } : {}) });
-  /** One room per player: whoever opens or joins another one gives the place back. */
-  const giveBack = (): void => { if (['room', 'connecting'].includes(cup.view().phase)) cup.leave(); };
   const acts: Record<Act, () => void> = {
-    open: () => { const next = settings(); giveBack(); cup.create(next); },
+    open: () => { cup.create(settings()); },
     save: () => { cup.change(settings()); editing = false; },
     cancel: () => { editing = false; },
     change: () => { const now = cup.view().settings; editing = true; draft.open = now.open === true; draft.places = now.places; Object.assign(draft.rules, { turbo: now.rules.turbo, setsMode: now.rules.setsMode }); Object.assign(draft.rules.custom, now.rules.custom); },
@@ -331,7 +331,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   };
   el.addEventListener('click', e => {
     const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend, room = closestTarget(e, '[data-room]')?.dataset.room;
-    if (friend !== undefined) ctx.invites?.invite(friend); else if (room !== undefined) { if (room !== cup.view().token) giveBack(); cup.join(room); } else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
+    if (friend !== undefined) ctx.invites?.invite(friend); else if (room !== undefined) cup.join(room); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
   });
   // Back goes from the list of friends and from the settings to the room first, from the form and the room to the list.

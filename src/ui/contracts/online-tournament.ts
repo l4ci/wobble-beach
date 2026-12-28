@@ -12,9 +12,14 @@ export type CupPage = 'list' | 'form' | 'room';
 export type CupRoom = Readonly<Omit<TourRoomRow, 'rules'>> & { readonly rules: ChallengeRules };
 export interface CupList {
   readonly state: 'loading' | 'ready' | 'failed';
+  /** After a failed read still those of the last answer. */
   readonly rooms: readonly CupRoom[];
-  /** This player may open a public room: signed in, on a server that has them. */
+  /** This player may open a public room: signed in, with a profile on the server, which has public rooms. */
   readonly canOpen: boolean;
+  /** Signed in, but the server has no profile to show in the list. */
+  readonly needsProfile: boolean;
+  /** Friends of this player find a private room in their list. */
+  readonly friendsSee: boolean;
 }
 export interface CupMatch {
   readonly st: 'wait' | 'ready' | 'live' | 'done';

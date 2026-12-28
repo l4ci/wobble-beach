@@ -25,7 +25,7 @@ import type { ProfileScreens } from './screens';
 
 export interface CupInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'identity' | 'economy'>;
+  account: Pick<AccountGroup, 'board' | 'economy' | 'friends' | 'identity'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
   online(): Pick<OnlineGroup, 'onlineActions' | 'look' | 'returns'>;
@@ -101,6 +101,9 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & Pick<Cup
   const onScreen = (): boolean => h.router().visible() === CUP_DEF.id;
   const list: TournamentList = createTournamentList({
     now: () => performance.now(), visible: () => !document.hidden, account: () => h.account.identity.view.session?.accountId ?? null,
+    published: () => h.account.board.published(),
+    // Without an answer about the switch the form promises nothing about friends.
+    statusShown: () => { const { reply } = h.account.friends.view(); return !!reply && reply.showStatus !== false; },
     read: () => cupRooms(requests), decodeRules: decodeChallengeRules, changed: () => { if (onScreen()) screen().render(); },
   });
   /** The address of the room at the last change. */

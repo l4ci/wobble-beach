@@ -45,7 +45,7 @@ async function world(limits: AppDeps['tournamentRooms'] = {}) {
     const send = (m: object): void => { ws.send(JSON.stringify(m)); };
     send({ pass, look: look(`Device ${as ?? 'guest'}`), ...first });
     await until(() => !!last('room') || !!last('end'));
-    return { last, send, token: last('joined')?.token ?? '' };
+    return { last, send, drop: () => { ws.terminate(); }, token: last('joined')?.token ?? '' };
   }
   const open = (as: string | undefined, over: object = {}) => page({ t: 'create', places: 4, rules: RULES, ...over }, as);
   const join = (room: string, as?: string) => page({ t: 'join', room }, as);
@@ -99,6 +99,33 @@ describe('the list of rooms', () => {
     host.send({ t: 'leave' });
     await until(() => next.last('room')!.players.length === 1);
     expect(await w.seen()).toEqual({ guest: [], ann: [], ben: [], cid: [] });
+  });
+  it('makes a public room private when another player becomes its host, who may choose public again', async () => {
+    const w = await world(), host = await w.open('ann', { open: true }), next = await w.join(host.token, 'cid');
+    expect((await w.read()).map(r => r.look.name)).toEqual(['Server ann']);
+    host.send({ t: 'leave' });
+    await until(() => next.last('room')!.players.length === 1);
+    expect(next.last('room')!.open).toBeUndefined();
+    expect(await w.seen()).toEqual({ guest: [], ann: [], ben: [], cid: [] });
+    next.send({ t: 'settings', places: 4, rules: RULES, open: true });
+    await until(() => next.last('room')!.open === true);
+    expect((await w.read()).map(r => r.look.name)).toEqual(['Server cid']);
+  });
+  it('lists a room only while its host is connected', async () => {
+    const w = await world(), host = await w.open('ann', { open: true }), other = await w.join(host.token, 'cid');
+    host.drop();
+    await until(() => other.last('room')!.players.some(p => !p.on));
+    expect(await w.read()).toEqual([]);
+    await w.join(host.token, 'ann');
+    expect((await w.read()).map(r => r.room)).toEqual([host.token]);
+  });
+  it('keeps the old place of a player whom another room refuses, and frees it once one takes the player', async () => {
+    const w = await world(), old = await w.open('ann', { open: true }), full = await w.open('ben', { open: true });
+    for (const as of ['cid', 'bare', undefined]) await w.join(full.token, as);
+    expect((await w.join(full.token, 'ann')).last('end')!.reason).toBe('full');
+    expect((await w.read()).map(r => r.room).sort()).toEqual([old.token, full.token].sort());
+    const next = await w.open('ann', { open: true });
+    expect((await w.read()).map(r => r.room).sort()).toEqual([next.token, full.token].sort());
   });
   it('never lists a room whose host is a guest or has no profile on the server', async () => {
     const w = await world(), host = await w.open('ann', { open: true }), guest = await w.join(host.token);

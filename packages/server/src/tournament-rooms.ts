@@ -129,12 +129,12 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     rooms.delete(room.token);
     for (const p of room.players) end(p.conn, reason);
   }
-  /** Before the start: the place is free again; the host's part goes to whoever joined next. */
+  /** Before the start: the place is free again; the host's part goes to whoever joined next. That player has not chosen a public room, so the room is private then. */
   function remove(room: Room, p: Player): void {
     if (p.conn) seats.delete(p.conn);
     room.players = room.players.filter(q => q !== p);
     if (!room.players.length) { rooms.delete(room.token); return; }
-    if (room.host === p.id) room.host = room.players[0]!.id;
+    if (room.host === p.id) { room.host = room.players[0]!.id; room.settings = { places: room.settings.places, rules: room.settings.rules }; }
     show(room);
   }
 
@@ -425,7 +425,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     },
     listed: () => [...rooms.values()].flatMap(({ tour, token, settings: { places, rules, open = false }, host, players }) => {
       const p = tour ? undefined : players.find(q => q.id === host);
-      return p?.who.account ? [{ host: p.who.account, look: p.look, room: token, open, places, taken: players.length, rules }] : [];
+      return p?.conn && p.who.account ? [{ host: p.who.account, look: p.look, room: token, open, places, taken: players.length, rules }] : [];
     }),
     seated: account => [...rooms.values()].some(r => r.doneAt === null && r.players.some(p => !p.out && p.who.account === account)),
     sweep() {

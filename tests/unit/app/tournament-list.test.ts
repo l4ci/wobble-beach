@@ -7,9 +7,9 @@ const CODE = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMo
 const row = (room: string, rules = CODE): TourRoomRow => ({ room, look: { name: 'Ann', country: 'DE', color: 'Rot', ball: 'classic', skin: { id: 'bumps', parts: [] } }, friend: false, open: true, places: 4, taken: 1, rules });
 
 function world() {
-  const w = { now: 0, visible: true, account: 'a' as string | null, answer: [row('one')] as TourRoomRow[] | null };
+  const w = { now: 0, visible: true, account: 'a' as string | null, answer: [row('one')] as TourRoomRow[] | null, published: true, shown: true };
   const read = vi.fn(() => Promise.resolve(w.answer)), changed = vi.fn();
-  const list = createTournamentList({ now: () => w.now, visible: () => w.visible, account: () => w.account, read, decodeRules: decodeChallengeRules, changed });
+  const list = createTournamentList({ now: () => w.now, visible: () => w.visible, account: () => w.account, published: () => w.published, statusShown: () => w.shown, read, decodeRules: decodeChallengeRules, changed });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
   return Object.assign(w, { list, read, changed, settle, rooms: () => list.view().rooms.map(r => r.room) });
 }
@@ -25,15 +25,23 @@ describe('the list of tournament rooms on this device (#2892)', () => {
   });
   it('fails without an answer, and Retry asks at once', async () => {
     const w = world(); w.answer = null;
-    w.list.refresh(); await w.settle(); expect(w.list.view()).toEqual({ state: 'failed', rooms: [], canOpen: false });
+    w.list.refresh(); await w.settle(); expect(w.list.view()).toMatchObject({ state: 'failed', rooms: [], canOpen: false });
     w.answer = [row('one')]; w.list.refresh(true); expect(w.list.view().state).toBe('loading');
     await w.settle(); expect(w.rooms()).toEqual(['one']);
-    w.read.mockRejectedValueOnce(new Error('gone')); w.list.refresh(true); await w.settle(); expect(w.list.view().state).toBe('failed');
+    w.read.mockRejectedValueOnce(new Error('gone')); w.list.refresh(true); expect(w.rooms()).toEqual(['one']); await w.settle();
+    expect(w.list.view().state).toBe('failed'); expect(w.rooms()).toEqual(['one']);
   });
   it('allows a public room to an account once the server has answered, never to a guest', async () => {
     const w = world(); expect(w.list.view().canOpen).toBe(false);
     w.list.refresh(); await w.settle(); expect(w.list.view().canOpen).toBe(true);
     w.account = null; expect(w.list.view().canOpen).toBe(false);
+  });
+  it('allows no public room without a profile on the server, and promises friends nothing the server would not show', async () => {
+    const w = world(); w.published = false; w.list.refresh(); await w.settle();
+    expect(w.list.view()).toMatchObject({ canOpen: false, needsProfile: true, friendsSee: false });
+    w.published = true; expect(w.list.view()).toMatchObject({ canOpen: true, needsProfile: false, friendsSee: true });
+    w.shown = false; expect(w.list.view()).toMatchObject({ canOpen: true, friendsSee: false });
+    w.account = null; expect(w.list.view()).toMatchObject({ canOpen: false, needsProfile: false });
   });
   it('forgets what another account saw, also when that answer is still on its way', async () => {
     const w = world(); w.list.refresh(); await w.settle();

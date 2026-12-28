@@ -51,6 +51,39 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   return { paid, cup, sockets, last, play, match, show, seats, settle, pass, enter, room, bracket, knows: (on: boolean) => { knows = on; }, refuse: (...p: (string | null)[]) => { passes = p; } };
 }
 
+describe('from one room to another', () => {
+  const NEXT = 'n'.repeat(22);
+  const inRoom = async () => { const w = world(); w.cup.create(settings); await w.enter(); return { w, old: w.last() }; };
+  for (const [way, go] of [['join', (w: ReturnType<typeof world>) => { w.cup.join(NEXT); }], ['create', (w: ReturnType<typeof world>) => { w.cup.create(settings); }]] as const) {
+    it(`keeps the old room when the server refuses to ${way}, and says why`, async () => {
+      const { w, old } = await inRoom(); go(w); await w.settle(); w.last().open();
+      expect(old.closed).toBe(false); expect(old.sent.some(m => m.t === 'leave')).toBe(false); expect(w.seats.get(TOKEN)).toBe('seat-seat-seat-seat');
+      w.last().say({ t: 'end', reason: 'full' });
+      await w.settle(); w.last().open();
+      expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN, seat: 'seat-seat-seat-seat' });
+      expect(w.cup.view()).toMatchObject({ page: 'list', reason: 'full', token: TOKEN });
+      w.last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF' }); w.last().say(w.room());
+      expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'list', reason: 'full', token: TOKEN });
+      expect(old.sent.some(m => m.t === 'leave')).toBe(false); expect(old.closed).toBe(true);
+      w.cup.join(TOKEN); expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'room', reason: null });
+    });
+  }
+  it('leaves the old room once the new one took the player', async () => {
+    const { w, old } = await inRoom(); w.cup.join(NEXT); await w.settle(); w.last().open();
+    w.last().say({ t: 'joined', you: 1, seat: 'next-next-next-next', token: NEXT, code: 'ABCDEG' }); w.last().say(w.room());
+    expect(old.sent.at(-1)).toEqual({ t: 'leave' }); expect(old.closed).toBe(true);
+    expect(w.seats.has(TOKEN)).toBe(false); expect(w.seats.get(NEXT)).toBe('next-next-next-next');
+    expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'room', token: NEXT });
+  });
+  it('goes back to the old room when the player stops waiting or the new one never answers', async () => {
+    const { w } = await inRoom(); w.cup.join(NEXT); await w.settle(); w.cup.leave(); await w.settle(); w.last().open();
+    expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN }); expect(w.seats.has(TOKEN)).toBe(true);
+    w.cup.join(NEXT); await w.settle();
+    for (let i = 0; i < 3; i++) { w.last().lose(); await w.pass(10_000); }
+    w.last().open(); expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN }); expect(w.cup.view()).toMatchObject({ page: 'list', reason: 'offline' });
+  });
+});
+
 describe('the way into a room', () => {
   it('creates one, keeps its place and shows who is there', async () => {
     const w = world(); w.cup.create(settings);

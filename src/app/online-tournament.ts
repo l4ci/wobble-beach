@@ -93,6 +93,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
 
   const send = (msg: TourClientMsg): void => { socket?.send(msg); };
   const held = (): boolean => phase === 'room' || phase === 'running';
+  /** The room this player holds while another one is asked: its connection and place stay until the other one took the player. */
+  let prior: { room: string; socket: TourSocket | null } | null = null;
   function stop(): void {
     attempt++;
     if (timer !== null) d.cancel(timer);
@@ -111,9 +113,28 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     return prize === null && winner?.id === you && !winner.guest;
   }
   function reset(): void {
-    stop(); dropRun(); kept = null; prize = null;
+    stop(); prior?.socket?.close(); prior = null; dropRun(); kept = null; prize = null;
     phase = 'new'; page = 'list'; reason = null; token = null; you = host = owner = null;
     players = []; seeds = []; raw = []; matches = []; tour = null; entry = null; tries = 0;
+  }
+  /** Everything of the last room goes, but a held place stays until the next room answers. */
+  function moveOn(): void {
+    const from = held() && token ? { room: token, socket } : prior;
+    if (from && from !== prior) socket = null;
+    prior = null; reset(); prior = from;
+  }
+  /** The other room did not take the player, or the player stopped waiting: back to the held one. The list says why. */
+  function fallBack(why: CupView['reason']): void {
+    const { room } = prior!;
+    stop(); phase = 'connecting'; page = 'list'; reason = why; token = room; tries = 0; entry = rejoin(room);
+    open();
+  }
+  /** Another room is asked while the held one waits. */
+  const moving = (): boolean => prior !== null && prior.room !== token;
+  function settlePrior(now: string): void {
+    if (!prior) return;
+    if (prior.room !== now) { prior.socket?.send({ t: 'leave' }); d.seats.set(prior.room, null); }
+    prior.socket?.close(); prior = null;
   }
   function begin(first: () => TourClientMsg | null): void {
     entry = first; tries = 0; phase = 'connecting'; page = 'room'; reason = null;
@@ -141,7 +162,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
       matches = matches.map((m, i) => (i === own ? { ...m, until: Math.min(m.until, back) } : m));
     }
     stop(); tries++;
-    if (!held() && tries >= FIRST_TRIES) finish('ended', 'offline');
+    if (moving() && tries >= FIRST_TRIES) fallBack('offline');
+    else if (!held() && !prior && tries >= FIRST_TRIES) finish('ended', 'offline');
     else timer = d.later(() => { timer = null; open(); }, RETRY_MS[Math.min(tries, RETRY_MS.length) - 1]!);
     d.changed();
   }
@@ -151,6 +173,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     switch (msg.t) {
       case 'joined':
         linked = true; tries = 0; you = msg.you; token = msg.token;
+        settlePrior(msg.token);
         d.seats.set(msg.token, msg.seat);
         entry = rejoin(msg.token);
         if (kept?.report) send({ t: 'result', ...kept.report });   // it may not have reached the server before the connection broke
@@ -188,6 +211,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
       case 'end':
         if (msg.reason === 'pass') { again(); return; }
         if (phase === 'over') return;
+        if (moving()) { fallBack(msg.reason); break; }
+        settlePrior(token!);
         // A match that runs is between the two devices: it may end, and its board leads back to the reason.
         finish('ended', msg.reason);
     }
@@ -234,17 +259,17 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     go(next) {
       if (phase === 'running' || phase === 'over') return;
       if (phase === 'ended') reset();
-      page = next; d.changed();
+      page = next; reason = null; d.changed();
     },
     create(next) {
-      reset(); settings = next;
+      moveOn(); settings = next;
       const rules = d.encodeRules(next.rules);
       if (rules !== null) begin(() => ({ t: 'create', pass: entryPass, look: d.look(), places: next.places, rules, ...(next.open && d.mayOpen() ? { open: true } : {}) }));
     },
     join(room) {
       // After an end the same token asks again: the host may have invited a removed player back.
-      if ((token === room && phase !== 'ended') || (phase === 'running' && !isOut())) { page = 'room'; d.changed(); return; }
-      reset(); token = room;
+      if ((token === room && phase !== 'ended') || (phase === 'running' && !isOut())) { page = 'room'; reason = null; d.changed(); return; }
+      moveOn(); token = room;
       begin(rejoin(room));
     },
     change(next) { const rules = d.encodeRules(next.rules); if (rules !== null) send({ t: 'settings', places: next.places, rules, ...(next.open && (settings.open || d.mayOpen()) ? { open: true } : {}) }); },
@@ -253,7 +278,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     start() { send({ t: 'start' }); },
     ready(match) { send({ t: 'ready', match }); },
     leave() {
-      if (held()) send({ t: 'leave' });
+      if (moving()) { fallBack(null); d.changed(); return; }
+      if (held()) send({ t: 'leave' }); else prior?.socket?.send({ t: 'leave' });
       if (token) d.seats.set(token, null);
       reset(); d.changed();
     },
