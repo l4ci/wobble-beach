@@ -1,0 +1,228 @@
+import type { BallId } from '../config/balls';
+import type { BallStyle } from './ball-styles';
+import { dot, line, paint, polygon } from './drawing-primitives';
+
+/** The balls of #2938. All coordinates are for a ball of radius 28; `ball` scales them to the drawn radius. */
+type Ctx = CanvasRenderingContext2D;
+const INK = '#1d2340', TAU = Math.PI * 2;
+
+const ball = (art: (ctx: Ctx) => void) => (ctx: Ctx, radius: number): void => {
+  ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineCap = ctx.lineJoin = 'round';
+  art(ctx); ctx.restore();
+};
+/** Parsed once on first draw: a ball is drawn every frame, and Node has no `Path2D` at import. */
+const paths = new Map<string, Path2D>();
+function path(ctx: Ctx, d: string, fill: string | null, edge?: string, width = 1.6): void {
+  let p = paths.get(d);
+  if (!p) paths.set(d, p = new Path2D(d));
+  if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke(p); }
+}
+function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, angle: number, fill: string, edge?: string, width?: number): void {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle, 0, TAU); paint(ctx, fill, edge, width);
+}
+function ring(ctx: Ctx, r: number, edge: string, width: number): void {
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.strokeStyle = edge; ctx.lineWidth = width; ctx.stroke();
+}
+/** Draws `art` `n` times, evenly turned around the middle. */
+function spin(ctx: Ctx, n: number, art: (i: number) => void): void {
+  for (let i = 0; i < n; i++) { ctx.save(); ctx.rotate(i * TAU / n); art(i); ctx.restore(); }
+}
+function at(ctx: Ctx, x: number, y: number, angle: number, scale: number, art: () => void): void {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale); art(); ctx.restore();
+}
+const hexagon = (x: number, y: number, r: number, turn = 0): number[] =>
+  Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * TAU / 6 + turn) * r, y + Math.sin(i * TAU / 6 + turn) * r]).flat();
+
+/** Point at the bottom, middle at 0/0. */
+const HEART = 'M0 7C-9 0-8-7-3.6-7C-1.4-7 0-5.4 0-4C0-5.4 1.4-7 3.6-7C8-7 9 0 0 7Z';
+const HAY_SPIRAL = 'M0 0' + Array.from({ length: 84 }, (_, i) => `L${(Math.cos(i * 0.25) * i * 0.29).toFixed(1)} ${(Math.sin(i * 0.25) * i * 0.29).toFixed(1)}`).join('');
+
+export const BALL_ART = {
+  'ball:hearts': { draw: ball(ctx => {                       // Love Hearts: one big heart, six small ones around it
+    dot(ctx, 0, 0, 29, '#ffd9e6'); ring(ctx, 27, '#b3154f', 2);
+    at(ctx, 0, 1, 0, 1.75, () => path(ctx, HEART, '#ff2f6d', INK, 1));
+    spin(ctx, 6, i => at(ctx, 0, -20.6, 0, i % 2 ? 0.62 : 0.78, () => path(ctx, HEART, i % 2 ? '#c2185b' : '#ff7aa8')));
+    path(ctx, 'M-7.6-6.4Q-10-3-8 1', null, '#ffc7da', 2.2);
+  }) },
+  'ball:fireworks': { draw: ball(ctx => {                    // Fireworks: three bursts in different sizes and colours on a night sky
+    dot(ctx, 0, 0, 29, '#98a2ff'); dot(ctx, 0, 0, 25, '#2a3296');
+    for (const [x, y, n, r, a, b] of [[-6, -7, 12, 15, '#ffd23f', '#ff8a3d'], [13, 10, 9, 10, '#ff6bb0', '#ffc2e0'], [-11, 16, 8, 7, '#5ff0c8', '#ffffff']] as const) {
+      at(ctx, x, y, 0, 1, () => {
+        spin(ctx, n, i => { line(ctx, 0, -r * 0.3, 0, -r * 0.72, i % 2 ? a : b, 2); dot(ctx, 0, -r, 1.6, i % 2 ? b : a); });
+        dot(ctx, 0, 0, 1.9, '#ffffff');
+      });
+    }
+    for (const [x, y] of [[15, -14], [3, 20], [-22, 4], [20, -4]]) dot(ctx, x, y, 1.1, '#ffffff');
+  }) },
+  'ball:luckycoin': { draw: ball(ctx => {                    // Lucky Coin: milled gold edge and a four-leaf clover with one stem
+    dot(ctx, 0, 0, 29, '#a86a00'); dot(ctx, 0, 0, 26.4, '#ffcf33');
+    spin(ctx, 24, () => line(ctx, 0, -23.4, 0, -26, '#a86a00', 1.4));
+    dot(ctx, 0, 0, 21, '#ffe37a', '#c98a0c', 1.6);
+    path(ctx, 'M1 2Q5 11 13 16', null, '#14693a', 4.2);
+    spin(ctx, 4, () => at(ctx, 0, -8.4, 0, 1.12, () => path(ctx, HEART, '#2fb35c', '#14693a', 1.3)));
+  }) },
+  'ball:sushi': { draw: ball(ctx => {                        // Sushi Roll: seaweed, rice, and a large filling of salmon, avocado and egg
+    dot(ctx, 0, 0, 29, '#3f8a68'); dot(ctx, 0, 0, 26.4, '#17382f'); dot(ctx, 0, 0, 23.2, '#fffdf4');
+    for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 17 + (i * 2.3) % 5; oval(ctx, Math.cos(a) * r, Math.sin(a) * r, 2.6, 1.4, a + 1, '#e6e0cd'); }
+    ctx.scale(1.22, 1.22); dot(ctx, 0, 0, 13, '#17382f');
+    ctx.beginPath(); ctx.arc(0, 0, 11.4, 0, TAU); ctx.clip();
+    ctx.fillStyle = '#ff7d52'; ctx.fillRect(-12, -12, 24, 12.5);
+    ctx.fillStyle = '#7fd04a'; ctx.fillRect(-12, 0.5, 12, 12);
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, 0.5, 12, 12);
+    path(ctx, 'M-11-12Q-6-6-10 0M-4-12Q1-6-3 0M3-12Q8-6 4 0', null, '#ffc2a4', 1.8);
+    path(ctx, 'M-12 .5H12M0 .5V12', null, '#17382f', 1.8);
+  }) },
+  'ball:dragonfruit': { draw: ball(ctx => {                  // Dragon Fruit: pink skin with green tips, white flesh with black seeds
+    dot(ctx, 0, 0, 29, '#e0218a');
+    spin(ctx, 9, () => polygon(ctx, [-3.6, -23, 0, -30, 3.6, -23], '#8fd14f'));
+    dot(ctx, 0, 0, 22.5, '#ff8cc6'); dot(ctx, 0, 0, 20.5, '#fffaf4');
+    for (let i = 1; i < 34; i++) { const a = i * 2.39996, r = 3.35 * Math.sqrt(i); oval(ctx, Math.cos(a) * r, Math.sin(a) * r, 1.5, 1, a, INK); }
+  }) },
+  'ball:lollipop': { draw: ball(ctx => {                     // Lollipop: candy stripes curling out from the middle
+    dot(ctx, 0, 0, 29, '#fff6f3');
+    spin(ctx, 6, i => path(ctx, 'M0 0C12-3 22 6 17 29L32 20C32 8 20-9 0 0Z', ['#ff4f7b', '#ffb52e', '#32bfb5'][i % 3], INK, 1));
+    dot(ctx, 0, 0, 3.4, '#fff6f3', INK, 1.2); ring(ctx, 27, INK, 2);
+  }) },
+  'ball:stitched': { draw: ball(ctx => {                     // Stitched Ball: cream leather, two red seams; the dark red rim holds it on snow and pale skies
+    dot(ctx, 0, 0, 29, '#fff6e4');
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1); dot(ctx, 31, 0, 20, '#f2d7a6', '#d3222f', 2.6);
+      for (let k = -4; k <= 4; k++) {
+        const a = k * 0.25, x = 31 - Math.cos(a) * 20, y = -Math.sin(a) * 20;
+        ctx.beginPath(); ctx.moveTo(x - 4.4, y - 2.6 - a); ctx.lineTo(x, y); ctx.lineTo(x + 3.8, y - 2.6 - a);
+        ctx.strokeStyle = '#d3222f'; ctx.lineWidth = 2.2; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ring(ctx, 26.8, '#8f1f2b', 2.6);
+  }) },
+  'ball:bowling': { draw: ball(ctx => {                      // Bowling Ball: bright purple waves, three finger holes on one side
+    dot(ctx, 0, 0, 29, '#7a35d6');
+    path(ctx, 'M-30-6C-16-20-4 2 8-10S24-26 32-14L30 2C18-8 10 8-4 4S-20 10-30 8Z', '#b06bff');
+    path(ctx, 'M-26 14C-12 6-2 22 12 14S26 8 32 12L20 30H-14Z', '#5120a8');
+    path(ctx, 'M-22 4C-10-4 0 10 12 2S24-4 28-2', null, '#f0cfff', 1.7);
+    for (const [x, y, r] of [[-5, -14, 4.2], [7, -14, 4.2], [1.5, -3, 4.8]]) dot(ctx, x, y, r, INK, '#e7c4ff', 1.4);
+  }) },
+  'ball:marble': { draw: ball(ctx => {                       // Glass Marble: pale glass with a blue, red and yellow twist and a few bubbles
+    dot(ctx, 0, 0, 29, '#8fdcd6'); dot(ctx, 0, 0, 26, '#dffaf5');
+    spin(ctx, 3, i => {
+      path(ctx, 'M0 0C4-12 16-20 24-10C20-9 14-6 12 0C9 6 3 5 0 0Z', ['#1277d6', '#ff5a4d', '#ffc928'][i], INK, 1.2);
+      path(ctx, 'M4-3C8-10 14-13 19-11', null, '#ffffffb0', 1.8);
+    });
+    for (const [x, y, r] of [[-3, -20, 1.8], [18, 14, 2.2], [-19, 9, 1.5], [6, 21, 1.3]]) dot(ctx, x, y, r, '#ffffff', '#5bbdb8', 0.9);
+  }) },
+  'ball:vinyl': { draw: ball(ctx => {                        // Vinyl Record: the light rim keeps it visible at night; two light rays and a two-colour label show the turn
+    dot(ctx, 0, 0, 29, '#c3cbf5'); dot(ctx, 0, 0, 24.8, '#262b4d');
+    for (const r of [22.4, 19.6]) ring(ctx, r, '#59618f', 1);
+    spin(ctx, 2, () => path(ctx, 'M0 0L-8-23.4A24.8 24.8 0 0 1 8-23.4Z', '#b9c3f59c'));
+    dot(ctx, 0, 0, 14.6, '#ff5638', INK, 1); path(ctx, 'M-14 0A14 14 0 0 0 14 0Z', '#ffd23f');
+    path(ctx, 'M-7.6 5.4H7.6M-5 9H5', null, INK, 1.7); dot(ctx, 0, 0, 2.8, '#ffffff', INK, 1);
+  }) },
+  'ball:yarn': { draw: ball(ctx => {                         // Ball of Yarn: wool wound in three directions, with a loose end
+    dot(ctx, 0, 0, 29, '#ff6fa3');
+    for (const [turn, y, light, dark] of [[0.2, -13, '#ffa6c6', '#d93c78'], [1.35, -4, '#ffc3d8', '#e14c86'], [2.5, 6, '#ffa6c6', '#d93c78']] as const) {
+      at(ctx, 0, 0, turn, 1, () => {
+        for (let i = 0; i < 4; i++) { const v = y + i * 4.4; ctx.beginPath(); ctx.moveTo(-30, v); ctx.quadraticCurveTo(0, v - 11, 30, v); ctx.strokeStyle = i % 2 ? light : dark; ctx.lineWidth = 3.2; ctx.stroke(); }
+      });
+    }
+    path(ctx, 'M5 5C14-2 22 6 16 13S4 20 9 27', null, '#fff3f7', 3); ring(ctx, 27, '#8f1d4c', 1.6);
+  }) },
+  'ball:turtle': { draw: ball(ctx => {                       // Turtle Shell: a hexagon and six plates, one of them with a yellow spot
+    dot(ctx, 0, 0, 29, '#f2d06b'); dot(ctx, 0, 0, 24.4, '#2f9e5b', INK, 1.4);
+    spin(ctx, 6, i => {
+      line(ctx, 11, 0, 24.4, 0, INK, 1.6); line(ctx, 24.4, 0, 28, 0, '#b98a2e', 1.4);
+      oval(ctx, 15.2, 8.8, 3.4, 4.6, Math.PI / 6, i === 0 ? '#ffe45c' : i % 2 ? '#7bd87d' : '#56c06c');
+    });
+    polygon(ctx, hexagon(0, 0, 11), '#7bd87d', INK, 1.6); polygon(ctx, hexagon(0, 0, 6.4), '#b8f09a'); ring(ctx, 27.2, INK, 1.4);
+  }) },
+  'ball:ladybird': { draw: ball(ctx => {                     // Ladybird: black head with two eyes, red wings with dots
+    dot(ctx, 0, 0, 29, '#ff3f3a'); path(ctx, 'M-29-12Q0 0 29-12V-30H-29Z', INK); line(ctx, 0, -8, 0, 29, INK, 2.4);
+    for (const side of [-1, 1]) {
+      for (const [x, y, r] of [[11, 1, 4.6], [17, 13, 3.6], [7, 17, 4]]) dot(ctx, side * x, y, r, INK);
+      dot(ctx, side * 9, -16, 5, '#ffffff'); dot(ctx, side * 8, -15.4, 2.4, INK);
+    }
+  }) },
+  'ball:hedgehog': { overlayExtent: 1.07,
+    draw: ball(ctx => {                                      // Sleepy Hedgehog: rolled up, asleep in its own spikes
+      dot(ctx, 0, 0, 29, '#8a5a3a');
+      for (const [r, n, tone] of [[27, 18, '#5b3826'], [21, 14, '#a8714a'], [15, 10, '#d49a68']] as const) {
+        spin(ctx, n, () => polygon(ctx, [-3.6, -r + 7, 0, -r - 3, 3.6, -r + 7], tone));
+      }
+      oval(ctx, 0, 8, 13.5, 12, 0, '#ffe3bd', INK, 1.3);
+      path(ctx, 'M-8 6Q-5.4 9-2.8 6M2.8 6Q5.4 9 8 6', null, INK, 1.7); dot(ctx, 0, 11.6, 2.6, INK);
+      path(ctx, 'M-3 16Q0 18 3 16', null, INK, 1.3);
+      for (const side of [-1, 1]) dot(ctx, side * 9, 11.6, 2, '#ff9d94');
+    }),
+    // The tips stick out by 7 %, so the ball still looks as large as it is.
+    overlay: ball(ctx => spin(ctx, 18, () => polygon(ctx, [-2.7, -26, 0, -29.9, 2.7, -26], '#5b3826'))) },
+  'ball:galaxy': { draw: ball(ctx => {                       // Galaxy: two pink star arms and a bright middle; the light violet rim shows at night
+    dot(ctx, 0, 0, 29, '#b592ff'); dot(ctx, 0, 0, 25.2, '#3f2ea8');
+    spin(ctx, 2, () => {
+      path(ctx, 'M0 0C10-10 22-2 18 12C15 21 4 24-6 21C8 20 14 12 12 5C10-1 4-2 0 0Z', '#ff7ad1');
+      path(ctx, 'M3-2C10-6 17 1 14.6 10', null, '#ffd0f0', 1.8);
+    });
+    dot(ctx, 0, 0, 5.6, '#fff2b0'); dot(ctx, 0, 0, 3, '#ffffff');
+    for (const [x, y, r] of [[-15, 4, 1.6], [16, -14, 1.9], [-4, -20, 1.3], [4, 13, 1.2], [21, 6, 1.2], [-20, 12, 1.4]]) {
+      at(ctx, x, y, 0, r, () => polygon(ctx, [0, -2, 0.6, -0.6, 2, 0, 0.6, 0.6, 0, 2, -0.6, 0.6, -2, 0, -0.6, -0.6], '#ffffff'));
+    }
+  }) },
+  'ball:ringedplanet': { draw: ball(ctx => {                 // Ringed Planet: the ring stays inside the circle; dark rim and edges for sunset skies
+    dot(ctx, 0, 0, 29, '#ffa63a');
+    path(ctx, 'M-30-16Q0-8 30-16V-9Q0-1-30-9ZM-30 12Q0 20 30 12V18Q0 26-30 18Z', '#ee6426');
+    path(ctx, 'M-28-21Q0-14 28-21', null, '#ffe9b8', 2.8); dot(ctx, 12, -5, 3, '#b8431c');
+    at(ctx, 0, 0, -0.38, 1, () => {
+      path(ctx, 'M-29-3Q0 12 29-3V6Q0 22-29 6Z', '#8ff0e6', INK, 2.2); path(ctx, 'M-29 1.4Q0 17 29 1.4', null, '#1c8f94', 2);
+    });
+    ring(ctx, 27, INK, 2.2);
+  }) },
+  'ball:saucer': { draw: ball(ctx => {                       // Flying Saucer: seen from above, coloured lights and an alien in the dome
+    dot(ctx, 0, 0, 29, '#c9d3ea'); ring(ctx, 27, INK, 1.6);
+    spin(ctx, 8, () => line(ctx, 0, -13, 0, -27, '#7f8bb3', 1.3));
+    spin(ctx, 8, i => { ctx.rotate(Math.PI / 8); dot(ctx, 0, -20.6, 3.5, ['#ff4d71', '#ffd23f', '#35d0a5', '#ffffff'][i % 4], INK, 1.2); });
+    dot(ctx, 0, 0, 13, '#7cf08c', INK, 1.6); oval(ctx, 0, 1, 7.6, 8.6, 0, '#2f9e5b');
+    for (const side of [-1, 1]) { oval(ctx, side * 3.4, 0, 2.1, 3.4, side * 0.4, '#ffffff'); oval(ctx, side * 3.2, 0.6, 1.1, 1.8, side * 0.4, INK); }
+    path(ctx, 'M-2 6.4Q0 7.8 2 6.4', null, '#ffffff', 1.1);
+  }) },
+  'ball:honeycomb': { draw: ball(ctx => {                    // Honeycomb: golden cells, honey dripping from one side, a bee on the other
+    dot(ctx, 0, 0, 29, '#a75a08');
+    let n = 0;
+    for (let row = -2; row <= 2; row++) for (let col = -3; col <= 3; col++) {
+      polygon(ctx, hexagon(col * 14.4 + (row & 1 ? 7.2 : 0), row * 12.6, 7.3, Math.PI / 6), ['#ffc42e', '#ffad12', '#ffd968'][(n++ * 7) % 3]);
+    }
+    path(ctx, 'M-28-12Q-14-6-10-14T6-13V-30H-28Z', '#fff0a8'); path(ctx, 'M-15-10V-3M-1-12V-6', null, '#fff0a8', 4);
+    at(ctx, 7.2, 12.6, 0.5, 1, () => {
+      for (const side of [-1, 1]) oval(ctx, side * 3, -5.6, 3.2, 4.6, side * 0.5, '#e9fbff', INK, 1);
+      oval(ctx, 0, 0, 7.4, 5, 0, '#ffe14a', INK, 1.4); path(ctx, 'M-2-4.6V4.6M2-4.6V4.6', null, INK, 2); dot(ctx, 5.4, -1, 0.9, INK);
+    });
+  }) },
+  'ball:dragonegg': { draw: ball(ctx => {                    // Dragon Egg: teal scales, lighter towards the top, with a glowing crack
+    dot(ctx, 0, 0, 29, '#0d5c58');
+    for (let row = 0; row < 7; row++) for (let col = -3; col <= 3; col++) {
+      const x = col * 11 + (row % 2 ? 5.5 : 0), y = 27 - row * 8.4;
+      if (Math.hypot(x, y) < 36) at(ctx, x, y, 0, 1, () => path(ctx, 'M-6-7Q-6 3 0 6Q6 3 6-7Z', ['#1fb5a0', '#35d6b2', '#7af0c4'][Math.min(2, row >> 1)], '#0a4a4a', 1.3));
+    }
+    path(ctx, 'M-6-30L-1-19L-7-12L2-6L-2 2', null, '#ffe45c', 3); path(ctx, 'M-1-19L7-15M2-6L9-4', null, '#ffe45c', 2.2);
+  }) },
+  'ball:tyre': { draw: ball(ctx => {                         // Racing Tyre: grey tread, two yellow marks, red spokes; no maker and no text
+    dot(ctx, 0, 0, 29, '#8f98bb'); spin(ctx, 16, () => polygon(ctx, [-3.4, -29, -1.6, -23, 1.6, -23, 3.4, -29], '#3a4066'));
+    dot(ctx, 0, 0, 23.8, '#3a4066');
+    path(ctx, 'M-19.4-8A21 21 0 0 1-8-19.4M19.4 8A21 21 0 0 1 8 19.4', null, '#ffd23f', 3.6);
+    dot(ctx, 0, 0, 15.6, '#eef2ff', INK, 1.4);
+    spin(ctx, 5, () => polygon(ctx, [-2.6, -4, -4.4, -14.4, 4.4, -14.4, 2.6, -4], '#ff4d4d', INK, 1.1)); dot(ctx, 0, 0, 4.4, '#ffd23f', INK, 1.3);
+  }) },
+  'ball:haybale': { draw: ball(ctx => {                      // Hay Bale: rolled straw from the side; brown edge and red strings against sand and sunset
+    dot(ctx, 0, 0, 29, '#7d4a10'); dot(ctx, 0, 0, 25, '#ffd45e');
+    path(ctx, HAY_SPIRAL, null, '#a9660f', 2.5);
+    spin(ctx, 11, i => line(ctx, 7 + i % 4 * 3, 2, 12 + i % 4 * 3, i % 2 ? 4 : 0, '#fff3b0', 1.5));
+    path(ctx, 'M8-28L14-15M-28-12L-15-11M-12 27L-8 15', null, '#d92f2a', 4.2);
+  }) },
+  'ball:fossil': { draw: ball(ctx => {                       // Fossil: a cream spiral shell in brown stone
+    dot(ctx, 0, 0, 29, '#8a6a52');
+    for (let i = 0; i < 46; i++) {
+      const a = i * 0.3, r = 2 * Math.exp(0.182 * a);
+      oval(ctx, Math.cos(a) * r, Math.sin(a) * r, r * 0.42, Math.max(1.2, r * 0.2), a, i % 2 ? '#ffe3b5' : '#e9b77b', '#6b4a33', 0.9);
+    }
+    dot(ctx, 0, 0, 2.6, '#ffe3b5', '#6b4a33', 1); ring(ctx, 27.4, '#4d3424', 1.6);
+  }) },
+} satisfies Partial<Record<BallId, BallStyle>>;

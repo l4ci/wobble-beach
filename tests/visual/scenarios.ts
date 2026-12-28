@@ -1485,7 +1485,7 @@ export const SCENARIOS: Scenario[] = [
     run: async page => {
       await click(page, '#m-gold');
       await settleMenuScene(page);
-      await click(page, '.inv-main[data-part="sweatband"]');
+      await click(page, '.inv-main[data-part="ball:yarn"]');
       await tick(page, 2);
     },
   })),

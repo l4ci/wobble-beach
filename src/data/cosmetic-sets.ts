@@ -17,7 +17,8 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'santa', category: 'holidays', items: ['santahat', 'santabeard', 'santaoutfit'] },
   { id: 'elf', category: 'holidays', items: ['elfhat', 'elfoutfit'] },
   // #1884/#1944: a set may end with one wobble colour and one ball that match its theme (Snowman, Gingerbread, Easter bunny,
-  // Leprechaun, Halloween ghost, Hawaii, Sandcastle, Frog, Giraffe); a seasonal one only in a set of the same season.
+  // Leprechaun, Halloween ghost, Hawaii, Sandcastle, Frog, Giraffe); a seasonal one only in a set of the same season. #2938 added
+  // the balls of Bee, Cat, Sunset DJ and Leprechaun after these sets went on sale: an owner of the other parts completes the set with it.
   // #1686: sets from items already in the catalogue. Permanent first, then seasonal: a set with one seasonal part sells only in
   // that season, and holds seasonal parts of one season only. An item belongs to one set, in one colour: `cap:rot` is the red cap.
   { id: 'knight', category: 'heroes', items: ['knighthelmet', 'knightarmor'] },
@@ -37,7 +38,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'mummy', category: 'spooky', items: ['mummywrap', 'mummybody'] },
   { id: 'pilot', category: 'jobs', items: ['aviatorcap', 'whitescarf'] },
   { id: 'roman', category: 'heroes', items: ['laurelwreath', 'toga'] },
-  { id: 'bee', category: 'animals', items: ['beeantennae', 'beebody'] },
+  { id: 'bee', category: 'animals', items: ['beeantennae', 'beebody', 'ball:honeycomb'] },
   { id: 'pirate', category: 'heroes', items: ['pirate', 'eyepatch', 'piratebelt'] },
   { id: 'vampire', category: 'spooky', items: ['vampirecape', 'fangs'] },
   { id: 'snorkeller', category: 'beach', items: ['divingmask', 'snorkel', 'wetsuit'] },
@@ -51,7 +52,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'tourist', category: 'beach', items: ['camera', 'heartglasses', 'stripedswimsuit'] },
   // #1728: beach set from new items.
   { id: 'surfer', category: 'beach', items: ['surferhair', 'boardshorts', 'shellnecklace'] },
-  { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt'] },
+  { id: 'leprechaun', category: 'holidays', items: ['leprechaunhat', 'leprechaunsuit', 'color:Kleeblatt', 'ball:luckycoin'] },
   { id: 'easterbunny', category: 'holidays', items: ['bunnyears', 'bunnynose', 'eastereggcostume', 'color:Ostereier', 'ball:easteregg'] },
   { id: 'halloweenghost', category: 'spooky', items: ['witchhat', 'ghostsheet', 'ball:pumpkin'] },
   { id: 'snowman', category: 'holidays', items: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'] },
@@ -69,7 +70,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   // #1727: animal sets, the existing head in its default colour plus a new body of that colour; permanent.
   { id: 'frog', category: 'animals', items: ['froghood', 'frogbody', 'color:Frosch'] },
   { id: 'panda', category: 'animals', items: ['pandahood', 'pandabody'] },
-  { id: 'cat', category: 'animals', items: ['catears', 'catbody'] },
+  { id: 'cat', category: 'animals', items: ['catears', 'catbody', 'ball:yarn'] },
   { id: 'chicken', category: 'animals', items: ['chickencomb', 'chickenbody'] },
   { id: 'crab', category: 'animals', items: ['crabclawhat', 'crabbody'] },
   { id: 'octopus', category: 'animals', items: ['octopushat', 'octopusbody'] },
@@ -78,7 +79,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'rallyclub', category: 'sport', items: ['rallyband', 'sashjersey'] },
   { id: 'moonjelly', category: 'animals', items: ['jellyhood', 'jellyskirt'] },
   { id: 'referee', category: 'sport', items: ['signalwhistle', 'refereeshirt'] },
-  { id: 'sunsetdj', category: 'style', items: ['headphones', 'equaliser'] },
+  { id: 'sunsetdj', category: 'style', items: ['headphones', 'equaliser', 'ball:vinyl'] },
   { id: 'harbourkeeper', category: 'beach', items: ['lighthouse', 'raincoat'] },
   // #2924, first group; permanent. The bodybuilder's lifting belt is drawn on the shirt, because both need the body slot.
   { id: 'unicorn', category: 'animals', items: ['unicornhorn', 'unicornmane', 'unicornbody', 'color:Einhorn'] },
@@ -102,6 +103,9 @@ export const SET_DISCOUNT_PERCENT = 20;
 
 export const cosmeticSetById = (id: string): CosmeticSet | undefined => COSMETIC_SETS.find(s => s.id === id);
 
-/** Number of sets whose every part is in the inventory. */
+/** Balls that joined a set after it went on sale (#2938): the set needs them to be complete, the sets achievement does not. */
+const ADDED_AFTER_SALE: ReadonlySet<string> = new Set(['ball:honeycomb', 'ball:yarn', 'ball:vinyl', 'ball:luckycoin']);
+
+/** Number of sets the sets achievement counts: every part is in the inventory, except a ball the set got later. */
 export const completeSets = (inventory: readonly string[], sets: readonly CosmeticSet[] = COSMETIC_SETS): number =>
-  sets.filter(s => s.items.every(id => inventory.includes(id))).length;
+  sets.filter(s => s.items.every(id => ADDED_AFTER_SALE.has(id) || inventory.includes(id))).length;

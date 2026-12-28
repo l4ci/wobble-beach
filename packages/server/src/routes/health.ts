@@ -16,7 +16,7 @@ export interface HealthDeps {
    * `economy: 'live'` or `'closed'`, so a failed or deferred opening shows without the log. Absent: the body omits it.
    */
   economyLive?: () => Promise<boolean>;
-  /** Cloudflare's relay (#3004): the body says `relay` with `starting`, `ok`, `failing` or `used-up`. The status stays 200: direct matches go on. Undefined (our own relay): the body omits it. */
+  /** Cloudflare's relay (#3004): the body says `relay` with `starting`, `ok`, `failing`, `used-up` or `fallback` (our own relay took over). The status stays 200: direct matches go on. Undefined (our own relay): the body omits it. */
   relay?: () => string | undefined;
 }
 

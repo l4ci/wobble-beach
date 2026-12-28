@@ -90,7 +90,7 @@ describe('a row of online matches (#2889)', () => {
     let served = 1;
     for (let n = 1; n < 1000; n++) { advance(1000); if (request(a)) served++; }
     expect(served).toBe(240);
-    expect(refused).toHaveBeenLastCalledWith('address', 760, 'requests');
+    expect(refused).toHaveBeenLastCalledWith('address', 760, 'requests', 'own');
     advance(3_600_000);
     expect(request(pair().a)).toHaveLength(1);
   });
@@ -234,7 +234,7 @@ describe('room-bound TURN issuance', () => {
     }
     expect(usernames.size).toBe(1);
     expect(refused).toHaveBeenCalledTimes(10);
-    expect(refused).toHaveBeenLastCalledWith('address', 10, 'requests');
+    expect(refused).toHaveBeenLastCalledWith('address', 10, 'requests', 'own');
     advance(3_600_000);
     expect(user(request(pair(member('same'), member('other')).a))).toEqual(expect.any(String));
   });
@@ -289,7 +289,7 @@ describe('room-bound TURN issuance', () => {
       for (const ice of [(a.got[0] as { ice?: IceServerEntry[] }).ice, joined.ice]) if (user(ice)) users.add(user(ice)!);
     }
     expect(users.size).toBe(100);
-    expect(refused.mock.calls).toEqual([['global', 1], ['global', 2]]);
+    expect(refused.mock.calls).toEqual([['global', 1, undefined, 'own'], ['global', 2, undefined, 'own']]);
     advance(ttl);
     expect(pair(member('h-new'), member('g-new')).joined.ice).toHaveLength(1);
   });
