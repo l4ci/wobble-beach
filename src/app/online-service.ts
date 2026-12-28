@@ -753,8 +753,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       lastStart = null;
       reset();
       const g = attempts.current();
-      // Only the host says who may watch, also in a tournament.
-      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && reserved.role === 'host') r.spectators = d.spectators?.(); });
+      // The host says who may watch; in a tournament both players do.
+      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && (reserved.role === 'host' || reserved.bracket)) r.spectators = d.spectators?.(); });
       if (reserved.role === 'host') {
         match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
