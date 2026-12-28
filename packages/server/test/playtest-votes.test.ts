@@ -110,7 +110,7 @@ describe('2982 what the maintainer reads', () => {
     expect(s.moves.crouch).toEqual({ all: { up: 2, down: 0 }, touch: { up: 1, down: 0 }, keyboard: { up: 1, down: 0 }, gamepad: { up: 0, down: 0 }, bot: { up: 1, down: 0 }, online: { up: 1, down: 0 } });
     expect(s.moves.spike.all).toEqual({ up: 0, down: 1 });
     expect(s.moves.dive.all).toEqual({ up: 0, down: 0 });
-    expect(s.comments).toEqual([{ day: '2026-12-27', device: 'touch', mode: 'bot', comment: rows[0]!.comment }]);
+    expect(s.comments).toEqual([{ day: '2026-12-27', device: 'touch', mode: 'bot', votes: rows[0]!.votes, comment: rows[0]!.comment }]);
   });
   it('prints comments on one line without control characters', () => {
     const text = formatPlaytest(summarizePlaytest(rows, { bot: 7, online: 3 }));

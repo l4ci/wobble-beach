@@ -1,5 +1,5 @@
 import { isPlaytestState, isPlaytestVoteMessage } from './playtest';
-import { isAdminAccounts, isAdminStats } from './admin';
+import { isAdminAccounts, isAdminPlaytest, isAdminStats } from './admin';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
   isAccountLogoutOthersCodeRequest, isAccountLogoutOthersRequest, isAccountSaveCandidates, isAccountSavePoll, isAccountSaveWriteRequest, isAccountSelectionRequest, isSentReply, isSessionReply,
@@ -66,6 +66,7 @@ export const ROUTES = {
   accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, req: isAccountSelectionRequest, res: isAccountSave },
   adminAccounts: { method: 'GET', path: '/admin/accounts', res: isAdminAccounts },
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
+  adminPlaytest: { method: 'GET', path: '/admin/playtest', res: isAdminPlaytest },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
@@ -180,7 +181,7 @@ const INVITATIONS = ROUTES.referralInvitation.path.slice(0, -':code'.length);
 /** The public profile route's fixed part (#2325); its `:publicId` segment makes it a prefix. */
 const PROFILES = ROUTES.publicProfile.path.slice(0, -':publicId'.length);
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
-  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
+  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.adminPlaytest.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
   ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
