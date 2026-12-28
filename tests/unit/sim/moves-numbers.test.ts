@@ -4,7 +4,7 @@ import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, W } from '../../.
 import * as config from '../../../src/config/moves';
 import { CUSTOM_DEFAULT, samePlayRules } from '../../../src/config/rules';
 import { blobGeometry } from '../../../src/render/skins/geometry';
-import { checksumMatch } from '../../../src/sim/checksum';
+import { checksumMatch, FNV_OFFSET, mix } from '../../../src/sim/checksum';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
@@ -121,4 +121,20 @@ describe('a match stays sound at both ends of every range', () => {
     };
     expect(play()).toEqual(play());
   });
+});
+
+/** A recorded match must play as recorded. A red line here means: the change needs a new version of the moves, never a new checksum. */
+it.each([['version 1', 1, 954341463], ['the standard numbers of version 2', MOVES_STANDARD, 61148590]] as const)('%s ends 30 seeded matches in the same checksum as when it was released (#3063)', (_name, moves, released) => {
+  const cfg = configFromRules({ ...rulesOf(moves, 'bot'), setsMode: 5 }), used = new Set<string>();
+  let sum = FNV_OFFSET;
+  for (let seed = 1; seed <= 30; seed++) {
+    const { m, rng } = start(cfg, seed), hand = seededRng(seed + 100);
+    for (let t = 0; t < 6000; t++) {
+      const jumpPressed = hand.next() < 0.15, axis = Math.round((hand.next() * 2 - 1) * 8) / 8;
+      const input = { ...IDLE, axis, jump: jumpPressed || hand.next() < 0.3, jumpPressed, crouch: hand.next() < 0.4, dive: hand.next() < 0.05 };
+      for (const e of stepMatch(m, cfg, [input, IDLE], rng)) if (e.kind === 'move') used.add(e.move);
+    }
+    sum = mix(sum, checksumMatch(m));
+  }
+  expect({ used: [...used].sort(), sum: sum >>> 0 }).toEqual({ used: ['dive', 'down', 'save', 'slide', 'soft', 'spike', 'swing', 'weak'], sum: released });
 });

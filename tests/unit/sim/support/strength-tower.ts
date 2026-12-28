@@ -3,6 +3,7 @@ import { ballG } from '../../../../src/sim/ball';
 import { botControl, pickPlan } from '../../../../src/sim/bot';
 import { hypot } from '../../../../src/sim/math';
 import { restartMatch, stepMatch } from '../../../../src/sim/match';
+import { MOVES_STANDARD } from '../../../../src/config/moves';
 import { MOVES } from '../../../../src/sim/moves';
 import { installMoves } from '../../../../src/sim/moves-port';
 import { predict } from '../../../../src/sim/predict';
@@ -66,7 +67,7 @@ function scriptedPair(tower: boolean, side: Side, rng: Rng): Script {
 /** Share of `matches` that the team with a tower wins against the same team without one, and the share of play it stood. Sides alternate. */
 export function towerWins(matches: number, seed0: number): { wins: number; stood: number } {
   installMoves(MOVES);
-  const cfg = teamConfig(PEOPLE, { moves: 1 });
+  const cfg = teamConfig(PEOPLE, { moves: MOVES_STANDARD });
   let wins = 0, stood = 0, play = 0;
   for (let i = 0; i < matches; i++) {
     const side = (i % 2) as Side, m = freshState(), rng = seededRng(seed0 + i), inputs = [IDLE, IDLE, IDLE, IDLE] as [InputFrame, InputFrame, ...InputFrame[]];
