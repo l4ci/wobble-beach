@@ -51,6 +51,7 @@ export const esCup = {
   'cup.byAbsence': "sin jugar",
   'cup.byLot': "sorteo",
   'cup.wins': "¡Gana {name}!",
+  'cup.prize': "+{n} de oro por ganar el torneo",
   'cup.over': "Torneo terminado",
   'cup.menu': "Menú",
   'cup.new': "Nuevo torneo",

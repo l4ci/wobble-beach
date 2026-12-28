@@ -1,7 +1,8 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, MATCH_LOG_TICKS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type RankedMode, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type Spectators, type WatchKind } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
-import { createTurnCredentials, type TurnLimit, type TurnRefusal } from './turn-credentials';
+import { createRelayAccess, type RelayName, type RelayStatus } from './relay-access';
+import type { TurnLimit, TurnRefusal } from './turn-credentials';
 import type { RelayMonthStore } from './relay-month-store';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
 
@@ -14,7 +15,7 @@ export interface RoomsOptions {
   /** Where the traffic estimate of Cloudflare's relay is kept (#3004). Absent: in memory. */
   relayMonths?: RelayMonthStore;
   /** Receives only a refusal reason, a cumulative counter and the limit behind an `address` refusal, never an address or credential. */
-  onTurnRefused?(reason: TurnRefusal, count: number, limit?: TurnLimit): void;
+  onTurnRefused?(reason: TurnRefusal, count: number, limit: TurnLimit | undefined, relay: RelayName): void;
   /** Idle lifetime for lone rooms and silent pairs. Running matches and pairs that relayed a signal are exempt. */
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
@@ -75,6 +76,12 @@ export interface Rooms {
    * ranked room is flagged: `join` by code is refused unless it reconnects a held seat.
    */
   ranked(member: Member, build: string, accountId: string, turnUser?: string, mode?: RankedMode): RankedResult;
+  /**
+   * Tells the players who wait in the ranked queue whether somebody waits in the other mode of their build (#2926), and only on a change.
+   * One of the two hears it at a time, or both could change and miss each other: from `HINT_AFTER_MS` the one who waits longer, `HINT_TURN_MS`
+   * later the other one instead. The caller runs it every second.
+   */
+  hintOtherMode(): void;
   /** The code of the room `member` is in, if any. */
   codeOf(member: Member): string | undefined;
   /** Issues or reuses TURN only for a current seat in a paired live room. */
@@ -82,7 +89,9 @@ export interface Rooms {
   /** Runs `then` when `turn` can answer `member`: at once, or while new access is on its way from Cloudflare within half a second (#3004). */
   whenTurnReady(member: Member, then: () => void): void;
   /** Cloudflare's relay: whether it gives access. Undefined for our own relay. */
-  relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | undefined;
+  relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | 'fallback' | undefined;
+  /** Both relays for the admin screen (#3007). */
+  relayStatus(): RelayStatus;
   /** Seats with access to Cloudflare's relay now. */
   relaySeats(): number;
   /** The relay players get now (`TURN_PROVIDER`); null: none is set up. */
@@ -110,9 +119,14 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { /** A room with the moves (#2982): nobody may watch it, because a viewer's game does not have them. */ playtest?: boolean; /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { /** A room with the moves (#2982): nobody may watch it, because a viewer's game does not have them. */ playtest?: boolean; /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The key of the same build in the other mode. */ otherKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** When this ranked room was listed. */ listedAt?: number; /** Its host was told that somebody waits in the other mode. */ hinted?: boolean; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
+/** So long a ranked player waits before the hint about the other mode. */
+const HINT_AFTER_MS = 10_000;
+/** So long the player who waits longer has the hint alone, before it goes to the other one. */
+const HINT_TURN_MS = 20_000;
+const rankedKeyOf = (build: string, mode: RankedMode): string => `${build}:${mode}`;
 /** The most ticks a match can have, at normal speed. */
 const MATCH_LONGEST_MS = MATCH_LOG_TICKS / 60 * 1_000;
 const challengeToken = (): string => randomBytes(24).toString('base64url');
@@ -124,9 +138,10 @@ const sameToken = (given: string | undefined, expected: string | undefined): boo
 };
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, relayMonths, onTurnRefused, onRoom }: RoomsOptions): Rooms {
-  const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
+  const own = turn?.cloudflare ? turn.fallback : turn;
+  const relay = own?.secret && own.urls.length && own.metricsUrl ? createRelayOccupancy({ url: own.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
   relay?.start();
-  const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()), relayMonths);
+  const credentials = createRelayAccess(turn, now, onTurnRefused, relay && (() => relay.read()), relayMonths);
   const rooms = new Map<string, Room>();
   /** Codes of challenge rooms by account, so the reservation check reads two short lists, not every room. A listed code may be stale; `hasChallengeReservation` re-checks the room. */
   const challengeCodes = new Map<string, Set<string>>();
@@ -318,7 +333,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       return { code, role: 'host', waiting: true, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
     ranked(member, build, accountId, turnUser, mode = 'classic') {
-      const key = `${build}:${mode}`;
+      const key = rankedKeyOf(build, mode);
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       if (rankedAccounts.has(accountId)) return { error: 'queue-full' };
@@ -335,12 +350,28 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: key, mode, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: key, otherKey: rankedKeyOf(build, mode === 'turbo' ? 'classic' : 'turbo'), listedAt: now(), mode, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       rankedQueue.set(key, code);
       rankedAccounts.set(accountId, code);
       roomOf.set(member, code);
       credentials.prepare();
       return { code, role: 'host', waiting: true, seat, host: member };
+    },
+    hintOtherMode() {
+      const t = now();
+      for (const code of rankedQueue.values()) {
+        const room = rooms.get(code)!, across = rooms.get(rankedQueue.get(room.otherKey!) ?? '');
+        let hint = false;
+        if (across) {
+          const mine = room.listedAt!, theirs = across.listedAt!;
+          const first = mine < theirs || (mine === theirs && room.mode === 'classic');
+          const from = Math.max(Math.min(mine, theirs) + HINT_AFTER_MS, mine, theirs);
+          hint = t >= from && first === t < from + HINT_TURN_MS;
+        }
+        if (hint === !!room.hinted) continue;
+        room.hinted = hint;
+        room.host?.send({ t: 'ranked-other', waiting: hint });
+      }
     },
     codeOf(member) { return roomOf.get(member); },
     turn(member, turnUser) {
@@ -354,8 +385,9 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     },
     whenTurnReady(member, then) { const seat = turnSeat(member); if (seat) credentials.whenReady(member.address, seatKey(seat.room, seat.role), then); else then(); },
     relayState() { return credentials.state(); },
+    relayStatus() { return credentials.status(); },
     relaySeats() { return credentials.seats(); },
-    relayProvider: turn?.cloudflare ? 'cloudflare' : turn?.secret && turn.urls.length ? 'own' : null,
+    get relayProvider() { return credentials.provider(); },
     close() { return credentials.close(); },
     card(code) {
       self.sweep();

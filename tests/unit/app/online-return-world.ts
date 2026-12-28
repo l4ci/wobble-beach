@@ -95,7 +95,7 @@ function createHalls(net: Net) {
       const seats = new Map<string, string>();
       const cup = createOnlineTournament({
         now: () => Date.now(), later: (run, ms) => setTimeout(run, ms), cancel: t => { clearTimeout(t as ReturnType<typeof setTimeout>); },
-        pass: () => Promise.resolve('pass'), connect: connect(page, side), look: () => look(side), seats: { get: t => seats.get(t) ?? null, set: (t, v) => { if (v) seats.set(t, v); else seats.delete(t); } },
+        pass: () => Promise.resolve('pass'), connect: connect(page, side), paid() {}, look: () => look(side), seats: { get: t => seats.get(t) ?? null, set: (t, v) => { if (v) seats.set(t, v); else seats.delete(t); } },
         encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, changed() {}, show() {},
         match: {
           taken: () => inMatch(page.app), state: () => cupPlay(page.app), log: () => cupLog(page.app), quit: () => { page.svc.leave(); },

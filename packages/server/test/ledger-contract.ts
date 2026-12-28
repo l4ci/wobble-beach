@@ -32,10 +32,10 @@ const digest = (n: number) => Buffer.alloc(32, n);
 export const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
 export const limits = 20;
 
-export async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
+export async function withProfile(f: Harness, proof: Harness['proof'], device: string, ...ids: string[]): Promise<void> {
   const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
-  const doc = { key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 };
-  await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+  const docs = ids.map(id => ({ key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 }));
+  await f.store.accounts.select(proof, device, { local: docs, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
 }
 /** A second account with its own device and profile `profileId`. */
 export async function opponent(f: Harness, name: string, profileId: string) {

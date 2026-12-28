@@ -1,7 +1,10 @@
 /** Local calendar dates use month numbers 1–12. The app owns the clock. */
-import type { SeasonId } from '../config/sky';
+import type { SeasonId, ThemeWeekId } from '../config/sky';
+import { daysIn, type CalendarDay } from './calendar';
+import { OPEN_WEEKS, themeWeekOn } from './theme-weeks';
 
-export { SEASON_IDS, type SeasonId } from '../config/sky';
+export { HOLIDAY_IDS, SEASON_IDS, THEME_WEEK_IDS, type HolidayId, type SeasonId, type ThemeWeekId } from '../config/sky';
+export type { CalendarDay } from './calendar';
 
 /** Western Easter Sunday, using the anonymous Gregorian computus. */
 export function easterSunday(y: number): { m: number; d: number } {
@@ -17,11 +20,12 @@ export function easterSunday(y: number): { m: number; d: number } {
 }
 
 /**
- * Inclusive festive windows (#1735): every season lasts at least 14 days and ends on or just after its day. Seasons can
+ * Inclusive festive windows (#1735): every holiday season lasts at least 14 days and ends on or just after its day. Seasons can
  * overlap; all of them are active then. The list puts the later-starting season first, so it wins the scene (the first season
  * that swaps a scenery type wins). Shop and scene use the same windows; deterministic and browser-free.
+ * A theme week (#2950) is a season of seven days between the holidays; `openWeeks` are the ones that run.
  */
-export function activeSeasons(y: number, m: number, d: number): SeasonId[] {
+export function activeSeasons(y: number, m: number, d: number, openWeeks: readonly ThemeWeekId[] = OPEN_WEEKS): SeasonId[] {
   const seasons: SeasonId[] = [];
   if ((m === 12 && d >= 26) || (m === 1 && d <= 8)) seasons.push('newYear');
   if (m === 2 && d <= 14) seasons.push('valentine');
@@ -36,12 +40,10 @@ export function activeSeasons(y: number, m: number, d: number): SeasonId[] {
   if (m === 10 && d >= 18) seasons.push('halloween');
   if (m === 12 && d >= 13 && d <= 26) seasons.push('christmas');
   if (m === 12 || m === 1 || m === 2) seasons.push('winter');
+  const week = themeWeekOn(y, m, d, openWeeks);
+  if (week) seasons.push(week);
   return seasons;
 }
-
-export interface CalendarDay { y: number; m: number; d: number }
-
-const daysIn = (y: number, m: number): number => m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
 
 /** Last calendar day of the run of days on which season `id` is active, counted from the given day (which must be in season). */
 export function seasonLastDay(id: SeasonId, y: number, m: number, d: number): CalendarDay {

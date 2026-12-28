@@ -4,9 +4,11 @@ import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminStats } from '@wobble/shared';
 import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
-import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
+import { cur, collection, demoAdminAccounts, demoAdminConnections, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
-import { t, type TextKey } from '../../../src/i18n';
+import { getLang, t, type TextKey } from '../../../src/i18n';
+import { CONNECT_FAILURE_REASONS } from '@wobble/shared/protocol';
+import { relayStateKey, type RelayStateName } from '../../../src/ui/text-keys';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
 const NOTE = 'View fixture: the real Account window for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
@@ -213,25 +215,33 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   click(`#admin-tab-${tab}`);
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
+const FULL = { bytes: 350_000_000_000, limit: 350_000_000_000, resets: '2027-01-01' };
+type Connections = ReturnType<typeof demoAdminConnections>;
+const setConnections = ({ relay, month, outcomes }: { relay?: Partial<Connections['relay']>; month?: Connections['month']; outcomes?: Partial<Connections['outcomes']> } = {}) => (): void => {
+  const demo = demoAdminConnections();
+  setAdmin({ allowed: true, connectionsStatus: 'ready', connections: { ...demo, relay: { ...demo.relay, ...relay }, month: month === undefined ? demo.month : month, outcomes: { ...demo.outcomes, ...outcomes } } })();
+};
+const relayState = (state: RelayStateName) => (): string => t(relayStateKey(state), { date: new Date('2027-01-01').toLocaleDateString(getLang(), { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
-  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
-  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : 'home'),
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : id === 'admin-connections' ? 'connections' : 'home'),
 });
 const adminCases: LibraryCase[] = [
   {
     ...decl('admin-tile'), title: 'Admin · number tile', group: 'Controls', owners: ['admin-tile'], capabilities: 'Canonical tile renderer with controlled numbers, unavailable values and sizes.', presentation: 'atom',
     description: 'The canonical label, number and optional sub-line used by all four admin panels.',
-    sources: [src('admin.ts', 'adminTile', '.admin-tile')],
+    sources: [{ file: 'src/ui/components/admin-tile.ts', symbol: 'adminTile', selector: '.admin-tile' }],
     expectations: [
       { state: 'number', selector: '[data-tile="number"]', text: '123' },
       { state: 'zero', selector: '[data-tile="zero"]', text: '0' },
       { state: 'unavailable', selector: '[data-tile="unavailable"]', text: key('admin.unavailable') },
       { state: 'size', selector: '.admin-tile:has([data-tile="size"]) small', text: () => t('admin.bytes', { value: '1048576' }) },
+      { state: 'word', selector: '[data-tile="word"][data-word]', text: key('admin.connections.active.own') },
     ],
     mount: async fixture => {
-      const { adminTile } = await import('../../../src/ui/screens/admin');
-      fixture.card.innerHTML = `<dl style="width:220px">${adminTile(t('admin.tracking.visitors'), '123', 'data-tile="number"')}${adminTile(t('admin.tracking.visitors'), '0', 'data-tile="zero"')}${adminTile(t('admin.tracking.visitors'), t('admin.unavailable'), 'data-tile="unavailable"')}${adminTile(t('admin.storage.databaseBytes'), '1 MiB', 'data-tile="size"', t('admin.bytes', { value: '1048576' }))}</dl>`;
+      const { adminTile } = await import('../../../src/ui/components/admin-tile');
+      fixture.card.innerHTML = `<dl style="width:220px">${adminTile(t('admin.tracking.visitors'), '123', 'data-tile="number"')}${adminTile(t('admin.tracking.visitors'), '0', 'data-tile="zero"')}${adminTile(t('admin.tracking.visitors'), t('admin.unavailable'), 'data-tile="unavailable"')}${adminTile(t('admin.storage.databaseBytes'), '1 MiB', 'data-tile="size"', t('admin.bytes', { value: '1048576' }))}${adminTile(t('admin.connections.active'), t('admin.connections.active.own'), 'data-word data-tile="word"')}</dl>`;
     },
   },
   ...(['admin-home', 'admin-system'] as const).map(id => adminCase(id, id === 'admin-home' ? 'Admin · Home' : 'Admin · System', 'Beach board panel with the current figures and every request state.', [
@@ -262,6 +272,34 @@ const adminCases: LibraryCase[] = [
     { state: 'denied', selector: '#admin-accounts-next[hidden]' },
     { state: 'rate-limited', selector: '#admin-accounts-status', text: key('admin.accountList.rate-limited'), act: setAdmin({ allowed: true, accounts: null, accountsStatus: 'rate-limited' }) },
     { state: 'rate-limited', selector: '#admin-refresh:disabled' },
+  ]),
+  adminCase('admin-connections', 'Admin · connections and relay', 'The relay in use and why, the estimated amount of the month, the share over the relay and the failed connections by reason.', [
+    { state: 'ready', selector: '[data-connections="month"] [data-estimate]', text: '86', act: setConnections() },
+    { state: 'ready', selector: '[data-relay-state]:not(.ac-note)', text: key('admin.connections.state.cloudflare-ok') },
+    { state: 'ready', selector: '[data-connections="outcomes"] [data-share]', text: '13' },
+    { state: 'limit-reached', selector: '.ac-note[data-relay-state]', text: relayState('cloudflare-used-up'), act: setConnections({ relay: { cloudflare: 'used-up' }, month: FULL }) },
+    { state: 'fault', selector: '.ac-note[data-relay-state]', text: relayState('cloudflare-failing'), act: setConnections({ relay: { cloudflare: 'failing' } }) },
+    { state: 'no-key', selector: '.ac-note[data-relay-state]', text: relayState('cloudflare-no-key'), act: setConnections({ relay: { cloudflare: 'no-key' } }) },
+    { state: 'starting', selector: '.ac-note[data-relay-state]', text: relayState('cloudflare-starting'), act: setConnections({ relay: { cloudflare: 'starting' } }) },
+    { state: 'own-limit-reached', selector: '.ac-note[data-relay-state]', text: relayState('own-used-up'), act: setConnections({ relay: { active: 'own', cloudflare: 'used-up' }, month: FULL }) },
+    { state: 'own-fault', selector: '.ac-note[data-relay-state]', text: relayState('own-failing'), act: setConnections({ relay: { active: 'own', cloudflare: 'failing' } }) },
+    { state: 'own-no-key', selector: '.ac-note[data-relay-state]', text: relayState('own-no-key'), act: setConnections({ relay: { active: 'own', cloudflare: 'no-key' } }) },
+    { state: 'own-starting', selector: '.ac-note[data-relay-state]', text: relayState('own-starting'), act: setConnections({ relay: { active: 'own', cloudflare: 'starting' } }) },
+    { state: 'own-only', selector: '[data-relay-state]:not(.ac-note)', text: relayState('own'), act: setConnections({ relay: { active: 'own', cloudflare: null }, month: null }) },
+    { state: 'own-only', selector: '[data-connections="month"]', text: key('admin.connections.monthNone'), absent: '#admin-connections [data-singles]' },
+    { state: 'no-relay', selector: '.ac-note[data-relay-state]', text: relayState('none'), act: setConnections({ relay: { active: null, cloudflare: null }, month: null }) },
+    { state: 'few-connections', selector: '[data-connections="outcomes"] .ac-note', text: () => t('admin.connections.unsure', { min: 100 }), act: setConnections({ outcomes: { opened: 24, relayed: 5, failures: [{ reason: 'timeout', count: 2 }] } }) },
+    { state: 'small-amount', selector: '[data-connections="month"] [data-estimate]', text: '<', act: setConnections({ month: { ...FULL, bytes: 4e6 } }) },
+    { state: 'empty', selector: '[data-connections="outcomes"]:not(:has(.admin-referrers))', text: key('admin.connections.noFailures'), act: setConnections({ month: { ...FULL, bytes: 0 }, outcomes: { opened: 0, relayed: 0, failures: [] } }) },
+    { state: 'all-reasons', selector: '[data-connections="outcomes"] .admin-referrers > div:nth-child(14)', text: key('admin.connections.reason.handshake-error'), act: setConnections({ outcomes: { failures: CONNECT_FAILURE_REASONS.map((reason, i) => ({ reason, count: 14 - i })) } }) },
+    { state: 'other-reason', selector: '[data-connections="outcomes"] .admin-referrers', text: key('admin.connections.reason.other'), act: setConnections({ outcomes: { failures: [{ reason: 'timeout', count: 5 }, { reason: 'from-a-newer-server', count: 2 }] } }) },
+    { state: 'idle', selector: '#admin-connections-status', text: key('admin.idle'), act: setAdmin({ connections: null, connectionsStatus: 'idle' }) },
+    { state: 'loading', selector: '#admin-connections-status', text: key('admin.connections.loading'), act: setAdmin({ connections: null, connectionsStatus: 'loading' }) },
+    { state: 'loading', selector: '#admin-connections-body[aria-busy="true"]:empty' },
+    { state: 'error', selector: '#admin-connections-status', text: key('admin.connections.error'), act: setAdmin({ connections: null, connectionsStatus: 'error' }) },
+    { state: 'rate-limited', selector: '#admin-connections-status', text: key('admin.rate-limited'), act: setAdmin({ connections: null, connectionsStatus: 'rate-limited' }) },
+    { state: 'rate-limited', selector: '#admin-refresh:disabled' },
+    { state: 'denied', selector: '#admin-connections[hidden]', act: setAdmin({ allowed: false }) },
   ]),
   adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error, denied (role loss) and rate-limited (429: Refresh off until Retry-After).', [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },

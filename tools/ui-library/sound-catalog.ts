@@ -130,7 +130,7 @@ export const SOUNDS: SoundEntry[] = [
   ...(Object.keys(UI_RECIPES) as UiSound[]).map(ui),
   ...(Object.keys(REWARD_RECIPES) as RewardSound[]).map(reward),
   scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
-  scenery('splash', 'Splash', 'The player taps the sea.', 'splash'),
+  scenery('splash', 'Splash', 'The player taps the sea, or the lighthouse keeper who fishes in the cove.', 'splash'),
   scenery('sun', 'Sun ding', 'The player taps the sun.', 'sunDing'),
   scenery('flag', 'Flag flap', 'The player taps a corner flag.', 'flagFlap'),
   scenery('gull', 'Gull cry', 'The player taps a gull.', 'gullCry'),
@@ -145,6 +145,11 @@ export const SOUNDS: SoundEntry[] = [
   scenery('dolphin', 'Dolphin splash', 'The player taps the dolphin.', 'dolphinSplash'),
   scenery('post', 'Post knock', 'The player taps the net post.', 'postKnock'),
   scenery('cloud', 'Cloud fwump', 'The player taps a cloud.', 'cloudFwump'),
+  scenery('cat', 'Cat purr', 'The player taps the cat on the roof of the City Court.', 'catPurr'),
+  scenery('glass', 'Glass bell', 'The player taps the flower of the Moon Base.', 'glassRing'),
+  scenery('dog', 'Prairie dog', 'The player taps a prairie dog that looks out in the Canyon.', 'dogWhistle'),
+  scenery('cuckoo', 'Cuckoo', 'The player taps the shutters of the right chalet in the snow arena.', 'cuckooCall'),
+  scenery('dragon', 'Dragon bubbles', 'The player taps the water lily on the lake before the dragon comes up.', 'dragonBubbles'),
 ];
 
 export interface Sequence { id: string; label: string; steps: { at: number; code: string }[] }

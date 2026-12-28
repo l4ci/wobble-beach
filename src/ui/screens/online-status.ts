@@ -86,6 +86,8 @@ export interface StatusModel {
   canQuickInstead: boolean;
   /** The server does not offer Ranked Turbo (#2926): Classic instead, an explicit choice. */
   canClassicInstead: boolean;
+  /** Ranked search: somebody waits in this other mode (#2926). Changing to it is an explicit choice. */
+  switchTo: RankedMode | null;
   /** Ranked needs an account: the way to sign in. */
   canSignIn: boolean;
   /** Retry runs the same search, room or join again after a failed attempt. */
@@ -105,6 +107,7 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
       const mode = v.conn.rankedMode;
       model.title = mode ? t('online.status.rankedSearchingIn', { mode: modeName(mode) }) : t('online.status.rankedSearching');
       model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
+      if (mode && v.conn.otherWaits) model.switchTo = mode === 'turbo' ? 'classic' : 'turbo';
     }
   }
   model.canStandard = !!v.playlist && !!model.canBot;
@@ -119,7 +122,7 @@ export function statusModel(v: OnlineView, showLevel: boolean, now?: number): St
 
 function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, spinning: false, canQuickInstead: false, canClassicInstead: false, canSignIn: false, canRetry: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, canStandard: false, busy: false, spinning: false, canQuickInstead: false, canClassicInstead: false, switchTo: null, canSignIn: false, canRetry: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -162,6 +165,7 @@ const HTML = `<div id="m-online-status" class="cv" hidden>
     <div class="ostitle" id="os-title" role="status"></div>
     <div class="osdetail" id="os-detail"></div>
     <div class="osrating" id="os-rating" hidden></div>
+    <div class="osother" id="os-other" hidden></div>
     <div class="osroom" id="os-room">
       <div class="oscode" id="os-code" hidden></div>
       <div class="osurl" id="os-url" hidden>
@@ -177,6 +181,7 @@ const HTML = `<div id="m-online-status" class="cv" hidden>
       <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
       <button class="btn" id="os-bot" data-i18n="online.status.bot" hidden></button>
       <button class="btn" id="os-quick-instead" data-i18n="online.status.quickInstead" hidden></button>
+      <button class="btn" id="os-switch" hidden></button>
       <button class="btn" id="os-classic" data-i18n="online.status.classicInstead" hidden></button>
       <button class="btn primary" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
       <button class="btn primary" id="os-share" data-i18n="online.status.share" hidden></button>
@@ -310,12 +315,17 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
     $('os-classic').hidden = !m.canClassicInstead;
+    const other = m.switchTo && { mode: modeName(m.switchTo) };
+    // The hint can go while the button has the focus: Cancel stays.
+    if (!other && document.activeElement === $('os-switch')) $('os-back').focus();
+    set('os-other', other && t('online.status.otherWaiting', other));
+    set('os-switch', other && t('online.status.switchMode', other));
     $('os-signin').hidden = !m.canSignIn || !ctx.cloud?.account;
     $('os-retry').hidden = !m.canRetry;
     // One next step leads each failure; secondary ways out remain available.
     const primaryActions = m.kind === 'failed'
       ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : m.canClassicInstead ? 'os-classic' : 'os-quick-instead']
-      : ['os-start', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
+      : ['os-start', 'os-switch', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
     const link = m.showLink ? roomLink(location, ctx.query.online.conn.code) : null;
     if (m.showLink) showUrl(link); else if (!m.canShare) showUrl(null);
@@ -360,6 +370,10 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   });
   // Hides itself with the new search, like Retry below.
   $('os-classic').addEventListener('click', () => { ctx.actions.online.ranked('classic'); $('os-back').focus(); });
+  $('os-switch').addEventListener('click', () => {
+    const { switchTo } = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression);
+    if (switchTo) { ctx.actions.online.ranked(switchTo); $('os-back').focus(); }
+  });
   $('os-signin').addEventListener('click', () => ctx.cloud?.account.open());
   // Retry hides itself with the new search: the focus moves to Cancel, which stays.
   $('os-retry').addEventListener('click', () => { ctx.actions.online.retry(); $('os-back').focus(); });

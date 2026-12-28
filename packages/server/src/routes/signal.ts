@@ -12,6 +12,8 @@ import type { WatchHub } from '../watch';
 import { guarded, socketFailed } from '../socket-guard';
 
 const SWEEP_EVERY_MS = 10_000;
+/** How often the ranked queue looks for somebody who waits in the other mode (#2926). */
+const HINT_EVERY_MS = 1000;
 
 /**
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
@@ -27,7 +29,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   app.addHook('onResponse', async req => { reservations.get(req)?.(); reservations.delete(req); });
   let turnRefusal: 'address' | 'global' | undefined;
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ onRoom: watch?.room, turn, relayMonths: clock.relayMonths, onTurnRefused: (reason, count, limit) => { turnRefusal = reason; console.info(JSON.stringify({ event: 'turn-refused', reason, limit, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { waitingRanked.delete(m); m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
+  const rooms = createRooms({ onRoom: watch?.room, turn, relayMonths: clock.relayMonths, onTurnRefused: (reason, count, limit, relay) => { turnRefusal = reason; console.info(JSON.stringify({ event: 'turn-refused', relay, reason, limit, count })); }, now: clock.now, idleMs: clock.idleMs, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: (ms, reason = 'expired') => { for (const m of ms) { waitingRanked.delete(m); m.send({ t: 'error', code: reason }); sockets.get(m)?.socket.close(1000, 'room expired'); } } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -80,6 +82,8 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     for (const [m, live] of sockets) if (!rooms.has(m) && clock.now() - live.lastMessage >= clock.idleMs) live.socket.close(1000, 'idle');
   }, SWEEP_EVERY_MS);
   timer.unref();
+  const hints = setInterval(() => { rooms.hintOtherMode(); }, HINT_EVERY_MS);
+  hints.unref();
   // Liveness: every browser answers a ping on its own, so a live socket stays open however quiet it is, and one whose peer vanished without a close is dropped.
   const pinger = setInterval(() => {
     for (const live of sockets.values()) {
@@ -89,7 +93,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     }
   }, clock.pingMs);
   pinger.unref();
-  app.addHook('onClose', async () => { clearInterval(timer); clearInterval(pinger); await rooms.close(); });
+  app.addHook('onClose', async () => { clearInterval(timer); clearInterval(hints); clearInterval(pinger); await rooms.close(); });
 
   app.get('/signal', {
     websocket: true,

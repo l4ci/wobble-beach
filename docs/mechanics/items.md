@@ -249,6 +249,19 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | wizardrobe | body | 240 | Starfish | ![wizardrobe](../item-images/wizardrobe.png) | – | – |
 | flamingohood | head-top | 130 | Shell | ![flamingohood](../item-images/flamingohood.png) | – | – |
 | flamingobody | body | 240 | Starfish | ![flamingobody](../item-images/flamingobody.png) | – | – |
+| dragonhood | head-top | 130 | Shell | ![dragonhood](../item-images/dragonhood.png) | – | – |
+| dragonflame | mouth | 90 | Shell | ![dragonflame](../item-images/dragonflame.png) | – | – |
+| dragonbody | body | 240 | Starfish | ![dragonbody](../item-images/dragonbody.png) | – | – |
+| alienantennae | head-top | 130 | Shell | ![alienantennae](../item-images/alienantennae.png) | – | – |
+| alieneyes | eyes | 90 | Shell | ![alieneyes](../item-images/alieneyes.png) | – | – |
+| aliensuit | body | 240 | Starfish | ![aliensuit](../item-images/aliensuit.png) | – | – |
+| clownwig | hair | 110 | Shell | ![clownwig](../item-images/clownwig.png) | – | – |
+| clownsuit | body | 240 | Starfish | ![clownsuit](../item-images/clownsuit.png) | – | – |
+| farmerhat | head-top | 130 | Shell | ![farmerhat](../item-images/farmerhat.png) | – | – |
+| farmerstraw | mouth | 20 | Pebble | ![farmerstraw](../item-images/farmerstraw.png) | – | – |
+| farmeroveralls | body | 240 | Starfish | ![farmeroveralls](../item-images/farmeroveralls.png) | – | – |
+| hardhat | head-top | 130 | Shell | ![hardhat](../item-images/hardhat.png) | – | – |
+| buildervest | body | 240 | Starfish | ![buildervest](../item-images/buildervest.png) | – | – |
 
 ## Level rewards
 
@@ -369,3 +382,25 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:compass | 220 | Starfish | – | ![ball:compass](../item-images/ball%253Acompass.png) |
 | ball:golf | 40 | Pebble | – | ![ball:golf](../item-images/ball%253Agolf.png) |
 | ball:robot | 220 | Starfish | – | ![ball:robot](../item-images/ball%253Arobot.png) |
+| ball:hearts | 110 | Shell | valentine | ![ball:hearts](../item-images/ball%253Ahearts.png) |
+| ball:fireworks | 110 | Shell | newYear | ![ball:fireworks](../item-images/ball%253Afireworks.png) |
+| ball:luckycoin | 110 | Shell | stPatrick | ![ball:luckycoin](../item-images/ball%253Aluckycoin.png) |
+| ball:sushi | 110 | Shell | – | ![ball:sushi](../item-images/ball%253Asushi.png) |
+| ball:dragonfruit | 110 | Shell | – | ![ball:dragonfruit](../item-images/ball%253Adragonfruit.png) |
+| ball:lollipop | 40 | Pebble | – | ![ball:lollipop](../item-images/ball%253Alollipop.png) |
+| ball:stitched | 40 | Pebble | – | ![ball:stitched](../item-images/ball%253Astitched.png) |
+| ball:bowling | 110 | Shell | – | ![ball:bowling](../item-images/ball%253Abowling.png) |
+| ball:marble | 110 | Shell | – | ![ball:marble](../item-images/ball%253Amarble.png) |
+| ball:vinyl | 110 | Shell | – | ![ball:vinyl](../item-images/ball%253Avinyl.png) |
+| ball:yarn | 110 | Shell | – | ![ball:yarn](../item-images/ball%253Ayarn.png) |
+| ball:turtle | 110 | Shell | – | ![ball:turtle](../item-images/ball%253Aturtle.png) |
+| ball:ladybird | 110 | Shell | – | ![ball:ladybird](../item-images/ball%253Aladybird.png) |
+| ball:hedgehog | 220 | Starfish | – | ![ball:hedgehog](../item-images/ball%253Ahedgehog.png) |
+| ball:galaxy | 220 | Starfish | – | ![ball:galaxy](../item-images/ball%253Agalaxy.png) |
+| ball:ringedplanet | 220 | Starfish | – | ![ball:ringedplanet](../item-images/ball%253Aringedplanet.png) |
+| ball:saucer | 220 | Starfish | – | ![ball:saucer](../item-images/ball%253Asaucer.png) |
+| ball:honeycomb | 110 | Shell | – | ![ball:honeycomb](../item-images/ball%253Ahoneycomb.png) |
+| ball:dragonegg | 220 | Starfish | – | ![ball:dragonegg](../item-images/ball%253Adragonegg.png) |
+| ball:tyre | 110 | Shell | – | ![ball:tyre](../item-images/ball%253Atyre.png) |
+| ball:haybale | 40 | Pebble | – | ![ball:haybale](../item-images/ball%253Ahaybale.png) |
+| ball:fossil | 110 | Shell | – | ![ball:fossil](../item-images/ball%253Afossil.png) |

@@ -162,6 +162,25 @@ describe('connectPeer: reserved challenge', () => {
     expect(FakePeerConnection.all[0]!.config).toMatchObject({ iceServers: [ICE[0], { urls: 'turn:relay.test', username: 'u', credential: 'p' }] });
   });
 
+  it('connects two players who got access from different relays (#3004)', async () => {
+    const relays = { host: { urls: ['turn:turn.cloudflare.com:3478?transport=udp'], username: 'opaque', credential: 'c' }, guest: { urls: ['turn:relay.test:3478?transport=udp'], username: '1800000300:id', credential: 'o' } };
+    const sides = (['host', 'guest'] as const).map(role => { const sig = fakeSignaling(); return { role, sig, r: track(start(sig, { role, code: 'ABCD', reserved: { seat: `${role}-seat` }, turn: {} })) }; });
+    const [host, guest] = sides as [typeof sides[0], typeof sides[0]];
+    for (const { role, sig } of sides) {
+      sig.emit({ t: 'joined', code: 'ABCD', role, peer: true }); await flush();
+      const request = sig.sent.find(m => m.t === 'turn');
+      if (request?.t !== 'turn') throw new Error('TURN request missing');
+      sig.emit({ t: 'turn', request: request.request, ice: [relays[role]] }); await flush();
+    }
+    const last = (sig: FakeSignaling) => { const m = sig.sent.at(-1); if (m?.t !== 'signal') throw new Error('signal missing'); return m; };
+    guest.sig.emit(last(host.sig)); await flush();
+    host.sig.emit(last(guest.sig)); await flush();
+    const pcs = (['host', 'guest'] as const).map(role => FakePeerConnection.all.find(pc => JSON.stringify(pc.config).includes(relays[role].urls[0]!))!);
+    expect(pcs[0]).not.toBe(pcs[1]);
+    pcs[0]!.channel!.open(); const dc = new FakeDataChannel('wobble'); pcs[1]!.incoming(dc); dc.open(); await flush();
+    expect([host.r.state, guest.r.state]).toEqual(['ok', 'ok']);
+  });
+
   it('refuses a reserved join if the server assigns the other role', async () => {
     const sig = fakeSignaling();
     const r = track(start(sig, { role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' } }));
@@ -817,6 +836,14 @@ describe('connectPeer: ranked (#1330)', () => {
     const sig = fakeSignaling();
     track(start(sig, rankedOpts()));
     expect(sig.sent).toEqual([{ t: 'ranked', build: 'b1', pass: 'P1' }]);
+  });
+
+  it('2926 hands on whether somebody waits in the other ranked mode', () => {
+    const sig = fakeSignaling(), heard: boolean[] = [], opts = rankedOpts();
+    track(start(sig, { ...opts, ranked: { ...opts.ranked, onOtherMode: (waiting: boolean) => { heard.push(waiting); } } } as ConnectOverrides));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'ranked-other', waiting: true }); sig.emit({ t: 'ranked-other', waiting: false });
+    expect(heard).toEqual([true, false]);
   });
 
   it('hands the ticket on, also after the channel is open', async () => {
