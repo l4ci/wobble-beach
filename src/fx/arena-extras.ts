@@ -31,7 +31,7 @@ function follow(e: ArenaExtra, match: ExtraMatch, reducedMotion: boolean | undef
   e.call = next(e.call, cuckooSeconds(e.calls) * EXTRA_TICKS_PER_SECOND);
   if (match.setBreak > e.setBreak) {
     e.setBreak = match.setBreak;
-    if (!reducedMotion) { e.call = 0; e.calls = match.setBreak; e.tap = -1; }
+    if (e.id === 'cuckoo' && !reducedMotion) { e.call = 0; e.calls = match.setBreak; e.tap = -1; }
   }
   e.smashes = match.smashes;
   if (match.scorer && match.scorer !== e.to) { e.from = e.to; e.to = match.scorer; e.tint = 0; } else e.tint = Math.min(TINT_TICKS, e.tint + 1);

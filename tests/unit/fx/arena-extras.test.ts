@@ -315,6 +315,17 @@ describe('the cuckoo', () => {
     env.match = { ...START, identity: 2, setBreak: 1 }; tick();
     expect(st.extra).toMatchObject({ call: 0, calls: 1 });
   });
+  it('is the only figure that the set break calls: the others answer a tap, and a running answer goes on', () => {
+    for (const arena of ['city', 'moon', 'jungle', 'cove'] as const) {
+      const { st, env, tick } = world(arena);
+      tick(); expect(tapExtra(st), arena).toBe(true); tick(10);
+      env.match = { ...START, setBreak: 1 }; tick();
+      expect(st.extra, arena).toMatchObject({ call: -1, tap: 11 });
+      tick(ARENA_EXTRAS[arena]!.tapSeconds * SECOND);
+      expect(st.extra!.tap, arena).toBe(-1);
+      expect(tapExtra(st), arena).toBe(true);
+    }
+  });
   it('ignores a tap while it calls, and stays in with reduced motion', () => {
     const { st, env, tick } = world('snow');
     tick(); env.match = { ...START, setBreak: 1 }; tick();
