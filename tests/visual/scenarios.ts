@@ -691,8 +691,8 @@ export const SCENARIOS: Scenario[] = [
       await stubApi(context, { session: KONTO_SESSION, rest: 503, answer: (route, path) => {
         if (path === '/api/v4/account/saves') return route.fulfill({ json: { device: { collection: achievementRewardDocs, revision: 3, linked: true }, account: { collection: achievementRewardDocs, revision: 3 }, economy: 'live' } });
         if (path === '/api/account/economy/p1') return route.fulfill({ json: { live: true, gold: 100, xp: 900, owned: [], revision: 1 } });
-        // Server facts for the visible counted rows; the rally stays frozen at zero.
-        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: { games: 4, wins: 4, points: 4, touches: 4, smashes: 4, smashgame: 4 } } });
+        // Server facts for the visible counted rows; it has not counted a rally yet, so that gold waits (#2937).
+        if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: { games: 4, wins: 4, points: 3, touches: 4, smashes: 4, smashgame: 3, rally: 4 } } });
         return undefined;
       } });
     },
@@ -707,7 +707,7 @@ export const SCENARIOS: Scenario[] = [
       await expect(wins.locator('.ach-gold')).toContainText('+100');
       await expect(rally).not.toHaveClass(/locked/);
       await expect(rally.locator('.pips .on')).toHaveCount(2);
-      await expect(rally.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(rally.locator('.ach-reward-pending')).toHaveText('Gold erst nach Serverbestätigung');
       await expect(rally.locator('button')).toHaveCount(0);
       await expectWholeTitles(page);
     },

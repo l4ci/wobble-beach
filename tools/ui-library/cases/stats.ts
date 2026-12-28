@@ -8,6 +8,7 @@ import { cloudOf } from '../cloud-fixture';
 import { economyPorts, screenModel, settleClaims, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
+import { ACH_TIERS } from '../../../src/data/achievement-tiers';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
@@ -22,6 +23,10 @@ const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, cap
 let handle: StatsHandle | null = null;
 let showPendingRewards: ((offline: boolean) => void) | null = null;
 let showKnownRewards: ((offline: boolean) => void) | null = null;
+/** What the server always sends: every achievement it counts can pay all its tiers; here it has reached the first tier of each. */
+const COUNTED = ACH_TIERS.filter(a => !a.reported);
+const ALL_PAYABLE = Object.fromEntries(COUNTED.map(a => [a.id, a.thresholds.length])), COUNTED_ONCE = Object.fromEntries(COUNTED.map(a => [a.id, 1]));
+
 async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: StatsTab, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers, outfit?: readonly string[]): Promise<void> {
   const [{ mountStats }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/stats'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
@@ -122,7 +127,7 @@ export const stats: LibraryCase[] = [
       { state: 'reward-offline', selector: '#pf-ach [data-ach="wins"] .ach-gold', text: '+100', also: '#pf-ach [data-ach="wins"] .ach-claim:disabled', act: () => showKnownRewards!(true) },
       { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.ach.awaitingGold'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
       { state: 'reward-pending-offline', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.shop.needsConnection'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(true) },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { wins: 1, rally: 1, goldearned: 1 }, payableTiers: { wins: 4, rally: 4, goldearned: 4 }, reported: { replays: 1 }, counts: { rally: 12, goldearned: 700 }, claimed: { rally: 2, replays: 1 } }),
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { ...COUNTED_ONCE, comebacks: 0, clean: 0, tours: 0 }, payableTiers: ALL_PAYABLE, reported: { replays: 1 }, counts: { rally: 12, goldearned: 700 }, claimed: { rally: 2, replays: 1 } }),
   },
   {
     ...meta, ...decl('stats-achievement-claim-offline'), title: 'Stats · achievement claim without a connection',
