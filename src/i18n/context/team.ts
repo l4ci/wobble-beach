@@ -1,0 +1,13 @@
+/** Translator notes: the set-up screen of a match of two against two on one device (#3000). */
+export const ctxTeam = {
+  'team.title': 'Title of the screen for a match of two against two on one device. Keep under 14 characters.',
+  'team.lead': 'Top line of the 2v2 screen on a computer: a tap on one of the four places changes who plays there; another person joins with the jump button of a free keyboard half or gamepad. Keep under 95 characters.',
+  'team.leadPhone': 'Top line of the 2v2 screen on a phone without a gamepad. Keep under 50 characters.',
+  'team.left': 'Label of the left side of the court on the 2v2 screen. Keep under 10 characters.',
+  'team.right': 'Label of the right side of the court on the 2v2 screen. Keep under 10 characters.',
+  'team.bots': 'Label in front of the choice easy, medium, hard for all computer players. Keep under 10 characters.',
+  'team.who': 'Title of the small dialog that opens for one place on the court. Keep under 24 characters.',
+  'team.newPlayer': 'Second line of a control nobody uses yet: picking it adds a person. Keep under 18 characters.',
+  'team.note': 'Under the 2v2 settings: such a match pays nothing yet. Keep under 65 characters.',
+  'team.change': 'Screen reader label of a place: {place} is the side (Left or Right), {name} who plays there.',
+};

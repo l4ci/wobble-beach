@@ -8,15 +8,17 @@ import { dismissStack } from '../dismiss-stack';
  * A menu (#2888) has no close button; `first` names the row that gets the focus.
  */
 export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
-  const { pop, host, opener } = parts;
+  const { pop, host } = parts;
+  let { opener } = parts;
   const setBackgroundInert = (inert: boolean): void => {
     for (const child of [...host.children] as HTMLElement[]) if (child !== pop) child.inert = inert;
   };
   let shown = false;
   let leaveStack: (() => void) | null = null;
-  /** False when it was already open. */
-  function open(): boolean {
+  /** False when it was already open. `from`: the button that opened it, when several can. */
+  function open(from = parts.opener): boolean {
     if (shown) return false;
+    opener = from;
     shown = true;
     setBackgroundInert(true);
     pop.hidden = false; opener.setAttribute('aria-expanded', 'true');

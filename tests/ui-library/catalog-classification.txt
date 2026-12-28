@@ -373,6 +373,7 @@ stats-purist composition
 stats-seasonal-wardrobe composition
 stats-stats composition
 tab-row per-state-atom
+team-setup composition
 tilt-hud per-state-atom
 time-left per-state-atom
 toggle-switch per-state-atom
