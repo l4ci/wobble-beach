@@ -1,4 +1,5 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y } from '../config/constants';
+import { isMovesRules, sameMoves, type MoveNumbers, type MovesRules } from '../config/moves';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import type { BlobState, Control, InputFrame, MatchConfig, MatchState, PerPlace, Place } from './types';
@@ -12,6 +13,10 @@ export const STAND: Shape = { lowY: BLOB_LOW_Y, lowR: BLOB_R_LOW, upY: BLOB_UP_Y
  * loads with a playtest. A match without `MatchConfig.moves` takes none of these paths.
  */
 export interface MovesSim {
+  /** The numbers of this match. */
+  readonly n: MoveNumbers;
+  /** The same moves with the numbers of other rules. */
+  of(r: MovesRules): MovesSim;
   /** Fresh move state at every serve. */
   reset(b: BlobState): void;
   /** Keeps presses that fall into a hit-stop. */
@@ -25,9 +30,6 @@ export interface MovesSim {
   hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void;
 }
 
-/** Version of the moves a match was played with, as its rules record it. */
-export const MOVES_VERSION = 1;
-
 /**
  * Takes the state of the moves off a wobble. The one place that does it: a serve without moves and every copy from a match without
  * them come here, so a playtest leaves nothing behind that a later match would carry in its checksum or its figure.
@@ -38,11 +40,13 @@ export function clearMoves(b: BlobState): void {
   if (c.low !== undefined || c.long !== undefined || c.cool !== undefined) { delete c.low; delete c.long; delete c.cool; }
 }
 
-let installed: MovesSim | null = null;
+let installed: MovesSim | null = null, last: { rules: MovesRules; moves: MovesSim } | null = null;
 /** Called by whoever plays or checks a playtest match, once `sim/moves.ts` is loaded. */
-export function installMoves(moves: MovesSim): void { installed = moves; }
-/** The moves of version `v`. Throws rather than play the match with the wrong rules. */
-export function movesOf(v: number): MovesSim {
-  if (v !== MOVES_VERSION || !installed) throw new Error(`moves ${v} are not loaded`);
-  return installed;
+export function installMoves(moves: MovesSim): void { installed = moves; last = null; }
+/** The moves of a match with these rules. Throws rather than play the match with the wrong ones. */
+export function movesOf(rules: MovesRules): MovesSim {
+  if (!installed || !isMovesRules(rules)) throw new Error(`moves ${JSON.stringify(rules)} are not loaded`);
+  // The config of a running match is built again and again: the same rules give the same object.
+  if (!last || !sameMoves(last.rules, rules)) last = { rules, moves: installed.of(rules) };
+  return last.moves;
 }

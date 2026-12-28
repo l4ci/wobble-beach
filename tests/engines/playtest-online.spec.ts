@@ -1,3 +1,4 @@
+import { MOVES_STANDARD } from '../../src/config/moves';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
 import { appUrl, closeOpenedPages, openApp, type Side } from './online-player';
@@ -43,7 +44,7 @@ async function bothMove(...pages: Page[]): Promise<void> {
   for (const p of pages) await expect.poll(() => did(p), { timeout: 30_000 }).toEqual(all);
   const from = (await state(pages[0]!)).ticks;
   await expect.poll(async () => (await state(pages[0]!)).ticks - from, { timeout: 30_000 }).toBeGreaterThan(300);
-  for (const p of pages) expect(await state(p)).toMatchObject({ end: null, moves: 1 });
+  for (const p of pages) expect(await state(p)).toMatchObject({ end: null, moves: MOVES_STANDARD });
 }
 
 test('a playtest search meets only playtest players, both see every move, and a closed page comes back to it', async ({ browser }) => {
@@ -65,7 +66,7 @@ test('a playtest search meets only playtest players, both see every move, and a 
   await server(back); await back.goto(appUrl('dist-cloud'));
   await back.locator('[data-open-match]:visible [data-om-continue]').click();
   await playing(back, a.page);
-  expect(await state(back)).toMatchObject({ seed: before.seed, side: before.side, moves: 1 });
+  expect(await state(back)).toMatchObject({ seed: before.seed, side: before.side, moves: MOVES_STANDARD });
   await bothMove(a.page, back);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

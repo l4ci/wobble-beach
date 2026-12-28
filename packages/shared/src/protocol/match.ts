@@ -69,10 +69,15 @@ export const MATCH_MAX_INITIAL_FRAME = 2 ** 31 - 1 - MATCH_LOG_TICKS;
 /** Custom-mode fields (`CUSTOM_FIELDS`); the server checks every value against the allowed choices. A late field may be absent in a request or ticket from before #1691 to #1698: it is the default. */
 export type MatchCustomRules = CustomRules;
 /** Rules a ticket request names (no `level`, no ball or touch overrides). */
-/** `moves`: version of the playtest moves (#2982), absent in every other match. */
+/** The numbers of the playtest moves (#2982) a match carries (#3063). Meaning, standard value and range of each: `src/config/moves.ts`. */
+export const MOVE_NUMBER_NAMES = ['crouchHeight', 'crouchBall', 'crouchRun', 'spikePower', 'spikeWeak', 'spikeWindow', 'spikeCooldown', 'spikeMinAir', 'diveLength', 'diveTicks', 'diveRecovery'] as const;
+export type MoveNumbers = { readonly [K in typeof MOVE_NUMBER_NAMES[number]]: number };
+/** `1`: the fixed numbers of 0.38.0. From version 2 on the rules carry every number, also those at their standard value: a new standard must not change a recorded match. */
+export type MatchMovesRules = 1 | (MoveNumbers & { readonly v: 2 });
+/** `moves` is absent in every match without the playtest moves. */
 /** Which match of a Bonus Run it is (#2976), and the bonuses in it. The shape only: the ticket route checks them against the match rules (`isRunRules`). */
 export interface MatchRunRules { v: 1; step: number; picks: readonly string[] }
-export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: number; run?: MatchRunRules }
+export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MatchMovesRules; run?: MatchRunRules }
 /**
  * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
  * the client. The shape guards accept any short id; the ticket route refuses an id the canonical boundary does not know.
@@ -301,9 +306,10 @@ const isCustom = (v: unknown): v is MatchCustomRules => isCustomShape(v, isNum);
 
 const isRunShape = (v: unknown): v is MatchRunRules => isObj(v) && hasOnly(v, ['v', 'step', 'picks']) && v.v === 1 && isInt(v.step, 1, 999)
   && Array.isArray(v.picks) && v.picks.length < v.step && v.picks.length <= 64 && v.picks.every(p => typeof p === 'string' && p.length > 0 && p.length <= 16);
+const isMovesShape = (v: unknown): v is MatchMovesRules => v === 1 || (isObj(v) && hasOnly(v, ['v', ...MOVE_NUMBER_NAMES]) && v.v === 2 && MOVE_NUMBER_NAMES.every(k => isNum(v[k])));
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5)
-  && (v.moves === undefined || isInt(v.moves, 1, 1000)) && (v.run === undefined || (mode === 'bot' && isRunShape(v.run)));
+  && (v.moves === undefined || isMovesShape(v.moves)) && (v.run === undefined || (mode === 'bot' && isRunShape(v.run)));
 
 const isPersonalityPair = (v: unknown): v is [MatchBotPersonality, MatchBotPersonality] =>
   Array.isArray(v) && v.length === 2 && v.every(p => typeof p === 'string' && p.length > 0 && p.length <= 32);

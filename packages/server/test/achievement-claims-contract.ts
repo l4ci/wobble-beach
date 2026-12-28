@@ -1,4 +1,4 @@
-import { MOVES_VERSION } from '../../../src/sim/moves-port';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, CATALOGUE_VERSION } from '@wobble/shared/match';
@@ -254,7 +254,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
     });
 
-    it.each([['a playtest (#2982)', { moves: MOVES_VERSION }], ['a match of a Bonus Run (#2976)', { run: { v: 1 as const, step: 1, picks: [] } }]])('keeps the streak over %s that never settled or was lost, and a normal loss still ends it', async (_name, special) => {
+    it.each([['a playtest (#2982)', { moves: MOVES_STANDARD }], ['a match of a Bonus Run (#2976)', { run: { v: 1 as const, step: 1, picks: [] } }]])('keeps the streak over %s that never settled or was lost, and a normal loss still ends it', async (_name, special) => {
       const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 430_000;
       await withDocs(f);
       const playtest = (id: string, at: number): NewTicket => { const t = ticketAt(id, 'p1', at); return { ...t, rules: { ...t.rules, ...special } }; };
