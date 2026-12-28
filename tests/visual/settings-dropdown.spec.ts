@@ -5,7 +5,7 @@ import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { languageOptions } from './settings-lang';
 import { installMenuPad, type MenuPad } from '../support/menu-pad';
 
-// The language and point sound dropdowns on the real Settings screen (#1092): the menu navigation, the gamepad,
+// The language dropdown and the point sound strip on the real Settings screen (#1092): the menu navigation, the gamepad,
 // the panel animation and the preview sound must all work with the list, not only the library case.
 type NodeWindow = Window & { __nodes: number };
 
@@ -28,7 +28,7 @@ async function boot(page: Page): Promise<MenuPad> {
 }
 const nodes = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as NodeWindow).__nodes);
 
-const lang = '#c-lang .dd-btn', sound = '#c-point-sound .dd-btn';
+const lang = '#c-lang .dd-btn', sound = '#c-point-sound .strip-opt';
 
 test('keyboard: arrows keep the list open and move, letters jump, Enter picks, Tab and Escape close @desktop', async ({ page }) => {
   await boot(page);
@@ -90,12 +90,12 @@ test('point sound: one preview per pick with sound on, none with sound off @desk
   await boot(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-sound');
-  const pickSound = async (name: string): Promise<void> => { await page.locator(sound).click(); await page.locator('#c-point-sound').getByRole('option', { name, exact: true }).click(); };
+  const pickSound = async (name: string): Promise<void> => { await page.locator('#c-point-sound').getByRole('button', { name, exact: true }).click(); };
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
   await pickSound('Bell');
   await page.waitForTimeout(400);   // negative: no preview may start with sound off, so the elapsed time is the assertion
   expect(await nodes(page)).toBe(0);
-  await expect(page.locator(sound)).toBeFocused();
+  await expect(page.locator(sound, { hasText: 'Bell' })).toBeFocused();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('bell');
   await page.click('#c-sound .swt');
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'true');
@@ -105,7 +105,7 @@ test('point sound: one preview per pick with sound on, none with sound off @desk
   const once = await nodes(page);
   await page.waitForTimeout(600);   // negative: the pick must not preview a second time, so the elapsed time is the assertion
   expect(await nodes(page)).toBe(once);
-  await expect(page.locator(sound + ' .dd-val')).toHaveText('Whistle');
+  await expect(page.locator(sound + '[aria-pressed=true]')).toHaveText('Whistle');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('whistle');
 });
 
