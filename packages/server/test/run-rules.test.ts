@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest';
+import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { configFromRules } from '../../../src/sim/replay';
+import { storedRules } from '../src/match-submit';
+import { DECLARED } from './match-http';
+import '../src/match-verifier';
+
+const RUN = { v: 1, step: 5, picks: ['feet', 'start'] };
+const ask = (run: unknown = RUN, over: object = {}, rules: object = {}) => ({
+  version: '1.0.0', declared: DECLARED, mode: 'bot', level: 1, profileId: 'p1',
+  rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run, ...rules }, ...over,
+}) as unknown as MatchTicketRequest;
+
+it('stores the run of a bot match, so the server plays the same match (#2976)', () => {
+  expect(isMatchTicketRequest(ask())).toBe(true);
+  const rules = storedRules(ask());
+  expect(rules).toMatchObject({ mode: 'bot', level: 1, run: RUN });
+  expect(configFromRules(rules!).run?.start[0]).toBe(1);
+  expect(storedRules(ask(undefined, {}, { run: undefined }))).not.toHaveProperty('run');
+});
+
+it.each<[string, MatchTicketRequest]>([
+  ['a bot level that is not the one of the match', ask(RUN, { level: 2 })],
+  ['no profile', ask(RUN, { profileId: undefined })],
+  ['the career', ask(RUN, { career: 'sunny' })],
+  ['an event', ask(RUN, { event: { kind: 'weekly', catalogVersion: 1, weekId: '2026-W50', eventId: 'moon' } })],
+  ['Turbo', ask(RUN, {}, { turbo: true })],
+  ['three sets', ask(RUN, {}, { setsMode: 3 })],
+  ['Custom rules', ask(RUN, {}, { custom: { ...CUSTOM_DEFAULT, on: true, points: 21 } })],
+  ['the moves of a playtest', ask(RUN, {}, { moves: 1 })],
+  ['an unknown bonus', ask({ ...RUN, picks: ['wings'] })],
+  ['a bonus above its highest level', ask({ v: 1, step: 5, picks: ['second', 'second'] })],
+  ['more bonuses than matches won', ask({ v: 1, step: 5, picks: ['feet', 'feet', 'jump', 'hit', 'net'] })],
+])('gives no ticket for a run with %s (#2976)', (_name, req) => { expect(storedRules(req)).toBeNull(); });
+
+it.each<[string, unknown]>([
+  ['another version', { ...RUN, v: 2 }], ['step 0', { ...RUN, step: 0 }], ['step 1000', { ...RUN, step: 1000 }], ['half a step', { ...RUN, step: 1.5 }],
+  ['no list', { v: 1, step: 5 }], ['an unknown field', { ...RUN, gold: 1000 }], ['as many bonuses as matches', { v: 1, step: 2, picks: ['feet', 'jump'] }], ['a number as bonus', { ...RUN, picks: [1] }], ['null', null],
+])('refuses the shape of a run with %s (#2976)', (_name, run) => { expect(isMatchTicketRequest(ask(run))).toBe(false); });
+
+it('refuses a run outside a bot match by its shape (#2976)', () => {
+  const online = { ...ask(), mode: 'online', rules: { ...ask().rules, mode: 'online' } };
+  expect(isMatchTicketRequest(online)).toBe(false);
+});

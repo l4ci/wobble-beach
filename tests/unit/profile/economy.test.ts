@@ -1,3 +1,4 @@
+import { BOT_FACTOR } from '../../../src/data/economy';
 import { describe, expect, it } from 'vitest';
 import { afkAward, awardFor, fullMatchOf, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, levelRewards, milestoneItemsUpTo, shownEconomy, thresholdFor, tournamentAward } from '../../../src/profile/economy';
 import { tournamentAwards } from '../../../src/profile/tournament-awards';
@@ -327,4 +328,13 @@ describe('shownEconomy: the gold and XP a profile shows (#1983)', () => {
     expect(shownEconomy(undefined, own)).toEqual({ gold: 120, xp: 1600, pending: 0 });
     expect(shownEconomy(null, undefined)).toEqual({ gold: 0, xp: 0, pending: 0 });
   });
+});
+
+it('2976 a match of a Bonus Run pays 1 gold and 3 XP per own point and 1 XP per smash, times the bot factor, and nothing for the win', () => {
+  const run = (step: number, picks: string[] = []) => ({ v: 1 as const, step, picks });
+  const game = (botLevel: number, own: number, smashes: number, r = run(1)) => awardFor({ winner: own === 5 ? 0 : 1, side: 0, sets: own === 5 ? [1, 0] : [0, 1], setScores: [[own, own === 5 ? 3 : 5]], smashes: [smashes, 9], target: 15, pointsToWin: 5, mode: 'bot', botLevel, run: r });
+  expect([0, 1, 2].map(level => { const { gold, xp } = game(level, 5, 2); return [gold, xp]; })).toEqual([0, 1, 2].map(level => [Math.round(5 * BOT_FACTOR[level]!), Math.round(17 * BOT_FACTOR[level]!)]));
+  expect(game(1, 3, 0)).toMatchObject({ gold: 3, xp: 9, goldSets: 0, goldGame: 0 });
+  expect(game(1, 5, 0, run(3, ['start', 'start']))).toMatchObject({ gold: 3, xp: 9 });   // two points came with the bonus
+  expect(game(1, 2, 0, run(3, ['start', 'start']))).toMatchObject({ gold: 0, xp: 0 });
 });

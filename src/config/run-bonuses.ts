@@ -51,6 +51,11 @@ export function isRunRules(v: unknown): v is RunRules {
   return version === 1 && typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= RUN_MAX_STEP
     && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks);
 }
+/**
+ * Rules of a match that pays gold and XP and counts nowhere else (statistics, streak, quests, achievements, scores): a playtest
+ * (#2982) or a match of a Bonus Run (#2976). The server's queries say the same as `rules->'moves'` and `rules->'run'`.
+ */
+export const offRecordRules = (r: { moves?: unknown; run?: unknown } | null | undefined): boolean => r?.moves !== undefined || r?.run !== undefined;
 export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boolean {
   if (!a || !b) return a === b;
   return a.v === b.v && a.step === b.step && a.picks.length === b.picks.length && a.picks.every((p, i) => p === b.picks[i]);

@@ -101,7 +101,7 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
  * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
  * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
- * `ctx.playtest` true (#2982): gold and XP as usual, and nothing else: no stats, streak, first-win bonus or career step.
+ * `ctx.playtest` true (#2982, and a match of a Bonus Run, #2976): gold and XP as usual, and nothing else: no stats, streak, first-win bonus or career step.
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */

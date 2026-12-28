@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, atSetBreak, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
 import { weekendBonusAt } from '@wobble/shared';
 import { MATCH_TICKET_TTL_MS, ROUTES } from '@wobble/shared/protocol';
-import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { decodeFrames, driveLog, encodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { TICKETS, authDeps, fixtureOf, login, logOf, matchMs, request, resultUrl, startUrl, submissionOf, type Account } from './match-http';
@@ -107,6 +108,24 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames });
     return { frames, outcome, submission: { ...logOf(frames), checksum: outcome.checksum >>> 0, giveUp: { seat: 0 as const } } };
   };
+
+  it('books a match of a Bonus Run once: own points and smashes times the bot factor, no win, streak or level of a normal match (#2976)', async () => {
+    const r = await setup(), a = await r.account('ledger-run'), seed = 21;
+    await r.addProfile(a, 'p1');
+    const rules = { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, run: { v: 1, step: 4, picks: ['start', 'touch'] } } as unknown as ConformanceFixture['rules'];
+    const log = driveLog(seed, rules, [2, null]), outcome = resimulate(log), s = outcome.state, own = s.setScores[0]![0] - 1;   // one point came with the bonus
+    expect(outcome.finish).not.toBeNull(); expect(own).toBeGreaterThan(0);
+    const fx = { seed, rules, frames: encodeFrames(log.frames), expected: { checksum: (outcome.checksum >>> 0).toString(16) } } as unknown as ConformanceFixture;
+    const { status, id } = await r.play(a, fx, 'p1');
+    expect(status).toBe(200);
+    const paid = await r.store.ledger.balance(a.id, 'p1');
+    expect(paid).toEqual({ gold: own, goldEarned: own, xp: own * 3 + s.stats.smashes[0], rewardStreak: 0, rewardLevel: 1 });
+    // The same log again, as after a lost answer: the verdict stands and nothing is paid twice.
+    const again = await r.post(a, resultUrl(id), submissionOf(fx));
+    expect(again.statusCode).toBeLessThan(500);
+    expect(await r.store.ledger.balance(a.id, 'p1')).toEqual(paid);
+    expect((await r.store.ledger.entries(a.id)).filter(e => e.source === 'match')).toHaveLength(1);
+  });
 
   it('books the partial reward of the points played, as the client settles a give-up, and no flat game XP', async () => {
     const r = await setup(), a = await r.account('ledger-giveup'), fx = fixtureOf('bot-hard-win');

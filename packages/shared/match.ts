@@ -63,3 +63,5 @@ export type { Match as TourTreeMatch, Tournament } from '../../src/tournament/mo
 // The playtest moves (#2982): the server installs them, so it can play a playtest match again.
 export { MOVES } from '../../src/sim/moves';
 export { MOVES_VERSION, installMoves } from '../../src/sim/moves-port';
+export { runRulesFit } from '../../src/config/rules';
+export { isRunRules, offRecordRules, runBotLevel } from '../../src/config/run-bonuses';
