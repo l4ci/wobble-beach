@@ -4,6 +4,7 @@ import { onlineMatch } from '../../game/online-match';
 import { onlineCode } from '../game-view-load';
 import { loadPlaytestCode } from '../playtest-load';
 import type { AppReturns } from '../online/return-app';
+import type { CupReturn } from '../online/return';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
 import { saveFile } from '../download';
@@ -42,13 +43,15 @@ export interface OnlineGroup {
 export interface OnlineInputs {
   /** A match of this player ends watching another one (#2895). */
   live: { close(): void };
+  /** The tournament between devices, which is built after this area. */
+  cup(): CupReturn;
   core: AppCore;
   match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi' | 'inputApi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect' | 'mainMenu'>;
-  profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'rankedMode' | 'board' | 'presence'>;

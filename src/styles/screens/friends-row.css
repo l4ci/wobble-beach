@@ -1,0 +1,36 @@
+/* One friend (#2987): wobble, flag, name, score over level, the main action with icon and text, and quiet dots. Loaded with the friends screen. */
+.fr-row .lb-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
+.fr-act:has(.fr-dots){gap:4px}
+.fr-act .fr-dots,.fr-act .fr-main{flex:none;height:44px;min-height:44px}
+.fr-act .fr-main{display:inline-flex;align-items:center;gap:5px;padding:0 10px 0 8px;white-space:nowrap}
+.fr-main svg{display:block;flex:none;width:24px;height:24px;overflow:visible;pointer-events:none}
+.fr-act .fr-main:not(:disabled){background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
+/* Not possible now: the same words without the yellow, the frame and the shadow. */
+.fr-act .fr-main:disabled{border-color:transparent;background:rgba(29,35,64,.07);box-shadow:none;color:rgba(29,35,64,.66);opacity:1;cursor:default}
+.fr-main:disabled svg{filter:grayscale(1);opacity:.6}
+.fr-act .fr-dots{width:44px;padding:0;border-color:transparent;background:none;box-shadow:none}
+.fr-dots svg{display:block;width:26px;height:26px;pointer-events:none}
+.fr-act .fr-dots:disabled{opacity:.45;cursor:default}
+.fr-act .fr-dots:active{transform:none}
+@media (hover:hover){.fr-act .fr-dots:not(:disabled):hover{background:rgba(29,35,64,.1)}}
+.fr-act .fr-dots[aria-expanded="true"]{background:rgba(29,35,64,.14)}
+@media (max-width:520px){
+  /* The list uses the side room of the card, and score and level stand under the name, so the text of the button fits beside it. */
+  .fr-list:has(.fr-dots,[data-act="remove-go"]){margin-inline:-12px}
+  .lb-row.fr-row:has(.fr-dots,[data-act="remove-go"]){grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;row-gap:0;padding:4px}
+  .fr-row:has(.fr-dots,[data-act="remove-go"]) > :not(.lb-name,.fr-meta){grid-row:1 / 3}
+  .fr-row:has(.fr-dots,[data-act="remove-go"]) > .lb-name{grid-area:1 / 3;align-self:end}
+  .fr-row:has(.fr-dots,[data-act="remove-go"]) > .fr-meta{grid-area:2 / 3;flex-flow:wrap;justify-content:flex-start;gap:0 8px;min-width:0;align-self:start}
+  .fr-act:has(.fr-dots){gap:0;grid-column:4}
+  /* The question takes a line of its own under the friend. */
+  .lb-row.fr-row:has([data-act="remove-go"]){padding-bottom:8px}
+  .fr-row:has([data-act="remove-go"]) > .fr-act{grid-area:3 / 1 / auto / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+  .fr-row [data-act^="remove-"].btn{min-height:44px}
+}
+/* The narrowest phones: "Herausfordern" leaves no room for a name, so the main action stands under it. */
+@media (max-width:360px){
+  .fr-list:has(.fr-dots,[data-act="remove-go"]){margin-inline:-17px}
+  .fr-row > .fr-act:has(.fr-main){display:contents}
+  .fr-row .fr-act .fr-main{position:relative;z-index:1;grid-area:3 / 1 / auto / -1;justify-self:end;margin:2px 4px 4px 0}
+  .fr-row .fr-act:has(.fr-main) .fr-dots{position:relative;z-index:1;grid-area:1 / 4 / 3 / 5}
+}

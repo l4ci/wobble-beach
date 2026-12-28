@@ -7,7 +7,7 @@ import { sharedAliases, vitestCachePath } from './build/checkout';
 import { languageEntry, rootEntry } from './build/language-entries';
 import { sitemapXml } from './build/seo-files';
 import { firstLoadFiles, lazyStages, startupLanguages, withImports, type LazyStage } from './build/first-load';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 type OutputBundle = Rollup.OutputBundle;
 type OutputChunk = Rollup.OutputChunk;
@@ -113,9 +113,11 @@ const preloadLinks = (files: string[]): string => files.map(f => `<link rel="mod
 
 /** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
 function languageEntriesPlugin(): Plugin {
+  let apiOrigin = '';
   return {
     name: 'wobble-language-entries',
     enforce: 'post',
+    configResolved(config) { apiOrigin = String(config.env.VITE_API_ORIGIN ?? ''); },
     transformIndexHtml: { order: 'post', handler: rootEntry },
     generateBundle(_options, bundle) {
       const entry = bundle['index.html'];
@@ -149,7 +151,7 @@ function languageEntriesPlugin(): Plugin {
       // `lang` is the language the page shows: its table decides which font subsets load.
       const { stages, unstaged } = lazyStages(bundle, new Set([...entryChunks, ...boot]), stageOf);
       this.emitFile({ type: 'asset', fileName: '.vite/first-load.json', source: JSON.stringify({
-        version: 2, production: process.env.WB_DEBUG_HOOK !== '1', entries: firstLoads, stages, unstaged,
+        version: 2, production: process.env.WB_DEBUG_HOOK !== '1', apiOrigin, entries: firstLoads, stages, unstaged,
       }, null, 2) });
     },
   };
@@ -185,6 +187,8 @@ function thirdPartyNoticesPlugin(): Plugin {
 
 const BUILD_ID = buildId();
 
+const DEPLOY_TESTS = 'tests/unit/deploy/**/*.test.ts';
+
 export default defineConfig({
   base: './',
   // WB_DEBUG_HOOK=1 (pnpm build:test, build:cloud:test) keeps the `?wbdebug=1` test hook; every other build drops it.
@@ -208,7 +212,12 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://127.0.0.1:3000', ws: true, rewrite: path => path.replace(/^\/api/, '') } },
   },
   test: {
-    include: ['tests/unit/**/*.test.ts'],
+    // The deploy tests run after all others: each one is a chain of real process starts. Rounds run the
+    // tests at low priority, and beside our own workers one 0.5 s script run took over 30 s (#2999).
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], exclude: [...configDefaults.exclude, DEPLOY_TESTS] } },
+      { extends: true, test: { name: 'deploy', include: [DEPLOY_TESTS], sequence: { groupOrder: 1 } } },
+    ],
     environment: 'node',
     fsModuleCachePath: vitestCachePath,
     // pnpm test:coverage: per-directory report, no global gate. Storage has a floor a few

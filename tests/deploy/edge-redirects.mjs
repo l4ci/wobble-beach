@@ -3,7 +3,7 @@
 // instead of ACME, storage in a temp dir. The stand-in is validated (`caddy validate`) before it starts.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest, createServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { tmpdir } from 'node:os';
@@ -53,12 +53,16 @@ const answer = async (host, path, tls) => {
 let caddy;
 let caddyLog = '';
 let dockerStarted = false;
-const caddyErrors = () => {
-  const log = native ? caddyLog : spawnSync('docker', ['logs', name], { encoding: 'utf8' }).stderr ?? '';
-  return log.split('\n').filter(l => /error/.test(l)).join('\n');
-};
+const readLog = () => native ? caddyLog : spawnSync('docker', ['logs', name], { encoding: 'utf8' }).stderr ?? '';
+const caddyErrors = () => readLog().split('\n').filter(l => /error/.test(l)).join('\n');
 try {
   const file = join(dir, 'Caddyfile');
+  // At its start Caddy cleans its storage and deletes empty certificate folders, also one it has just made for the certificate
+  // it is about to write. That certificate then fails ("no such file or directory") and the next try comes too late (#2988).
+  // A cleaning that has just happened is not repeated.
+  const cleaned = join(dir, 'data', 'last_clean.json');
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(cleaned, JSON.stringify({ tls: { timestamp: new Date().toISOString(), instance_id: name } }));
   if (native) {
     writeFileSync(file, config(JSON.stringify(snippet)));
     const env = { ...process.env, XDG_DATA_HOME: join(dir, 'xdg-data'), XDG_CONFIG_HOME: join(dir, 'xdg-config') };
@@ -72,7 +76,7 @@ try {
     const validated = spawnSync('docker', ['run', '--rm', ...mounts, 'caddy:2-alpine', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile'], { encoding: 'utf8' });
     assert.equal(validated.status, 0, `caddy validate fails on the snippet:\n${validated.stderr}`);
     const result = spawnSync('docker', ['run', '--detach', '--rm', '--name', name,
-      '-p', `127.0.0.1:${httpPort}:${httpPort}`, '-p', `127.0.0.1:${httpsPort}:${httpsPort}`, ...mounts, 'caddy:2-alpine'], { encoding: 'utf8' });
+      '-p', `127.0.0.1:${httpPort}:${httpPort}`, '-p', `127.0.0.1:${httpsPort}:${httpsPort}`, ...mounts, '-v', `${cleaned}:/data/last_clean.json`, 'caddy:2-alpine'], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     dockerStarted = true;
   }
@@ -92,6 +96,7 @@ try {
   const errors = waiting.size ? caddyErrors() : '';
   assert.equal(waiting.size, 0, `Edge Caddy serves no certificate within ${readySeconds} s on port ${httpsPort} for:\n${
     [...waiting].map(([host, error]) => `${urlOf(host, '/', true)}: ${error}`).join('\n')}${errors ? `\nCaddy errors:\n${errors}` : ''}`);
+  assert.doesNotMatch(readLog(), /"cleaning storage unit"/, 'Caddy cleans its storage while it writes the certificates: last_clean.json no longer stops it (#2988)');
 
   // AC-1: every http:// and https:// variant of the www name reaches the origin in one 301, path and query kept.
   const target = 'https://wobble-beach.gg/de/?room=K7QD';

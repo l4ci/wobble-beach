@@ -1,4 +1,4 @@
-import { RANKED, UNRATED } from '../../config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../../config/match-policy';
 import type { OnlineConnOps } from '../../game/online-conn';
 import type { OnlineStart } from '../../game/online-match';
 import { resumeOnline } from '../../game/online-resume';
@@ -35,7 +35,7 @@ export const comeBackSearch = (app: AppState, order: ReturnOrder): ReturnSearch 
 async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
   const { attempts, clearAttempt, conn, timers, now } = x;
   x.searching(true); clearAttempt();
-  const g = attempts.current(), policy = was.ranked ? RANKED : UNRATED, since = now();
+  const g = attempts.current(), policy = was.bracket ? (was.bracket === 'paid' ? BRACKET : BRACKET_UNPAID) : was.ranked ? RANKED : UNRATED, since = now();
   let until = since + leftMs, missing = 0;
   // The steps of a fresh match to this seat: a search is seated, a code match hosts or joins (`game/online-conn.ts` refuses a mix).
   if (was.quick) {
@@ -47,7 +47,7 @@ async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, aw
   x.holdSeat(was.seat);
   g.run(r => { r.pinned = was.peer; r.ticket = was.ticket; if (was.challenge) r.challengeRules = was.result.rules; });
   const finder = createReconnect<OnlineAttemptState>({
-    ...x.ports, linkNeeded: () => true, playlist: undefined, phase: () => 'reconnecting', reconnectSince: () => since,
+    ...x.ports, linkNeeded: () => true, playlist: () => was.result.playlist, phase: () => 'reconnecting', reconnectSince: () => since,
     match: { checkDeadlines() {}, reconnectDeadline: () => until, holdsResult: () => false, linkLost() {}, linkRestored() {} },
     // The room is gone: the other player ended the match or left too.
     connectPeer: options => x.ports.connectPeer(options).catch(e => { if (e instanceof ConnectError && e.reason === 'not-found' && ++missing === 3) until = 0; throw e; }),

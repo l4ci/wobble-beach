@@ -30,7 +30,7 @@ tools/ui-library/          interactive UI, asset and sound catalog (see ui-libra
 build/                     Vite build helpers: first-load budget, SEO files, language entries
 scripts/                   gate, asset, docs and check scripts
 deploy/                    production compose, Caddyfile, env template
-tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture
+tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture (`tests/unit/deploy/` runs after all others, see `vite.config.ts`)
 tests/visual/              Playwright: pixel comparisons and smoke specs
 tests/engines/             cross-engine sim and WebRTC harness
 tests/accounts/            Playwright specs for accounts against a live server
@@ -53,7 +53,7 @@ Run `pnpm ui:library` to browse screens and components. Use **Assets** for artwo
 
 ## First-load budget
 
-`node scripts/check-size-budget.mjs` checks an existing production `dist/`; `--dist <Ordner>` selects another build. The gate checks immediately after its isolated production build, without rebuilding. It rejects test builds with `WB_DEBUG_HOOK=1`.
+`node scripts/check-size-budget.mjs` checks an existing production build in `dist-cloud/` (`pnpm build:cloud`); `--dist <folder>` selects another build. It measures the form players download: the build with `VITE_API_ORIGIN=/api`, as the deployed image has it. The account code makes its first load about 20 KB larger than a plain `pnpm build`, so the check rejects a build without that address, and test builds with `WB_DEBUG_HOOK=1`. The gate checks immediately after its isolated production build, without rebuilding. `pnpm check` checks the production build of `tests/unit/build/debug-hook-flag.test.ts`.
 
 The build writes `.vite/first-load.json` from the import graph. The check splits what a visitor loads into five stages. Each stage has one limit in `build/first-load-budget.json` (`stages.<stage>.gzipBytes`, bytes, not KiB), and every row of the stage must stay under it:
 
@@ -69,7 +69,7 @@ Texts come in two parts per language (#2951). `src/i18n/lang/<code>/start.ts` is
 
 Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
 
-Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 5,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). Current limits: `build/first-load-budget.json`.
+Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 5,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). The menu limit is 560,190 bytes for the deployed form. It was set once when the check moved to that form (#2973), with the free room of the old limit (12,138 bytes), and is fixed again. Current limits: `build/first-load-budget.json`.
 
 <a id="zeichenrate-und-feste-ticks"></a>
 ## Drawing and fixed ticks

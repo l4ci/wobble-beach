@@ -66,7 +66,7 @@ describe('gateGroups', () => {
       { name: 'build-cloud', commands: ['pnpm build:cloud:test'], needs: [], env: {} },
       { name: 'visual', commands: ['playwright test'], needs: ['build-dist', 'build-cloud'], env: { PORT: '4173' } },
       { name: 'engines', commands: ['playwright test -c e'], needs: ['build-dist', 'build-cloud'], env: { PORT: '4178' } },
-      { name: 'check', commands: ['pnpm typecheck', `pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'pnpm test'], needs: [], env: {} },
+      { name: 'check', commands: ['pnpm typecheck', `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'pnpm test'], needs: [], env: {} },
       { name: 'ui-library', commands: ['pnpm check:ui-library', 'pnpm test:ui-library'], needs: [], env: { PORT: '4183' } },
       { name: 'accounts', commands: ['pnpm test:accounts'], needs: [], env: { PORT: '4188' } },
       { name: 'assets', commands: ['pnpm test:assets'], needs: [], env: { ROTA_PORT_BASE: '4189' } },
@@ -210,9 +210,9 @@ describe('script chains', () => {
   it('keeps the production build of check, written outside dist', () => {
     const scripts = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).scripts as Record<string, string>;
     expect(withIsolatedProductionBuild('pnpm build && pnpm build:cloud:test && playwright test'))
-      .toEqual([`pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'playwright test']);
+      .toEqual([`VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'playwright test']);
     const check = withIsolatedProductionBuild(scripts.check);
-    expect(check).toContain(`pnpm build --outDir ${PRODUCTION_BUILD_DIR}`);
+    expect(check).toContain(`VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`);
     expect(check.filter(c => SHARED_BUILDS.includes(c))).toEqual([]);
     expect(PRODUCTION_BUILD_DIR).not.toMatch(/^dist/);
   });
@@ -220,7 +220,7 @@ describe('script chains', () => {
   it('checks the size budget immediately after the existing production build', () => {
     expect(withIsolatedProductionBuild('pnpm test && pnpm build && pnpm lint')).toEqual([
       'pnpm test',
-      `pnpm build --outDir ${PRODUCTION_BUILD_DIR}`,
+      `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`,
       `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`,
       'pnpm lint',
     ]);

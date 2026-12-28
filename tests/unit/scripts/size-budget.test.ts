@@ -17,7 +17,7 @@ const FONT_CSS = '@font-face{font-family:F;src:url(./ext.woff2) format("woff2");
 
 function manifest(dist: string, extra: Record<string, unknown> = {}): void {
   writeFileSync(join(dist, '.vite/first-load.json'), JSON.stringify({
-    version: 2, production: true,
+    version: 2, production: true, apiOrigin: '/api',
     entries: [{ name: 'index.html (de)', lang: 'de', files: ['index.html', 'main.js', 'font.woff2', 'main.js'] }],
     stages: { 'game-view': [], arenas: [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
     unstaged: [],
@@ -113,6 +113,16 @@ describe('first-load gzip budget per stage', () => {
     expect(measureFirstLoads(dist)[0].files.map(f => f.file).sort()).toEqual(['ext.woff2', 'index.html', 'latin.woff2', 'main.css']);
     rmSync(join(dist, 'latin.woff2'));
     expect(() => measureFirstLoads(dist)).toThrow('latin.woff2');
+  });
+
+  it('rejects a build without the account server address: players never load that form (#2973)', () => {
+    const { dist, budgetFile } = fixture();
+    for (const apiOrigin of ['', undefined, 'https://other.example']) {
+      manifest(dist, { apiOrigin });
+      expect(() => checkSizeBudget(dist, budgetFile), String(apiOrigin)).toThrow('VITE_API_ORIGIN=/api');
+    }
+    manifest(dist);
+    expect(checkSizeBudget(dist, budgetFile).ok).toBe(true);
   });
 
   it('rejects test builds, empty or old manifests, missing resources and invalid budgets', () => {

@@ -698,8 +698,12 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     // Pinned literals: the onboarding body is 16px with a 1.55 line (24.8px). The News post has its own 15.5px body since #1127.
     const news = { size: '16px', line: '24.8px' };
-    for (const lang of ['de', 'en']) {
+    const HEADING = { profile: 'screens.onboard.welcome', login: 'screens.onboard.loginTitle', mail: 'screens.onboard.mailTitle' } as const;
+    for (const lang of ['de', 'en'] as const) {
+      await loadLang(lang); setLang(lang);
       await page.locator('#ob-lang').selectOption(lang);
+      // The language text loads after the choice (#2983): only when the start view shows it are the headings below in that language.
+      await expect(page.locator('#ob-new')).toHaveText(t('screens.onboard.startNew'));
       for (const view of ['profile', 'login', 'mail'] as const) {
         if (view === 'profile') await page.click('#ob-new');
         if (view === 'login') await page.click('#ob-login');
@@ -721,6 +725,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
         });
         expect.soft(metrics.headings).toHaveLength(1);
         expect.soft(metrics.headings[0]?.id).toBe(`ob-${view}-heading`);
+        expect.soft(metrics.headings[0]?.text, `${view} heading in ${lang}`).toBe(t(HEADING[view]));
         expect.soft(metrics.headings[0]).toMatchObject({ size: '22px', color: 'rgb(255, 210, 31)' });
         await expect.soft(page.locator('#m-onboard')).toHaveAccessibleName(metrics.headings[0]?.text ?? 'missing heading');
         await expect.soft(page.locator('#m-title')).toBeHidden({ timeout: 100 });

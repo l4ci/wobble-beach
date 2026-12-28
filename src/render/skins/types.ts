@@ -36,7 +36,7 @@ export interface SkinPart {
   clipToBody?: boolean;
   /** Limbs of a `clipToBody` part, drawn right after `draw` without the clip: they lie on the suit and end outside the body (#2969). */
   drawOver?(ctx: CanvasRenderingContext2D, f: PartFrame): void;
-  /** Strength of the loose piece's swing (1 = medium); set only on parts that bend with `bend()` (#2302). */
+  /** Strength of the loose piece's swing (1 = medium); set only on parts that bend with `swingPath()` or `bend()` (#2302). */
   swing?: number;
   /** How a mouth part combines with the expression mouth (face.ts); without it the mouth stays unchanged. */
   mouth?: MouthCombo;

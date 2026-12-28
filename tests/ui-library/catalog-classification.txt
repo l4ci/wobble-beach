@@ -226,6 +226,7 @@ player-friends composition
 player-modes composition
 player-own composition
 player-row per-state-atom
+popup-menu per-state-atom
 playtest-card composition
 playtest-question composition
 profile-board composition

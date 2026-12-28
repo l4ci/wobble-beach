@@ -4,6 +4,7 @@ import { ICON_IDS } from '../../../src/config/icon-ids';
 import { icon } from '../../../src/ui/components/icon';
 import { prepareCanvasIcon, canvasIconSource } from '../../../src/render/icons/canvas';
 import { iconImageUrl } from '../../../src/render/icons/svg-source';
+import { registry as action } from '../../../src/render/icons/action-registry';
 import { registry as achievement, GLYPH_OF } from '../../../src/render/icons/achievement-registry';
 import { registry as cosmetic } from '../../../src/render/icons/cosmetic-registry';
 import { registry as device } from '../../../src/render/icons/device-registry';
@@ -13,7 +14,7 @@ import { registry as quest } from '../../../src/render/icons/quest-registry';
 import { registry as rule } from '../../../src/render/icons/rule-registry';
 import { registry as stat } from '../../../src/render/icons/stat-registry';
 
-const registries = { achievement, cosmetic, device, flag, mark, quest, rule, stat };
+const registries = { achievement, action, cosmetic, device, flag, mark, quest, rule, stat };
 
 it('includes every drawing registry in the typed inventory', () => {
   const modules = import.meta.glob('../../../src/render/icons/*-registry.ts');

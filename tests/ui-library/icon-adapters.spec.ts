@@ -9,7 +9,7 @@ test('every registered icon loads and paints through DOM and canvas adapters', a
     const { ICON_IDS } = await import(idsPath);
     const { icon } = await import(domPath);
     const { prepareCanvasIcon, drawCanvasIcon } = await import(canvasPath);
-    const registries = await Promise.all(['achievement', 'device', 'rule', 'cosmetic', 'mark', 'flag', 'stat', 'quest'].map(async group => {
+    const registries = await Promise.all(['achievement', 'device', 'rule', 'cosmetic', 'mark', 'action', 'flag', 'stat', 'quest'].map(async group => {
       const path = `/src/render/icons/${group}-registry.ts`;
       return (await import(path)).registry;
     }));
