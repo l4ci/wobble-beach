@@ -51,6 +51,7 @@ export const trCup = {
   'cup.byAbsence': "hükmen",
   'cup.byLot': "kura",
   'cup.wins': "{name} kazandı!",
+  'cup.prize': "Turnuva birinciliği: +{n} altın",
   'cup.over': "Turnuva bitti",
   'cup.menu': "Menü",
   'cup.new': "Yeni turnuva",

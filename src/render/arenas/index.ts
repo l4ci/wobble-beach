@@ -45,6 +45,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
     sea: env.fx.sea && hasSea(id),
     sun: () => art.sun && { x: left + art.sun.x * scale, y: art.sun.y },
     tap: (x: number, y: number, ground: boolean) => art.tap((x - left) / scale, y, ground),
+    tapExtra: (x: number, y: number, viewScale: number) => art.tapExtra((x - left) / scale, y, viewScale),
     layer(env: BackgroundEnv, sand: boolean, only: (g: Gimmick) => boolean = () => true) {
       const { fx } = env;
       if (!fx.gimmicks) return;
@@ -92,7 +93,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
       ctx.restore();
       this.layer(env, false, (g) => !behindRocks(g));
       fitted();
-      art.paintFront(view.y1, env.actors);
+      art.paintFront(view.y1, env.actors, env.extra);
       if (env.sunFlash > 0 && art.sun) {
         ctx.fillStyle = `rgba(255,249,199,${env.sunFlash / 70})`;
         ctx.beginPath();

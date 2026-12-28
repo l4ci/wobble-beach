@@ -23,7 +23,7 @@ import type { ProfileScreens } from './screens';
 
 export interface CupInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'identity'>;
+  account: Pick<AccountGroup, 'identity' | 'economy'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
   online(): Pick<OnlineGroup, 'onlineActions' | 'look' | 'returns'>;
@@ -97,6 +97,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
       state: () => cupPlay(app), log: () => cupLog(app),
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },
+    paid: () => { const id = app.session.profile?.id; if (id) void h.account.economy?.refresh(id); },
     changed: () => {
       awake.want(cup.view().phase === 'running');
       if (h.router().visible() !== CUP_DEF.id) return;

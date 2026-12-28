@@ -1,4 +1,5 @@
 import type { ArenaActor } from './arena-actors';
+import type { ArenaExtra } from './arena-extras';
 import type { Gimmick, GimmickType, ShellDecoration } from './gimmick-state';
 
 export interface Particle {
@@ -26,6 +27,8 @@ export interface FxState {
   gimmicks: Gimmick[];
   /** Background actors of the arena that take a turn now. Their turns come from the same scenery plan as the gimmicks. */
   actors: ArenaActor[];
+  /** The small figure of the arena in the running match (#2943); null: at rest, or none. */
+  extra: ArenaExtra | null;
   /** Still foreground decoration from its own scenery-derived fx stream. */
   shells?: { seed: number; items: ShellDecoration[] };
   /** Cursor into the seeded scenery plan: when the next gimmick enters. */

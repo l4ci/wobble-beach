@@ -1,4 +1,5 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
+import type { ArenaExtra } from '../../../src/config/arena-extras';
 import { REACTION_IDS } from '../../../src/config/reactions';
 import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
@@ -15,6 +16,12 @@ export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket',
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
 export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
+/** The poses of each arena's small extra, by day and by night. `at` is the middle of the picture in art units. */
+export const EXTRA_POSES: { arena: 'city' | 'moon'; id: ArenaExtra['id']; at: [number, number]; pose: string; state: Partial<ArenaExtra> }[] = [
+  ...([['sleep', {}], ['yawn', { turn: 170 }], ['walk', { turn: 370 }], ['watch', { turn: 600, ballX: 760 }], ['tap', { tap: 62 }]] as const).map(([pose, state]) => ({ arena: 'city' as const, id: 'cat' as const, at: [46, 118] as [number, number], pose, state })),
+  ...([['seed', {}], ['sprout', { step: 1 }], ['leaves', { step: 2 }], ['bud', { step: 3 }], ['open', { step: 4, opened: 40 }], ['tap', { step: 3, tap: 40 }]] as const).map(([pose, state]) => ({ arena: 'moon' as const, id: 'flower' as const, at: [59, 410] as [number, number], pose, state })),
+];
+export const EXTRA_STATES = EXTRA_POSES.flatMap(p => ['day', 'night'].map(light => `${p.id}-${p.pose}-${light}`));
 /** Every reaction as the device's emoji and as the text sign of a device without colour emojis. */
 export const REACTION_STATES = ['emoji', 'sign'].flatMap(kind => REACTION_IDS.map(id => `${kind}-${id}`));
 /** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
@@ -32,6 +39,7 @@ export const caseDecls = [
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
+  kase('canvas-arena-extras', ...EXTRA_STATES),
   kase('canvas-arena-edges', ...ARENAS, 'beach-wide'),
   kase('canvas-arena-screens', ...ARENA_SCREEN_STATES),
   kase('canvas-visitors', ...VISITORS),
