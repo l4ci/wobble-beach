@@ -209,6 +209,17 @@ describe('input runtime', () => {
     expect(figure()).toBe(false);
   });
 
+  it('keeps a tap that jumps away from the figures: two players on touch, and tilt', () => {
+    const two = setup(['touch'], undefined, { two: true }), tilt = setup(['tilt']);
+    const figure = (t: typeof two) => (t.sceneClick as ReturnType<typeof vi.fn>).mock.lastCall![2].figure;
+    for (const t of [two, tilt]) for (const [phase, answers] of [['countdown', false], ['serve', false], ['play', false], ['setend', true]] as const) {
+      t.setPhase(phase);
+      t.pointer('pointerdown', 1, 200, 300);
+      expect(figure(t), phase).toBe(answers);
+      t.pointer('pointerup', 1, 200, 300);
+    }
+  });
+
   it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {
     const t = setup(['mouse', 'touch']);
     t.cfg.jump = 'button';   // right-half tap jumps only with a jump button (#345)

@@ -55,6 +55,11 @@ describe('a turn that starts by itself', () => {
       for (let i = 1; i < list.length; i++) expect(list[i]!.from - list[i - 1]!.to).toBeGreaterThanOrEqual(120 * SECOND);
     }
   });
+  it('runs its full length in local play: a planned entry that shows nothing does not end it', () => {
+    const lengths = runs.flatMap(({ list }) => list.filter(t => t.to < 12 * 60 * SECOND - 1).map(t => t.to - t.from + 1));
+    expect(lengths.length).toBeGreaterThan(100);
+    expect(new Set(lengths)).toEqual(new Set([756]));
+  });
   it('comes about every two to three minutes', () => {
     const gaps = runs.flatMap(({ list }) => list.slice(1).map((t, i) => t.from - list[i]!.to)).sort((a, b) => a - b);
     expect(gaps[Math.floor(gaps.length / 2)]! / SECOND).toBeLessThan(190);

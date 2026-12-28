@@ -92,9 +92,11 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
     for (let d = peekScenery(src); d.atTick <= now; d = peekScenery(src)) {
       consumeScenery(src);
       if (now - d.atTick < STALE_TICKS) {
-        leaveScene(st);   // the plan is the same on both devices of an online match, so it always wins
+        const before = st.gimmicks.length + st.actors.length;
         spawnPlanned(st, env, planned(d, env));
         if (!env.reducedMotion) startActor(st, env.arena, d);   // reduced motion paints no actor, as before
+        // The plan is the same on both devices of an online match, so it wins over a turn. An entry that shows nothing here ends none.
+        if (st.gimmicks.length + st.actors.length > before) leaveScene(st);
       }
     }
   }

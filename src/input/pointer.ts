@@ -62,7 +62,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
     const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump());
-    const answer = e.button === 2 ? undefined : host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType, figure: mayTapFigure(press, mouseLocked, host.phase() === 'play') });
+    const answer = e.button === 2 ? undefined : host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType, figure: mayTapFigure(press, mouseLocked, host.phase(), twoHumans()) });
     if (answer) figureTap = { id: e.pointerId, downX: e.clientX, downY: e.clientY, downT: performance.now(), moved: false, answer };
     if (press.kind === 'ignore') return;
     const si = press.side;
