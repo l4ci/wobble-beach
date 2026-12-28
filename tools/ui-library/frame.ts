@@ -51,11 +51,12 @@ async function mount(): Promise<void> {
   const setInset = (edge: string, px?: number) => { if (px) document.documentElement.style.setProperty(`--safe-raw-${edge}`, `${px}px`); };
   setInset('bottom', insetBottom); setInset('left', insetSides); setInset('right', insetSides);
   // The menu grows with the window in the game (#2584, app/viewport.ts); the frame publishes the same factor for its own size.
-  const { uiScale } = await import('../../src/config/ui-scale');
+  const [{ uiScale }, { menuFactorWriter }] = await Promise.all([import('../../src/config/ui-scale'), import('../../src/app/viewport')]);
+  const writeFactor = menuFactorWriter();
   const publishUiScale = () => {
     // Isolated atoms sit in cells of their own size and keep it; screens and compositions grow like the game's menu.
     const k = selected.presentation === 'atom' ? 1 : Math.round(uiScale(innerWidth, innerHeight) * 1000) / 1000;
-    document.body.style.setProperty('--ui-scale', String(k)); document.body.style.setProperty('--menu-height', innerHeight / k + 'px');
+    writeFactor(k, innerHeight);
   };
   publishUiScale(); window.addEventListener('resize', publishUiScale);
   // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.

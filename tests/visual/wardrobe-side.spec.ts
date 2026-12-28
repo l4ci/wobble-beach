@@ -129,8 +129,8 @@ test('a window that changes its width keeps the place in the list, however often
   for (const width of [1279, 1278, 1279, 1280]) expect(Math.abs((await to(width)).top - start.top), `a small step to ${width} moves nothing`).toBeLessThan(6);
   const seen: { wide: number; back: number }[] = [];
   for (let round = 0; round < 4; round++) {
-    const wide = await to(1600), back = await to(1280);
-    expect([wide.columns, back.columns], 'the width changes the columns').not.toEqual([start.columns, start.columns]);
+    const wide = await to(1920), back = await to(1280);
+    expect(wide.columns, 'the width changes the columns').not.toBe(start.columns);
     expect(back.columns).toBe(start.columns);
     seen.push({ wide: Math.round(wide.top), back: Math.round(back.top) });
   }

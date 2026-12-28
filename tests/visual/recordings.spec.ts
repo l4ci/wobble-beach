@@ -1,4 +1,3 @@
-import { collectPageErrors } from '../support/page-errors';
 import { expect, test, type Page } from '@playwright/test';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
