@@ -28,11 +28,12 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   }
   const match = { taken: vi.fn(() => false), play: vi.fn(() => { play.phase = 'busy'; }), state: () => play, log: vi.fn(() => ({ seed: 7, length: 9, sum: 3, body: 'x'.repeat(20_000) })), quit: vi.fn(() => { play.phase = 'idle'; }) };
   const show = vi.fn(), paid = vi.fn(), watch = vi.fn();
+  let knows = false;
   const cup = createOnlineTournament({
     now: () => now, later: (run, ms) => { const t = { at: now + ms, run }; timers.push(t); return t; }, cancel: t => { timers.splice(timers.indexOf(t as never), 1); },
     pass: () => Promise.resolve(passes.length ? passes.shift()! : `pass-${sockets.length}`), connect: () => { const s = new FakeSocket(); sockets.push(s); return s; },
     look: () => look('Anna'), paid, seats: { get: t => seats.get(t) ?? null, set: (t, s) => { if (s) seats.set(t, s); else seats.delete(t); } },
-    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, match, watch, changed: () => {}, show,
+    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, mayOpen: () => knows, match, watch, changed: () => {}, show,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
   const pass = async (ms: number): Promise<void> => {
@@ -48,8 +49,54 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   };
   /** Semi-finals of the draw 0..3, both ready to play. */
   const bracket = (...over: Partial<TourMatchView>[]): TourServerMsg => ({ t: 'bracket', seeds: names.map((_, i) => i), matches: Array.from({ length: 4 }, (_, i) => ({ ...open, ...(i < 2 ? { st: 'ready' as const, left: 90_000 } : {}), ...over[i] })) });
-  return { paid, cup, sockets, last, play, match, show, watch, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
+  return { paid, cup, sockets, last, play, match, show, watch, seats, settle, pass, enter, room, bracket, knows: (on: boolean) => { knows = on; }, refuse: (...p: (string | null)[]) => { passes = p; } };
 }
+
+describe('from one room to another', () => {
+  const NEXT = 'n'.repeat(22);
+  const inRoom = async () => { const w = world(); w.cup.create(settings); await w.enter(); return { w, old: w.last() }; };
+  for (const [way, go] of [['join', (w: ReturnType<typeof world>) => { w.cup.join(NEXT); }], ['create', (w: ReturnType<typeof world>) => { w.cup.create(settings); }]] as const) {
+    it(`keeps the old room when the server refuses to ${way}, and says why`, async () => {
+      const { w, old } = await inRoom(); go(w); await w.settle(); w.last().open();
+      expect(old.closed).toBe(false); expect(old.sent.some(m => m.t === 'leave')).toBe(false); expect(w.seats.get(TOKEN)).toBe('seat-seat-seat-seat');
+      w.last().say({ t: 'end', reason: 'full' });
+      await w.settle(); w.last().open();
+      expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN, seat: 'seat-seat-seat-seat' });
+      expect(w.cup.view()).toMatchObject({ page: 'list', reason: 'full', token: TOKEN });
+      w.last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF' }); w.last().say(w.room());
+      expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'list', reason: 'full', token: TOKEN });
+      expect(old.sent.some(m => m.t === 'leave')).toBe(false); expect(old.closed).toBe(true);
+      w.cup.join(TOKEN); expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'room', reason: null });
+    });
+  }
+  it('leaves the old room once the new one took the player', async () => {
+    const { w, old } = await inRoom(); w.cup.join(NEXT); await w.settle(); w.last().open();
+    w.last().say({ t: 'joined', you: 1, seat: 'next-next-next-next', token: NEXT, code: 'ABCDEG' }); w.last().say(w.room());
+    expect(old.sent.at(-1)).toEqual({ t: 'leave' }); expect(old.closed).toBe(true);
+    expect(w.seats.has(TOKEN)).toBe(false); expect(w.seats.get(NEXT)).toBe('next-next-next-next');
+    expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'room', token: NEXT });
+  });
+  it('goes back to the old room when the player stops waiting or the new one never answers', async () => {
+    const { w } = await inRoom(); w.cup.join(NEXT); await w.settle(); w.cup.leave(); await w.settle(); w.last().open();
+    expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN }); expect(w.seats.has(TOKEN)).toBe(true);
+    w.cup.join(NEXT); await w.settle();
+    for (let i = 0; i < 3; i++) { w.last().lose(); await w.pass(10_000); }
+    w.last().open(); expect(w.last().sent[0]).toMatchObject({ t: 'join', room: TOKEN }); expect(w.cup.view()).toMatchObject({ page: 'list', reason: 'offline' });
+    w.last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF' }); w.last().say(w.room());
+    expect(w.cup.view()).toMatchObject({ phase: 'room', page: 'list', reason: null });
+  });
+  it('drops "not reachable" once the list answers, and keeps why a room refused', async () => {
+    for (const [reason, left] of [['offline', null], ['full', 'full']] as const) {
+      const { w } = await inRoom(); w.cup.join(NEXT); await w.settle();
+      if (reason === 'full') { w.last().open(); w.last().say({ t: 'end', reason }); }
+      else for (let i = 0; i < 3; i++) { w.last().lose(); await w.pass(10_000); }
+      expect(w.cup.view().reason).toBe(reason); w.cup.answered(); expect(w.cup.view().reason).toBe(left);
+    }
+    const lost = world(); lost.cup.join(TOKEN); await lost.settle();
+    for (let i = 0; i < 3; i++) { lost.last().lose(); await lost.pass(10_000); }
+    lost.cup.answered(); expect(lost.cup.view()).toMatchObject({ phase: 'ended', reason: 'offline' });
+  });
+});
 
 describe('the way into a room', () => {
   it('creates one, keeps its place and shows who is there', async () => {
@@ -84,6 +131,47 @@ describe('the way into a room', () => {
     w.cup.join(TOKEN); expect(w.cup.view().phase).toBe('room');
     w.last().say({ t: 'end', reason: 'kicked' }); w.cup.join(TOKEN);
     expect(w.cup.view()).toMatchObject({ phase: 'connecting', reason: null, token: TOKEN });
+  });
+});
+
+describe('a public room and the list (#2892 AC-2)', () => {
+  const sent = (w: ReturnType<typeof world>) => w.last().sent.at(-1);
+  it('says `open` only when it is true and the server is known to understand it', async () => {
+    for (const [knows, open, there] of [[false, true, false], [true, true, true], [true, false, false]] as const) {
+      const w = world(); w.knows(knows); w.cup.create({ ...settings, open });
+      await w.settle(); w.last().open();
+      expect('open' in w.last().sent[0]!, `${knows} ${open}`).toBe(there);
+      await w.enter(); w.cup.change({ ...settings, open });
+      expect(sent(w)).toEqual({ t: 'settings', places: 4, rules: CODE, ...(there ? { open: true } : {}) });
+    }
+  });
+  it('keeps a public room public in the hands of a host who never saw the list, and lets that host close it', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter();
+    expect(w.cup.view().settings.open).toBeUndefined();
+    w.last().say({ ...w.room(), open: true } as TourServerMsg);
+    expect(w.cup.view().settings.open).toBe(true);
+    w.cup.change({ ...settings, open: true }); expect(sent(w)).toMatchObject({ open: true });
+    w.cup.change(settings); expect(sent(w)).not.toHaveProperty('open');
+    w.last().say(w.room()); expect(w.cup.view().settings.open).toBeUndefined();
+  });
+  it('starts at the list, goes to the form and into the room, and back to the list without losing the place', async () => {
+    const w = world(); expect(w.cup.view().page).toBe('list');
+    w.cup.go('form'); expect(w.cup.view().page).toBe('form');
+    w.cup.create(settings); expect(w.cup.view().page).toBe('room');
+    await w.enter(); w.cup.go('list');
+    expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'room', token: TOKEN });
+    w.cup.join(TOKEN); expect(w.cup.view().page).toBe('room');
+    expect(w.sockets).toHaveLength(1);
+    w.cup.leave(); expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'new' });
+  });
+  it('comes to the room from the list when the tournament starts or the place is gone, and forgets an end on the way to the list', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter(); w.cup.go('list');
+    w.last().say({ t: 'end', reason: 'kicked' });
+    expect(w.cup.view()).toMatchObject({ page: 'room', phase: 'ended' });
+    w.cup.go('list'); expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'new', token: null, reason: null });
+    w.cup.join(TOKEN); await w.enter(); w.cup.go('list'); w.last().say(w.bracket());
+    expect(w.cup.view()).toMatchObject({ page: 'room', phase: 'running' });
+    w.cup.go('list'); expect(w.cup.view().page).toBe('room');
   });
 });
 

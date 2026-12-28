@@ -1,3 +1,4 @@
+import '../../styles/screens/cup.css';
 import { TOUR_PLACES, type TourInviteReason, type TourPlaces, type WatchLook } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../config/rules';
 import { formatSeconds } from '../../config/display-format';
@@ -6,25 +7,27 @@ import { normSkinRef } from '../../data/items';
 import { t, type TextKey } from '../../i18n';
 import { podium } from '../../tournament/tree';
 import type { Match } from '../../tournament/model';
+import { DEFAULT_SKIN_REF } from '../../render/skins/registry';
 import type { ResultFigure } from '../../render/skins/item-image';
-import { beachFigure, beachPart, beachPicture } from '../components/beach-picture';
+import { beachFigure, beachPart, beachPicture, profileFigure } from '../components/beach-picture';
 import { bracketHtml } from '../components/bracket';
 import { mountOpenMatchNotice } from '../components/open-match-notice';
 import { chips, keepControlFocus } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { createPodium } from '../components/podium';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
-import { tourRulePills } from '../components/rule-pills';
+import { tourRuleLine, tourRulePills } from '../components/rule-pills';
 import { toast } from '../components/toast';
 import type { SessionQuery } from '../context';
+import type { SessionView } from '../contracts/session';
 import type { OpenMatchPorts } from '../contracts/open-match';
 import type { TourInvitesUi } from '../contracts/tour-invites';
-import type { CupSettings, CupUi, CupView } from '../contracts/online-tournament';
+import type { CupRoom, CupSettings, CupUi, CupView } from '../contracts/online-tournament';
 import { closestTarget, esc } from '../dom';
 import { entryLink } from '../entry-link';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { canStart, cupMaxSets, cupMinutes, cupRules, cupTable, cupTurn, type CupTurn } from './cup-model';
+import { canStart, cupMaxSets, cupMinutes, cupNote, cupRules, cupTable, cupTurn, type CupTurn } from './cup-model';
 import { CUP_DEF } from './defs';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
@@ -33,6 +36,10 @@ export { CUP_DEF } from './defs';
 const HTML = `<div id="m-cup" class="cv" hidden>
   ${closeButton('cup-back', 'screens.common.close')}
   <div id="cup-new" hidden>
+    <div id="cup-access" hidden>
+      <div class="row"><span class="rl" data-i18n="cup.room"></span><span class="chips" id="cup-open"></span></div>
+      <p class="hint" id="cup-open-note"></p>
+    </div>
     <div class="row"><span class="rl" data-i18n="cup.places"></span><span class="chips" id="cup-places"></span></div>
     <p class="hint" id="cup-length"></p>
     ${ruleControlsHtml('cup-', 'cupcu-')}
@@ -57,8 +64,9 @@ export interface CupPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   query: Pick<SessionQuery, 'features'>;
+  session: Pick<SessionView, 'profile'>;
 }
-type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' | 'kick' | 'ban' | 'ready' | 'ask' | 'stay' | 'menu' | 'new' | 'retry' | 'invite' | 'invited';
+type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' | 'kick' | 'ban' | 'ready' | 'ask' | 'stay' | 'menu' | 'new' | 'retry' | 'invite' | 'invited' | 'create' | 'reload';
 
 const button = (act: Act, key: TextKey, className = '', params = {}, disabled = false): string =>
   `<button type="button" class="btn${className && ` ${className}`}" data-act="${act}"${disabled ? ' disabled' : ''}>${esc(t(key, params))}</button>`;
@@ -71,13 +79,13 @@ const REASONS: Record<NonNullable<CupView['reason']>, TextKey> = {
 const INVITE_ERRORS: Record<TourInviteReason, TextKey> = { offline: 'screens.challenge.offline', busy: 'screens.challenge.busy', 'rate-limited': 'cup.inviteLimit', unavailable: 'cup.inviteFailed' };
 const NO_RETRY: readonly CupView['reason'][] = ['banned', 'closed', 'not-found', 'started', 'left'];
 
-/** A tournament between devices (#2892): the form that opens a room, the room, the bracket while it runs, and the end. */
+/** A tournament between devices (#2892): the rooms that wait for players, the form that opens one, the room, the bracket while it runs, and the end. */
 export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void; /** The match the player tapped has no place left (#2895). */ noPlace(): void } {
   const el = insertCard(root, CUP_DEF.id, HTML), cup = ctx.cup!;
   const $ = (id: string): HTMLElement => el.querySelector<HTMLElement>(`#${id}`)!;
   const form = $('cup-new'), top = $('cup-top'), main = $('cup-main'), foot = $('cup-foot');
   const writeTop = beachPart(top), writeMain = beachPart(main), showPodium = createPodium($('cup-podium'));
-  const draft: { places: TourPlaces; rules: CupSettings['rules'] } = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
+  const draft: { open: boolean; places: TourPlaces; rules: CupSettings['rules'] } = { open: false, places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
   /** The way back into the own match after its page was closed (#2964); how it ended stands in the bracket. */
   const offered = () => { const v = ctx.openMatch?.online?.()?.view(); return v?.cup && v.state !== 'over' ? v : null; };
   const wayBack = mountOpenMatchNotice($('cup-return'), {
@@ -91,7 +99,18 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   const figure = (look: Pick<WatchLook, 'skin' | 'color'>, face: ResultFigure['face'] = 'neutral', side: 0 | 1 = 0): ResultFigure =>
     ({ skin: normSkinRef(look.skin), fill: (COLORS[look.color as ColorName] ?? COLORS[DEFAULT_COLOR])[0], face, side, colorEffects: ctx.query.features.skins });
 
+  /** Whether this player may choose a public room: a guest may not, because the list names the host by the profile of an account. */
+  function openable(): boolean {
+    const { canOpen } = cup.list(), v = cup.view();
+    return editing ? !v.players.some(p => p.me && p.guest) && (canOpen || v.settings.open === true) : canOpen;
+  }
   function drawForm(): void {
+    const open = openable(), list = cup.list(), isOpen = open && draft.open;
+    $('cup-access').hidden = !open && list.profile !== false;
+    chips($('cup-open'), [{ value: false, label: t('cup.private') }, ...(open ? [{ value: true, label: t('cup.public') }] : [])], isOpen, open => { draft.open = open; render(); });
+    const note = cupNote(list, isOpen);
+    $('cup-open-note').hidden = !note;
+    $('cup-open-note').textContent = note ? t(note) : '';
     chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
     Object.assign(draft.rules, { setsMode: cupRules(draft.places, draft.rules).setsMode });
     draft.rules.custom.sets = Math.min(draft.rules.custom.sets, cupMaxSets(draft.places));
@@ -100,9 +119,33 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     drawRules();
   }
 
+  function roomCard(r: Omit<CupRoom, 'look' | 'open'>, name: string, own: boolean): string {
+    const missing = r.places - r.taken, act = t(own ? 'screens.common.back' : 'cup.join');
+    return `<li class="cup-room"><span class="cup-disc">${beachFigure()}</span><span class="cup-who"><b>${esc(name)}</b><small>${esc([tourRuleLine(r.rules), r.friend ? t('cup.friends') : ''].filter(Boolean).join(' · '))}</small></span>`
+      + `<span class="cup-count"><b>${esc(missing ? t('cup.missing', { n: missing }) : t('cup.taken'))}</b><small>${esc(t('cup.count', { n: r.taken, m: r.places }))}</small></span>`
+      + `${own || missing ? `<button type="button" class="btn${own ? '' : ' primary'}" data-room="${esc(r.room)}" aria-label="${esc(`${act}: ${name}`)}">${esc(act)}</button>` : ''}</li>`;
+  }
+  /** The own room first, then those of friends; a full one last. */
+  function drawList(v: CupView): void {
+    const { state, rooms } = cup.list(), held = focusKey(main), mine = v.phase === 'room' && v.owner && v.token ? v.owner : null;
+    const others = rooms.filter(r => r.room !== v.token).sort((a, b) => Number(b.friend) - Number(a.friend) || Number(a.taken >= a.places) - Number(b.taken >= b.places));
+    const cards = [...(mine ? [roomCard({ room: v.token!, friend: false, places: v.settings.places, taken: v.players.length, rules: v.settings.rules }, mine.me ? t('cup.mine') : t('cup.of', { name: mine.look.name }), true)] : []),
+      ...others.map(r => roomCard({ ...r, friend: r.friend && !r.open }, t('cup.of', { name: r.look.name }), false))];
+    const say = state === 'failed' ? t('cup.offline') : v.reason ? t(REASONS[v.reason]) : '';
+    writeTop('', []);
+    const p = ctx.session.profile, colorEffects = ctx.query.features.skins;
+    if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
+    else if (state === 'ready') writeMain(`${beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })}<h3 class="st-none">${esc(t('cup.none'))}</h3><p class="st-none-text">${esc(t('cup.noneText'))}</p>`,
+      [p ? profileFigure(p, 'neutral', colorEffects) : { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }]);
+    else writeMain(`<p class="cup-note" role="status">${esc(t(state === 'failed' ? 'cup.offline' : 'cup.connecting'))}</p>`, []);
+    refocus(main, held);
+    // Below the rooms the note would be out of sight on a small screen; the foot always shows.
+    writeFoot(`${say && (cards.length || state !== 'failed') ? `<p role="status">${esc(say)}</p>` : ''}${state === 'failed' ? `<span class="left">${button('reload', 'cup.rejoin')}</span>` : ''}${button('create', 'cup.create', 'primary')}`);
+  }
+
   function drawRoom(v: CupView): void {
     const host = v.players.some(p => p.me && p.host), chosen = host ? v.players.find(p => p.id === picked && !p.me) : undefined;
-    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${tourRulePills(v.settings.rules)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
+    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t(v.settings.open && !v.players.some(p => p.host && p.guest) ? 'cup.public' : 'cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${tourRulePills(v.settings.rules)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
     const place = (p: CupView['players'][number]): string => {
       const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
       const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic' })}<b>${esc(p.look.name)}</b>${badge}`;
@@ -213,7 +256,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   }
 
   /** The key of the focused control under `host`, so that new markup hands the focus on. */
-  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.friend ? `[data-friend="${a.dataset.friend}"]:enabled` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
+  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.room ? `[data-room="${a.dataset.room}"]` : a.dataset.friend ? `[data-friend="${a.dataset.friend}"]:enabled` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
   function refocus(host: HTMLElement, key: string | null): void {
     if (key === null || host.contains(document.activeElement)) return;
     ((key && host.querySelector<HTMLElement>(key)) || $('cup-back')).focus({ preventScroll: true });
@@ -225,7 +268,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     refocus(foot, held);
   }
   function title(v: CupView): string {
-    if (v.phase === 'new') return t('cup.create');
+    if (v.page === 'list') return t('cup.list');
+    if (v.page === 'form') return t('cup.create');
     if (editing) return t('cup.change');
     if (inviting) return t('cup.invite');
     if (v.phase === 'over') { const { first } = podium(v.tour!); return first === null ? t('cup.over') : t('cup.wins', { name: v.players[first]!.look.name }); }
@@ -237,19 +281,23 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   }
   function draw(): void {
     const v = cup.view();
-    if (v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
+    if (v.page !== 'room' || v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
     const invites = ctx.invites;
     if (!invites?.canInvite()) inviting = false;
     if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
-    const making = v.phase === 'new' || editing;
-    el.dataset.phase = making ? 'new' : v.phase;
+    const listing = v.page === 'list', making = v.page === 'form' || editing;
+    if (v.page !== 'room') inviting = false;
+    // The form asks as well: only a server that has the list knows public rooms.
+    if (listing || (making && cup.list().state !== 'ready')) cup.refresh();
+    el.dataset.phase = listing ? 'list' : making ? 'new' : v.phase;
     applyI18n(el);
     if (!el.hidden) setCardTitle(title(v));
     wayBack.render();
     form.hidden = !making; top.hidden = making || offered() !== null; main.hidden = making;
-    $('cup-link').hidden = making || v.linked || (v.phase !== 'room' && v.phase !== 'running');
+    $('cup-link').hidden = making || listing || v.linked || (v.phase !== 'room' && v.phase !== 'running');
     if (v.phase !== 'over') { showPodium([], false); setPrize(null); }
     if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
+    if (listing) { drawList(v); return; }
     if (inviting && invites) { drawInvites(invites); return; }
     switch (v.phase) {
       case 'room': drawRoom(v); break;
@@ -272,12 +320,12 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     if (navigator.share) { try { await navigator.share({ title: t('cup.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); } catch { toast(url); }
   }
-  const settings = (): CupSettings => ({ places: draft.places, rules: cupRules(draft.places, draft.rules) });
+  const settings = (): CupSettings => ({ places: draft.places, rules: cupRules(draft.places, draft.rules), ...(draft.open && openable() ? { open: true } : {}) });
   const acts: Record<Act, () => void> = {
     open: () => { cup.create(settings()); },
     save: () => { cup.change(settings()); editing = false; },
     cancel: () => { editing = false; },
-    change: () => { const now = cup.view().settings; editing = true; draft.places = now.places; Object.assign(draft.rules, { turbo: now.rules.turbo, setsMode: now.rules.setsMode }); Object.assign(draft.rules.custom, now.rules.custom); },
+    change: () => { const now = cup.view().settings; editing = true; draft.open = now.open === true; draft.places = now.places; Object.assign(draft.rules, { turbo: now.rules.turbo, setsMode: now.rules.setsMode }); Object.assign(draft.rules.custom, now.rules.custom); },
     share: () => { void share(); },
     start: () => { cup.start(); },
     leave: () => { cup.leave(); ctx.home.to('m-sub'); },
@@ -286,20 +334,27 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     ready: () => { const turn = cupTurn(cup.view(), ''); if (turn.kind === 'ready') cup.ready(turn.index); },
     ask: () => { asking = true; }, stay: () => { asking = false; },
     menu: () => { if (cup.view().phase !== 'running') cup.leave(); ctx.home.to('m-sub'); },
-    new: () => { cup.leave(); },
+    new: () => { cup.leave(); cup.go('form'); },
+    create: () => { cup.go('form'); },
+    reload: () => { cup.refresh(true); },
     retry: () => { cup.retry(); },
     invite: () => { inviting = true; ctx.invites?.opened(); },
     invited: () => { inviting = false; },
   };
   el.addEventListener('click', e => {
-    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend,
+    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend, room = closestTarget(e, '[data-room]')?.dataset.room,
       watch = closestTarget(e, '[data-watch]')?.dataset.watch;
     if (watch !== undefined) { cup.watch(Number(watch)); return; }
-    if (friend !== undefined) ctx.invites?.invite(friend); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
+    if (friend !== undefined) ctx.invites?.invite(friend); else if (room !== undefined) cup.join(room); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
   });
-  // Back goes from the list of friends to the room first.
-  $('cup-back').addEventListener('click', () => { if (inviting) { inviting = false; render(); } else ctx.home.to('m-sub'); });
-  setInterval(() => { if (!el.hidden) tick(); }, 250);
+  // Back goes from the list of friends and from the settings to the room first, from the form and the room to the list.
+  $('cup-back').addEventListener('click', () => {
+    const { page, phase } = cup.view();
+    if (inviting || editing) { inviting = editing = false; render(); }
+    else if (page === 'list' || phase === 'running' || phase === 'over') ctx.home.to('m-sub');
+    else { cup.go('list'); render(); }
+  });
+  setInterval(() => { if (el.hidden) return; tick(); if (cup.view().page === 'list') cup.refresh(); }, 250);
   return { el, def: CUP_DEF, render, open: () => { inviting = false; ctx.router.show(CUP_DEF.id); render(); }, noPlace: () => { toast(t('watch.fullText')); } };
 }

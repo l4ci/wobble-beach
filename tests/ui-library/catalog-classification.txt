@@ -68,6 +68,7 @@ credits composition
 cup-end composition
 cup-ended composition
 cup-invite composition
+cup-list composition
 cup-new composition
 cup-room-guest composition
 cup-room-host composition
