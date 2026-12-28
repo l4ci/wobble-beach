@@ -25,7 +25,7 @@ export const STATS_MERGE_POLICIES: { [K in keyof ProfileStats]-?: StatsMergePoli
   shutouts: 'lww', comebacks: 'lww', turboWins: 'lww', bo3Wins: 'lww',
   cleanWins: 'lww', maxSmashGame: 'lww', secret: 'lww', gold: 'lww', xp: 'lww',
   inviteToken: 'lww', rewardStreak: 'lww', afkReceipts: 'lww', onlineWins: 'lww',
-  goldEarned: 'lww', rewardLevel: 'lww', quests: 'lww',
+  goldEarned: 'lww', achOwnGold: 'lww', rewardLevel: 'lww', quests: 'lww',
   // A merged receipt prevents another payment; merging never pays gold.
   firstWinGold: { kind: 'max', merge: (winner, loser) => loser === true ? true : winner },
   linkJoins: {

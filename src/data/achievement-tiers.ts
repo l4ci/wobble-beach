@@ -52,8 +52,15 @@ export interface AchievementTiers {
 
 const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: { hidden?: boolean; fromInventory?: boolean; reported?: boolean } = {}): AchievementTiers =>
   ({ id, ...flags, thresholds, val: (st, owned = NO_OWNED) => val(st, owned) });
-/** What the lifetime gold achievement paid itself: `goldEarned` holds it, but it must not count toward the next tier (#2937). */
-export const goldOfItself = (st: Pick<ProfileStats, 'achClaims'>): number => ACH_TIER_GOLD.slice(0, st.achClaims?.goldearned ?? 0).reduce((n, gold) => n + gold, 0);
+const GOLD_EARNED = [500, 5000, 25000, 100000];
+/**
+ * Lifetime gold without what this achievement paid the profile itself (`achOwnGold`, #2937). A tier it was paid for stays reached
+ * while `goldEarned` still comes from a save reply before that payment.
+ */
+function goldEarned(st: ProfileStats): number {
+  const own = st.achOwnGold ?? 0, paidTier = ACH_TIER_GOLD.filter(gold => gold <= own).length;
+  return Math.max((st.goldEarned ?? 0) - own, GOLD_EARNED[paidTier - 1] ?? 0);
+}
 const secret = (st: ProfileStats, key: string): number => (st.secret || {})[key] || 0;
 
 export const ACH_TIERS: readonly AchievementTiers[] = [
@@ -75,7 +82,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('reactions', [10, 100, 500, 2000], st => secret(st, 'reactions'), { reported: true }),
   tiers('replays', [1, 10, 50, 200], st => secret(st, 'replays'), { reported: true }),
   tiers('onlinewins', [1, 10, 50, 200], st => st.onlineWins ?? 0),
-  tiers('goldearned', [500, 5000, 25000, 100000], st => Math.max(0, (st.goldEarned ?? 0) - goldOfItself(st))),
+  tiers('goldearned', GOLD_EARNED, goldEarned),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
   tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),
   tiers('invites', [5], st => (st.linkJoins || []).length),

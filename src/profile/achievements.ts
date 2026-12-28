@@ -149,6 +149,7 @@ export function claimAchievement(st: ProfileStats, id: string, owned: OwnedCount
   if (!a || gold <= 0) return 0;
   if (achReported(id)) st.achLowFrom = { [id]: achClaimed(a, st), ...st.achLowFrom };
   st.achClaims = { ...st.achClaims, [id]: achTier(a, st, owned) };
+  if (id === 'goldearned') st.achOwnGold = (st.achOwnGold ?? 0) + gold;
   applyAward(st, { gold, xp: 0 });
   return gold;
 }

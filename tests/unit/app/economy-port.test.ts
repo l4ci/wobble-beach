@@ -96,6 +96,24 @@ describe('2937 a live claim follows the server', () => {
     const r = tiersOf({ secret: { reactions: 100 } });
     expect(await r.port.claimTier(r.p, 'reactions', 4)).toMatchObject({ kind: 'claimed', gold: 20 });
   });
+  it('keeps the gold-earned tier it just claimed, before and after the next save reply', async () => {
+    const r = tiersOf({ goldEarned: 505 }), a = ACH.find(x => x.id === 'goldearned')!;
+    expect(achTier(a, r.st)).toBe(1);
+    expect(await r.port.claimTier(r.p, 'goldearned', 1)).toMatchObject({ kind: 'claimed', gold: 20 });
+    expect(r.st).toMatchObject({ goldEarned: 525, achOwnGold: 20 });
+    expect(achTier(a, r.st)).toBe(1);
+    r.st.goldEarned = 505;   // a save reply from before the claim
+    expect(achTier(a, r.st), 'expected a paid tier to stay reached').toBe(1);
+  });
+  it('takes nothing off a profile when another one of the account was paid', async () => {
+    const r = tiersOf({ goldEarned: 505 }), a = ACH.find(x => x.id === 'goldearned')!;
+    r.server!.book.claimed.add('goldearned:1');
+    await r.port.claimTier(r.p, 'goldearned', 1);
+    expect(r.st.achClaims).toEqual({ goldearned: 1 });
+    expect(r.st.goldEarned).toBe(505);
+    expect(r.st.achOwnGold).toBeUndefined();
+    expect(achTier(a, r.st)).toBe(1);
+  });
   it('names the table gold for a local profile and the server\'s for a live one', () => {
     const unlock = { id: 'sun', tier: 1, gold: 25 };
     expect(rig('local', { gold: 0 }).port.unlockGold('p1', unlock)).toBe(25);

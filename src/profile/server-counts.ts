@@ -1,6 +1,6 @@
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { ProfileStats } from '../config/types';
-import { ACH_TIERS, goldOfItself } from '../data/achievement-tiers';
+import { ACH_TIERS } from '../data/achievement-tiers';
 
 /**
  * What the achievements screen shows of the server's own counts (#2937). A module of its own, so it loads with that screen and
@@ -11,7 +11,7 @@ const NO_OWNED = { wardrobe: 0, sets: 0 };   // none of the seven reads the inve
 
 /** How each achievement the server measures is written into the statistics its value reads. */
 const MEASURED: Readonly<Record<string, (n: number, st: ProfileStats) => Partial<ProfileStats>>> = {
-  rally: n => ({ longestRally: n }), comebacks: n => ({ comebacks: n }), clean: n => ({ cleanWins: n }), tours: n => ({ tournamentWins: n }), goldearned: (n, st) => ({ goldEarned: n + goldOfItself(st) }),
+  rally: n => ({ longestRally: n }), comebacks: n => ({ comebacks: n }), clean: n => ({ cleanWins: n }), tours: n => ({ tournamentWins: n }), goldearned: (n, st) => ({ goldEarned: n + (st.achOwnGold ?? 0) }),
   invites: n => ({ linkJoins: Array.from({ length: Math.min(n, 100) }, (_, i) => String(i)) }), rematch: (n, st) => ({ secret: { ...st.secret, rematch: n } }),
 };
 

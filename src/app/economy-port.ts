@@ -190,7 +190,12 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
       for (let tier = from + 1; tier <= reached; tier++) {
         if (achTierGold(ac, tier) > 0) {
           const res = await svc.command({ kind: 'achievement', profileId: p.id, id, tier });
-          if (res.kind === 'ok') gold += 'gold' in res.reply ? res.reply.gold : 0;
+          if (res.kind === 'ok') {
+            const paid = 'gold' in res.reply ? res.reply.gold : 0;
+            gold += paid;
+            // Both rise together, so the achievement's value stays; the next save reply sets `goldEarned` to the same sum.
+            if (id === 'goldearned') { st.goldEarned = (st.goldEarned ?? 0) + paid; st.achOwnGold = (st.achOwnGold ?? 0) + paid; }
+          }
           else if (!refusedClaimed(res)) { stopped = res; break; }
         }
         st.achClaims = { ...st.achClaims, [id]: tier };

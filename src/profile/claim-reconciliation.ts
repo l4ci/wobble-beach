@@ -9,9 +9,10 @@ import { applyAward } from './economy';
  * Account claim gold belongs to the server ledger and does not use this path.
  */
 export function reconcileClaimGold(winner: ProfileStats, merged: ProfileStats): ProfileStats {
-  const gold = Object.entries(merged.achClaims ?? {}).reduce((sum, [id, tier]) =>
-    sum + claimGoldBetween(id, winner.achClaims?.[id] ?? 0, tier, merged.achLowFrom?.[id] ?? tier), 0);
-  const out = { ...merged };
+  const goldOf = (id: string, tier: number): number => claimGoldBetween(id, winner.achClaims?.[id] ?? 0, tier, merged.achLowFrom?.[id] ?? tier);
+  const gold = Object.entries(merged.achClaims ?? {}).reduce((sum, [id, tier]) => sum + goldOf(id, tier), 0);
+  const out = { ...merged }, own = goldOf('goldearned', merged.achClaims?.goldearned ?? 0);
+  if (own > 0) out.achOwnGold = (out.achOwnGold ?? 0) + own;
   applyAward(out, { gold, xp: 0 });
   return out;
 }

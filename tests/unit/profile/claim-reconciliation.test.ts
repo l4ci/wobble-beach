@@ -21,6 +21,14 @@ describe('claim gold reconciliation', () => {
   it('a higher losing claim pays only the tiers above the winning claim', () => {
     expect(merge(stats(20, { games: 1 }), stats(170, { games: 3 }))).toMatchObject({ gold: 170, goldEarned: 170, achClaims: { games: 3 } });
   });
+  it('gold the gold-earned achievement pays in a merge never counts toward its next tier (#2937)', () => {
+    const loser = stats(4990);
+    expect(claimAchievement(loser, 'goldearned')).toBe(20);
+    expect(loser).toMatchObject({ goldEarned: 5010, achOwnGold: 20 });
+    const out = merge(stats(4990), loser);
+    expect(out).toMatchObject({ goldEarned: 5010, achOwnGold: 20, achClaims: { goldearned: 1 } });
+    expect(ACH.find(a => a.id === 'goldearned')!.val(out)).toBe(4990);
+  });
   it('both devices claimed the same tier: the winning balance stays, in either direction', () => {
     const a = stats(20, { games: 1 }), b = stats(7, { games: 1 });
     expect(merge(a, b)).toEqual(a);
