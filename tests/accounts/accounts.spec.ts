@@ -546,8 +546,9 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
 test('400 a rename before polling an unchanged account selection syncs without a conflict', async ({ browser }) => {
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
-  let releaseReads = () => {};
-  const readsHeld = new Promise<void>(resolve => { releaseReads = resolve; });
+  let release = () => {}, caught = () => {};
+  const released = new Promise<void>(resolve => { release = resolve; });
+  const held = new Promise<void>(resolve => { caught = resolve; });
   try {
     const first = await a.newPage(), second = await b.newPage();
     await profile(first, 'Account A', true);
@@ -555,30 +556,33 @@ test('400 a rename before polling an unchanged account selection syncs without a
     await account(first);
     await confirmLink(first, await requestLink(first, 'before-poll@example.test'));
     await expect(first.locator('#m-profile1')).toContainText('Account A');
-    // Hold A's next account read until its rename is durable, regardless of the idle timer.
-    await first.route('**/api/v4/account/saves', async route => {
-      if (route.request().method() === 'GET') await readsHeld;
-      await route.continue();
-    });
 
     await profile(second, 'Device B', true);
     await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(second);
     await confirmLinkToPopup(second, await requestLink(second, 'before-poll@example.test'));
+    // Hold every save request of A (full read, `/poll` and upload) from before B's choice until A's rename is seen unsent.
+    // Not earlier: the game gives up on a request after 15 s.
+    await first.route('**/api/v4/account/saves**', async route => {
+      caught();
+      await released;
+      await route.continue();
+    });
     await resolveConflict(second, 'other');
     await expect(second.locator('#m-profile1')).toContainText('Account A');
     await renameFromMenu(first, 'Before poll A');
+    await held;   // A tried to sync, so the state below is unsent because of the hold, not because the test looked early
     await expect.poll(() => first.evaluate(() => {
       const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
       return { revision: root.accounts[root.scope].revision, dirty: root.accounts[root.scope].dirty };
     })).toEqual({ revision: 1, dirty: true });
 
-    releaseReads();
+    release();
     await account(first);
     await expect(first.locator('#account-status')).toContainText('Progress saved', { timeout: 15_000 });
     await expect(popupOf(first)).toBeHidden();
     await expect(second.locator('#m-profile1')).toContainText('Before poll A', { timeout: 20_000 });
-  } finally { releaseReads(); await a.close(); await b.close(); }
+  } finally { release(); await a.close(); await b.close(); }
 });
 
 test('223 a lost deletion response cannot resume uploads after browser restart', async ({ browser }) => {
