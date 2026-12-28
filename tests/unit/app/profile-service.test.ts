@@ -100,7 +100,7 @@ beforeEach(() => { S.matchIdentity++; S.weekendFactor = 1; });
 it('a match of a Bonus Run changes no statistics, gold or XP, played or given up (#2976)', () => {
   const mine = createProfile({ name: 'Runner', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   S.match.score = [5, 3]; S.match.sets = [1, 0]; S.match.setScores = [[5, 3]];
-  selectRunMatch(S, { rules: { v: 1, step: 1, picks: [] }, rival: { person: CAREER_OPPONENTS[0]!, color: 'Rot', style: 'classic', level: 0, arena: 'beach', daytime: 'noon' } });
+  selectRunMatch(S, { seed: 1, rules: { v: 1, step: 1, picks: [] }, rival: { person: CAREER_OPPONENTS[0]!, color: 'Rot', style: 'classic', level: 0, arena: 'beach', daytime: 'noon' } });
   const before = structuredClone(S.stats[mine.id]);
   recordProfileGame(0, ST);
   S.matchIdentity++;

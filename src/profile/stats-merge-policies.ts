@@ -40,6 +40,7 @@ export const STATS_MERGE_POLICIES: { [K in keyof ProfileStats]-?: StatsMergePoli
     kind: 'max',
     merge: (winner, loser) => (loser ?? 0) > (winner ?? 0) ? loser : winner,
   },
+  runBest: { kind: 'max', merge: (winner, loser) => (loser ?? 0) > (winner ?? 0) ? loser : winner },
   achClaims: {
     kind: 'max',
     merge(winner, _loser, losingStats, winningStats) {

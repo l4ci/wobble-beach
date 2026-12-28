@@ -27,6 +27,8 @@ export const ctxBonusRun = {
   'bonusRun.you': 'Label of bonuses that change only the player. Keep under 14 characters.',
   'bonusRun.rival': 'Label of bonuses that weaken the bots the player meets. Keep under 16 characters.',
   'bonusRun.both': 'Label of bonuses that change the court or the ball for both. Keep under 14 characters.',
+  'bonusRun.best': '{n} is the most wins of the player in one run. Beside the button. Keep under 24 characters.',
+  'bonusRun.newBest': 'The run that just ended has more wins than any before. Beside the button. Keep under 24 characters.',
   'bonusRun.name.feet': 'Name of a bonus: run faster. Keep under 20 characters.',
   'bonusRun.name.jump': 'Name of a bonus: jump higher. Keep under 20 characters.',
   'bonusRun.name.body': 'Name of a bonus: a bigger body, meant to be funny. Keep under 20 characters.',

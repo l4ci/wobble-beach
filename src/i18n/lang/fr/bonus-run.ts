@@ -29,6 +29,8 @@ export const frBonusRun = {
   'bonusRun.you': 'Toi seul',
   'bonusRun.rival': 'Rivaux seuls',
   'bonusRun.both': 'Deux côtés',
+  'bonusRun.best': 'Ton record : {n}',
+  'bonusRun.newBest': 'Nouveau record !',
   'bonusRun.name.feet': 'Pieds rapides',
   'bonusRun.name.jump': 'Grand saut',
   'bonusRun.name.body': 'Gros ventre',

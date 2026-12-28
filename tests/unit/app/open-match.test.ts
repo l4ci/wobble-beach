@@ -1,9 +1,12 @@
+import { createBonusRun } from '../../../src/app/bonus-run';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
 import type { MatchTicketEnd } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { runMatch } from '../../../src/game/run-match';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createSessionFacade } from '../../../src/app/session-facade';
 import type { SkinRef } from '../../../src/config/types';
 import type { LocalTickets } from '../../../src/app/local-tickets';
@@ -60,7 +63,11 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
     openMenu: kind => { calls.menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink, ticketEnded: e => { ended.push(e); }, weekendFactor: () => opt.weekendFactor ?? 1 };
-  const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
+  const run = createBonusRun({ session: s, kv, profileIds: () => owners, seed: () => 77, closed: () => facade.openClosesStart(), startMatch: () => { facade.startMatch(); },
+    openRun: () => { const m = open.entry(), v = m?.variant; return v?.kind === 'run' ? { seed: v.seed, step: v.step, picks: m!.replay.rules.run!.picks } : null; },
+    continueOpen: () => { facade.continueOpenMatch(); }, closeOpen: open.close, best: () => 0, noteBest: noop });
+  deps.runEnded = run.ended;
+  const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { run.left(o); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
     tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
@@ -70,7 +77,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
   const controls = () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y > 300 }, idle] as const;
   const tick = (n = 1) => { for (let i = 0; i < n && s.match.phase !== 'over'; i++) G.tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks, openMatch: deps.openMatch }); };
   const untilPoint = () => { for (let i = 0; i < 100_000 && s.match.score[0] + s.match.score[1] === 0; i++) tick(); };
-  return { app, s, open, facade, calls, tick, untilPoint, deps, owners, ended, restored };
+  return { run, app, s, open, facade, calls, tick, untilPoint, deps, owners, ended, restored };
 }
 
 async function started(kv = memoryKv(), clock = { now: 1_000_000 }) {
@@ -475,5 +482,84 @@ describe('the open bot match belongs to the active profile, whatever mode the me
     for (let i = 0; i < 100_000 && b.s.match.phase !== 'over'; i++) b.tick();
     expect(b.s.match.phase).toBe('over');
     expect(readOpenMatches(kv)).toEqual([]);
+  });
+});
+
+describe('#2976 a match of a Bonus Run', () => {
+  const openOnline = (app: ReturnType<typeof page>['app']) => {
+    const look = (name: string): Cosmetics => ({ name, color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
+    const result: HandshakeResult = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 7, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [look('Hanna'), look('Gus')] };
+    onlineMatch(app).start({ result, side: 0, channel: fakeLink({ seed: 3 }).ends[0], build: 'b' });
+  };
+  /** Match 1 of a run, on pause after its first point. */
+  async function runStarted(kv = memoryKv(), clock = { now: 1_000_000 }) {
+    const a = page(kv, clock);
+    a.run.start();
+    a.untilPoint(); a.tick(40); a.facade.pauseGame();
+    return { kv, clock, a, score: [...a.s.match.score] };
+  }
+  const resumed = async (kv: ReturnType<typeof memoryKv>, clock: { now: number }) => { const b = page(kv, clock); b.run.play(); await settle(); return b; };
+
+  it('goes on after a reload at its score, against the same rival, and its end moves the run on', async () => {
+    const { kv, clock, a, score } = await runStarted(), rival = runMatch(a.s)!.rival;
+    const b = await resumed(kv, clock);
+    expect(b.s.match.phase).toBe('paused');
+    expect(b.s.match.score).toEqual(score);
+    expect(runMatch(b.s)).toMatchObject({ seed: 77, rules: { step: 1, picks: [] }, rival });
+    b.facade.resumeGame();
+    for (let i = 0; i < 100_000 && b.s.match.phase !== 'over'; i++) b.tick();
+    const won = b.s.match.sets[0] > b.s.match.sets[1];
+    // The page closes on the result: the run knows it already, and no match is open any more.
+    const c = page(kv, clock);
+    expect(c.open.entry()).toBeNull();
+    expect(c.run.view().kind).toBe(won ? 'cards' : 'start');
+  });
+  it('left for the menu it stays open at its score: no free second try', async () => {
+    const { kv, clock, a, score } = await runStarted();
+    a.facade.toMainMenu();
+    expect(a.run.view().kind).toBe('due');
+    a.run.play(); await settle();
+    expect(a.s.match.score).toEqual(score);
+    a.facade.toMainMenu();
+    expect((await resumed(kv, clock)).s.match.score).toEqual(score);
+  });
+  it('past its limit it starts again, and the run stays', async () => {
+    const { kv, clock } = await runStarted();
+    clock.now += DAY + 1;
+    const b = page(kv, clock);
+    expect(b.open.view()).toBeNull();
+    b.run.play(); await settle();
+    expect(b.s.match.score).toEqual([0, 0]);
+    expect(runMatch(b.s)!.rules.step).toBe(1);
+  });
+  it('a match of another sim version is dropped without the notice of a lost match', async () => {
+    const { kv, clock } = await runStarted();
+    const doc = JSON.parse(kv.map.get('bv.openMatch.v1')!) as { entries: { replay: { rules: { simVersion: number } } }[] };
+    doc.entries[0]!.replay.rules.simVersion = 5;
+    kv.map.set('bv.openMatch.v1', JSON.stringify(doc));
+    const b = page(kv, clock);
+    expect(b.open.sweep()).toEqual({ damaged: 0, unusable: 0 });
+    expect(b.run.view().kind).toBe('due');
+  });
+  it('given up it ends the run at once', async () => {
+    const { kv, clock, a } = await runStarted();
+    a.facade.giveUp();
+    expect(a.open.entry()).toBeNull();
+    expect(a.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
+    expect(page(kv, clock).run.view().kind).toBe('start');
+  });
+  it('keeps the result when an online match opens over it, also over a pause (E)', async () => {
+    for (const paused of [false, true]) {
+      const { kv, clock, a } = await runStarted();
+      a.facade.resumeGame();
+      for (let i = 0; i < 100_000 && a.s.match.phase !== 'over'; i++) a.tick();
+      const kind = a.run.view().kind;
+      expect(kind).not.toBe('due');
+      if (paused) a.facade.pauseGame();
+      openOnline(a.app);
+      expect(runMatch(a.s)).toBeNull();
+      expect(a.run.view().kind).toBe(kind);
+      expect(page(kv, clock).run.view().kind).toBe(kind === 'cards' ? 'cards' : 'start');
+    }
   });
 });

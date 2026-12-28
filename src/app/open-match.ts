@@ -68,7 +68,12 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
     d.notStored(() => refusal === mine);
   };
   const close = (): void => { refusal = null; const id = activeId(); if (id !== null) store.remove(id); };
-  const entry = (): OpenMatch | null => { const id = activeId(); return id === null ? null : store.get(id); };
+  const entry = (): OpenMatch | null => {
+    const id = activeId(), m = id === null ? null : store.get(id);
+    // A match of a Bonus Run past its limit is forgotten, not lost: its run still has the match due and starts it again (#2976).
+    if (m?.variant?.kind === 'run' && d.now() >= m.expiresAt) { store.remove(m.profileId); return null; }
+    return m;
+  };
   return {
     entry,
     view() {
@@ -99,7 +104,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
       const { entries, damaged } = inspectOpenMatches(d.kv);
       const owners = new Set(d.profileIds()), owned = entries.filter(m => owners.has(m.profileId)), keep = owned.filter(resumable);
       if (damaged > 0 || keep.length < entries.length) writeOpenMatches(d.kv, keep);
-      return { damaged, unusable: owned.length - keep.length };
+      return { damaged, unusable: owned.filter(m => !keep.includes(m) && m.variant?.kind !== 'run').length };   // a run starts its match again
     },
   };
 }

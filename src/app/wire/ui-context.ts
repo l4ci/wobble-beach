@@ -8,7 +8,6 @@ import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
 import { PLAYTEST_RULES, selectPlaytest } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
-import { mathRng } from '../../sim/rng';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
@@ -56,7 +55,7 @@ interface UiContextInputs {
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchDay' | 'matchAdmissionSlot' | 'openMatches'>;
+  match: Pick<MatchGroup, 'session' | 'bonusRun' | 'deps' | 'matchDay' | 'matchAdmissionSlot' | 'openMatches'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
@@ -158,11 +157,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       },
     },
     bonusRun: {
-      load: async () => {
-        if (uiCtx.bonusRun!.course) return;
-        const { createBonusRun } = await import('../bonus-run');
-        uiCtx.bonusRun!.course = createBonusRun({ session: S, seed: () => Math.floor(mathRng.next() * 0x100000000), closed: () => h.match.session.openClosesStart(), startMatch: () => { h.match.session.startMatch(); } });
-      },
+      load: async () => { uiCtx.bonusRun!.course = await h.match.bonusRun.load(); },
       playing: () => runMatch(S) !== null,
     },
     achievementRewards: h.account.achievementRewards,

@@ -20,7 +20,7 @@ import { resetFaces } from './faces';
 import { resetCamera } from './camera';
 import { clearReason, clearZoom } from './hud-state';
 import { playtestLevel } from './playtest';
-import { runMatch } from './run-match';
+import type { RunRival } from './run-match';
 import type { AppState, MatchVariant } from './state';
 import type { Profile } from '../config/types';
 
@@ -47,7 +47,8 @@ export interface OpenMatchSink {
   clear(): void;
 }
 
-const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' || v.kind === 'run' ? null   // these are never kept (`keepOpenMatch`)
+const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' ? null   // never kept (`keepOpenMatch`)
+  : v.kind === 'run' ? { kind: 'run', seed: v.seed, step: v.rules.step }
   : v.kind === 'career' ? { kind: 'career', opponent: v.opponent }
     : { kind: 'event', weekId: v.event.weekId, catalogVersion: v.event.catalogVersion, eventId: v.event.eventId, level: v.level };
 
@@ -67,7 +68,7 @@ export function snapshotOpenMatch(app: AppState): OpenMatchSnapshot | null {
 }
 /** Keeps the open match now; a failed snapshot never interrupts the match. */
 export function keepOpenMatch(app: AppState, sink: Pick<OpenMatchSink, 'write'> | undefined): void {
-  if (!sink || playtestLevel(app.session) !== null || runMatch(app.session)) return;   // a playtest's rules may be gone tomorrow (#2982)
+  if (!sink || playtestLevel(app.session) !== null) return;   // a playtest's rules may be gone tomorrow (#2982)
   try { const snapshot = snapshotOpenMatch(app); if (snapshot) sink.write(snapshot); }
   catch (error) { console.warn('Open match was not kept', error); }
 }
@@ -111,11 +112,12 @@ export interface AdoptDeps {
  * replay document; effects, faces and the camera start fresh. The recorder and the ticket log take up where they stopped, so the
  * match ends with the same replay and the same upload as one that was never interrupted.
  */
-export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, rebuilt: RebuiltMatch, variant: OpenMatchVariant | null, extra: { daytime: Daytime; weekendFactor: number; bot: OpenMatchSnapshot['bot']; ticketId: string | null }): void {
+export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, rebuilt: RebuiltMatch, variant: OpenMatchVariant | null, extra: { daytime: Daytime; weekendFactor: number; bot: OpenMatchSnapshot['bot']; /** Of a match of a Bonus Run. */ rival?: RunRival | null; ticketId: string | null }): void {
   const s = app.session, blobs = s.match.blobs, running = rebuilt.state.phase;
   s.mode = 'bot'; s.attract = null; s.giveUp = null;
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
-    : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level } : null;
+    : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level }
+      : variant.kind === 'run' && extra.rival && doc.rules.run ? { kind: 'run', seed: variant.seed, rules: doc.rules.run, rival: extra.rival } : null;
   s.resumedRules = structuredClone(doc.rules);
   s.resumedSeasons = [...(doc.scenery?.seasons ?? [])];
   s.personality = doc.rules.personality ?? CLASSIC_PAIR;

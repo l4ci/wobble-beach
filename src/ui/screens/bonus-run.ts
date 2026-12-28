@@ -80,7 +80,8 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
       figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: COLORS[r.color][0], face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
     }
     for (const card of body.querySelectorAll<HTMLElement>('.br-card')) card.setAttribute('aria-pressed', String(card.dataset.bonus === chosen));
-    yours.innerHTML = (v.kind === 'cards' || v.kind === 'due') && v.picks.length ? `<span>${esc(t('bonusRun.yours'))}</span>${marksHtml(v.picks)}` : '';
+    yours.innerHTML = v.kind === 'start' || v.kind === 'result' ? (v.best ? `<span class="br-best">${esc(v.kind === 'result' && v.newBest ? t('bonusRun.newBest') : t('bonusRun.best', { n: v.best }))}</span>` : '')
+      : v.picks.length ? `<span>${esc(t('bonusRun.yours'))}</span>${marksHtml(v.picks)}` : '';
     go.textContent = goLabel(v, chosen);
     // Not `disabled`: the button keeps the focus of a keyboard or a pad and says what to do first.
     if (v.kind === 'cards' && !chosen) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');

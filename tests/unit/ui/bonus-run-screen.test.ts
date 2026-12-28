@@ -38,8 +38,9 @@ describe('the Bonus Run screen (#2976)', () => {
     const { d, screen } = mount();
     screen.started();
     expect(d.get('run-strip').hidden).toBe(false);
+    vi.mocked((d.get('p-run') as unknown as { remove(): void }).remove).mockClear();
     screen.interrupted();
     expect(d.get('run-strip').hidden).toBe(true);
-    expect(d.get('p-run')).toHaveProperty('remove');
+    expect((d.get('p-run') as unknown as { remove(): void }).remove).toHaveBeenCalled();
   });
 });

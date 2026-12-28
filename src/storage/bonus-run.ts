@@ -1,0 +1,74 @@
+import { RUN_BONUS_IDS, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { KEYS } from './keys';
+import type { KeyValueStore } from './kv-repository';
+
+/** Where a Bonus Run (#2976) stands; `game/run` moves it on. */
+export interface RunState {
+  readonly seed: number;
+  readonly wins: number;
+  readonly picks: readonly RunBonusId[];
+  /** The bonuses to choose from after a win; null while a match is due. */
+  readonly offer: readonly RunBonusId[] | null;
+  readonly lastOffer: readonly RunBonusId[];
+  readonly usedSecondChance: boolean;
+  readonly over: boolean;
+}
+export interface StoredRun {
+  /** Never a finished one: that run is gone, its wins are in `runBest`. */
+  readonly run: RunState;
+  /** How its last match ended, the player's points first; null before the first one. */
+  readonly last: { readonly end: 'won' | 'lost' | 'gaveUp'; readonly score: readonly [number, number] } | null;
+  /** The best run of the profile when this one started. */
+  readonly before: number;
+}
+/** The running Bonus Run of each profile, on this device only. The match being played is the open match (`storage/open-match`). */
+export interface BonusRunStore {
+  get(profileId: string): StoredRun | null;
+  /** False when the store refused the write: the run goes on, but a reload finds its older state. */
+  put(profileId: string, run: StoredRun): boolean;
+  remove(profileId: string): void;
+  /** Drops the runs of all other profiles. */
+  keepOnly(profileIds: readonly string[]): void;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const natural = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const known = (v: unknown): v is RunBonusId => RUN_BONUS_IDS.includes(v as RunBonusId);
+
+/** Null for anything this build cannot play on, such as a bonus it does not know: such a run is over, and its wins already count. */
+function runOf(v: Record<string, unknown>): StoredRun | null {
+  const { seed, wins, picks, offer, lastOffer, usedSecondChance, last, before } = v;
+  if (!natural(seed) || seed > 0xffffffff || !natural(wins) || !natural(before) || typeof usedSecondChance !== 'boolean') return null;
+  if (!Array.isArray(picks) || !picks.every(known) || !runPicksAllowed(picks) || !Array.isArray(lastOffer) || !lastOffer.every(known)) return null;
+  if (offer !== null && !(Array.isArray(offer) && offer.length > 0 && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
+  if (picks.length + (offer ? 1 : 0) > wins) return null;
+  if (last !== null && !(isObj(last) && (last.end === 'won' || last.end === 'lost') && Array.isArray(last.score) && last.score.length === 2 && last.score.every(natural))) return null;
+  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before };
+}
+
+export function createBonusRunStore(kv: KeyValueStore): BonusRunStore {
+  const read = (): Map<string, StoredRun> => {
+    const out = new Map<string, StoredRun>();
+    try {
+      const doc: unknown = JSON.parse(kv.get(KEYS.bonusRun) ?? 'null');
+      if (isObj(doc) && doc.version === 1 && Array.isArray(doc.runs)) for (const e of doc.runs as unknown[]) {
+        const run = isObj(e) && typeof e.profileId === 'string' ? runOf(e) : null;
+        if (run) out.set((e as { profileId: string }).profileId, run);
+      }
+    } catch { /* an unreadable document holds no run */ }
+    return out;
+  };
+  const write = (runs: ReadonlyMap<string, StoredRun>): boolean => {
+    try {
+      if (!runs.size) kv.remove(KEYS.bonusRun);
+      else kv.set(KEYS.bonusRun, JSON.stringify({ version: 1, runs: [...runs].map(([profileId, { run: { over: _, ...run }, last, before }]) => ({ profileId, ...run, last, before })) }));
+      return true;
+    } catch { return false; }
+  };
+  return {
+    get: id => read().get(id) ?? null,
+    put(id, run) { const runs = read(); runs.set(id, run); return write(runs); },
+    remove(id) { const runs = read(); if (runs.delete(id)) write(runs); },
+    keepOnly(ids) { const runs = read(), kept = new Map([...runs].filter(([id]) => ids.includes(id))); if (kept.size < runs.size) write(kept); },
+  };
+}

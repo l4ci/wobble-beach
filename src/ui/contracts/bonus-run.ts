@@ -6,11 +6,11 @@ export interface RunRivalView { readonly name: string; readonly skin: SkinRef; r
 /** What the Bonus Run screen (#2976) shows now. `score` has the player first. */
 export type RunView =
   /** No run yet; the first ten rivals of the next one. */
-  | { readonly kind: 'start'; readonly rivals: readonly RunRivalView[] }
+  | { readonly kind: 'start'; readonly rivals: readonly RunRivalView[]; /** Most wins in one run so far. */ readonly best: number }
   | { readonly kind: 'cards'; readonly beaten: string; readonly score: string; readonly next: string; readonly offer: readonly RunBonusId[]; readonly picks: readonly RunBonusId[] }
   /** A match is due: left before it counted, or played again with the Second Chance (`again`). */
   | { readonly kind: 'due'; readonly again: string | null; readonly next: RunRivalView; readonly picks: readonly RunBonusId[] }
-  | { readonly kind: 'result'; readonly wins: number; readonly beaten: readonly RunRivalView[]; readonly last: RunRivalView; readonly gaveUp: boolean; readonly score: string; readonly picks: readonly RunBonusId[] };
+  | { readonly kind: 'result'; readonly wins: number; readonly beaten: readonly RunRivalView[]; readonly last: RunRivalView; readonly gaveUp: boolean; readonly best: number; readonly newBest: boolean; readonly score: string; readonly picks: readonly RunBonusId[] };
 
 /** How the match of the run was left; the player's points first. */
 export interface RunMatchEnd { readonly end: 'won' | 'lost' | 'gaveUp' | 'left'; readonly score: readonly [number, number] }

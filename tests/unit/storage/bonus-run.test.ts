@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { newRun, runAfterMatch, runPick } from '../../../src/game/run';
+import { createBonusRunStore, type StoredRun } from '../../../src/storage/bonus-run';
+import { KEYS } from '../../../src/storage/keys';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
+
+function memoryKv(full = false) {
+  const map = new Map<string, string>();
+  return { map, kv: { get: (k: string) => map.get(k) ?? null, set: (k: string, v: string) => { if (full) throw new Error('full'); map.set(k, v); }, remove: (k: string) => { map.delete(k); } } as unknown as KeyValueStore };
+}
+/** A run after one win, at the cards. */
+const atCards = (): StoredRun => ({ run: runAfterMatch(newRun(9), true), last: { end: 'won', score: [5, 2] }, before: 3 });
+
+describe('the stored Bonus Run (#2976)', () => {
+  it('gives back what was stored, for each profile its own', () => {
+    const { kv, map } = memoryKv(), store = createBonusRunStore(kv), a = atCards(), b: StoredRun = { run: newRun(4), last: null, before: 0 };
+    expect(store.get('p1')).toBeNull();
+    expect(store.put('p1', a)).toBe(true); expect(store.put('p2', b)).toBe(true);
+    expect(createBonusRunStore(kv).get('p1')).toEqual(a);
+    expect(store.get('p2')).toEqual(b);
+    store.remove('p1');
+    expect(store.get('p1')).toBeNull(); expect(store.get('p2')).toEqual(b);
+    store.remove('p2');
+    expect(map.has(KEYS.bonusRun)).toBe(false);
+  });
+  it('says when the store refused the run', () => {
+    expect(createBonusRunStore(memoryKv(true).kv).put('p1', atCards())).toBe(false);
+  });
+  it('drops the runs of profiles that are gone', () => {
+    const { kv } = memoryKv(), store = createBonusRunStore(kv);
+    store.put('p1', atCards()); store.put('p2', atCards());
+    store.keepOnly(['p2']);
+    expect(store.get('p1')).toBeNull(); expect(store.get('p2')).not.toBeNull();
+  });
+  it.each([
+    ['no document', 'x'], ['another version', { version: 2, runs: [] }],
+    ['an unknown bonus', { picks: ['wings'] }], ['a bonus above its highest level', { wins: 9, picks: Array(9).fill('second') }],
+    ['more bonuses than wins', { wins: 0, picks: ['feet'] }], ['an offer of an unknown bonus', { offer: ['wings'] }], ['an empty offer', { offer: [] }],
+    ['a broken seed', { seed: -1 }], ['broken wins', { wins: 1.5 }], ['a broken end', { last: { end: 'left', score: [1, 1] } }], ['a broken score', { last: { end: 'won', score: [1] } }], ['a broken best', { before: 'x' }],
+  ])('drops a record with %s', (_name, change) => {
+    const { kv, map } = memoryKv(), store = createBonusRunStore(kv);
+    store.put('p1', { ...atCards(), run: runPick(atCards().run, atCards().run.offer![0]!) });
+    const doc = JSON.parse(map.get(KEYS.bonusRun)!) as { runs: object[] };
+    map.set(KEYS.bonusRun, typeof change === 'string' ? '{' : JSON.stringify('version' in change ? change : { ...doc, runs: [{ ...doc.runs[0], ...change }] }));
+    expect(createBonusRunStore(kv).get('p1')).toBeNull();
+  });
+});

@@ -5,22 +5,14 @@ import { DAYTIMES } from '../config/sky';
 import { CAREER_OPPONENTS } from '../data/career';
 import { FREE_COLORS, type ColorName } from '../data/colors';
 import { seededRng, type Rng } from '../sim/rng';
+import type { RunState } from '../storage/bonus-run';
 import type { RunRival } from './run-match';
 
 /**
  * A Bonus Run (#2976): a chain of short bot matches; after each win the player takes one of three bonuses, the first lost match ends
  * it. Everything random follows from `seed` with its own random source, never from the stream of a match, so a reload shows the same.
  */
-export interface RunState {
-  readonly seed: number;
-  readonly wins: number;
-  readonly picks: readonly RunBonusId[];
-  /** The bonuses to choose from after a win; null while a match is due. */
-  readonly offer: readonly RunBonusId[] | null;
-  readonly lastOffer: readonly RunBonusId[];
-  readonly usedSecondChance: boolean;
-  readonly over: boolean;
-}
+export type { RunState };
 export const newRun = (seed: number): RunState => ({ seed: seed >>> 0, wins: 0, picks: [], offer: null, lastOffer: [], usedSecondChance: false, over: false });
 /** Number of the match that is due or running, from 1. */
 export const runStep = (run: RunState): number => run.wins + 1;
