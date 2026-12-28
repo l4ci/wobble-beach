@@ -21,6 +21,9 @@
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .15s ease-out,box-shadow .15s ease-out}
   /* The repeated path to a match settles in 300 ms, without a stagger (#1898). */
+  .mode-run{background:linear-gradient(#fff0a8,#ffd95c)}
+  /* Four Solo tiles (#2976): two by two on a phone; three (Purist) let the last one take the row. */
+  @media (max-width:639px){#mg-solo .tiles{flex-wrap:wrap}#mg-solo .tiles > *{flex-basis:calc(50% - var(--space-3))}}
   #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Return: shorter and without offset */
   @keyframes cardIn{from{transform:translateY(calc(60px / var(--ui-scale,1))) rotate(2deg);opacity:0}}
@@ -146,10 +149,10 @@
     /* The playtest entry (#2982) shares the row of the weekly event, so the groups keep their two rows and the tiles their size. */
     #m-sub > .cards:has(> #playtest-strip:not([hidden])) > .weekly-event{order:-2;flex:2 1 0;min-width:0}
     #m-sub > .cards > #playtest-strip{order:-1;flex:1 1 0;align-self:stretch;height:auto;min-height:44px}
-    /* Solo has three tiles, Two on one device two (#1818): the groups share the row 3:2, so every tile has the same width (2:2 when Purist hides the career card). */
-    #m-sub > .cards > #mg-solo{flex:3 1 0}
+    /* Solo has four tiles, Two on one device two (#1818, #2976): the groups share the row 4:2, so every tile has the same width (3:2 when Purist hides the career card). */
+    #m-sub > .cards > #mg-solo{flex:4 1 0}
     #m-sub > .cards > #mg-local{flex:2 1 0}
-    #m-sub > .cards > #mg-solo:has(#mode-career[hidden]){flex-grow:2}
+    #m-sub > .cards > #mg-solo:has(#mode-career[hidden]){flex-grow:3}
     .mode-group{gap:var(--space-1)}
     /* The extra search-tile row keeps the banner and both local groups in view at 844x390. */
     #m-sub > .cards{row-gap:4px}

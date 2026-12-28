@@ -1,5 +1,5 @@
 import { RUN_MAX_STEP, type RunBonusId } from '../config/run-bonuses';
-import { newRun, runAfterMatch, runGivenUp, runPick, runRivalAt, runStep, type RunState } from '../game/run';
+import { newRun, runAfterMatch, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
 import { runMatch, selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
 import type { Session } from '../game/state';
 import { t } from '../i18n';
@@ -30,6 +30,12 @@ export interface BonusRunDeps {
 export interface BonusRun extends BonusRunCourse {
   /** The match of the run ended: stored at once, before the open match goes, so a reload can neither repeat nor lose it. */
   ended(outcome: RunOutcome): void;
+  /** What that match paid: the result shows the sum of the run. */
+  paid(award: { readonly gold: number; readonly xp: number } | null): void;
+  /** The run that goes on, or null. */
+  running(): RunState | null;
+  /** The player ends the run between two matches. */
+  stop(): void;
   /** The rival of a stored match, or null when the run is not at this match. */
   rivalOf(open: OpenMatch): RunRival | null;
 }
@@ -88,13 +94,13 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       const s = own();
       if (!s) return { kind: 'start', rivals: rivals(seed, 10), best: d.best() };
       const { run: r, last } = s, score = (last?.score ?? [0, 0]).join('\u00a0:\u00a0'), next = rival(r.seed, step(r)), { picks } = r;
-      if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, gaveUp: last?.end === 'gaveUp', score, picks, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
+      if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, end: last?.end === 'gaveUp' || last?.end === 'stopped' ? last.end : 'lost', score, picks, gold: s.gold, xp: s.xp, before: s.before, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
       if (r.offer) return { kind: 'cards', beaten: rival(r.seed, r.wins).name, score, next: next.name, offer: r.offer, picks };
       return { kind: 'due', again: last?.end === 'lost' ? score : null, next, picks };
     },
     start() {
       if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
-      save({ run: newRun(seed), last: null, before: d.best() });
+      save({ run: newRun(seed), last: null, before: d.best(), gold: 0, xp: 0 });
       seed = d.seed();
       play();
     },
@@ -109,6 +115,9 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       if (end === 'won') d.noteBest(run.wins);
       save({ ...s, run, last: { end, score } });
     },
+    paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold, xp: s.xp + award.xp }); },
+    running() { const r = own()?.run; return r && !r.over ? r : null; },
+    stop() { const s = own(); if (s && !s.run.over && !d.openRun()) save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },
     left({ end }) {
       if (end !== 'won' || !counted || own()?.run.offer !== null) return false;

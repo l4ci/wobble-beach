@@ -41,6 +41,8 @@
 .br-look.big{width:auto;height:150px;margin:0 auto 8px}
 .br-wins{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 6px;font:400 26px/1 var(--lucky)}
 .br-wins b{font-size:60px;font-weight:400;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}
+.br-pay{display:flex;justify-content:center;gap:16px;margin:0 0 8px;font:400 22px/1 var(--lucky)}
+.br-pay .gold{color:#ffb300;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill}
 .br-panel{margin:8px 0;padding:10px 12px;border:var(--edge-w) solid var(--ink);border-radius:14px;background:#fff8e2}
 .br-panel h2{margin:0 0 7px;font:400 16px/1 var(--lucky);letter-spacing:.4px}
 .br-beaten{display:flex;flex-wrap:wrap;gap:4px}
@@ -102,6 +104,7 @@
   .br-look.big{height:104px}
   .br-wins{margin-bottom:0}
   .br-wins b{font-size:36px}
+  .br-pay{margin-bottom:4px;font-size:18px}
   .br-panel h2{margin-bottom:3px}
   .br-stop .br-look{height:34px}
   .br-panel{margin:4px 0;padding:4px 10px}

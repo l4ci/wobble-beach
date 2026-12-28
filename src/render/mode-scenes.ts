@@ -19,7 +19,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -93,6 +93,16 @@ function block(c: Ctx, x: number, top: number, w: number, color: string, label =
   if (label) { c.fillStyle = INK; c.font = '400 19px "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(label, x, 96); }
 }
 
+/** A bonus card with a star in its group's colour. */
+function card(c: Ctx, x: number, y: number, turn: number, fill: string, star: string): void {
+  c.save(); c.translate(x, y); c.rotate(turn);
+  c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 2.4;
+  c.beginPath(); c.roundRect(-14, -21, 28, 42, 5); c.fill(); c.stroke();
+  c.fillStyle = star; c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 4 : 9; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+  c.closePath(); c.fill(); c.restore();
+}
+
 function plus(c: Ctx, x: number, y: number, r: number): void {
   c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
   c.strokeStyle = '#1f9d55'; c.lineWidth = 5; c.lineCap = 'round'; const a = r * 0.5;
@@ -163,6 +173,12 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     robot(c, { x: -54, foot: FEET, size: 0.7, side: 0, lamp: '#ffd84a' });
     robot(c, { x: 54, foot: FEET, size: 0.7, side: 1, lamp: '#5df2ff' });
     ball(c, 6, 20, 13);
+  } },
+  // The three bonuses to choose from after a win (#2976).
+  run: { accent: 'solo', paint(c) {
+    footShadow(c, -58, 22);
+    wobble(c, { x: -58, size: 0.7, side: 0, color: 'Blau', face: 'cheer', gaze: UP_RIGHT });
+    card(c, -8, 54, -0.1, '#cfe4ff', '#2f7de0'); card(c, 62, 54, 0.1, '#cdeedb', '#1f9d63'); card(c, 27, 48, 0, '#ffd9cf', '#e0563b');
   } },
   // Up the steps to the next opponent.
   career: { accent: 'solo', paint(c, look) {
