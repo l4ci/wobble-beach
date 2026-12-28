@@ -6,6 +6,7 @@ import { settleHome } from './menu-entry';
 import { expectBooted } from './wait-for-state';
 import { installMenuPad } from '../support/menu-pad';
 import { NEWS, newestFirst } from '../../src/data/news';
+import { PART_FILES } from '../../src/render/skins/part-files';
 import { readNewsText } from '../news-posts';
 
 test.use({ locale: 'de-DE' });
@@ -324,10 +325,20 @@ test('a bot against bot match does not start while any part cannot load @desktop
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
 });
 
-// The same bot wears a bandana: without its file nothing starts, and the notice's retry starts the match against the same bot.
-test('a worn part that cannot load stops the start with a notice, and its retry starts the match with that outfit @desktop', async ({ page }, info) => {
+// The fixed seed gives every fresh start the same bot. A first match tells what it wears, because each new item changes the draw.
+// Without the file of one of these parts nothing starts, and the notice's retry starts the match against the same bot.
+test('a worn part that cannot load stops the start with a notice, and its retry starts the match with that outfit @desktop', async ({ page, browser }, info) => {
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
-  const worn = /\/assets\/bandana-[\w-]{8}\.js$/;
+  const first = await browser.newContext(), look = await first.newPage();
+  await boot(look, '&wbdebug=1');
+  await startBotMatch(look);
+  await expect(look.locator('#menu')).toHaveClass(/hidden/);
+  const [mine, bot] = await look.evaluate(() => window.__wbDebug!.botLooks().map(l => l.skin.parts));
+  await first.close();
+  const fileOf = (id: string): string | undefined => PART_FILES[id.split(':')[0]];
+  const part = bot.find(id => fileOf(id) && !mine.some(own => fileOf(own) === fileOf(id)));
+  expect(part, 'the bot wears a part with its own file').toBeDefined();
+  const worn = new RegExp(`/assets/${fileOf(part!)}-[\\w-]{8}\\.js$`);
   await page.route(worn, route => route.abort('internetdisconnected'));
   await boot(page, '&wbdebug=1');
   await startBotMatch(page);
@@ -338,7 +349,7 @@ test('a worn part that cannot load stops the start with a notice, and its retry 
   await notice.locator('.toast-action').click();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
-  expect(looks[1].skin.parts.some(id => id.startsWith('bandana'))).toBe(true);
+  expect(looks[1].skin.parts.includes(part!)).toBe(true);
   expect(await paintedOutfits(page)).toEqual({ steady: true, shown: [true, true] });
 });
 
