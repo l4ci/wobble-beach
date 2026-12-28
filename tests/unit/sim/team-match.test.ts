@@ -9,7 +9,7 @@ import { installMoves } from '../../../src/sim/moves-port';
 import { predict } from '../../../src/sim/predict';
 import { seededRng } from '../../../src/sim/rng';
 import { copyMatch, resetMatchInPlace, restoreMatch, snapshotMatch } from '../../../src/sim/snapshot';
-import type { MatchConfig, MatchState, Place, Side } from '../../../src/sim/types';
+import type { InputFrame, MatchConfig, MatchState, Place, Side } from '../../../src/sim/types';
 import { BOTS, freshState, IDLE, IDLE_FOUR, PEOPLE, soloConfig, start, TEAM_W, teamConfig } from './support/team';
 
 installMoves(MOVES);
@@ -234,5 +234,26 @@ describe('a two-player match beside team matches (#3000)', () => {
     const two = start(soloConfig()).m;
     copyMatch(copied, two); restoreMatch(restored, snapshotMatch(two));
     expect(copied).toEqual(two); expect(restored).toEqual(two);
+  });
+});
+
+describe('who jumped, landed or moved (#3000)', () => {
+  it('names the place of a teammate, and leaves places 0 and 1 as in a match of two', () => {
+    const cfg = teamConfig(PEOPLE, { moves: 1 }), { m, rng } = start(cfg, 1), seen: Record<string, (number | undefined)[]> = {};
+    const jump = { ...IDLE, jump: true, jumpPressed: true }, dive = { ...IDLE, axis: 1, right: true, dive: true };
+    const step = (p: number, f: InputFrame): void => {
+      m.phase = 'play'; Object.assign(m.ball, { x: TEAM_W / 2 + 200, y: -900, vx: 0, vy: 0 });
+      for (const e of stepMatch(m, cfg, [0, 1, 2, 3].map(q => q === p ? f : IDLE) as [InputFrame, InputFrame, InputFrame, InputFrame], rng))
+        if (e.kind === 'jump' || e.kind === 'land' || e.kind === 'move') (seen[`${e.kind}${p}`] ??= []).push(e.place);
+    };
+    for (const p of [0, 1, 2, 3]) {
+      [80, 700, 400, 1000].forEach((x, q) => { m.blobs[q]!.x = x; });   // apart, so nobody lands on a teammate
+      step(p, jump); for (let t = 0; t < 70; t++) step(p, IDLE); step(p, dive); for (let t = 0; t < 40; t++) step(p, IDLE);
+    }
+    expect(Object.keys(seen).sort()).toEqual(['jump', 'land', 'move'].flatMap(k => [0, 1, 2, 3].map(p => `${k}${p}`)));
+    for (const p of [0, 1, 2, 3]) for (const kind of ['jump', 'land', 'move']) {
+      expect(seen[`${kind}${p}`]?.length).toBeGreaterThan(0);
+      expect(new Set(seen[`${kind}${p}`])).toEqual(new Set([p > 1 ? p : undefined]));
+    }
   });
 });

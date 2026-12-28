@@ -1,3 +1,9 @@
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
+import { TEAM } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
+import { selectTeam } from '../../../src/game/team-match';
+import type { TeamRules } from '../../../src/config/rules';
 import { createSessionFacade } from '../../../src/app/session-facade';
 import { createLocalTickets } from '../../../src/app/local-tickets';
 import { matchAwards } from '../../../src/app/settlement';
@@ -139,6 +145,29 @@ describe('Screensaver watching through the host path', () => {
     S.botWatchRecordedSeconds = 0; S.match.phase = 'over'; S.match.playSeconds = seconds;
     gameOver(app, 0, ST, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, saveStreak() {} });
   };
+
+  it.each(['played', 'given up', 'left'] as const)('a team match (#3000) changes no statistic in any line-up: %s', async end => {
+    installMoves(MOVES); installTeam(TEAM);
+    const other = viewer('Other'), p = viewer('Viewer'), wrong: string[] = [];
+    S.coopProf = [p.id, other.id];
+    for (let n = 0; n < 16; n++) {
+      const bots = [0, 1, 2, 3].map(i => !!(n >> i & 1)) as unknown as TeamRules['bots'];
+      const before = structuredClone(S.stats), gold = structuredClone(S.lastAwards);
+      S.match.phase = 'menu'; S.pausedFrom = null; S.giveUp = null; S.botWatchRecordedSeconds = 0;
+      selectTeam(S, bots, 1);
+      const deps = { rng: seededRng(n + 1), profileOf: profileService.profileAt, burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, recordGiveUp, recordBotWatchTime: profileService.recordBotWatchTime, saveStreak() {}, openMenu() {}, closeMenu() {}, flashControlHint() {}, showTournamentUi() {} };
+      G.newGame(app, deps as unknown as Parameters<typeof G.newGame>[1]);
+      expect(S.match.blobs).toHaveLength(4);
+      S.match.playSeconds = 700; S.match.score = [3, 2]; S.match.phase = 'play';
+      if (end === 'played') { S.match.phase = 'over'; gameOver(app, 0, ST, deps); }
+      if (end === 'given up') { S.pausedFrom = 'play'; S.match.phase = 'paused'; G.giveUp(app, deps, null); }
+      G.toMainMenu(app, deps as unknown as Parameters<typeof G.toMainMenu>[1]);
+      await afterToasts();
+      if (JSON.stringify(S.stats) !== JSON.stringify(before) || JSON.stringify(S.lastAwards) !== JSON.stringify(gold)) wrong.push(bots.map(b => b ? 'bot' : 'person').join(' '));
+    }
+    S.matchVariant = null;
+    expect(wrong).toEqual([]);
+  });
 
   it('accumulates finished bot matches for the active viewer only and survives a reload', async () => {
     const other = viewer('Other'), p = viewer('Viewer');

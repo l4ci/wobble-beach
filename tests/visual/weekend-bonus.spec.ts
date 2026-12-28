@@ -98,16 +98,28 @@ for (const reduced of [false, true]) {
 }
 
 // #2992 AC-7: the first load holds only the date check. A medal that did not arrive comes with the next visit of the screen.
-test('Weekend medal loads after the home screen and is tried again when its file failed @desktop', async ({ page }) => {
-  let blocked = true, asked = 0;
-  await page.route(/weekend-medal-.*\.js/, route => { asked++; return blocked ? route.abort() : route.continue(); });
+test('Weekend medal loads after the home screen and is tried again when its file failed twice @desktop', async ({ page }) => {
+  let blocked = true;
+  const failed = new Set<string>(), served = new Set<string>();
+  // Every file of the medal: its code and, if the build splits them off, its styles.
+  await page.route(/weekend-medal-/, route => { (blocked ? failed : served).add(route.request().url()); return blocked ? route.abort() : route.continue(); });
   await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible();
-  await expect.poll(() => asked).toBeGreaterThan(0);
+  // The build's preload link asks for the first address too. A second address is asked for only after an import was rejected.
+  const again = page.waitForEvent('requestfailed', request => /weekend-medal-.*\?/.test(request.url()));
+  await openPlay(page);
+  await again;
   await expect(page.locator('.weekend-bonus')).toHaveCount(0);
+  await page.click('#m-sub-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect(failed.size, 'two addresses failed').toBeGreaterThanOrEqual(2);
   blocked = false;
   await openPlay(page);
-  await expect(page.locator('#m-sub .weekend-bonus')).toBeVisible();
+  const medal = page.locator('#m-sub .weekend-bonus');
+  await expect(medal).toBeVisible();
+  await expect(medal, 'the medal arrives with its styles').toHaveCSS('position', 'absolute');
+  // WebKit keeps the failure of each address, so the third try needs one that never failed.
+  expect([...served].some(url => !failed.has(url)), 'a new address after the second failure').toBe(true);
 });

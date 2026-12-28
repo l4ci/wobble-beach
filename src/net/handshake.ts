@@ -44,6 +44,7 @@ const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as 
 export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom) || v.run !== undefined) return null;
   if (v.moves !== undefined && v.moves !== MOVES_VERSION) return null;   // the playtest moves (#2982), only as this build plays them
+  if (v.team !== undefined) return null;   // two against two (#3000) is not online yet: dropped, it would be played as one against one
   const custom = pickCustomRules(v.custom, false);
   return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: MOVES_VERSION }) };
 }

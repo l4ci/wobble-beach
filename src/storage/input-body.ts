@@ -1,6 +1,6 @@
 import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
 import { DRAG_LIMIT, FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
-import type { InputLog } from '../sim/replay';
+import type { FramePair, InputLog, PlaceFrames } from '../sim/replay';
 import type { InputFrame } from '../sim/types';
 
 /**
@@ -25,13 +25,14 @@ export const PLAIN_INPUT_BOUNDS: InputBounds = { ...LIVE_INPUT_BOUNDS, flags: 15
 /**
  * Body grammar: records joined by `,`; a record is one tick (`=` when nothing changed) with an optional
  * `*N` repeat. A tick holds the changes of side 0, then optionally `/` and the changes of side 1.
+ * A team match (#3000) has up to four such parts, one per place; empty ones at the end are left out.
  * Fields (lowercase base-36 numbers, deltas to the previous tick): `F` flag bits (left 1, right 2, jump 4,
  * jumpPressed 8), `A` axis in 1/1024, `D` dragX in whole px, `N` dragX released.
  * Equal consecutive records repeat their deltas, so a hold and a steady ramp both collapse.
  */
 interface Track { flags: number; axis: number; drag: number | null }
 const FIELD = /([FAD])(-?[0-9a-z]+)|(N)/gy;
-const fresh = (): [Track, Track] => [{ flags: 0, axis: 0, drag: null }, { flags: 0, axis: 0, drag: null }];
+const fresh = (places: number): Track[] => Array.from({ length: places }, () => ({ flags: 0, axis: 0, drag: null }));
 
 function diff(prev: Track, f: InputFrame): string {
   const flags = flagsOf(f), axis = axisUnits(f.axis);
@@ -53,7 +54,7 @@ function diff(prev: Track, f: InputFrame): string {
  * point end pays for the new ticks, not for the whole match (#2407). Hand it the same array, appended to; a shorter or other log needs a new encoder.
  */
 export class BodyEncoder {
-  private state = fresh();
+  private state = fresh(4);
   private head = '';
   private last = '';
   private count = 0;
@@ -62,10 +63,9 @@ export class BodyEncoder {
     if (!this.count) return;
     this.head += `${this.head ? ',' : ''}${this.count > 1 ? `${this.last}*${this.count}` : this.last}`;
   }
-  encode(frames: InputLog['frames']): string {
+  encode(frames: InputLog<PlaceFrames>['frames']): string {
     for (; this.done < frames.length; this.done++) {
-      const pair = frames[this.done]!, a = diff(this.state[0], pair[0]), b = diff(this.state[1], pair[1]);
-      const record = b ? `${a}/${b}` : a || '=';
+      const record = frames[this.done]!.map((f, p) => diff(this.state[p]!, f)).join('/').replace(/\/+$/, '') || '=';
       if (record === this.last && this.count) this.count++; else { this.flush(); this.last = record; this.count = 1; }
     }
     // The run in progress is part of the text but may still grow: it is not folded into `head` yet.
@@ -74,10 +74,10 @@ export class BodyEncoder {
   }
 }
 
-export const encodeInputBody = (frames: InputLog['frames']): string => new BodyEncoder().encode(frames);
+export const encodeInputBody = (frames: InputLog<PlaceFrames>['frames']): string => new BodyEncoder().encode(frames);
 
 /** Visits each distinct record once with its repeat count; returns the tick total, or -1 for a malformed body. */
-function walkBody(body: string, limit: number, visit: (sides: string[], count: number) => boolean): number {
+function walkBody(body: string, limit: number, places: number, visit: (sides: string[], count: number) => boolean): number {
   if (body === '') return 0;
   let ticks = 0;
   for (const token of body.split(',')) {
@@ -88,9 +88,8 @@ function walkBody(body: string, limit: number, visit: (sides: string[], count: n
     ticks += count;
     if (ticks > limit) return -1;
     const parts = record === '=' ? [] : record.split('/');
-    if (record === '' || parts.length > 2) return -1;
-    const sides = [parts[0] ?? '', parts[1] ?? ''];
-    if (!visit(sides, count)) return -1;
+    if (record === '' || parts.length > places) return -1;
+    if (!visit(parts, count)) return -1;
   }
   return ticks;
 }
@@ -118,11 +117,11 @@ function parseSide(text: string): { flags?: number; axis?: number; drag?: number
  * Structural check without expanding; drift bounds guard every run, so a repeated delta cannot leave `bounds`. A run adds
  * its delta linearly, so checking the value after each run bounds every frame inside it too. Cost: one pass over the body text.
  */
-export function scanInputBody(body: string, length: number, bounds: InputBounds = STORED_INPUT_BOUNDS): boolean {
-  const state = fresh();
-  return walkBody(body, length, (sides, count) => {
-    for (let i = 0; i < 2; i++) {
-      const c = parseSide(sides[i]!), s = state[i]!;
+export function scanInputBody(body: string, length: number, bounds: InputBounds = STORED_INPUT_BOUNDS, places = 2): boolean {
+  const state = fresh(places);
+  return walkBody(body, length, places, (sides, count) => {
+    for (let i = 0; i < places; i++) {
+      const c = parseSide(sides[i] ?? ''), s = state[i]!;
       if (!c) return false;
       if (c.flags !== undefined) s.flags = c.flags;
       if (s.flags > (bounds.flags ?? FLAGS_MAX)) return false;
@@ -134,11 +133,13 @@ export function scanInputBody(body: string, length: number, bounds: InputBounds 
   }) === length;
 }
 
-/** Lazily decodes `body` into its `length` frame pairs, one tick at a time and in constant memory. Callers scan the body first, so a throw is a guard. */
-export function* inputFrames(body: string, length: number): Generator<readonly [InputFrame, InputFrame]> {
+/** Lazily decodes `body` into its `length` ticks of `places` inputs each, one tick at a time and in constant memory. Callers scan the body first, so a throw is a guard. */
+export function inputFrames(body: string, length: number): Generator<FramePair>;
+export function inputFrames(body: string, length: number, places: number): Generator<PlaceFrames>;
+export function* inputFrames(body: string, length: number, places = 2): Generator<PlaceFrames> {
   const invalid = (): never => { throw new Error('Invalid input body'); };
   if (body === '') { if (length !== 0) invalid(); return; }
-  const state = fresh();
+  const state = fresh(places);
   let ticks = 0;
   for (const token of body.split(',')) {
     const star = token.indexOf('*'), record = star < 0 ? token : token.slice(0, star);
@@ -148,20 +149,19 @@ export function* inputFrames(body: string, length: number): Generator<readonly [
     ticks += count;
     if (ticks > length) invalid();
     const parts = record === '=' ? [] : record.split('/');
-    if (record === '' || parts.length > 2) invalid();
-    const changes = [parseSide(parts[0] ?? ''), parseSide(parts[1] ?? '')];
-    if (!changes[0] || !changes[1]) invalid();
+    if (record === '' || parts.length > places) invalid();
+    const changes = state.map((_, i) => parseSide(parts[i] ?? ''));
+    if (changes.includes(null)) invalid();
     // A repeated record repeats its deltas, so apply it tick by tick.
     for (let n = 0; n < count; n++) {
-      const pair = [0, 1].map(i => {
-        const c = changes[i]!, s = state[i]!;
+      yield state.map((s, i) => {
+        const c = changes[i]!;
         if (c.flags !== undefined) s.flags = c.flags;
         if (c.release) s.drag = null;
         s.axis += c.axis ?? 0;
         if (c.drag !== undefined) s.drag = (s.drag ?? 0) + c.drag;
         return fromFlags(s.flags, s.axis / AXIS_STEPS, s.drag === null ? null : s.drag * DRAG_STEP);
       }) as [InputFrame, InputFrame];
-      yield pair;
     }
   }
   if (ticks !== length) invalid();

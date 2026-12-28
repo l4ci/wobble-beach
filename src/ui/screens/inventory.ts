@@ -416,19 +416,36 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** A pulled-up list comes back only with the item bar closed, so the end of a trial also closes the colours of its part. */
   const endTrial = (): void => { if (browsing?.tall) picked = null; };
   // The first tile in view: a turned screen has other columns, so the same scroll distance would show other items (#2934).
-  let shape = upright(), firstPart: string | undefined;
+  // A new size moves the list too, and its scroll event comes later: only a scroll by the player (away from `settled`) picks another item.
+  let shape = upright(), firstPart: string | undefined, settled = -1;
+  const itemAt = (part: string): Element | null | undefined => $('inv-grid').querySelector(`[data-part="${CSS.escape(part)}"]`)?.closest('.inv-tile');
   $('inv-grid').addEventListener('scroll', () => {
-    const grid = $('inv-grid'); if (upright() !== shape) return;   // the turn itself moved the list
+    const grid = $('inv-grid'); if (upright() !== shape || grid.scrollTop === settled) return;   // the turn itself moved the list
+    settled = -1;
     const top = grid.getBoundingClientRect().top;
     firstPart = grid.scrollTop > 0 ? [...grid.querySelectorAll<HTMLElement>('[data-part]')].find(part => { const r = part.getBoundingClientRect(); return (r.top + r.bottom) / 2 > top; })?.dataset.part : undefined;
   }, { passive: true });
+  /** Puts the item that stood first back at the top of the list. */
+  function keepPlace(first: string | undefined): void {
+    const grid = $('inv-grid'), tile = first && itemAt(first);
+    if (!tile) return;
+    grid.scrollTop += (tile.getBoundingClientRect().top - grid.getBoundingClientRect().top) / menuZoom(grid) - 3;
+    settled = grid.scrollTop;
+  }
+  /** After a new width: the list moves only when its item left the view or stands in other columns, or each step of a dragged window would move it. */
+  function keepPlaceAfterResize(columnsChanged: boolean): void {
+    const grid = $('inv-grid'), tile = firstPart && itemAt(firstPart);
+    if (!tile) return;
+    const list = grid.getBoundingClientRect(), r = tile.getBoundingClientRect(), middle = (r.top + r.bottom) / 2;
+    if (columnsChanged || middle < list.top || middle > list.bottom) keepPlace(firstPart);
+    settled = grid.scrollTop;
+  }
   /** The screen turned: the other shape has its own place for the categories and one height. Category, choice, trial and the place in the list stay. */
   function turned(): void {
     const first = firstPart; shape = upright();
     setTall(false); browsing = null; barFor = null; if (el.hidden) return;
     draw();
-    const grid = $('inv-grid'), tile = first && grid.querySelector(`[data-part="${CSS.escape(first)}"]`)?.closest('.inv-tile');
-    if (tile) grid.scrollTop += (tile.getBoundingClientRect().top - grid.getBoundingClientRect().top) / menuZoom(grid) - 3;
+    keepPlace(first);
     followBar(); revealChips();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
@@ -479,11 +496,16 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       }
     }
   }
-  let sizedFor = '';
+  let sizedFor = '', columns = 0;
   /** Tiles depend on the width only: a sheet that changes its height keeps them and only keeps the chosen one in view. */
   const resizeObserver = new ResizeObserver(() => {
     const size = `${$('inv-grid').clientWidth} ${matchMedia('(min-width:600px) and (min-height:600px)').matches}`;
-    if (size !== sizedFor) { sizedFor = size; sizeGrid(); }
+    if (size !== sizedFor) {
+      const shown = sizedFor !== '' && !sizedFor.startsWith('0 ');
+      sizedFor = size; sizeGrid();
+      const before = columns; columns = getComputedStyle($('inv-grid')).gridTemplateColumns.split(' ').length;
+      if (shown) keepPlaceAfterResize(columns !== before);   // Safari reports a turn before the list has its new width; a list that opens starts at the top
+    }
     if (!$('inv-foot').hidden) showChosen();
   });
   resizeObserver.observe($('inv-grid'));

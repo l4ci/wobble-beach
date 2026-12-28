@@ -8,6 +8,9 @@ import { ReplayRequestError, isPermanentReplayRejection, type ReplayCloudPort, t
 import { isReplay, type ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
+/** A match of two against two (#3000) stays on the device: the server knows two players. */
+const onDeviceOnly = (doc: ReplayDoc): boolean => doc.rules.team !== undefined;
+
 export class ReplayService {
   /** True while the latest finished match was refused by the store; the replay list tells the player. */
   refused = false;
@@ -79,7 +82,7 @@ export class ReplayService {
 
   onMatchEnd(doc: ReplayDoc): boolean {
     // Pin the body only when an upload can actually be attempted for this account and device.
-    const pin = this.identity && this.cloud && (this.cloud.canUpload?.() ?? true) ? this.identity.accountId : undefined;
+    const pin = !onDeviceOnly(doc) && this.identity && this.cloud && (this.cloud.canUpload?.() ?? true) ? this.identity.accountId : undefined;
     this.refused = !this.store.save({ ...doc, createdAt: this.now() }, pin);
     if (!this.refused && this.identity && this.cloud) {
       const generation = this.generation, accountId = this.identity.accountId;
@@ -88,10 +91,14 @@ export class ReplayService {
     return !this.refused;
   }
 
-  list(): ReplayDoc[] { return this.identity && this.accountDocs ? this.accountDocs : this.store.list().slice(0, 5); }
+  list(): ReplayDoc[] {
+    if (!this.identity || !this.accountDocs) return this.store.list().slice(0, 5);
+    const own = this.store.list().filter(onDeviceOnly);
+    return own.length ? [...own, ...this.accountDocs].sort((a, b) => b.createdAt - a.createdAt) : this.accountDocs;
+  }
 
   remove(id: string): boolean | Promise<boolean> {
-    if (this.source() !== 'account' || !this.cloud) return this.store.remove(id);
+    if (this.source() !== 'account' || !this.cloud || this.store.list().some(d => d.id === id && onDeviceOnly(d))) return this.store.remove(id);
     const generation = this.generation;
     return this.enqueue(async () => {
       if (generation !== this.generation) return false;
@@ -106,7 +113,7 @@ export class ReplayService {
 
   async share(id: string): Promise<string> {
     const doc = this.list().find(doc => doc.id === id);
-    if (!doc || !this.cloud || this.verify(doc) !== 'ok') throw new Error('replay unavailable');
+    if (!doc || onDeviceOnly(doc) || !this.cloud || this.verify(doc) !== 'ok') throw new Error('replay unavailable');
     const shareId = await this.cloud.share(doc);
     return `${ORIGIN}/#replay=${encodeURIComponent(shareId)}`;
   }

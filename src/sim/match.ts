@@ -94,7 +94,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerP
       const b = blobs[i]!, side = sideOf(i), input = inputs[i]!;
       const ctl = caughtUp(m, side, cfg, cfg.isBot[i] ? drive(m, i, cfg, rng) : controlFrom(input, b));
       const next = cfg.moves ? cfg.moves.control(m, i, cfg, ctl, input, rng, out) : ctl;
-      updateBlob(b, side, ask ? ask(next) : next, cfg, m.frame, out, floor);
+      updateBlob(b, i, ask ? ask(next) : next, cfg, m.frame, out, floor);
     };
     if (cfg.team) cfg.team.tower.move(m, cfg, inputs, out, body);
     else { body(0); body(1); }

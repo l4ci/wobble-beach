@@ -8,7 +8,9 @@ test.use({ locale: 'de-DE' });
 
 type Input = 'pad' | 'tilt' | 'arrows' | 'keys-swapped';
 
-async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false, input?: Input) {
+type Pair = readonly ['wasd' | 'arrows' | 'mouse' | 'gamepad', 'wasd' | 'arrows' | 'mouse' | 'gamepad'];
+
+async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false, input?: Input | Pair) {
   const preset = { ...PRESETS[local ? 'twoPlayers' : 'player'] };
   const settings = { ...JSON.parse(preset['bv.settings']), touchJump: jump, touchFixed: fixed, touchAutoHide: autoHide };
   // Real activation paths: a connected pad takes side 0 via the gamepad poll, tilt is the chosen device with a granted-style API.
@@ -30,7 +32,8 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
     settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['arrows'] }, recovery: {}, deleted: [] };
   }
   if (input === 'keys-swapped') settings.devs = ['arrows', 'wasd'];
-  if (input === 'pad') await page.addInitScript(() => {
+  if (Array.isArray(input)) settings.devs = [...input];
+  if (input === 'pad' || input?.includes('gamepad')) await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{
       index: 0, connected: true, id: 'Hint pad', mapping: 'standard', timestamp: 0,
       axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
@@ -242,6 +245,30 @@ test('narrow portrait window puts both legends under the court, clear of serve b
   expect(left.x + left.width).toBeLessThanOrEqual(160);
   expect(right.x).toBeGreaterThanOrEqual(160);
   expect(right.x + right.width).toBeLessThanOrEqual(320);
+});
+
+// #3060: a 4:3 window has little sand under the court; the legends ended 30 px below a 1024 x 768 window.
+const PAIR_SIZES = [[1024, 768], [1280, 800], [1180, 820], [844, 390], [390, 844], [320, 568]] as const;
+const PAIRS: readonly Pair[] = [['wasd', 'arrows'], ['arrows', 'mouse'], ['mouse', 'gamepad'], ['gamepad', 'wasd']];   // each device once per side
+for (const pair of PAIRS) test(`legends of ${pair.join(' and ')} stay inside the window, clear of the wobbles @desktop`, async ({ page }) => {
+  await start(page, 'button', false, false, true, pair);
+  await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
+  for (const [width, height] of PAIR_SIZES) await test.step(`${width}x${height}`, async () => {
+    await page.setViewportSize({ width, height });
+    // The resize handler sets the height that places the legends, in an animation frame of the test clock.
+    await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.style.getPropertyValue('--app-height'); })).toBe(`${height}px`);
+    const boxes = [await rect(page, '#hintP1'), await rect(page, '#hintP2')];
+    const help = await rect(page, '#help');
+    for (const [i, box] of boxes.entries()) {
+      expect.soft(box.height).toBeGreaterThan(0);
+      expect.soft(box.y).toBeGreaterThanOrEqual(0);
+      expect.soft(box.y + box.height, `bottom of legend ${i + 1} at ${width}x${height}`).toBeLessThanOrEqual(height);
+      expect.soft(box.y + box.height, `legend ${i + 1} above the help line at ${width}x${height}`).toBeLessThanOrEqual(help.y);
+      expect.soft(box.x).toBeGreaterThanOrEqual(i * width / 2);
+      expect.soft(box.x + box.width).toBeLessThanOrEqual((i + 1) * width / 2);
+      expectClearOfWobbles(page, box);
+    }
+  });
 });
 
 test('solo legend and help line name only the chosen keyboard set, above the head @desktop', async ({ page }) => {

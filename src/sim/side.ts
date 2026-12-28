@@ -8,6 +8,8 @@ export function opp(s: Side): Side { return s === 0 ? 1 : 0; }
 
 /** The side place `p` plays for. */
 export const sideOf = (p: Place): Side => (p & 1) as Side;
+/** Who an event is about: the side, and the place where that is a teammate. */
+export const whoOf = (p: Place): { idx: Side; place?: Place } => ({ idx: sideOf(p), ...(p > 1 && { place: p }) });
 /** The teammate of place `p`; none in a match of two. */
 export const mateOf = (m: MatchState, p: Place): BlobState | undefined => m.blobs[p ^ 2];
 /** Ticks the teammate's touch still counts for `p` as well: 0 once the other side has touched the ball. */
