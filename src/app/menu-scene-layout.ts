@@ -93,7 +93,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (k === null) el?.style.removeProperty('--home-k'); else el?.style.setProperty('--home-k', String(Math.round(k * 1000) / 1000));
     }
   };
-  /** The free stage of the Lobby home: below the logo and the top bar, above the quick-play row (#1126). */
+  /** The free stage of the Lobby home: below the logo and the top bar, above the row with the event and Again (#1126). */
   function homeViewport(): HomeViewport {
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;

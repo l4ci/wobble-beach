@@ -69,7 +69,7 @@ export function careerHtml(step: number, playable: boolean): string {
 export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): PreparedScreenHandle & Pick<CareerPorts, 'open'> {
   const el = insertCard(root, CAREER_DEF.id, HTML), list = $('career-list'), s = ctx.session;
   let shown = '', figures: ResizeObserver | null = null, visible = false;
-  // The home quick play row opens the screen too (#2408); a direct address keeps the play screen, where its entry sits.
+  // The home's Again opens the screen too, once the ladder is done (#3080); a direct address keeps the play screen, where its entry sits.
   let from: CareerOrigin = 'play';
   function render(): void {
     // Purist: the screen is never shown; a visible one (Purist switched on elsewhere) returns to the play screen.
