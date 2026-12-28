@@ -329,11 +329,11 @@ const adminCases: LibraryCase[] = [
     { state: 'one-to-standard', selector: '[data-number="spikePower"]:not(.new) .an-reset[hidden]', act: () => { click('[data-number="spikePower"] .an-reset'); } },
     { state: 'discarded', selector: '#admin-numbers-status', text: key('admin.numbers.none'), act: () => { click('#admin-numbers-discard'); } },
   ]),
-  { ...decl('trial-bar'), title: 'Admin · bar over a trial match', group: 'Screens', description: `Which numbers play, the restart with the other ones, and the way back to the page. ${NOTE}`,
+  { ...decl('trial-bar'), title: 'Admin · bar over a trial match', group: 'Screens', owners: ['trial-bar'], description: `Which numbers play, the restart with the other ones, and the way back to the page. ${NOTE}`,
     sources: [src('trial-bar.ts', 'mountTrialBar', '#trial-bar')], capabilities: 'Real bar with a fixture port; no match.',
     async mount(fixture) {
       const { mountTrialBar } = await import('../../../src/ui/screens/trial-bar'), { MOVES_STANDARD } = await import('../../../src/config/moves');
-      const bar = mountTrialBar({ start: next => { fixture.emit('trial.start', next.plays); return Promise.resolve(true); }, leave: () => { fixture.emit('trial.leave'); } });
+      const bar = mountTrialBar({ start: next => { fixture.emit({ name: 'trial.start', value: next.plays }); return Promise.resolve(true); }, leave: () => { fixture.emit({ name: 'trial.leave' }); } });
       bar.show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
     },
     expectations: [
