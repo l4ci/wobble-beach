@@ -88,3 +88,7 @@ export function cloudFwump(): void {
 export function catPurr(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 9; i++) tone(ac, t0 + i * 0.035, 'triangle', 330 + i * 22, 360 + i * 24, 0.05, 0.05); }
 // Moon flower: its glass bell rings
 export function glassRing(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 1568, 1560, 0.7, 0.06); tone(ac, t0, 'sine', 3140, 3130, 0.35, 0.02); }
+// Prairie dog: a short double whistle
+export function dogWhistle(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 2100, 3000, 0.09, 0.045); tone(ac, t0 + 0.1, 'sine', 2900, 2000, 0.12, 0.045); }
+// Cuckoo: one call, when the bird is out of its door
+export function cuckooCall(): void { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0 + 0.75, 'triangle', 784, 778, 0.24, 0.08); tone(ac, t0 + 1.07, 'triangle', 622, 617, 0.4, 0.08); }
