@@ -205,4 +205,13 @@ Each row is 24 matches of 30 seconds in the model of #2925: both sides in step, 
 
 A steady link keeps its delay: it had next to no corrections at normal speed, and 16 ms for everyone would have made steady links of 40, 70 and 80 ms slower by one tick for nothing. On Turbo a steady 30 ms link still has many corrections, because its ticks do not line up with 60 Hz frames; on a 120 Hz screen the model shows none there. Links that already have four ticks stay as they were.
 
-Model only: how much five pings vary in a real browser and on a phone network is not measured here.
+The built game in two Chromium pages over the UDP forwarder, two matches of 15 seconds per row, at normal speed. The browser adds a few milliseconds and some variation of its own, so a link of 50 ms measures about 54 and has three ticks already:
+
+| Round trip | Variation each way | Ticks before, per match | Corrections/min of both sides before | Ticks after | Corrections/min of both sides after |
+| ---: | ---: | --- | --- | --- | --- |
+| 50 | 0 | 3, 3 | 0, 12 | 3, 3 | 0, 0 |
+| 50 | 5 | 3, 3 | 12, 20 | 3, 3 | 0, 0 |
+| 80 | 0 | 4, 3 | 0, 108 | 4, 4 | 4, 8 |
+| 80 | 5 | 3, 3 | 12, 80 | 4, 4 | 0, 4 |
+
+At 50 ms both have the same three ticks, so that difference is chance. Phone networks are not measured.
