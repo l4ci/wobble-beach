@@ -51,6 +51,7 @@ export const plCup = {
   'cup.byAbsence': "walkower",
   'cup.byLot': "losowanie",
   'cup.wins': "{name} wygrywa!",
+  'cup.prize': "Zwycięstwo w turnieju: złoto +{n}",
   'cup.over': "Koniec turnieju",
   'cup.menu': "Menu",
   'cup.new': "Nowy turniej",

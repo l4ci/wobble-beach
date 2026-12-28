@@ -51,6 +51,7 @@ export const itCup = {
   'cup.byAbsence': "a tavolino",
   'cup.byLot': "sorteggio",
   'cup.wins': "Vince {name}!",
+  'cup.prize': "+{n} oro per la vittoria del torneo",
   'cup.over': "Torneo finito",
   'cup.menu': "Menu",
   'cup.new': "Nuovo torneo",

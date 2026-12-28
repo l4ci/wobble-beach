@@ -51,6 +51,7 @@ export const enCup = {
   'cup.byAbsence': "walkover",
   'cup.byLot': "by lot",
   'cup.wins': "{name} wins!",
+  'cup.prize': "+{n} gold for winning the tournament",
   'cup.over': "Tournament over",
   'cup.menu': "Menu",
   'cup.new': "New tournament",
