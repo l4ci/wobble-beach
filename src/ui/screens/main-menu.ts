@@ -308,7 +308,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }));
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
-  $('m-week').addEventListener('click', () => { const week = shownWeek(); if (week) ctx.actions.openWardrobe({ tab: seasonTab(week) }); });
+  $('m-week').addEventListener('click', () => { const week = shownWeek(); if (week) { el.dataset.returnFocus = 'm-week'; ctx.actions.openWardrobe({ tab: seasonTab(week) }); } });
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
@@ -479,6 +479,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-inv1').addEventListener('click', openWardrobe);
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
+  // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
+  el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) renderWeek(); }, 1000);
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;
 }
