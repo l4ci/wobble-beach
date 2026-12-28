@@ -592,7 +592,7 @@ const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixe
 };
 const controlHint: LibraryCase = {
   ...decl('control-hint'), title: 'Control hint · start-of-match overlay', group: 'Screens',
-  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout, the first match of a new player (held until the first touch: larger, on a dark plate, both boxes on the own half), two people at one device (one legend per court half with the controls of the device on that side: two keyboard sets, and a pad beside a touch player) and the faded-out state. It is one fixed layer, so the states switch the production classes.',
+  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout, the first match of a new player (held until the first touch: larger, on a dark plate, both boxes on the own half), two people at one device (one legend per court half with the controls of the device on that side: two keyboard sets, and a pad beside a touch player) and the faded-out state. It is one fixed layer, so the states switch the production classes. In a team match (2v2) each person has a legend on their side.',
   sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint')], owners: ['ctrlhint'],
 
   obligations: ['The 3 s auto fade and the first-match release check are timers in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
@@ -606,6 +606,8 @@ const controlHint: LibraryCase = {
     { state: 'first-match', selector: '#ctrlhint.held:not(.off) .kbonly .key', act: hintState({ held: true }) },
     { state: 'two-players', selector: '#ctrlhint.two #hintP2:not([hidden]) .hintrow .key', act: hintState({ sides: ['wasd', 'arrows'] }) },
     { state: 'two-mixed', selector: '#ctrlhint.two #hintP2:not([hidden]) .key .inline-icon svg[aria-hidden="true"]', act: hintState({ sides: ['gamepad', 'touch'] }) },
+    { state: 'team-pair', selector: '#ctrlhint.two #hintP1 .hintset:nth-child(2) .key', absent: '#hintP2:not([hidden])', act: hintState({ sides: [['wasd', 'arrows'], []] }) },
+    { state: 'team-four', selector: '#ctrlhint.two #hintP2 .hintset:nth-child(2) .key', act: hintState({ sides: [['gamepad', 'wasd'], ['arrows', 'gamepad']] }) },
     { state: 'off', selector: '#ctrlhint.off', act: hintState({ off: true }) },
   ],
   async mount() {
