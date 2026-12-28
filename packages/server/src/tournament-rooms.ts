@@ -51,6 +51,8 @@ export interface TournamentRooms {
   sweep(): void;
   /** The room `token` while `account` is its host, it did not start and it has a free place (#2892); else null. */
   invitable(token: string, account: string): { places: TourPlaces; taken: number; rules: string } | null;
+  /** The rooms that did not start and whose host has an account (#2892), private ones included: who may see which is the caller's part. */
+  listed(): { host: string; look: WatchLook; room: string; open: boolean; places: TourPlaces; taken: number; rules: string }[];
   /** `account` has a place in a tournament that waits or runs. */
   seated(account: string): boolean;
   readonly size: number;
@@ -373,7 +375,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
       }
       if (!tour) {
         if (room.host !== player.id) return;
-        if (msg.t === 'settings') { if (msg.places >= room.players.length) { room.settings = { places: msg.places, rules: msg.rules }; show(room); } }
+        if (msg.t === 'settings') { if (msg.places >= room.players.length) { room.settings = { places: msg.places, rules: msg.rules, ...(msg.open ? { open: true } : {}) }; show(room); } }
         else if (msg.t === 'start') start(room);
         else if (msg.t === 'kick' || msg.t === 'ban') {
           const p = room.players.find(q => q.id === msg.id);
@@ -419,8 +421,12 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     },
     invitable(token, account) {
       const room = rooms.get(token), host = room?.players.find(p => p.id === room.host);
-      return room && !room.tour && host?.who.account === account && room.players.length < room.settings.places ? { ...room.settings, taken: room.players.length } : null;
+      return room && !room.tour && host?.who.account === account && room.players.length < room.settings.places ? { places: room.settings.places, rules: room.settings.rules, taken: room.players.length } : null;
     },
+    listed: () => [...rooms.values()].flatMap(({ tour, token, settings: { places, rules, open = false }, host, players }) => {
+      const p = tour ? undefined : players.find(q => q.id === host);
+      return p?.who.account ? [{ host: p.who.account, look: p.look, room: token, open, places, taken: players.length, rules }] : [];
+    }),
     seated: account => [...rooms.values()].some(r => r.doneAt === null && r.players.some(p => !p.out && p.who.account === account)),
     sweep() {
       const t = now();

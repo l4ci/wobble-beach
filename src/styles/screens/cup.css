@@ -39,6 +39,15 @@ button.cup-place{cursor:pointer}
 .cup-friend .btn{margin:0;min-height:44px}
 .cup-friend .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .cup-friend .btn:disabled{opacity:.55;cursor:default}
+/* The rooms that wait for players: the host, the rules, how many are missing, and the button. */
+.cup-rooms{list-style:none;margin:var(--space-2) 0 0;padding:0;display:grid;gap:var(--space-3)}
+.cup-room{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(118px,auto);align-items:center;gap:0 var(--space-3);box-sizing:border-box;min-height:80px;padding:var(--space-2) var(--space-3);background:#fcf6e8;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+.cup-room b,.cup-room small{display:block;overflow-wrap:anywhere;line-height:1.25}
+.cup-room small{font-weight:700;font-size:14px;color:var(--text-hint)}
+.cup-count{grid-column:3;text-align:right}
+.cup-count b{font:400 18px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.cup-room .btn{grid-column:4;justify-self:end;margin:0;min-height:44px}
+.cup-room .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .cup-hint{margin:var(--space-3) 0;font-weight:600;line-height:1.35;color:var(--text-hint)}
 .cup-time{font-variant-numeric:tabular-nums}
 .cup-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-2);margin-top:var(--space-2)}
@@ -58,6 +67,11 @@ button.cup-place{cursor:pointer}
 @media (max-width:640px){
   .cup-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
   .cup-face,.cup-face:last-child{flex-direction:column;text-align:center}
+  .cup-room{grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-1) var(--space-3)}
+  .cup-who{grid-column:2 / -1}
+  .cup-room .cup-disc{align-self:start}
+  .cup-count{grid-column:2;text-align:left}
+  .cup-room .btn{grid-column:3}
 }
 #cup-new .row{margin-block:var(--space-2)}
 /* A phone in landscape: eight places in a row, and the box beside the bracket. */

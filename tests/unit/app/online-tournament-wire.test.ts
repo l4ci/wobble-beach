@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cupPass, cupPlay, cupSeats } from '../../../src/app/wire/online-tournament';
+import { cupAddress, cupInside, cupPass, cupPlay, cupRooms, cupSeats } from '../../../src/app/wire/online-tournament';
 import type { AccountReply } from '../../../src/app/account-request';
 import { onlineMatch } from '../../../src/game/online-match';
 import type { AppState } from '../../../src/game/state';
@@ -29,6 +29,22 @@ it('a pass comes for the account or the device, else for a guest; a refusal is n
   expect(await cupPass({ send })).toBe('p'); expect(send).toHaveBeenLastCalledWith(expect.anything(), { auth: 'public' });
   send.mockResolvedValueOnce(failed); expect(await cupPass({ send })).toBeNull();
   send.mockResolvedValueOnce({ kind: 'ok', status: 201, body: {} }); expect(await cupPass({ send })).toBeNull();
+});
+
+it('the list is read with the session, else as a guest; no answer, an old server and rubbish are no list', async () => {
+  const send = vi.fn(async (): Promise<AccountReply> => ({ kind: 'ok', status: 200, body: { rooms: [] } }));
+  expect(await cupRooms({ send })).toEqual([]);
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ method: 'GET', path: '/tournament/rooms' }), { auth: { session: 'if-held', device: 'none' } });
+  send.mockResolvedValueOnce({ ...failed, kind: 'unauthorized', status: 401 });
+  expect(await cupRooms({ send })).toEqual([]); expect(send).toHaveBeenLastCalledWith(expect.anything(), { auth: 'public' });
+  send.mockResolvedValueOnce({ ...failed, status: 404 }); expect(await cupRooms({ send })).toBeNull();
+  send.mockResolvedValueOnce({ kind: 'ok', status: 200, body: '<html>' }); expect(await cupRooms({ send })).toBeNull();
+});
+
+it('only a room on show has an address, and the X leads to the list from the form and from a room that waits', () => {
+  expect([cupAddress(undefined), cupAddress({ page: 'list', token: 'a' }), cupAddress({ page: 'room', token: 'a' })]).toEqual([null, null, 'a']);
+  expect([undefined, { page: 'list', phase: 'new' }, { page: 'list', phase: 'room' }, { page: 'form', phase: 'new' }, { page: 'room', phase: 'room' }, { page: 'room', phase: 'ended' }, { page: 'room', phase: 'running' }, { page: 'room', phase: 'over' }].map(v => cupInside(v as never)))
+    .toEqual([false, false, false, true, true, true, false, false]);
 });
 
 describe('what the online match means for the bracket', () => {

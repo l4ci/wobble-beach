@@ -5,7 +5,7 @@ import type { TourSocket } from '../net/tournament-room';
 import { newTournament, type Tournament } from '../tournament/model';
 import { buildTree, podium, resolveTree } from '../tournament/tree';
 import type { CupReturn } from './online/return';
-import type { CupMatch, CupPhase, CupSettings, CupUi, CupView } from '../ui/contracts/online-tournament';
+import type { CupMatch, CupPage, CupPhase, CupSettings, CupUi, CupView } from '../ui/contracts/online-tournament';
 
 const RETRY_MS = [500, 1_000, 2_000, 4_000] as const;
 /** So many tries without an answer end the first way into a room; a place that is held already is tried for as long as it may exist. */
@@ -37,6 +37,8 @@ export interface OnlineTournamentDeps {
   seats: { get(token: string): string | null; set(token: string, seat: string | null): void };
   encodeRules(rules: ChallengeRules): string | null;
   decodeRules(code: string): ChallengeRules | null;
+  /** The server knows public rooms. */
+  mayOpen(): boolean;
   match: {
     /** Another match runs on this page. */
     taken(): boolean;
@@ -52,7 +54,7 @@ export interface OnlineTournamentDeps {
   /** Brings the tournament on screen, unless a match runs. */
   show(): void;
 }
-export interface OnlineTournament extends CupUi, CupReturn {
+export interface OnlineTournament extends Omit<CupUi, 'list' | 'refresh'>, CupReturn {
   /** Once per frame: follows this page's match. */
   update(): void;
   /** The page was hidden or shows again, or the network is back. */
@@ -80,7 +82,7 @@ export function treeOf(players: readonly TourPlayerView[], seeds: number[], matc
 
 /** This device's side of a tournament between devices (#2892): one connection for the whole tournament, which comes back on its own. */
 export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournament {
-  let phase: CupPhase = 'new', linked = false, reason: CupView['reason'] = null, token: string | null = null;
+  let phase: CupPhase = 'new', page: CupPage = 'list', linked = false, reason: CupView['reason'] = null, token: string | null = null;
   let settings = START, you: number | null = null, host: number | null = null, owner: number | null = null;
   let players: readonly TourPlayerView[] = [], seeds: number[] = [], raw: readonly TourMatchView[] = [], matches: readonly CupMatch[] = [], tour: Tournament | null = null;
   let socket: TourSocket | null = null, attempt = 0, tries = 0, timer: unknown = null, hiddenAt: number | null = null;
@@ -101,7 +103,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   function finish(next: 'over' | 'ended', why: CupView['reason'] = null): void {
     // The winner still hears about the gold: the server books it once the matches are settled.
     if (next === 'ended' || !awaitsPrize()) stop();
-    phase = next; reason = why;
+    phase = next; reason = why; page = 'room';
     if (token && next === 'ended') d.seats.set(token, null);
   }
   function awaitsPrize(): boolean {
@@ -110,11 +112,11 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   }
   function reset(): void {
     stop(); dropRun(); kept = null; prize = null;
-    phase = 'new'; reason = null; token = null; you = host = owner = null;
+    phase = 'new'; page = 'list'; reason = null; token = null; you = host = owner = null;
     players = []; seeds = []; raw = []; matches = []; tour = null; entry = null; tries = 0;
   }
   function begin(first: () => TourClientMsg | null): void {
-    entry = first; tries = 0; phase = 'connecting'; reason = null;
+    entry = first; tries = 0; phase = 'connecting'; page = 'room'; reason = null;
     open(); d.changed();
   }
   function open(): void {
@@ -155,7 +157,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         break;
       case 'room': {
         const rules = d.decodeRules(msg.rules);
-        if (rules) settings = { places: msg.places, rules };
+        if (rules) settings = { places: msg.places, rules, ...(msg.open ? { open: true } : {}) };
         players = msg.players; host = msg.host; owner = host ?? owner;
         if (phase === 'connecting') phase = 'room';
         if (raw.length) tour = treeOf(players, seeds, raw);
@@ -169,7 +171,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         matches = raw.map(m => ({ ...m, until: at + m.left }));
         if (kept && raw[kept.match]?.st !== 'live') kept = null;
         const started = phase !== 'running';
-        phase = 'running';
+        phase = 'running'; page = 'room';
         if (tour?.order.every(m => m.done)) finish('over');
         if (!run && (started || (ownTurn() !== null && ownTurn() !== before))) d.show();
         break;
@@ -226,21 +228,26 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   const api: OnlineTournament = {
     view: () => {
       const all = players.map(p => ({ ...p, host: p.id === host, me: p.id === you }));
-      return { phase, linked, reason, token, settings, tour, matches, playing: run !== null, told: run === null && !!kept?.report, prize, players: all, owner: all.find(p => p.id === owner) ?? null };
+      return { phase, page, linked, reason, token, settings, tour, matches, playing: run !== null, told: run === null && !!kept?.report, prize, players: all, owner: all.find(p => p.id === owner) ?? null };
     },
     now: d.now,
+    go(next) {
+      if (phase === 'running' || phase === 'over') return;
+      if (phase === 'ended') reset();
+      page = next; d.changed();
+    },
     create(next) {
       reset(); settings = next;
       const rules = d.encodeRules(next.rules);
-      if (rules !== null) begin(() => ({ t: 'create', pass: entryPass, look: d.look(), places: next.places, rules }));
+      if (rules !== null) begin(() => ({ t: 'create', pass: entryPass, look: d.look(), places: next.places, rules, ...(next.open && d.mayOpen() ? { open: true } : {}) }));
     },
     join(room) {
       // After an end the same token asks again: the host may have invited a removed player back.
-      if ((token === room && (phase === 'connecting' || held())) || (phase === 'running' && !isOut())) return;
+      if ((token === room && (phase === 'connecting' || held())) || (phase === 'running' && !isOut())) { page = 'room'; d.changed(); return; }
       reset(); token = room;
       begin(rejoin(room));
     },
-    change(next) { const rules = d.encodeRules(next.rules); if (rules !== null) send({ t: 'settings', places: next.places, rules }); },
+    change(next) { const rules = d.encodeRules(next.rules); if (rules !== null) send({ t: 'settings', places: next.places, rules, ...(next.open && (settings.open || d.mayOpen()) ? { open: true } : {}) }); },
     kick(id) { send({ t: 'kick', id }); },
     ban(id) { send({ t: 'ban', id }); },
     start() { send({ t: 'start' }); },

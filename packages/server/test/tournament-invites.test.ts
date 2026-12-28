@@ -51,6 +51,11 @@ describe('an invitation', () => {
     expect(w.reasons()).toEqual([]);
     expect([w.offers('a'), w.offers('c'), w.offers('s')]).toEqual([[], [], []]);
   });
+  it('to a public room names no field an older friend refuses', () => {
+    const w = setup();
+    w.say(w.host, { t: 'settings', places: 4, rules: RULES, open: true }); w.invite();
+    expect(w.offers('b')).toStrictEqual([{ t: 'tour-offer', publicId: pub('a'), room: w.room, places: 4, taken: 1, rules: RULES }]);
+  });
   it('is unavailable for a stranger, an unknown id and the host itself', () => {
     const w = setup();
     w.invite('s'); w.invite('x'); w.invite('a');

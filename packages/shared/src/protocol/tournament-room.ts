@@ -22,8 +22,11 @@ export const TOUR_CODE_LENGTH = 6;
 export const TOUR_LOG_PART = 16_384, TOUR_LOG_PARTS = 64;
 export const TOUR_MAX_BYTES = TOUR_LOG_PART + 1024;
 
-/** `rules`: the code of `encodeChallengeRules`. */
-export interface TourSettings { places: TourPlaces; rules: string }
+/**
+ * `rules`: the code of `encodeChallengeRules`. `open`: anybody finds the room in the list; absent or false: a private room. An older server closes
+ * the socket on this field, so a client sends it only when it is true and the server has answered `GET /tournament/rooms`.
+ */
+export interface TourSettings { places: TourPlaces; rules: string; open?: boolean }
 
 /** Whether a room may play by these settings: best of three only with fewer than 16 places, longer matches never. Custom rules bring their own number of sets. */
 export function tourSettingsOk({ places, rules }: { places: number; rules: string }): boolean {
@@ -84,6 +87,13 @@ export type TourServerMsg =
 /** `POST /tournament/pass`: a single-use pass for the socket, bound to the account or the guest device that asked. */
 export interface TourPass { pass: string }
 
+/**
+ * One room of `GET /tournament/rooms` that has not started. `room`: the join token. `look`: the host now; the name and the flag are those of the
+ * account's profile on the server. `friend`: the host is a friend of the player who asked; a private room is only told to such a player.
+ */
+export interface TourRoomRow { room: string; look: WatchLook; friend: boolean; open: boolean; places: TourPlaces; taken: number; rules: string }
+export interface TourRoomsReply { rooms: TourRoomRow[] }
+
 const id = int(0, 0xffff), run = int(1, 0x7fffffff), u32 = int(0, 0xffffffff), points = pair(int(0, 9999));
 const secret = pattern(/^[A-Za-z0-9_-]{16,64}$/);
 const side: Check<0 | 1 | null> = nullable(lit(0, 1));
@@ -98,9 +108,9 @@ export const isTourPass: Check<TourPass> = (v): v is TourPass => isObj(v) && sec
 const anyLook = ((v: unknown): v is WatchLook => isObj(v));
 type Client<T extends TourClientMsg['t']> = Extract<TourClientMsg, { t: T }>;
 const CLIENT: Check<TourClientMsg> = tagged<TourClientMsg, 't'>('t', {
-  create: exact<Client<'create'>>({ t: lit('create'), pass: secret, look: anyLook, places, rules: rulesCode }),
+  create: exact<Client<'create'>>({ t: lit('create'), pass: secret, look: anyLook, places, rules: rulesCode, open: opt(bool) }),
   join: exact<Client<'join'>>({ t: lit('join'), pass: secret, look: anyLook, room, seat: opt(secret) }),
-  settings: exact<Client<'settings'>>({ t: lit('settings'), places, rules: rulesCode }),
+  settings: exact<Client<'settings'>>({ t: lit('settings'), places, rules: rulesCode, open: opt(bool) }),
   kick: exact<Client<'kick'>>({ t: lit('kick'), id }),
   ban: exact<Client<'ban'>>({ t: lit('ban'), id }),
   start: exact<Client<'start'>>({ t: lit('start') }),
@@ -123,6 +133,16 @@ export function parseTourClientMsg(raw: string): TourClientMsg | null {
   return look?.name ? { ...v, look } : null;
 }
 
+/** The rooms of an answer with cleaned looks, or null when it is no answer of the list; a room this build cannot read is left out. */
+export function readTourRooms(v: unknown): TourRoomRow[] | null {
+  if (!isObj(v) || !Array.isArray(v.rooms)) return null;
+  return v.rooms.flatMap((r: unknown): TourRoomRow[] => {
+    if (!isObj(r) || !secret(r.room) || !bool(r.friend) || !bool(r.open) || !places(r.places) || !int(1, r.places)(r.taken) || !rulesCode(r.rules) || !tourSettingsOk({ places: r.places, rules: r.rules })) return [];
+    const look = cleanWatchLook(r.look);
+    return look?.name ? [{ room: r.room, look, friend: r.friend, open: r.open, places: r.places, taken: r.taken, rules: r.rules }] : [];
+  });
+}
+
 const matchView: Check<TourMatchView> = exact<TourMatchView>({
   st: lit('wait', 'ready', 'live', 'done'), ready: pair(bool), left: int(0), score: points, sets: points, winner: nullable(int(0, 15)), how: nullable(lit('played', 'gone', 'drawn')), again: bool,
 });
@@ -141,7 +161,7 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
         const look = isObj(p) ? cleanWatchLook(p.look) : null;
         return look && isObj(p) && id(p.id) && bool(p.guest) && bool(p.on) ? [{ id: p.id, guest: p.guest, on: p.on, look }] : [];
       });
-      return players.length === v.players.length ? { t: 'room', host: v.host, places: v.places, rules: v.rules, players } : null;
+      return players.length === v.players.length ? { t: 'room', host: v.host, places: v.places, rules: v.rules, ...(v.open === true ? { open: true } : {}), players } : null;
     }
     case 'bracket': {
       const { seeds, matches } = v;

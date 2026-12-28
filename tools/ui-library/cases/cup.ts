@@ -2,7 +2,7 @@ import type { WatchLook } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t, type TextKey } from '../../../src/i18n';
 import { treeOf } from '../../../src/app/online-tournament';
-import type { CupMatch, CupPlayer, CupUi, CupView } from '../../../src/ui/contracts/online-tournament';
+import type { CupList, CupMatch, CupPlayer, CupRoom, CupUi, CupView } from '../../../src/ui/contracts/online-tournament';
 import type { TourInviteFriend, TourInvitesUi, TourOfferView } from '../../../src/ui/contracts/tour-invites';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import type { OnlineReturnState } from '../../../src/ui/contracts/open-match';
@@ -21,7 +21,7 @@ const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ 
 const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
 const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
-const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null };
+const BASE: CupView = { phase: 'new', page: 'room', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
@@ -48,15 +48,18 @@ const all = (last: Partial<Told> = {}): CupView => {
 /** The own match after its page was closed: the card of the menu stands in the place of the box. */
 const AWAY: OnlineReturnState = { opponent: 'Skipper', sets: [0, 0], score: [3, 5], cup: true, state: 'away', seconds: 42, counts: true };
 let back: OnlineReturnState | null = null;
+const OPEN: CupList = { state: 'ready', rooms: [], canOpen: true };
+let rooms: CupList = OPEN;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
 /** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
-async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvitesUi): Promise<void> {
+async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvitesUi, list = OPEN): Promise<void> {
   const [{ mountCup }, svc] = await Promise.all([import('../../../src/ui/screens/cup'), serviceModel(fixture, { profile: true })]);
   const emit = (name: string) => (value?: unknown): void => fixture.emit({ name: `cup.${name}`, value });
   let shown = view;
+  rooms = list;
   const port: CupUi = {
-    view: () => shown, now: () => 0, create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
+    view: () => shown, now: () => 0, list: () => rooms, refresh: force => { if (force) emit('refresh')(); }, go: emit('go'), create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
     ready: emit('ready'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
@@ -129,12 +132,47 @@ const offerCase: LibraryCase = {
   },
 };
 
+const OTHERS: CupRoom[] = [
+  { room: 'FixtureRoomA0000000000', look: LOOKS[1]!, friend: false, open: true, places: 4, taken: 3, rules: { ...SETTINGS.rules, turbo: true } },
+  { room: 'FixtureRoomB0000000000', look: LOOKS[4]!, friend: true, open: false, places: 8, taken: 5, rules: SETTINGS.rules },
+  { room: 'FixtureRoomC0000000000', look: LOOKS[6]!, friend: false, open: true, places: 16, taken: 7, rules: { ...SETTINGS.rules, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, gravity: .7 } } },
+  { room: 'FixtureRoomD0000000000', look: LOOKS[7]!, friend: false, open: true, places: 8, taken: 8, rules: { ...SETTINGS.rules, setsMode: 3 } },
+];
+const LIST: CupView = { ...BASE, page: 'list' };
+const listed = (next: Partial<CupList>, view = LIST) => (): void => { rooms = { ...OPEN, ...next }; show(view); };
+const listCase: LibraryCase = {
+  ...cupCase('cup-list', 'list of rooms', 'Behind the Tournament tile: the rooms that wait for players, those of friends first, a full one last and without a button. Join emits cup.join, Create a tournament emits cup.go. A room this player holds stands on top with the way back to it. Without an answer of the server the button for a new room stays.', () => LIST, [
+    { state: 'rooms', selector: TITLE, text: key('cup.list'), act: async () => { listed({ rooms: OTHERS })(); await until('.cup-room .beach-figure > canvas[data-ready]'); } },
+    { state: 'rooms', selector: '.cup-room:nth-child(2) .cup-count b', text: key('cup.missing', { n: 1 }) },
+    { state: 'rooms', selector: '.cup-room:nth-child(3) .cup-count small', text: key('cup.count', { n: 7, m: 16 }) },
+    { state: 'rooms', selector: '.cup-room:nth-child(2) [data-room].primary', text: key('cup.join') },
+    { state: 'rooms', selector: '#cup-foot [data-act="create"].primary', text: key('cup.create') },
+    { state: 'friend', selector: '.cup-room:nth-child(1) .cup-who b', text: key('cup.of', { name: 'Sunny' }), act: listed({ rooms: OTHERS }) },
+    { state: 'friend', selector: '.cup-room:nth-child(1) .cup-who small', text: () => `${t('menu.setup.speedNormal')} · ${t('menu.setup.oneSet')} · ${t('cup.friends')}` },
+    { state: 'full', selector: '.cup-room:nth-child(4) .cup-count b', text: key('cup.taken'), absent: '.cup-room:nth-child(4) button', act: listed({ rooms: OTHERS }) },
+    { state: 'own-room', selector: '.cup-room:nth-child(1) .cup-who b', text: key('cup.mine'), act: listed({ rooms: OTHERS }, { ...room(5), page: 'list' }) },
+    { state: 'own-room', selector: '.cup-room:nth-child(1) [data-room]:not(.primary)', text: key('screens.common.back') },
+    { state: 'empty', selector: '#cup-main .st-none', text: key('cup.none'), absent: '.cup-rooms', act: async () => { listed({})(); await until('.st-empty .beach-figure > canvas[data-ready]'); } },
+    { state: 'empty', selector: '#cup-main .st-none-text', text: key('cup.noneText') },
+    { state: 'loading', selector: '#cup-main .cup-note', text: key('cup.connecting'), act: listed({ state: 'loading' }) },
+    { state: 'error', selector: '#cup-main .cup-note', text: key('cup.offline'), act: listed({ state: 'failed', canOpen: false }) },
+    { state: 'error', selector: '#cup-foot [data-act="reload"]', text: key('cup.rejoin') },
+    { state: 'error', selector: '#cup-foot [data-act="create"]:enabled', text: key('cup.create') },
+  ]),
+  mount: fixture => mount(fixture, LIST, undefined, { ...OPEN, rooms: OTHERS }),
+};
+
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases: LibraryCase[] = [
-  cupCase('cup-new', 'new room', 'The form behind the Tournament tile: places, about how long it takes, and the rules. Open the room emits cup.create. A tournament of 16 plays one set.', () => BASE, [
+  listCase,
+  cupCase('cup-new', 'new room', 'The form behind Create a tournament: private or public, places, about how long it takes, and the rules. Open the room emits cup.create. A tournament of 16 plays one set. A guest does not see the choice of a public room.', () => ({ ...BASE, page: 'form' }), [
     { state: 'form', selector: TITLE, text: key('cup.create') },
     { state: 'form', selector: '#cup-length', text: key('cup.length', { n: 8, min: 20 }) },
     { state: 'form', selector: '#cup-foot [data-act="open"].primary', text: key('cup.openRoom') },
+    { state: 'form', selector: '#cup-open .on', text: key('cup.private') },
+    { state: 'form', selector: '#cup-open-note:not([hidden])', text: key('cup.privateNote') },
+    { state: 'public', selector: '#cup-open .on', text: key('cup.public'), act: () => click('#cup-open > :nth-child(2)') },
+    { state: 'guest-form', selector: '#cup-access[hidden]', act: () => { rooms = { ...OPEN, canOpen: false }; show({ ...BASE, page: 'form' }); } },
     { state: 'full-size', selector: '#cup-length', text: key('cup.length', { n: 16, min: 30 }), act: () => click('#cup-places > :nth-child(3)') },
     { state: 'custom', selector: '#cup-custom:not([hidden])', act: () => click('#cup-rules > :nth-child(2)') },
   ]),
@@ -150,6 +188,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'too-few', selector: '#cup-foot [data-act="start"]:disabled', text: key('cup.start', { n: 2 }), act: () => show(room(2)) },
     { state: 'too-few', selector: '#cup-main > .cup-note', text: key('cup.needMore') },
     { state: 'reconnecting', selector: '#cup-link:not([hidden])', text: key('cup.reconnect'), act: () => show({ ...room(5), linked: false }) },
+    { state: 'public-room', selector: '.cup-head .pill', text: key('cup.public'), act: () => { const v = room(5); show({ ...v, settings: { ...v.settings, open: true } }); } },
     { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
   ]),
   cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [

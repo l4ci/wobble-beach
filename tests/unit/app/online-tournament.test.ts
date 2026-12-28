@@ -27,11 +27,12 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   }
   const match = { taken: vi.fn(() => false), play: vi.fn(() => { play.phase = 'busy'; }), state: () => play, log: vi.fn(() => ({ seed: 7, length: 9, sum: 3, body: 'x'.repeat(20_000) })), quit: vi.fn(() => { play.phase = 'idle'; }) };
   const show = vi.fn(), paid = vi.fn();
+  let knows = false;
   const cup = createOnlineTournament({
     now: () => now, later: (run, ms) => { const t = { at: now + ms, run }; timers.push(t); return t; }, cancel: t => { timers.splice(timers.indexOf(t as never), 1); },
     pass: () => Promise.resolve(passes.length ? passes.shift()! : `pass-${sockets.length}`), connect: () => { const s = new FakeSocket(); sockets.push(s); return s; },
     look: () => look('Anna'), paid, seats: { get: t => seats.get(t) ?? null, set: (t, s) => { if (s) seats.set(t, s); else seats.delete(t); } },
-    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, match, changed: () => {}, show,
+    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, mayOpen: () => knows, match, changed: () => {}, show,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
   const pass = async (ms: number): Promise<void> => {
@@ -47,7 +48,7 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   };
   /** Semi-finals of the draw 0..3, both ready to play. */
   const bracket = (...over: Partial<TourMatchView>[]): TourServerMsg => ({ t: 'bracket', seeds: names.map((_, i) => i), matches: Array.from({ length: 4 }, (_, i) => ({ ...open, ...(i < 2 ? { st: 'ready' as const, left: 90_000 } : {}), ...over[i] })) });
-  return { paid, cup, sockets, last, play, match, show, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
+  return { paid, cup, sockets, last, play, match, show, seats, settle, pass, enter, room, bracket, knows: (on: boolean) => { knows = on; }, refuse: (...p: (string | null)[]) => { passes = p; } };
 }
 
 describe('the way into a room', () => {
@@ -83,6 +84,47 @@ describe('the way into a room', () => {
     w.cup.join(TOKEN); expect(w.cup.view().phase).toBe('room');
     w.last().say({ t: 'end', reason: 'kicked' }); w.cup.join(TOKEN);
     expect(w.cup.view()).toMatchObject({ phase: 'connecting', reason: null, token: TOKEN });
+  });
+});
+
+describe('a public room and the list (#2892 AC-2)', () => {
+  const sent = (w: ReturnType<typeof world>) => w.last().sent.at(-1);
+  it('says `open` only when it is true and the server is known to understand it', async () => {
+    for (const [knows, open, there] of [[false, true, false], [true, true, true], [true, false, false]] as const) {
+      const w = world(); w.knows(knows); w.cup.create({ ...settings, open });
+      await w.settle(); w.last().open();
+      expect('open' in w.last().sent[0]!, `${knows} ${open}`).toBe(there);
+      await w.enter(); w.cup.change({ ...settings, open });
+      expect(sent(w)).toEqual({ t: 'settings', places: 4, rules: CODE, ...(there ? { open: true } : {}) });
+    }
+  });
+  it('keeps a public room public in the hands of a host who never saw the list, and lets that host close it', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter();
+    expect(w.cup.view().settings.open).toBeUndefined();
+    w.last().say({ ...w.room(), open: true } as TourServerMsg);
+    expect(w.cup.view().settings.open).toBe(true);
+    w.cup.change({ ...settings, open: true }); expect(sent(w)).toMatchObject({ open: true });
+    w.cup.change(settings); expect(sent(w)).not.toHaveProperty('open');
+    w.last().say(w.room()); expect(w.cup.view().settings.open).toBeUndefined();
+  });
+  it('starts at the list, goes to the form and into the room, and back to the list without losing the place', async () => {
+    const w = world(); expect(w.cup.view().page).toBe('list');
+    w.cup.go('form'); expect(w.cup.view().page).toBe('form');
+    w.cup.create(settings); expect(w.cup.view().page).toBe('room');
+    await w.enter(); w.cup.go('list');
+    expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'room', token: TOKEN });
+    w.cup.join(TOKEN); expect(w.cup.view().page).toBe('room');
+    expect(w.sockets).toHaveLength(1);
+    w.cup.leave(); expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'new' });
+  });
+  it('comes to the room from the list when the tournament starts or the place is gone, and forgets an end on the way to the list', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter(); w.cup.go('list');
+    w.last().say({ t: 'end', reason: 'kicked' });
+    expect(w.cup.view()).toMatchObject({ page: 'room', phase: 'ended' });
+    w.cup.go('list'); expect(w.cup.view()).toMatchObject({ page: 'list', phase: 'new', token: null, reason: null });
+    w.cup.join(TOKEN); await w.enter(); w.cup.go('list'); w.last().say(w.bracket());
+    expect(w.cup.view()).toMatchObject({ page: 'room', phase: 'running' });
+    w.cup.go('list'); expect(w.cup.view().page).toBe('room');
   });
 });
 
