@@ -37,6 +37,7 @@ export const esScreens = {
   "screens.menu.ticketRefused": "Partido sin verificar: sin recompensa",
   "screens.menu.ticketStartRefused": "Inicio de partido rechazado: sin verificar",
   "screens.menu.openMatchTitle": "Partido en curso",
+  "screens.menu.openRunTitle": "Carrera de bonus · Partido {n}",
   "screens.menu.openMatchScore": "Contra {name} · Sets {sets} · Puntos {points}",
   "screens.menu.openMatchSure": "Rendirse cuenta como derrota.",
   "screens.menu.openMatchExpired": "Se acabó el tiempo. El partido termina como abandono.",

@@ -108,6 +108,7 @@ test('@desktop @mobile a reload keeps the three cards, and the match at its scor
   const { score } = await state(page);
   // The home screen offers the match; it goes on where it was, and giving it up there ends the run.
   await reload();
+  await expect(page.locator('#m-step1 [data-om-title]')).toHaveText('Bonus Run · Match 2');
   await page.locator('#m-step1 [data-om-continue]').click();
   await expect.poll(async () => (await state(page)).phase).toBe('paused');
   expect((await state(page)).score).toEqual(score);

@@ -38,6 +38,7 @@ export const deScreens = {
   "screens.menu.ticketRefused": "Match nicht bestätigt: keine Belohnung",
   "screens.menu.ticketStartRefused": "Matchstart abgelehnt: nicht bestätigt",
   "screens.menu.openMatchTitle": "Match läuft",
+  "screens.menu.openRunTitle": "Bonuslauf · Match {n}",
   "screens.menu.openMatchScore": "Gegen {name} · Sätze {sets} · Punkte {points}",
   "screens.menu.openMatchSure": "Aufgeben zählt als Niederlage.",
   "screens.menu.openMatchExpired": "Die Zeit ist abgelaufen. Das Match endet als Aufgabe.",

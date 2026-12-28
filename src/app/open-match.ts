@@ -79,7 +79,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
     view() {
       const m = entry();
       if (!m) return null;
-      return { state: d.now() >= m.expiresAt ? 'expired' : 'open', opponent: m.replay.names[1], sets: [...m.replay.sets], score: [...m.replay.score], expiresAt: m.expiresAt };
+      return { state: d.now() >= m.expiresAt ? 'expired' : 'open', opponent: m.replay.names[1], sets: [...m.replay.sets], score: [...m.replay.score], expiresAt: m.expiresAt, ...(m.variant?.kind === 'run' && { run: m.variant.step }) };
     },
     sink: {
       write(snapshot) {

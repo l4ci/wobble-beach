@@ -83,7 +83,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     view(): RunView {
       const s = own();
       if (!s) return { kind: 'start', rivals: rivals(seed, 10), best: d.best() };
-      const { run: r, last } = s, score = (last?.score ?? [0, 0]).join(' : '), next = rival(r.seed, step(r)), { picks } = r;
+      const { run: r, last } = s, score = (last?.score ?? [0, 0]).join('\u00a0:\u00a0'), next = rival(r.seed, step(r)), { picks } = r;
       if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, gaveUp: last?.end === 'gaveUp', score, picks, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
       if (r.offer) return { kind: 'cards', beaten: rival(r.seed, r.wins).name, score, next: next.name, offer: r.offer, picks };
       return { kind: 'due', again: last?.end === 'lost' ? score : null, next, picks };

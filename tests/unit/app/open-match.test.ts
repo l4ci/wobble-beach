@@ -501,6 +501,7 @@ describe('#2976 a match of a Bonus Run', () => {
 
   it('goes on after a reload at its score, against the same rival, and its end moves the run on', async () => {
     const { kv, clock, a, score } = await runStarted(), rival = runMatch(a.s)!.rival;
+    expect(a.open.view()).toMatchObject({ run: 1, state: 'open' });   // the notice names the run
     const b = await resumed(kv, clock);
     expect(b.s.match.phase).toBe('paused');
     expect(b.s.match.score).toEqual(score);

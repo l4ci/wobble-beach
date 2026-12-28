@@ -9,6 +9,7 @@ export const caseDecls = [
     { id: `open-match-${screen}-open`, states: screen === 'play' ? ['open', 'confirm', 'locked'] : ['open', 'confirm'] },
     { id: `open-match-${screen}-expired`, states: ['expired'] },
   ]),
+  { id: 'open-match-home-run', states: ['run'] },
   // An online match of a closed page (#2964): back into it, looking for the other player, and how it ended.
   { id: 'open-match-online-away', states: ['away', 'confirm'] },
   { id: 'open-match-online-joining', states: ['joining'] },

@@ -35,7 +35,7 @@ describe('#2976 the run on the screen', () => {
     expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [] });
     expect(win(f)).toBe(false);
     const v = cards(f);
-    expect([v.beaten, v.next, v.score]).toEqual([before.rivals[0]!.name, before.rivals[1]!.name, '5 : 3']);
+    expect([v.beaten, v.next, v.score]).toEqual([before.rivals[0]!.name, before.rivals[1]!.name, '5\u00a0:\u00a03']);
     f.run.take(v.offer[1]!);
     expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 2, picks: [v.offer[1]] });
     expect(f.run.match()).toEqual({ step: 2, picks: [v.offer[1]] });
@@ -46,7 +46,7 @@ describe('#2976 the run on the screen', () => {
     f.run.start(); win(f); f.run.take(cards(f).offer[0]!);
     expect(end(f, { end: 'lost', score: [2, 5] })).toBe(false);
     const v = f.run.view();
-    expect(v).toMatchObject({ kind: 'result', wins: 1, gaveUp: false, score: '2 : 5' });
+    expect(v).toMatchObject({ kind: 'result', wins: 1, gaveUp: false, score: '2\u00a0:\u00a05' });
     if (v.kind !== 'result') return;
     expect(v.beaten).toHaveLength(1);
     f.run.start();
@@ -62,7 +62,7 @@ describe('#2976 the run on the screen', () => {
       return { f, step };
     };
     const lost = play('lost');
-    expect(lost.f.run.view()).toMatchObject({ kind: 'due', again: '3 : 5' });
+    expect(lost.f.run.view()).toMatchObject({ kind: 'due', again: '3\u00a0:\u00a05' });
     lost.f.run.play();
     expect(runMatch(lost.f.session)!.rules.step).toBe(lost.step);
     end(lost.f, { end: 'lost', score: [3, 5] });
