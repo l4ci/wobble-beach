@@ -109,10 +109,10 @@ Measured in Chromium with a 50 ms round trip (`tests/engines/network-gap.spec.ts
 | Path away for | Before | After |
 | --- | ---: | ---: |
 | 2 s | 0.99 s | 0.38 s |
-| 3 s | 2.98 s | 0.36 s |
+| 3 s | 2.98 s | 0.49 s |
 | 5 s | 0.98 s | 0.36 s |
 | 6 s | 3.02 s | 0.36 s |
-| 2 / 3 / 5 / 6 s, one player without any network | 0.91 / 2.92 / 0.92 / 2.96 s | 0.92 / 1.06 / 0.34 / 0.36 s |
+| 2 / 3 / 5 / 6 s, one player without any network | 0.91 / 2.92 / 0.92 / 2.96 s | 0.98 / 1.61 / 0.35 / 0.37 s |
 
 The gain needs signalling. A phone without any network loses that too, and its TCP connection also waits before it sends again. In the last row the test holds the signalling socket back for a modelled TCP wait, so on a phone it can take longer. The match goes on over whichever connection comes first.
 
