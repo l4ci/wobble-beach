@@ -23,7 +23,7 @@ import { isMatchRunning } from '../sim/phase-class';
 
 export interface SceneRules extends HudRules { maxTouches: number }
 /** Decor state (fx/state arrays, owned and mutated only by fx/ in the tick; render reads them) plus the static sprites the background needs. */
-export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks' | 'actors' | 'shells'> {
+export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks' | 'actors' | 'shells'>, Partial<Pick<FxState, 'extra'>> {
   clouds: Cloud[]; glitter: Glitter[]; sandTex: HTMLCanvasElement;
 }
 /** Complete read-only input of one rendered frame; the host assembles it each frame. `rng` is only for per-frame visual flicker (rocket flame, HUD shake), never for spawning state. */
@@ -73,7 +73,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   setViewTransform(ctx, view);
   ctx.save();
-  const background = { view, fx, noBounds: scene.noBounds, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, actors: decor.actors, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
+  const background = { view, fx, noBounds: scene.noBounds, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, actors: decor.actors, extra: decor.extra, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
   const { backdrop } = scene;
   const inBackdrop = <T,>(paint: () => T): T => {
     if (!backdrop) return paint();

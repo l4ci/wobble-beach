@@ -1,7 +1,8 @@
 import { arenaAllows } from '../../config/arena-visitors';
 import { seededRng, type Rng } from '../../sim/rng';
-import { ageActors, startActor } from '../arena-actors';
-import { consumeScenery, peekScenery, resolveSceneryType, type SceneryEntry } from '../scenery-plan';
+import { actorTurn, ageActors, startActor } from '../arena-actors';
+import { leaveScene, updateExtra } from '../arena-extras';
+import { consumeScenery, peekScenery, resolveSceneryType, type SceneryDraw, type SceneryEntry } from '../scenery-plan';
 import { drawDepth, floatAt, setDepth } from '../sea-depth';
 import { createShells } from '../shells';
 import { retain, type FxState } from '../state';
@@ -60,6 +61,19 @@ function spawnPlanned(st: FxState, env: GimmickEnv, entry: SceneryEntry): void {
   if (st.gimmicks.length === 0 || (st.gimmicks.length === 1 && entry.second)) place(st, t, entry.dir, seededRng(entry.seed), env);
 }
 
+const planned = (d: SceneryDraw, env: GimmickEnv): SceneryEntry => ({ ...d, ...resolveSceneryType(d.drawn, { night: !!env.night, seasons: env.seasons ?? [] }) });
+
+/**
+ * Nothing is on its way and the plan brings nothing for `ticks`. Entries are at least 14 seconds apart and no turn of an extra is
+ * longer, so only the next entry counts.
+ */
+function sceneFree(st: FxState, env: GimmickEnv, now: number, ticks: number): boolean {
+  if (st.gimmicks.length || st.actors.length) return false;
+  if (st.scenery.hold) return true;
+  const d = peekScenery(st.scenery);
+  return d.atTick - now > ticks || (!actorTurn(env.arena, d) && refused(st, localType(planned(d, env), env.reducedMotion), env));
+}
+
 /** Entries older than this when a tick first sees them (a jump after a long stall) are dropped, not spawned in a burst. */
 const STALE_TICKS = 60;
 
@@ -69,7 +83,7 @@ const STALE_TICKS = 60;
  */
 export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: number): void {
   const { fx, view } = env;
-  if (!fx.gimmicks) { st.gimmicks.length = 0; st.actors.length = 0; return; }
+  if (!fx.gimmicks) { st.gimmicks.length = 0; st.actors.length = 0; st.extra = null; return; }
   if (st.shells?.seed !== st.scenery.seed) st.shells = { seed: st.scenery.seed, items: createShells(seededRng(st.scenery.seed ^ 0x5e11), view) };
   if (env.arena || !fx.sea) retain(st.gimmicks, g => arenaAllows(env.arena, g.type) && (fx.sea || !needsSea(g.type)));
   const src = st.scenery;
@@ -78,12 +92,16 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
     for (let d = peekScenery(src); d.atTick <= now; d = peekScenery(src)) {
       consumeScenery(src);
       if (now - d.atTick < STALE_TICKS) {
-        spawnPlanned(st, env, { ...d, ...resolveSceneryType(d.drawn, { night: !!env.night, seasons: env.seasons ?? [] }) });
+        const before = st.gimmicks.length + st.actors.length;
+        spawnPlanned(st, env, planned(d, env));
         if (!env.reducedMotion) startActor(st, env.arena, d);   // reduced motion paints no actor, as before
+        // The plan is the same on both devices of an online match, so it wins over a turn. An entry that shows nothing here ends none.
+        if (st.gimmicks.length + st.actors.length > before) leaveScene(st);
       }
     }
   }
   ageActors(st, env.arena);
+  updateExtra(st, rng, env, ticks => sceneFree(st, env, now, ticks));
   const step = { st, rng, fx, view };
   for (const g of st.gimmicks) {
     g.t++;

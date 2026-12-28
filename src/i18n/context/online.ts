@@ -26,6 +26,8 @@ export const ctxOnline = {
   'online.status.rankedSearchingIn': 'Status line while the Ranked search waits, on a server with both ranked modes; {mode} is "Classic" or "Turbo", kept in every language. Trailing ellipsis stays. Keep under 44 characters.',
   'online.status.quickInstead': 'Button (uppercase) shown after 30 s of Ranked search: switches to an ordinary Quick match, only when tapped. Keep under 28 characters.',
   'online.status.classicInstead': 'Button under that error: starts a Ranked Classic search. Keep "Classic" as the mode name. Keep under 22 characters.',
+  'online.status.otherWaiting': 'Hint on the Ranked search from 10 s: another player waits in the other mode now; {mode} is "Classic" or "Turbo", kept in every language. Keep under 46 characters.',
+  'online.status.switchMode': 'Button under that hint: ends this search and starts one in {mode} ("Classic" or "Turbo", kept in every language). Keep under 24 characters.',
   'online.rating.rated': 'Line under the timer of a Ranked search: the player\'s own rating; {rating} is the Elo number, formatted for the language. Keep under 32 characters.',
   'online.rating.ratedIn': 'Line under the timer of a Ranked search: the player\'s own rating in this mode; {mode} is "Classic" or "Turbo", {rating} the Elo number. Keep under 40 characters.',
   'online.rating.provisional': 'Same line while the rating is provisional (fewer than 10 rated games); reuse the leaderboard\'s word for provisional; {rating} as above. Keep under 40 characters.',

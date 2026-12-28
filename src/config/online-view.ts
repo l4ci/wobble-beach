@@ -97,6 +97,8 @@ export interface OnlineView {
     readonly policy: MatchPolicy;
     /** The ranked mode the server named (#2926). Null: no ranked match, or a server with one ranked mode, whose screens name none. */
     readonly rankedMode?: RankedMode | null;
+    /** Somebody waits in the other ranked mode, and it is this player's turn to hear it (#2926). */
+    readonly otherWaits?: boolean;
     readonly searchSince: number;
   };
 }
