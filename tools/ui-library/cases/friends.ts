@@ -3,8 +3,8 @@ import { decl } from './friends.decl';
 export { order } from './friends.decl';
 import type { FixtureContext, LibraryCase, Mutable } from '../types';
 import { cardRoot } from '../case-setup';
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
-import type { FriendsView } from '../../../src/ui/contracts/friends';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendSearchRow, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
+import type { FriendSearchResult, FriendsView } from '../../../src/ui/contracts/friends';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import type { FriendsPorts } from '../../../src/ui/screens/friends';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
@@ -66,6 +66,25 @@ const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'fr
 };
 const inviteShown = set('ready', EMPTY, 'friends', true);
 
+/** Every relation a found player can have (#3067), two players with one name among them. */
+const FOUND: FriendSearchRow[] = [
+  { player: player('Mala', 'MalaPublicId0000000007', 'DE', 12, ADA.look), relation: 'friend' },
+  { player: MALIK, relation: 'none' },
+  { player: player('Malik', 'MalikPublicId000000008', 'XX', 4, null), relation: 'none' },
+  { player: player('Malou', 'MalouPublicId000000009', 'FR', 8, LEA.look), relation: 'outgoing' },
+  { player: player('Malte', 'MaltePublicId000000010', 'AT', 19, BO.look), relation: 'incoming' },
+];
+/** Types `text` in the search field; Enter skips the pause, and the port answers `answer` (null: never). */
+const find = (text: string, answer: FriendSearchResult | null, shown: string) => async (): Promise<void> => {
+  await set('ready', FULL)();
+  live!.cloud!.friends.search = () => (answer ? Promise.resolve(answer) : new Promise(() => {}));
+  const field = document.querySelector<HTMLInputElement>('#fr-search-text')!;
+  field.value = text;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await until(shown);
+};
+
 async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const view: Mutable<FriendsView> = { status: 'ready', reply: FULL, pending: [] };
   const eligibility = { value: false };
@@ -115,11 +134,12 @@ const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
   // So do the states that open the menu of a row: it closes at once when its button is outside the visible card.
-  viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 }, 'remove-confirm': { width: 390, height: 844 }, 'menu-open': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 }, 'search-phone': { width: 390, height: 844 }, 'remove-confirm': { width: 390, height: 844 }, 'menu-open': { width: 390, height: 844 } },
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Above the friends stands the player search (#3067): while the field has text, the players found (or one line that says why there are none) stand in the place of the list, each with Add friend, Request sent, Accept or the Friends mark. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
+    { file: 'src/ui/components/player-search.ts', symbol: 'createPlayerSearch', selector: '#fr-search' },
     { file: 'src/ui/components/popup-menu.ts', symbol: 'createPopupMenu', selector: '.popup-menu' },
     { file: 'src/ui/screens/referral.ts', symbol: 'mountReferralTab / inviteOffered', selector: '#fr-invite' },
     { file: 'src/ui/contracts/friends.ts', symbol: 'FriendsView' }, { file: 'packages/shared/src/protocol/friends.ts', symbol: 'FriendsReply' },
@@ -170,6 +190,20 @@ const friendsCase: LibraryCase = {
       document.getElementById('fr-tab-friends')!.focus();
       live!.pad('down');
     } },
+    { state: 'friends-list', selector: '#fr-search:not([hidden]) #fr-search-text', attribute: ['placeholder', key('screens.friends.search.label')], absent: '#fr-search-clear:not([hidden])' },
+    { state: 'search-short', selector: '#fr-body .fr-note', text: key('screens.friends.search.hint'), absent: '#fr-body .lb-row', act: find('#12', null, '#fr-body .fr-note') },
+    { state: 'search-loading', selector: '#fr-body[aria-busy="true"] .fr-note[role="status"]', text: key('screens.friends.search.loading'), act: find('Mal', null, '#fr-body .fr-note') },
+    { state: 'search-results', selector: '#fr-body .fr-head', text: key('screens.friends.search.results'), act: find('Mal', { state: 'found', players: FOUND }, '#fr-body .fr-mark') },
+    { state: 'search-results', selector: '#fr-body .fr-row:nth-child(1) .fr-mark', text: key('screens.friends.mark') },
+    { state: 'search-results', selector: '#fr-body .fr-row:nth-child(2) button[data-act="add"]', role: 'button', text: key('screens.friends.add') },
+    { state: 'search-results', selector: '#fr-body .fr-row:nth-child(4) button[aria-disabled="true"]', text: key('screens.friends.sent') },
+    { state: 'search-results', selector: '#fr-body .fr-row:nth-child(5) button.primary[data-act="accept"]', text: key('screens.friends.accept') },
+    { state: 'search-results', selector: '#fr-search-clear:not([hidden])', role: 'button', attribute: ['aria-label', key('screens.friends.search.clear')] },
+    { state: 'search-phone', selector: '#fr-body .fr-row:nth-child(4) button[aria-disabled="true"]', text: key('screens.friends.sent'), act: find('Mal', { state: 'found', players: FOUND }, '#fr-body .fr-mark') },
+    { state: 'search-none', selector: '#fr-body .fr-note', text: key('screens.friends.search.none'), absent: '#fr-body .lb-row', act: find('#9999', { state: 'found', players: [] }, '#fr-body[aria-busy="false"] .fr-note') },
+    { state: 'search-limited', selector: '#fr-body .fr-note', text: key('screens.friends.search.limited'), act: find('Mal', { state: 'limited' }, '#fr-body[aria-busy="false"] .fr-note') },
+    { state: 'search-offline', selector: '#fr-body .fr-note', text: key('screens.friends.search.offline'), act: find('Mal', { state: 'offline' }, '#fr-search-retry') },
+    { state: 'search-offline', selector: '#fr-search-retry', role: 'button', text: key('screens.friends.retry') },
     { state: 'loading', selector: '#fr-body[aria-busy="true"] .fr-status[role="status"]', text: key('screens.friends.loading'), act: set('loading', null) },
     { state: 'offline', selector: '#fr-body .fr-status', text: key('screens.friends.error'), act: set('error', null) },
     { state: 'offline', selector: '#fr-body button#fr-retry', role: 'button', text: key('screens.friends.retry') },
