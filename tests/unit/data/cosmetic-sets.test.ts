@@ -66,6 +66,8 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   dragon: ['ball:dragonegg'],
   alien: ['ball:saucer'],
   farmer: ['ball:haybale'],
+  racingdriver: ['ball:tyre'],
+  caveman: ['ball:fossil'],
   // #2938: four sets already on sale got a ball (issue decision, 2026-12-26).
   bee: ['ball:honeycomb'],
   cat: ['ball:yarn'],
@@ -174,6 +176,16 @@ const COSTUMES: Record<string, string[]> = {
   sheriff: ['sheriffhat', 'walrus', 'sheriffcoat'],
   // The shower cap is the existing item; the old swim ring stays as it is.
   bathtime: ['showercap', 'foambeard', 'duckring'],
+  racingdriver: ['racinghelmet', 'racingsuit'],
+  boxer: ['headguard', 'boxerrobe'],
+  // The karate set has an own white band, because the headband belongs to the ninja.
+  karate: ['karateband', 'karatesuit'],
+  wrestler: ['wrestlermask', 'wrestleroutfit'],
+  caveman: ['bonehair', 'cavebeard', 'cavefur'],
+  jester: ['jestercap', 'jestersuit'],
+  merfolk: ['shellcrown', 'merfolktail', 'pearlnecklace'],
+  pyjamaparty: ['nightcap', 'sleepmask', 'pyjamas'],
+  beekeeper: ['beekeeperhat', 'beekeepersuit'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -308,6 +320,23 @@ it('ships the own hero and fun sets all year in 0.38.0, one item per slot (#2947
   expect(slots('sheriff')).toEqual(['head-top', 'mouth', 'body']);
   expect(slots('bathtime')).toEqual(['head-top', 'mouth', 'body']);
   const records = ids.flatMap(id => wearables(id) ?? []).filter(id => !['superherosuit', 'walrus', 'showercap'].includes(id)).map(id => cosmeticById(id));
+  expect(records.map(item => [item && releaseOf(item), item?.season])).toEqual(records.map(() => ['0.38.0', undefined]));
+});
+
+it('ships the racing driver, boxer, karate and wrestler sets all year in 0.38.0, one item per slot', () => {
+  const ids = ['racingdriver', 'boxer', 'karate', 'wrestler'];
+  expect(ids.map(id => cosmeticSetById(id)?.category)).toEqual(ids.map(() => 'sport'));
+  for (const id of ids) expect(wearables(id)?.map(item => itemById(item)?.slot), id).toEqual(['head-top', 'body']);
+  const records = ids.flatMap(id => wearables(id) ?? []).map(id => cosmeticById(id));
+  expect(records.map(item => [item && releaseOf(item), item?.season])).toEqual(records.map(() => ['0.38.0', undefined]));
+});
+
+it('ships the caveman, jester, merfolk, pyjama party and beekeeper sets all year in 0.38.0, one item per slot', () => {
+  const ids = ['caveman', 'jester', 'merfolk', 'pyjamaparty', 'beekeeper'];
+  expect(ids.map(id => cosmeticSetById(id)?.category)).toEqual(['heroes', 'style', 'beach', 'style', 'jobs']);
+  const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
+  expect(ids.map(slots)).toEqual([['hair', 'mouth', 'body'], ['head-top', 'body'], ['head-top', 'body', 'neck'], ['head-top', 'neck', 'body'], ['head-top', 'body']]);
+  const records = ids.flatMap(id => wearables(id) ?? []).map(id => cosmeticById(id));
   expect(records.map(item => [item && releaseOf(item), item?.season])).toEqual(records.map(() => ['0.38.0', undefined]));
 });
 

@@ -52,10 +52,21 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   sheriffhat: { x0: -45, y0: -28, x1: 45, y1: 14 },
   sheriffcoat: { x0: -48, y0: -16, x1: 48, y1: 46 },
   foambeard: { x0: -25, y0: -8, x1: 25, y1: 31 },
+  // #2924: helmet, head guard and mask enclose the face, the band has long ends
+  racinghelmet: { x0: -42, y0: -21, x1: 42, y1: 54 },
+  headguard: { x0: -33, y0: -14, x1: 33, y1: 42 },
+  karateband: { x0: -42, y0: -2, x1: 42, y1: 33 },
+  wrestlermask: { x0: -33, y0: -12, x1: 33, y1: 43 },
+  // the bone sits on a tuft, the beard hangs to the chest, mask and pearls hang below the mouth, the veil reaches the shoulders
+  bonehair: { x0: -35, y0: -31, x1: 35, y1: 26 },
+  cavebeard: { x0: -31, y0: -13, x1: 31, y1: 39 },
+  sleepmask: { x0: -31, y0: -1, x1: 31, y1: 23 },
+  pearlnecklace: { x0: -31, y0: 0, x1: 31, y1: 20 },
+  beekeeperhat: { x0: -45, y0: -20, x1: 45, y1: 48 },
   squadscarf: { x0: -42, y0: -6, x1: 42, y1: 15 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924', dragonhood: '#2924', alienantennae: '#2924', farmerhat: '#2924', hardhat: '#2924', eyemask: '#2947', owlmask: '#2947', badgermask: '#2947', beetlegoggles: '#2947', squadhelmet: '#2947', sheriffhat: '#2947', sheriffcoat: '#2947', foambeard: '#2947', squadscarf: '#2947' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924', dragonhood: '#2924', alienantennae: '#2924', farmerhat: '#2924', hardhat: '#2924', eyemask: '#2947', owlmask: '#2947', badgermask: '#2947', beetlegoggles: '#2947', squadhelmet: '#2947', sheriffhat: '#2947', sheriffcoat: '#2947', foambeard: '#2947', racinghelmet: '#2924', headguard: '#2924', karateband: '#2924', wrestlermask: '#2924', bonehair: '#2924', cavebeard: '#2924', sleepmask: '#2924', pearlnecklace: '#2924', beekeeperhat: '#2924', squadscarf: '#2947' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */
