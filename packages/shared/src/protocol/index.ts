@@ -18,6 +18,7 @@ export * from './tournament';
 export * from './routes';
 export * from './ice';
 export * from './admin';
+export * from './admin-connections';
 export * from './signal';
 export * from './watch';
 export * from './playtest';

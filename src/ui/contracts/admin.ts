@@ -1,4 +1,5 @@
 import type { AdminAccounts, AdminStats } from '@wobble/shared';
+import type { AdminConnections } from '@wobble/shared/protocol';
 
 export interface AdminView {
   readonly allowed: boolean;
@@ -7,10 +8,13 @@ export interface AdminView {
   readonly stats: AdminStats | null;
   readonly accounts: AdminAccounts | null;
   readonly accountsStatus: 'idle' | 'loading' | 'ready' | 'error' | 'denied' | 'rate-limited';
+  readonly connections: AdminConnections | null;
+  readonly connectionsStatus: 'idle' | 'loading' | 'ready' | 'error' | 'denied' | 'rate-limited';
 }
 export interface AdminUi {
   readonly view: AdminView;
   refresh(): Promise<void>;
   loadAccounts(cursor?: string): Promise<void>;
+  loadConnections(): Promise<void>;
   open(): void;
 }

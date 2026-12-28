@@ -111,7 +111,7 @@ describe('tilesFor', () => {
   it('shows nine permanent eye styles and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
-    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes', 'roboteyes']);
+    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes', 'roboteyes', 'alieneyes']);
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
@@ -228,6 +228,7 @@ describe('tilesFor', () => {
       'unicornhorn', 'sweatband', 'glasshelmet', 'jethelmet',
       'flatcap', 'avengerhat', 'musketeerhat',
       'robothead', 'dinohood', 'flamingohood',
+      'dragonhood', 'alienantennae', 'farmerhat', 'hardhat',
     ]);
     expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 5)).toEqual(['bumps', 'plain', 'spiky', 'wavehead', 'scallophead']);
   });

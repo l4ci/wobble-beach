@@ -130,18 +130,18 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
   assert.equal(result.matrix, result.forms * 5 * 5 * 2);
 });
 
-test('robot lamp eyes show five expressions on both sides, follow the gaze and leave the mouth alone (#2924)', async () => {
-  const result = await page.evaluate(async () => {
+for (const [id, light] of [['roboteyes', [0x19, 0xcf, 0xe8]], ['alieneyes', [0x24, 0x1a, 0x14]]]) test(`${id} show five expressions on both sides, follow the gaze and leave the mouth alone (#2924)`, async () => {
+  const result = await page.evaluate(async ([id, light]) => {
     const { drawFace } = await import('/src/render/skins/face.ts');
     const { resolveSkin } = await import('/src/render/skins/registry.ts');
     const { PALETTES } = await import('/src/data/colors.ts');
-    const eyes = resolveSkin({ id: 'bumps', parts: ['roboteyes'] }).eyes;
+    const eyes = resolveSkin({ id: 'bumps', parts: [id] }).eyes;
     const crop = (kind, facing, gaze, style, y, h) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 96;
       drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Orange, gaze, facing }, kind, style);
       return Array.from(cv.getContext('2d').getImageData(0, y, 96, h).data);
     };
-    const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'], light = [0x19, 0xcf, 0xe8];
+    const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
     const out = { expressions: [], mouths: 0, lit: 0 };
     for (const [facing, gaze] of [[1, 0], [-1, Math.PI]]) {
       out.expressions.push(new Set(kinds.map(kind => JSON.stringify(crop(kind, facing, gaze, eyes, 0, 54)))).size);
@@ -153,7 +153,7 @@ test('robot lamp eyes show five expressions on both sides, follow the gaze and l
     }
     out.gazes = new Set([0, Math.PI / 2, Math.PI, -Math.PI / 2].map(gaze => JSON.stringify(crop('neutral', 1, gaze, eyes, 0, 54)))).size;
     return out;
-  });
+  }, [id, light]);
   assert.deepEqual(result, { expressions: [5, 5], mouths: 10, lit: 10, gazes: 4 });
 });
 

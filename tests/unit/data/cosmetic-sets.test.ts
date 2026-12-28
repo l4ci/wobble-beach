@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { COSMETIC_SETS, SET_CATEGORIES, completeSets, cosmeticSetById, type CosmeticSet } from '../../../src/data/cosmetic-sets';
 import { cosmeticById, itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
+import { releaseOf } from '../../../src/data/releases';
 
 /** Catalogue invariants also cover colours and balls, which have no wearable slot. */
 function validSets(sets: readonly CosmeticSet[]): boolean {
@@ -62,6 +63,9 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   golfer: ['ball:golf'],
   soldier: ['color:Tarnfarbe'],
   robot: ['ball:robot'],
+  dragon: ['ball:dragonegg'],
+  alien: ['ball:saucer'],
+  farmer: ['ball:haybale'],
   // #2938: four sets already on sale got a ball (issue decision, 2026-12-26).
   bee: ['ball:honeycomb'],
   cat: ['ball:yarn'],
@@ -154,6 +158,12 @@ const COSTUMES: Record<string, string[]> = {
   dinosaur: ['dinohood', 'dinobody'],
   wizard: ['wizard', 'wizardbeard', 'wizardrobe'],
   flamingo: ['flamingohood', 'flamingobody'],
+  // Fourth group. The clown nose is the existing item.
+  dragon: ['dragonhood', 'dragonflame', 'dragonbody'],
+  alien: ['alienantennae', 'alieneyes', 'aliensuit'],
+  clown: ['clownwig', 'clownnose', 'clownsuit'],
+  farmer: ['farmerhat', 'farmerstraw', 'farmeroveralls'],
+  builder: ['hardhat', 'buildervest'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -261,6 +271,19 @@ it('ships the robot, dinosaur, wizard and flamingo sets in their categories, one
   expect(slots('dinosaur')).toEqual(['head-top', 'body']);
   expect(slots('wizard')).toEqual(['head-top', 'mouth', 'body']);
   expect(slots('flamingo')).toEqual(['head-top', 'body']);
+});
+
+it('ships the dragon, alien, clown, farmer and builder sets all year in 0.38.0, one item per slot', () => {
+  const ids = ['dragon', 'alien', 'clown', 'farmer', 'builder'];
+  expect(ids.map(id => cosmeticSetById(id)?.category)).toEqual(['animals', 'heroes', 'jobs', 'jobs', 'jobs']);
+  const slots = (id: string) => wearables(id)?.map(item => itemById(item)?.slot);
+  expect(slots('dragon')).toEqual(['head-top', 'mouth', 'body']);
+  expect(slots('alien')).toEqual(['head-top', 'eyes', 'body']);
+  expect(slots('clown')).toEqual(['hair', 'eye-line', 'body']);
+  expect(slots('farmer')).toEqual(['head-top', 'mouth', 'body']);
+  expect(slots('builder')).toEqual(['head-top', 'body']);
+  const records = ids.flatMap(id => wearables(id) ?? []).filter(id => id !== 'clownnose').map(id => cosmeticById(id));
+  expect(records.map(item => [item && releaseOf(item), item?.season])).toEqual(records.map(() => ['0.38.0', undefined]));
 });
 
 it('ships the unicorn, bodybuilder, astronaut and fighter pilot sets as permanent items, one per slot', () => {

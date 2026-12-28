@@ -918,7 +918,7 @@ const canvasReactionBubbles: LibraryCase = {
 const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'hit', 'settled'] as const;
 /** Animal bodies whose tails, arms, wings, claws or raised tentacles swing (#2997), as 7 columns. */
 const LOOSE_ANIMALS = ['catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody',
-  'octopusbody', 'chickenbody', 'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody'] as const;
+  'octopusbody', 'chickenbody', 'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody'] as const;
 const ANIMAL_STATES = ['rest', 'run-forward', 'run-back', 'fall', 'hit'] as const;
 const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
@@ -959,7 +959,7 @@ const canvasLooseParts: LibraryCase = {
     const animalGrid = sheet('Loose parts · animal bodies, facing right / left');
     const animals = LOOSE_ANIMALS.map(id => resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, id] }));
     for (const state of ANIMAL_STATES) {
-      const { canvas, paint } = figure(animalGrid, 'loose', `animals-${state}`, 840, 600);
+      const { canvas, paint } = figure(animalGrid, 'loose', `animals-${state}`, 840, 8 + 296 * Math.ceil(animals.length / 7));
       animals.forEach((skin, i) => {
         for (const idx of [0, 1] as const) pose(paint, state, skin, idx, 1.25, 60 + 120 * (i % 7), 138 + 148 * (2 * Math.floor(i / 7) + idx));
       });

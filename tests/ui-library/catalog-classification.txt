@@ -14,6 +14,7 @@ account-sign-out-refused composition
 account-status composition
 admin-accounts composition
 admin-bots composition
+admin-connections composition
 admin-figures composition
 admin-home composition
 admin-system composition

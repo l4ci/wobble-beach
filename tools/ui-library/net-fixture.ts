@@ -8,6 +8,7 @@ import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminAccounts, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
+import type { AdminConnections } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { adminPorts, screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
@@ -67,6 +68,11 @@ export const demoStatsAdmin = (): AdminStats => ({
   ] },
 });
 
+export const demoAdminConnections = (): AdminConnections => ({
+  asOf: '2026-12-28T10:00:00.000Z', relay: { active: 'cloudflare', cloudflare: 'ok', ownSingles: 4, since: '2026-12-27T08:30:00.000Z' },
+  month: { bytes: 86_420_000_000, limit: 350_000_000_000, resets: '2027-01-01' },
+  outcomes: { days: 30, opened: 1284, relayed: 167, minOpened: 100, failures: [{ reason: 'timeout', count: 31 }, { reason: 'ice-failed', count: 18 }, { reason: 'not-found', count: 9 }, { reason: 'handshake-version', count: 2 }] },
+});
 export const demoAdminAccounts = (): AdminAccounts => ({
   asOf: '2026-11-07T10:00:00.000Z',
   accounts: [
@@ -128,7 +134,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', ...options.admin };
   cloudOf(ctx).admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];
