@@ -5,6 +5,7 @@ import { runProfile, correctionFixtures, type Profile } from './rollback-profile
 import rally from '../fixtures/golden/rally-2p.json';
 import { broadcastChannel } from '../../src/net/channel-broadcast';
 import type { Channel } from '../../src/net/channel';
+import { startDelayMs } from '../../src/net/clock-align';
 import { createLockstep, type Lockstep } from '../../src/net/lockstep';
 import { createRunner, type Runner } from '../../src/net/runner';
 import { connectSignaling } from '../../src/net/signaling';
@@ -47,8 +48,8 @@ declare global {
     __wbNetReady: () => Promise<void>;
     /** Plays `ticks` lockstep ticks as the host (side 0) or guest (side 1) over the link, ends in the checksum. */
     __wbNetPlay: (delay: number, ticks: number) => Promise<NetResult>;
-    /** `__wbNetPlay` that records stalls (frames without a tick, and their runs) for the loss measurement of #909. */
-    __wbNetStalls: (delay: number, ticks: number, prediction: 0 | 8) => Promise<{ ticks: number; state: string; frames: number; stalledFrames: number; episodes: number[]; ms: number; sum: number }>;
+    /** `__wbNetPlay` that records stalls (frames without a tick, and their runs) for the loss measurement of #909. With `rttMs` both sides start and stay in step as in the game (#2925). */
+    __wbNetStalls: (delay: number, ticks: number, prediction: 0 | 8, rttMs?: number) => Promise<{ ticks: number; state: string; frames: number; stalledFrames: number; episodes: number[]; corrections: number; over: boolean; ms: number; sum: number }>;
     /** Plays the production runner under the production frame loop for `seconds` and measures corrections, stalls and input-to-display time (#2653). */
     __wbNetExperience: (o: { delay: number; turbo: boolean; seconds: number; hitchesMs: readonly number[] }) => Promise<ExperienceRun>;
   }
@@ -161,8 +162,10 @@ window.__wbNetPlay = async (delay, ticks) => {
  * Like `__wbNetPlay`, but counts stalls for #909: a stall is a frame in which `runner.tick()` returned false, an episode is a
  * run of consecutive stalled frames. The input is scripted (the same as `tests/unit/net/packet-loss.test.ts`), so 6000 ticks
  * are a moving rally and not idle frames. `prediction` is the prediction window (0 = plain lockstep, 8 = the game's setting).
+ * Without `rttMs` both sides start at once and nothing aligns their clocks, the setup of #909. With it they do what #2925 does in the
+ * game: the guest starts when the host's `start` would arrive, the host waits its start delay, and the leading side runs slower.
  */
-window.__wbNetStalls = async (delay, ticks, prediction) => {
+window.__wbNetStalls = async (delay, ticks, prediction, rttMs) => {
   if (!link) throw new ConnectError('not-found');
   const l = await link;
   const cfg = configFromRules(LOG.rules);
@@ -174,7 +177,9 @@ window.__wbNetStalls = async (delay, ticks, prediction) => {
     const right = (t + netSide * 37) % 90 < 45;
     return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 };
   };
-  const runner = createRunner({ maxPredictionTicks: prediction, match, cfg, rng, lockstep, channel: l.channel, sampleLocal, onDesync: () => {} });
+  const inStep = rttMs === undefined ? {} : { now: () => performance.now(), aligned: () => true, startDelayMs: netSide === 0 ? startDelayMs(rttMs, { delay, tickMs: TICK_MS }) : 0 };
+  if (rttMs !== undefined && netSide === 1) await pause(rttMs / 2);
+  const runner = createRunner({ maxPredictionTicks: prediction, match, cfg, rng, lockstep, channel: l.channel, sampleLocal, onDesync: () => {}, ...inStep });
   const episodes: number[] = [];
   let current = 0, stalledFrames = 0, frames = 0;
   // One game tick per animation-frame-free timer period, as the game's loop does at 60 Hz, measured in wall-clock time.
@@ -183,16 +188,17 @@ window.__wbNetStalls = async (delay, ticks, prediction) => {
   while (runner.ticks < ticks && lockstep.state !== 'desync') {
     const now = performance.now();
     if (now >= due) {
-      due += TICK_MS;
+      due += TICK_MS / runner.pace();
       if (now - due > 100) due = now;   // a long browser pause is not replayed as catch-up
-      frames++;
-      if (runner.tick()) { if (current) episodes.push(current); current = 0; } else { stalledFrames++; current++; }
+      const waitsForStart = rttMs !== undefined && runner.ticks === 0;   // the start delay freezes no picture of a rally
+      if (!waitsForStart) frames++;
+      if (runner.tick()) { if (current) episodes.push(current); current = 0; } else if (!waitsForStart) { stalledFrames++; current++; }
     }
     await pause(1);
   }
   if (current) episodes.push(current);
   await pause(500);
-  const result = { ticks: runner.ticks, state: lockstep.state, frames, stalledFrames, episodes, ms: Math.round(performance.now() - start), sum: checksumMatch(match) };
+  const result = { ticks: runner.ticks, state: lockstep.state, frames, stalledFrames, episodes, corrections: runner.netStats().corrections, over: match.phase === 'over', ms: Math.round(performance.now() - start), sum: checksumMatch(match) };
   runner.dispose();
   l.close();
   return result;
