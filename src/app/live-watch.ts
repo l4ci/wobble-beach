@@ -1,10 +1,8 @@
 import { parseWatchList, ROUTES, type WatchLook } from '@wobble/shared/protocol';
 import { onlineColors } from '../game/online-match';
 import type { Session } from '../game/state';
-import type { WatchSocket } from '../net/watch';
 import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../ui/contracts/live-watch';
-import type { createWatchedMatch } from './watched-match';
 
 /** How old the list may get while it, or only the number of matches, is on screen. */
 const REFRESH_MS = { home: Infinity, list: 10_000, strip: 30_000 } as const;
@@ -28,20 +26,27 @@ export interface LiveWatchDeps {
   visible(): boolean;
   /** `pass`: who asks, for the matches only friends may watch (`identify`). */
   fetchList(pass: string | null): Promise<{ status: number; body: unknown }>;
-  connect(id: string, pass: string | null): WatchSocket;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   /** The list, or what is known of the match, changed. */
   changed(): void;
-  /** Shows the spectator screen and runs `start` once everything that plays and draws a match is loaded. */
-  showMatch(start: (create: typeof createWatchedMatch) => void): void;
+  /** Shows the spectator screen and runs `start` once everything that plays and draws a match is loaded, if it is still `wanted` then. */
+  showMatch(start: (create: (d: LiveWatchDeps, host: WatchHost) => WatchedMatch) => void, wanted: () => boolean): void;
   showList(): void;
 }
 
 /** What plays the watched match; `view` is null while there is none. */
+/** `full`: the match had no place left; leads away from the screen. */
+export interface WatchHost { pass(): string | null; full(): void }
 export interface WatchedMatch { readonly view: LiveMatchView | null; start(id: string): void; again(): void; close(): void }
 
+/** A match picked outside the list (#2895): in a tournament between devices. `pass`: who asks. */
+export interface WatchFrom { pass: string; /** Leads back to where it was picked. */ back(): void; /** The last place was gone. */ full(): void }
+
 export interface LiveWatch extends LiveWatchUi {
+  open(id: string, from?: WatchFrom): void;
+  /** Something else takes the screen: a match whose code still loads does not open any more. */
+  cancel(): void;
   /** Another player asks from now on, or nobody who is signed in (null). */
   identify(pass: string | null): void;
 }
@@ -55,7 +60,9 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   /** Whether the server has live watching, as far as it answered. */
   let there = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
-  let watched: WatchedMatch | null = null, pass: string | null = null;
+  let watched: WatchedMatch | null = null, pass: string | null = null, from: WatchFrom | null = null;
+  /** Counts the matches asked for: only the last one opens, and none after `cancel` or `close`. */
+  let opening = 0;
 
   const setList = (next: Partial<LiveMatchesView>): void => { list = { ...list, ...next }; d.changed(); };
   function schedule(): void {
@@ -115,9 +122,22 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
       due();
     },
     retry() { setList({ state: 'loading' }); void load(); },
-    open(id) { list = { ...list, full: false }; d.showMatch(create => { (watched ??= create(d, { pass: () => pass, full() { list = { ...list, full: true }; loadedAt = -Infinity; } })).start(id); }); },
+    open(id, by) {
+      const mine = ++opening;
+      list = { ...list, full: false };
+      d.showMatch(create => {
+        from = by ?? null;
+        (watched ??= create(d, { pass: () => (from ? from.pass : pass), full() {
+          if (from) { from.full(); return; }
+          list = { ...list, full: true }; loadedAt = -Infinity;
+          d.showList();
+        } })).start(id);
+      }, () => mine === opening);
+    },
+    others() { if (from && watched?.view) from.back(); else d.showList(); },
     noPlace() { setList({ full: true }); },
     again() { watched?.again(); },
-    close() { watched?.close(); },
+    cancel() { opening++; },
+    close() { opening++; watched?.close(); },
   };
 }

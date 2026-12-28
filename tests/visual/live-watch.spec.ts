@@ -4,6 +4,8 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
 import { collectErrors } from './errors';
+import { SIM_VERSION } from '../../src/sim/version';
+import type { TourMatchView } from '@wobble/shared/protocol';
 
 // #2895 in the built game: the list and the socket of the server are played by the test, everything else is the real wiring.
 const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } });
@@ -107,4 +109,91 @@ test('a match alone stands in the middle, and its score has room at the colon @d
   expect(at.off).toBeLessThan(2);
   // The outline of the digits is 3 px wide on each side.
   expect(at.gap).toBeGreaterThan(6);
+});
+
+// The bracket of a tournament between devices (AC-4): the test plays its server too.
+const TOKEN = 'room-token-room-token', NAMES = ['Anna', 'Ben', 'Cem', 'Dan'], /** One set, standard rules. */ RULES = `1000${'0'.repeat(15)}`;
+const none: TourMatchView = { st: 'wait', ready: [false, false], left: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false };
+const won: TourMatchView = { ...none, st: 'done', score: [15, 9], sets: [1, 0], winner: 0, how: 'played' }, runs: TourMatchView = { ...none, st: 'live', score: [4, 2] };
+/** Anna has won her semi-final and waits for the winner of the other one, which runs. */
+async function bracket(page: Page, socket?: (ws: WebSocketRoute) => void) {
+  let room: WebSocketRoute | null = null;
+  await page.route('**/tournament/pass', route => route.fulfill({ status: 201, json: { pass: 'p'.repeat(22) } }));
+  const say = (m: object): void => { room!.send(JSON.stringify(m)); };
+  const show = (matches: TourMatchView[], full = false): void => { say({ t: 'bracket', seeds: [0, 1, 2, 3], matches: [...matches, ...Array.from({ length: 4 - matches.length }, () => none)], ...(matches[1]?.st === 'live' && { watch: [{ match: 1, id: 'cup-1', sim: SIM_VERSION, full }] }) }); };
+  await page.routeWebSocket(/\/tournament$/, ws => {
+    room = ws;
+    ws.onMessage(raw => {
+      if ((JSON.parse(String(raw)) as { t: string }).t !== 'join') return;
+      say({ t: 'joined', you: 1, seat: 's'.repeat(22), token: TOKEN, code: 'ABCDEF', watch: 'w'.repeat(22) });
+      say({ t: 'room', host: null, places: 4, rules: RULES, players: NAMES.map((name, i) => ({ id: i + 1, guest: true, on: true, look: look(name) })) });
+      show([won, runs]);
+    });
+  });
+  const got = await boot(page, { socket, hash: `#/t/${TOKEN}` });
+  await shown(page, '#m-cup');
+  return { ...got, show };
+}
+const watchButton = (page: Page) => page.locator('#m-cup [data-watch="1"]');
+
+test('a player who waits watches from the bracket, and X and Other matches lead back to it @desktop @mobile', async ({ page }) => {
+  const { errors, opened } = await bracket(page, ws => { ws.send(JSON.stringify({ t: 'end', reason: 'unavailable' })); });
+  for (const way of ['#wv-back', '#wv-list']) {
+    await expect(watchButton(page)).toHaveText('Ansehen');
+    await watchButton(page).click(); await shown(page, '#m-watch-view');
+    await expect(page.locator('#wv-end')).toBeVisible();
+    await page.locator(way).dispatchEvent('click'); await shown(page, '#m-cup');
+    await expect(page).toHaveURL(new RegExp(`#/t/${TOKEN}$`));
+  }
+  expect(opened).toEqual(['cup-1', 'cup-1']);
+  // No match that is over stays in the history before the bracket.
+  await page.click('#cup-back'); await shown(page, '#m-sub');
+  expect(errors).toEqual([]);
+});
+
+test('the bracket calls a watching player back once the next opponent is known @desktop @mobile', async ({ page }) => {
+  const { show } = await bracket(page);
+  await watchButton(page).click(); await shown(page, '#m-watch-view');
+  show([won, { ...won, winner: 2 }, none, { ...none, st: 'ready', left: 90_000 }]);
+  await shown(page, '#m-cup');
+  await expect(page.locator('#cup-foot [data-act="ready"]')).toBeEnabled();
+  await expect(page.locator('#m-cup .cup-turn h3')).toHaveText(/Finale/);
+  await expect(page).toHaveURL(new RegExp(`#/t/${TOKEN}$`));
+  await expect(page.locator('#m-watch-view')).toBeHidden();
+});
+
+test('a match that still loads stays closed when the own match asks for Ready @desktop', async ({ page }) => {
+  let release = (): void => {}, tapped = false, asked = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/watched-match-[^/]*\.js$/, async route => {
+    if (!tapped) { await route.abort(); return; }   // the page fetches it ahead: only the load after the tap counts
+    asked = true; await held; await route.continue();
+  });
+  const { show, opened } = await bracket(page);
+  tapped = true; await watchButton(page).click();
+  await expect.poll(() => asked).toBe(true);
+  show([{ ...none, st: 'ready', left: 90_000 }, runs]);
+  await expect(page.locator('#cup-foot [data-act="ready"]')).toBeEnabled();
+  await expect(page.locator('#m-cup [data-watch]')).toHaveCount(0);
+  const loaded = page.waitForResponse(/watched-match-[^/]*\.js$/);
+  release(); await loaded; await page.waitForTimeout(300);
+  await shown(page, '#m-cup'); await expect(page.locator('#m-watch-view')).toBeHidden();
+  expect(opened).toEqual([]);
+});
+
+test('a tournament match without a free place leads back to the bracket with a notice, and its button says Full @desktop', async ({ page }) => {
+  const { show } = await bracket(page, ws => { ws.send(JSON.stringify({ t: 'error', code: 'full' })); });
+  await watchButton(page).focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#toast .toast-item')).toContainText('alle Plätze');
+  await shown(page, '#m-cup');
+  show([won, runs], true);
+  await expect(watchButton(page)).toBeDisabled(); await expect(watchButton(page)).toHaveText('Voll');
+});
+
+test('a point of the match keeps the focus on its Watch button @desktop', async ({ page }) => {
+  const { show } = await bracket(page);
+  await watchButton(page).focus();
+  show([won, { ...runs, score: [5, 2] }]);
+  await expect(page.locator('#m-cup .cup-live')).toHaveText(/5:2/);
+  await expect(watchButton(page)).toBeFocused();
 });

@@ -23,6 +23,7 @@ export const ctxCup = {
   'cup.guestPay': "Note in the room while a player without an account is in it.",
   'cup.needMore': "Text for the host while fewer than 3 players are there.",
   'cup.waitHost': "Text for everybody else in the room: {name} is the host.",
+  'cup.watchNote': "Small line under the rules in the waiting room: the players of this tournament can watch each other's matches. One line on a phone, under 45 characters.",
   'cup.leave': "Button: leave the room before the start. Keep under 18 characters.",
   'cup.giveUp': "Button: give up the running tournament. Keep under 14 characters.",
   'cup.giveUpAsk': "Question before giving up.",

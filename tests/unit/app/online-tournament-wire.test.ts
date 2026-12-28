@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cupPass, cupPlay, cupSeats } from '../../../src/app/wire/online-tournament';
+import { buildOnlineTournament, cupPass, cupPlay, cupSeats, type CupInputs } from '../../../src/app/wire/online-tournament';
+import { createOnlineTournament } from '../../../src/app/online-tournament';
 import type { AccountReply } from '../../../src/app/account-request';
 import { onlineMatch } from '../../../src/game/online-match';
 import type { AppState } from '../../../src/game/state';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { createAppState } from '../../../src/game/state';
+
+vi.mock('../../../src/app/online-tournament', async original => {
+  const real = await original<typeof import('../../../src/app/online-tournament')>();
+  return { ...real, createOnlineTournament: vi.fn(real.createOnlineTournament) };
+});
 
 function store() {
   const map = new Map<string, string>();
@@ -53,4 +59,20 @@ describe('what the online match means for the bracket', () => {
     const now = play(app => { Object.assign(app.session.online, { phase: 'ended', endReason: 'over', side: 0 }); Object.assign(app.session.match, { phase: 'over', score: [11, 15], sets: [0, 1] }); });
     expect(now).toMatchObject({ phase: 'ended', score: [11, 15], result: { end: 'over', winner: 1 } });
   });
+});
+
+it('the start of the own match stops a match of others that still loads (#2895)', () => {
+  vi.stubGlobal('sessionStorage', store()); vi.stubGlobal('document', { addEventListener() {}, visibilityState: 'visible', hidden: false }); vi.stubGlobal('addEventListener', () => {});
+  const calls: string[] = [], live = { open() {}, cancel: () => { calls.push('cancel'); } };
+  buildOnlineTournament({
+    core: { host: { app: createAppState({ createFxState, rng: seededRng(1) }) } }, account: { identity: { view: {} } }, menu: {}, live,
+    match: { debug: { signalUrl: 'ws://x/signal', build: () => 'b' }, navigation: { changed() {} }, session: { toMainMenu() {} } },
+    online: () => ({ look: () => null, returns: {}, onlineActions: { challenge: () => { calls.push('challenge'); }, leave() {} } }),
+    profileScreens: { cupScreen: { render() {} }, lazy: { when() {} } }, router: () => ({ show() {}, visible: () => null }),
+  } as unknown as CupInputs);
+  const { match } = vi.mocked(createOnlineTournament).mock.lastCall![0];
+  expect(calls).toEqual([]);
+  match.play({ code: 'ABCD', seat: 's', role: 'host', pays: false, rules: {} as never });
+  expect(calls).toEqual(['cancel', 'challenge']);
+  vi.unstubAllGlobals();
 });
