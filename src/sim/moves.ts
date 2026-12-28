@@ -1,5 +1,5 @@
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_SPEED, BLOB_UP_Y, GROUND, HIT_SPEED, RALLY_MAX } from '../config/constants';
-import { BOT_CROUCH, BOT_DIVE, BOT_DIVE_EARLY, BOT_SPIKE, CROUCH_BALL, CROUCH_RUN, DIVE_LENGTH, DIVE_RECOVERY, DIVE_TICKS, DIVE_WAIT, SPIKE_COOLDOWN, SPIKE_MIN_AIR, SPIKE_POWER, SPIKE_WEAK, SPIKE_WINDOW } from '../config/moves';
+import { BOT_CROUCH, BOT_DIVE, BOT_DIVE_EARLY, BOT_SPIKE, CROUCH_FLAT, DIVE_WAIT, MOVES_V1, type MoveNumbers, type MovesRules } from '../config/moves';
 import { ballG } from './ball';
 import type { SimEvent } from './events';
 import { hypot } from './math';
@@ -9,8 +9,9 @@ import { mateCdOf, mateOf, netXOf, sideOf, widthOf } from './side';
 import type { BallState, BlobState, Control, InputFrame, MatchConfig, MatchState, MoveState, PerPlace, Place } from './types';
 
 /**
- * The playtest moves crouch, spike and dive (#2982), version 1. Runs only in a match whose rules carry `moves`; both players and
- * the bots follow the same rules. Any change of behaviour here is a new version: a recorded match names the one it was played with.
+ * The playtest moves crouch, spike and dive (#2982). Runs only in a match whose rules carry `moves`; both players and the bots follow
+ * the same rules. The numbers come from the rules of the match (`cfg.moves.n`, #3063), never from a global value. Any other change of
+ * behaviour here is a new version: a recorded match names the one it was played with.
  */
 
 /** Ticks after a contact in which a slightly late press still makes a spike. */
@@ -31,10 +32,13 @@ function reset(b: BlobState): void {
   b.cos.low = b.cos.long = b.cos.cool = 0;
 }
 
-function shape(b: BlobState): Shape {
+/** How much of the flattest crouch (version 1) a full crouch reaches: 1 in version 1. Drawing and body both scale with it. */
+const flatOf = (n: MoveNumbers): number => n.crouchHeight / CROUCH_FLAT;
+/** `drop`: px the upper circle comes down in a full crouch. */
+function shapeOf(b: BlobState, flat: number, drop: number): Shape {
   const s = b.mv; if (!s || (s.low === 0 && s.long === 0)) return STAND;
-  const r = BLOB_R_LOW - 6 * s.low;
-  return { lowY: r, lowR: r, upY: BLOB_UP_Y - 45 * s.low, upR: BLOB_R_UP, half: 14 * s.low + 14 * s.long };
+  const low = flat * s.low, r = BLOB_R_LOW - 6 * low;
+  return { lowY: r, lowR: r, upY: BLOB_UP_Y - drop * s.low, upR: BLOB_R_UP, half: 14 * low + 14 * s.long };
 }
 
 function latch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFrame>>): void {
@@ -49,10 +53,10 @@ function latch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputF
 interface Ask { crouch: boolean; press: boolean; dive: boolean }
 
 /** Whether a jump press starts a spike try now; else it does nothing, as in every other match. The same rule for people and bots. */
-const canSpike = (b: BlobState, s: MoveState): boolean => !b.onGround && !s.spent && s.cool === 0 && s.air >= SPIKE_MIN_AIR;
+const canSpike = (b: BlobState, s: MoveState, n: MoveNumbers): boolean => !b.onGround && !s.spent && s.cool === 0 && s.air >= n.spikeMinAir;
 
 function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, input: InputFrame, rng: Rng, out: SimEvent[]): Control {
-  const idx = sideOf(place), b = m.blobs[place]!, s = b.mv ??= mkMoves();
+  const idx = sideOf(place), b = m.blobs[place]!, s = b.mv ??= mkMoves(), { n } = cfg.moves!;
   const ask: Ask = { crouch: !!input.crouch, press: input.jumpPressed || !!s.press, dive: !!input.dive || !!s.push };
   if (cfg.isBot[place]) ctl = botAsk(m, place, cfg, ctl, rng, s, ask);
   const loaded = !!mateOf(m, place)?.tw?.on, tw = b.tw;
@@ -72,30 +76,30 @@ function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, in
 
   if (s.diveT === 0 && s.rec === 0) {
     if (ask.dive && Math.abs(ax) > 0.35) { s.wish = DIVE_WAIT; s.wishDir = ax < 0 ? -1 : 1; }
-    if (s.wish > 0 && b.onGround) { s.dir = s.wishDir; s.diveT = DIVE_TICKS; s.wish = 0; cue('dive'); }
-    if (ask.press && canSpike(b, s)) { s.spent = s.late = 1; s.cool = SPIKE_COOLDOWN; s.spikeT = SPIKE_WINDOW; b.wobV -= 0.12; cue('swing'); }
+    if (s.wish > 0 && b.onGround) { s.dir = s.wishDir; s.diveT = n.diveTicks; s.wish = 0; cue('dive'); }
+    if (ask.press && canSpike(b, s, n)) { s.spent = s.late = 1; s.cool = n.spikeCooldown; s.spikeT = n.spikeWindow; b.wobV -= 0.12; cue('swing'); }
   }
   const still: Control = { axis: 0, jump: false, jumpHold: false, speed: 0 };
   if (s.diveT > 0) {
     // Fast start, slower end; the shares of all ticks add up to the length.
-    const done = (DIVE_TICKS - s.diveT + 0.5) / DIVE_TICKS;
-    next = { ...still, dash: s.dir * DIVE_LENGTH / DIVE_TICKS * (1.4 - 0.8 * done) };
+    const done = (n.diveTicks - s.diveT + 0.5) / n.diveTicks;
+    next = { ...still, dash: s.dir * n.diveLength / n.diveTicks * (1.4 - 0.8 * done) };
     low = true; s.long = Math.min(1, s.long + 0.3);
     if (s.diveT % 4 === 0) cue('slide');
-    if (--s.diveT === 0) { s.rec = DIVE_RECOVERY; cue('down'); }
+    if (--s.diveT === 0) { s.rec = n.diveRecovery; cue('down'); }
   } else {
     if (s.rec > 0) { s.rec--; low = true; next = still; }
-    else if (low && b.onGround) next = { ...ctl, speed: ctl.speed * CROUCH_RUN };
+    else if (low && b.onGround) next = { ...ctl, speed: ctl.speed * n.crouchRun };
     s.long = Math.max(0, s.long - 0.08);
   }
   s.low = low ? Math.min(1, s.low + LOW_IN) : Math.max(0, s.low - LOW_OUT);
-  b.cos.low = s.low; b.cos.long = s.long * s.dir; b.cos.cool = s.cool / SPIKE_COOLDOWN;
+  b.cos.low = s.low * flatOf(n); b.cos.long = s.long * s.dir; b.cos.cool = s.cool / n.spikeCooldown;
   return next;
 }
 
 function spike(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: number, out: SimEvent[]): void {
   const idx = sideOf(place), b = m.blobs[place]!, s = b.mv!, ball = m.ball, sg = idx === 0 ? 1 : -1;
-  const speed = Math.min(HIT_SPEED * SPIKE_POWER * cfg.bounceK * rallyK, HIT_SPEED * RALLY_MAX);
+  const speed = Math.min(HIT_SPEED * cfg.moves!.n.spikePower * cfg.bounceK * rallyK, HIT_SPEED * RALLY_MAX);
   // A ball in front of the wobble goes down, one on top goes flat, one behind it goes slightly up.
   const a = sg * nx, dy = 0.04 + (a > 0 ? 0.42 * a : 0.3 * a), len = hypot(1, dy);
   ball.vx = sg * speed / len; ball.vy = speed * dy / len;
@@ -129,7 +133,7 @@ function hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: 
   }
   const weak = !!s.spent && !b.onGround;
   if (s.low === 0 && !weak) return;
-  const k = weak ? SPIKE_WEAK : 1 + ((s.rec > 0 ? LYING_BALL : CROUCH_BALL) - 1) * s.low;
+  const { n } = cfg.moves!, k = weak ? n.spikeWeak : 1 + ((s.rec > 0 ? LYING_BALL : n.crouchBall) - 1) * s.low;
   ball.vx *= k; ball.vy *= k;
   const lack = b.vx * nx + b.vy * ny + SEPARATE - (ball.vx * nx + ball.vy * ny);
   if (lack > 0) { ball.vx += nx * lack; ball.vy += ny * lack; }
@@ -145,16 +149,16 @@ function meets(ball: BallState, b: BlobState, cy: number, r: number, max: number
 }
 /** Direction of the slide that still reaches a falling ball the bot cannot run to any more, else 0. */
 function slideTo(ball: BallState, b: BlobState, cfg: MatchConfig, speed: number): number {
-  const NET_X = netXOf(cfg), g = ballG(cfg), drop = GROUND - BLOB_LOW_Y - ball.y;
+  const NET_X = netXOf(cfg), { n } = cfg.moves!, g = ballG(cfg), drop = GROUND - BLOB_LOW_Y - ball.y;
   if (drop < 0) return 0;
   const t = (Math.sqrt(ball.vy * ball.vy + 2 * g * drop) - ball.vy) / g, x = ball.x + ball.vx * t, d = x - b.x, far = Math.abs(d);
-  const touch = (BLOB_R_LOW - 6) * cfg.blobK + cfg.ballR;
-  if (t > DIVE_TICKS || x < cfg.ballR || x > widthOf(cfg) - cfg.ballR || (x - NET_X) * (b.x - NET_X) < 0) return 0;
-  return far > touch + speed * t - BOT_DIVE_EARLY && far < touch + DIVE_LENGTH * t / DIVE_TICKS ? (d < 0 ? -1 : 1) : 0;
+  const touch = (BLOB_R_LOW - 6 * flatOf(n)) * cfg.blobK + cfg.ballR;
+  if (t > n.diveTicks || x < cfg.ballR || x > widthOf(cfg) - cfg.ballR || (x - NET_X) * (b.x - NET_X) < 0) return 0;
+  return far > touch + speed * t - BOT_DIVE_EARLY && far < touch + n.diveLength * t / n.diveTicks ? (d < 0 ? -1 : 1) : 0;
 }
 /** Bots spike high balls, crouch under fast ones and dive for lost ones. Fills `ask` and returns the control. */
 function botAsk(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, rng: Rng, s: MoveState, ask: Ask): Control {
-  const idx = sideOf(place), b = m.blobs[place]!, ball = m.ball, lv = Math.min(cfg.level, 2);
+  const idx = sideOf(place), b = m.blobs[place]!, ball = m.ball, lv = Math.min(cfg.level, 2), { n } = cfg.moves!;
   ask.crouch = ask.press = ask.dive = false;
   if (BOT_SPIKE[lv] === 0 || m.phase !== 'play') return ctl;
   if (s.botLow > 0) { s.botLow--; ask.crouch = true; return { ...ctl, jump: false }; }
@@ -167,7 +171,7 @@ function botAsk(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, rng
   }
   if (s.botRoll) return ctl;
   if (!b.onGround) {
-    const t = mine && canSpike(b, s) && b.cd === 0 ? meets(ball, b, BLOB_UP_Y * k, BLOB_R_UP * k + cfg.ballR, SPIKE_WINDOW - 1) : -1;
+    const t = mine && canSpike(b, s, n) && b.cd === 0 ? meets(ball, b, BLOB_UP_Y * k, BLOB_R_UP * k + cfg.ballR, n.spikeWindow - 1) : -1;
     if (t > 0 && ball.y + ball.vy * t < cfg.netTop - 25 && (ball.x - b.x) * sg > -45) { s.botRoll = 1; ask.press = rng.next() < BOT_SPIKE[lv]!; }
   } else if (ball.lastHitBy !== idx && hypot(ball.vx, ball.vy) > BOT_FAST && meets(ball, b, BLOB_LOW_Y * k, BLOB_R_LOW * k + cfg.ballR + 12, 8) > 0 && rng.next() < BOT_CROUCH[lv]!) {
     s.botLow = 12; ask.crouch = true; return { ...ctl, jump: false };
@@ -175,4 +179,10 @@ function botAsk(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, rng
   return ctl;
 }
 
-export const MOVES: MovesSim = { reset, latch, control, shape, passes, hit };
+/** The upper edge of the body follows the drawing, which gets lower by `crouchHeight`; version 1 went down 45 px, a little more than its drawing. */
+function movesWith(r: MovesRules): MovesSim {
+  const n = r === 1 ? MOVES_V1 : r, flat = flatOf(n), drop = r === 1 ? 45 : (BLOB_UP_Y + BLOB_R_UP) * r.crouchHeight;
+  return { n, of: movesWith, reset, latch, control, shape: b => shapeOf(b, flat, drop), passes, hit };
+}
+/** The moves of version 1; `MOVES.of(rules)` are those of any match. */
+export const MOVES: MovesSim = movesWith(1);

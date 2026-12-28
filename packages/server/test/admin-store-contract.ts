@@ -38,7 +38,7 @@ export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:num
 
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 /** One finished bot-ticket fixture: the bot's personality pair (absent: none stored), level, winner side and verification time. */
-interface BotSeed { id:string; at:number; winner:0|1; level?:number; personality?:[MatchBotPersonality,MatchBotPersonality]; mode?:MatchTicketMode; moves?:number;run?:boolean; extra?:Partial<NewTicket> }
+interface BotSeed { id:string; at:number; winner:0|1; level?:number; personality?:[MatchBotPersonality,MatchBotPersonality]; mode?:MatchTicketMode; moves?:1;run?:boolean; extra?:Partial<NewTicket> }
 const verifiedAs=(id:string,mode:MatchTicketMode,winner:0|1):Outcome=>{const o=ok(id,mode) as Extract<Outcome,{ok:true}>;return {...o,result:{...o.result!,winner}};};
 /**
  * Settles verified tickets through the real issue and commit path (#2159), plus tickets the bot series must leave out; the

@@ -1,7 +1,7 @@
 /** Playtest moves (#2982): crouch, spike and dive. */
 import { describe, expect, it } from 'vitest';
 import { GROUND, NET_X, W } from '../../../src/config/constants';
-import { DIVE_LENGTH, SPIKE_COOLDOWN } from '../../../src/config/moves';
+import { MOVES_V1 } from '../../../src/config/moves';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { newMatchState, resetPositions, restartMatch, stepMatch } from '../../../src/sim/match';
 import { MOVES } from '../../../src/sim/moves';
@@ -99,7 +99,7 @@ describe('spike cooldown and air time', () => {
   it('a try starts it, and no try happens before it ran out', () => {
     const t = tries(400);
     expect(t.length).toBeGreaterThan(1);
-    for (let i = 1; i < t.length; i++) expect(t[i]! - t[i - 1]!).toBeGreaterThanOrEqual(SPIKE_COOLDOWN);
+    for (let i = 1; i < t.length; i++) expect(t[i]! - t[i - 1]!).toBeGreaterThanOrEqual(MOVES_V1.spikeCooldown);
   });
   it('a press before the minimum air time is no try and costs nothing', () => {
     expect(tries(40, 7)).toEqual([]);
@@ -122,7 +122,7 @@ describe('dive', () => {
   it('slides the set length in both directions', () => {
     for (const a of [-1, 1]) {
       const from = a > 0 ? 60 : 340, m = dive(a, from), before = dive(a, from, () => IDLE, 6).blobs[0].x;
-      expect(Math.abs(m.blobs[0].x - before)).toBeCloseTo(DIVE_LENGTH, 0);
+      expect(Math.abs(m.blobs[0].x - before)).toBeCloseTo(MOVES_V1.diveLength, 0);
     }
   });
   it('cannot act during the recovery, and can after it', () => {
@@ -197,9 +197,9 @@ describe('all moves together', () => {
 describe('only a playtest has the moves', () => {
   const rules = { mode: 'bot', turbo: false, setsMode: 1, custom: { ...config() } } as unknown as Parameters<typeof configFromRules>[0];
   it('the rules carry the version, and an unknown one is refused instead of played wrongly', () => {
-    expect(configFromRules({ ...rules, moves: 1 }).moves).toBe(MOVES);
+    expect(configFromRules({ ...rules, moves: 1 }).moves?.n).toBe(MOVES.n);
     expect(configFromRules(rules)).not.toHaveProperty('moves');
-    expect(() => movesOf(2)).toThrow();
+    expect(() => movesOf(2 as unknown as 1)).toThrow();
   });
   it('a match after a playtest starts without any move state', () => {
     const m = ready(); run(m, cfgOf(), 30, tap2(1));

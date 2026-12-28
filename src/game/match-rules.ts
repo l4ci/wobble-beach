@@ -1,6 +1,6 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
-import { MOVES_VERSION } from '../sim/moves-port';
+import { MOVES_STANDARD } from '../config/moves';
 import { configFromRules, type ReplayRules } from '../sim/replay';
 import { playtestLevel } from './playtest';
 import { runMatch } from './run-match';
@@ -27,7 +27,7 @@ export function ruleInputs(s: Session): R.RuleInputs {
   if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
   // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
-  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION };
+  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_STANDARD };
   // A Bonus Run (#2976) has its own rules only; what the player set for other matches would undo its limits.
   const run = runMatch(s);
   if (run) return { mode: 'bot', custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run: run.rules };
