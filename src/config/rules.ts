@@ -53,6 +53,13 @@ export function podiumCanMiss(players: number, format: TournamentFormat): boolea
 export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);
 }
+/**
+ * True when a Bonus Run match (#2976) has the only rules it may have: against a bot, one set, normal speed, default rules and no
+ * playtest moves. Anything else would lose the points at the start in set 2 or undo the limits of the bonus pairs. `bots` is for measuring.
+ */
+export function runRulesFit(r: RuleInputs): boolean {
+  return (r.mode === 'bot' || r.mode === 'bots') && r.setsMode === 1 && !r.turbo && r.moves === undefined && !r.custom.on && !customDiffers(r.custom);
+}
 /** The rule fields a match plays by, as rule inputs and the server's ticket rules both carry them. */
 export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode' | 'moves' | 'run'>;
 /**
