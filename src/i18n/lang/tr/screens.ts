@@ -38,7 +38,7 @@ export const trScreens = {
   "screens.menu.ticketStartRefused": "Maç başlatma reddedildi: doğrulanmadı",
   "screens.menu.openMatchTitle": "Maç sürüyor",
   "screens.menu.openRunTitle": "Bonus Koşusu · Maç {n}",
-  "screens.menu.runTitle": "Bonus Koşun: {n} galibiyet",
+  "screens.menu.runTitle": "Bonus Koşun: {n} {n|galibiyet|galibiyet}",
   "screens.menu.runChoose": "Sırada: bir bonus seç, sonra {n}. maç",
   "screens.menu.runDue": "Sırada: {n}. maç",
   "screens.menu.runStop": "Koşuyu bitir",

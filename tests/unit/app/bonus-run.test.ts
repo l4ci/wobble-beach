@@ -41,12 +41,39 @@ describe('#2976 the run on the screen', () => {
     expect(f.run.match()).toEqual({ step: 2, picks: [v.offer[1]] });
     expect(f.startMatch).toHaveBeenCalledTimes(2);
   });
+  it('shows the sum of what its matches paid, also after a reload, and leaves out a match that did not count', () => {
+    const f = setup(), pay = (g: Setup, end: RunOutcome['end'], gold: number, xp: number) => { g.run.ended({ end, score: [5, 3] }); g.run.paid({ gold, xp }); };
+    f.run.start(); pay(f, 'won', 3, 11);
+    f.run.paid(null);   // no pay without a ticket
+    const g = setup(f.map);
+    g.run.take(cards(g).offer.find(id => id !== 'second')!);
+    f.run.ended({ end: 'won', score: [5, 0] }); f.run.paid({ gold: 100, xp: 100 });   // the older tab
+    pay(g, 'lost', 2, 7);
+    expect(g.run.view()).toMatchObject({ kind: 'result', end: 'lost', gold: 5, xp: 18 });
+    g.run.start(); pay(g, 'lost', 1, 3);
+    expect(g.run.view()).toMatchObject({ gold: 1, xp: 3 });
+  });
+  it('ends between two matches when the player says so: the wins stay, no rival stopped it', () => {
+    const f = setup();
+    f.run.start(); win(f);
+    expect(f.run.running()).toMatchObject({ wins: 1 });
+    f.run.stop();
+    expect(f.run.view()).toMatchObject({ kind: 'result', end: 'stopped', wins: 1 });
+    expect(f.run.running()).toBeNull();
+    expect(setup(f.map).run.view().kind).toBe('start');
+  });
+  it('does not end while its match is open: that match is given up first', () => {
+    const f = setup();
+    f.run.start(); f.f.open = stored({ seed: 41, step: 1, picks: [] });
+    f.run.stop();
+    expect(f.run.running()).not.toBeNull();
+  });
   it('ends at the first lost match and the next run has other rivals', () => {
     const f = setup();
     f.run.start(); win(f); f.run.take(cards(f).offer[0]!);
     expect(end(f, { end: 'lost', score: [2, 5] })).toBe(false);
     const v = f.run.view();
-    expect(v).toMatchObject({ kind: 'result', wins: 1, gaveUp: false, score: '2\u00a0:\u00a05' });
+    expect(v).toMatchObject({ kind: 'result', wins: 1, end: 'lost', score: '2\u00a0:\u00a05' });
     if (v.kind !== 'result') return;
     expect(v.beaten).toHaveLength(1);
     f.run.start();
@@ -67,7 +94,7 @@ describe('#2976 the run on the screen', () => {
     expect(runMatch(lost.f.session)!.rules.step).toBe(lost.step);
     end(lost.f, { end: 'lost', score: [3, 5] });
     expect(lost.f.run.view().kind).toBe('result');
-    expect(play('gaveUp').f.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
+    expect(play('gaveUp').f.run.view()).toMatchObject({ kind: 'result', end: 'gaveUp' });
   });
   it('a match left before it counted is due again', () => {
     const f = setup();

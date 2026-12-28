@@ -104,6 +104,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
   // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
+  at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['group-solo', 'purist'], ['mode-select', 'mode-select-purist']),
   at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
   at(`${U}career-model.ts`, 'ui-module', 'career entry model (#2089: apart from the career screen, which loads when first opened)', ['career', 'career-complete'], ['mode-select', 'mode-select-career-complete']),
   // Online card (#1426): Quick-Match and Freund einladen in the Online group, both big tiles (#2588).

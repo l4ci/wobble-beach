@@ -188,7 +188,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   run.addEventListener('click', () => { const closed = bonusRunReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
   function renderRun(): void {
     run.hidden = !ctx.bonusRun;
-    const now = ctx.bonusRun?.now(), best = s.profile ? s.stats[s.profile.id]?.runBest ?? 0 : 0, closed = bonusRunReason(ctx.openMatch);
+    if (!ctx.bonusRun) return;
+    const now = ctx.bonusRun.now(), best = s.profile ? s.stats[s.profile.id]?.runBest ?? 0 : 0, closed = bonusRunReason(ctx.openMatch);
     runSub.textContent = now ? t('menu.mode.runNow', { n: now.wins }) : best ? t('menu.mode.runBest', { n: best }) : t('menu.mode.runSub');
     run.classList.toggle('locked', closed !== null); run.setAttribute('aria-disabled', String(closed !== null));
     run.title = closed ?? '';

@@ -103,8 +103,11 @@
   #br-go{width:auto;min-height:0;margin-left:auto}
   .br-look.big{height:104px}
   .br-wins{margin-bottom:0}
+  [data-view=result] .br-body{text-align:center}
+  [data-view=result] .br-panel{text-align:left}
+  :is(.br-wins,.br-pay){display:inline-flex;vertical-align:middle}
   .br-wins b{font-size:36px}
-  .br-pay{margin-bottom:4px;font-size:18px}
+  .br-pay{margin:0 0 0 26px;font-size:20px}
   .br-panel h2{margin-bottom:3px}
   .br-stop .br-look{height:34px}
   .br-panel{margin:4px 0;padding:4px 10px}

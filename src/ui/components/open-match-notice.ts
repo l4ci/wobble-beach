@@ -66,6 +66,7 @@ export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPor
   function render(): void {
     const away = online(), view = away ? null : ports.view(), shown = away ?? view, now = run();
     el.hidden = shown === null && now === null;
+    el.toggleAttribute('data-run', now !== null);
     q('[data-om-continue]').classList.toggle('primary', !!away && away.state !== 'over');   // the wait is short: the way back stands out
     if (asking && (away ? away.state !== 'away' || asking !== 'online' : now ? asking !== 'run' : !view || asking !== 'bot')) ask(false);
     if (now) { renderRun(now); return; }

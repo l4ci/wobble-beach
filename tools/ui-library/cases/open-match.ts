@@ -4,7 +4,7 @@ export { order } from './open-match.decl';
 import type { LibraryCase } from '../types';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import type { OnlineReturnState, OpenMatchPorts, OpenMatchView } from '../../../src/ui/contracts/open-match';
-import { careerPorts, screenModel, weeklyEventPorts } from '../screen-fixture';
+import { bonusRunPorts, careerPorts, screenModel, weeklyEventPorts } from '../screen-fixture';
 import { serviceModel } from '../net-fixture';
 import { mountHomeMenu } from '../case-setup';
 
@@ -64,6 +64,30 @@ cases.push({
     ctx.router.show(def.id); render();
   },
 });
+
+for (const screen of ['home', 'play'] as const) {
+  const choose = screen === 'home', now = { wins: 5, step: 6, choose };
+  cases.push({
+    ...decl(`bonus-run-${screen}`), title: `Bonus Run goes on · ${screen}`, group: 'Screens', sources: cases.find(c => c.id === `open-match-${screen}-open`)!.sources, owners: [choose ? 'm-step1' : 'm-sub'],
+    description: 'The card of a Bonus Run between two matches (#2976): the wins so far, what comes next, Resume and End run (after a question). While a match of the run is open, the card shows that match instead. On the play screen the tile shows the wins too.',
+    capabilities: 'Production screen and notice with fixed fixture ports; no store or match.',
+    expectations: [
+      { state: choose ? 'choose' : 'due', selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.runTitle', { n: 5 }) },
+      { state: choose ? 'choose' : 'due', selector: '[data-om-line]', text: () => t(choose ? 'screens.menu.runChoose' : 'screens.menu.runDue', { n: 6 }) },
+      ...(choose ? [] : [{ state: 'due', selector: '#mode-run:not(.locked) #mode-run-sub', text: () => t('menu.mode.runNow', { n: 5 }) }]),
+      { state: 'confirm', selector: '[data-om-sure]:not([hidden]) [data-om-sure-text]', text: () => t('screens.menu.runSure'), act: () => document.querySelector<HTMLButtonElement>('[data-om-giveup]')!.click() },
+      { state: 'confirm', selector: '[data-om-yes]', text: () => t('screens.menu.runStop') },
+    ],
+    async mount(fixture) {
+      const { ctx } = await screenModel(fixture, { profile: true }), root = document.getElementById('menu')!;
+      ctx.career = careerPorts(fixture); ctx.bonusRun = bonusRunPorts(fixture, now);
+      ctx.openMatch = { ...ports('open'), view: () => null, run: { view: () => now, go: () => fixture.emit({ name: 'run.open' }), stop: () => fixture.emit({ name: 'run.stop' }) } };
+      const handle = choose ? mountHomeMenu(ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, ctx);
+      if (!choose) ctx.router.register(handle.def, handle.el);
+      ctx.router.show(handle.def.id); handle.render();
+    },
+  });
+}
 
 /** An online match of a closed page, with the words of the game. */
 const BASE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;

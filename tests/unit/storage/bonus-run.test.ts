@@ -9,11 +9,20 @@ function memoryKv(full = false) {
   return { map, kv: { get: (k: string) => map.get(k) ?? null, set: (k: string, v: string) => { if (full) throw new Error('full'); map.set(k, v); }, remove: (k: string) => { map.delete(k); } } as unknown as KeyValueStore };
 }
 /** A run after one win, at the cards. */
-const atCards = (): StoredRun => ({ run: runAfterMatch(newRun(9), true), last: { end: 'won', score: [5, 2] }, before: 3 });
+const atCards = (): StoredRun => ({ run: runAfterMatch(newRun(9), true), last: { end: 'won', score: [5, 2] }, before: 3, gold: 5, xp: 17 });
 
 describe('the stored Bonus Run (#2976)', () => {
+  it('reads a run from before the pay was kept as one that paid nothing yet, and refuses a broken sum', () => {
+    const { kv, map } = memoryKv(), store = createBonusRunStore(kv);
+    store.put('p1', atCards());
+    const doc = JSON.parse(map.get(KEYS.bonusRun)!) as { runs: Record<string, unknown>[] };
+    delete doc.runs[0]!.gold; delete doc.runs[0]!.xp; map.set(KEYS.bonusRun, JSON.stringify(doc));
+    expect(store.get('p1')).toEqual({ ...atCards(), gold: 0, xp: 0 });
+    doc.runs[0]!.gold = -1; map.set(KEYS.bonusRun, JSON.stringify(doc));
+    expect(store.get('p1')).toBeNull();
+  });
   it('gives back what was stored, for each profile its own', () => {
-    const { kv, map } = memoryKv(), store = createBonusRunStore(kv), a = atCards(), b: StoredRun = { run: newRun(4), last: null, before: 0 };
+    const { kv, map } = memoryKv(), store = createBonusRunStore(kv), a = atCards(), b: StoredRun = { run: newRun(4), last: null, before: 0, gold: 0, xp: 0 };
     expect(store.get('p1')).toBeNull();
     expect(store.put('p1', a)).toBe(true); expect(store.put('p2', b)).toBe(true);
     expect(createBonusRunStore(kv).get('p1')).toEqual(a);

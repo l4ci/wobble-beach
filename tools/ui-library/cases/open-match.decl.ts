@@ -10,6 +10,9 @@ export const caseDecls = [
     { id: `open-match-${screen}-expired`, states: ['expired'] },
   ]),
   { id: 'open-match-home-run', states: ['run'] },
+  // A Bonus Run between two matches (#2976): the same card, never a second one.
+  { id: 'bonus-run-home', states: ['choose', 'confirm'] },
+  { id: 'bonus-run-play', states: ['due', 'confirm'] },
   // An online match of a closed page (#2964): back into it, looking for the other player, and how it ended.
   { id: 'open-match-online-away', states: ['away', 'confirm'] },
   { id: 'open-match-online-joining', states: ['joining'] },
@@ -18,7 +21,7 @@ export const caseDecls = [
 export const decl = caseDeclaration(caseDecls);
 
 const online = caseDecls.map(c => c.id).filter(id => id.startsWith('open-match-online-'));
-const all = caseDecls.map(c => c.id).filter(id => !online.includes(id));
+const all = caseDecls.map(c => c.id).filter(id => id.startsWith('open-match-') && !online.includes(id));
 const NOTICE = `${C}open-match-notice.ts`, CONFIRM = `${C}give-up-confirm.ts`;
 /** The match-in-progress notice (#2407): the notice module and its buttons, on the home and the play screen. The confirmation is shared with the pause (#2734). */
 export const obligations: readonly Obligation[] = [
