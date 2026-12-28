@@ -64,7 +64,7 @@ export interface ConnectCommon {
   /**
    * Called once when the negotiation with the other side begins: the host when the guest has arrived (not when the room was
    * made), a guest when the host's room answered, a quick or ranked seeker when the server paired it. Never for a rejoin.
-   * Only a clock mark: it must not throw or wait.
+   * For a clock mark and the state on the screen: it must not throw or wait.
    */
   onNegotiating?(): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -104,6 +104,8 @@ export interface QuickOptions {
 export interface RankedOptions extends QuickOptions {
   pass: string;
   onTicket(ticket: MatchTicket): void;
+  /** While this search waits: whether somebody waits in the other ranked mode now (#2926). Never called by a server with one mode. */
+  onOtherMode?(waiting: boolean): void;
 }
 
 /** A field the variant does not take. `?: undefined` keeps an explicit `undefined` (a caller's ternary) legal. */
@@ -382,7 +384,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     /** Quick match: the 15 s clock starts when the server pairs us. */
     const startClock = () => { if (search && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), search.pairedTimeoutMs); };
     let negotiating = false;
-    const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* a clock mark never changes the connect */ } };
+    const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* what the caller marks or shows never changes the connect */ } };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
@@ -589,9 +591,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     abort?.addEventListener('abort', cancel);
     offs.push(() => abort?.removeEventListener('abort', cancel));
     if (options.role === 'ranked') {
-      const { pass, onTicket } = options.ranked;
+      const { pass, onTicket, onOtherMode } = options.ranked;
       // Not in `offs`: the ticket may come after the channel opened, while the caller still owns the socket.
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
+      offs.push(signaling.onMessage(msg => { if (msg.t === 'ranked-other' && isCurrent()) onOtherMode?.(msg.waiting); }));
       signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
     } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
     else if (options.reserved) signaling.send({ t: 'join', code: options.code, seat: options.reserved.seat, ...reuseHint });

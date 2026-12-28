@@ -838,6 +838,14 @@ describe('connectPeer: ranked (#1330)', () => {
     expect(sig.sent).toEqual([{ t: 'ranked', build: 'b1', pass: 'P1' }]);
   });
 
+  it('2926 hands on whether somebody waits in the other ranked mode', () => {
+    const sig = fakeSignaling(), heard: boolean[] = [], opts = rankedOpts();
+    track(start(sig, { ...opts, ranked: { ...opts.ranked, onOtherMode: (waiting: boolean) => { heard.push(waiting); } } } as ConnectOverrides));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'ranked-other', waiting: true }); sig.emit({ t: 'ranked-other', waiting: false });
+    expect(heard).toEqual([true, false]);
+  });
+
   it('hands the ticket on, also after the channel is open', async () => {
     const sig = fakeSignaling(), tickets: unknown[] = [];
     const r = track(start(sig, rankedOpts(tickets)));

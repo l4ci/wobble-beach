@@ -76,6 +76,12 @@ export interface Rooms {
    * ranked room is flagged: `join` by code is refused unless it reconnects a held seat.
    */
   ranked(member: Member, build: string, accountId: string, turnUser?: string, mode?: RankedMode): RankedResult;
+  /**
+   * Tells the players who wait in the ranked queue whether somebody waits in the other mode of their build (#2926), and only on a change.
+   * One of the two hears it at a time, or both could change and miss each other: from `HINT_AFTER_MS` the one who waits longer, `HINT_TURN_MS`
+   * later the other one instead. The caller runs it every second.
+   */
+  hintOtherMode(): void;
   /** The code of the room `member` is in, if any. */
   codeOf(member: Member): string | undefined;
   /** Issues or reuses TURN only for a current seat in a paired live room. */
@@ -113,9 +119,14 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The key of the same build in the other mode. */ otherKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** When this ranked room was listed. */ listedAt?: number; /** Its host was told that somebody waits in the other mode. */ hinted?: boolean; /** `RoomView`. */ spectators?: Spectators; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
+/** So long a ranked player waits before the hint about the other mode. */
+const HINT_AFTER_MS = 10_000;
+/** So long the player who waits longer has the hint alone, before it goes to the other one. */
+const HINT_TURN_MS = 20_000;
+const rankedKeyOf = (build: string, mode: RankedMode): string => `${build}:${mode}`;
 /** The most ticks a match can have, at normal speed. */
 const MATCH_LONGEST_MS = MATCH_LOG_TICKS / 60 * 1_000;
 const challengeToken = (): string => randomBytes(24).toString('base64url');
@@ -322,7 +333,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       return { code, role: 'host', waiting: true, seat, ...(event ? { playlist: event, serverTime: now() } : {}) };
     },
     ranked(member, build, accountId, turnUser, mode = 'classic') {
-      const key = `${build}:${mode}`;
+      const key = rankedKeyOf(build, mode);
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       if (rankedAccounts.has(accountId)) return { error: 'queue-full' };
@@ -339,12 +350,28 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const seat = randomUUID();
-      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: key, mode, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
+      rooms.set(code, { kind: 'ranked', ranked: true, rankedKey: key, otherKey: rankedKeyOf(build, mode === 'turbo' ? 'classic' : 'turbo'), listedAt: now(), mode, accounts: { host: accountId }, host: member, guest: null, lastActivity: now(), turnUsers: turnUser ? { host: turnUser } : undefined, seats: { host: seat, guest: randomUUID() } });
       rankedQueue.set(key, code);
       rankedAccounts.set(accountId, code);
       roomOf.set(member, code);
       credentials.prepare();
       return { code, role: 'host', waiting: true, seat, host: member };
+    },
+    hintOtherMode() {
+      const t = now();
+      for (const code of rankedQueue.values()) {
+        const room = rooms.get(code)!, across = rooms.get(rankedQueue.get(room.otherKey!) ?? '');
+        let hint = false;
+        if (across) {
+          const mine = room.listedAt!, theirs = across.listedAt!;
+          const first = mine < theirs || (mine === theirs && room.mode === 'classic');
+          const from = Math.max(Math.min(mine, theirs) + HINT_AFTER_MS, mine, theirs);
+          hint = t >= from && first === t < from + HINT_TURN_MS;
+        }
+        if (hint === !!room.hinted) continue;
+        room.hinted = hint;
+        room.host?.send({ t: 'ranked-other', waiting: hint });
+      }
     },
     codeOf(member) { return roomOf.get(member); },
     turn(member, turnUser) {

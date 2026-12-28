@@ -131,6 +131,8 @@ For online matches between two accounts, the server counts how the matches end. 
 
 From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6). For each ranked online duel the server stores your rating before and after the match, or that your rating did not change. The end screen uses this to show you the change. Only your account reads these entries; they are deleted with the account.
 
+Ranked duels come in two modes, Classic and Turbo. For each ranked duel the server also stores the mode. In each mode in which you have played a ranked duel, your account has its own rating and its own rank. What this section says about the rating and the leaderboard applies to each mode separately. Your setting “Public”, “Friends” or “Private” applies to both.
+
 If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, anyone who opens the leaderboard, also without an account, sees your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. If you are among the first three of one of the leaderboards (overall, continent or country), it also shows the look of your profile there (head shape, parts and colour), as your public profile does. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address or your account ID. Choose a name that does not identify you if you do not want to be recognised.
 
 Your entry comes with a public profile. It has its own address with a random public ID (wobble-beach.gg/#/p/…). The ID is not derived from your account or your profile. Anyone who knows the address can view the profile, also without an account. The leaderboard and replays (section 8) link your name there. The public profile shows the name and flag of your entry, your level, your rating and whether it is still provisional, your rank on the leaderboard and the look of your profile (head shape, parts, colour and ball; only what your profile owns). It also shows numbers the server keeps itself: matches, win rate, best streak, online wins, smashes and play time. They are made up of the state the server recorded when your account was switched over, plus the matches it has verified since. Statistics your game counts itself are not shown on the public profile. Nor does it show your e-mail address, your account ID or your profile ID.
@@ -223,5 +225,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 17. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 27 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 28 December 2026.
 `;
