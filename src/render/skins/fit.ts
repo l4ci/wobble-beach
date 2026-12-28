@@ -38,9 +38,12 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   jethelmet: { x0: -40, y0: -42, x1: 40, y1: 54 },
   // #2924: the long wizard beard hangs to the belly, narrower than the Santa beard.
   wizardbeard: { x0: -22, y0: -8, x1: 22, y1: 44 },
+  // #2924: inside the shared head frame, but tall. An own envelope makes the wardrobe tile show the horns and the antenna balls whole.
+  dragonhood: { x0: -42, y0: -38, x1: 42, y1: 18 },
+  alienantennae: { x0: -37, y0: -36, x1: 37, y1: 6 },
 };
 /** Issue that asked for each own envelope; the contact sheet names it. */
-export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924' };
+export const PART_FRAME_ISSUE: Readonly<Record<string, string>> = { santabeard: '#1067', lionmane: '#1273', earmuffs: '#1273', freckles: '#1591', necktie: '#2806', stethoscope: '#2806', divinghelmet: '#2807', knighthelmet: '#2807', glasshelmet: '#2924', jethelmet: '#2924', wizardbeard: '#2924', dragonhood: '#2924', alienantennae: '#2924' };
 export const fitFrameFor = (part: string, anchor: Anchor): Box => PART_FRAMES[part] ?? SLOT_FRAMES[anchor];
 
 /** Readable messages when `drawn` leaves the frame; empty = fits. `drawn === null`: part draws nothing. */

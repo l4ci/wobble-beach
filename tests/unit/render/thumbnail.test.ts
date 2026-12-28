@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fit from '../../../src/render/skins/fit';
 import { drawItemThumb, drawSetThumb, setCardBodyPatterned } from '../../../src/render/skins/thumbnail';
+import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { partForItem } from '../../../src/render/skins/registry';
 import { PATTERNS } from '../../../src/render/patterns';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
@@ -42,6 +43,15 @@ it('preserves the chosen head crop for body-clipped cheek ink with a wider fit e
     expect(calls[3][1]).toBeCloseTo(0);
     expect(calls[3][2]).toBe(72);
   } finally { envelope.mockRestore(); }
+});
+
+it.each([['dragonhood', -36], ['alienantennae', -34]] as const)('shows the whole height of %s in its tile (#2924)', (id, top) => {
+  const { ctx, calls } = recordingCanvas();
+  drawItemThumb(ctx, 64, id, PALETTES.Blau);
+  const scale = calls.find(c => c[0] === 'scale')![1] as number;
+  const upperEdge = -(calls[3][2] as number) - 32 / scale;
+  const crown = anchorFrames(blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0), 0, 0, 0, PALETTES.Blau, 0)['head-top'].y;
+  expect(upperEdge).toBeLessThanOrEqual(crown + top);
 });
 
 it('set colour overrides the player palette and draws the snow texture', () => {
