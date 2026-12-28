@@ -12,8 +12,8 @@ export interface ArenaExtraDef {
 /** The walk of the cat across the roof, in seconds of its turn. A tap stops it for the length of a hop. */
 export const CAT_WALK = [4, 8] as const;
 export const CAT_HOP_SECONDS = 0.5;
-/** When the first prairie dog goes down again. */
-export const DOGS_DOWN = 11.6;
+/** When the first prairie dog comes up, and the last seconds of a turn, in which all of them go down. */
+export const DOGS_UP = 0.6, DOGS_LEAVE = 0.98;
 export const ARENA_EXTRAS: Partial<Record<Arena, ArenaExtraDef>> = {
   city: { id: 'cat', seconds: 12.6, tapSeconds: 2.6 },
   moon: { id: 'flower', tapSeconds: 1.8 },
@@ -73,7 +73,7 @@ export interface ArenaExtra {
   opened: number;
   /** Where the ball is, in world units: the figure looks at it. */
   ballX: number;
-  /** The last values read from the match, to notice a smash and the start of a set break. */
+  /** To notice a smash and a new set break: the last number of smashes, and the last set whose break was seen. A pause in the break changes neither. */
   smashes: number;
   setBreak: number;
   /** Decor ticks since the smash that made the prairie dogs duck; -1 without one. */

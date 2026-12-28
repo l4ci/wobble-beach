@@ -1,5 +1,5 @@
 import type { Arena } from '../../config/arenas';
-import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_DOWN, EXTRA_TICKS_PER_SECOND, extraAtRest, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
+import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, EXTRA_TICKS_PER_SECOND, extraAtRest, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
 import { brushes } from './brushes';
 
 const { sin, cos, PI, min, max, floor } = Math;
@@ -157,7 +157,9 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
   /** How far a prairie dog is out of its hole, 0 to 1. */
   function dogUp(i: number): number {
     if (shown.turn < 0 || still) return 0;
-    const u = hold(seconds(shown.turn), 0.6 + i * 0.55, DOGS_DOWN + i * 0.3, 0.28), s = seconds(shown.smash);
+    // From `leave` on they go down one by one, and one that is not out by then stays where it is.
+    const t = seconds(shown.turn), leave = seconds(shown.end) - DOGS_LEAVE, up = DOGS_UP + i * 0.55, down = leave + i * 0.3;
+    const u = span(min(t, leave), up, up + 0.28) * (1 - span(t, down, down + 0.28)), s = seconds(shown.smash);
     // The first dog looks out again after a second, before the others dare to.
     const hidden = shown.smash < 0 ? 0 : hold(s, 0, 1.5 + DOGS[i]!.hides, 0.16) * (i ? 1 : 1 - 0.38 * span(s, 1, 1.16));
     return u * (1 - hidden) * (shown.ducks[i]! < 0 ? 1 : 1 - hold(seconds(shown.ducks[i]!), 0, 2.1, 0.16));

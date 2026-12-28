@@ -1,5 +1,5 @@
 import type { Arena } from '../config/arenas';
-import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_DOWN, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, extraAtRest, flowerStep, SMASH_TICKS, TINT_TICKS, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
+import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, extraAtRest, flowerStep, SMASH_TICKS, TINT_TICKS, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
 import type { Rng } from '../sim/rng';
 import { rnd, type FxState } from './state';
 
@@ -29,8 +29,11 @@ function follow(e: ArenaExtra, match: ExtraMatch, reducedMotion: boolean | undef
   e.smash = next(e.smash, SMASH_TICKS);
   if (match.smashes > e.smashes && e.turn >= 0) e.smash = 0;   // hidden dogs stay hidden
   e.call = next(e.call, cuckooSeconds(e.calls) * EXTRA_TICKS_PER_SECOND);
-  if (match.setBreak && !e.setBreak && !reducedMotion) { e.call = 0; e.calls = match.setBreak; e.tap = -1; }
-  e.smashes = match.smashes; e.setBreak = match.setBreak;
+  if (match.setBreak > e.setBreak) {
+    e.setBreak = match.setBreak;
+    if (!reducedMotion) { e.call = 0; e.calls = match.setBreak; e.tap = -1; }
+  }
+  e.smashes = match.smashes;
   if (match.scorer && match.scorer !== e.to) { e.from = e.to; e.to = match.scorer; e.tint = 0; } else e.tint = Math.min(TINT_TICKS, e.tint + 1);
   if (reducedMotion) e.tint = TINT_TICKS;
 }
@@ -66,7 +69,7 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
 /** The plan brings something during a turn, which only a jump of the match tick can do: the prairie dogs go down, the cat ends its walk. */
 export function leaveScene(st: FxState): void {
   const e = st.extra;
-  if (e?.id === 'dogs' && e.turn >= 0) e.turn = Math.max(e.turn, DOGS_DOWN * EXTRA_TICKS_PER_SECOND);
+  if (e?.id === 'dogs' && e.turn >= 0) e.end = Math.min(e.end, e.turn < DOGS_UP * EXTRA_TICKS_PER_SECOND ? e.turn : e.turn + DOGS_LEAVE * EXTRA_TICKS_PER_SECOND);
   else if (e && e.turn >= 0) e.end = Math.min(e.end, e.turn < WALK_START ? e.turn : Math.max(e.turn, WALK_END));
 }
 

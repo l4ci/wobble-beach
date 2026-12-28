@@ -110,7 +110,7 @@ describe('between two ticks', () => {
 });
 
 describe('the prairie dogs', () => {
-  const up = (more: Partial<ArenaExtra> = {}) => state('dogs', { turn: 300, ...more });
+  const up = (more: Partial<ArenaExtra> = {}) => state('dogs', { turn: 300, end: 738, ...more });
   it('are only there during a turn, and each has its own tap spot', () => {
     const { art, front } = stage('canyon');
     front(null);
@@ -132,6 +132,22 @@ describe('the prairie dogs', () => {
     expect(art.tapExtra(56, 488, PHONE.css)?.part).not.toBe(1);
     front(up({ smash: 40 }));
     for (const x of [32, 56, 77]) expect(art.tapExtra(x, 488, PHONE.css)).toBeNull();
+  });
+  it('go down without a jump when the plan ends their turn, and none comes up late', () => {
+    const { art, front } = stage('canyon');
+    const out = (turn: number, end: number) => { front(up({ turn, end })); return [32, 56, 77].map(x => art.tapExtra(x, 488, PHONE.css)?.part).filter((part, i) => part === i); };
+    // All three are out: they look the same in the tick after, then they go down one by one.
+    expect(front(up({ turn: 300, end: 300 + 59 }))).toBe(front(up({ turn: 300 })));
+    expect(out(320, 359)).toEqual([1, 2]);
+    expect(out(358, 359)).toEqual([]);
+    // Only the first one is out after 0.95 seconds. The others stay behind the rock.
+    for (let turn = 57; turn < 57 + 59; turn++) expect(out(turn, 57 + 59).filter(part => part! > 0)).toEqual([]);
+  });
+  it('stand on the screen of an upright phone', () => {
+    const { art, front } = stage('canyon', { scale: UPRIGHT.scale });
+    front(up());
+    // The first one is the leftmost. A tap 8 CSS pixels from the screen edge reaches it.
+    expect(art.tapExtra(8 / UPRIGHT.css / UPRIGHT.scale, 485, UPRIGHT.css)?.part).toBe(0);
   });
 });
 

@@ -219,10 +219,18 @@ describe('the prairie dogs', () => {
 });
 
 describe('when the plan brings a visitor', () => {
-  it('sends the prairie dogs down at once', () => {
+  it('sends the prairie dogs down at once, from where they are', () => {
     const { st, tick } = world('canyon');
     tick(); Object.assign(st.extra!, { turn: 200, end: 738 });
-    leaveScene(st); tick(42);
+    leaveScene(st);
+    expect(st.extra!.turn).toBe(200);
+    tick(59);
+    expect(st.extra!.turn).toBe(-1);
+  });
+  it('ends a turn of the prairie dogs that shows none of them yet', () => {
+    const { st, tick } = world('canyon');
+    tick(); Object.assign(st.extra!, { turn: 10, end: 738 });
+    leaveScene(st); tick();
     expect(st.extra!.turn).toBe(-1);
   });
 });
@@ -237,6 +245,16 @@ describe('the cuckoo', () => {
     expect(st.extra).toMatchObject({ call: 0, calls: 2 });
     tick(300);
     expect(st.extra!.call).toBe(-1);
+  });
+  it('calls once when the game is paused in the set break, and again in a new match', () => {
+    const { st, env, tick } = world('snow');
+    tick(); env.match = { ...START, setBreak: 1 }; tick(200);
+    env.match = { ...START }; tick(30);   // the pause menu: no set break
+    env.match = { ...START, setBreak: 1 }; tick();
+    expect(st.extra!.call).toBe(-1);
+    env.match = { ...START, identity: 2 }; tick();
+    env.match = { ...START, identity: 2, setBreak: 1 }; tick();
+    expect(st.extra).toMatchObject({ call: 0, calls: 1 });
   });
   it('ignores a tap while it calls, and stays in with reduced motion', () => {
     const { st, env, tick } = world('snow');
