@@ -217,3 +217,42 @@ describe('the dragon and the lighthouse keeper', () => {
     expect(front(state('keeper', { tap: 60 }), 1, true)).toBe(front(state('keeper', { tap: 200 }), 2, true));
   });
 });
+
+describe('the bird and the sweeper of the stadium', () => {
+  const alone = (more: Partial<ArenaExtra> = {}) => state('sweeper', { turn: 230, end: 690, ...more });
+  it('shows nothing between their visits or with reduced motion', () => {
+    const { front } = stage('stadium'), rest = front(null);
+    expect(front(state('sweeper'))).toBe(rest);
+    expect(front(alone())).not.toBe(rest);
+    expect(front(state('sweeper', { call: 200 }))).not.toBe(rest);
+    expect(front(alone(), 1, true)).toBe(front(null, 1, true));
+  });
+  it('lets the bird walk beside the court on a wide phone and in front of it elsewhere', () => {
+    for (const [scale, y, world] of [[PHONE.scale, 494, -249 + 92 / 0.65], [0.96, 548, 150], [0.8, 548, 150]] as const) {
+      const { art, front } = stage('stadium', { scale }), x = (world - (400 - 500 * scale)) / scale;
+      front(null);
+      expect(art.tapExtra(x, y - 9, 0.65)).toBeNull();
+      front(alone());
+      expect(art.tapExtra(x, y - 9, 0.65), `at ${scale}`).toEqual({ id: 'sweeper', part: 0 });
+      expect(art.tapExtra(x, y - 60, 0.65)).toBeNull();
+    }
+  });
+  it('sends the bird back from where it is when the plan ends its turn', () => {
+    const { art, front } = stage('stadium', { scale: 0.8 });
+    const place = (turn: number, end: number) => { front(alone({ turn, end })); const hits = Array.from({ length: 400 }, (_, x) => x).filter(x => art.tapExtra(x, 540, 0.65)); return hits.length ? hits.at(-1)! : -1; };
+    const before = place(120, 690);
+    expect(Math.abs(place(120, 480) - before)).toBeLessThan(3);
+    let last = before;
+    for (let turn = 126; turn < 300; turn += 6) { const now = place(turn, 480); expect(now).toBeLessThanOrEqual(last); last = now; }
+  });
+  it('keeps the sweeper left of the flag pole at every width that shows it', () => {
+    for (const scale of [1.1, 1.17, 1.24, 1.3]) {
+      const { art, front } = stage('stadium', { scale }), pole = 500 - 400 / scale;
+      front(state('sweeper', { call: 200 }));
+      const hits = Array.from({ length: 1000 }, (_, x) => x).filter(x => art.tapExtra(x, 465, 0.65));
+      expect((hits.at(-1)! + Math.max(hits[0]!, hits.at(-1)! - 48 / 0.65 / scale)) / 2 + 28 / 0.65 / scale, `at ${scale}`).toBeLessThan(pole);
+    }
+    const { front } = stage('stadium', { scale: 0.96 });
+    expect(front(state('sweeper', { call: 200 }))).toBe(front(null));
+  });
+});

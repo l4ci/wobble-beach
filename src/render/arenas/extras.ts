@@ -1,5 +1,5 @@
 import type { Arena } from '../../config/arenas';
-import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, DRAGON_DIVE, DRAGON_UP, EXTRA_TICKS_PER_SECOND, extraAtRest, KEEPER_BITE, KEEPER_THROW, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
+import { ARENA_EXTRAS, BIRD_LEAVE, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, DRAGON_DIVE, DRAGON_UP, EXTRA_TICKS_PER_SECOND, extraAtRest, KEEPER_BITE, KEEPER_THROW, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
 import { brushes } from './brushes';
 
 const { sin, cos, PI, min, max, floor } = Math;
@@ -45,6 +45,8 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
   const px = SIZE / sceneScale, rightPole = 500 + 400 / sceneScale;
   const dragonX = Math.abs(930 - rightPole) > 20 * px ? 930 : rightPole + (rightPole + 38 * px < 1000 ? 20 : -20) * px;
   const keeperX = pole < 133 - 28 * px || pole > 133 + 42 * px ? 133 : pole - 43 * px > 110 ? pole - 43 * px : pole + 30 * px;
+  /** The bird walks beside the court where there is a strip for it, else on the sand in front. In phone pixels from the left edge of the screen. */
+  const strip = sceneScale > 1.099, reach = strip ? min(92, pole / px - 20) : (500 * sceneScale - 250) / SIZE, sand = strip ? 494 : 548;
   /** With reduced motion a tap is answered by a picture that stands still as long as the answer runs. */
   let answered = false;
   const seconds = (ticks: number) => ticks / EXTRA_TICKS_PER_SECOND;
@@ -215,11 +217,6 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     }
     path('M-11 -8L0 -14L11 -8', null, ink, 4.6);
     path('M-11 -8L0 -14L11 -8', null, '#fff7ee', 2.8);
-    function note(x: number, y: number) {
-      const tone = night ? '#fff3c4' : '#5c2a4f';
-      oval(x, y, 2.4, 1.8, tone, -0.4);
-      path(`M${x + 2} ${y}V${y - 8}q3.4 1 3.4 4`, null, tone, 1.2);
-    }
     function bird(k: number, sleepy: boolean) {
       line('#caa06a', 2.2, 4, 4, 4, 8);
       oval(1, -2, 8, 7, blue, 0, ink, 1.2);
@@ -318,6 +315,12 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     (u: number) => local(0, 2, 1, () => { poly('#ff8a5c', -5, 0, -11, -5, -10, 5); oval(0, 0, 7, 4.2, '#ff8a5c', 0, ink, 1.2); dot(3.4, -1, 1.2, ink); }, sin(u * 22) * 0.35 - 1.3),
     () => { path('M-4 -8H4V3Q11 5 9 10Q2 12 -4 7Z', '#ff6b7f', ink, 1.2); for (const y of [-5, -1, 3]) line('#fff', 1.8, -3, y, 3.4, y); },
   ];
+  /** A wobble in work clothes, 34 pixels high. */
+  function wobble(skin: string, cloth: string, look: number, blink: boolean) {
+    path('M-11 -9C-11 -17 -8 -18 -8 -26C-8 -33 8 -33 8 -26C8 -18 11 -17 11 -9C11 3 -11 3 -11 -9Z', skin, ink, 1.3);
+    path('M-10.4 -10C-4 -14 4 -14 10.4 -10C10.4 1.6 -10.4 1.6 -10.4 -10Z', cloth);
+    for (const q of [-3.2, 3.2]) if (blink) path(`M${q + look - 1.7} -23q1.7 -1.8 3.4 0`, null, ink, 1.1); else { dot(q + look * 0.6, -23.4, 2.3, '#fff'); dot(q + look, -23.2, 1.25, ink); }
+  }
   function keeper(clock: number) {
     const t = still ? 1 : clock, tapped = shown.tap >= 0, turn = seconds(shown.turn) - KEEPER_BITE, busy = tapped || shown.turn >= 0;
     const u = answered ? 2 : tapped ? seconds(shown.tap) : turn, end = tapped ? ARENA_EXTRAS.cove!.tapSeconds : seconds(shown.end) - KEEPER_BITE, back = end - KEEPER_THROW;
@@ -328,10 +331,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     else { path('M-25 -9L-16 -9L-17.5 -1H-23.5Z', '#5aa7e0', ink, 1.2); path('M-25 -9q4.5 -9 9 0', null, ink, 1); }
     local(0, 0, 0.86, () => {
       oval(9, -2, 7, 3.4, '#24507f', 0, ink, 1.2); oval(15, -1, 3.6, 2.6, '#e9b23c', 0, ink, 1.1);
-      path('M-11 -9C-11 -17 -8 -18 -8 -26C-8 -33 8 -33 8 -26C8 -18 11 -17 11 -9C11 3 -11 3 -11 -9Z', '#f0b48a', ink, 1.3);
-      path('M-10.4 -10C-4 -14 4 -14 10.4 -10C10.4 1.6 -10.4 1.6 -10.4 -10Z', '#2d6ccb');
-      const look = active && u < back + 0.2 ? 1.3 : 1;
-      for (const q of [-3.2, 3.2]) if (t % 4 < 0.15) path(`M${q + look - 1.7} -23q1.7 -1.8 3.4 0`, null, ink, 1.1); else { dot(q + look * 0.6, -23.4, 2.3, '#fff'); dot(q + look, -23.2, 1.25, ink); }
+      wobble('#f0b48a', '#2d6ccb', active && u < back + 0.2 ? 1.3 : 1, t % 4 < 0.15);
       path('M-7.4 -20Q-6 -10 0 -9.6Q6 -10 7.4 -20Q3 -16.6 0 -17.2Q-3 -16.6 -7.4 -20Z', '#fbfbff', ink, 1);
       path('M-9 -28Q-8 -36 0 -36Q8 -36 9 -28Z', '#2d6ccb', ink, 1.2); path('M-10 -28H13Q12 -25.6 6 -26H-10Z', '#1f3c78', ink, 1); dot(0, -32, 1.7, '#ffd04a');
     });
@@ -347,7 +347,57 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     alpha(0.7, () => oval(37, 27, 6 + sin(t * 2.4), 1.5, null, 0, '#f4ffff', 1));
   }
 
-  const FIGURES: Record<ArenaExtraId, (clock: number) => void> = { cat, flower, dogs, cuckoo, chameleon, dragon, keeper };
+  function note(x: number, y: number) {
+    const tone = night ? '#fff3c4' : '#5c2a4f';
+    oval(x, y, 2.4, 1.8, tone, -0.4);
+    path(`M${x + 2} ${y}V${y - 8}q3.4 1 3.4 4`, null, tone, 1.2);
+  }
+  /** Where the bird is alone, and which way it looks. It walks out, stops and walks back; an early end sends it back from where it is. */
+  function birdAlone() {
+    const t = seconds(shown.turn), leave = seconds(shown.end) - BIRD_LEAVE;
+    return { t, leave, out: (reach + 26) * span(min(t, leave), 0, 3.2) - 26, back: (reach + 40) * span(t, leave, leave + 3), walks: t < min(3.2, leave) || (t > leave && t < leave + 3), face: t > min(3.2, leave) ? -1 : 1 };
+  }
+  /** The sweeper pushes the broom along the strip, sees the footprints of the bird behind them and walks back over them. `end` is their farthest point. */
+  function sweep() {
+    const t = seconds(shown.call), end = min(128, pole / px - 34);
+    return { t, end, x: (end + 30) * span(t, 0, 3.1) - 30 - (end + 42) * span(t, 6.6, 9.6), bird: t < 4.6 ? (end - 10) * span(t, 0.9, 4.1) - 26 : end - 36 - (end - 3) * span(t, 6.4, 9.4) };
+  }
+  function prints(from: number, to: number) {
+    for (let i = 0, x = -22; x < to; x = -22 + ++i * 9) if (x > from) { const y = i % 2 ? 3 : -2; line('#96683c', 1.1, x - 2, y - 2, x + 1, y, x - 2, y + 2); line('#96683c', 1.1, x - 3, y, x + 1, y); }
+  }
+  function bird(x: number, t: number, walks: boolean, face: number, sings: number) {
+    const hop = walks ? Math.abs(sin(t * 9)) * 3.5 : shown.tap >= 0 ? Math.abs(sin(seconds(shown.tap) / 1.4 * PI * 2)) * 7 : 0;
+    local(x, -hop, 1.15, () => {
+      oval(0, 2.2 + hop, 7, 1.3, '#29134030'); for (const s of [-1.6, 1.6]) line('#e5802e', 1.2, s, -1, s, 2);
+      oval(-face, -5, 6.4, 4.8, '#fbfbff', -0.2 * face, ink, 1.1); poly('#9aa6cf', -3 * face, -6, -10 * face, -6.5, -4 * face, -2.4);
+      oval(4 * face, -10, 3.7, 3.7, '#fbfbff', 0, ink, 1); dot(5 * face, -10.8, 0.9, ink); poly('#ffab33', 7 * face, -10.8, 11.4 * face, -9.6, 7 * face, -8.6);
+    });
+    if (sings > 0 && sings < 1.6) { const u = sings * 0.9 % 1; alpha(sin(u * PI), () => note(x - 10 - u * 5, -18 - u * 9)); }
+  }
+  function sweeper() {
+    if (still) return;
+    if (shown.turn >= 0) {
+      const { t, leave, out, back, walks, face } = birdAlone();
+      alpha(1 - span(t, leave + 3, leave + BIRD_LEAVE), () => prints(-99, out - 4));
+      if (t < leave + 3) bird(out - back, t, walks, face, t - 3.6);
+    } else if (shown.call >= 0 && strip) {
+      const { t, end, x, bird: at } = sweep(), face = t > 4.1 ? -1 : 1, moving = (t < 3.1 || t > 6.6) && t < 9.7, fade = 1 - span(t, 10, 11.5), swept = t > 6.6 ? end : x + 8;
+      alpha(0.75 * fade, () => { if (swept > -20) for (let i = 0; i < 4; i++) line(night ? '#f7dcae' : '#fff3c4', 1.3, -20, i * 4 - 3, swept, i * 4 - 3); });
+      local(0, 3, 1, () => { prints(-99, min(t < 4.6 ? at - 4 : end - 36, t > 6.6 ? x - 12 : 999)); if (t < 9.6) bird(at, t, (t > 0.9 && t < 4.1) || t > 6.4, face, t - 4.7); });
+      const step = moving ? Math.abs(sin(t * 7)) * 1.6 : 0, broom = face * (20 + (moving ? sin(t * 7) * 2 : 0));
+      local(x, 0, 1.12, () => {
+        oval(0, 1, 12, 2.4, '#29134033');
+        local(0, -step, 0.98, () => { wobble('#7ccf6e', '#4ea857', t > 4.1 && t < 6.6 ? -1.6 : face * 1.4, t > 3.2 && t < 4); path(t > 4.4 && t < 6.6 ? 'M-2.6 -17.4q2.6 -2.6 5.2 0' : 'M-2.6 -19q2.6 2.6 5.2 0', null, ink, 1.1); });
+        local(0, -30 - step - (shown.tap < 0 ? 0 : sin(seconds(shown.tap) / 1.4 * PI) * 8), 1, () => { path('M-8 0Q-8 -7 0 -7Q8 -7 8 0Z', '#ef503c', ink, 1.2); path(`M${face * 2} 0Q${face * 12} -1 ${face * 13} 2Q${face * 8} 2 ${face * 2} 1Z`, '#b9342b', ink, 1); });
+        line(ink, 3.6, face * 2, -15 - step, broom, 0); line('#c98b4c', 2, face * 2, -15 - step, broom, 0);
+        local(broom, 0, 1, () => { rect(-7, -3, 14, 4, '#8c5a35', 1.5, ink, 1); for (let i = -3; i < 4; i++) line('#f0c469', 1.3, i * 2, 1, i * 2 + face, 5); });
+        dot(face * 7, -12.5 - step, 2.7, '#7ccf6e');
+      });
+      if (t > 4.2 && t < 5.2) alpha(hold(t, 4.2, 5.2, 0.15), () => { rect(x - 1.6, -56, 3.2, 9, '#fff', 1.5, ink, 1); oval(x, -43.5, 1.9, 1.9, '#fff', 0, ink, 1); });
+    }
+  }
+
+  const FIGURES: Record<ArenaExtraId, (clock: number) => void> = { cat, flower, dogs, cuckoo, chameleon, dragon, keeper, sweeper };
   /** Foot of the figure in the art, and how far above it the middle of the tap spot is. */
   function place(): { x: number; y: number; up: number } {
     switch (id) {
@@ -357,6 +407,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
       case 'chameleon': return { x: 107, y: 242, up: 8 };
       case 'dragon': return { x: dragonX + (15 * min(seconds(shown.turn), seconds(shown.stop)) - 15 * DRAGON_UP) * px, y: 425, up: 10 };
       case 'keeper': return { x: keeperX, y: 402, up: 13 };
+      case 'sweeper': return { x: 0, y: sand, up: 0 };
       default: return { x: flowerX, y: 448, up: 21 };
     }
   }
@@ -379,6 +430,11 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
         return near ? { id, part: near.part } : null;
       }
       if (id === 'dragon' && (shown.turn < 0 || shown.turn >= shown.stop)) return null;   // only the lily, before the dragon comes up
+      if (id === 'sweeper') {
+        // The bird when it is out alone, else the sweeper.
+        const alone = shown.turn >= 0, b = alone && birdAlone(), foot = b ? b.out - b.back : shown.call >= 0 && strip ? sweep().x : NaN;
+        return Math.hypot(x * sceneScale - foot * SIZE, y - sand + (alone ? 6 : 19) * SIZE) < TAP_RADIUS / viewScale ? { id, part: 0 } : null;
+      }
       const at = place();
       return Math.hypot((x - at.x) * sceneScale, y - at.y + at.up * SIZE) < TAP_RADIUS / viewScale ? { id, part: 0 } : null;
     },

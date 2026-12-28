@@ -58,7 +58,7 @@ const ARENA_COUNTERS: Record<string, string> = {
 };
 
 /** The extras are silent by themselves; only a tap of the player makes a sound (#2943). */
-const EXTRA_SOUNDS: Record<ArenaExtraId, () => void> = { cat: catPurr, flower: glassRing, dogs: dogWhistle, cuckoo: cuckooCall, chameleon: () => {}, dragon: dragonBubbles, keeper: splash };
+const EXTRA_SOUNDS: Record<ArenaExtraId, () => void> = { cat: catPurr, flower: glassRing, dogs: dogWhistle, cuckoo: cuckooCall, chameleon: () => {}, dragon: dragonBubbles, keeper: splash, sweeper: () => {} };
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */

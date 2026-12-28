@@ -1,7 +1,7 @@
 import type { Arena } from './arenas';
 
 /** One small figure per arena beside the court (#2943). It never touches the match and it is no part of the scenery plan. */
-export type ArenaExtraId = 'cat' | 'flower' | 'dogs' | 'cuckoo' | 'chameleon' | 'dragon' | 'keeper';
+export type ArenaExtraId = 'cat' | 'flower' | 'dogs' | 'cuckoo' | 'chameleon' | 'dragon' | 'keeper' | 'sweeper';
 export interface ArenaExtraDef {
   id: ArenaExtraId;
   /** Length of a turn that starts by itself. Absent: the figure only answers the match or a tap. */
@@ -20,6 +20,10 @@ export const DOGS_UP = 0.6, DOGS_LEAVE = 0.98;
 export const DRAGON_UP = 5.4, DRAGON_DIVE = 1.5;
 /** The float of the keeper bobs before a catch, and the keeper throws the catch back in the last seconds. */
 export const KEEPER_BITE = 0.7, KEEPER_THROW = 1.4;
+/** The bird of the stadium walks back in the first half of these last seconds of its turn; its footprints fade in the second half. */
+export const BIRD_LEAVE = 6;
+/** The sweeper comes in a set break, for so many seconds, and only where the screen shows this much beside the court (world units). */
+export const SWEEP_SECONDS = 11.5, SWEEP_VIEW_X0 = -150;
 export const ARENA_EXTRAS: Partial<Record<Arena, ArenaExtraDef>> = {
   city: { id: 'cat', seconds: 12.6, tapSeconds: 2.6 },
   moon: { id: 'flower', tapSeconds: 1.8 },
@@ -28,6 +32,7 @@ export const ARENA_EXTRAS: Partial<Record<Arena, ArenaExtraDef>> = {
   jungle: { id: 'chameleon', tapSeconds: 3.4 },
   lake: { id: 'dragon', seconds: 11.5, tapSeconds: 1, perMatch: 2 },
   cove: { id: 'keeper', seconds: KEEPER_BITE + 4.6, tapSeconds: 4.6 },
+  stadium: { id: 'sweeper', seconds: 11.5, tapSeconds: 1.4 },
 };
 
 /** Decor ticks per second: the extras age with the decor, like the actors. */
@@ -90,7 +95,7 @@ export interface ArenaExtra {
   smash: number;
   /** Decor ticks since each prairie dog was tapped; -1 without an answer running. */
   ducks: readonly number[];
-  /** Decor ticks since the cuckoo began to call by itself, and how often it calls; -1 while it is in. */
+  /** Decor ticks since the set break brought out the cuckoo or the sweeper, -1 without them, and how often the cuckoo calls. */
   call: number;
   calls: number;
   /** The chameleon goes from one colour to the next in `tint` decor ticks. Absent: its own green. */
