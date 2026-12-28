@@ -3,6 +3,7 @@ import type { Difficulty } from '../config/difficulty';
 import type { GameMode } from '../config/rules';
 import type { RunConfig } from '../config/run-bonuses';
 import type { MovesSim } from './moves-port';
+import type { TowerSim } from './tower-port';
 
 export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend' | 'over' | 'paused' | 'tourney';
 
@@ -31,7 +32,11 @@ export interface BlobCosmetic {
  */
 export interface MoveState { low: number; long: number; dir: number; spikeT: number; spent: number; cool: number; air: number; late: number; press: number; push: number; passT: number; diveT: number; rec: number; botRoll: number; botLow: number; botSave: number; wish: number; wishDir: number; smashes: number }
 
+/** Towers of a team match (#3000), numbers for the checksum: 1 while this wobble stands on its teammate; 1 while it carries and has to stay crouched. */
+export interface TowerState { on: number; hold: number }
+
 export interface BlobState {
+  tw?: TowerState;
   mv?: MoveState;
   x: number; y: number; vx: number; vy: number; onGround: boolean; cd: number;
   wobV: number; swayV: number;
@@ -80,8 +85,8 @@ export interface MatchConfig {
   moves?: MovesSim;
   /** Bonuses and rival of a Bonus Run match (#2976), read through `runOf`; absent in every other match. */
   run?: RunConfig;
-  /** The wider court of a team match (#3000), in px with the net in the middle; absent in every other match. */
-  team?: { w: number };
+  /** Team match (#3000): width of the court in px, with the net in the middle, and its towers; absent in every other match. */
+  team?: { w: number; tower: TowerSim };
   isBot: PerPlace<boolean>; difficulty: readonly Difficulty[];
   /** Bot personality per place (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: Readonly<PerPlace<BotPersonalityId>>;
@@ -90,7 +95,7 @@ export interface MatchConfig {
 }
 
 /** Human control (`axis`) or bot control (`left`/`right`); updateBlob prefers `axis` when defined. */
-export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number }
+export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number; /** Share of the take-off speed, 1 if absent. */ lift?: number }
 
 export type Side = 0 | 1;
 /** One player on the court. Place `p` plays for side `p & 1`; places 2 and 3 exist only in a team match (#3000). */

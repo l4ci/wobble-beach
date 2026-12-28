@@ -6,6 +6,7 @@ import { botControl, botProfileOf, pickPlan, rubber } from './bot';
 import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
 import { STAND } from './moves-port';
+import { clearTower, type MoveBody } from './tower-port';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
 import { catchUpFactor, netXOf, runOf, serverOf, sideOf, sizeOf, widthOf } from './side';
@@ -46,7 +47,7 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
     const x = netXOf(cfg) * ((p >> 1) === (server >> 1) ? SERVE_AT : MATE_AT);
     b.x = p & 1 ? widthOf(cfg) - x : x;
   });
-  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; if (cfg.moves) cfg.moves.reset(b); else clearMoves(b); }
+  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; if (cfg.moves) cfg.moves.reset(b); else clearMoves(b); if (cfg.team) cfg.team.tower.reset(b); else clearTower(b); }
   ball.x = blobs[server]!.x;
   ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
   m.touches = [0, 0];
@@ -89,11 +90,14 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerP
 
   if (m.hitStop > 0) { cfg.moves?.latch(m, cfg, inputs); m.hitStop--; return out; }   // hit-stop: short freeze on smashes
   if ((m.phase === 'countdown' && legacyCountdown) || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
-    blobs.forEach((b, p) => {
-      const i = p as Place, side = sideOf(i), input = inputs[i]!;
+    const body: MoveBody = (i, floor, ask) => {
+      const b = blobs[i]!, side = sideOf(i), input = inputs[i]!;
       const ctl = caughtUp(m, side, cfg, cfg.isBot[i] ? drive(m, i, cfg, rng) : controlFrom(input, b));
-      updateBlob(b, side, cfg.moves ? cfg.moves.control(m, i, cfg, ctl, input, rng, out) : ctl, cfg, m.frame, out);
-    });
+      const next = cfg.moves ? cfg.moves.control(m, i, cfg, ctl, input, rng, out) : ctl;
+      updateBlob(b, side, ask ? ask(next) : next, cfg, m.frame, out, floor);
+    };
+    if (cfg.team) cfg.team.tower.move(m, cfg, inputs, out, body);
+    else { body(0); body(1); }
   }
   if (m.phase === 'over' && --m.autoRestart <= 0) {
     if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }

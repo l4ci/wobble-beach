@@ -52,7 +52,7 @@ export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig,
         b.x = idx === 0 ? Math.min(b.x, ball.x - gap) : Math.max(b.x, ball.x + gap);
       }
     }
-    if (b.x !== priorX) b.vx = 0; // blocked, as at the post; the hit impulse is already set
+    if (b.x !== priorX) { b.vx = 0; cfg.team?.tower.carry(m, place, b.x - priorX); } // blocked, as at the post; the hit impulse is already set
   }
   if ((hitUp || hitLow) && b.cd === 0 && mateCd > 0) b.cd = Math.max(mateCd, 3);   // joins the teammate's touch, and one long contact stays one touch
   if ((hitUp || hitLow) && fresh) {
