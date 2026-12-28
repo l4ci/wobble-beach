@@ -19,7 +19,7 @@ function shell(ctx: Ctx): void {
   ctx.bezierCurveTo(25, -19, 35, -2, 34, 20); ctx.lineTo(38, 36); ctx.quadraticCurveTo(38, 45, 28, 47); ctx.quadraticCurveTo(0, 53, -25, 45); ctx.closePath();
 }
 
-/** Racing helmet with the visor open: a stripe over the crown, a dark sun strip and a chin guard with air slots (+x = front). */
+/** Racing helmet with the visor open: a stripe over the crown, a dark sun strip and a chin guard (+x = front). */
 export const racinghelmet: SkinPart = {
   id: 'racinghelmet', anchor: 'head-top', swatch: VIOLET,
   drawBehind(ctx, f) {
@@ -42,7 +42,6 @@ export const racinghelmet: SkinPart = {
       c.lineJoin = 'round'; c.beginPath(); opening(c); c.strokeStyle = DARK; c.lineWidth = 6; c.stroke();
       c.beginPath(); c.moveTo(-20, -13); c.quadraticCurveTo(0, -25, 21, -13.5); c.lineTo(17, -11); c.lineTo(-16, -11); c.closePath(); c.fillStyle = DARK; c.fill();
       c.beginPath(); c.moveTo(3, -17.5); c.lineTo(13, -15.5); c.strokeStyle = '#6fb6d8'; c.lineWidth = 1.8; c.lineCap = 'round'; c.stroke();
-      for (const x of [2, 8, 14]) { c.beginPath(); c.moveTo(x, 28); c.lineTo(x + 2, 31.5); c.strokeStyle = EDGE; c.lineWidth = 2; c.stroke(); }
     });
     ctx.restore();
   },
