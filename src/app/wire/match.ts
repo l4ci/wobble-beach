@@ -32,6 +32,7 @@ import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
 import { createBotStream, type BotStream } from '../../profile/bot-identity';
+import { weekSets } from '../../data/theme-weeks';
 import { newId } from '../../profile/model';
 import { equippedBall } from '../../data/balls';
 import { defaultSkinRef } from '../../config/skin';
@@ -181,7 +182,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
-  const bots = createBotStream(createFxRng(debug.botSeed));
+  const bots = createBotStream(createFxRng(debug.botSeed), () => weekSets(seasons()));
   const deps = createDeps({ ...h, fxRng, bots, tickets, openMatches, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });

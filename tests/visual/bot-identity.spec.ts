@@ -1,9 +1,10 @@
-import { bootPage } from './boot-page';
+import { bootPage, seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { pickLang } from './settings-lang';
 import { openPlay } from './menu-entry';
+import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
@@ -95,3 +96,22 @@ for (const mode of ['bot', 'bots'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+// #2950: in a theme week both bots wear a costume of the week, never the same one; career bots keep theirs.
+const FAIRY = { unicorn: 'unicornbody', wizard: 'wizardrobe', dragon: 'dragonbody' };
+const DRESSED = new Set(Object.values(FAIRY));
+for (const [date, dressed] of [['2027-04-22', true], ['2027-04-18', false]] as const)
+  test(`bots on ${date} ${dressed ? 'wear two different sets of the week' : 'look as always'} @desktop`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${date}T12:00:00`));
+    await seedPage(page, { preset: PRESETS.player });
+    await page.goto('/dist/index.html?wbdebug=1');
+    await expectBooted(page);
+    await openPlay(page);
+    await page.click('.modebtn[data-mode="bots"]');
+    const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.skin.parts.filter(id => DRESSED.has(id)));
+    if (dressed) { expect(costumes.map(parts => parts.length)).toEqual([1, 1]); expect(costumes[0]).not.toEqual(costumes[1]); }
+    else {
+      const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
+      for (const bot of looks) expect(bot.skin.parts.length).toBeGreaterThanOrEqual(3);
+    }
+  });

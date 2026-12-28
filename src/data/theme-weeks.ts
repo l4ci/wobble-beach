@@ -23,6 +23,9 @@ export const OPEN_WEEKS: readonly ThemeWeekId[] = THEME_WEEK_IDS.filter(id => WE
 /** `season` as a theme week; undefined for a holiday season. */
 export const themeWeekOf = (season: SeasonId | undefined): ThemeWeekId | undefined => THEME_WEEK_IDS.find(id => id === season);
 
+/** The sets of the theme week among `seasons`; empty on a day without one. */
+export const weekSets = (seasons: readonly SeasonId[]): readonly string[] => seasons.flatMap(season => { const week = themeWeekOf(season); return week && WEEK_SETS[week] || []; });
+
 /** The theme week that runs on a date, among the `open` ones. */
 export function themeWeekOn(y: number, m: number, d: number, open: readonly ThemeWeekId[] = OPEN_WEEKS): ThemeWeekId | undefined {
   const row = THEME_WEEKS[y];
