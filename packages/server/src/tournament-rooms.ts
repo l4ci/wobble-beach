@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   PLAYER_NAME_MAX, ROOM_CODE_ALPHABET, TOUR_CODE_LENGTH, TOUR_LOG_PARTS, TOUR_MIN_PLAYERS, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, clipPlayerName,
-  type TourClientMsg, type TourEnd, type TourHow, type TourMatchView, type TourReport, type TourServerMsg, type TourSettings, type TourWatch, type WatchLook,
+  type TourClientMsg, type TourEnd, type TourHow, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg, type TourSettings, type TourWatch, type WatchLook,
 } from '@wobble/shared';
 import type { PlayedMatch, PrizeClaim, PrizeResult } from './online-podium';
 import { buildTree, newTournament, podium, resolveTree, type TourTreeMatch, type Tournament } from '@wobble/shared/match';
@@ -52,6 +52,12 @@ export interface TournamentRooms {
   lost(conn: TourConn): void;
   /** Judges every deadline; call it about once a second. */
   sweep(): void;
+  /** The room `token` while `account` is its host, it did not start and it has a free place (#2892); else null. */
+  invitable(token: string, account: string): { places: TourPlaces; taken: number; rules: string } | null;
+  /** The rooms that did not start and whose host has an account (#2892), private ones included: who may see which is the caller's part. */
+  listed(): { host: string; look: WatchLook; room: string; open: boolean; places: TourPlaces; taken: number; rules: string }[];
+  /** `account` has a place in a tournament that waits or runs. */
+  seated(account: string): boolean;
   readonly size: number;
 }
 
@@ -136,13 +142,13 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
     rooms.delete(room.token);
     for (const p of room.players) { revoke(p); end(p.conn, reason); }
   }
-  /** Before the start: the place is free again; the host's part goes to whoever joined next. */
+  /** Before the start: the place is free again; the host's part goes to whoever joined next. That player has not chosen a public room, so the room is private then. */
   function remove(room: Room, p: Player): void {
     revoke(p);
     if (p.conn) seats.delete(p.conn);
     room.players = room.players.filter(q => q !== p);
     if (!room.players.length) { rooms.delete(room.token); return; }
-    if (room.host === p.id) room.host = room.players[0]!.id;
+    if (room.host === p.id) { room.host = room.players[0]!.id; room.settings = { places: room.settings.places, rules: room.settings.rules }; }
     show(room);
   }
 
@@ -383,7 +389,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
       }
       if (!tour) {
         if (room.host !== player.id) return;
-        if (msg.t === 'settings') { if (msg.places >= room.players.length) { room.settings = { places: msg.places, rules: msg.rules }; show(room); } }
+        if (msg.t === 'settings') { if (msg.places >= room.players.length) { room.settings = { places: msg.places, rules: msg.rules, ...(msg.open ? { open: true } : {}) }; show(room); } }
         else if (msg.t === 'start') start(room);
         else if (msg.t === 'kick' || msg.t === 'ban') {
           const p = room.players.find(q => q.id === msg.id);
@@ -427,6 +433,15 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
       player.conn = null; player.goneAt = now();
       show(room);
     },
+    invitable(token, account) {
+      const room = rooms.get(token), host = room?.players.find(p => p.id === room.host);
+      return room && !room.tour && host?.who.account === account && room.players.length < room.settings.places ? { places: room.settings.places, rules: room.settings.rules, taken: room.players.length } : null;
+    },
+    listed: () => [...rooms.values()].flatMap(({ tour, token, settings: { places, rules, open = false }, host, players }) => {
+      const p = tour ? undefined : players.find(q => q.id === host);
+      return p?.conn && p.who.account ? [{ host: p.who.account, look: p.look, room: token, open, places, taken: players.length, rules }] : [];
+    }),
+    seated: account => [...rooms.values()].some(r => r.doneAt === null && r.players.some(p => !p.out && p.who.account === account)),
     sweep() {
       const t = now();
       for (const room of [...rooms.values()]) {

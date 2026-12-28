@@ -32,9 +32,9 @@ const ROOTS = ['src/main.ts', 'src/app/bootstrap.ts', 'src/app/wiring.ts'];
 const START = reached(ROOTS);
 /** The start, and the code that loads later without being a late screen: nothing makes it wait for the late texts. */
 const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
-/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`). */
-const WAITS = 'src/ui/components/online-return-texts.ts';
-const NO_WAIT = reached([...ROOTS, ...LATER], file => file !== WAITS && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
+/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`). */
+const WAITS = ['src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts'];
+const NO_WAIT = reached([...ROOTS, ...LATER], file => !WAITS.includes(file) && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
 
 it('leaves the Settings, Account and match setup cards, the tournament and the connection code out of the start', () => {
   expect(START.size).toBeGreaterThan(300);

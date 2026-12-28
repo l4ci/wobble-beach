@@ -1,6 +1,7 @@
 import { bool, exact, int, lit, nullable, obj, opt, pattern, str, tagged, variant, wireId, type Check } from './check';
 import { isChallengeRulesCode } from '../challenge-rules';
 import { isPublicId } from './profile';
+import { TOUR_PLACES, type TourPlaces } from './tournament-room';
 
 /**
  * Presence (#2327): what a friend sees of a signed-in account. `offline` also stands for an account that hides its status;
@@ -39,10 +40,27 @@ export type ChallengeServerMsg =
   | { t: 'challenge-error'; reason: 'unavailable' | 'pending' | 'rate-limited' | 'busy' };
 
 /**
+ * Friends invited to a tournament between devices (#2892). The client sends none of these before `tour-invites`: an older server closes
+ * the socket on a message it does not know. `room`: the token of the room; `publicId` in `tour-decline`: the host who asked.
+ */
+export type TourInviteClientMsg =
+  | { t: 'tour-invite'; publicId: string; room: string }
+  | { t: 'tour-decline'; publicId: string };
+export type TourInviteReason = 'offline' | 'busy' | 'rate-limited' | 'unavailable';
+export type TourInviteServerMsg =
+  /** This server knows invitations; once after a good `hello`. */
+  | { t: 'tour-invites' }
+  /** To the friend; `publicId` is the host. */
+  | { t: 'tour-offer'; publicId: string; room: string; places: TourPlaces; taken: number; rules: string }
+  /** To the host; `publicId` is the friend. A declined invitation is not reported. */
+  | { t: 'tour-invite-error'; publicId: string; reason: TourInviteReason };
+const tourToken = pattern(/^[A-Za-z0-9_-]{22}$/);
+
+/**
  * What a client sends on the presence socket. `hello` comes first and redeems a single-use pass (`presencePass`); `state`
  * reports a match of any mode starting (`match`) or ending (`online`).
  */
-export type PresenceClientMsg = ChallengeClientMsg
+export type PresenceClientMsg = ChallengeClientMsg | TourInviteClientMsg
   | { t: 'hello'; pass: string }
   | { t: 'state'; state: Exclude<PresenceState, 'offline'> }
   /** This account plays on the seat that got `key` with `watch` on the signaling socket (#2895), so its status switch decides whether the match is listed. */
@@ -51,6 +69,8 @@ const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 
   'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeRulesCode) }),
   'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
   'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
+  'tour-invite': exact({ t: lit('tour-invite'), publicId: isPublicId, room: tourToken }),
+  'tour-decline': exact({ t: lit('tour-decline'), publicId: isPublicId }),
   hello: variant({ pass: str(1, 64) }),
   state: variant({ state: lit('online', 'match') }),
   'watch-seat': variant({ key: str(1, 64) }),
@@ -63,7 +83,7 @@ export type PresenceEvent = 'request' | 'friends-changed';
  * What the server sends: a friend's state, named by the friend's public id only (no account id or e-mail reaches another
  * client), or a friends event after which the client reads its friends list again.
  */
-export type PresenceServerMsg = ChallengeServerMsg
+export type PresenceServerMsg = ChallengeServerMsg | TourInviteServerMsg
   | ({ t: 'self-state' } & OwnPresence)
   | { t: 'friend-state'; publicId: string; state: PresenceState }
   /** The match of a friend that this account may watch (#2895), or null once there is none. Sent when it changes, never for a point. An offline friend has none. */
@@ -78,6 +98,9 @@ const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 
   'challenge-accepted': variant({ id: wireId, code: pattern(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/), role: lit('host', 'guest'), seat: wireId }),
   'challenge-ended': variant({ id: wireId, reason: lit('declined', 'no-answer', 'offline', 'busy', 'cancelled', 'unavailable') }),
   'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),
+  'tour-invites': variant({}),
+  'tour-offer': variant({ publicId: isPublicId, room: tourToken, places: lit(...TOUR_PLACES), taken: int(1, 16), rules: isChallengeRulesCode }),
+  'tour-invite-error': variant({ publicId: isPublicId, reason: lit('offline', 'busy', 'rate-limited', 'unavailable') }),
   'self-state': variant({ state: isPresenceState, showStatus: bool }),
   'friend-state': variant({ publicId: isPublicId, state: isPresenceState }),
   'friend-match': variant({ publicId: isPublicId, match: nullable(obj<FriendMatch>({ id: str(1, 64), sim: int(0, 999_999) })) }),
