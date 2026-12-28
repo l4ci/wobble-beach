@@ -175,6 +175,13 @@ describe('paused participant input rows', () => {
     for (const side of [0, 1]) expect(f.option(side, 'tilt')).toBeUndefined();
     expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
   });
+  it('explains the disabled gamepad only while none is connected', () => {
+    const f = paused('2p');
+    expect(f.d.get('settings-player-pad-hint').hidden).toBe(false);
+    Object.assign(f.ctx, { deviceEnv: () => ({ ...f.ctx, gamepads: 1 }) });
+    f.screen.render();
+    expect(f.d.get('settings-player-pad-hint').hidden).toBe(true);
+  });
   it('ignores a pick from a list that outlived its match', () => {
     const f = paused('2p');
     const open = f.list(1);

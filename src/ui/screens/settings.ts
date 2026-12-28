@@ -64,7 +64,7 @@ const GENERAL = settingCard(
 
 const INPUT = settingCard(
   cardRow({ id: 'r-settings-device', text: 'screens.settings.device', nameId: 'l-devs', layout: 'below', control: '<span class="chips" id="c-devs" role="group" aria-labelledby="l-devs"></span>' }),
-  `<div id="settings-player-inputs" hidden>${(['1', '2'] as const).map(n => cardRow({ nameId: `l-settings-dev${n}`, control: dropdownHost(`c-settings-dev${n}`) }) + reactionRow(n)).join('')}</div>`,
+  `<div id="settings-player-inputs" hidden>${(['1', '2'] as const).map(n => cardRow({ nameId: `l-settings-dev${n}`, control: dropdownHost(`c-settings-dev${n}`) }) + reactionRow(n)).join('')}<p id="settings-player-pad-hint" class="row card-row row-note" data-i18n="screens.device.gamepad.hint" hidden></p></div>`,
   reactionRow(''),
   cardRow({ id: 'r-tj', text: 'screens.settings.touchJump', nameId: 'l-tj', layout: 'wraps', control: '<span id="c-tj"></span>' }),
   '<div id="settings-tilt"></div>',
@@ -286,6 +286,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;
     $('settings-tilt-status').textContent = '';
+    $('settings-player-pad-hint').hidden = !participants || !deviceOptions(ctx, 0).some(o => o.tip);   // a list cannot explain its disabled gamepad on click
     if (participants) {
       const target = settingsFrom, mode = s.mode, match = s.tour.cur;
       const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true });   // participants: two people at this device
