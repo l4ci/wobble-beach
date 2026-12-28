@@ -52,7 +52,7 @@ export const catalogCases: LibraryCase[] = [{
     let bottom = 0;
     const score = () => scoreBlockBox(fitView, undefined, backdrop.sets, backdrop.toolbar.bounds(), false, bottom);
     const link = mountLinkStatus(document.body, () => view?.link ?? FRAMES.link, score), overlay = mountPerfOverlay(document.body, {
-      home: () => false, limit: () => backdrop.toolbar.bounds()?.x, moved: next => { bottom = next; backdrop.line(next); },
+      corner: () => false, limit: () => backdrop.toolbar.bounds()?.x, moved: next => { bottom = next; backdrop.line(next); },
     });
     show = (next, nextOffline = false) => {
       view = next; offline = nextOffline;

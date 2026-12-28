@@ -25,14 +25,14 @@ function setup(stored: string | null = null) {
     mountPerfOverlay: (_: HTMLElement, line: unknown) => { lines.push(line); return { el: {} as HTMLElement, render: (v: PerfView | null) => { views.push(v); } }; },
     createPerfEntry: (_: HTMLElement, history: () => PerfHistory | null) => { const e = { history, close: vi.fn() }; entries.push(e); return { draw: () => {}, close: e.close }; },
   };
-  let visible = true, home = false;
-  const ports = { app, kv, link: () => link, visible: () => visible, line: { home: () => home, limit: () => 300, moved: () => {} } };
+  let visible = true, corner = false;
+  const ports = { app, kv, link: () => link, visible: () => visible, line: { corner: () => corner, limit: () => 300, moved: () => {} } };
   const make = () => createPerfMonitor(ports, ui, {} as HTMLElement);
   let now = 0;
   S.fx.fps = true;
   return {
     S, kv, store, lines, link, netStats, views, entries, ports, ui, make, net,
-    set path(p: LinkPath) { path = p; }, set silent(ms: number) { silent = ms; }, set visible(v: boolean) { visible = v; }, set home(v: boolean) { home = v; },
+    set path(p: LinkPath) { path = p; }, set silent(ms: number) { silent = ms; }, set visible(v: boolean) { visible = v; }, set corner(v: boolean) { corner = v; },
     online(phase: typeof S.online.phase = 'playing') { S.mode = 'online'; S.match.phase = 'play'; S.online.phase = phase; S.online.runner = { netStats, ticks: 0 } as never; S.matchIdentity++; },
     async run(m: { frame(i: { fpsShown: number; frameMs: number; painted: boolean }, now: number): void }, ms: number) {
       for (const end = now + ms; now < end;) { now += 1000 / 60; m.frame({ fpsShown: 60, frameMs: 4, painted: true }, now); if (Math.round(now) % 500 < 17) await Promise.resolve(); }
@@ -95,7 +95,7 @@ describe('performance monitor (#2967)', () => {
     const drawn = t.views.length;
     vi.stubGlobal('innerWidth', 844); await t.run(m, 17); vi.unstubAllGlobals();
     expect(t.views.length).toBe(drawn + 1);
-    t.home = true; await t.run(m, 17);
+    t.corner = true; await t.run(m, 17);
     expect(t.views.length).toBe(drawn + 2);
     t.visible = false; await t.run(m, 17);
     expect(t.views.at(-1)).toBeNull();

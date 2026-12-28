@@ -1,4 +1,4 @@
-import { createPerfOverlay, fpsOverlayVisible } from './fps-overlay';
+import { createPerfOverlay, fpsOverlayCorner, fpsOverlayVisible } from './fps-overlay';
 import { localStorageKv } from '../storage/local-storage-repository';
 import type { FpsInfo } from '../game/loop';
 import type { createMenu } from './menu';
@@ -150,7 +150,7 @@ export function wire(core: AppCore): Wired {
     app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
     visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()),
     line: {
-      home: () => menuSlot.ref.menu.menuOpen() && routing.router.visible() === 'm-step1',
+      corner: () => fpsOverlayCorner(menuSlot.ref.menu.menuOpen(), routing.router.visible()),
       limit: () => matchScreensSlot.ref.perfLine.limit(), moved: bottom => matchScreensSlot.ref.perfLine.moved(bottom),
     },
   });

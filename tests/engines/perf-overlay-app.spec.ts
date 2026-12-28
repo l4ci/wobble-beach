@@ -17,7 +17,7 @@ async function display(page: Page): Promise<void> {
   await page.click('#settings-tab-display');
 }
 /** One line at the top centre that touches no control on screen (#3068). */
-async function expectLine(page: Page, label: string, home = false): Promise<void> {
+async function expectLine(page: Page, label: string, corner = false): Promise<void> {
   const seen = await page.evaluate(() => {
     const rect = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
     const own = rect(document.querySelector('#perf-overlay')!);
@@ -30,7 +30,7 @@ async function expectLine(page: Page, label: string, home = false): Promise<void
   });
   expect(seen.hit, label).toEqual([]);
   expect(seen.own.bottom - seen.own.top, `${label}: one line`).toBeLessThanOrEqual(18);
-  if (!home) expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
+  if (!corner) expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
 }
 async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
 
@@ -133,10 +133,10 @@ test('is one line clear of the controls in a bot match and on its pause card', a
   const { page, errors } = await openApp(browser, 'Anna');
   page.setDefaultTimeout(10_000);
   await display(page); await toggle(page); await page.keyboard.press('Escape');
-  await expect(page.locator('#perf-overlay')).toHaveAttribute('data-home', '');
+  await expect(page.locator('#perf-overlay')).toHaveAttribute('data-corner', '');
   await page.click('#m-playbig');   // a new player's first PLAY starts the match
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
-  await expect(page.locator('#perf-overlay')).not.toHaveAttribute('data-home');
+  await expect(page.locator('#perf-overlay')).not.toHaveAttribute('data-corner');
   await expectLine(page, 'bot match');
   await page.click('#menubtn');
   await expect(page.locator('#p-main')).toBeVisible();

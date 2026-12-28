@@ -26,8 +26,8 @@ const GAP = 6;
 export interface PerfLinePorts {
   /** Left edge of what stands to the right of the line, in app-local CSS pixels: the toolbar, or the spectator count beside it. */
   limit(): number | undefined;
-  /** The main menu is on screen: its top centre holds the profile and the logo, so the line goes under the profile button. */
-  home(): boolean;
+  /** The top centre of this screen is taken: the line goes to the left, under the top row. */
+  corner(): boolean;
   /** Lower edge of the line when it changes; 0 while it is hidden. The score starts under it. */
   moved(bottom: number): void;
 }
@@ -55,14 +55,14 @@ export function mountPerfOverlay(root: HTMLElement, ports: PerfLinePorts): { el:
   let space = '', length = '', bottom = 0;
   const report = (next: number): void => { if (next !== bottom) { bottom = next; ports.moved(next); } };
   function fit(online: boolean): void {
-    const home = ports.home(), limit = ports.limit() ?? innerWidth, nextSpace = [home, limit, innerWidth, innerHeight, online, path.textContent].join();
+    const corner = ports.corner(), limit = ports.limit() ?? innerWidth, nextSpace = [corner, limit, innerWidth, innerHeight, online, path.textContent].join();
     const nextLength = [rate, frame, step, delay, jitter, wait].map(node => node.textContent!.length).join();
     if (nextSpace === space && nextLength === length) return;
     // A value that went stays away until the space changes: a delay around 100 ms does not make the line blink.
     if (nextSpace !== space) for (const node of optional) node.hidden = !online && (node === wait || node === path);
     space = nextSpace; length = nextLength;
-    mark(el, 'home', home ? '' : undefined);
-    if (home) { report(0); return; }
+    mark(el, 'corner', corner ? '' : undefined);
+    if (corner) { report(0); return; }
     const room = 2 * (limit - GAP - innerWidth / 2);
     for (const node of optional) { if (el.offsetWidth <= room) break; node.hidden = true; }
     report(el.offsetTop + el.offsetHeight);

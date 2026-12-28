@@ -102,7 +102,7 @@ export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): 
       }
       const visible = d.visible();
       // A new screen or a turned phone moves the display at once; the values alone wait for their turn.
-      const state = [visible, d.line.home(), globalThis.innerWidth, globalThis.innerHeight].join();
+      const state = [visible, d.line.corner(), globalThis.innerWidth, globalThis.innerHeight].join();
       if (state === shown && !(running ? fresh : now - readAt >= READ_MS)) return;
       readAt = now; shown = state;
       overlay.render(visible ? { fps: fpsShown, frameMs, link: link(), path } : null);
