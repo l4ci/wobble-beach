@@ -3,9 +3,7 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { QuestState } from '../../../src/config/quests';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
-import { CAREER_LENGTH } from '../../../src/data/career';
 import { careerState } from '../../../src/profile/career';
-import { toast } from '../../../src/ui/components/toast';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
@@ -20,12 +18,12 @@ function dom() {
 function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: MainMenuPorts['quests']) {
   const d = dom();
   const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
-  const modeSelect = { render: vi.fn(), returnFocus: vi.fn(), again: vi.fn() };
+  const modeSelect = { render: vi.fn() }, playAgain = vi.fn(() => true);
   const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
-    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
+    quests, actions: { playAgain, showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   const handle = mountMainMenu(d.root, ctx);
-  return { d, ctx, handle, showQuests, openWardrobe, modeSelect };
+  return { d, ctx, handle, showQuests, openWardrobe, modeSelect, playAgain };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -170,56 +168,37 @@ describe('1406 achievement claims on the home entry', () => {
 });
 
 describe('3080 Again: the last played mode in one tap', () => {
-  const COUNTS = { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 };
-  function played(mode: keyof typeof COUNTS | null, more: { phone?: boolean; purist?: boolean; open?: boolean; profile?: object | null; careerStep?: number } = {}) {
-    const m = mount(more.profile);
-    const start = vi.fn(), open = vi.fn();
-    Object.assign(m.ctx, { career: { start, open } });
+  function played(mode: 'bot' | '2p' | 'bots' | 'online' | 'tournament' | 'career' | 'event' | null, more: { phone?: boolean; purist?: boolean; open?: boolean } = {}) {
+    const m = mount();
+    Object.assign(m.ctx, { career: { start: vi.fn(), open: vi.fn() } });
     Object.assign(m.ctx.query.features, { career: !more.purist });
     if (more.phone) Object.assign(m.ctx, { deviceEnv: () => ({ coarseOnly: true, shortSide: 390, gamepads: 0 }) });
     if (more.open) Object.assign(m.ctx, { openMatch: { view: () => ({ state: 'open' }) } });
-    Object.assign(m.ctx.session, { lastPlayedMode: mode, playCounts: mode ? { ...COUNTS, [mode]: 1 } : COUNTS });
-    m.ctx.session.stats.p!.careerStep = more.careerStep ?? 0;
+    Object.assign(m.ctx.session, { lastPlayedMode: mode });
     m.handle.render();
-    return { ...m, start, open, button: m.d.get('m-again') };
+    return { ...m, button: m.d.get('m-again') };
   }
-  it('is not there for a player without a match', () => {
-    expect(played(null).button.hidden).toBe(true);
+  it.each([null, 'event'] as const)('is not there after %s', mode => {
+    expect(played(mode).button.hidden).toBe(true);
   });
-  it.each([['bot', 'Gegen Bot'], ['2p', '2 Spieler'], ['bots', 'Bot vs Bot'], ['online', 'Online'], ['tournament', 'Turnier']] as const)('names %s and hands it to the play screen', (mode, name) => {
+  it.each([['bot', 'Gegen Bot'], ['2p', '2 Spieler'], ['bots', 'Bot vs Bot'], ['online', 'Online'], ['tournament', 'Turnier'], ['career', 'Karriere']] as const)('names %s and repeats it', (mode, name) => {
     const m = played(mode);
     expect(m.button.hidden).toBe(false);
     expect(m.d.get('m-again-text').textContent).toBe(`Nochmal: ${name}`);
     m.button.fire('click');
-    expect(m.modeSelect.again).toHaveBeenCalledExactlyOnceWith(mode);
-    expect(m.start).not.toHaveBeenCalled();
-  });
-  it('starts the next career opponent', () => {
-    const m = played('career', { careerStep: 2 });
-    expect(m.d.get('m-again-text').textContent).toBe('Nochmal: Karriere');
-    m.button.fire('click');
-    expect(m.start).toHaveBeenCalledExactlyOnceWith(careerState(2).next!.id);
-    expect(m.modeSelect.again).not.toHaveBeenCalled();
-  });
-  it.each([['without a profile', { profile: null }], ['once the ladder is done', { careerStep: CAREER_LENGTH }]] as const)('opens the career screen %s', (_name, more) => {
-    const m = played('career', more);
-    m.button.fire('click');
-    expect(m.open).toHaveBeenCalledOnce();
-    expect(m.start).not.toHaveBeenCalled();
+    expect(m.playAgain).toHaveBeenCalledOnce();
   });
   it('is not there when the mode cannot be played: 2 Players on a phone, Career in Purist', () => {
     expect(played('2p', { phone: true }).button.hidden).toBe(true);
     expect(played('career', { purist: true }).button.hidden).toBe(true);
     expect(played('bot', { phone: true, purist: true }).button.hidden).toBe(false);
   });
-  it.each(['bot', 'career', 'online', '2p', 'tournament'] as const)('gives the reason and starts nothing while another match is open: %s', mode => {
-    vi.mocked(toast).mockClear();
-    const m = played(mode, { open: true });
+  it('is locked with the reason while another match is open; the tap still reaches the action, which tells it', () => {
+    const m = played('2p', { open: true });
     expect(m.button.attrs.get('aria-disabled')).toBe('true');
     expect(m.button.title).toBe(t('screens.menu.openMatchBlocked'));
     m.button.fire('click');
-    expect(toast).toHaveBeenCalledExactlyOnceWith(t('screens.menu.openMatchBlocked'));
-    expect(m.start).not.toHaveBeenCalled(); expect(m.modeSelect.again).not.toHaveBeenCalled();
+    expect(m.playAgain).toHaveBeenCalledOnce();
   });
 });
 

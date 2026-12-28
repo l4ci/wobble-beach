@@ -9,8 +9,7 @@ import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from
 import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
-import { careerState } from '../../profile/career';
-import type { CareerPorts } from './career-model';
+import { startNextCareer, type CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
 import { serverClaimCount } from '../../profile/server-achievements';
 import { ownedCounts } from '../../data/achievements';
@@ -146,11 +145,11 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
-  screens: { modeSelect: ScreenHandle & { openEvent?(): void; again?(mode: Exclude<AgainMode, 'career'>): void } };
+  screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
-  /** Starts the next career match from PLAY (a new player) and from Again; absent, Again never offers Career. */
+  /** Starts a new player's first match from PLAY; absent, Again never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
   accountNudge?: UiContext['accountNudge'];
@@ -296,17 +295,13 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   });
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
-  $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) playCareer(); else openPlay(); });
+  $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
   // The weekly event chip opens the play screen with the event details popup (#1115).
   $('m-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
-  // Again (#3080) repeats the last played mode at once: the next career opponent here, every other mode through the play screen's own start.
+  // Again (#3080) repeats the last played mode at once. A cancelled search leads back to it.
   $('m-again').addEventListener('click', () => {
-    const mode = playAgain(), closed = openMatchReason(ctx.openMatch);
-    if (!mode) return;
-    if (closed) { toast(closed); return; }
-    if (mode === 'career') { playCareer(); return; }
-    if (mode === 'online') el.dataset.returnFocus = 'm-again';   // Cancel of the search leads back here
-    ctx.screens.modeSelect.again?.(mode);
+    const online = again() === 'online';
+    if (ctx.actions.playAgain() && online) el.dataset.returnFocus = 'm-again';
   });
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
@@ -331,14 +326,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
     icon.setAttribute('aria-label', label);
   }
-  /** The next career opponent, for a new player's first PLAY (#2160) and Again; without a profile or with the ladder done there is none, so the career screen opens. */
-  function playCareer(): void {
-    const p = ctx.session.profile, next = p ? careerState(ctx.session.stats[p.id]?.careerStep ?? 0).next : null;
-    if (next) ctx.career?.start(next.id); else ctx.career?.open();
-  }
-  const playAgain = (): AgainMode | null => againMode(ctx.session, { career: !!ctx.career && ctx.query.features.career, twoPlayers: !twoPlayerLock(ctx.deviceEnv()).locked });
+  const again = (): AgainMode | null => againMode(ctx.session, { career: !!ctx.career && ctx.query.features.career, twoPlayers: !twoPlayerLock(ctx.deviceEnv()).locked });
   function renderAgain(): void {
-    const button = $('m-again'), mode = playAgain();
+    const button = $('m-again'), mode = again();
     button.hidden = !mode;
     if (!mode) return;
     const text = $('m-again-text'), name = t('menu.main.again', { mode: t(AGAIN_NAMES[mode]) }), closed = openMatchReason(ctx.openMatch);   // a match in progress (#2407)

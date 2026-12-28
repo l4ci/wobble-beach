@@ -13,7 +13,7 @@ const OVERLAYS = [
 
 test('main menu and wardrobe draw the gold amount with the same coin icon', async ({ page }) => {
   const icons: string[] = [];
-  let frame = await open(page, 'home-history-empty');
+  let frame = await open(page, 'home-again-none');
   icons.push(await frame.locator('#m-gold .gold-icon').evaluate(el => el.outerHTML));
   for (const o of OVERLAYS) {
     frame = await open(page, o.id);

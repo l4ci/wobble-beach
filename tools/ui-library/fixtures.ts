@@ -62,6 +62,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     online: unavailable<SessionQuery['online']>('query.online'),
   };
   const actions: UiActions = {
+    playAgain: () => { emit('match.again'); return true; },
     requestTilt: async () => { emit('settings.requestTilt', false); return false; },
     recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
     // The binding editor's table stays in this frame; the save always succeeds.

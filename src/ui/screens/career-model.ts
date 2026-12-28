@@ -3,6 +3,7 @@ import { COLORS } from '../../data/colors';
 import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
 import { careerState } from '../../profile/career';
 import type { CardOrigin } from '../router';
+import type { SessionView } from '../contracts/session';
 
 /**
  * What the play screen's career entry needs from the career (#1725), apart from the career screen, which loads when first
@@ -17,6 +18,12 @@ export type CareerOrigin = Extract<CardOrigin, 'menu' | 'play'>;
  * `from` defaults to the play screen.
  */
 export interface CareerPorts { start(opponentId: string): void; open(from?: CareerOrigin): void }
+
+/** Starts the next career opponent of the active profile: a new player's first PLAY (#2160) and Again (#3080). Without a profile or with the ladder done the career screen opens. */
+export function startNextCareer(career: CareerPorts, s: Pick<SessionView, 'profile' | 'stats'>): void {
+  const next = s.profile ? careerState(s.stats[s.profile.id]?.careerStep ?? 0).next : null;
+  if (next) career.start(next.id); else career.open('menu');
+}
 
 /** One fixed body colour for every opponent's look: the figures compare looks, not colours. */
 export const CAREER_LOOK_COLOR = COLORS.Blau[0];

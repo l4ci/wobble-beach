@@ -69,6 +69,8 @@ export interface UiActions {
   resumeGame(): void;
   /** "PLAY" / "RESUME": resume when paused, else start a new match. */
   startMatch(): void;
+  /** Repeats the last played mode with its last settings (#3080). False when no mode was played or a match in progress closes it. */
+  playAgain(): boolean;
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;
   /**

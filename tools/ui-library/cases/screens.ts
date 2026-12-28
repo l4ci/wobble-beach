@@ -15,6 +15,8 @@ import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
 import { cardRoot, mountHomeMenu, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
+import type { AgainMode } from '../../../src/profile/play-history';
+import type { OpenMatchPorts } from '../../../src/ui/contracts/open-match';
 import { PODIUM_MIN_WINS } from '../../../src/config/rules';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
@@ -25,13 +27,13 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 // ---------------------------------------------------------------- Home
 /** The friends view of the mounted home case (#2326) and its render; a state adds requests to the view. */
 let homeFriends: { view: { reply: FriendsView['reply'] } | null; render(): void } = { view: null, render() {} };
-async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }): Promise<ScreenRouter> {
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }, openMatch?: OpenMatchPorts): Promise<ScreenRouter> {
   const [{ updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
-  // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839) and opens the screen from home (#2408).
+  // The career port is a fixture event, as on the career screen; Again offers Career only with it (#3080).
   model.ctx.career ??= careerPorts(fixture);
   if (rewards) {
     const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
@@ -41,7 +43,7 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
   // Registers on model.ctx.router: the spread keeps the same router object.
-  const menu = mountHomeMenu({ ...model.ctx, actions }, menuRoot());
+  const menu = mountHomeMenu({ ...model.ctx, actions, ...(openMatch && { openMatch }) }, menuRoot());
   homeFriends = { view: options.friends ?? null, render: () => menu.render() };
   if (rewards) showHomeRewards = value => {
     rewards.tiers = value;
@@ -69,6 +71,9 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 let showHomeRewards: (tiers: AchievementRewardTiers | null) => void;
+const again = (lastPlayedMode: AgainMode) => ({ lastPlayedMode, playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0, [lastPlayedMode]: 1 } });
+const OPEN_MATCH: OpenMatchPorts = { view: () => ({ state: 'open', opponent: 'Mia', sets: [1, 0], score: [7, 5], expiresAt: NEWS_CLOCK + 5 * 3_600_000 }), now: () => NEWS_CLOCK, continue() {}, giveUp() {} };
+const AGAIN_MODES = [['bot', 'menu.main.quickBot'], ['2p', 'menu.mode.2p'], ['bots', 'menu.mode.bots'], ['career', 'screens.career.title'], ['online', 'menu.main.online'], ['tournament', 'menu.mode.tour']] as const;
 const LARGE_HOME_SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
 const homeCases: LibraryCase[] = [
   // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
@@ -103,51 +108,45 @@ const homeCases: LibraryCase[] = [
     expectations: [
       { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
       { state: 'pointer-focus', selector: '#menu:not(.kb) #m-playbig', act: () => { menuRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } },
-      { state: 'pad-history-event', selector: '#m-event', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-event')); } },
-      { state: 'pad-history-most', selector: '.home-quick [data-quick="2p"]', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-most')); } },
+      { state: 'pad-event', selector: '#m-event', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-event')); } },
+      { state: 'pad-again', selector: '#m-again', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-again')); } },
       { state: 'toolbar-pad-focus', selector: '#app-controls #settings-button', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-toolbar')); } },
     ],
     async mount(fixture) {
-      const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0, career: 0 } } });
+      const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: again('tournament') });
       const model = await screenModel(fixture, { profile: true });
       // The home has no match to return to; the app hides the menu button here.
       document.getElementById('menubtn')!.classList.add('hidden');
       showToolbar(model.ctx);
       const keyboard = createMenuKeyboard(menuRoot(), router);
-      menuRoot().addEventListener('fixture-pad-history-event', () => { menuRoot().querySelector<HTMLElement>('[data-quick="tournament"]')!.focus(); keyboard.menuAction('right'); });
-      menuRoot().addEventListener('fixture-pad-history-most', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
+      menuRoot().addEventListener('fixture-pad-history-event', () => { document.getElementById('m-again')!.focus(); keyboard.menuAction('left'); });
+      menuRoot().addEventListener('fixture-pad-history-again', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
       menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
       menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
       menuRoot().addEventListener('fixture-pad-toolbar', () => { document.getElementById('settings-button')!.focus(); keyboard.menuAction('pause'); });
     },
   },
-  home('home-history-empty', 'Home · empty play history', 'Old device settings retain Bot, event, Online.',
-    { profile: true, weeklyEvent: true }, [
-      { state: 'history-empty', selector: '.home-quick [data-quick="bot"]' },
-      { state: 'history-empty', selector: '.home-quick [data-quick="online"]' },
-      { state: 'history-empty', selector: '#m-event:not([hidden])' },
-    ]),
-  home('home-history-full', 'Home · full play history', 'Last played Tournament and most played 2 Players flank the current event.',
-    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8, career: 0 } } }, [
-      { state: 'history-full', selector: '.home-quick [data-quick="tournament"]' },
-      { state: 'history-full', selector: '.home-quick [data-quick="2p"]' },
-      { state: 'history-full', selector: '#m-event:not([hidden])' },
-    ]),
-  home('home-history-locked', 'Home · locked history mode', '2 Players remains visible in history on a phone and explains its lock.',
-    { profile: true, weeklyEvent: true, phone: true, playHistory: { lastPlayedMode: '2p', playCounts: { bot: 0, online: 2, '2p': 3, tournament: 0, bots: 0, event: 0, career: 0 } } }, [
-      { state: 'history-locked', selector: '.home-quick [data-quick="2p"].locked[aria-disabled="true"][title]:not([title=""])' },
-    ]),
-  home('home-history-career', 'Home · career last played', 'After a career match Career takes the last played place (#1839); a click starts the next career opponent through the career port.',
-    { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'career', playCounts: { bot: 2, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 3 } } }, [
-      { state: 'history-career', selector: '.home-quick [data-quick="career"]:first-child', text: () => t('screens.career.title') },
-      { state: 'history-career', selector: '.home-quick [data-quick="bot"]' },
-    ]),
+  // Again (#3080): the last played mode in one tap. A frame for each mode, then the cases without the button and with a closed one.
+  ...AGAIN_MODES.map(([mode, name]) => home(`home-again-${mode}`, `Home · Again: ${mode}`, 'The button beside the weekly event names the last played mode and repeats it in one tap with its last settings. Career starts the next opponent, Online the quick search; a tournament opens its setup.',
+    { profile: true, weeklyEvent: true, playHistory: again(mode) }, [
+      { state: 'again', selector: '#m-again:not([hidden])[aria-disabled="false"] #m-again-text', text: () => t('menu.main.again', { mode: t(name) }) },
+      { state: 'event-beside', selector: '#m-event:not([hidden]) + #m-again' },
+    ])),
+  home('home-again-none', 'Home · no match played yet', 'Without a match there is no Again button, and none after the weekly event, which has its own button.',
+    { profile: true, weeklyEvent: true }, [{ state: 'again-absent', selector: '#m-event:not([hidden])', absent: '#m-again:not([hidden])' }]),
+  home('home-again-phone', 'Home · 2 Players last on a phone', 'A phone cannot play 2 Players, so there is no Again button.',
+    { profile: true, weeklyEvent: true, phone: true, playHistory: again('2p') }, [{ state: 'again-absent', selector: '#m-event:not([hidden])', absent: '#m-again:not([hidden])' }]),
+  {
+    ...home('home-again-closed', 'Home · Again with a match in progress', 'While another match is open the button is grey and says why; a tap starts nothing.',
+      { profile: true, weeklyEvent: true, playHistory: again('bot') }, [{ state: 'again-closed', selector: '#m-again.locked[aria-disabled="true"][title]:not([title=""])', also: '.open-match:not([hidden])' }]),
+    async mount(fixture) { await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: again('bot') }, false, false, undefined, OPEN_MATCH); },
+  },
   home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, gold chip hidden and no shop entry, no account state on the profile pill. The bottom bar closes around Spielen.', {},
      [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-synced):not(.account-warn):not(.account-signed-out)' },
-      // #2588: without the account service there is no leaderboard to open, so the rail ends with Replays.
+      // #2588: without the account service there is no leaderboard to open, so it has no icon.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
   // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` and `--home-k` as the game.
@@ -156,12 +155,12 @@ const homeCases: LibraryCase[] = [
       { profile: true }, LARGE_HOME_SIZES.map(([state]) => ({ state, selector: '#m-brand .menu-brand > #m-version.menu-version:not(:empty) + .logo[role="img"]' })), false, true),
     viewports: Object.fromEntries(LARGE_HOME_SIZES.map(([state, width, height]) => [state, { width, height }])),
   },
-  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the wardrobe showcase), version above the logo, wardrobe entry unlocked, no shop entry. Quick play shows Gegen Bot and Online beside the event chip (#1126). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). The duo-home-landscape state is the measured home-screen viewport: 867×669 CSS px, bottom safe area 34px, other insets 0 (#1611 device finding, 2026-11-27). Select either viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP. 640×360 and 844×390 use the short-screen brand (#1739).', { profile: true },
+  home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the wardrobe showcase), version above the logo, wardrobe entry unlocked, no shop entry. The profile button shows the colour, the name, the level and a bar with the way to the next level (#3080). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). The duo-home-landscape state is the measured home-screen viewport: 867×669 CSS px, bottom safe area 34px, other insets 0 (#1611 device finding, 2026-11-27). Select either viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP. 640×360 and 844×390 use the short-screen brand (#1739).', { profile: true },
      [
       { state: 'duo-browser-landscape', selector: '#m-step1 .home-nav', also: '#m-playbig' },
       { state: 'duo-home-landscape', selector: '#m-step1 .home-nav', also: '#m-playbig' },
       { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
-      ...['bot', 'online'].map(mode => ({ state: 'quick-icons', selector: `.home-quick [data-quick="${mode}"] > svg.mode-icon[aria-hidden="true"] :is(path, rect, circle)` })),
+      { state: 'level-bar', selector: '#m-profile1 .pf-level + .pf-xp > u[style*="width"]', absent: '#m-profile1 .flag' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
@@ -176,7 +175,7 @@ const homeCases: LibraryCase[] = [
     { profile: true, purist: true }, [
       { state: 'purist-no-dock', selector: '.home-nav.bare #m-playbig', absent: '#m-friends1:not([hidden])' },
     ]),
-  home('home-event', 'Home · weekly event chip', 'The event chip between Gegen Bot and Online shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
+  home('home-event', 'Home · weekly event chip', 'The event button above the bar shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
     { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
     ]),
@@ -185,18 +184,18 @@ const homeCases: LibraryCase[] = [
       { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'
         ? [{ state: 'week-flag', selector: '#m-week:not([hidden])[data-week="weekFairy"] img[src^="data:"]' }, { state: 'until-sunday', selector: '#m-week-end', text: () => t('menu.week.until') }]
         : [{ state: 'last-day', selector: '#m-week-end', text: () => t('menu.week.lastDay') }], false, true)),
-  home('home-news', 'Home · unread news icon', 'The round news icon at the top right with its unread badge. The clock is pinned to the day after the newest post.', {},
+  home('home-news', 'Home · unread news icon', 'The round news icon in the top row with a dot for unread posts; its accessible name has their number (#3080). The clock is pinned to the day after the newest post.', {},
      [
-      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
+      { state: 'news-icon-badge', selector: `#m-news-icon[aria-label*="${HOME_NEWS_UNREAD}"] #m-news-badge:not([hidden]):empty` },
     ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'The news badge stays hidden while the initial account lookup is unresolved.', { account: 'loading' },
      [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
     ], true),
   // #2499: the previous visit is the newest post's day, so the account count is the posts of that day; counted from the dates, not by unreadCount, and never all posts.
-  home('home-news-account', 'Home · account news count', 'Only the posts of the newest day are on or after the previous visit day. The badge shows the account count.',
+  home('home-news-account', 'Home · account news count', 'Only the posts of the newest day are on or after the previous visit day. The accessible name has the account count.',
     { account: 'signed-in', previousVisit: `${NEWEST_NEWS.date}T23:59:59Z` }, [
-      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: String(NEWS.filter(e => e.date === NEWEST_NEWS.date).length) },
+      { state: 'news-account-count', selector: `#m-news-icon[aria-label*="${NEWS.filter(e => e.date === NEWEST_NEWS.date).length}"] #m-news-badge:not([hidden])` },
     ], true),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, [

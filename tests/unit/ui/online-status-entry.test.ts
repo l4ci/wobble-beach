@@ -25,7 +25,7 @@ describe('online status open entry (#1666)', () => {
     expect(log).toEqual(steps);
   });
 
-  it.each<'play' | 'lobby'>(['play', 'lobby'])('a search started from %s is where Back lands, once', from => {
+  it.each<'menu' | 'play' | 'lobby'>(['menu', 'play', 'lobby'])('a search started from %s is where Back lands, once', from => {
     const { entry } = fake();
     entry.open(from);
     expect(entry.leave()).toBe(from);
@@ -39,7 +39,7 @@ describe('online status open entry (#1666)', () => {
     expect(entry.leave()).toBe('play');
   });
 
-  it.each<'play' | 'lobby'>(['play', 'lobby'])('a search from %s, its match, then Ranked again or a new room: Back still lands on %s', from => {
+  it.each<'menu' | 'play' | 'lobby'>(['menu', 'play', 'lobby'])('a search from %s, its match, then Ranked again or a new room: Back still lands on %s', from => {
     const { entry, log } = fake();
     entry.open(from);
     log.length = 0;
