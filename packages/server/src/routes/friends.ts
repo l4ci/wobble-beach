@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type FriendError, type FriendPlayer, type FriendRefusal, type FriendRow, type FriendRequestReply, type FriendsReply } from '@wobble/shared';
+import { ROUTES, isFriendRequestWrite, isFriendSearchRequest, isFriendSettingsWrite, isPublicId, type FriendError, type FriendPlayer, type FriendRefusal, type FriendRow, type FriendRequestReply, type FriendSearchReply, type FriendsReply } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { copyLook } from '../look';
@@ -8,6 +8,8 @@ import type { Presence } from '../presence';
 /** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
 export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
 export const FRIEND_READS_PER_MINUTE = 60, FRIEND_READS_PER_HOUR = 1200;
+/** Searches of one account (#3067): enough for typing with a pause, and slow for a person who tries every number. */
+export const FRIEND_SEARCHES_PER_MINUTE = 30, FRIEND_SEARCHES_PER_HOUR = 300;
 
 /** The status of each refusal, as `FriendError` in the wire contract documents it. */
 export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
@@ -15,11 +17,11 @@ export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
   'friends-limit': 409, 'their-friends-limit': 409, 'requests-limit': 409, 'no-request': 404, 'no-entry': 409,
 };
 
+const wirePlayer = (p: FriendPlayer): FriendPlayer => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
 /** Field by field: only the contract's fields of a player row reach the reply, whatever the store row holds. */
 const wire = (r: FriendsReply): FriendsReply => {
-  const player = (p: FriendPlayer): FriendPlayer => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
-  const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
-  const friend = (f: FriendRow): FriendRow => ({ ...player(f), ...(f.score ? { score: { won: f.score.won, lost: f.score.lost } } : {}) });
+  const row = (x: FriendsReply['incoming'][number]) => ({ player: wirePlayer(x.player), at: x.at });
+  const friend = (f: FriendRow): FriendRow => ({ ...wirePlayer(f), ...(f.score ? { score: { won: f.score.won, lost: f.score.lost } } : {}) });
   return { friends: r.friends.map(friend), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests, showStatus: r.showStatus ?? true };
 };
 
@@ -27,7 +29,8 @@ const wire = (r: FriendsReply): FriendsReply => {
  * Friends (#2326): the signed-in account's list, requests by public id and their answers, removal and the 'Allow friend
  * requests' switch. Every route runs `commandAdmission` first (no-store, session and device, one charge of its budget). A refusal
  * is `{ error }` with the status of `FRIEND_ERROR_STATUS`; a malformed body is 400 `invalid-friend-request`, a malformed id in the
- * path reads as no request (404 `no-request`) without a store call.
+ * path reads as no request (404 `no-request`) without a store call. The search (#3067) answers an empty list for every text that
+ * finds nobody, and its text reaches no log (`quietErrors`).
  */
 export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence): void {
   const store = deps.store.friends;
@@ -44,6 +47,7 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
   const admit = commandAdmission(app, deps, deviceOf);
   const command: CommandBudget = { family: 'f:c', perMinute: FRIEND_COMMANDS_PER_MINUTE, perHour: FRIEND_COMMANDS_PER_HOUR };
   const read: CommandBudget = { family: 'f:r', perMinute: FRIEND_READS_PER_MINUTE, perHour: FRIEND_READS_PER_HOUR };
+  const search: CommandBudget = { family: 'f:s', perMinute: FRIEND_SEARCHES_PER_MINUTE, perHour: FRIEND_SEARCHES_PER_HOUR };
   const options = { bodyLimit: 1024, config: { rateLimit: false as const, surface: 'board' as const } };
   const refuse = (reply: FastifyReply, error: FriendError) => reply.code(FRIEND_ERROR_STATUS[error]).send({ error } satisfies FriendRefusal);
   const done = (reply: FastifyReply, result: 'ok' | FriendError) => result === 'ok' ? reply.code(204).send() : refuse(reply, result);
@@ -51,6 +55,12 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
   app.get(ROUTES.friendsRead.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, read);
     return wire(await store.list(proof.accountId));
+  });
+  app.post(ROUTES.friendSearch.path, { ...options, config: { ...options.config, quietErrors: true } }, async (req, reply) => {
+    const { proof } = await admit(req, reply, search);
+    if (!isFriendSearchRequest(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });
+    const players = await store.search(proof.accountId, req.body.q);
+    return { players: players.map(r => ({ player: wirePlayer(r.player), relation: r.relation })) } satisfies FriendSearchReply;
   });
   app.post(ROUTES.friendRequestSend.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, command);

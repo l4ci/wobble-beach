@@ -9,6 +9,7 @@ import { pgFriendsStore } from '../src/pg-friends';
 import { FRIENDS_MAX } from '@wobble/shared';
 import { accountHarness } from './account-saves-contract';
 import { friendsContract } from './friends-contract';
+import { friendSearchContract } from './friend-search-contract';
 
 // The friends store contract (#2326) on PostgreSQL: migration 052's tables and board entry columns.
 let pool: pg.Pool;
@@ -34,6 +35,9 @@ friendsContract('postgres', async () => { await clean(); return accountHarness(p
       VALUES($1, $2, 'v', $3, $4, 600, 0, '\\x00', $5)`, [m.id, m.mode, m.winner, JSON.stringify({ winner: m.winner, ...(m.ending ? { ending: m.ending } : {}) }), at]);
   },
 });
+
+friendSearchContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); },
+  async (_f, accountId) => (await pool.query<{ public_id: string }>('SELECT public_id FROM board_entries WHERE account_id=$1', [accountId])).rows[0]?.public_id ?? null);
 
 // Rows only PostgreSQL can hold: written by an older server or caught inside a running deletion.
 describe('2326 postgres rows outside the store', () => {

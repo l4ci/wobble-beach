@@ -62,6 +62,7 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | `GET /account/economy/:profileId` | read | economy IP 30/min |
 | `GET /account/achievements/:profileId` | read | achievement IP 30/min |
 | `GET /account/friends` | read | `f:r` 60/min, 1200/hour |
+| `POST /account/friends/search` | read | `f:s` 30/min, 300/hour |
 | `GET /account/board-entry`, `/account/rating`, `/leaderboard` | read | — |
 | `GET /profiles/:publicId` with credentials | read | profile IP 60/min |
 | `GET /v4/account/referrals` | read | — |
@@ -247,6 +248,7 @@ Two account players become friends by request and consent. Players are named by 
 | Route | Access | Response |
 | --- | --- | --- |
 | `GET /account/friends` | Session and device key, `Cache-Control: no-store` | `{ friends, incoming, outgoing, allowRequests, showStatus }` (`showStatus`: #2327): friends by name, open requests newest first (the incoming list carries the newest 100), each player `{ publicId, name, country, level, look }`, each friend also `score: { won, lost }` (#2329); a player without a published entry or in a running deletion is left out |
+| `POST /account/friends/search` | Session, device key, origin and CSRF, `Cache-Control: no-store` | Body `{ q }` (1 to 64 characters); `{ players: [{ player, relation }] }`, at most 10; see [Player search](#player-search-3067) |
 | `POST /account/friends/requests` | Session, device key, origin and CSRF | Body `{ publicId }`; `{ result: 'sent' }`, or `{ result: 'accepted' }` when the receiver had already asked the sender |
 | `POST /account/friends/requests/:publicId/accept` | Same | The receiver accepts; `204` |
 | `POST /account/friends/requests/:publicId/decline` | Same | The receiver declines; `204`; starts the cooldown |
@@ -254,7 +256,7 @@ Two account players become friends by request and consent. Players are named by 
 | `DELETE /account/friends/:publicId` | Same | Either friend ends the friendship; `204` |
 | `PUT /account/friends/settings` | Same | Body `{ allowRequests }`; `204` |
 
-Every route spends a per-account budget of its own (`commandAdmission`, `packages/server/src/routes/friends.ts`): 30 commands a minute and 300 an hour, 60 list reads a minute and 1,200 an hour. A malformed body is `400 invalid-friend-request`; a malformed id in the path reads as `404 no-request`. Refusals are `{ error }`:
+Every route spends a per-account budget of its own (`commandAdmission`, `packages/server/src/routes/friends.ts`): 30 commands a minute and 300 an hour, 60 list reads a minute and 1,200 an hour, 30 searches a minute and 300 an hour. A malformed body is `400 invalid-friend-request`; a malformed id in the path reads as `404 no-request`. Refusals are `{ error }`:
 
 - `self` (400): a request to oneself.
 - `not-found` (404): unknown id, no published entry, a running deletion, or the receiver switched requests off. One reply for all, so a request does not tell whether the receiver takes requests.
@@ -270,6 +272,20 @@ Two requests that meet (the receiver had already asked the sender) make the pair
 Visibility `friends`: the profile answers its owner and its friends in full; everyone else gets `403 { error: 'friends-only', name, canRequest, relation? }`. With a session the profile reply carries `relation` (`self`, `friend`, `outgoing`, `incoming`, `none`) and `canRequest` (signed in, not self, relation `none`, the target takes requests, no cooldown, the reader has a published entry). Without a session `canRequest` is `false` and `relation` is absent. A private profile stays `404` for friends too. Replies stay `Cache-Control: no-store`.
 
 Score (#2329): for each friend the friends list and, for a friend only, the profile reply carry `score: { won, lost }` from the reader's side; the friend reads the same numbers swapped, and played is `won + lost` (a match always has a winner). It counts every verified online match between the two accounts: tickets with `mode = 'online'` and `status = 'settled'` and their `match_results` row (ranked, quick, room and challenge matches, early endings as the server settled them, matches from before the friendship; seat 0 is `account_id`, `winner` names the seat). Bot, local and tournament matches never count, nor open, rejected, void or parked tickets, nor a seat that account deletion cleared. It is a read with no table of its own (`countsInScore` in `match-store.ts`, `scores` in `pg-friends.ts`): the friends list keeps one query for its friends; the profile adds one pair query for a friend.
+
+### Player search (#3067)
+
+`POST /account/friends/search` finds players by what someone typed. It changes nothing; it is a POST so the text stays out of the URL. The server stores the text nowhere, and the request log and the error log leave it out (`quietErrors`).
+
+| Text | Finds |
+|---|---|
+| A name, from 2 characters | Public profiles: names that start with it first, then names with a later word that starts with it |
+| `#1234` | The Public or Friends profile with exactly this number |
+| `Name#1234` | The same, and a Private profile. The whole name must match |
+
+A player also needs a published name, a live account and "Allow friend requests" switched on. Friends and players with an open request are found in every case, the own account never. Upper and lower case do not matter, accents do. Every other text gets `{ players: [] }`, so the answer does not tell whether an account exists. The reply never carries a player number.
+
+The rule for both stores is `packages/server/src/friend-search.ts`. The name search reads every board entry and has no index: over 10,000 entries it took 34 ms on a busy machine.
 
 ## Presence (#2327)
 

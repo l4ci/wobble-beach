@@ -87,6 +87,23 @@ export type FriendError = typeof FRIEND_ERRORS[number];
 export interface FriendRefusal { error: FriendError }
 export const isFriendRefusal: Check<FriendRefusal> = obj<FriendRefusal>({ error: lit(...FRIEND_ERRORS) });
 
+/** Fewest characters of a name search; a player number (`#1234`, `Name#1234`) has its own form. */
+export const FRIEND_SEARCH_MIN = 2;
+/** Longest search text: the longest name, `#` and the longest number, with room for accents typed as marks of their own. */
+export const FRIEND_SEARCH_TEXT_MAX = 64;
+/** Most players one search answers. */
+export const FRIEND_SEARCH_RESULTS_MAX = 10;
+/** Body of `POST /account/friends/search` (#3067): what the player typed, a name, `#1234` or `Name#1234`. In the body and not in the URL, so no log of URLs can hold it. */
+export interface FriendSearchRequest { q: string }
+export const isFriendSearchRequest: Check<FriendSearchRequest> = exact<FriendSearchRequest>({ q: str(1, FRIEND_SEARCH_TEXT_MAX) });
+/** A found player and how the searcher stands to them. It never carries the player's number. */
+export interface FriendSearchRow { player: FriendPlayer; relation: Exclude<FriendRelation, 'self'> }
+/** The players a search found, best match first. Empty for every other text: the reply does not tell why. */
+export interface FriendSearchReply { players: FriendSearchRow[] }
+export const isFriendSearchReply: Check<FriendSearchReply> = obj<FriendSearchReply>({
+  players: list(obj<FriendSearchRow>({ player: isFriendPlayer, relation: lit('none', 'friend', 'outgoing', 'incoming') }), FRIEND_SEARCH_RESULTS_MAX),
+});
+
 /** Body of `PUT /account/friends/settings`. */
 export interface FriendSettingsWrite { allowRequests: boolean }
 export const isFriendSettingsWrite: Check<FriendSettingsWrite> = exact<FriendSettingsWrite>({ allowRequests: bool });
