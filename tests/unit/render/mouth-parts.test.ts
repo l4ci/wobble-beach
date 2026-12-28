@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS, itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
 import { PALETTES } from '../../../src/data/colors';
-import { deScreens } from '../../../src/i18n/lang/de/screens';
-import { enScreens } from '../../../src/i18n/lang/en/screens';
+import { deCosmetics } from '../../../src/i18n/lang/de/cosmetics';
+import { enCosmetics } from '../../../src/i18n/lang/en/cosmetics';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 import { recordingCanvas } from '../fx/recording-canvas';
@@ -56,7 +56,7 @@ describe.each(MOUTH_PARTS)('mouth part %s', (id) => {
   });
 
   it('name and variants are translated in all languages', () => {
-    for (const lang of [deScreens, enScreens] as Record<string, string>[]) {
+    for (const lang of [deCosmetics, enCosmetics] as Record<string, string>[]) {
       expect(lang[`screens.item.${id}`], id).toBeTruthy();
       for (const i of ITEMS.filter((x) => x.part === id && x.id.includes(':'))) {
         expect(lang[`screens.variant.${i.id.split(':')[1]}`], i.id).toBeTruthy();
