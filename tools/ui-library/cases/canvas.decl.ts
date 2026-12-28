@@ -24,7 +24,7 @@ export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
   kase('canvas-reaction-bubbles', ...REACTION_STATES),
-  kase('canvas-loose-parts', 'rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'),
+  kase('canvas-loose-parts', 'rest', 'run-forward', 'run-back', 'rise', 'fall', 'hit', 'settled', 'animals-rest', 'animals-run-forward', 'animals-run-back', 'animals-fall', 'animals-hit'),
   kase('canvas-interpolation', 'previous', 'half-tick', 'current'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('canvas-hud-match-point', 'desktop', 'phone'),
