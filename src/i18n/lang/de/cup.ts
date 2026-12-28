@@ -23,6 +23,7 @@ export const deCup = {
   'cup.needMore': "Ab 3 Spielern kannst du starten.",
   'cup.guestPay': "Matches mit einem Gast bringen kein Gold und keine XP.",
   'cup.waitHost': "{name} startet das Turnier.",
+  'cup.watchNote': "Alle hier können zusehen. Stehst du oben, verhindert das „{setting}“.",
   'cup.leave': "Raum verlassen",
   'cup.giveUp': "Aufgeben",
   'cup.giveUpAsk': "Wirklich aufgeben? Du bist dann raus, dein Gegner kommt weiter.",

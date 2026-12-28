@@ -221,7 +221,11 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
   /** A player has been away for as long as the game waits for one. */
   const gone = (s: Stream): boolean => ROLES.some(role => now() - (s.seats[role].gone ?? now()) >= GONE_MS);
   const listed = (s: Stream, viewer: string | null, tour?: string): boolean => s.closing === null && !gone(s) && agreed(s) !== null && mayWatch(s, viewer, tour);
-  const full = (s: Stream): boolean => s.viewers.size >= perMatch || [...streams].reduce((n, x) => n + x.viewers.size, 0) >= total;
+  /** Whether no place is left. The view that `who` has already does not count: it ends when the new one opens. */
+  const full = (s: Stream, who: Watcher | null = null): boolean => {
+    const taken = (x: Stream): number => who ? [...x.viewers.values()].filter(v => v.who !== who).length : x.viewers.size;
+    return taken(s) >= perMatch || [...streams].reduce((n, x) => n + taken(x), 0) >= total;
+  };
   function scoreOf(s: Stream): [number, number] {
     const old = s.scores.filter(x => x.at + WATCH_DELAY_MS <= now()).length;
     if (old > 1) s.scores.splice(0, old - 1);
@@ -424,8 +428,8 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     open(id, viewer, pass) {
       const s = [...streams].find(x => x.id === id), who = passes.get(pass ?? '') ?? null;
       if (!s || !listed(s, who?.account ?? null, who?.tour)) return 'not-found';
+      if (full(s, who)) return 'full';
       if (who) replace(who);
-      if (full(s)) return 'full';
       admit(s, viewer, who);
       count(s);
       return 'ok';

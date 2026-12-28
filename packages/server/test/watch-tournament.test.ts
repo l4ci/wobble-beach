@@ -160,6 +160,20 @@ describe('a match of a tournament on the watch hub', () => {
     w.hub.leave(first.v); w.both(0, 60); w.pass(5_250);
     expect(second.ticks()).toBe(60); expect(first.ticks()).toBe(0);
   });
+  it('keeps the old view when the next match has no place left', () => {
+    const w = table({ kind: null, tour: 'cup', perMatch: 1 }); w.room({ spectators: 'friends' }); w.heads();
+    const id = w.hub.tourMatches('cup')[0]!.id, [first, second, other] = [viewer(), viewer(), viewer()];
+    // The second match of the same tournament, whose only place another player holds.
+    w.hub.room('WXYZ', { host: w.host, guest: w.guest, running: true, kind: null, seats: { host: 's3', guest: 's4' }, tour: 'cup', spectators: 'friends' });
+    for (const m of [w.host, w.guest]) w.hub.receive('WXYZ', m, { t: 'watch-head', signedIn: false, head });
+    const next = w.hub.tourMatches('cup').find(m => m.id !== id)!.id, key = w.hub.tourPass('cup');
+    expect([w.hub.open(id, first.v, key), w.hub.open(next, other.v, w.hub.tourPass('cup'))]).toEqual(['ok', 'ok']);
+    expect(w.hub.open(next, second.v, key)).toBe('full');
+    expect([first.kinds(), first.state.closed]).toEqual([[], false]);
+    w.hub.leave(other.v);
+    expect(w.hub.open(next, second.v, key)).toBe('ok');
+    expect([first.kinds(), first.state.closed]).toEqual([['end'], true]);
+  });
   it('is not for friends of its players', async () => {
     const w = setup({ ann: ['eve'] });
     w.hub.claim(w.asked.host[0]!.key, 'ann', 's'); await Promise.resolve(); await Promise.resolve();

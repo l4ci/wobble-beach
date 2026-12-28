@@ -23,6 +23,7 @@ export const daCup = {
   'cup.needMore': "Du kan starte med mindst 3 spillere.",
   'cup.guestPay': "Kampe med en gæst giver hverken guld eller XP.",
   'cup.waitHost': "{name} starter turneringen.",
+  'cup.watchNote': "Alle her kan se med. Står dit navn øverst, forhindrer »{setting}« det.",
   'cup.leave': "Forlad rummet",
   'cup.giveUp': "Giv op",
   'cup.giveUpAsk': "Vil du virkelig give op? Så er du ude, og din modstander går videre.",

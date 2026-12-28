@@ -17,7 +17,6 @@ export const trOnline = {
   'online.spectators': 'İzleyiciler',
   'online.spectators.friends': 'Arkadaşlar',
   'online.spectators.none': 'Yok',
-  'online.spectators.tournament': 'Turnuva oyuncuları',
   'online.rule.spectators': 'İzleyiciler: {who}',
   "online.join.title": "Kodu gir",
   "online.join.codePlaceholder": "Kod",

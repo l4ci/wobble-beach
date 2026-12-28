@@ -16,7 +16,7 @@ export interface SpectatorsUi {
 /** The row "Spectators: Friends / None" of a room, and the pill both players see. It is no rule of the match: Reset to standard leaves it alone. */
 export function spectatorChoice(choice: SpectatorChoice): SpectatorsUi {
   return {
-    pills: ({ conn, spectators: who }, rules) => who && conn.phase === 'found' ? [...rules, { label: t('online.rule.spectators', { who: t(who === 'friends' && conn.policy.bracket ? 'online.spectators.tournament' : `online.spectators.${who}`) }) }] : rules,
+    pills: ({ conn, spectators: who }, rules) => who && conn.phase === 'found' ? [...rules, { label: t('online.rule.spectators', { who: t(`online.spectators.${who}`) }) }] : rules,
     mountRow(before, changed) {
       const row = document.createElement('div');
       row.className = 'row'; row.id = 'ol-watch';

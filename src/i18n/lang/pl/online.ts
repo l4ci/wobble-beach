@@ -18,7 +18,6 @@ export const plOnline = {
   'online.spectators': 'Widzowie',
   'online.spectators.friends': 'Znajomi',
   'online.spectators.none': 'Brak',
-  'online.spectators.tournament': 'Gracze turnieju',
   'online.rule.spectators': 'Widzowie: {who}',
   'online.join.title': "Wpisz kod",
   'online.join.codePlaceholder': "Kod",

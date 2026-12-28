@@ -17,7 +17,6 @@ export const daOnline = {
   'online.spectators': 'Tilskuere',
   'online.spectators.friends': 'Venner',
   'online.spectators.none': 'Ingen',
-  'online.spectators.tournament': 'Turneringsspillere',
   'online.rule.spectators': 'Tilskuere: {who}',
   'online.join.title': "Indtast kode",
   'online.join.codePlaceholder': "Kode",

@@ -9,6 +9,7 @@
 .cup-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 var(--space-3)}
 .cup-head .btn{margin-left:auto}
 .cup-head b{white-space:nowrap}
+.cup-watch{margin:0 0 var(--space-3);font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
 .cup-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
 .cup-place{display:flex;flex-direction:column;box-sizing:border-box;min-width:0;padding:0;overflow:hidden;font:inherit;color:var(--ink);background:#fff8e4;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
 .cup-place > b{display:grid;place-items:center;flex:1;min-height:34px;padding:4px 6px;font-size:14px;line-height:1.1;text-align:center;overflow-wrap:anywhere}

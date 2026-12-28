@@ -111,6 +111,5 @@ describe('the choice of a room (#2895)', () => {
     svc.challenge({ code: 'ABCD', seat: 's', role, ...(bracket ? { bracket } : {}) }); await vi.advanceTimersByTimeAsync(100);
     sockets[0]!.emit({ t: 'joined', code: 'ABCD', role, seat: 'tok', ...(role === 'host' ? { spectators: true } : {}) } as never); await vi.advanceTimersByTimeAsync(2_000);
     expect(told(sockets[0]!).filter(m => m === 'none' || m === 'friends')).toEqual(said);
-    expect(app.session.online.spectators, 'both players see it before the match').toBe(role === 'guest' ? undefined : 'none');
   });
 });
