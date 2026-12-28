@@ -30,10 +30,15 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
   });
 
-  it('goldearned shows neither an amount nor a claim', () => {
+  it('goldearned pays like every other achievement (#2937)', () => {
     const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
-    expect(html).not.toContain('ach-claim');
-    expect(html).not.toContain('ach-gold');
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+50</span>');
+  });
+
+  it('a reported achievement shows its lower gold (#2937)', () => {
+    const html = achievementRow(ach('sun'), stats({ secret: { ...newProfileStats().secret, sun: 10 } }), owned, ON);
+    expect(html).toContain('<span aria-hidden="true">25</span></button>');
   });
 
   it('claiming disabled (pause preview) keeps the amount but drops the button', () => {
@@ -116,9 +121,10 @@ describe('1485 server reward eligibility', () => {
       expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
     });
   }
-  it('explicitly labels an unpaid reached achievement', () => {
-    const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
+  it('labels a next tier the account already claimed as no gold (#2937)', () => {
+    const html = achievementRow(ach('rally'), stats({ longestRally: 12, achClaims: { rally: 2 } }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
     expect(html).toContain('Kein Gold');
+    expect(html).not.toContain('ach-gold');
     expect(html).not.toContain('data-claim=');
   });
 });
