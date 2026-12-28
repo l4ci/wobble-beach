@@ -2,6 +2,8 @@ import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
 import { startMarkSince } from './db';
+import { accountClaims, type AccountClaims, type ProfileFacts } from './achievement-claims';
+import { PAID_ROW_SQL } from './ledger';
 import { defaultLedgerError } from './pg-ledger';
 import { lockProgressRow } from './pg-locks';
 import { isLockConflict } from './store-faults';
@@ -36,6 +38,34 @@ export async function readProgress(client: Client, accountId: string, profileId:
 export async function purchased(client: Client, accountId: string, profileId: string): Promise<string[]> {
   const r = await client.query<{ item_id: string }>("SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase' AND item_id IS NOT NULL", [accountId, profileId]);
   return r.rows.map(x => x.item_id);
+}
+
+/** `accountClaims` of the account: its booked claims and the baselines frozen at the cutover, over all its profiles. */
+export async function accountClaimsIn(client: Client, accountId: string): Promise<AccountClaims> {
+  const booked = await client.query<{ ticket_id: string; gold: number }>("SELECT ticket_id, gold FROM ledger_entries WHERE account_id=$1 AND source='achievement'", [accountId]);
+  const frozen = await client.query<{ claims: Record<string, number> | null; stats: unknown }>('SELECT baseline_claims AS claims, baseline_stats AS stats FROM achievement_progress WHERE account_id=$1 AND baseline_at IS NOT NULL', [accountId]);
+  return accountClaims(booked.rows.map(r => ({ ticketId: r.ticket_id, gold: Number(r.gold) })), frozen.rows.map(r => ({ claims: r.claims ?? {}, stats: statsOf(r.stats) })));
+}
+
+/**
+ * The facts a claim of (account, profile) is decided on (#2937). `rematch` follows `countsInScore`: settled online tickets with
+ * both seats set. `goldearned` leaves the opening out, which is a number the game sent, and its own payments.
+ */
+export async function profileFacts(client: Client, accountId: string, profileId: string): Promise<ProfileFacts> {
+  const found = (await client.query<{ tours: number; goldearned: string; invites: number; rematch: boolean }>(
+    `SELECT (SELECT count(*)::int FROM tournament_brackets WHERE account_id=$1 AND paid_profile_id=$2) AS tours,
+            (SELECT COALESCE(sum(gold), 0) FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND gold > 0 AND ${PAID_ROW_SQL}
+               AND (ticket_id IS NULL OR ticket_id NOT LIKE 'achievement:goldearned:%')) AS goldearned,
+            (SELECT count(*)::int FROM referrals WHERE inviter_account_id=$1) AS invites,
+            EXISTS (SELECT 1 FROM (
+              SELECT opponent_account_id AS other FROM match_tickets WHERE account_id=$1 AND mode='online' AND status='settled' AND opponent_account_id IS NOT NULL
+              UNION ALL
+              SELECT account_id FROM match_tickets WHERE opponent_account_id=$1 AND mode='online' AND status='settled' AND account_id IS NOT NULL
+            ) played GROUP BY other HAVING count(*) > 1) AS rematch`, [accountId, profileId])).rows[0]!;
+  return {
+    row: await readProgress(client, accountId, profileId), claims: await accountClaimsIn(client, accountId),
+    found: { tours: found.tours, goldearned: Number(found.goldearned), invites: found.invites, rematch: found.rematch ? 1 : 0 },
+  };
 }
 
 /**

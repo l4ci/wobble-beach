@@ -138,6 +138,15 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(await s.purchase(f.proof, f.device, buy({ itemId: 'neckbolts', requestId: 'too-late', at: Date.UTC(2026, 10, 1, 12) }))).toEqual({ kind: 'out-of-season' });
     });
 
+    it('sells the ball of a theme week until Sunday has ended in every time zone, then refuses it (#2950)', async () => {
+      const { f, fund } = await make(), s = f.store.shop, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 1000);
+      // 26 April 2027 11:59 UTC is still Sunday 25 April in UTC-12; 12:00 is Monday everywhere.
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'ball:frogking', requestId: 'monday', at: Date.UTC(2027, 3, 26, 12) }))).toEqual({ kind: 'out-of-season' });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'ball:frogking', requestId: 'sunday', at: Date.UTC(2027, 3, 26, 11, 59) }))).toMatchObject({ kind: 'ok', purchase: { price: 110 } });
+    });
+
     it('never charges an owned item again, under a new request id or another catalogue version', async () => {
       const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');

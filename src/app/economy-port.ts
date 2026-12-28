@@ -2,6 +2,8 @@ import { ACH, ownedCounts } from '../data/achievements';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import { achTier, achTierGold, claimAchievement as payAchievement, claimGoldBetween, mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
 import { levelFor } from '../profile/economy';
+import { serverMeasured, serverUnlockGold } from '../profile/server-achievements';
+import type { AchievementRewardsUi } from '../ui/context';
 import { buy, buySet as buySetParts, buyStatus, setBuyStatus, type BuyStatus } from '../profile/shop';
 import type { Profile, ProfileStats } from '../config/types';
 import type { QuestState } from '../config/quests';
@@ -68,6 +70,8 @@ export interface EconomyPort {
   buySet(p: Profile, set: CosmeticSet): Maybe<BuyOutcome>;
   /** Pays every open tier of achievement `id`; a live profile up to `rewardTier`, the tier the server's rewards allow. */
   claimTier(p: Profile, id: string, rewardTier?: number): Maybe<ClaimOutcome>;
+  /** The gold a tier just reached pays, for its notice (#2937): what the table says for a local profile, else what the server is known to pay. */
+  unlockGold(profileId: string, unlock: Pick<AchievementUnlock, 'id' | 'tier' | 'gold'>): number;
   /** `p`: the profile on this device, null when it is not here (its claim stays local). */
   claimQuest(p: Profile | null, profileId: string, instanceId: string): Maybe<QuestOutcome>;
   /** An intentional activation of the profile (#1549): the W01 visit and the economy read. */
@@ -178,13 +182,20 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
       const ac = ACH.find(a => a.id === id);
       if (!ac) return NONE;
       const st = d.stats(p), from = st.achClaims?.[id] ?? 0;
-      const reached = Math.min(achTier(ac, st, ownedCounts(p.inventory)), rewardTier ?? ac.tiers.length);
+      const here = achTier(ac, st, ownedCounts(p.inventory));
+      // What the server measures itself can be ahead of this device; everything else is claimed only as far as both agree.
+      const reached = serverMeasured(id) ? rewardTier ?? here : Math.min(here, rewardTier ?? ac.tiers.length);
       if (claimGoldBetween(id, from, reached) <= 0) return NONE;
       let gold = 0, stopped: NotBooked | undefined;
       for (let tier = from + 1; tier <= reached; tier++) {
         if (achTierGold(ac, tier) > 0) {
           const res = await svc.command({ kind: 'achievement', profileId: p.id, id, tier });
-          if (res.kind === 'ok') gold += 'gold' in res.reply ? res.reply.gold : 0;
+          if (res.kind === 'ok') {
+            const paid = 'gold' in res.reply ? res.reply.gold : 0;
+            gold += paid;
+            // Both rise together, so the achievement's value stays; the next save reply sets `goldEarned` to the same sum.
+            if (id === 'goldearned') { st.goldEarned = (st.goldEarned ?? 0) + paid; st.achOwnGold = (st.achOwnGold ?? 0) + paid; }
+          }
           else if (!refusedClaimed(res)) { stopped = res; break; }
         }
         st.achClaims = { ...st.achClaims, [id]: tier };
@@ -209,9 +220,9 @@ const offlineAdapter: Adapter = { buyItem: () => OFFLINE, buySet: () => OFFLINE,
  * The port with its local adapter; `connect` adds the server's economy once the account wiring built it (it needs the identity,
  * which is built after the profile service). Until then, and without an account API, every profile is `local`.
  */
-export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; connect(server: ServerEconomy): void } {
+export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; connect(server: ServerEconomy, rewards?: Pick<AchievementRewardsUi, 'tiers'>): void } {
   const local = localAdapter(d);
-  let server: { svc: ServerEconomy; adapter: Adapter } | null = null;
+  let server: { svc: ServerEconomy; adapter: Adapter; rewards?: Pick<AchievementRewardsUi, 'tiers'> } | null = null;
   const mode = (profileId: string): EconomyMode => server?.svc.mode(profileId) ?? 'local';
   /** The one mode check of a command. */
   const adapterOf = (profileId: string): Adapter => {
@@ -252,9 +263,10 @@ export function createEconomyPort(d: EconomyPortDeps): { port: EconomyPort; conn
     buyItem: (p, id) => adapterOf(p.id).buyItem(p, id),
     buySet: (p, set) => adapterOf(p.id).buySet(p, set),
     claimTier: (p, id, rewardTier) => adapterOf(p.id).claimTier(p, id, rewardTier),
+    unlockGold: (profileId, u) => mode(profileId) === 'local' ? u.gold : serverUnlockGold(u.id, u.tier, server?.rewards?.tiers(profileId)),
     claimQuest: (p, profileId, instanceId) => (p ? adapterOf(p.id) : local).claimQuest(profileId, instanceId),
     activated(profileId) { if (server) void server.svc.visit(profileId); },
     quests: profileId => server?.svc.quests(profileId),
   };
-  return { port, connect(svc) { server = { svc, adapter: serverAdapter(svc, d) }; } };
+  return { port, connect(svc, rewards) { server = { svc, adapter: serverAdapter(svc, d), rewards }; } };
 }

@@ -84,7 +84,7 @@ Metallic Gold is outside the four rarities and costs more than every other body 
 
 Purchases remain owned; price changes never refund/recharge. See Items for individual prices.
 
-Seasonal items sell only in season, with a notice such as "Winter only". Winter is December through February; every other season lasts at least 14 days ([windows](../cosmetics.md#seasonal-visitors)). Overlaps give each active season its own wardrobe tab and countdown. Ownership/equipment persist year-round. Out-of-season milestone items wait until the next completed game in season; level gold pays immediately. Wardrobe randomization draws only owned balls/colors. Purchases/rewards use the local calendar, independently of online scenery/debug season.
+Seasonal items sell only in season, with a notice such as "Winter only". Winter is December through February; every other holiday season lasts at least 14 days ([windows](../cosmetics.md#seasonal-visitors)). A theme week lasts 7 days, Monday to Sunday ([dates](../cosmetics.md#theme-weeks)); each year needs its own rows in `src/data/theme-weeks.ts`. Overlaps give each active season its own wardrobe tab and countdown. Ownership/equipment persist year-round. Out-of-season milestone items wait until the next completed game in season; level gold pays immediately. Wardrobe randomization draws only owned balls/colors. Purchases/rewards use the local calendar, independently of online scenery/debug season.
 
 ## Sets
 

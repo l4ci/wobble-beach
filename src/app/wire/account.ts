@@ -255,7 +255,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       careerWon,
     });
     economy = svc; resultQueue = queue; resultRefused = refused;
-    h.core.connectServer({ economy: svc, queue });
+    h.core.connectServer({ economy: svc, rewards: achievementRewards, queue });
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
     // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
     economyConsumer = () => { void queue.drain(); economyVisited = S.profile?.id ?? null; if (S.profile) void svc.visit(S.profile.id); };

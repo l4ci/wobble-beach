@@ -222,6 +222,13 @@ export interface VerifiedResult {
    * it and on AFK and departure endings, which credit no quest.
    */
   touches?: [number, number];
+  /**
+   * What the achievements read of the end state (#2937): the longest rally, the largest deficit each side had and its four-touch
+   * faults. Absent on results verified before it; an AFK or departure ending carries only the rally.
+   */
+  longest?: number;
+  deficits?: [number, number];
+  faults?: [number, number];
   ticks: number;
   playSeconds: number;
   checksum: number;
@@ -370,7 +377,8 @@ const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
-  && (v.touches === undefined || isPair(v.touches)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
+  && (v.touches === undefined || isPair(v.touches)) && (v.longest === undefined || isInt(v.longest, 0, MATCH_LOG_TICKS))
+  && (v.deficits === undefined || isPair(v.deficits)) && (v.faults === undefined || isPair(v.faults)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
   && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis))
   && (v.giver === undefined || v.giver === null || v.giver === 0 || v.giver === 1);
 
