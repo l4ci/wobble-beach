@@ -1,5 +1,5 @@
 import type { Arena } from '../config/arenas';
-import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, extraAtRest, flowerStep, SMASH_TICKS, TINT_TICKS, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
+import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, DRAGON_DIVE, DRAGON_UP, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, extraAtRest, flowerStep, KEEPER_THROW, SMASH_TICKS, TINT_TICKS, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
 import type { Rng } from '../sim/rng';
 import { rnd, type FxState } from './state';
 
@@ -50,7 +50,9 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
   const e = st.extra;
   e.ballX = match.ballX;
   const answer = def.tapSeconds * EXTRA_TICKS_PER_SECOND;
+  const answering = e.tap >= 0;
   e.tap = next(e.tap, answer);
+  if (e.id === 'keeper' && answering && e.tap < 0) e.turns++;
   e.ducks = e.ducks.map(ticks => next(ticks, answer));
   follow(e, match, reducedMotion);
   const goal = Math.max(flowerStep(match), e.step);
@@ -60,20 +62,22 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
   const length = def.seconds * EXTRA_TICKS_PER_SECOND;
   if (e.turn >= 0) {
     if (!reducedMotion && (stopped(e) || ++e.turn < e.end)) return;
-    if (e.turn >= WALK_END) e.turns++;   // a cat that never walked lies down where it was
+    if (e.id !== 'cat' || e.turn >= WALK_END) e.turns++;   // a cat that never walked lies down where it was
     e.turn = -1; e.wait = Math.round(EXTRA_TICKS_PER_SECOND * rnd(rng, ...EXTRA_BREAK_SECONDS));
-  } else if (e.wait > 0) e.wait--;
-  else if (!reducedMotion && free(length)) { e.turn = 0; e.end = length; }
+  } else if (e.turns >= (def.perMatch ?? Infinity)) return;
+  else if (e.wait > 0) e.wait--;
+  else if (!reducedMotion && e.tap < 0 && free(length)) { e.turn = 0; e.end = length; e.stop = DRAGON_UP * EXTRA_TICKS_PER_SECOND; }
 }
 
-/** The plan brings something during a turn, which only a jump of the match tick can do: the prairie dogs go down, the cat ends its walk. */
+/** The plan brings something during a turn, which only a jump of the match tick can do: the prairie dogs go down, the dragon dives, the keeper throws the catch back, the cat ends its walk. */
 export function leaveScene(st: FxState): void {
   const e = st.extra;
   if (e?.id === 'dogs' && e.turn >= 0) e.end = Math.min(e.end, e.turn < DOGS_UP * EXTRA_TICKS_PER_SECOND ? e.turn : e.turn + DOGS_LEAVE * EXTRA_TICKS_PER_SECOND);
+  else if (e?.id === 'dragon' || e?.id === 'keeper') e.end = Math.min(e.end, e.turn + (e.id === 'dragon' ? DRAGON_DIVE : KEEPER_THROW) * EXTRA_TICKS_PER_SECOND);
   else if (e && e.turn >= 0) e.end = Math.min(e.end, e.turn < WALK_START ? e.turn : Math.max(e.turn, WALK_END));
 }
 
-/** A tap on the figure; `part` says which prairie dog. False while the answer to the last one still runs or the cuckoo calls. */
+/** A tap on the figure; `part` says which prairie dog. False while the answer to the last one still runs, the cuckoo calls or the keeper has a catch. */
 export function tapExtra(st: FxState, part = 0): boolean {
   const e = st.extra;
   if (!e) return false;
@@ -82,7 +86,14 @@ export function tapExtra(st: FxState, part = 0): boolean {
     e.ducks = e.ducks.map((ticks, i) => (i === part ? 0 : ticks));
     return true;
   }
-  if (e.tap >= 0 || e.call >= 0) return false;
+  if (e.id === 'dragon') {
+    // Only the lily can be tapped, and not when it already leaves.
+    const up = DRAGON_UP * EXTRA_TICKS_PER_SECOND;
+    if (e.turn < 0 || e.turn >= e.stop || e.end < up + DRAGON_DIVE * EXTRA_TICKS_PER_SECOND) return false;
+    e.stop = e.turn; e.turn = up;
+    return true;
+  }
+  if (e.tap >= 0 || e.call >= 0 || (e.id === 'keeper' && e.turn >= 0)) return false;
   e.tap = 0;
   return true;
 }

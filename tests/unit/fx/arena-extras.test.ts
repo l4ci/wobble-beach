@@ -235,6 +235,65 @@ describe('when the plan brings a visitor', () => {
   });
 });
 
+describe('the dragon', () => {
+  it('comes at most twice in a match, and again in a new one', () => {
+    for (const seed of [1, 2, 3]) expect(turns('lake', seed, 15).list).toHaveLength(2);
+    const { st, env, tick } = world('lake');
+    tick(); st.extra!.turns = 2; st.extra!.wait = 0; tick(2 * 60 * SECOND);
+    expect(st.extra!.turn).toBe(-1);
+    env.match = { ...START, identity: 2 }; tick();
+    expect(st.extra).toMatchObject({ turns: 0, wait: 60 * SECOND - 1 });
+  });
+  it('comes up at once after a tap on the lily, and only then answers', () => {
+    const { st, tick } = world('lake');
+    tick();
+    expect(tapExtra(st)).toBe(false);
+    Object.assign(st.extra!, { turn: 120, end: 690 });
+    expect(tapExtra(st)).toBe(true);
+    expect(st.extra).toMatchObject({ turn: 324, stop: 120 });
+    expect(tapExtra(st)).toBe(false);
+  });
+  it('dives when the plan brings a visitor, and a tap does not call it back', () => {
+    const { st, tick } = world('lake');
+    tick(); Object.assign(st.extra!, { turn: 120, end: 690 });
+    leaveScene(st);
+    expect(tapExtra(st)).toBe(false);
+    tick(90);
+    expect(st.extra).toMatchObject({ turn: -1, turns: 1 });
+  });
+});
+
+describe('the lighthouse keeper', () => {
+  it('pulls out the next thing after a turn and after a tap', () => {
+    const { st, tick } = world('cove');
+    tick(); Object.assign(st.extra!, { turn: 0, end: 318 });
+    expect(tapExtra(st)).toBe(false);
+    tick(318);
+    expect(st.extra).toMatchObject({ turn: -1, turns: 1 });
+    expect(tapExtra(st)).toBe(true);
+    expect(tapExtra(st)).toBe(false);
+    tick(276);
+    expect(st.extra).toMatchObject({ tap: -1, turns: 2 });
+  });
+  it('starts no turn while the answer to a tap runs', () => {
+    const { st, tick } = world('cove');
+    tick(); tapExtra(st); st.extra!.wait = 0; tick(100);
+    expect(st.extra).toMatchObject({ turn: -1, tap: 100 });
+  });
+  it('answers a tap with reduced motion, but never fishes by itself', () => {
+    const { st, env, tick } = world('cove');
+    env.reducedMotion = true; tick(10 * 60 * SECOND);
+    expect(st.extra).toMatchObject({ turn: -1, turns: 0 });
+    expect(tapExtra(st)).toBe(true);
+  });
+  it('throws the catch back when the plan brings a visitor', () => {
+    const { st, tick } = world('cove');
+    tick(); Object.assign(st.extra!, { turn: 150, end: 318 });
+    leaveScene(st); tick(84);
+    expect(st.extra!.turn).toBe(-1);
+  });
+});
+
 describe('the cuckoo', () => {
   it('calls the number of the set in the set break, once per break, and not when it joins one', () => {
     const { st, env, tick } = world('snow');

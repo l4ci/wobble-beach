@@ -30,7 +30,7 @@ function stage(arena: Arena, { gimmicks = true, scale = PHONE.scale } = {}) {
 
 describe('tap spots', () => {
   it('finds the figure before the older target under it', () => {
-    for (const [arena, x, y] of [['city', 28, 127], ['moon', 59, 416], ['snow', 833, 372], ['jungle', 107, 235]] as const) {
+    for (const [arena, x, y] of [['city', 28, 127], ['moon', 59, 416], ['snow', 833, 372], ['jungle', 107, 235], ['cove', 133, 382]] as const) {
       const { art, front } = stage(arena);
       front(null);
       expect(art.tapExtra(x, y, PHONE.css)).toEqual({ id: ARENA_EXTRAS[arena]!.id, part: 0 });
@@ -161,5 +161,59 @@ describe('the cuckoo and the chameleon', () => {
     const { front } = stage('jungle');
     for (const reduced of [false, true]) expect(front(state('chameleon', { to: '#ff7a1a', tint: 78 }), 1, reduced)).toContain('#ff7a1a');
     expect(front(state('chameleon'))).not.toContain('#ff7a1a');
+  });
+});
+
+describe('the dragon and the lighthouse keeper', () => {
+  const lily = (more: Partial<ArenaExtra> = {}) => state('dragon', { turn: 180, end: 690, ...more });
+  /** Where the lily is, in art units, `swum` seconds into its swim of 81 phone pixels. */
+  const lilyX = (swum: number) => 930 - (81 - 15 * swum) / 0.65 / PHONE.scale;
+  it('shows nothing of the dragon between its turns', () => {
+    const { front } = stage('lake'), rest = front(null);
+    expect(front(state('dragon'))).toBe(rest);
+    expect(front(lily())).not.toBe(rest);
+    expect(rest).not.toContain('#6fce62');   // the green of the lily
+    expect(front(lily())).toContain('#6fce62');
+  });
+  it('has its tap spot on the swimming lily, until the dragon comes up', () => {
+    const { art, front } = stage('lake');
+    front(null);
+    expect(art.tapExtra(lilyX(3), 410, PHONE.css)).toBeNull();
+    front(lily());
+    expect(art.tapExtra(lilyX(3), 410, PHONE.css)).toEqual({ id: 'dragon', part: 0 });
+    front(lily({ turn: 400, stop: 180 }));
+    expect(art.tapExtra(lilyX(3), 410, PHONE.css)).toBeNull();
+  });
+  it('does not come up any more when the dive has begun', () => {
+    const { front } = stage('lake'), colour = '#ffb84d';
+    expect(front(lily({ turn: 420 }))).toContain('#ff8d9d');
+    // The turn ends 0.1 seconds before the dragon would come up: no head shows until it is over.
+    for (let turn = 318; turn < 318 + 90; turn += 6) expect(front(lily({ turn, end: 318 + 90 }))).not.toContain('#ff8d9d');
+    expect(front(lily({ turn: 318, end: 318 + 90 }))).toContain(colour);
+  });
+  it('keeps both figures clear of the flag poles at every width', () => {
+    // Upright, around 0.86 where the pole stands at the edge of the art, a desktop, the widths at which a pole crosses the keeper, and a phone.
+    for (const scale of [0.8, 0.86, 0.96, 1.04, 1.1, 1.17, 1.24, 1.3]) {
+      const px = 1 / 0.65 / scale, left = 500 - 400 / scale, right = 500 + 400 / scale;
+      const cove = stage('cove', { scale }), lake = stage('lake', { scale });
+      cove.front(null); lake.front(lily({ turn: 323 }));
+      const middle = (art: ReturnType<typeof stage>['art'], y: number) => {
+        const hits = Array.from({ length: 1000 }, (_, x) => x).filter(x => art.tapExtra(x, y, 0.65));
+        return (hits[0]! + hits.at(-1)!) / 2;
+      };
+      const keeper = middle(cove.art, 382), dragon = middle(lake.art, 410);
+      expect(left < keeper - 25 * px || left > keeper + 40 * px, `keeper at ${scale.toFixed(2)}`).toBe(true);
+      expect(Math.abs(dragon - right) > 17 * px, `dragon at ${scale.toFixed(2)}`).toBe(true);
+      expect(dragon + 17 * px, `dragon inside the art at ${scale.toFixed(2)}`).toBeLessThan(1002);
+    }
+  });
+  it('holds up another thing each time, with reduced motion too', () => {
+    const { front } = stage('cove');
+    for (const reduced of [false, true]) {
+      const seen = [0, 1, 2, 3].map(turns => front(state('keeper', { tap: 120, turns }), 1, reduced));
+      expect(new Set(seen).size).toBe(4);
+      expect(front(state('keeper', { tap: 120, turns: 4 }), 1, reduced)).toBe(seen[0]);
+    }
+    expect(front(state('keeper', { tap: 60 }), 1, true)).toBe(front(state('keeper', { tap: 200 }), 2, true));
   });
 });

@@ -1,25 +1,33 @@
 import type { Arena } from './arenas';
 
 /** One small figure per arena beside the court (#2943). It never touches the match and it is no part of the scenery plan. */
-export type ArenaExtraId = 'cat' | 'flower' | 'dogs' | 'cuckoo' | 'chameleon';
+export type ArenaExtraId = 'cat' | 'flower' | 'dogs' | 'cuckoo' | 'chameleon' | 'dragon' | 'keeper';
 export interface ArenaExtraDef {
   id: ArenaExtraId;
   /** Length of a turn that starts by itself. Absent: the figure only answers the match or a tap. */
   seconds?: number;
   /** How long the answer to a tap runs. Another tap in this time does nothing. */
   tapSeconds: number;
+  /** Most turns that start in one match. */
+  perMatch?: number;
 }
 /** The walk of the cat across the roof, in seconds of its turn. A tap stops it for the length of a hop. */
 export const CAT_WALK = [4, 8] as const;
 export const CAT_HOP_SECONDS = 0.5;
 /** When the first prairie dog comes up, and the last seconds of a turn, in which all of them go down. */
 export const DOGS_UP = 0.6, DOGS_LEAVE = 0.98;
+/** The dragon swims under its water lily for so long before it comes up, and needs the last seconds of a turn to dive. A tap brings it up at once. */
+export const DRAGON_UP = 5.4, DRAGON_DIVE = 1.5;
+/** The float of the keeper bobs before a catch, and the keeper throws the catch back in the last seconds. */
+export const KEEPER_BITE = 0.7, KEEPER_THROW = 1.4;
 export const ARENA_EXTRAS: Partial<Record<Arena, ArenaExtraDef>> = {
   city: { id: 'cat', seconds: 12.6, tapSeconds: 2.6 },
   moon: { id: 'flower', tapSeconds: 1.8 },
   canyon: { id: 'dogs', seconds: 12.3, tapSeconds: 2.1 },
   snow: { id: 'cuckoo', tapSeconds: 2.15 },
   jungle: { id: 'chameleon', tapSeconds: 3.4 },
+  lake: { id: 'dragon', seconds: 11.5, tapSeconds: 1, perMatch: 2 },
+  cove: { id: 'keeper', seconds: KEEPER_BITE + 4.6, tapSeconds: 4.6 },
 };
 
 /** Decor ticks per second: the extras age with the decor, like the actors. */
@@ -61,7 +69,9 @@ export interface ArenaExtra {
   turn: number;
   /** Decor ticks at which the running turn is over; earlier than usual when the plan brings a visitor. */
   end: number;
-  /** Finished turns. The cat walks the other way on every second one. */
+  /** Tick of the turn at which the water lily stops; earlier than usual after a tap. */
+  stop: number;
+  /** Finished turns. The cat walks the other way on every second one, and the keeper pulls out the next thing (a tap counts there too). */
   turns: number;
   /** Decor ticks until the next turn may begin. */
   wait: number;
@@ -91,7 +101,7 @@ export interface ArenaExtra {
 
 /** A figure at rest: menus, replays and the first tick of a match. */
 export const extraAtRest = (id: ArenaExtraId): ArenaExtra => ({
-  id, match: 1, turn: -1, end: 0, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400,
+  id, match: 1, turn: -1, end: 0, stop: DRAGON_UP * EXTRA_TICKS_PER_SECOND, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400,
   smashes: 0, setBreak: 0, smash: -1, ducks: [-1, -1, -1], call: -1, calls: 0, tint: TINT_TICKS,
 });
 

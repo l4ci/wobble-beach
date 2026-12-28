@@ -1,5 +1,5 @@
 import type { Arena } from '../../config/arenas';
-import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, EXTRA_TICKS_PER_SECOND, extraAtRest, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
+import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_LEAVE, DOGS_UP, DRAGON_DIVE, DRAGON_UP, EXTRA_TICKS_PER_SECOND, extraAtRest, KEEPER_BITE, KEEPER_THROW, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
 import { brushes } from './brushes';
 
 const { sin, cos, PI, min, max, floor } = Math;
@@ -41,6 +41,10 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
   /** The prairie dogs move left along the rock as far as the last one needs to stay over it, and beside the flag pole where one stands there. */
   const pole = 500 - 400 / sceneScale, aside = max(0, DOGS[2].x + 10 * SIZE / sceneScale - (pole > 60 ? min(89, pole - 4) : 89));
   const pack = DOGS.map(dog => ({ ...dog, x: dog.x - aside, y: dog.y - aside * 0.35 }));
+  /** The dragon comes up here, at the right edge, and beside the flag pole where that stands in its way. The keeper keeps clear of the left one. */
+  const px = SIZE / sceneScale, rightPole = 500 + 400 / sceneScale;
+  const dragonX = Math.abs(930 - rightPole) > 20 * px ? 930 : rightPole + (rightPole + 38 * px < 1000 ? 20 : -20) * px;
+  const keeperX = pole < 133 - 28 * px || pole > 133 + 42 * px ? 133 : pole - 43 * px > 110 ? pole - 43 * px : pole + 30 * px;
   /** With reduced motion a tap is answered by a picture that stands still as long as the answer runs. */
   let answered = false;
   const seconds = (ticks: number) => ticks / EXTRA_TICKS_PER_SECOND;
@@ -263,7 +267,87 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     }
   }
 
-  const FIGURES: Record<ArenaExtraId, (clock: number) => void> = { cat, flower, dogs, cuckoo, chameleon };
+  function dragon() {
+    if (shown.turn < 0) return;
+    // `own` is the time on the water; a tap skips the rest of the swim. The dive ends the turn, also when that ends early, and nothing comes up after it began.
+    const t = seconds(shown.turn), stop = seconds(shown.stop), dive = seconds(shown.end) - DRAGON_DIVE, grown = min(t, dive), own = grown < stop ? grown : max(stop, grown - DRAGON_UP + stop);
+    const rise = span(grown, DRAGON_UP, 6.5) * (1 - span(t, dive, dive + 1.1)), show = span(own, 0, 0.9) * (1 - span(t, dive + 1.1, dive + 1.5));
+    const skin = night ? '#3fa99a' : '#36b795', dark = night ? '#23667a' : '#1f8579', pale = '#e9f7b6', h = 43 * rise, lean = sin(t * 1.3) * 1.2 * rise;
+    const ring = (x: number, w: number, a = 0.75) => alpha(a * show, () => oval(x, 1.4, w, 2.6, null, 0, night ? '#bfe4ff' : '#f4ffff', 1.3));
+    ctx.save(); ctx.beginPath(); ctx.rect(-80, -90, 160, 91); ctx.clip();
+    for (const i of [0, 1]) {
+      const x = -26 - i * 22, up = (9 - 2 * i) * span(own, 1.6, 2.8) * (1 - span(t, dive, dive + 0.8)) * (0.75 + 0.25 * sin(t * 2.6 - i * 1.3));
+      if (up < 0.3) continue;
+      oval(x, 2, 10.5 - i * 1.5, up + 2, skin, 0, ink, 1.3);
+      for (const q of [-4, 0, 4]) { const y = Math.abs(q) / 2 - up; poly('#ffb84d', x + q - 2, y + 1, x + q, y - 4, x + q + 2, y + 1); }
+    }
+    if (h > 0.5) {
+      path(`M-8 4C-9 ${-h * 0.4} ${lean - 5} ${-h * 0.6} ${lean - 5} ${6 - h}H${6 + lean}C${7 + lean} ${-h * 0.6} 10 ${-h * 0.4} 9 4Z`, skin, ink, 1.4);
+      for (let y = 8; y < h - 8; y += 8) line(pale, 2.2, -3, -y, 4, -y);
+      const look = t < 8 ? sin((t - 6.5) * 2) * 2.2 * span(t, 6.5, 6.9) : 0;
+      local(lean, -h, 1.1, () => {
+        for (const s of [-1, 1]) path(`M${s * 8} 0q${s * 8} -5 ${s * 9} 3q0 3 ${-s * 8} 1Z`, '#ffb84d', ink, 1);
+        oval(0, 1, 10, 8, skin, 0, ink, 1.4); oval(look * 0.4, 5.4, 8, 5, pale, 0, ink, 1);
+        for (const s of [-1, 1]) {
+          if (s > 0 && t > 8.6 && t < 9.1) path('M2 -1q2 -2 4 0', null, ink, 1.3);
+          else { dot(s * 4, -1.4, 2.7, '#fff'); dot(s * 4 + look * 0.5, -1.2, 1.5, ink); }
+          dot(s * 2 + look * 0.4, 3.6, 0.7, dark);
+          alpha(span(t, 7.8, 8.4) * 0.85, () => oval(s * 7, 3.6, 2.4, 1.5, '#ff8d9d'));
+        }
+        path(`M${look * 0.4 - 3} 7q3 2.4 6 0`, null, ink, 1.2);
+      });
+    }
+    ctx.restore();
+    // The lily is the hat.
+    alpha(show, () => local(lean, -h - 11.6 * rise + sin(t * 2) * 0.7 * (1 - rise), 1.12, () => {
+      oval(0, 1.6, 13, 3.6, '#1c6a55'); oval(0, 0, 13, 3.6, night ? '#4fa768' : '#6fce62', 0, ink, 1.2); line(ink, 1, 1, 0.4, 11, 2.2);
+      for (const a of [-1, -0.5, 0, 0.5, 1]) oval(a * 5, Math.abs(a) * 1.5 - 4.4, 2.3, 4.8, a % 1 ? '#ff9fc0' : '#ffc7da', a * 0.85, '#a8406d', 0.7);
+      dot(0, -3, 1.7, '#ffd75a');
+    }));
+    ring(0, rise < 0.5 ? 16 + sin(t * 3) : 17 + 2 * sin(t * 4));
+    for (const i of [0, 1]) if (own > 2.4 && t < dive + 0.4) ring(-26 - i * 22, 13 - i * 2, 0.5);
+    for (let i = 0; i < 6; i++) {
+      const u = (t - (t > dive ? dive : 4.6)) * 1.1 - i * 0.13, r = 1.2 + i % 3 * 0.7;
+      if (u > 0 && u < 1) alpha((1 - u) * show, () => oval(i * 4 - 9, -u * 9, r, r, '#ffffff55', 0, '#f4ffff', 0.9));
+    }
+  }
+
+  const CATCHES = [
+    () => { path('M-5 -8H3V1Q10 1 10 6V8H-5Z', '#8a5a3a', ink, 1.3); rect(-6, 7, 17, 2.6, '#4d3328', 1); line('#ffd98a', 1.3, -3, -3, 2, -3); },
+    () => { oval(0, 3, 8.6, 5.8, '#ffd23f', 0, ink, 1.2); oval(5, -4, 5, 4.8, '#ffd23f', 0, ink, 1.2); poly('#ff8a2b', 9, -5, 14.5, -3.4, 9, -1.8); dot(6.4, -5, 1.1, ink); path('M-4 2q4 4 7 0', null, '#d99a1a', 1.3); },
+    (u: number) => local(0, 2, 1, () => { poly('#ff8a5c', -5, 0, -11, -5, -10, 5); oval(0, 0, 7, 4.2, '#ff8a5c', 0, ink, 1.2); dot(3.4, -1, 1.2, ink); }, sin(u * 22) * 0.35 - 1.3),
+    () => { path('M-4 -8H4V3Q11 5 9 10Q2 12 -4 7Z', '#ff6b7f', ink, 1.2); for (const y of [-5, -1, 3]) line('#fff', 1.8, -3, y, 3.4, y); },
+  ];
+  function keeper(clock: number) {
+    const t = still ? 1 : clock, tapped = shown.tap >= 0, turn = seconds(shown.turn) - KEEPER_BITE, busy = tapped || shown.turn >= 0;
+    const u = answered ? 2 : tapped ? seconds(shown.tap) : turn, end = tapped ? ARENA_EXTRAS.cove!.tapSeconds : seconds(shown.end) - KEEPER_BITE, back = end - KEEPER_THROW;
+    const active = busy && u >= 0, up = active ? span(min(u, back), 0.15, 1) * (1 - span(u, back, back + 0.55)) : 0;
+    const dip = 25 + (busy && !active ? 3 * hold(u, -KEEPER_BITE, 0.1, 0.12) : 0), tipX = 34 - 7 * up, tipY = dip * 0.6 - 46 - 7 * up;
+    const x = 37 - 16 * up + sin(u * 5) * 1.6 * up, y = 25 - 40 * up;
+    if (night) { glow(-20, -7, 30, '#ffcf6699'); rect(-23.5, -13, 7, 10, '#ffe28a', 2, ink, 1.2); path('M-23 -13q3 -6 6 0', null, ink, 1.2); }
+    else { path('M-25 -9L-16 -9L-17.5 -1H-23.5Z', '#5aa7e0', ink, 1.2); path('M-25 -9q4.5 -9 9 0', null, ink, 1); }
+    local(0, 0, 0.86, () => {
+      oval(9, -2, 7, 3.4, '#24507f', 0, ink, 1.2); oval(15, -1, 3.6, 2.6, '#e9b23c', 0, ink, 1.1);
+      path('M-11 -9C-11 -17 -8 -18 -8 -26C-8 -33 8 -33 8 -26C8 -18 11 -17 11 -9C11 3 -11 3 -11 -9Z', '#f0b48a', ink, 1.3);
+      path('M-10.4 -10C-4 -14 4 -14 10.4 -10C10.4 1.6 -10.4 1.6 -10.4 -10Z', '#2d6ccb');
+      const look = active && u < back + 0.2 ? 1.3 : 1;
+      for (const q of [-3.2, 3.2]) if (t % 4 < 0.15) path(`M${q + look - 1.7} -23q1.7 -1.8 3.4 0`, null, ink, 1.1); else { dot(q + look * 0.6, -23.4, 2.3, '#fff'); dot(q + look, -23.2, 1.25, ink); }
+      path('M-7.4 -20Q-6 -10 0 -9.6Q6 -10 7.4 -20Q3 -16.6 0 -17.2Q-3 -16.6 -7.4 -20Z', '#fbfbff', ink, 1);
+      path('M-9 -28Q-8 -36 0 -36Q8 -36 9 -28Z', '#2d6ccb', ink, 1.2); path('M-10 -28H13Q12 -25.6 6 -26H-10Z', '#1f3c78', ink, 1); dot(0, -32, 1.7, '#ffd04a');
+    });
+    line(ink, 3, 7, -11, tipX, tipY); line('#c98b4c', 1.6, 7, -11, tipX, tipY); dot(8, -11.4, 2.8, '#2d6ccb');
+    path(`M${tipX} ${tipY}Q${(tipX + x) / 2 + 3 * (1 - up)} ${(tipY + y) / 2} ${x} ${y - (up > 0.05 ? 8 : 3)}`, null, night ? '#e5edff' : '#fff', 0.9);
+    if (up > 0.05) local(x, y, 1.02, () => CATCHES[shown.turns % 4]!(u), sin(u * 4) * 0.13 * up);
+    else { const bob = dip - 1 + sin(t * 2.4) * 0.7; oval(37, bob, 2.8, 3.4, '#ef4b3c', 0, ink, 1); rect(34.5, bob - 0.2, 5, 1.5, '#fff'); }
+    const splash = !active || back < 0 ? -1 : u < 0.6 ? u / 0.6 : (u - back - 0.4) / 0.7;
+    if (splash >= 0 && splash < 1) alpha(1 - splash, () => {
+      oval(37, 26, 5 + 13 * splash, 1.6 + 2.6 * splash, null, 0, '#f4ffff', 1.5);
+      for (let i = -2; i < 3; i++) dot(37 + i * 4.4 * (1 + splash), 25 - sin(splash * PI) * (9 + i % 2 * 5), 1.4, '#f4ffff');
+    });
+    alpha(0.7, () => oval(37, 27, 6 + sin(t * 2.4), 1.5, null, 0, '#f4ffff', 1));
+  }
+
+  const FIGURES: Record<ArenaExtraId, (clock: number) => void> = { cat, flower, dogs, cuckoo, chameleon, dragon, keeper };
   /** Foot of the figure in the art, and how far above it the middle of the tap spot is. */
   function place(): { x: number; y: number; up: number } {
     switch (id) {
@@ -271,6 +355,8 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
       case 'dogs': return { x: DOGS[0].x, y: DOGS[0].y, up: 14 };
       case 'cuckoo': return { x: 833, y: 372, up: 0 };
       case 'chameleon': return { x: 107, y: 242, up: 8 };
+      case 'dragon': return { x: dragonX + (15 * min(seconds(shown.turn), seconds(shown.stop)) - 15 * DRAGON_UP) * px, y: 425, up: 10 };
+      case 'keeper': return { x: keeperX, y: 402, up: 13 };
       default: return { x: flowerX, y: 448, up: 21 };
     }
   }
@@ -292,6 +378,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
           .filter(dog => dog.up > 0.3 && dog.away < DOG_RADIUS / viewScale).sort((a, b) => a.away - b.away)[0];
         return near ? { id, part: near.part } : null;
       }
+      if (id === 'dragon' && (shown.turn < 0 || shown.turn >= shown.stop)) return null;   // only the lily, before the dragon comes up
       const at = place();
       return Math.hypot((x - at.x) * sceneScale, y - at.y + at.up * SIZE) < TAP_RADIUS / viewScale ? { id, part: 0 } : null;
     },
