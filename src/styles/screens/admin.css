@@ -38,6 +38,7 @@
   #m-admin .tabrow{flex-wrap:wrap;row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w));width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
   #m-admin .tabrow [role=tab]{flex:1 1 auto;height:auto;padding:8px 2px;font-size:12px;border-radius:12px}
   #m-admin .admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  [data-connections] .admin-tile:last-child:nth-child(odd){grid-column:1/-1}
   #admin-account-list dt{font-size:clamp(10px,3.7cqi,13px)}
   .admin-tile{padding:8px}
   .admin-tile dd{font-size:26px}

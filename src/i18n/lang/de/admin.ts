@@ -36,7 +36,7 @@ export const deAdmin = {
   'admin.connections.outcomes': 'Verbindungen · letzte {days} UTC-Tage',
   'admin.connections.share': 'Über das Relay',
   'admin.connections.of': '{relayed} von {opened} Verbindungen',
-  'admin.connections.failed': 'Fehlgeschlagene Verbindungen',
+  'admin.connections.failed': 'Fehlversuche',
   'admin.connections.unsure': 'Der Anteil ist noch nicht verlässlich: weniger als {min} Verbindungen.',
   'admin.connections.outcomesHint': 'Beide Spieler eines Matches melden sich, deshalb zählt ein Match meist doppelt. Manche Meldungen gehen verloren, die echten Zahlen sind also höher.',
   'admin.connections.reasons': 'Fehlgeschlagene Verbindungen nach Grund',

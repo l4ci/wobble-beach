@@ -13,7 +13,7 @@ export const daAdmin = {
   'admin.connections.active.own': 'Vores eget relay',
   'admin.connections.active.none': 'Intet',
   'admin.connections.access': 'Ny relayadgang',
-  'admin.connections.access.on': 'Tilgængelig',
+  'admin.connections.access.on': 'Klar',
   'admin.connections.access.starting': 'Starter',
   'admin.connections.access.stopped': 'Stoppet',
   'admin.connections.singles': 'Enkelte forespørgsler via vores eget relay',
