@@ -8,7 +8,7 @@ import type { OnlineEvent } from './online-terminal';
 import { pointReasonText } from './hud-text';
 import { clearReason, clearZoom, queueZoom, showReason, showScoreFx, showTimedZoom, showZoom, type HudState } from './hud-state';
 import { POINT_PAUSE_TICKS } from '../sim/rules';
-import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
+import { resetFaces, setFace, setSideFace, forceFace, clearFace, type Faces } from './faces';
 
 /** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
 const POINT_FACE_FRAMES = 85;
@@ -27,7 +27,8 @@ export interface EffectSinks {
   /** Confirmed contact only; app samples the post-tick match without modifying the wire events. */
   onBallContact?(event: Extract<SimEvent, { kind: 'hit' | 'wall' | 'net' | 'point' }>): void;
   hud: HudState;
-  faces: [FaceState, FaceState];
+  /** Per side, or per place in a team match (#3000). */
+  faces: Faces;
   mode(): GameMode;
   rand(): number;
   /** The one person this match is shown to lost to `winner` (#2887). False for two people on one device, bots only and a viewer without a side. */
@@ -80,23 +81,23 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
   for (const e of events) {
     if (e.kind === 'hit' || e.kind === 'wall' || e.kind === 'net' || e.kind === 'point') s.onBallContact?.(e);
     switch (e.kind) {
-      case 'jump': s.jumpSound(e.idx); s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
-      case 'land': s.landSound(e.idx); s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
+      case 'jump': s.jumpSound(e.idx); s.sandSpray(e.x, 8, false); setFace(s.faces, e.place ?? e.idx, 'jump', -1); break;
+      case 'land': s.landSound(e.idx); s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.place ?? e.idx, 'jump'); break;
       case 'hit': {
-        const idx = e.idx;
-        if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.hitSound(idx, true); s.buzz(25); }
+        const idx = e.idx, place = e.place ?? idx;
+        if (e.smash) { setFace(s.faces, place, 'smash', 20); s.hitSound(idx, true); s.buzz(25); }
         else { s.hitSound(idx, false); s.buzz(12); }
-        s.spawnParticles(e.x, e.y, s.blobColor(idx), e.smash ? 12 : 6);
+        s.spawnParticles(e.x, e.y, s.blobColor(place), e.smash ? 12 : 6);
         break;
       }
       case 'move': {   // playtest moves (#2982): existing sounds and particles
-        const { idx, x, y } = e;
+        const { idx, x, y } = e, place = e.place ?? idx;
         if (e.move === 'swing') { s.jumpSound(idx); s.spawnParticles(x, y - 70, '#ffffff', 5); }
         else if (e.move === 'spike') s.spawnParticles(x, y, '#ffd21f', 18);
         else if (e.move === 'weak') s.spawnParticles(x, y, '#9aa3b5', 5);
-        else if (e.move === 'dive') { s.landSound(idx); s.sandSpray(x, 18, true); setFace(s.faces, idx, 'smash', 20); }
+        else if (e.move === 'dive') { s.landSound(idx); s.sandSpray(x, 18, true); setFace(s.faces, place, 'smash', 20); }
         else if (e.move === 'slide') s.sandSpray(x, 5, false);
-        else if (e.move === 'down') setFace(s.faces, idx, 'lost', 30);
+        else if (e.move === 'down') setFace(s.faces, place, 'lost', 30);
         else if (e.move === 'save') s.spawnParticles(x, y, '#ffd21f', 8);
         break;
       }
@@ -123,13 +124,13 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         break;
       }
       case 'setEnd': {
-        setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1);
+        setSideFace(s.faces, e.winner, 'cheer', -1); setSideFace(s.faces, (1 - e.winner) as Side, 'lost', -1);
         const name = s.nameOf(e.winner).toUpperCase();
         showZoom(hud, t('hud.setWin', { name, n: e.setNumber }), s.blobColor(e.winner), true);
         hud.zoomFx!.setAnnouncement = { name, setNumber: e.setNumber };
         clearReason(hud); break;
       }
-      case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
+      case 'gameOver': setSideFace(s.faces, e.winner, 'cheer', -1); setSideFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(e.n); break;
       case 'serveStart': {

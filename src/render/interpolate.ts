@@ -1,12 +1,12 @@
-import type { BlobCosmetic, MatchState } from '../sim/types';
+import type { BlobCosmetic, MatchState, PerPlace } from '../sim/types';
 
 type Pt = { x: number; y: number };
 type BlobSnapshot = Pt & { cos: BlobCosmetic; drawnCos: BlobCosmetic };
 const COSMETIC_FIELDS = ['wob', 'wobT', 'sway', 'shrinkT'] as const;
 /** Structural presentation input supplied by app; render does not depend on the network layer. */
-type PreviousPositions = { readonly frame: number; readonly ball: Readonly<Pt>; readonly blobs: readonly [Readonly<Pt>, Readonly<Pt>] };
+type PreviousPositions = { readonly frame: number; readonly ball: Readonly<Pt>; readonly blobs: readonly [Readonly<Pt>, Readonly<Pt>, ...Readonly<Pt>[]] };
 /** Positions of the shown match at the start of the newest tick (render-side copy; the sim never sees it). */
-export interface PositionSnapshot { src: MatchState; frame: number; phase: MatchState['phase']; ball: Pt & { ang: number }; blobs: [BlobSnapshot, BlobSnapshot]; trail: Pt[] }
+export interface PositionSnapshot { src: MatchState; frame: number; phase: MatchState['phase']; ball: Pt & { ang: number }; blobs: PerPlace<BlobSnapshot>; trail: Pt[] }
 
 /** Largest per-tick move that still counts as motion; anything above is a teleport and is drawn unblended (ball smash < 40, blob dash < 20). */
 const MAX_BALL_STEP = 60, MAX_BLOB_STEP = 30;
@@ -17,7 +17,7 @@ const snapshotBlob = (b: MatchState['blobs'][number]): BlobSnapshot => ({ x: b.x
 
 export function snapshotPositions(m: MatchState): PositionSnapshot {
   return { src: m, frame: m.frame, phase: m.phase, ball: { x: m.ball.x, y: m.ball.y, ang: m.ball.ang },
-    blobs: [snapshotBlob(m.blobs[0]), snapshotBlob(m.blobs[1])], trail: m.trail.map(p => ({ x: p.x, y: p.y })) };
+    blobs: m.blobs.map(snapshotBlob) as PerPlace<BlobSnapshot>, trail: m.trail.map(p => ({ x: p.x, y: p.y })) };
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -29,7 +29,7 @@ function continuous(m: MatchState, prev: PositionSnapshot): boolean {
   if (prev.src !== m || m.frame !== prev.frame + 1) return false;   // other match, replay seek, prediction correction
   if (m.trail.length < prev.trail.length) return false;             // resetPositions clears the trail
   if (m.phase !== prev.phase && RESET_PHASES.includes(m.phase)) return false;
-  return dist(prev.ball, m.ball) <= MAX_BALL_STEP && dist(prev.blobs[0], m.blobs[0]) <= MAX_BLOB_STEP && dist(prev.blobs[1], m.blobs[1]) <= MAX_BLOB_STEP;
+  return dist(prev.ball, m.ball) <= MAX_BALL_STEP && m.blobs.length === prev.blobs.length && m.blobs.every((b, p) => dist(prev.blobs[p]!, b) <= MAX_BLOB_STEP);
 }
 
 /**
@@ -42,8 +42,8 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
   if (!prev || alpha >= 1 || !continuous(m, prev)) return m;
   const a = Math.max(0, alpha);
   const ball = { ...m.ball, x: lerp(prev.ball.x, m.ball.x, a), y: lerp(prev.ball.y, m.ball.y, a), ang: lerp(prev.ball.ang, m.ball.ang, a) };
-  const blob = (i: 0 | 1) => {
-    const before = prev.blobs[i], current = m.blobs[i], cos = before.drawnCos;
+  const blob = (current: MatchState['blobs'][number], i: number) => {
+    const before = prev.blobs[i]!, cos = before.drawnCos;
     Object.assign(cos, current.cos);
     for (const key of COSMETIC_FIELDS) cos[key] = lerp(before.cos[key], current.cos[key], a);
     for (const key of ['low', 'long'] as const) { const now = current.cos[key]; if (now === undefined) delete cos[key]; else cos[key] = lerp(before.cos[key] ?? now, now, a); }   // playtest moves (#2982)
@@ -58,7 +58,7 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
     return q ? { x: lerp(q.x, p.x, a), y: lerp(q.y, p.y, a) } : p;
   });
   if (n > 0 && m.phase === 'play') trail[n - 1] = { x: ball.x, y: ball.y };
-  return { ...m, frame: lerp(prev.frame, m.frame, a), ball, blobs: [blob(0), blob(1)], trail };
+  return { ...m, frame: lerp(prev.frame, m.frame, a), ball, blobs: m.blobs.map(blob) as MatchState['blobs'], trail };
 }
 
 /** Ticks over which a prediction correction is blended into the drawing, the correction tick included. */

@@ -1,3 +1,4 @@
+import { TEAM_W } from '../config/tower';
 import { setHistory } from '../sim/set-history';
 import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
 import { GROUND, TICK_HZ, W, LABEL_FONT } from '../config/constants';
@@ -25,6 +26,8 @@ export interface HudRules {
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
+  /** A team match (#3000); `Scene` has its looks. */
+  team?: object;
   ballStyle: BallStyle;
   /** Safe-area top inset in app-local CSS pixels, supplied by the app boundary. */
   hudSafeTop?: number;
@@ -214,7 +217,9 @@ function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: Mat
 }
 /** Top-edge preview, also over the score (#2870): CSS minimums remain readable when the court is scaled down. */
 function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
-  const { match, view, rules } = s, { ball } = match;
+  const { match, view, rules } = s, k = W / TEAM_W, real = match.ball;
+  // The wide court of a team match (#3000) is drawn smaller, about the ground (`drawFrame`).
+  const ball = s.team ? { ...real, x: real.x * k, y: GROUND + (real.y - GROUND) * k } : real;
   if (match.phase !== 'play' || ball.y >= view.y0 - rules.ballR) return;
   // view.s is CSS pixels per world unit; drawFrame applies DPR separately to the canvas transform.
   const radius = Math.max(rules.ballR / 2, 14 / view.s);

@@ -146,7 +146,7 @@ function replayCard(doc: ReplayDoc, i: number, playable: boolean, canOpen: boole
         ${canOpen ? round(`data-replay-open="${esc(doc.id)}"`, `${t('screens.replayViewer.play')}: ${name}`, PLAY_ICON) : ''}
         ${round(`id="rp-more-${i}" data-replay-more="${i}"`, `${t('screens.replays.more')}: ${name}`, MORE_ICON)}</div>
       <div class="rp-acts" id="rp-acts-${i}" hidden>
-        ${canShare ? `<button type="button" class="btn" data-replay-share="${esc(doc.id)}">${esc(t('screens.replays.share'))}</button>` : ''}
+        ${canShare && !doc.rules.team ? `<button type="button" class="btn" data-replay-share="${esc(doc.id)}">${esc(t('screens.replays.share'))}</button>` : ''}
         ${del}
         ${round(`data-replay-less="${i}"`, t('screens.common.close'), CLOSE_ICON)}</div>
     </article>`;

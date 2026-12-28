@@ -1,3 +1,6 @@
+import { teamMatch } from '../../game/team-match';
+import { GROUND, W } from '../../config/constants';
+import { TEAM_W } from '../../config/tower';
 import { bonusRunLoader } from '../bonus-run-load';
 import { weekendBonusAt } from '@wobble/shared';
 import { createMatchDay, createSeasons } from '../seasons';
@@ -106,7 +109,7 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen' | 'bonusRunScreen'>;
+  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen' | 'teamScreen' | 'bonusRunScreen'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -181,7 +184,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterTeam: () => { h.profileScreens.teamScreen.open(); }, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => { lifecycle.started(mode, how); if (runMatch(S)) h.profileScreens.bonusRunScreen.started(); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),
@@ -214,7 +217,8 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, seasons: h.seasons, pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
-    burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
+    // Confetti is drawn on the normal court, a team match (#3000) on a wider one about the ground (`drawFrame`).
+    burstConfetti: (x, y, colors, n) => { const k = teamMatch(S) ? W / TEAM_W : 1; fxBurstConfetti(fxState, h.fxRng, fx.particles, x * k, GROUND + (y - GROUND) * k, colors, n); },
     buzz, recordBotWatchTime,
     recordProfileGame: (winner, ms) => {
       if (runMatch(S)) h.runEnds(RUN_END_MS);
@@ -244,12 +248,12 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
   return {
-    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: side => touchLimit(G.matchConfig(app), side), blobColor: i => blobs[i].color, nameOf,
+    hud, faces: [...S.faces, ...S.mateFaces], mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: side => touchLimit(G.matchConfig(app), side), blobColor: i => blobs[i].color, nameOf,
     matchPoint: () => matchPointSides(S.match, G.matchConfig(app)).length > 0,   // the post-tick (online: confirmed) match
     ...gameSounds, ...createMatchAudio(app, gameSounds, crowd), buzz,
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
-    landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
+    landNear: x => reactToLanding(fxState, fxRng, fx.particles, teamMatch(S) ? x * W / TEAM_W : x),
     onMatchEnd: e => { void endMatch(e); releasePointerLock(); },
     trackOnlineStreak,
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),

@@ -103,6 +103,13 @@ it.each(['2p', 'bot', 'tournament', 'online'] as const)('%s uses semantic resume
   expect(f.actions.online.leave).not.toHaveBeenCalled();
 });
 
+it('a team match (#3000) counts nowhere: Give up asks no question about a loss', () => {
+  const f = fixture('bot');
+  (f.ctx.query.matchOverview as { team?: boolean }).team = true;
+  f.nodes.get('p-main')!.click();
+  expect(f.actions.giveUp).toHaveBeenCalledOnce();
+});
+
 // #2412: online, Give up ends the match for both players on the online end screen and keeps the link; only after the result Leave closes it.
 describe('online give up', () => {
   it('a running match is given up: no leave, no jump to the menu (the end board opens by the match phase)', () => {

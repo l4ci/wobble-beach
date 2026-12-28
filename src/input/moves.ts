@@ -7,14 +7,14 @@ import type { MovesInput } from './moves-port';
 import { newStickDown, stickDownStep, type StickDown } from './stick-down';
 
 /** Ticks in which the second crouch press must follow the first to ask for a dive (0.3 s). */
-const TAP_TICKS = 18;
+export const TAP_TICKS = 18;
 /** Sideways px of the stick that still count as straight down: a thumb is never exact, and a crouch must not creep. */
 const MIDDLE = 18, STICK_HALF = 51;
 /** S and arrow down crouch while they are the reaction menu's down keys: a player who bound them to something else keeps that. */
-const CROUCH_KEYS: Record<KeySet, string> = { wasd: 'KeyS', arrows: 'ArrowDown' };
+export const CROUCH_KEYS: Record<KeySet, string> = { wasd: 'KeyS', arrows: 'ArrowDown' };
 /** Standard-mapping pad button X is a second jump button (hold A, spike with X). */
-const PAD_SPIKE = 2;
-const PAD_DOWN_ON = 0.78, PAD_DOWN_OFF = 0.55;
+export const PAD_SPIKE = 2;
+export const PAD_DOWN_ON = 0.78, PAD_DOWN_OFF = 0.55;
 /** One more source crouches the side; only the first one is a press. */
 function press(s: SideState, by: By): void { if (s.spent.has(by)) return; if (s.down.size === 0) s.hits++; s.down.add(by); }
 function release(s: SideState, by: By): void { s.down.delete(by); s.spent.delete(by); }

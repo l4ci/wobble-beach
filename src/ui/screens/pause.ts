@@ -120,7 +120,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       return;
     }
     if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
-    if (mode === 'tournament') ask('who'); else if (mode === 'bot') ask('sure'); else ctx.actions.giveUp();
+    if (mode === 'tournament') ask('who'); else if (mode === 'bot' && !ctx.query.matchOverview.team) ask('sure'); else ctx.actions.giveUp();
   });
   for (const seat of [0, 1] as const) $(`p-who-${seat}`).addEventListener('click', () => { ask(null); ctx.actions.giveUp(seat); });
   $('p-who-back').addEventListener('click', back);
