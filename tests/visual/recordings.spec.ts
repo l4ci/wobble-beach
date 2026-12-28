@@ -1,3 +1,4 @@
+import { collectPageErrors } from '../support/page-errors';
 import { expect, test, type Page } from '@playwright/test';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
@@ -39,8 +40,7 @@ test('the sound recordings load after the boot screen, and only where a test ask
 
 test('recordings that fail to load leave the menu and its logo ball working, without an error (#2877) @desktop', async ({ page }) => {
   await page.route(/-\w+\.mp3$/, route => route.fulfill({ status: 404 }));
-  const failures: string[] = [];
-  page.on('pageerror', e => failures.push(e.message));
+  const failures = collectPageErrors(page);
   await watchFetches(page);
   await boot(page, '?wbsounds=1');
   await expect.poll(async () => (await fetches(page)).length).toBeGreaterThanOrEqual(20);

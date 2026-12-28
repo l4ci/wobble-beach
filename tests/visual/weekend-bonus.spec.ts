@@ -99,8 +99,6 @@ for (const reduced of [false, true]) {
 
 // #2992 AC-7: the first load holds only the date check. A medal that did not arrive comes with the next visit of the screen.
 test('Weekend medal loads after the home screen and is tried again when its file failed @desktop', async ({ page, browserName }) => {
-  // WebKit answers a repeated import from the same script with the first failure and asks the server no more (see app/load-failed.ts): the medal comes back with the next page load only.
-  test.fail(browserName === 'webkit', 'a failed import stays failed until a reload (#2959)');
   let blocked = true, asked = 0;
   await page.route(/weekend-medal-.*\.js/, route => { asked++; return blocked ? route.abort() : route.continue(); });
   await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
@@ -110,6 +108,8 @@ test('Weekend medal loads after the home screen and is tried again when its file
   await expect.poll(() => asked).toBeGreaterThan(0);
   await expect(page.locator('.weekend-bonus')).toHaveCount(0);
   blocked = false;
+  // WebKit answers a repeated import from the same script with the first failure and asks the server no more (see app/load-failed.ts): the medal comes back with the next page load only.
+  test.fail(browserName === 'webkit', 'a failed import stays failed until a reload (#2959)');
   await openPlay(page);
   await expect(page.locator('#m-sub .weekend-bonus')).toBeVisible();
 });

@@ -118,6 +118,25 @@ for (const [width, height] of [[799, 800], [800, 800], [801, 800], [599, 600], [
   });
 }
 
+test('a window that changes its width keeps the place in the list, however often @desktop', async ({ page }) => {
+  await open(page, 1280, 800);
+  await pickTab(page, 'head-top');
+  const look = () => page.evaluate(() => { const g = document.querySelector<HTMLElement>('#inv-grid')!; return { top: g.scrollTop, columns: getComputedStyle(g).gridTemplateColumns.split(' ').length }; });
+  const to = async (width: number) => { await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(250); return look(); };   // the new size, its scroll event and what follows from it
+  await page.evaluate(() => { document.querySelector('#inv-grid')!.scrollTop = 660; });
+  await page.waitForTimeout(100);
+  const start = await look();
+  for (const width of [1279, 1278, 1279, 1280]) expect(Math.abs((await to(width)).top - start.top), `a small step to ${width} moves nothing`).toBeLessThan(6);
+  const seen: { wide: number; back: number }[] = [];
+  for (let round = 0; round < 4; round++) {
+    const wide = await to(1600), back = await to(1280);
+    expect([wide.columns, back.columns], 'the width changes the columns').not.toEqual([start.columns, start.columns]);
+    expect(back.columns).toBe(start.columns);
+    seen.push({ wide: Math.round(wide.top), back: Math.round(back.top) });
+  }
+  expect(seen, 'every round ends where the first one did').toEqual(seen.map(() => seen[0]));
+});
+
 test('turning a phone keeps the category, the choice, the trial and the place in the list @desktop', async ({ page }) => {
   await open(page, 390, 844);
   await pickTab(page, 'head-top');
