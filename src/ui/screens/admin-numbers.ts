@@ -11,8 +11,7 @@ import { mountTrialBar } from './trial-bar';
 import { createNumberDraft, NUMBER_FIELDS, showNumber, type NumberField } from './admin-number-fields';
 
 /** The Numbers page of the Playtest tab (#3065): every number of the moves as a slider and a field, and a trial match with the typed ones. */
-export const ADMIN_NUMBERS_HTML = `<div id="admin-numbers" hidden>
-    <div class="an-cards">${PLAYTEST_VOTE_MOVES.map(m => `<section class="an-card"><h3 data-move-name="${m}"></h3>${NUMBER_FIELDS.filter(f => f.move === m).map(f => `<div class="an-row" data-number="${f.id}">
+export const ADMIN_NUMBERS_HTML = `<div class="an-cards">${PLAYTEST_VOTE_MOVES.map(m => `<section class="an-card"><h3 data-move-name="${m}"></h3>${NUMBER_FIELDS.filter(f => f.move === m).map(f => `<div class="an-row" data-number="${f.id}">
       <label class="an-name" for="an-${f.id}"></label><small class="an-hint"></small>
       <div class="row range-number"><span class="range-number-controls"><input type="range" min="${MOVE_NUMBERS[f.id].min}" max="${MOVE_NUMBERS[f.id].max}" step="${f.unit.step}"><input type="text" inputmode="decimal" autocomplete="off" id="an-${f.id}" aria-describedby="an-${f.id}-info"><span class="an-unit">${f.unit.sign}</span></span></div>
       <div class="an-foot"><span id="an-${f.id}-info"></span><button class="an-reset" data-i18n="admin.numbers.standard"></button></div></div>`).join('')}</section>`).join('')}</div>
@@ -23,8 +22,7 @@ export const ADMIN_NUMBERS_HTML = `<div id="admin-numbers" hidden>
       <button id="admin-numbers-save" class="btn primary" data-i18n="admin.numbers.save"></button></div>
     <p class="an-try-hint" data-i18n="admin.numbers.tryHint"></p>
     <h3 id="admin-numbers-history-name" data-i18n="admin.numbers.history"></h3>
-    <ol id="admin-numbers-history" class="an-history" aria-labelledby="admin-numbers-history-name"></ol>
-  </div>`;
+    <ol id="admin-numbers-history" class="an-history" aria-labelledby="admin-numbers-history-name"></ol>`;
 
 /** Numbers of a set as this version of the game knows them; null for a set it cannot play. */
 const playable = (numbers: PlaytestSet['numbers']): MoveNumbers | null => isMovesRules(numbers) ? numbers as unknown as MoveNumbers : null;

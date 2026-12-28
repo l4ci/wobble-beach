@@ -5,7 +5,8 @@ import { voteThumb } from '../components/thumb-icon';
 import type { AdminUi } from '../contracts/admin';
 import type { TrialPorts } from '../contracts/playtest';
 import { $, esc } from '../dom';
-import { ADMIN_NUMBERS_HTML, mountAdminNumbers } from './admin-numbers';
+import type { mountAdminNumbers } from './admin-numbers';
+import { applyI18n } from '../i18n-dom';
 import { adminPlaytestKey, type AdminPlaytestName } from '../text-keys';
 
 type Filter = { controls: 'all' | PlaytestDevice; match: 'all' | PlaytestMatch; set: 'all' | number };
@@ -20,7 +21,7 @@ const count = (n: number): string => n.toLocaleString(getLang());
 /** The Playtest tab of the admin screen (#2982). The chips stay in place, so a click on one keeps the focus while the answer loads. */
 export const ADMIN_PLAYTEST_HTML = `<section id="admin-playtest" class="sect" hidden>
     <div class="admin-periods" id="admin-playtest-view" role="group" aria-labelledby="admin-tab-playtest">${VIEWS.map(v => `<button class="chip" data-view="${v}" data-i18n="admin.playtest.${v}Tab"></button>`).join('')}</div>
-    ${ADMIN_NUMBERS_HTML}
+    <div id="admin-numbers" hidden></div>
     <div id="admin-playtest-votes">
     ${GROUPS.map(g => `<div class="admin-periods" id="admin-playtest-${g}" role="group" aria-labelledby="admin-playtest-${g}-name"><span class="ap-name" id="admin-playtest-${g}-name"></span>${CHOICES[g].map(c => `<button class="chip" data-choice="${c}"></button>`).join('')}</div>`).join('')}
     <div class="admin-periods" id="admin-playtest-set" role="group" aria-labelledby="admin-playtest-set-name"><span class="ap-name" id="admin-playtest-set-name" data-i18n="admin.playtest.numbersTab"></span><span id="admin-playtest-sets"></span></div>
@@ -55,7 +56,19 @@ const canPage = (status: AdminUi['view']['playtestStatus']): boolean => status =
 
 /** Loads on the first look at the tab, on another choice and on Refresh; every one of them starts at the newest comment. */
 export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () => TrialPorts | undefined): { render(active: boolean): void; open(): void; refresh(): void; reset(): void; trialLeft(): void } {
-  let numbers: ReturnType<typeof mountAdminNumbers> | null = null;   // built at the first look
+  let numbers: ReturnType<typeof mountAdminNumbers> | null = null, loading = false;
+  /** The Numbers page is a part of its own (#3065): it loads at the first look, and again at the next one when that failed. */
+  function showNumbers(on: boolean): void {
+    const root = $('admin-numbers');
+    root.hidden = !on;
+    if (numbers) { numbers.show(on); return; }
+    if (!on || loading) return;
+    loading = true;
+    void import('./admin-numbers').then(m => {
+      root.innerHTML = m.ADMIN_NUMBERS_HTML; applyI18n(root);
+      numbers = m.mountAdminNumbers(admin, trial); numbers.show(shown === 'numbers');
+    }).catch(() => { root.innerHTML = `<p role="alert">${esc(t('admin.numbers.error'))}</p>`; }).finally(() => { loading = false; });
+  }
   let shown: typeof VIEWS[number] = 'numbers';
   const filter: Filter = { controls: 'all', match: 'all', set: 'all' };
   let setsShown = '';
@@ -73,7 +86,7 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     $('admin-playtest').hidden = !active || !allowed;
     if (!active) return;
     for (const chip of views) chip.setAttribute('aria-pressed', String(chip.dataset.view === shown));
-    if (shown === 'numbers') (numbers ??= mountAdminNumbers(admin, trial)).show(true); else numbers?.show(false); $('admin-playtest-votes').hidden = shown !== 'votes';
+    showNumbers(shown === 'numbers'); $('admin-playtest-votes').hidden = shown !== 'votes';
     for (const g of GROUPS) {
       $(`admin-playtest-${g}-name`).textContent = name(g);
       for (const chip of chips(g)) {

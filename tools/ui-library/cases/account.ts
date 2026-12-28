@@ -215,6 +215,7 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   const refresh = admin.refresh.bind(admin);
   admin.refresh = async () => { await refresh(); handle.render(); };
   click(`#admin-tab-${tab}`);
+  if (tab === 'playtest') await import('../../../src/ui/screens/admin-numbers').then(() => new Promise(done => { setTimeout(done); }));   // the Numbers page is a part of its own
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
 const FULL = { bytes: 350_000_000_000, limit: 350_000_000_000, resets: '2027-01-01' };
