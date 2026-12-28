@@ -31,5 +31,20 @@ export interface TeamBots {
   mayJump(m: MatchState, place: Place, cfg: MatchConfig): boolean;
 }
 
+/** Everything a team match adds to the rules of a match; `sim/team.ts` holds it. */
+export interface TeamCode { w: number; tower: TowerSim; bots: TeamBots }
+
+/** Version of the towers and the team bots a match was played with, as its rules record it. */
+export const TEAM_VERSION = 1;
+
+let installed: TeamCode | null = null;
+/** Called by whoever plays or checks a team match, once `sim/team.ts` is loaded. */
+export function installTeam(code: TeamCode): void { installed = code; }
+/** The team code of version `v`. Throws rather than play the match as one against one. */
+export function teamOf(v: number): TeamCode {
+  if (v !== TEAM_VERSION || !installed) throw new Error(`team rules ${v} are not loaded`);
+  return installed;
+}
+
 /** Takes the state of a tower off a wobble: a team match leaves nothing behind that a later match would carry in its checksum. */
 export function clearTower(b: BlobState): void { if (b.tw) delete b.tw; }

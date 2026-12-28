@@ -1,0 +1,46 @@
+import { expect, it } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { fromFlags } from '../../../src/sim/input-frame';
+import type { FramePair, PlaceFrames, ReplayRules } from '../../../src/sim/replay';
+import { encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
+import { decodeReplay, encodeReplay, validateReplayDoc, type ReplayMeta } from '../../../src/storage/replay-codec';
+import { isReplay } from '../../../src/storage/replay-store';
+
+const F = (flags = 0, axis = 0): FramePair[0] => fromFlags(flags, axis, null), IDLE = F();
+const four = [[F(1, -1), IDLE, F(2, 1), IDLE], [F(1, -1), IDLE, F(2, 1), IDLE], [IDLE, IDLE, IDLE, F(4)], [IDLE, F(2, 0.5), IDLE, F(4)]] as PlaceFrames[];
+const rules: ReplayRules = { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: 1, team: { v: 1, bots: [false, true, false, true] } };
+const meta: ReplayMeta = { id: 'team', createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+  faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']], ballStyle: 0, build: 'test', marks: [], finalChecksum: 1, score: [15, 8], sets: [1, 0] };
+
+it('keeps one track per place (#3000)', () => {
+  const body = encodeInputBody(four);
+  expect([...inputFrames(body, 4, 4)]).toEqual(four);
+  expect(scanInputBody(body, 4, undefined, 4)).toBe(true);
+});
+
+it('leaves the text of two players as it is, and refuses more tracks there', () => {
+  const two = four.map(([a, b]) => [a, b] as FramePair);
+  expect(encodeInputBody(two)).toBe('F1A-sg,=,F0Asg,/F2Ae8');
+  expect(scanInputBody(encodeInputBody(four), 4)).toBe(false);
+  expect(() => [...inputFrames(encodeInputBody(four), 4)]).toThrow();
+});
+
+it('stores a team replay on the device and reads all four tracks back', () => {
+  const doc = encodeReplay({ seed: 1, rules, frames: four }, meta), read = decodeReplay(JSON.parse(JSON.stringify(doc)));
+  expect(read.frames).toEqual(four);
+  expect(read.rules.team).toEqual(rules.team);
+  expect(isReplay(doc)).toBe(true);
+});
+
+it('marks a team replay so that a build without team matches refuses it', () => {
+  const quiet = encodeReplay({ seed: 1, rules, frames: [[IDLE, IDLE, IDLE, IDLE]] }, meta);   // its body looks like one of two players
+  expect(quiet.version).toBe(2);
+  expect(validateReplayDoc({ ...quiet, version: 1 })).toBe(false);
+  expect(encodeReplay({ seed: 1, rules: { ...rules, team: undefined, moves: undefined }, frames: [] }, meta).version).toBe(1);
+});
+
+it.each([{ v: 2, bots: [true, true, true, true] }, { v: 1, bots: [true, true] }, { v: 1, bots: [1, 0, 1, 0] }, {}, null, 1])('refuses a stored `team` it does not know: %j', team => {
+  const doc = encodeReplay({ seed: 1, rules, frames: [] }, meta);
+  expect(validateReplayDoc(doc)).toBe(true);
+  expect(validateReplayDoc({ ...doc, rules: { ...rules, team } })).toBe(false);
+});
