@@ -216,6 +216,19 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await names(f, bare)).toMatchObject({ allowRequests: false });
     });
 
+    it('2892 hosts reads name, flag and status switch of published accounts, and who is a friend of the viewer now', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid'), bare = await account(f, 'bare', { publish: false });
+      const [a, b, c, d] = [ann, ben, cid, bare].map(s => s.proof.accountId) as [string, string, string, string];
+      await f.store.friends.send(a, ben.id, now(f)); await f.store.friends.accept(b, ann.id, now(f));
+      await f.store.friends.setShowStatus(c, false, now(f));
+      const row = (name: string, friend: boolean, showStatus = true) => ({ name, country: 'DE', showStatus, friend });
+      expect([...await f.store.friends.hosts(a, [b, c, d])].sort()).toEqual([[b, row('ben', true)], [c, row('cid', false, false)]].sort());
+      expect([...await f.store.friends.hosts(null, [a, d])]).toEqual([[a, row('ann', false)]]);
+      await f.store.friends.remove(a, ben.id);
+      expect((await f.store.friends.hosts(a, [b])).get(b)?.friend).toBe(false);
+      expect((await f.store.friends.hosts(a, [])).size).toBe(0);
+    });
     it('2327 presence reads the public id, the friends and the status switch; an unpublished account has none', async () => {
       const f = await make();
       const ann = await account(f, 'ann'), ben = await account(f, 'ben'), bare = await account(f, 'bare', { publish: false });

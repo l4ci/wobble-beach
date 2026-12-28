@@ -26,6 +26,7 @@ import type { CupUi } from '../../ui/contracts/online-tournament';
 import type { PerfEntryUi } from '../../ui/contracts/perf';
 import type { OutfitUi } from '../../ui/contracts/cosmetic-sets';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
+import type { TourInvitesUi } from '../../ui/contracts/tour-invites';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
@@ -47,6 +48,7 @@ export interface UiContextGroup {
 interface UiContextInputs {
   live: LiveWatchUi;
   cup: CupUi;
+  invites?: TourInvitesUi;
   perf: PerfEntryUi;
   challenges?: ChallengesUi;
   core: AppCore;
@@ -155,7 +157,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
-    replayViewer, live: h.live, cup: h.cup, perf: h.perf,
+    replayViewer, live: h.live, cup: h.cup, invites: h.invites, perf: h.perf,
     viewZoom: {
       stored: () => S.viewZoom ?? 1, floor: currentCourtZoomFloor,
       preview: zoom => { S.viewZoomPreview = zoom; },

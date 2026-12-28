@@ -119,7 +119,7 @@ test('a player who waits in a tournament watches the running match and is called
   test.setTimeout(150_000);
   const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]), pages = all.map(s => s.page), [host] = pages as [Page, Page, Page];
   await Promise.all(pages.map(playFirstMatch));
-  await host.click('#m-playbig'); await host.click('#oc-cup');
+  await host.click('#m-playbig'); await host.click('#oc-cup'); await host.click('#m-cup [data-act="create"]');
   await host.locator('#cup-places button').first().click(); await host.click('#m-cup [data-act="open"]');
   await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
   const link = await host.evaluate(() => location.hash);

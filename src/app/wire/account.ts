@@ -92,6 +92,7 @@ interface AccountInputs {
   menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
   profileScreens: {
     career: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    cupScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     profileScreen: { renderBoard(): void };
     accountScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
@@ -158,6 +159,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       h.profileScreens.profileScreen.renderBoard(); renderAccountScreen(); renderOwnCard(); presence.update();
       if (!h.profileScreens.playerScreen.el.hidden) h.profileScreens.playerScreen.render();   // the own public profile names its visibility
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();   // its bar names a profile that is not public (#2882)
+      if (!h.profileScreens.cupScreen.el.hidden) h.profileScreens.cupScreen.render();   // who can see a new tournament room (#2892)
     },
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
@@ -185,6 +187,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => {
       h.menuScreens.mainMenu.render(); renderAccountScreen();
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
+      if (!h.profileScreens.cupScreen.el.hidden) h.profileScreens.cupScreen.render();
     },
   });
   // Presence (#2327): one socket while signed in and visible; friends' states and friends events arrive over it. The match

@@ -35,6 +35,11 @@ export interface FriendsStore {
   presence(accountId: string): Promise<{ publicId: string; friends: string[]; showStatus: boolean } | null>;
   /** The account ids of every friend of `accountId`, whatever its or their entries (#2327: presence after a friendship ended). */
   friendIds(accountId: string): Promise<string[]>;
+  /**
+   * Of `accounts` those with a published, live entry (#2892): name and flag of the entry, the status switch, and whether each is a friend of
+   * `viewer` now (null: a guest, who has none).
+   */
+  hosts(viewer: string | null, accounts: readonly string[]): Promise<ReadonlyMap<string, RoomHost>>;
   /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
   relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
   /**
@@ -43,6 +48,9 @@ export interface FriendsStore {
    */
   purgeDeclined(now: number): Promise<number>;
 }
+
+/** What the list of tournament rooms reads of a host. */
+export interface RoomHost { name: string; country: string; showStatus: boolean; friend: boolean }
 
 /** What a send finds, read under the pair's lock: the facts `sendRule` decides on. */
 export interface SendFacts {
@@ -186,6 +194,12 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       const found = entryOf(accountId);
       if (!found || !published(accountId)) return null;
       return { publicId: found.publicId, friends: friendsOf(accountId), showStatus: !hiddenStatus.has(accountId) };
+    },
+    async hosts(viewer, accounts) {
+      return new Map(accounts.filter(published).map((id): [string, RoomHost] => {
+        const { entry } = entryOf(id)!;
+        return [id, { name: entry.name!, country: entry.country!, showStatus: !hiddenStatus.has(id), friend: viewer !== null && pairs.has(pairKey(viewer, id)) }];
+      }));
     },
     async relation(viewer, target, now) {
       const relation = relationOf(viewer, target);

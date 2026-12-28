@@ -159,6 +159,8 @@ export const ROUTES = {
   watchMatches: { method: 'GET', path: '/watch/matches' },
   /** A single-use pass for the tournament socket (#2892, `/tournament`), for an account or a guest device; the socket redeems it with its first message. 201. Public: not a cloud path. */
   tournamentPass: { method: 'POST', path: '/tournament/pass', res: isTourPass },
+  /** The tournament rooms that wait for players (#2892, `TourRoomsReply`): the public ones, and with a session the private ones of friends. A server without it answers 404. Public: not a cloud path. */
+  tournamentRooms: { method: 'GET', path: '/tournament/rooms' },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous success report of a link that opened (#2581): path and time to link only; answers 204. A server without it answers 404, which the client ignores. */
   connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },

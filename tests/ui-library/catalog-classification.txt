@@ -67,6 +67,8 @@ controls-compact per-state-atom
 credits composition
 cup-end composition
 cup-ended composition
+cup-invite composition
+cup-list composition
 cup-new composition
 cup-room-guest composition
 cup-room-host composition
@@ -370,6 +372,7 @@ tilt-hud per-state-atom
 time-left per-state-atom
 toggle-switch per-state-atom
 touch-sticks per-state-atom
+tour-offer composition
 tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition

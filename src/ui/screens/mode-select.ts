@@ -84,7 +84,7 @@ export interface ModeSelectPorts {
   /** The strip to the running matches of others (#2895). Absent: none. */
   live?: Pick<LiveWatchUi, 'list'>;
   /** The tournament between devices (#2892). */
-  cup?: Pick<CupUi, 'view' | 'leave' | 'open'>;
+  cup?: Pick<CupUi, 'view' | 'leave' | 'go' | 'open'>;
   cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -136,6 +136,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       const { cup } = ctx;
       returnFocus('oc-cup');
       if (cup && ['over', 'ended'].includes(cup.view().phase)) cup.leave();   // what is over makes room for a new one
+      cup?.go('list');
       cup?.open();
     },
     retry: () => { ctx.actions.online.retryReach(); },

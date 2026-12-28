@@ -180,7 +180,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     hideActions();
     acting = i;
     $(`rp-foot-${i}`).hidden = true; $(`rp-acts-${i}`).hidden = false;
-    leaveActing = dismissStack.push({ close: () => { const seen = !el.hidden; hideActions(true); return seen; } });
+    leaveActing = dismissStack.push({ seen: () => !el.hidden, close: () => { const seen = !el.hidden; hideActions(true); return seen; } });
     $(`rp-acts-${i}`).querySelector('button')?.focus();
   }
   function hideActions(focus = false): void {
@@ -234,7 +234,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     asked = id; copyStatus = null;
     offStack();
     // A panel left behind by a closed screen uses up no Back.
-    leaveStack = dismissStack.push({ close: () => { const seen = asked !== null && !el.hidden; closeShare(); return seen; } });
+    const seen = (): boolean => asked !== null && !el.hidden;
+    leaveStack = dismissStack.push({ seen, close: () => { const was = seen(); closeShare(); return was; } });
     showShare();
     $(links.has(id) ? 'rp-share-copy' : 'rp-share-cancel').focus();
   }
