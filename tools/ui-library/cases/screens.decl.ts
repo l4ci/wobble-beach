@@ -1,5 +1,6 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
 import { C, U, at } from '../obligations.ts';
+import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
 import type { Obligation } from '../types.ts';
 import { NEWS, newestFirst } from '../../../src/data/news.ts';
 
@@ -21,6 +22,8 @@ export const caseDecls = [
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-free'),
   kase('home-purist-no-accounts', 'purist-no-dock'),
   kase('home-event', 'event-chip'),
+  kase('home-theme-week', 'week-flag', 'until-sunday'),
+  kase('home-theme-week-last-day', 'last-day'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed', 'leaderboard-icon'),
   kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
@@ -84,6 +87,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest', 'purist-no-dock'], ['home-guest', 'home-purist-no-accounts']),
   ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
   at(`${U}main-menu.ts`, 'control:button#m-event', 'event chip', ['event-chip'], ['home-event']),
+  ...OPEN_WEEKS.map(id => at(`${U}main-menu.ts`, `registry:WEEK_NAMES.${id}`, 'name on the week flag', ['week-flag'], ['home-theme-week'])),
+  at(`${U}main-menu.ts`, 'control:button#m-week', 'flag of a theme week, opens the wardrobe at the week', ['week-flag', 'last-day'], ['home-theme-week', 'home-theme-week-last-day']),
   at(`${U}main-menu.ts`, 'control:button#m-gold', 'gold balance, opens the wardrobe New tab', ['gold-chip'], ['home-profile']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'gold chip note: gold waiting to be booked (#1346)', ['gold-pending'], ['home-gold-pending']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),

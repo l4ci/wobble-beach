@@ -230,5 +230,8 @@ export const enMenu = {
   "menu.setup.help.catchup": "The player leading in the current set runs more slowly. A bigger lead increases the slowdown.",
   "menu.setup.help.speedup": "The ball gets faster with each touch during a rally, up to a limit. The speed resets for the next rally.",
   "menu.setup.help.jump": "Changes how high both players can jump.",
+  "menu.week.weekFairy": "Fairy Tale Week",
+  "menu.week.until": "until Sunday",
+  "menu.week.lastDay": "last day",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;

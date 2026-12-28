@@ -1,6 +1,6 @@
 import type { Arena } from '../../config/arenas';
 import { arenaAllows, hasSea } from '../../config/arena-visitors';
-import type { Daytime } from '../../config/sky';
+import type { Daytime, ThemeWeekId } from '../../config/sky';
 import type { FxFlags } from '../../config/types';
 import type { FxState } from '../../fx/state';
 import { inLayer, type Gimmick } from '../../fx/gimmicks';
@@ -13,12 +13,18 @@ import { artTop } from './height';
 import { createIllustration, type CrowdRest } from './illustration';
 import { labelFontReady } from './lettering';
 import { visitorPainter } from './visitors';
+import { WEEK_DECOR } from './week-decor';
+
+/** The decoration of the running week, if it belongs to this arena. */
+const decorOf = ({ id, week }: ArenaScene) => { const decor = week && WEEK_DECOR[week]; return decor?.arena === id ? decor : undefined; };
 
 export interface ArenaScene {
   id: Arena;
   owner: FxState;
   identity: number | string;
   reduced: boolean;
+  /** The running theme week: it decorates one arena (#2950). */
+  week?: ThemeWeekId;
 }
 type Stage = ReturnType<typeof makeStage>;
 const active = new WeakMap<FxState, Stage>();
@@ -35,7 +41,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
   let crowd = crowds.get(owner);
   if (crowd?.identity !== identity) crowds.set(owner, crowd = { identity, lastWave: -Infinity });
   const scale = (env.view.x1 - env.view.x0) / 1000;
-  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle, artTop(env.view.y0), crowd);
+  const art = createIllustration(ctx, id, env.daytime, { ...env.fx }, width, scale, bottle, artTop(env.view.y0), crowd, decorOf(scene));
   const visitors = visitorPainter(ctx);
   // Only scenery is fitted to the screen. The court, actors, shells and visitor hit boxes stay in world units.
   let left = 0;
@@ -120,7 +126,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: ArenaScene, env:
   const width = ctx.canvas.width > 1250 ? 1500 : 1000;
   // The stadium boards carry lettering in the cached art: when the font arrives late, the art is built once more.
   const lettering = id !== 'stadium' || labelFontReady();
-  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, artTop(env.view.y0), fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks, lettering].join('/');
+  const signature = [identity, id, daytime, width, env.view.x1 - env.view.x0, artTop(env.view.y0), fx.sea, fx.sun, fx.clouds, fx.shadows, fx.gimmicks, lettering, decorOf(scene) ? scene.week : ''].join('/');
   let stage = active.get(owner);
   if (!stage || stage.ctx !== ctx || stage.signature !== signature) {
     stage = makeStage(ctx, scene, env, signature, width);

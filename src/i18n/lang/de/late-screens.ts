@@ -408,8 +408,6 @@ export const deLateScreens = {
   "screens.shop.season.weekHeroes": "Nur in der Heldenwoche",
   "screens.shop.season.weekTime": "Nur in der Zeitreisewoche",
   "screens.inv.week.only": "Nur diese Woche",
-  "screens.inv.week.until": "bis Sonntag",
-  "screens.inv.week.lastDay": "letzter Tag",
   "screens.inv.week.note": "Der Ball kommt jedes Jahr wieder. Gekauft bleibt er für immer deiner.",
   "screens.inv.week.sets": "Sets der Woche",
 } as const satisfies Record<string, Msg>;

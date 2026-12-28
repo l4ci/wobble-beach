@@ -11,6 +11,9 @@ export const BALL_ITEMS: readonly BallItem[] = BALL_IDS.map(id => {
   return { id, kind: 'ball', ...rarityMetadata(id), ...(season ? { season } : {}) };
 });
 const BY_ID = new Map<string, BallItem>(BALL_ITEMS.map(item => [item.id, item]));
+
+/** The one ball that is sold only in `season`, for a theme week (#2950). */
+export const weekBall = (season: SeasonId): BallItem | undefined => BALL_ITEMS.find(item => item.season === season);
 export const ballById = (id: string): BallItem | undefined => BY_ID.get(id);
 export function equippedBall(profile: { ball: unknown; inventory: readonly string[] } | null | undefined): BallId {
   return profile && isBallId(profile.ball) && profile.inventory.includes(profile.ball) ? profile.ball : DEFAULT_BALL;

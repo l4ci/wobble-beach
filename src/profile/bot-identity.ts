@@ -1,9 +1,10 @@
 import { defaultSkinRef } from '../config/skin';
 import type { SkinRef } from '../config/types';
+import { cosmeticSetById } from '../data/cosmetic-sets';
 import { ITEMS, normSkinRef, type ItemSlot } from '../data/items';
 import { randomName } from '../data/names';
 import { seededRng, type Rng, type SeededRng } from '../sim/rng';
-import { withItem } from './inventory';
+import { equipSet, withItem } from './inventory';
 
 export interface BotIdentity { name: string; skin: SkinRef }
 
@@ -15,10 +16,22 @@ export interface BotStream {
   /** Reads ahead on a copy of the stream: each call returns a reader of what the coming `next` calls return, and takes nothing (#2648). */
   ahead(): () => BotIdentity;
 }
-export function createBotStream(rng: SeededRng): BotStream {
+/**
+ * `weekSets`: the sets of the running theme week (#2950). A bot then wears one of them in place of its random parts, never the one
+ * of the bot before it, so the two of one match differ. Its name comes from the same draws; on any other day no draw changes.
+ */
+export function createBotStream(rng: SeededRng, weekSets: () => readonly string[] = () => []): BotStream {
+  const draw = (from: Rng, before: { set?: string }): BotIdentity => {
+    const bot = createBotIdentity(from), sets = weekSets();
+    if (!sets.length) return bot;
+    const others = sets.filter(id => id !== before.set), choice = others.length ? others : sets;
+    const id = before.set = choice[Math.floor(from.next() * choice.length)];
+    return { ...bot, skin: normSkinRef(equipSet({ inventory: [...cosmeticSetById(id)!.items] }, id).skin) };
+  };
+  const worn: { set?: string } = {};
   return {
-    next: () => createBotIdentity(rng),
-    ahead: () => { const copy = seededRng(rng.state()); return () => createBotIdentity(copy); },
+    next: () => draw(rng, worn),
+    ahead: () => { const copy = seededRng(rng.state()), before = { ...worn }; return () => draw(copy, before); },
   };
 }
 
