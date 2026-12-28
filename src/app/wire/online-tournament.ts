@@ -106,7 +106,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
       state: () => cupPlay(app), log: () => cupLog(app),
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },
-    watch: (id, pass) => { h.live.open(id, { pass, back: show, full: () => { toast(t('watch.fullText')); show(); } }); },
+    watch: (id, pass) => { h.live.open(id, { pass, back: show, full: () => { screen().noPlace(); show(); } }); },
     changed: () => {
       awake.want(cup.view().phase === 'running');
       if (h.router().visible() !== CUP_DEF.id) return;

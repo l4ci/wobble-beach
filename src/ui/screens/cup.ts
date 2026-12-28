@@ -69,7 +69,7 @@ const REASONS: Record<NonNullable<CupView['reason']>, TextKey> = {
 const NO_RETRY: readonly CupView['reason'][] = ['banned', 'closed', 'not-found', 'started', 'left'];
 
 /** A tournament between devices (#2892): the form that opens a room, the room, the bracket while it runs, and the end. */
-export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void } {
+export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void; /** The match the player tapped has no place left (#2895). */ noPlace(): void } {
   const el = insertCard(root, CUP_DEF.id, HTML), cup = ctx.cup!;
   const $ = (id: string): HTMLElement => el.querySelector<HTMLElement>(`#${id}`)!;
   const form = $('cup-new'), top = $('cup-top'), main = $('cup-main'), foot = $('cup-foot');
@@ -274,5 +274,5 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   });
   $('cup-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
   setInterval(() => { if (!el.hidden) tick(); }, 250);
-  return { el, def: CUP_DEF, render, open: () => { ctx.router.show(CUP_DEF.id); render(); } };
+  return { el, def: CUP_DEF, render, open: () => { ctx.router.show(CUP_DEF.id); render(); }, noPlace: () => { toast(t('watch.fullText')); } };
 }
