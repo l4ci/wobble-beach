@@ -243,6 +243,7 @@ describe('Back', () => {
   });
   it('the X of a tournament between devices returns to the play screen over the matches played in it (#2892)', () => {
     expect(parentOf('cup-back')).toBe('/play');
+    expect(parentOf('cup-back', { cupInside: true }), 'the form and a room that waits lead to the list').toBe('/t');
     expect(parentOf('pt-back'), 'over the playtest matches (#2982)').toBe('/play');
   });
   it('a match of a tournament keeps its connection while the player looks around; another one does not (#2892)', () => {

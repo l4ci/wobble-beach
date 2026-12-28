@@ -4,7 +4,7 @@ import { levelFor } from '@wobble/shared/match';
 import { withTransaction } from './pg-transaction';
 import { liveAccount } from './pg-read-fence';
 import { storedLook } from './pg-board-entry-store';
-import { byName, canRequest, friendsLimit, noScore, sendRule, type FriendsStore } from './friends';
+import { byName, canRequest, friendsLimit, noScore, sendRule, type FriendsStore, type RoomHost } from './friends';
 
 interface PlayerRow { public_id: string; name: string; country: string; look: unknown; xp: string | null; at?: string }
 interface FriendDbRow extends PlayerRow { won: number; lost: number }
@@ -23,11 +23,11 @@ LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.
 const scores = (others: string) => `SELECT other, sum(won)::int AS won, sum(lost)::int AS lost FROM (
  SELECT t.opponent_account_id AS other, count(*) FILTER (WHERE r.winner = 0) AS won, count(*) FILTER (WHERE r.winner = 1) AS lost
  FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
- WHERE t.account_id = $1 AND t.opponent_account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+ WHERE t.account_id = $1 AND t.opponent_account_id IN (${others}) AND t.mode = 'online' AND t.rules->'moves' IS NULL AND t.status = 'settled' GROUP BY 1
  UNION ALL
  SELECT t.account_id, count(*) FILTER (WHERE r.winner = 1), count(*) FILTER (WHERE r.winner = 0)
  FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
- WHERE t.opponent_account_id = $1 AND t.account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+ WHERE t.opponent_account_id = $1 AND t.account_id IN (${others}) AND t.mode = 'online' AND t.rules->'moves' IS NULL AND t.status = 'settled' GROUP BY 1
 ) s GROUP BY other`;
 /** The friends of $1 with the score against each: one query for the whole list (AC-6 of #2329). */
 const FRIENDS = `WITH x AS (SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1)
@@ -58,6 +58,10 @@ interface FactsRow { reachable: boolean; sender_published: boolean; friends: boo
 
 /** Every friend of $1 (account ids), whatever the entries. */
 const FRIEND_IDS = 'SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1';
+
+/** The published, live entries of the accounts $2, each with whether it is a friend of $1. */
+const HOSTS = `SELECT e.account_id, e.name, e.country, e.show_status, EXISTS (SELECT 1 FROM friendships f WHERE f.account_lo = LEAST($1::uuid, e.account_id) AND f.account_hi = GREATEST($1::uuid, e.account_id)) AS friend
+FROM board_entries e WHERE e.account_id = ANY($2::uuid[]) AND e.name IS NOT NULL AND ${liveAccount('e.account_id')}`;
 
 const FRIEND_COUNTS = `SELECT
  EXISTS (SELECT 1 FROM friend_requests WHERE sender_account_id = $2 AND receiver_account_id = $1 AND state = 'open') AS open,
@@ -169,6 +173,11 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       return e ? { publicId: e.public_id, friends: friends.rows.map(r => r.other), showStatus: e.show_status } : null;
     },
     async friendIds(accountId) { return (await pool.query<{ other: string }>(FRIEND_IDS, [accountId])).rows.map(r => r.other); },
+    async hosts(viewer, accounts) {
+      if (!accounts.length) return new Map<string, RoomHost>();
+      const { rows } = await pool.query<{ account_id: string; name: string; country: string; show_status: boolean; friend: boolean }>(HOSTS, [viewer, accounts]);
+      return new Map(rows.map(r => [r.account_id, { name: r.name, country: r.country, showStatus: r.show_status, friend: r.friend }]));
+    },
     async relation(viewer, target, now) {
       if (viewer === target) return { relation: 'self', canRequest: false };
       const r = (await pool.query<{ friend: boolean; outgoing: boolean; incoming: boolean; declined_at: string | null; allows: boolean; viewer_published: boolean }>(RELATION, [viewer, target])).rows[0]!;

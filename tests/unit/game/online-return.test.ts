@@ -340,4 +340,11 @@ describe('the inputs on the wire (#2964)', () => {
     expect(() => createHistoryReader(SEED, HS.delay).take({ ...a, body: 'A9999' })).toThrow('unreadable');
     expect(createHistoryReader(1, HS.delay).take(a)).toBeNull();
   });
+  it('the playtest moves are refused in a match without them (#2982)', () => {
+    const part = (flags: string) => ({ t: 'history' as const, match: SEED, host: 60, guest: 60, verified: 29, from: 0, n: 60, body: `${flags}*60` });
+    for (const flags of ['Fg', 'Fw', '/Fg']) {
+      expect(() => createHistoryReader(SEED, HS.delay).take(part(flags)), flags).toThrow('unreadable');
+      expect(createHistoryReader(SEED, HS.delay, undefined, true).take(part(flags))?.frames[0]).toHaveLength(60);
+    }
+  });
 });

@@ -1,4 +1,4 @@
-import { playtestLevel } from './playtest';
+import { isPlaytest, playtestLevel } from './playtest';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -338,7 +338,7 @@ function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
   const s = app.session, level = effectiveBotLevel(s), st = s.streaks[level];
-  if (playtestLevel(s) !== null) return;   // a playtest win is no record (#2982)
+  if (isPlaytest(s)) return;   // a playtest win is no record (#2982)
   if (winner === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
   deps.saveStreak(level, st);
 }

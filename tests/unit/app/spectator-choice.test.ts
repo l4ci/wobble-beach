@@ -40,11 +40,17 @@ describe('the choice on the signalling socket', () => {
   });
 
   it.each([
-    ['a server that does not know it', 'none', true, false], ['a match without the choice', undefined, true, true], ['a guest', 'none', false, true],
+    ['a server that does not know it', 'none', true, false], ['a match without the choice', undefined, true, true], ['a guest whom the server does not ask', 'none', false, false], ['a guest without the choice', undefined, false, true],
   ] as const)('is not sent by %s', (_, who, host, knows) => {
     const { life, sockets } = setup(who, host);
     seat(sockets[0]!, knows); life.announce();
     expect(told(sockets[0]!)).toEqual(host ? ['match true'] : []);
+  });
+
+  it('goes out once from a guest whom the server asks, who still says nothing about the match', () => {
+    const { life, sockets } = setup('none', false);
+    seat(sockets[0]!); life.announce(); life.announce();
+    expect(told(sockets[0]!)).toEqual(['none']);
   });
 });
 
@@ -104,12 +110,20 @@ describe('the choice of a room (#2895)', () => {
     expect(told(host.sockets[0]!)).toEqual(['match false']);
   });
 
-  it.each([['host', undefined, ['none']], ['guest', undefined, []], ['host', 'paid', []], ['host', 'unpaid', []]] as const)('goes out for a challenge from its host, never for a tournament (%s, %s)', async (role, bracket, said) => {
+  it.each([['host', undefined, ['none']], ['guest', undefined, []], ['host', 'paid', ['none']], ['host', 'unpaid', ['none']], ['guest', 'paid', ['none']]] as const)('goes out from the host, and from both players of a tournament match (%s, %s)', async (role, bracket, said) => {
     const sockets: FakeSignaling[] = [], app = createAppState({ createFxState, rng: seededRng(1) });
     const svc = createOnlineService({ app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, spectators: () => 'none',
       net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; }, connectPeer: () => new Promise(() => {}) } });
     svc.challenge({ code: 'ABCD', seat: 's', role, ...(bracket ? { bracket } : {}) }); await vi.advanceTimersByTimeAsync(100);
-    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role, seat: 'tok', ...(role === 'host' ? { spectators: true } : {}) } as never); await vi.advanceTimersByTimeAsync(2_000);
+    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role, seat: 'tok', ...(role === 'host' || bracket ? { spectators: true } : {}) } as never); await vi.advanceTimersByTimeAsync(2_000);
     expect(told(sockets[0]!).filter(m => m === 'none' || m === 'friends')).toEqual(said);
+  });
+  it('stays with a guest when the server is older and does not ask for it', async () => {
+    const sockets: FakeSignaling[] = [], app = createAppState({ createFxState, rng: seededRng(1) });
+    const svc = createOnlineService({ app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, spectators: () => 'none',
+      net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; }, connectPeer: () => new Promise(() => {}) } });
+    svc.challenge({ code: 'ABCD', seat: 's', role: 'guest', bracket: 'unpaid' }); await vi.advanceTimersByTimeAsync(100);
+    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest', seat: 'tok' } as never); await vi.advanceTimersByTimeAsync(2_000);
+    expect(told(sockets[0]!)).not.toContain('none');
   });
 });

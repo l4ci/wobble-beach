@@ -27,8 +27,8 @@ friendsContract('postgres', async () => { await clean(); return accountHarness(p
     const at = f.proof.now(), seat1 = m.seat1 === null ? null : '{}';
     await pool.query(`INSERT INTO match_tickets(id, account_id, opponent_account_id, declared_loadout, declared_quest_period, opponent_declared_loadout,
       opponent_declared_quest_period, mode, rules, seed, version, status, ranked, issued_at, expires_at, closed_at)
-      VALUES($1, $2, $3, '{}', '{}', $4, $4, $5, '{}', 1, 'v', $6, $7, $8::bigint, $8::bigint + 60000, $9)`,
-    [m.id, m.seat0, m.seat1, seat1, m.mode, m.status, m.ranked ?? false, at, m.status === 'open' ? null : at]);
+      VALUES($1, $2, $3, '{}', '{}', $4, $4, $5, $10, 1, 'v', $6, $7, $8::bigint, $8::bigint + 60000, $9)`,
+    [m.id, m.seat0, m.seat1, seat1, m.mode, m.status, m.ranked ?? false, at, m.status === 'open' ? null : at, m.playtest ? '{"moves":1}' : '{}']);
     if (m.status !== 'settled') return;
     await pool.query(`INSERT INTO match_results(ticket_id, mode, version, winner, result, ticks, checksum, digest, verified_at)
       VALUES($1, $2, 'v', $3, $4, 600, 0, '\\x00', $5)`, [m.id, m.mode, m.winner, JSON.stringify({ winner: m.winner, ...(m.ending ? { ending: m.ending } : {}) }), at]);

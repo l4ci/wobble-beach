@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { delayFor, guestHandshake, hostHandshake, type HandshakeGuest, type HandshakeHost } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
+import { HandshakeError } from '../../../src/net/connect-error';
 import { inviteHash } from '../../../src/net/invite';
 import { fakeLink, type FakeLink } from './fake-channel';
 
@@ -161,6 +162,28 @@ describe('handshake', () => {
         expect(s.host_.error).toMatchObject({ reason: 'invalid' });
       });
     }
+    it('carries the playtest moves (#2982), and only the version this build plays', async () => {
+      const s = setup({ rules: { ...QUICK, moves: 1 }, expectRules: { ...QUICK, moves: 1 } });
+      await s.pump(); s.host.start(); await s.pump(5);
+      expect(s.started.value?.rules).toEqual({ ...QUICK, moves: 1 });
+      for (const moves of [0, 2, '1', null]) {
+        const bad = setup({ rules: QUICK, tamper: m => (m.t === 'hello' ? { ...m, rules: { ...m.rules, moves } } as NetMsg : m) });
+        await bad.pump();
+        expect(bad.preview.error, String(moves)).toMatchObject({ reason: 'invalid' });
+      }
+    });
+    it('a playtest and a normal quick match refuse each other (#2982)', async () => {
+      for (const [rules, expectRules] of [[{ ...QUICK, moves: 1 }, QUICK], [QUICK, { ...QUICK, moves: 1 }]] as const) {
+        const s = setup({ rules, expectRules });
+        await s.pump();
+        expect(s.preview.error).toMatchObject({ reason: 'invalid' });
+      }
+    });
+    it('a normal hello has no field for the moves (#2982)', async () => {
+      const sent: NetMsg[] = [], s = setup({ rules: QUICK, tamper: m => { sent.push(m); return m; } });
+      await s.pump();
+      expect(JSON.stringify(sent.find(m => m.t === 'hello'))).not.toContain('moves');
+    });
     it('without expectRules a custom-rule room is unaffected', async () => {
       const s = setup();
       await s.pump();
@@ -323,6 +346,25 @@ describe('display metadata (country, level)', () => {
     const pump = async (n: number) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
     await pump(40); host.start(); await pump(5);
     expect((await guest.started).cosmetics.map(c => c.publicId)).toEqual([hostId, guestId]);
+  });
+});
+
+describe('the step before the welcome', () => {
+  const shake = async (admit: () => Promise<void>) => {
+    const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 }), sent: NetMsg[] = [];
+    const guest = guestHandshake({ channel: { ...link.ends[1], send: m => { sent.push(m); link.ends[1].send(m); } }, build: 'aaa', cosmetics: GUEST_COS, admit });
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, daytime: 'dusk', seasons: [], cosmetics: HOST_COS, now: () => 0 });
+    const ends = Promise.allSettled([guest.preview, host.result]);
+    for (let i = 0; i < 20; i++) { link.advance(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }
+    guest.close(); host.close();
+    return { sent: sent.map(m => m.t), ends: (await ends).map(e => (e.status === 'rejected' ? (e.reason as HandshakeError).reason : 'ok')) };
+  };
+  it('refuses the match on both sides when it says that this device cannot play it (#2982)', async () => {
+    expect(await shake(() => Promise.reject(new HandshakeError('invalid')))).toEqual({ sent: ['reject'], ends: ['invalid', 'invalid'] });
+  });
+  it('any other failure of it holds up nothing', async () => {
+    const { sent, ends } = await shake(() => Promise.reject(new Error('no ticket')));
+    expect([sent[0], ends[0]]).toEqual(['welcome', 'ok']);
   });
 });
 

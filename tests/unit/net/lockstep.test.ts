@@ -27,6 +27,13 @@ describe('inputsFor', () => {
     expect(l.inputsFor(3)).toEqual([frame(0.1), frame(0.2)]);
     expect(l.inputsFor(4)).toBeNull();
   });
+  it('takes crouch and dive from the other side only in a playtest match (#2982)', () => {
+    const low: NetMsg = { t: 'input', tick: 0, frame: { ...IDLE, crouch: true } };
+    const normal = lockstep(0, 0), playtest = createLockstep({ side: 0, delay: 0, checksumEvery: 30, moves: true });
+    for (const l of [normal, playtest]) { l.pushLocal(0, IDLE); l.pushRemote(low); }
+    expect(normal.inputsFor(0)).toBeNull();
+    expect(playtest.inputsFor(0)).toEqual([IDLE, { ...IDLE, crouch: true }]);
+  });
   it('orders by side, not by local and remote', () => {
     const l = lockstep(1, 0);
     l.pushLocal(0, frame(0.5)); l.pushRemote(input(0, -0.5));

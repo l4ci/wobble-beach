@@ -122,7 +122,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
       replay: { open: () => false, close: vi.fn() }, watch: { open: () => watching, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, join: (room: string) => { cupRoom = room; } },
+    friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, list: () => { cupRoom = null; }, join: (room: string) => { cupRoom = room; } },
     openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, rankedModes: () => rankedModes, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
@@ -151,6 +151,7 @@ it('opens the tournament of a link by its token, and keeps the room in its own a
   const f = routeFixture(), room = 'AbCdEfGhIjKlMnOpQrStUv';
   f.routes.apply(at('/t'), 'initial'); expect([f.visibleScreen(), f.routes.route()]).toEqual(['m-cup', '/t']);
   f.routes.apply(at(`/t/${room}`), 'initial'); expect([f.visibleScreen(), f.routes.route()]).toEqual(['m-cup', `/t/${room}`]);
+  f.routes.apply(at('/t'), 'history'); expect([f.visibleScreen(), f.routes.route()], 'back from the room to the list').toEqual(['m-cup', '/t']);
   f.routes.apply(at('/t/no room'), 'initial'); expect(f.visibleScreen()).toBe('m-notfound');
 });
 

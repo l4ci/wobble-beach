@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { treeOf } from '../../../src/app/online-tournament';
 import type { CupMatch, CupPlayer, CupView } from '../../../src/ui/contracts/online-tournament';
-import { cupMaxSets, cupMinutes, cupRules, cupTable, cupTurn } from '../../../src/ui/screens/cup-model';
+import { cupMaxSets, cupMinutes, cupNote, cupRules, cupTable, cupTurn } from '../../../src/ui/screens/cup-model';
 
 const rules = (patch: Partial<CupView['settings']['rules']> = {}) => ({ custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 as const, ...patch });
 const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'classic', skin: { id: 'bumps', parts: [] } });
@@ -12,7 +12,7 @@ const done = (winner: number, score: [number, number], how = 'played') => ({ ...
 function view(matches: Partial<CupMatch>[], me: number, playing = false): CupView {
   const players: CupPlayer[] = ['A', 'B', 'C', 'D'].map((name, i) => ({ id: i + 1, look: look(name), guest: false, on: true, host: i === 0, me: i === me }));
   const all = Array.from({ length: 4 }, (_, i) => ({ ...WAIT, ...matches[i] }) as CupMatch);
-  return { phase: 'running', linked: true, reason: null, token: 't', settings: { places: 4, rules: rules() }, owner: players[0]!, players, tour: treeOf(players, [0, 1, 2, 3], all as never), matches: all, playing, told: false, prize: null };
+  return { phase: 'running', page: 'room', linked: true, reason: null, token: 't', settings: { places: 4, rules: rules() }, owner: players[0]!, players, tour: treeOf(players, [0, 1, 2, 3], all as never), matches: all, playing, told: false, prize: null, watchable: false };
 }
 const semis = view([], 0).tour!.order.slice(0, 2).map(m => [m.a, m.b] as [number, number]);
 
@@ -55,4 +55,16 @@ it('the table lists the podium first and counts only matches that were played', 
   expect(cupTable(v.tour!, v.matches).map(r => r.player).slice(0, 2)).toEqual([c, a]);
   expect(cupTable(v.tour!, v.matches).find(r => r.player === c)).toMatchObject({ games: 1, wins: 1 });
   expect(cupTable(v.tour!, v.matches).find(r => r.player === b)).toMatchObject({ games: 2, wins: 0 });
+});
+
+it('the form always explains a public room and says nothing about friends before it knows', () => {
+  const known = { profile: true, friendsSee: true }, unknown = { profile: null, friendsSee: null };
+  expect(cupNote(unknown, true)).toBe('cup.publicNote');
+  expect(cupNote({ profile: true, friendsSee: null }, true)).toBe('cup.publicNote');
+  expect(cupNote(known, true)).toBe('cup.publicNote');
+  expect(cupNote(unknown, false)).toBeNull();
+  expect(cupNote({ profile: true, friendsSee: null }, false)).toBeNull();
+  expect(cupNote(known, false)).toBe('cup.privateNote');
+  expect(cupNote({ profile: true, friendsSee: false }, false)).toBe('cup.linkNote');
+  expect(cupNote({ profile: false, friendsSee: null }, false)).toBe('cup.needsProfile');
 });

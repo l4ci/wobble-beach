@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectWatch, readWatchList } from '../../../src/net/watch';
+import { readWatchList } from '../../../src/net/watch';
+import { connectWatch } from '../../../src/net/watch-socket';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 

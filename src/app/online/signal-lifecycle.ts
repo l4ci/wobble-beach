@@ -44,15 +44,16 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
   const signal = createSignalSession();
   /** What the host last told the server on this socket (`match` message); undefined until it did. A new socket starts over. */
   let announced: boolean | undefined;
-  /** Whether this server takes the host's word on who may watch, and what it was told. */
+  /** Whether this server takes this player's word on who may watch, and what it was told. */
   let watch: { takes?: boolean; told?: Spectators } = {};
   function announce(): void {
     const sig = signal.current();
-    if (!ports.isHost() || signal.state !== 'member' || !sig) return;
+    if (signal.state !== 'member' || !sig) return;
     if (FRIENDS_CAN_WATCH) {   // before the match starts for the server, so that it never shows one that nobody may watch
       const who = watch.takes ? ports.spectators?.() : undefined;
       if (who && who !== watch.told) { watch.told = who; sig.send({ t: 'spectators', who }); }
     }
+    if (!ports.isHost()) return;
     const running = ports.running();
     if (announced === running) return;
     announced = running;

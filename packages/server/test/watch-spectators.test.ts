@@ -135,6 +135,20 @@ describe('the choice and the host seat (#2895)', () => {
     expect(rooms.join(code, member())).toMatchObject({ role: 'guest' });
     expect(said()).toBe('friends');
   });
+  it('stays none for the guest of a tournament match who comes back after a lost connection', () => {
+    let view: RoomView | null = null;
+    const rooms = createRooms({ now: () => 0, idleMs: 60_000, onRoom: (_, v) => { view = v; } }), said = () => view!.spectators;
+    const member = (): Member => ({ send() {} }), host = member(), guest = member(), made = rooms.reserveChallenge(['anna', 'ben'], 'cup');
+    if ('error' in made) throw new Error(made.error);
+    rooms.join(made.code, host, made.hostSeat);
+    const joined = rooms.join(made.code, guest, made.guestSeat);
+    if ('error' in joined) throw new Error(joined.error);
+    rooms.setSpectators(host, 'friends'); rooms.setSpectators(guest, 'none');
+    rooms.leave(guest, true);
+    expect(said(), 'while the guest is away').toBe('none');
+    expect(rooms.join(made.code, member(), joined.seat)).toMatchObject({ role: 'guest' });
+    expect(said()).toBe('none');
+  });
 });
 
 describe('the choice on the signalling socket (#2895)', () => {

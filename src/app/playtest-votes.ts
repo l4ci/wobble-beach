@@ -37,7 +37,7 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
   let kept: Kept = { id: null, votes: {}, comment: '', played: 0, mode: 'bot' };
   let ask = false, blocked = false;
   /** The server's word; null until it came. */
-  let open: boolean | null = null, asking: Promise<void> | null = null;
+  let open: boolean | null = null, online = false, asking: Promise<void> | null = null;
   /** Other tabs write the same record, so every use starts from what is stored now; a page that cannot store keeps to its own copy. */
   function now(): Kept {
     if (blocked) return kept;
@@ -57,12 +57,15 @@ export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort 
         const res = await d.fetch(d.origin + ROUTES.playtest.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
         if (res.status === 404) return false;   // a server from before the votes
         const state: unknown = res.ok ? await res.json() : null;
-        return isPlaytestState(state) ? state.votes : null;
+        if (!isPlaytestState(state)) return null;
+        online = state.online === true;
+        return state.votes;
       }, ASK_MS);
     } catch { /* no answer: the next visit asks again */ }
   }
   return {
     refresh: () => open !== null ? Promise.resolve() : asking ??= askServer().finally(() => { asking = null; }),
+    playsOnline: () => online,
     offers: () => open ? 'vote' : open === false && said(now()) ? 'delete' : null,
     finished(mode) {
       keep({ mode, played: now().played + 1 });

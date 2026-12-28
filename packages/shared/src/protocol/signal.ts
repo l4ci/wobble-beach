@@ -43,11 +43,13 @@ export type SignalPayload =
 /** Client to server. */
 export type ClientMsg =
   /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
-  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string; playlist?: EventPlaylist }
+  /** `playtest` (#2982): a room with the moves, so that a server without the playtest can refuse it. Sent only to a server that says it has one. */
+  | { t: 'create'; name?: string; lang?: SignalLang; turnUser?: string; playlist?: EventPlaylist; playtest?: true }
   /** `seat`: the token the server gave this client for the room (`room` or `joined`); it is how a returning player takes back the seat it lost. */
   | { t: 'join'; code: string; seat?: string; turnUser?: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
-  | { t: 'quick'; build: string; turnUser?: string; playlist?: EventPlaylist }
+  /** `playtest` (#2982): a queue of its own, for players who try the moves; never together with a playlist. Sent only to a server that says it has one (`GET /playtest`). */
+  | { t: 'quick'; build: string; turnUser?: string; playlist?: EventPlaylist; playtest?: true }
   /** Ranked queue (#1330): `pass` comes from `matchRankedPass`, single use. Answered with `room` or `joined`, then `ticket`; no playlist. */
   | { t: 'ranked'; build: string; pass: string; turnUser?: string }
   | { t: 'event-info' }
@@ -58,7 +60,7 @@ export type ClientMsg =
   /** Request credentials only for a currently paired room member; the hint grants no membership. */
   | { t: 'turn'; turnUser?: string; request?: number }
   | WatchPlayerMsg
-  /** The host of a custom match says who may watch (#2895), only to a server that takes it (`spectators` in `room` and `joined`). It stays with the room. */
+  /** The host of a custom match says who may watch (#2895), and in a tournament match both players do, where `none` of either counts. Only to a server that takes it (`spectators` in `room` and `joined`). It stays with the room. */
   | { t: 'spectators'; who: Spectators }
   | { t: 'leave' };
 
@@ -68,7 +70,7 @@ export type EventSignalMetadata = { playlist?: WeeklyEventDescriptor; serverTime
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
   | ({ t: 'room'; code: string; seat?: string; /** This server takes `spectators` from its host. */ spectators?: true } & EventSignalMetadata)
-  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host. */ spectators?: true } & EventSignalMetadata)
+  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host and for both players of a tournament match. */ spectators?: true } & EventSignalMetadata)
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
@@ -133,9 +135,9 @@ const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
   playlist: exact({ t: any, playlist: any }),
   turn: exact({ t: any, turnUser: any, request: any }),
   match: exact({ t: any, running: any }),
-  create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any }),
+  create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any, playtest: any }),
   join: exact({ t: any, code: any, turnUser: any, seat: any }),
-  quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
+  quick: exact({ t: any, build: any, turnUser: any, playlist: any, playtest: any }),
   ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
   signal: exact({ t: any, data: any }),
   spectators: exact({ t: any, who: any }),
@@ -164,16 +166,16 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case 'match': return typeof v.running === 'boolean' ? { t: 'match', running: v.running } : null;
     case 'create': {
       const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
-      if (playlist === null) return null;
+      if (playlist === null || (v.playtest !== undefined && (v.playtest !== true || playlist))) return null;
       const name = playerName(v.name) ?? undefined;
       const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
-      return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
+      return { t: 'create', ...turnUser, ...(playlist ? { playlist } : {}), ...(name !== undefined && { name }), ...(lang !== undefined && { lang }), ...(v.playtest ? { playtest: true as const } : {}) };
     }
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code, ...turnUser, ...(typeof v.seat === 'string' && v.seat.length <= SIGNAL_SEAT_MAX && { seat: v.seat }) } : null;
     case 'quick': {
       const playlist = v.playlist === undefined ? undefined : cleanPlaylist(v.playlist);
-      if (playlist === null) return null;
-      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}) } : null;
+      if (playlist === null || (v.playtest !== undefined && (v.playtest !== true || playlist))) return null;
+      return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build, ...turnUser, ...(playlist ? { playlist } : {}), ...(v.playtest ? { playtest: true as const } : {}) } : null;
     }
     case 'ranked':
       return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX && typeof v.pass === 'string' && v.pass.length >= 1 && v.pass.length <= SIGNAL_PASS_MAX

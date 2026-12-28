@@ -2,10 +2,17 @@ import { TOUR_MIN_PLAYERS, type TourPlaces, type ChallengeRules } from '@wobble/
 import { filledBy, matchNumbers, roundName } from '../../tournament/bracket';
 import { podium } from '../../tournament/tree';
 import type { Match, Tournament } from '../../tournament/model';
-import type { CupMatch, CupView } from '../contracts/online-tournament';
+import type { CupList, CupMatch, CupView } from '../contracts/online-tournament';
 
 /** Most sets a room with so many places may play. */
 export const cupMaxSets = (places: number): 1 | 3 => (places >= 16 ? 1 : 3);
+/** The note under the choice of who sees the room. A public room is always explained; what the server has not said yet about profile and friends stays unsaid. */
+export function cupNote({ profile, friendsSee }: Pick<CupList, 'profile' | 'friendsSee'>, open: boolean): 'cup.publicNote' | 'cup.needsProfile' | 'cup.privateNote' | 'cup.linkNote' | null {
+  if (open) return 'cup.publicNote';
+  if (profile === false) return 'cup.needsProfile';
+  if (profile === null || friendsSee === null) return null;
+  return friendsSee ? 'cup.privateNote' : 'cup.linkNote';
+}
 /** Settings a room can have: more sets than its places allow become the most it can play. */
 export function cupRules(places: TourPlaces, rules: ChallengeRules): ChallengeRules {
   const max = cupMaxSets(places);

@@ -47,6 +47,8 @@ export interface NavFacts {
   conn: Conn;
   /** The match that connects belongs to a tournament between devices (#2892): the player may look around until it starts. */
   bracketMatch?: boolean;
+  /** A room of such a tournament before its start, or the form of a new one: the X leads to the list (`#/t`). */
+  cupInside?: boolean;
   runnerLive: boolean;
   visible: string | null;
   /** The route the visible screen writes (`routes.route()`). */
@@ -156,7 +158,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
  * The list of live matches (#2895) returns to the play screen, over every match watched from it.
- * A tournament between devices (#2892) returns there too, over the matches played in it.
+ * A tournament between devices (#2892) returns there too, over the matches played in it; its form and a room that waits return to its list.
  * The choice of the ranked mode (#2926) returns there as well, over the searches started from it.
  * So does the playtest (#2982), over the matches started from it.
  * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
@@ -166,6 +168,7 @@ function closeParent(button: string, s: DestinationState, f: NavFacts): string |
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
   if (button === 'm-news-back') return '';
+  if (button === 'cup-back' && f.cupInside) return '/t';
   if (button === 'wl-back' || button === 'cup-back' || button === 'rk-back' || button === 'pt-back') return screenMeta('m-sub').path;
   if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
   // Link, onboarding, Settings and live-match closes keep their own rules.

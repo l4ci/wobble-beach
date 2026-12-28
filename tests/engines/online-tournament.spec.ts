@@ -26,6 +26,9 @@ const names = (p: Player) => cup(p).locator('.cup-place:not(.free) > b').allText
 async function openRoom([host, ...others]: Player[]): Promise<string> {
   const { page } = host!;
   await page.click('#m-playbig'); await page.click('#oc-cup');
+  await expect(cup(host!)).toHaveAttribute('data-phase', 'list');
+  await expect(cup(host!).locator('.st-none'), 'the server answered: no room is open').toBeVisible();
+  await act(host!, 'create').click();
   await page.locator('#cup-places button').first().click();
   await act(host!, 'open').click();
   await expect(cup(host!)).toHaveAttribute('data-phase', 'room');
@@ -80,7 +83,24 @@ test('three friends play a tournament on their own devices, from the room to the
 test('the next player becomes the host when the host leaves the room, and a banned player stays out', async ({ browser }) => {
   test.setTimeout(120_000);
   const all = await Promise.all([player(browser, 'Anna', 0), player(browser, 'Ben', 3), player(browser, 'Cleo', 1)]), [anna, ben, cleo] = all as [Player, Player, Player];
-  const link = await openRoom(all);
+  const link = await openRoom(all), at = () => anna.page.evaluate(() => location.hash);
+  // The X and the browser's Back lead from the room to the list, which keeps the place; from there the X leads to the tile.
+  for (const back of [() => anna.page.click('#cup-back'), () => anna.page.goBack()]) {
+    await back();
+    await expect(cup(anna)).toHaveAttribute('data-phase', 'list');
+    expect(await at()).toBe('#/t');
+    await cup(anna).locator('.cup-room [data-room]').click();
+    await expect(cup(anna)).toHaveAttribute('data-phase', 'room');
+    expect(await at()).toBe(link);
+  }
+  await anna.page.click('#cup-back'); await act(anna, 'create').click();
+  // A guest cannot open a public room.
+  await expect(anna.page.locator('#cup-access')).toBeHidden();
+  await anna.page.click('#cup-back');
+  await expect(cup(anna)).toHaveAttribute('data-phase', 'list');
+  await anna.page.click('#cup-back');
+  await expect(anna.page.locator('#m-sub')).toBeVisible();
+  await anna.page.click('#oc-cup'); await cup(anna).locator('.cup-room [data-room]').click();
   await act(anna, 'leave').click();
   await expect(anna.page.locator('#m-sub')).toBeVisible();
   await expect(cup(ben).locator('.cup-badge.host')).toHaveCount(1);
@@ -141,7 +161,7 @@ test('a player who does not come back in time loses the match, and the opponent 
 });
 
 // The match of a tournament reconnects as every online match does: over a new link, with the same seats, and its result counts for both.
-test('a tournament match goes on over a new link when the direct one breaks, and nobody can watch it', async ({ browser }) => {
+test('a tournament match goes on over a new link when the direct one breaks', async ({ browser }) => {
   test.setTimeout(120_000);
   const all = await Promise.all([player(browser, 'Anna', 0), player(browser, 'Ben', 3), player(browser, 'Cleo', 1)]);
   await openRoom(all); await act(all[0]!, 'start').click();
