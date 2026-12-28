@@ -50,6 +50,14 @@ describe('2937 the server\'s counts', () => {
   });
 });
 
+describe('2937 gold earned over the profiles of an account', () => {
+  it('keeps the tier of a profile whose account claimed more on another one', () => {
+    const st = { ...newProfileStats(), goldEarned: 510 };
+    const seen = asServerCounts(st, reply({ claimed: { goldearned: 3 }, counts: { goldearned: 0 } }));
+    expect(achTier(def('goldearned'), seen)).toBe(1);
+  });
+});
+
 describe('2937 achievement rows of a server-paid profile', () => {
   const html = (id: string, r: AchievementRewardTiers) => achievementRow(def(id), asServerCounts(local(), r), NONE, { gold: true, claim: true, rewardTier: r.tiers[id] ?? 0, payableTier: r.payableTiers[id] ?? 0 });
 
@@ -57,19 +65,19 @@ describe('2937 achievement rows of a server-paid profile', () => {
     const row = html('rally', reply());
     expect(row.match(/class="on"/g)).toHaveLength(achTier(def('rally'), local()));
     expect(row).toMatch(/data-claim="rally".*>20<\/span>/);
-    expect(row).toContain(t('screens.ach.awaitingGold'));
+    expect(row).toContain(t('screens.ach.goldAgain'));
     expect(row).not.toContain(t('screens.ach.noGold'));
     const none = html('comebacks', reply());
     expect(none).not.toContain('locked');
     expect(none).not.toContain('data-claim');
-    expect(none).toContain(t('screens.ach.awaitingGold'));
+    expect(none).toContain(t('screens.ach.goldKeepPlaying'));
     expect(html('reactions', reply())).toMatch(/data-claim="reactions".*>20<\/span>/);
   });
 
   it('says nothing about waiting once every unlocked tier was claimed', () => {
     const row = html('rally', reply({ claimed: { rally: 4 } }));
     expect(row).not.toContain('data-claim');
-    expect(row).not.toContain(t('screens.ach.awaitingGold'));
+    expect(row).not.toContain('ach-reward-pending');
   });
 
   it('names no gold for a next tier another profile of the account claimed', () => {

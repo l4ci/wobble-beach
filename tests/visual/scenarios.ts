@@ -703,11 +703,11 @@ export const SCENARIOS: Scenario[] = [
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
-      await expect(wins.locator('.ach-reward-pending')).toHaveText('Dein Gold kommt, sobald der Server so weit ist');
+      await expect(wins.locator('.ach-reward-pending')).toHaveText('Spiel weiter für das Gold');
       await expect(wins.locator('.ach-gold')).toContainText('+100');
       await expect(rally).not.toHaveClass(/locked/);
       await expect(rally.locator('.pips .on')).toHaveCount(2);
-      await expect(rally.locator('.ach-reward-pending')).toHaveText('Dein Gold kommt, sobald der Server so weit ist');
+      await expect(rally.locator('.ach-reward-pending')).toHaveText('Schaff es noch einmal für das Gold');
       await expect(rally.locator('button')).toHaveCount(0);
       await expectWholeTitles(page);
     },

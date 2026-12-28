@@ -113,7 +113,7 @@ describe('1485 server reward eligibility', () => {
     it(`explains an unknown server reward (${locale}, ${offline ? 'offline' : 'live'})`, () => {
       setLang(locale);
       const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null, payableTier: null, offline });
-      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold');
+      const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.checking');
       expect(html).toContain(`<span class="ach-reward-pending">${note}</span>`);
       expect(html).not.toContain('data-claim=');
       expect(html).not.toContain('ach-no-gold');
@@ -121,11 +121,23 @@ describe('1485 server reward eligibility', () => {
       expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
     });
   }
+  it('checks nothing on a claimed or a locked row while the answer is unknown (#2937)', () => {
+    const row = (st: Partial<ProfileStats>) => achievementRow(ach('wins'), stats(st), owned, { ...ON, rewardTier: null, payableTier: null });
+    expect(row({ wins: 20, achClaims: { wins: 2 } })).not.toContain('ach-reward-pending');
+    expect(row({ wins: 0 })).not.toContain('ach-reward-pending');
+  });
+  it('says how to get the gold only where it is true (#2937)', () => {
+    const note = (id: string, st: Partial<ProfileStats>, own = owned) => /ach-reward-pending">([^<]*)</.exec(achievementRow(ach(id), stats(st), own, { ...ON, rewardTier: 0, payableTier: 4 }))?.[1];
+    expect(note('rally', { longestRally: 12 })).toBe('Schaff es noch einmal für das Gold');
+    expect(note('games', { games: 12 })).toBe('Spiel weiter für das Gold');
+    expect(note('wardrobe', {}, { wardrobe: 6, sets: 0 }), 'expected no advice for bought items').toBeUndefined();
+    expect(note('invites', { linkJoins: ['a', 'b', 'c', 'd', 'e'] })).toBeUndefined();
+  });
   it('says that a reached tier waits for the server while the server can still pay it (#2937)', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
     expect(html).toContain('<span aria-hidden="true">20</span></button>');
     expect(html).toContain('+100');
-    expect(html).toContain(`<span class="ach-reward-pending">${t('screens.ach.awaitingGold')}</span>`);
+    expect(html).toContain(`<span class="ach-reward-pending">${t('screens.ach.goldKeepPlaying')}</span>`);
     expect(html).not.toContain('ach-no-gold');
   });
   it('labels a next tier the account already claimed as no gold (#2937)', () => {

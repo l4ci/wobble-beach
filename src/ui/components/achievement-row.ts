@@ -9,6 +9,13 @@ import { GOLD_COIN } from './gold-chip';
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
 const LOCK = '<svg class="lk" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
 
+/** Best values and one-time feats: the server pays them once it has seen them itself. */
+const AGAIN: readonly string[] = ['rally', 'smashgame', 'streak', 'arenas', 'houserules', 'zero', 'rematch'];
+/** Playing on does not bring this gold: the server counts purchases and accepted invitations. */
+const NOT_BY_PLAYING: readonly string[] = ['wardrobe', 'sets', 'invites'];
+/** How to get the gold of a tier the server has not counted yet (#2937); empty where no short sentence is true. */
+const laterGold = (id: string): string => NOT_BY_PLAYING.includes(id) ? '' : t(AGAIN.includes(id) ? 'screens.ach.goldAgain' : 'screens.ach.goldKeepPlaying');
+
 /**
  * One achievement row of the approved mockup: glyph circle, tier title with tier dots, name and progress line,
  * progress bar, and a mark on the right. The mark is a check (a tier reached) or a lock (nothing yet) and carries
@@ -44,12 +51,13 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier, opts.keptTier) : 0;
-  // Tiers unlocked here that are neither claimed nor reached on the server: their gold waits for its count, or never comes (#2937).
+  // Tiers unlocked here that are neither claimed nor reached on the server: their gold comes when its count gets there, or never (#2937).
   const settled = opts.rewardTier == null ? tier : Math.max(opts.rewardTier, achClaimed(ac, st));
   const waits = opts.gold && tier > settled && payableTier != null && settled < payableTier;
   const noGold = opts.gold && !waits && (tier > settled || (!maxed && (nextClaimed || (payableTier != null && tier + 1 > payableTier))));
+  const pending = waits ? laterGold(ac.id) : opts.gold && opts.claim && opts.rewardTier === null && tier > achClaimed(ac, st) ? t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.checking') : '';
   const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
-    : waits || (opts.gold && opts.claim && opts.rewardTier === null) ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(t(opts.offline && !waits ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span></span>` : '';
+    : pending ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(pending)}</span></span>` : '';
   // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).
   const progressPart = `<span class="ach-part"><span class="ach-piece">${esc(ac.name)}</span><span class="ach-piece"><span class="line-sep"> · </span>${esc(progress)}</span>${maxed ? rewardNote : ''}</span>`;
   const tierPart = maxed ? '' : ` <span class="ach-part"><span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>${tierGold}${rewardNote}</span>`;
