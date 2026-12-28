@@ -18,7 +18,7 @@ function wired(statusHidden = false) {
   const calls: string[] = [], handOver = vi.fn();
   const h = {
     core: { host: { S: {}, app: {} }, profiles: { inviteToken: () => null, recordLinkJoin() {}, secret() {}, recordLocalDeparture() {} } },
-    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasons: null, navigation: { changed: (replace: boolean) => { calls.push(`address:${replace}`); } } },
+    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasonCalendar: { local: () => ['weekFairy'], current: () => [] }, navigation: { changed: (replace: boolean) => { calls.push(`address:${replace}`); } } },
     menuScreens: { onlineStatus: { el: { hidden: statusHidden } } },
     profileScreens: { lazy: { when: (id: string, then: () => void) => { calls.push(`when:${id}`); then(); } }, rankedChoice: { open: () => { calls.push('open'); } } },
     account: { identity: { view: { session: null } }, board: { publicIdOf: () => null }, rating: { handOver } },
@@ -43,4 +43,8 @@ describe('2926 the ranked mode in the online wiring', () => {
     expect(ports.chooseRanked!(() => { calls.push('end'); })).toBe(false);
     expect(calls).toEqual([]);
   });
+});
+
+it('2950 hands the host the seasons of now for the handshake, not those of the last match', () => {
+  expect(wired().ports.seasons!()).toEqual(['weekFairy']);
 });

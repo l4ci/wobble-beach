@@ -28,6 +28,7 @@ canvas-arena-actors single-sheet-atom
 canvas-arena-extras single-sheet-atom
 canvas-arena-edges single-sheet-atom
 canvas-arena-screens single-sheet-atom
+canvas-arena-weeks single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
@@ -105,6 +106,8 @@ home-account-signed-in composition
 home-account-signed-out composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-theme-week composition
+home-theme-week-last-day composition
 home-event composition
 home-friends composition
 home-friends-signed-out composition

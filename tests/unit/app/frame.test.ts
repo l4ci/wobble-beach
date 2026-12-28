@@ -17,6 +17,7 @@ import { hudLabels } from '../../../src/render/hud';
 import { prepareParticipantMarks } from '../../../src/render/participant-marks';
 import { createAppState } from '../../../src/game/state';
 import { onlineMatch } from '../../../src/game/online-match';
+import { watchedMatchDoc } from '../../../src/game/online-log';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -1017,5 +1018,49 @@ describe('2943 the figure of the arena', () => {
     s.replayPlayer = player;
     frame.step();
     expect(shown()).toBeNull();
+  });
+});
+
+describe('the theme week in Lantern Lake (#2950)', () => {
+  beforeAll(loadArenaArt);
+  /** The frame on a day with these seasons on this device; `week()` is the week the lake is painted with. */
+  function lake(today: readonly SeasonId[]) {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), day = { seasons: today };
+    const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null, seasons: () => day.seasons,
+      input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+      sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+    });
+    const paint = vi.spyOn(draw, 'drawFrame').mockImplementation(() => {});
+    app.session.match.phase = 'play'; app.session.arena = 'lake'; setFit(800, 600, 1);
+    const week = () => { paint.mockClear(); frame.draw(1); const { arena } = paint.mock.lastCall![1]; expect(arena?.id).toBe('lake'); return arena?.week; };
+    const play = async (seasons: SeasonId[] | null) => {
+      const { ReplayPlayer } = await import('../../../src/game/replay-player');
+      const { replayFixture } = await import('../../support/replay-fixture');
+      const player = new ReplayPlayer(), doc = replayFixture().doc;
+      await player.load({ ...doc, rules: { ...doc.rules, custom: { ...CUSTOM_DEFAULT, on: true, arena: 6 } }, scenery: seasons ? { arena: 'lake', daytime: 'noon', seasons } : undefined });
+      app.session.replayPlayer = player;
+    };
+    return { app, day, week, play };
+  }
+  it('decorates a live match in the week and leaves it plain on a normal day', () => {
+    const f = lake(['weekFairy']);
+    expect(f.week()).toBe('weekFairy');
+    f.day.seasons = []; expect(f.week()).toBeUndefined();
+  });
+  it('shows a replay as it was played: an old one stays plain in the week, one from the week keeps its flags later', async () => {
+    const inWeek = lake(['weekFairy']);
+    await inWeek.play(null); expect(inWeek.week()).toBeUndefined();
+    await inWeek.play([]); expect(inWeek.week()).toBeUndefined();
+    const later = lake([]);
+    await later.play(['weekFairy']); expect(later.week()).toBe('weekFairy');
+  });
+  it.each([[['weekFairy'], [], 'weekFairy'], [[], ['weekFairy'], undefined]] as const)('shows a watched match with the seasons of its host (%j), not of the viewer (%j)', (host, viewer, shown) => {
+    const f = lake(viewer), look = { name: 'A', country: 'DE', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'standard' };
+    const rules = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, arena: 6 } };
+    const doc = watchedMatchDoc({ seed: 1, sim: 1, rules, daytime: 'noon', seasons: [...host], looks: [look, look] } as never, 'w')!;
+    expect(doc.scenery!.seasons).toEqual(host);
+    const { match, faces, hud } = f.app.session;
+    f.app.session.replayPlayer = { doc, match, faces, hud, daytime: 'noon', live: true } as never;
+    expect(f.week()).toBe(shown);
   });
 });

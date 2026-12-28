@@ -132,10 +132,10 @@ describe('bot identity lifecycle', () => {
 });
 
 // #2648: a start loads the parts of exactly the outfits its first frame shows, and asking for them changes nothing.
-describe('the skins of the coming start', () => {
+describe.each([['a normal day', []], ['a theme week', ['unicorn', 'wizard', 'dragon']]])('the skins of the coming start on %s', (_day, weekSets) => {
   const anna = { id: 'p', name: 'Anna', color: 'red', skin: { id: 'spiky', parts: ['lei'] }, inventory: [] } as unknown as Profile;
   function stream(mode: 'bot' | '2p' | 'bots' = 'bot', seed = 279) {
-    const { app, deps } = fixture(), bots = createBotStream(seededRng(seed));
+    const { app, deps } = fixture(), bots = createBotStream(seededRng(seed), () => weekSets);
     app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];
     let seated: Profile | null = anna;
     const all = { ...deps, generateBot: bots.next, profileOf: (side: 0 | 1) => (side === 0 ? seated : null) };

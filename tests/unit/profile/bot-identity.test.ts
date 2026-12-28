@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, itemById, normSkinRef } from '../../../src/data/items';
 import { randomName } from '../../../src/data/names';
-import { createBotIdentity, type BotIdentity } from '../../../src/profile/bot-identity';
+import { createBotIdentity, createBotStream, type BotIdentity } from '../../../src/profile/bot-identity';
 import { seededRng } from '../../../src/sim/rng';
+import { weekSets } from '../../../src/data/theme-weeks';
+import { equipSet } from '../../../src/profile/inventory';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 
 const EXTRA_SLOTS = ['hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body'];
 
@@ -71,5 +74,44 @@ describe('createBotIdentity', () => {
     expect(second).toEqual(expected);
     expect(createBotIdentity(seededRng(42))).toEqual(expected);
     expect(ITEMS).toEqual(catalog);
+  });
+});
+
+describe('bots in a theme week (#2950)', () => {
+  const FAIRY = ['unicorn', 'wizard', 'dragon'];
+  const look = (id: string) => equipSet({ inventory: [...cosmeticSetById(id)!.items] }, id).skin;
+  const setOf = (bot: BotIdentity) => FAIRY.find(id => JSON.stringify(look(id)) === JSON.stringify(bot.skin));
+
+  it('gives the sets of the running week, and none on another day', () => {
+    expect(weekSets(['weekFairy'])).toEqual(FAIRY);
+    expect(weekSets([])).toEqual([]);
+    expect(weekSets(['easter', 'weekSpace'])).toEqual([]);
+  });
+  it('wear a whole set of the week, never the same one twice in a row, and wear all of them in time', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 64; seed++) {
+      const bots = createBotStream(seededRng(seed), () => FAIRY), pair = [bots.next(), bots.next(), bots.next()].map(setOf);
+      expect(pair).not.toContain(undefined);
+      expect(pair[0]).not.toBe(pair[1]); expect(pair[1]).not.toBe(pair[2]);
+      pair.forEach(id => seen.add(id!));
+    }
+    expect([...seen].sort()).toEqual([...FAIRY].sort());
+  });
+  it('are read ahead with the same sets, and reading takes nothing', () => {
+    const bots = createBotStream(seededRng(7), () => FAIRY);
+    for (let round = 0; round < 6; round++) {
+      const peek = bots.ahead(), coming = [peek(), peek()];
+      expect([bots.next(), bots.next()]).toEqual(coming);
+    }
+  });
+  it('keep their name, and look as always on a day without a week', () => {
+    const week = createBotStream(seededRng(3), () => FAIRY), plain = createBotStream(seededRng(3), () => []), rng = seededRng(3);
+    expect(week.next().name).toBe(plain.next().name);
+    createBotIdentity(rng);
+    for (let i = 0; i < 8; i++) expect(plain.next()).toEqual(createBotIdentity(rng));
+  });
+  it('wear the only set of a week with one set, and never hang', () => {
+    const bots = createBotStream(seededRng(1), () => ['wizard']);
+    expect([setOf(bots.next()), setOf(bots.next())]).toEqual(['wizard', 'wizard']);
   });
 });
