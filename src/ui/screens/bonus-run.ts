@@ -1,3 +1,4 @@
+import { COLORS } from '../../data/colors';
 import '../../styles/screens/bonus-run.css';
 import { RUN_BONUSES, RUN_POINTS, runLevelOf, type RunBonusId } from '../../config/run-bonuses';
 import { onLangChange, t, type TextKey } from '../../i18n';
@@ -11,7 +12,6 @@ import { esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
-import { CAREER_LOOK_COLOR } from './career-model';
 import { BONUS_RUN_DEF } from './defs';
 import { insertBefore, insertCard, setCardTitle, type ScreenHandle } from './types';
 
@@ -40,13 +40,15 @@ function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
     case 'cards': return `<p class="br-lead">${esc(t('bonusRun.lead', { name: v.beaten, score: v.score, next: v.next }))}</p><div class="br-cards">${v.offer.map(id => cardHtml(id, v.picks, id === chosen)).join('')}</div>`;
     case 'due': return `${look(' big')}<p class="br-lead">${esc(v.again ? t('bonusRun.againText', { name: v.next.name, score: v.again }) : t('bonusRun.due', { name: v.next.name }))}</p>`;
     case 'result': return `<p class="br-wins"><b>${v.wins}</b> <span>${esc(t('bonusRun.wins'))}</span></p>
-      <p class="br-lead">${esc(v.gaveUp ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</p>
-      <section class="br-panel"><h2>${esc(t('bonusRun.beat'))}</h2><div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}${look(' out')}</div></section>
+      <p class="br-lead br-stop">${look()}<span>${esc(v.gaveUp ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</span></p>
+      ${v.beaten.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.beat'))}</h2><div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}</div></section>` : ''}
       ${v.picks.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.bonuses'))}</h2>${marksHtml(v.picks)}</section>` : ''}`;
   }
 }
+/** Blue is the player on every picture of this mode, pink the rival. */
+const RIVAL_COLOR = COLORS.Pink[0];
 /** Who is on the canvases of a view, in their order. */
-const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [...v.beaten.slice(-SHOWN), v.last] : [];
+const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [v.last, ...v.beaten.slice(-SHOWN)] : [];
 const goLabel = (v: RunView, chosen: RunBonusId | null): string =>
   v.kind === 'start' ? t('bonusRun.start') : v.kind === 'result' ? t('bonusRun.newRun') : v.kind === 'due' ? t(v.again ? 'bonusRun.playAgain' : 'bonusRun.resume')
     : chosen ? t('bonusRun.take', { name: bonusName(chosen) }) : t('bonusRun.tap');
@@ -77,7 +79,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
       body.innerHTML = html; shown = html;
       figures?.disconnect();
       const plain = { id: 'bumps', parts: [] };
-      figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: CAREER_LOOK_COLOR, face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
+      figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: RIVAL_COLOR, face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
     }
     for (const card of body.querySelectorAll<HTMLElement>('.br-card')) card.setAttribute('aria-pressed', String(card.dataset.bonus === chosen));
     yours.innerHTML = (v.kind === 'cards' || v.kind === 'due') && v.picks.length ? `<span>${esc(t('bonusRun.yours'))}</span>${marksHtml(v.picks)}` : '';
@@ -102,7 +104,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
     if (!on || !course) return;
     const { step, picks } = course.match();
     strip.innerHTML = stripHtml(step, picks);
-    if (picks.length) document.getElementById('p-overview')?.insertAdjacentHTML('afterend', `<ul id="p-run">${bonusListHtml(picks)}</ul>`);
+    document.getElementById('p-overview')?.insertAdjacentHTML('afterend', `<div id="p-run">${bonusListHtml(step, picks)}</div>`);
   }
   onLangChange(() => { if (!strip.hidden) drawMatch(true); });
   const open = (): void => { chosen = null; ctx.router.show(BONUS_RUN_DEF.id); render(); replay(el); };

@@ -99,6 +99,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/render/skins/item-image.ts')) return { stage: 'screen', name: 'item-image' };
     // The moves of a playtest match and their controls (#2982): loaded with the playtest card.
     if (id.endsWith('/src/app/playtest.ts')) return { stage: 'screen', name: 'playtest-moves' };
+    // The course of a Bonus Run (#2976): loaded with its screen.
+    if (id.endsWith('/src/app/bonus-run.ts')) return { stage: 'screen', name: 'bonus-run-course' };
     // The values behind the performance overlay (#2967): loaded with its screen part once the switch is on.
     if (id.endsWith('/src/app/perf-monitor.ts')) return { stage: 'screen', name: 'perf-monitor' };
     // The pictures of the play tiles (#2812): loaded when the Play screen opens.

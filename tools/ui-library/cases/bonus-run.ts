@@ -65,7 +65,7 @@ const marksCase: LibraryCase = {
     document.body.append(root);
     show = state => {
       root.innerHTML = state === 'strip' ? `<div id="run-strip" style="position:static;max-width:none">${stripHtml(7, PICKS)}</div>`
-        : state === 'pause-list' ? `<ul id="p-run">${bonusListHtml(PICKS)}</ul>`
+        : state === 'pause-list' ? `<div id="p-run">${bonusListHtml(7, PICKS)}</div>`
           : `<div id="m-bonus-run">${marksHtml(RUN_BONUS_IDS)}<div style="display:grid;grid-template-columns:repeat(auto-fill,150px);gap:14px;margin-top:20px">${RUN_BONUS_IDS.map(bonusPictureSvg).join('')}</div></div>`;
     };
     show('pictures');

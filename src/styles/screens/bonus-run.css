@@ -1,7 +1,7 @@
 /* #2976: the Bonus Run card, its marks beside the court and on the pause card. Loaded with src/ui/screens/bonus-run.ts. */
 #m-bonus-run,#run-strip,#p-run{--you:#2775d6;--rival:#c94f14;--both:#0b7f63;--lucky:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif}
 .br-lead{margin:0 0 10px;font-weight:700;font-size:16px;line-height:1.3;text-align:center}
-.br-look{display:block;width:100%;height:auto}
+.br-look{position:static;display:block;width:100%;height:auto;touch-action:auto}
 
 .br-who{display:inline-block;padding:2px 9px;border:2px solid var(--ink);border-radius:99px;color:#fff;font-weight:700;font-size:13px;line-height:1.25}
 .br-who.you{background:var(--you)}
@@ -28,7 +28,7 @@
 
 .br-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:4px 2px 9px}
 .br-card{position:relative;display:flex;flex-direction:column;min-width:0;padding:0;overflow:hidden;border:4px solid var(--ink);border-radius:18px;background:#fff8e2;color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .12s,box-shadow .12s}
-.br-pic{display:block;flex:none;width:100%;border-bottom:var(--edge-w) solid var(--ink)}
+.br-pic{display:block;flex:none;box-sizing:border-box;width:100%;border-bottom:var(--edge-w) solid var(--ink)}
 .br-words{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:9px 12px 12px;font-weight:600;font-size:15px;line-height:1.3}
 .br-words strong{max-width:100%;overflow-wrap:break-word;font:400 21px/1 var(--lucky);letter-spacing:.5px}
 .br-card[aria-pressed=true]{background:var(--sun);transform:translateY(-4px);box-shadow:0 9px 0 var(--ink)}
@@ -45,17 +45,21 @@
 .br-panel h2{margin:0 0 7px;font:400 16px/1 var(--lucky);letter-spacing:.4px}
 .br-beaten{display:flex;flex-wrap:wrap;gap:4px}
 .br-beaten .br-look{width:auto;height:52px}
-.br-look.out{border-radius:8px;background:rgba(211,67,48,.22)}
+.br-stop{display:flex;align-items:center;justify-content:center;gap:8px}
+.br-stop .br-look{flex:none;width:auto;height:46px}
 
 .br-foot{align-items:center;justify-content:space-between}
 .br-yours{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;font-weight:700;font-size:15px}
 #br-go{margin-left:auto}
 #br-go[aria-disabled=true]{opacity:.45;cursor:default}
 
-#run-strip{position:fixed;z-index:2;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:36%;pointer-events:none}
+#run-strip{font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;position:fixed;z-index:2;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:36%;pointer-events:none}
 #run-strip[hidden]{display:none}
 .br-count{padding:3px 11px;border:3px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font-weight:700;font-size:14px;line-height:1.3}
-#p-run{display:grid;gap:6px;margin:10px 0;padding:0;list-style:none;font-weight:600;font-size:15px;line-height:1.3}
+#p-run{margin:10px 0;font-weight:600;font-size:15px;line-height:1.3}
+#p-overview:has(+ #p-run) .pause-rules{display:none}
+#p-run ul{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+#p-run .br-count{display:inline-block}
 #p-run li{display:flex;align-items:center;gap:9px}
 #p-run strong{font:400 16px/1.1 var(--lucky);letter-spacing:.4px;margin-right:4px}
 
@@ -70,8 +74,13 @@
   .br-foot{flex-direction:column;align-items:stretch}
   #br-go{width:100%;min-height:2.75rem;margin-left:0}
 }
+@media (max-width:359px){
+  .br-pic{width:76px}
+  .br-words{padding:8px 9px 10px}
+  .br-words strong{font-size:18px;letter-spacing:0}
+}
 @media (max-width:639px) and (min-height:521px){
-  #run-strip{left:12px;right:12px;top:auto;bottom:150px;align-items:center;max-width:none}
+  #run-strip{left:12px;right:12px;top:auto;bottom:calc(56px + env(safe-area-inset-bottom));align-items:center;max-width:none}
   #run-strip .br-marks{justify-content:center}
 }
 @media (max-height:520px) and (min-width:560px){
@@ -89,9 +98,12 @@
   .br-foot{flex-direction:row;align-items:center}
   #br-go{width:auto;min-height:0;margin-left:auto}
   .br-look.big{height:104px}
-  .br-wins b{font-size:44px}
-  .br-panel{margin:5px 0;padding:6px 10px}
-  .br-beaten .br-look{height:40px}
+  .br-wins{margin-bottom:0}
+  .br-wins b{font-size:36px}
+  .br-panel h2{margin-bottom:3px}
+  .br-stop .br-look{height:34px}
+  .br-panel{margin:4px 0;padding:4px 10px}
+  .br-beaten .br-look{height:36px}
   .br-mark{width:32px;height:32px}
   .br-mark svg{width:19px;height:19px}
 }

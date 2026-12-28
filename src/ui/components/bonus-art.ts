@@ -56,7 +56,7 @@ const PICTURE: Readonly<Record<RunBonusId, () => string>> = {
   feather: () => ball(74, 34, 14) + `<path d="M74 52v18" stroke="${INK}" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/><g transform="translate(18 18) scale(1.2)">${MARK.feather.replace('<svg', `<svg width="32" height="32" color="${INK}"`)}</g>`,
 };
 /** What a bonus changes: dashed is before, solid is after. */
-export const bonusPictureSvg = (id: RunBonusId): string => `<svg class="br-pic" viewBox="0 0 120 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-60" y="-40" width="240" height="${G + 34}" fill="${{ you: '#a9dcff', rival: '#ffcfa8', both: '#b6ecd6' }[RUN_BONUSES[id].group]}"/><rect x="-60" y="${G - 6}" width="240" height="80" fill="#ffe2a0"/>${PICTURE[id]()}</svg>`;
+export const bonusPictureSvg = (id: RunBonusId): string => `<svg class="br-pic" viewBox="0 0 120 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-180" y="-180" width="480" height="${G + 174}" fill="${{ you: '#a9dcff', rival: '#ffcfa8', both: '#b6ecd6' }[RUN_BONUSES[id].group]}"/><rect x="-180" y="${G - 6}" width="480" height="220" fill="#ffe2a0"/>${PICTURE[id]()}</svg>`;
 
 /** Win a match, choose a bonus, meet a stronger rival. */
 export const RUN_STEPS: readonly string[] = [

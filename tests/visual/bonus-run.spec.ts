@@ -31,6 +31,10 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
   await boot(page);
   await expect(page.locator('.br-ladder canvas[data-ready]')).toHaveCount(10);
+  expect(await page.locator('.br-ladder').evaluate(line => {   // in one step: the card may still move
+    const l = line.getBoundingClientRect();
+    return [...line.querySelectorAll('canvas')].filter(c => { const f = c.getBoundingClientRect(); return f.left < l.left || f.right > l.right || f.top < l.top - 1; }).length;
+  }), 'figures outside the ladder').toBe(0);
   await go.click();
   await expect(page.locator('#run-strip')).toContainText('Match 1');
   await finish(page, 'me');
@@ -38,7 +42,7 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(page.locator('#gameover')).toBeHidden();
   await expect(page.locator('#run-strip')).toBeHidden();
   await expect(page.locator('.br-card')).toHaveCount(3);
-  await go.click();   // nothing chosen yet: the button only says what to do
+  await go.click({ force: true });   // nothing chosen yet: the button (`aria-disabled`) only says what to do
   await expect(page.locator('.br-card')).toHaveCount(3);
   const chosen = page.locator('.br-card').first(), name = await chosen.locator('strong').innerText();
   await chosen.click();
@@ -49,6 +53,8 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(page.locator('#run-strip .br-mark')).toHaveCount(1);
   await page.locator('#menubtn').click();
   await expect(page.locator('#p-run li')).toHaveCount(1);
+  await expect(page.locator('#p-run')).toContainText('first to 5');
+  await expect(page.locator('.pause-rules')).toBeHidden();   // it would name the points of an ordinary match
   expect((await page.locator('#p-run strong').innerText()).toLowerCase()).toBe(name.toLowerCase());
   await page.locator('#p-resume').click();
   await finish(page, 'rival');

@@ -23,9 +23,10 @@ export function marksHtml(picks: readonly RunBonusId[], fresh?: RunBonusId): str
     return `<li class="br-mark ${RUN_BONUSES[id].group}${id === fresh ? ' fresh' : ''}" title="${esc(name)}">${bonusMarkSvg(id)}<span class="sr-only">${esc(name)}</span>${n > 1 ? `<b aria-hidden="true">${n}</b>` : ''}</li>`;
   }).join('')}</ul>`;
 }
+const countHtml = (step: number): string => `<span class="br-count">${esc(t('bonusRun.match', { n: step, points: RUN_POINTS }))}</span>`;
 /** Beside the court during a match: which match it is and the bonuses that count. */
 export const stripHtml = (step: number, picks: readonly RunBonusId[]): string =>
-  `<span class="br-count">${esc(t('bonusRun.match', { n: step, points: RUN_POINTS }))}</span>${marksHtml(picks, picks.at(-1))}`;
-/** On the pause card: every bonus with its name and what it does now. */
-export const bonusListHtml = (picks: readonly RunBonusId[]): string => ownedBonuses(picks).map(id =>
-  `<li><span class="br-mark ${RUN_BONUSES[id].group}">${bonusMarkSvg(id)}</span><span><strong>${esc(bonusName(id))}</strong> ${esc(bonusText(id, runLevelOf(picks, id)))}</span></li>`).join('');
+  `${countHtml(step)}${marksHtml(picks, picks.at(-1))}`;
+/** On the pause card: which match it is, and every bonus with its name and what it does now. */
+export const bonusListHtml = (step: number, picks: readonly RunBonusId[]): string => `${countHtml(step)}<ul>${ownedBonuses(picks).map(id =>
+  `<li><span class="br-mark ${RUN_BONUSES[id].group}">${bonusMarkSvg(id)}</span><span><strong>${esc(bonusName(id))}</strong> ${esc(bonusText(id, runLevelOf(picks, id)))}</span></li>`).join('')}</ul>`;
