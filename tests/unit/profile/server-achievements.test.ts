@@ -19,14 +19,20 @@ const reply = (over: Partial<AchievementRewardTiers> = {}): AchievementRewardTie
 const local = () => ({ ...newProfileStats(), longestRally: 60, comebacks: 20, cleanWins: 90, tournamentWins: 9, goldEarned: 30_000, linkJoins: ['a', 'b', 'c', 'd', 'e'], secret: { rematch: 1, sun: 10, reactions: 100 } });
 
 describe('2937 the server\'s counts', () => {
-  it('replace this device\'s numbers for exactly the seven the server measures, and leave the stored statistics alone', () => {
-    const st = local(), before = structuredClone(st), shown = asServerCounts(st, reply());
+  it('raise this device\'s numbers for exactly the seven the server measures, and leave the stored statistics alone', () => {
+    const st = { ...newProfileStats(), secret: { sun: 10 } }, before = structuredClone(st), shown = asServerCounts(st, reply());
     expect(ACH.filter(a => serverMeasured(a.id)).map(a => a.id).sort()).toEqual(Object.keys(counts).sort());
     for (const [id, n] of Object.entries(counts)) expect(def(id).val(shown), id).toBe(n);
     expect(def('sun').val(shown)).toBe(10);
     expect(st).toEqual(before);
     expect(asServerCounts(st, null)).toBe(st);
     expect(asServerCounts(st, undefined)).toBe(st);
+  });
+
+  it('never take back a tier the player unlocked on this device', () => {
+    const st = local(), shown = asServerCounts(st, reply());
+    for (const id of Object.keys(counts)) expect(def(id).val(shown), id).toBe(def(id).val(st) > counts[id as keyof typeof counts] ? def(id).val(st) : counts[id as keyof typeof counts]);
+    expect(ACH.map(a => achTier(a, shown) >= achTier(a, st))).not.toContain(false);
   });
 
   it('open the tiers the server pays in the badge, less every tier the account claimed', () => {
@@ -45,20 +51,32 @@ describe('2937 the server\'s counts', () => {
 describe('2937 achievement rows of a server-paid profile', () => {
   const html = (id: string, r: AchievementRewardTiers) => achievementRow(def(id), asServerCounts(local(), r), NONE, { gold: true, claim: true, rewardTier: r.tiers[id] ?? 0, payableTier: r.payableTiers[id] ?? 0 });
 
-  it('shows the server\'s progress, the gold to claim and the gold of the next tier', () => {
+  it('keeps the unlocked tiers, offers the gold the server counted and says that the rest waits', () => {
     const row = html('rally', reply());
-    expect(row).toContain('12 / 20');
-    expect(row).toContain('data-claim="rally"');
-    expect(row).toContain('+50');
+    expect(row.match(/class="on"/g)).toHaveLength(achTier(def('rally'), local()));
+    expect(row).toMatch(/data-claim="rally".*>20<\/span>/);
+    expect(row).toContain(t('screens.ach.awaitingGold'));
+    expect(row).not.toContain(t('screens.ach.noGold'));
+    const none = html('comebacks', reply());
+    expect(none).not.toContain('locked');
+    expect(none).not.toContain('data-claim');
+    expect(none).toContain(t('screens.ach.awaitingGold'));
     expect(html('reactions', reply())).toMatch(/data-claim="reactions".*>20<\/span>/);
   });
 
-  it('names no gold for a next tier that was claimed before the server counted', () => {
-    const row = html('rally', reply({ claimed: { rally: 3 } }));
+  it('says nothing about waiting once every unlocked tier was claimed', () => {
+    const row = html('rally', reply({ claimed: { rally: 4 } }));
+    expect(row).not.toContain('data-claim');
+    expect(row).not.toContain(t('screens.ach.awaitingGold'));
+  });
+
+  it('names no gold for a next tier another profile of the account claimed', () => {
+    const r = reply({ claimed: { rally: 3 } }), st = asServerCounts({ ...newProfileStats(), longestRally: 12 }, r);
+    const row = achievementRow(def('rally'), st, NONE, { gold: true, claim: true, rewardTier: 1, payableTier: 4 });
     expect(row).not.toContain('data-claim');
     expect(row).not.toContain('ach-gold');
     expect(row).toContain(t('screens.ach.noGold'));
-    expect(achStatus(def('rally'), asServerCounts(local(), reply({ claimed: { rally: 3 } })))).toBe('progress');
+    expect(achStatus(def('rally'), st)).toBe('progress');
   });
 });
 

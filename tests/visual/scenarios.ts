@@ -703,7 +703,7 @@ export const SCENARIOS: Scenario[] = [
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
-      await expect(wins.locator('.ach-no-gold')).toHaveText('Kein Gold');
+      await expect(wins.locator('.ach-reward-pending')).toHaveText('Gold erst nach Serverbestätigung');
       await expect(wins.locator('.ach-gold')).toContainText('+100');
       await expect(rally).not.toHaveClass(/locked/);
       await expect(rally.locator('.pips .on')).toHaveCount(2);

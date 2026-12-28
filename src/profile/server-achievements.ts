@@ -4,8 +4,10 @@ import { ACH_TIERS, achReported, achTierGold } from '../data/achievement-tiers';
 
 /**
  * The achievements of a profile whose gold the server pays, as the server sees them (#2937). It measures seven of them without
- * the game's numbers, so their progress on this device can be ahead; the list, the badge and the notices follow the server.
+ * the game's numbers, so their progress on this device can be ahead: what is unlocked stays unlocked, only the gold follows the server.
  */
+
+const NO_OWNED = { wardrobe: 0, sets: 0 };   // none of the seven reads the inventory
 
 /** How each achievement the server measures is written into the statistics its value reads. */
 const MEASURED: Readonly<Record<string, (n: number, st: ProfileStats) => Partial<ProfileStats>>> = {
@@ -19,11 +21,13 @@ export const serverMeasured = (id: string): boolean => Object.hasOwn(MEASURED, i
 export const joinReported = (reply: AchievementRewardTiers): AchievementRewardTiers =>
   ({ ...reply, tiers: { ...reply.tiers, ...reply.reported }, payableTiers: { ...reply.payableTiers, ...reply.reported } });
 
-/** `st` with the server's values and the account's claims, for display; `st` itself without a reply. Never stored. */
+/** `st` raised to the server's values and the account's claims, for display; `st` itself without a reply. Never lowered, never stored. */
 export function asServerCounts(st: ProfileStats, reply: Pick<AchievementRewardTiers, 'counts' | 'claimed'> | null | undefined): ProfileStats {
   if (!reply) return st;
   const out = { ...st, achClaims: { ...st.achClaims } };
-  for (const [id, n] of Object.entries(reply.counts ?? {})) Object.assign(out, MEASURED[id]?.(n, out));
+  for (const [id, n] of Object.entries(reply.counts ?? {})) {
+    if (n > (ACH_TIERS.find(a => a.id === id)?.val(st, NO_OWNED) ?? n)) Object.assign(out, MEASURED[id]?.(n, out));
+  }
   for (const [id, tier] of Object.entries(reply.claimed ?? {})) out.achClaims[id] = Math.max(out.achClaims[id] ?? 0, tier);
   return out;
 }

@@ -44,10 +44,12 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier) : 0;
-  const noGold = opts.gold && ((reached && opts.rewardTier != null && tier > opts.rewardTier)
-    || (!maxed && (nextClaimed || (payableTier != null && tier + 1 > payableTier))));
+  // Tiers unlocked here that are neither claimed nor reached on the server: their gold waits for its count, or never comes (#2937).
+  const settled = opts.rewardTier == null ? tier : Math.max(opts.rewardTier, achClaimed(ac, st));
+  const waits = opts.gold && tier > settled && payableTier != null && settled < payableTier;
+  const noGold = opts.gold && !waits && (tier > settled || (!maxed && (nextClaimed || (payableTier != null && tier + 1 > payableTier))));
   const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
-    : opts.gold && opts.claim && opts.rewardTier === null ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span></span>` : '';
+    : waits || (opts.gold && opts.claim && opts.rewardTier === null) ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(t(opts.offline && !waits ? 'screens.shop.needsConnection' : 'screens.ach.awaitingGold'))}</span></span>` : '';
   // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).
   const progressPart = `<span class="ach-part"><span class="ach-piece">${esc(ac.name)}</span><span class="ach-piece"><span class="line-sep"> · </span>${esc(progress)}</span>${maxed ? rewardNote : ''}</span>`;
   const tierPart = maxed ? '' : ` <span class="ach-part"><span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>${tierGold}${rewardNote}</span>`;

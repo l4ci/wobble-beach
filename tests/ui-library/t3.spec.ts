@@ -823,17 +823,17 @@ for (const offline of [false, true]) {
 }
 
 for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
-  test(`achievement no gold shows the tiers the server counted and offers only server gold (${locale}, ${width})`, async ({ page }) => {
+  test(`achievement gold waits for the server: reached tiers stay, only server gold is offered (${locale}, ${width})`, async ({ page }) => {
     await openCase(page, 'stats-achievement-no-gold', { frame: true, query: `&state=mixed-gold&locale=${locale}` });
     await page.setViewportSize({ width, height: 844 });
     const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
     await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
-    await expect(wins.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
+    const waits = locale === 'de' ? 'Gold erst nach Serverbestätigung' : 'Gold needs server confirmation';
+    await expect(wins.locator('.ach-reward-pending')).toHaveText(waits);
     await expect(rally).not.toHaveClass(/locked/);
-    await expect(rally.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
-    // The device says 100 (all four tiers), the server's replays say 12: the list shows what the server pays (#2937).
-    await expect(rally.locator('.pips .on')).toHaveCount(1);
-    await expect(rally.locator('small').first()).toContainText('12 / ');
+    // The device says 100 (all four tiers), the server's replays say 12: the tiers stay unlocked, their gold waits (#2937).
+    await expect(rally.locator('.ach-reward-pending')).toHaveText(waits);
+    await expect(rally.locator('.pips .on')).toHaveCount(4);
     await expect(rally.locator('button')).toHaveCount(0);
     const bounds = await wins.evaluate(row => {
       const text = row.querySelector('.ach-txt')!.getBoundingClientRect(), button = row.querySelector('button')!.getBoundingClientRect();

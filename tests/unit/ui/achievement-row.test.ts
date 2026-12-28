@@ -121,6 +121,13 @@ describe('1485 server reward eligibility', () => {
       expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
     });
   }
+  it('says that a reached tier waits for the server while the server can still pay it (#2937)', () => {
+    const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
+    expect(html).toContain('<span aria-hidden="true">20</span></button>');
+    expect(html).toContain('+100');
+    expect(html).toContain(`<span class="ach-reward-pending">${t('screens.ach.awaitingGold')}</span>`);
+    expect(html).not.toContain('ach-no-gold');
+  });
   it('labels a next tier the account already claimed as no gold (#2937)', () => {
     const html = achievementRow(ach('rally'), stats({ longestRally: 12, achClaims: { rally: 2 } }), owned, { ...ON, rewardTier: 1, payableTier: 4 });
     expect(html).toContain('Kein Gold');
