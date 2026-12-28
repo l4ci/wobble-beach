@@ -91,6 +91,4 @@ export const obligations: readonly Obligation[] = [
   // An open week is shown by `wardrobe-theme-week` (cases/wardrobe.decl.ts); a week draws nothing until its ball and sets are in the game (`OPEN_WEEKS`).
   ...THEME_WEEK_IDS.filter(id => !OPEN_WEEKS.includes(id)).flatMap(id => ['state:ThemeWeekId', 'registry:THEME_WEEK_IDS'].map(domain => exclusion(`src/config/sky.ts#${domain}.${id}`, 'Dated theme week that is not open yet (OPEN_WEEKS in data/theme-weeks.ts): activeSeasons never returns it, so no screen shows it. It swaps no scenery (tests/unit/fx/scenery-plan.test.ts).'))),
   exclusion('src/ui/components/logo.ts#registry:SPIN.stop', 'Logo spin physics constant (rest threshold); changes motion speed only, no distinct visual state.'),
-  ...['rarity', 'season', 'cosmeticSet', 'setCategory', 'inventoryCategory', 'headShape', 'itemPart', 'variant', 'ball', 'diff', 'setupSpeed', 'fxFlag', '*computed', 'relayState', 'connectFailure', 'visitMode', 'accountStatus', 'accountStatusHint', 'eventAction', 'questGoal', 'questHelp', 'questModifier']
-    .map(name => exclusion(`src/ui/text-keys.ts#registry:TEXT_KEY_FAMILIES.${name}`, 'Test-only list of runtime-built text key families read by tests/unit/i18n/dynamic-keys.test.ts; it renders nothing, and each key is shown by the case of the screen that calls its builder.')),
 ];
