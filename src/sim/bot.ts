@@ -77,7 +77,7 @@ export function botControl(m: MatchState, place: Place, cfg: MatchConfig, rng: R
     const lift = timed ? JUMP_LIFT * jumpK : 0;
     const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
-    const mine = comingToMe && (!team || team.isMine(m, place, cfg, p.x));
+    const mine = comingToMe && (!team || team.isMine(m, place, cfg, p.x, p.t));
     bt.waiting = !mine;
     if (mine) {
       // A feinting bot re-picks its plan at every look at the ball, so its stand-off, and with it its run, keeps changing (one draw each)
