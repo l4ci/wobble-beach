@@ -4,6 +4,7 @@ import { COLORS, DEFAULT_COLOR } from '../data/colors';
 import type { TourSocket } from '../net/tournament-room';
 import { newTournament, type Tournament } from '../tournament/model';
 import { buildTree, resolveTree } from '../tournament/tree';
+import type { CupReturn } from './online/return';
 import type { CupMatch, CupPhase, CupSettings, CupUi, CupView } from '../ui/contracts/online-tournament';
 
 const RETRY_MS = [500, 1_000, 2_000, 4_000] as const;
@@ -49,7 +50,7 @@ export interface OnlineTournamentDeps {
   /** Brings the tournament on screen, unless a match runs. */
   show(): void;
 }
-export interface OnlineTournament extends CupUi {
+export interface OnlineTournament extends CupUi, CupReturn {
   /** Once per frame: follows this page's match. */
   update(): void;
   /** The page was hidden or shows again, or the network is back. */
@@ -239,6 +240,19 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     retry() { const room = token; if (entry && !room) begin(entry); else if (room) { reset(); token = room; begin(rejoin(room)); } },
     back() { dropRun(); d.match.quit(); d.show(); d.changed(); },
     open() { d.show(); },
+    place() { const seat = token && d.seats.get(token); return run && seat ? { room: token!, seat, run: run.id, match: run.match } : null; },
+    rejoin(p) { if (token === null) { d.seats.set(p.room, p.seat); api.join(p.room); } },
+    resumed(p, side, seed) {
+      dropRun();
+      // Another new tab may have taken the place meanwhile: the page that plays holds it.
+      if (token !== p.room || phase === 'ended') { reset(); d.seats.set(p.room, p.seat); api.join(p.room); }
+      run = kept = { id: p.run, match: p.match, seed, side, told: '', report: null, log: null, back: null };
+      send({ t: 'here', run: p.run, seed });   // the server may have heard that this page lost the match
+    },
+    settled(p) {
+      const m = token === p.room ? raw[p.match] : undefined;
+      return m?.st === 'done' ? { winner: m.winner === null ? null : m.winner === tour?.order[p.match]?.a ? 0 : 1, sets: m.sets, score: m.score } : null;
+    },
     update() {
       if (!run) return;
       const now = d.match.state(), told = `${now.score.join(':')}/${now.sets.join(':')}`;

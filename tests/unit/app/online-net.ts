@@ -171,8 +171,8 @@ export class Net {
     const fail = (code: 'not-found' | 'full' | 'bad-request' | 'event-expired' | 'event-unavailable') => s.member.send({ t: 'error', code });
     if (!msg) { fail('bad-request'); return; }
     switch (msg.t) {
-      case 'create': { const r = this.rooms.create(s.member); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', code: r.code, seat: r.seat }); break; }
-      case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat, msg.turnUser); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, role: r.role, seat: r.seat, peer: r.peer, ...(r.ice ? { ice: r.ice } : {}) }); break; }
+      case 'create': { const r = this.rooms.create(s.member, undefined, undefined, msg.playlist); if ('error' in r) fail(r.error); else s.member.send({ t: 'room', ...r }); break; }
+      case 'join': { const r = this.rooms.join(msg.code, s.member, msg.seat, msg.turnUser); if ('error' in r) fail(r.error); else s.member.send({ t: 'joined', code: msg.code, ...r }); break; }
       case 'turn': { const ice = this.rooms.turn(s.member, msg.turnUser); this.turnAsks.push({ side: s.side, served: !!ice }); s.member.send({ t: 'turn', request: msg.request, ...(ice ? { ice } : {}) }); break; }
       case 'match': this.rooms.setMatch(s.member, msg.running); if (s.side === 'host') this.matchSent.push(msg.running); break;
       case 'signal': if (!this.rooms.relay(s.member, msg.data)) fail('bad-request'); break;

@@ -107,3 +107,64 @@ test('a spectator sees the match go on after the page that sends it came back', 
   const from = (await state(back)).ticks;
   await expect.poll(tick, { timeout: 40_000 }).toBeGreaterThan(from + 120);
 });
+
+test('a match of the weekly event goes on after a crash, as the same event', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
+  await Promise.all([a, b].map(s => playFirstMatch(s.page)));
+  for (const { page } of [a, b]) {
+    await page.click('#m-playbig'); await page.click('#weekly-event-toggle');
+    await page.click('#weekly-event-quick');
+  }
+  await playing(a.page, b.page);
+  await play(a.page, 0); await play(b.page, 5);
+  await recorded(b.page);
+  const event = (page: Page) => page.evaluate(() => { const { playlist, rules } = window.__wbDebug!.session().online; return { week: playlist?.weekId, id: playlist?.eventId, rules }; });
+  const before = await event(b.page);
+  expect(before.id).toBeTruthy();
+  const back = await end(b.page, 'crash');
+  await notice(back).locator('[data-om-continue]').click();
+  await playing(back, a.page);
+  expect(await event(back)).toEqual(before);
+  await play(back, 3);
+  const { ticks } = await state(back);
+  await expect.poll(async () => (await state(back)).ticks - ticks, { timeout: 30_000 }).toBeGreaterThan(300);
+  for (const p of [back, a.page]) expect((await state(p)).end).toBeNull();
+});
+
+test('a match of a tournament goes on after a reload and after a closed tab, and stays the same match of the bracket', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
+  await Promise.all(all.map(s => playFirstMatch(s.page)));
+  const host = all[0]!.page, act = (page: Page, name: string) => page.locator(`#m-cup [data-act="${name}"]`);
+  await host.click('#m-playbig'); await host.click('#oc-cup');
+  await host.locator('#cup-places button').first().click(); await act(host, 'open').click();
+  await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
+  const link = await host.evaluate(() => location.hash);
+  for (const { page } of all.slice(1)) { await page.evaluate(hash => { location.hash = hash; }, link); await expect(page.locator('#m-cup')).toHaveAttribute('data-phase', 'room'); }
+  await act(host, 'start').click();
+  const asked = async () => (await Promise.all(all.map(async s => (await act(s.page, 'ready').isVisible() ? s.page : null)))).filter(p => p !== null);
+  await expect.poll(async () => (await asked()).length).toBe(2);
+  const [stay, goes] = await asked() as [Page, Page], third = all.find(s => s.page !== stay && s.page !== goes)!.page;
+  await act(stay, 'ready').click(); await act(goes, 'ready').click();
+  await playing(stay, goes);
+  await play(stay, 0); await play(goes, 5);
+  await recorded(goes);
+  const { seed, side } = await state(goes);
+  let page = goes;
+  for (const how of ['reload', 'close'] as const) {
+    if (how === 'reload') await page.reload(); else page = await end(page, 'close');
+    // The tournament comes back on its own, and the way into the match stands where the bracket asks for the next step.
+    const card = page.locator('#cup-return [data-open-match]');
+    await expect(card.locator('[data-om-time]')).toHaveText(/^Noch \d+ Sekunden für die Rückkehr$/, { timeout: 15_000 });
+    await expect(page.locator('#cup-top')).toBeHidden();
+    await card.locator('[data-om-continue]').click();
+    await playing(page, stay);
+    expect(await state(page)).toMatchObject({ seed, side, end: null });
+    await play(page, 3);
+    await recorded(page);
+  }
+  // For the others the same match still runs: no result, no repeat.
+  await expect(third.locator('#m-cup .cup-live')).toHaveCount(1);
+  await expect(third.locator('#m-cup .match-score')).toHaveCount(0);
+});
