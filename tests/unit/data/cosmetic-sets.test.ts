@@ -67,6 +67,7 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   alien: ['ball:saucer'],
   farmer: ['ball:haybale'],
   racingdriver: ['ball:tyre'],
+  caveman: ['ball:fossil'],
   // #2938: four sets already on sale got a ball (issue decision, 2026-12-26).
   bee: ['ball:honeycomb'],
   cat: ['ball:yarn'],

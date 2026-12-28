@@ -119,7 +119,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'karate', category: 'sport', items: ['karateband', 'karatesuit'] },
   // Cape and trunks are one part: both would need the body slot.
   { id: 'wrestler', category: 'sport', items: ['wrestlermask', 'wrestleroutfit'] },
-  { id: 'caveman', category: 'heroes', items: ['bonehair', 'cavebeard', 'cavefur'] },
+  { id: 'caveman', category: 'heroes', items: ['bonehair', 'cavebeard', 'cavefur', 'ball:fossil'] },
   { id: 'jester', category: 'style', items: ['jestercap', 'jestersuit'] },
   { id: 'merfolk', category: 'beach', items: ['shellcrown', 'merfolktail', 'pearlnecklace'] },
   // The sleep mask hangs round the neck, so the eyes stay free.
