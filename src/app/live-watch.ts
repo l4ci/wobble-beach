@@ -1,10 +1,8 @@
 import { parseWatchList, ROUTES, type WatchLook } from '@wobble/shared/protocol';
 import { onlineColors } from '../game/online-match';
 import type { Session } from '../game/state';
-import type { WatchSocket } from '../net/watch';
 import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../ui/contracts/live-watch';
-import type { createWatchedMatch } from './watched-match';
 
 /** How old the list may get while it, or only the number of matches, is on screen. */
 const REFRESH_MS = { home: Infinity, list: 10_000, strip: 30_000 } as const;
@@ -28,17 +26,18 @@ export interface LiveWatchDeps {
   visible(): boolean;
   /** `pass`: who asks, for the matches only friends may watch (`identify`). */
   fetchList(pass: string | null): Promise<{ status: number; body: unknown }>;
-  connect(id: string, pass: string | null): WatchSocket;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   /** The list, or what is known of the match, changed. */
   changed(): void;
   /** Shows the spectator screen and runs `start` once everything that plays and draws a match is loaded, if it is still `wanted` then. */
-  showMatch(start: (create: typeof createWatchedMatch) => void, wanted: () => boolean): void;
+  showMatch(start: (create: (d: LiveWatchDeps, host: WatchHost) => WatchedMatch) => void, wanted: () => boolean): void;
   showList(): void;
 }
 
 /** What plays the watched match; `view` is null while there is none. */
+/** `full`: the match had no place left; leads away from the screen. */
+export interface WatchHost { pass(): string | null; full(): void }
 export interface WatchedMatch { readonly view: LiveMatchView | null; start(id: string): void; again(): void; close(): void }
 
 /** A match picked outside the list (#2895): in a tournament between devices. `pass`: who asks. */

@@ -1,10 +1,12 @@
 import type { WatchServerMsg } from '@wobble/shared/protocol';
 import { LivePlayer } from '../game/live-player';
 import { watchedMatchDoc } from '../game/online-log';
-import type { WatchSocket } from '../net/watch';
+import type { WatchSocket } from '../net/watch-socket';
 import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchPhase, LiveMatchView } from '../ui/contracts/live-watch';
-import { inCourtColors, type LiveWatchDeps, type WatchedMatch } from './live-watch';
+import { inCourtColors, type LiveWatchDeps, type WatchHost, type WatchedMatch } from './live-watch';
+
+export { connectWatch } from '../net/watch-socket';
 
 /** A shorter stop is a slow connection that nobody has to read about. */
 const WAIT_MS = 2_000;
@@ -12,14 +14,14 @@ const WAIT_MS = 2_000;
 type EndReason = Extract<LiveMatchPhase, 'over' | 'unavailable' | 'lost'>;
 interface Watched { id: string; socket: WatchSocket | null; player: LivePlayer | null; looks: LiveMatchView['looks']; kind: LiveMatchView['kind']; viewers: number; end: EndReason | null; /** The match is over, and the socket waits for the next one of the same players. */ rematch: boolean; stoppedAt: number | null }
 
-/** The one match this player watches (#2895). It loads with the spectator screen: nobody needs it before. `full`: the match had no place left; leads away from the screen. */
-export function createWatchedMatch(d: LiveWatchDeps, host: { pass(): string | null; full(): void }): WatchedMatch {
+/** The one match this player watches (#2895). It loads with the spectator screen: nobody needs it, or the socket behind `connect`, before. */
+export function createWatchedMatch(d: LiveWatchDeps, host: WatchHost, connect: (id: string, pass: string | null) => WatchSocket): WatchedMatch {
   let watched: Watched | null = null;
 
   function start(id: string): void {
     close();
     const w: Watched = watched = { id, socket: null, player: null, looks: null, kind: null, viewers: 0, end: null, rematch: false, stoppedAt: null };
-    const socket = w.socket = d.connect(id, host.pass());
+    const socket = w.socket = connect(id, host.pass());
     socket.onMessage(msg => { if (watched === w && (!w.end || w.rematch)) receive(w, msg); });
     socket.onClose(() => { if (watched !== w) return; if (!w.end) end(w, 'lost'); else if (w.rematch) end(w, w.end); });
     d.changed();

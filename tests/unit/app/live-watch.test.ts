@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WatchHead, WatchList, WatchRules, WatchServerMsg } from '@wobble/shared/protocol';
 import { createLiveWatch, watchUrls, type LiveWatchDeps } from '../../../src/app/live-watch';
 import { createWatchedMatch } from '../../../src/app/watched-match';
-import type { WatchSocket } from '../../../src/net/watch';
+import type { WatchSocket } from '../../../src/net/watch-socket';
 import { replayFixture } from '../../support/replay-fixture';
 import { encodeInputBody } from '../../../src/storage/input-body';
 import { SIM_VERSION } from '../../../src/sim/version';
@@ -18,15 +18,15 @@ function setup(reply: () => Promise<{ status: number; body: unknown }> = async (
   const timers = new Map<number, { at: number; fn: () => void }>(); let ids = 0;
   const sockets: { id: string; pass: string | null; closed: boolean; say(m: WatchServerMsg): void; drop(): void }[] = [];
   const session: LiveWatchDeps['session'] = { replayPlayer: null };
+  const connect = (id: string, pass: string | null): WatchSocket => {
+    let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
+    const s = { id, pass, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
+    sockets.push(s);
+    return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
+  };
   const d = {
-    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: (create: typeof createWatchedMatch) => void) => { start(createWatchedMatch); }),
+    session, now: () => now, visible: vi.fn(() => true), fetchList: vi.fn((_pass: string | null) => reply()), changed: vi.fn(), showList: vi.fn(), showMatch: vi.fn((start: Parameters<LiveWatchDeps['showMatch']>[0]) => { start((deps, host) => createWatchedMatch(deps, host, connect)); }),
     setTimeout: (fn: () => void, ms: number) => { timers.set(++ids, { at: now + ms, fn }); return ids; }, clearTimeout: (id: unknown) => { timers.delete(id as number); },
-    connect: (id: string, pass: string | null): WatchSocket => {
-      let message: (m: WatchServerMsg) => void = () => {}, close = (): void => {};
-      const s = { id, pass, closed: false, say: (m: WatchServerMsg) => { message(m); }, drop: () => { close(); } };
-      sockets.push(s);
-      return { onMessage: f => { message = f; }, onClose: f => { close = f; }, close: () => { s.closed = true; } };
-    },
   };
   const watch = createLiveWatch(d);
   const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
