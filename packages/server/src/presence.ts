@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { createChallenges, type ChallengeCheck } from './challenges';
 import type { Rooms } from './rooms';
-import type { ChallengeClientMsg, FriendMatch, PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
+import { createTournamentInvites, type TourInviteCheck } from './tournament-invites';
+import type { TournamentRooms } from './tournament-rooms';
+import type { ChallengeClientMsg, FriendMatch, PresenceEvent, PresenceServerMsg, PresenceState, TourInviteClientMsg } from '@wobble/shared';
 import { createFixedWindow } from './fixed-window';
 
 /** How long an account stays as it was after its last socket closed, so a reload does not flicker to offline (AC-3). */
@@ -30,6 +32,8 @@ export interface PresenceConnection {
 export interface PresenceOptions {
   now(): number;
   rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
+  /** The rooms a host may invite friends to (#2892). */
+  tours?: Pick<TournamentRooms, 'invitable'>;
   graceMs?: number;
   changesPerMinute?: number;
   /** The match of each account that its friends may watch (#2895). Read with each `sweep`. */
@@ -46,6 +50,8 @@ export interface Presence {
   prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): ChallengeCheck | null;
   /** Synchronous registry seam for already-authorized callers; network input uses prepareChallenge. */
   challenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): void;
+  /** Likewise for an invitation to a tournament room or its refusal (#2892). */
+  prepareTourInvite(accountId: string, conn: PresenceConnection, msg: TourInviteClientMsg): TourInviteCheck | null;
   /** A socket of `account` opened: it hears the states of its friends, and its friends hear it turn online. */
   connect(account: PresenceAccount, conn: PresenceConnection): void;
   /** A socket closed; the account turns offline only after the grace time, counted from `at` (default: now). */
@@ -71,6 +77,8 @@ export interface Presence {
   sweep(): void;
   /** How many declined-challenger pauses are held (a test reads it to prove they expire). */
   challengePauses(): number;
+  /** Likewise what is held for invitations: accounts with send times, and pauses. */
+  tourInvitesHeld(): number;
   /** The account is gone (deletion): its friends see it offline at once, its sockets close and no friend set keeps it. */
   drop(accountId: string): void;
 }
@@ -91,7 +99,7 @@ interface Entry {
   match: FriendMatch | null;
 }
 
-export function createPresence({ now, rooms, matches = () => new Map(), graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
+export function createPresence({ now, rooms, tours, matches = () => new Map(), graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
   const entries = new Map<string, Entry>();
   const byPublic = new Map<string, string>();
   const changes = createFixedWindow(now, 60_000, { messages: changesPerMinute, bytes: Infinity }, false);
@@ -140,7 +148,15 @@ export function createPresence({ now, rooms, matches = () => new Map(), graceMs 
     },
   });
 
+  const invites = createTournamentInvites({
+    now, room: (token, host) => tours?.invitable(token, host) ?? null,
+    account: publicId => byPublic.get(publicId),
+    peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()], friends: e.friends, state: visible(e) } : undefined; },
+  });
+
   return {
+    prepareTourInvite: (accountId, conn, msg) => invites.prepare(accountId, conn, msg),
+    tourInvitesHeld: () => invites.held(),
     prepareChallenge: (accountId, conn, msg) => challenges.prepare(accountId, conn, msg),
     challenge: (accountId, conn, msg) => challenges.message(accountId, conn, msg),
     challengePauses: () => challenges.pairPauses(),
@@ -227,6 +243,7 @@ export function createPresence({ now, rooms, matches = () => new Map(), graceMs 
     connections: accountId => entries.get(accountId)?.conns.size ?? 0,
     drop(accountId) {
       challenges.invalidate(accountId, 'offline');
+      invites.drop(accountId);
       const e = entries.get(accountId);
       if (e) {
         publishOwn(e, 'offline');
@@ -241,6 +258,7 @@ export function createPresence({ now, rooms, matches = () => new Map(), graceMs 
       const t = now();
       changes.prune();
       challenges.sweep();
+      invites.sweep();
       for (const [id, e] of entries) {
         if (e.conns.size > 0 || e.closedAt === null || t - e.closedAt < graceMs) continue;
         publish(e, 'offline');

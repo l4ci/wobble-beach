@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import type { Rooms } from '../rooms';
+import type { TournamentRooms } from '../tournament-rooms';
 import type { WatchHub } from '../watch';
 import { clientKey } from '../client-ip';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
@@ -38,9 +39,9 @@ export interface PresenceRoutes extends Presence {
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, tours: Pick<TournamentRooms, 'invitable'>, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
   const store = deps.store.friends;
-  const presence = createPresence({ now: clock.now, rooms, matches: watch?.matches });
+  const presence = createPresence({ now: clock.now, rooms, tours, matches: watch?.matches });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
   const admit = commandAdmission(app, deps, deviceOf);
   const passBudget: CommandBudget = { family: 'p:p', perMinute: PRESENCE_PASSES_PER_MINUTE, perHour: PRESENCE_PASSES_PER_HOUR };
@@ -127,6 +128,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           account = accountId;
           clearTimeout(hello);
           presence.connect({ accountId, ...found }, conn);
+          conn.send({ t: 'tour-invites' });
           if (!live.over) watchPass = watch?.pass(accountId, owner.session);
           if (watchPass) conn.send({ t: 'watch-pass', pass: watchPass });
           if (early) presence.report(accountId, conn, early);
@@ -139,6 +141,15 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
       // A change over the per-minute limit is dropped (AC-8).
       if (msg.t === 'state') presence.report(account, conn, msg.state);
       else if (msg.t === 'watch-seat') { if (live.owner && !live.over) watch?.claim(msg.key, account, live.owner.session); }
+      else if (msg.t === 'tour-invite' || msg.t === 'tour-decline') {
+        const check = presence.prepareTourInvite(account, conn, msg);
+        if (!check) return;
+        // As for a challenge, the store decides. The friend is looked up by the public id, so one who is not connected is known as well;
+        // both reads run in every case, so the answer about a hidden friend takes no longer than the one about an absent friend.
+        void Promise.all([store.list(account), store.presence(check.friend ?? account)]).then(([list, friend]) => {
+          check.complete(list.friends.some(f => f.publicId === msg.publicId), check.friend !== undefined && friend?.showStatus === true);
+        }, () => { check.complete(false, false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
+      }
       else {
         const check = presence.prepareChallenge(account, conn, msg);
         if (!check) return;

@@ -67,4 +67,12 @@ export const esCup = {
   'cup.offline': "Ahora no se puede acceder al torneo.",
   'cup.rejoin': "Intentar de nuevo",
   'cup.edit': "Cambiar",
+  'cup.invite': "Invitar amigos",
+  'cup.inviteGo': "Invitar",
+  'cup.invited': "Invitado",
+  'cup.inviteHint': "Envía el enlace a quien no esté en línea.",
+  'cup.inviteNone': "Ahora no hay amigos en línea.",
+  'cup.inviteLimit': "Demasiadas invitaciones. Inténtalo en un minuto.",
+  'cup.inviteFailed': "Ahora no se puede invitar a {name}.",
+  'cup.offer': "{name} te invita a un torneo.",
 } as const satisfies Record<keyof typeof deCup, Msg>;

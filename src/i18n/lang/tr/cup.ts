@@ -67,4 +67,12 @@ export const trCup = {
   'cup.offline': "Turnuvaya şu an ulaşılamıyor.",
   'cup.rejoin': "Tekrar dene",
   'cup.edit': "Değiştir",
+  'cup.invite': "Arkadaş davet et",
+  'cup.inviteGo': "Davet et",
+  'cup.invited': "Davet edildi",
+  'cup.inviteHint': "Çevrimiçi olmayanlara bağlantıyı gönder.",
+  'cup.inviteNone': "Şu anda çevrimiçi arkadaşın yok.",
+  'cup.inviteLimit': "Çok fazla davet. Bir dakika sonra tekrar dene.",
+  'cup.inviteFailed': "{name} şu anda davet edilemiyor.",
+  'cup.offer': "{name} seni bir turnuvaya davet ediyor.",
 } as const satisfies Record<keyof typeof deCup, Msg>;

@@ -67,4 +67,12 @@ export const itCup = {
   'cup.offline': "Il torneo non è raggiungibile al momento.",
   'cup.rejoin': "Riprova",
   'cup.edit': "Modifica",
+  'cup.invite': "Invita amici",
+  'cup.inviteGo': "Invita",
+  'cup.invited': "Invito inviato",
+  'cup.inviteHint': "Manda il link a chi non è online.",
+  'cup.inviteNone': "Al momento nessun amico è online.",
+  'cup.inviteLimit': "Troppi inviti. Riprova tra un minuto.",
+  'cup.inviteFailed': "Al momento non puoi invitare {name}.",
+  'cup.offer': "{name} ti invita a un torneo.",
 } as const satisfies Record<keyof typeof deCup, Msg>;

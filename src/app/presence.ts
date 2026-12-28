@@ -1,4 +1,4 @@
-import { ROUTES, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
+import { ROUTES, type ChallengeClientMsg, type ChallengeServerMsg, type TourInviteClientMsg, type TourInviteServerMsg } from '@wobble/shared/protocol';
 import type { PresenceSocket } from '../net/presence';
 import type { AccountRequests } from './account-request';
 import type { FriendsService } from './friends';
@@ -57,6 +57,8 @@ export interface PresenceService {
   watchSeat(key: string): void;
   /** Uses the authenticated presence socket; never opens an HTTP request. */
   sendChallenge(message: ChallengeClientMsg): boolean;
+  /** Likewise for an invitation to a tournament (#2892); false as long as the server did not say that it knows them. */
+  sendInvite(message: TourInviteClientMsg): boolean;
   /** Challenge messages and connection availability for the tab's challenge UI. */
   subscribe(observer: PresenceObserver): () => void;
 }
@@ -64,6 +66,8 @@ export interface PresenceService {
 export interface PresenceObserver {
   challenge(message: ChallengeServerMsg): void;
   connected(ready: boolean): void;
+  /** Invitations to a tournament (#2892); `tour-invites` comes first on a server that knows them. */
+  invite?(message: TourInviteServerMsg): void;
   /** What tells the server on its other connections who watches (#2895); null when the player signed out or the page hides. */
   watchPass?(pass: string | null): void;
 }
@@ -78,13 +82,13 @@ export function createPresence(deps: PresenceDeps): PresenceService {
   let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
   /** The seat of a match that may be watched. The server keeps it once it has it; one that does not know the message ends the connection. */
   let seat: { key: string; tries: number; heard: boolean } | null = null;
-  let opened = false, passed = false;
+  let opened = false, passed = false, invites = false;
   const observers = new Set<PresenceObserver>();
   /** Twice at most, so such a server cannot keep this player from their friends for a whole match. */
   const nameSeat = (): void => { if (socket && opened && seat && !seat.heard && seat.tries < 2) { seat.tries++; socket.send({ t: 'watch-seat', key: seat.key }); } };
   const connection = (next: boolean): void => {
     if (opened === next) return;
-    opened = next;
+    opened = next; invites = false;
     for (const observer of observers) observer.connected(next);
   };
   /** After a 409: whether the entry was published when the pass request began. Null: not refused. Cleared by an identity change or a first publish. */
@@ -173,17 +177,23 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       else if (msg.t === 'request' || msg.t === 'friends-changed') void deps.friends.refresh({ background: true });
       else if (msg.t === 'friend-match') deps.friends.setMatch(msg.publicId, msg.match);
       else if (msg.t === 'watch-pass') { passed = true; for (const observer of observers) observer.watchPass?.(msg.pass); }
+      else if (msg.t === 'tour-invites' || msg.t === 'tour-offer' || msg.t === 'tour-invite-error') {
+        if (msg.t === 'tour-invites') invites = true;
+        for (const observer of observers) observer.invite?.(msg);
+      }
       else for (const observer of observers) observer.challenge(msg);
     });
     s.onClose(() => { if (gen === generation && socket === s) retry(gen); });
   }
 
+  const sendOpen = (message: ChallengeClientMsg | TourInviteClientMsg): boolean => {
+    if (!opened || !socket || !wanted()) return false;
+    socket.send(message);
+    return true;
+  };
   return {
-    sendChallenge(message) {
-      if (!opened || !socket || !wanted()) return false;
-      socket.send(message);
-      return true;
-    },
+    sendChallenge: sendOpen,
+    sendInvite: message => invites && sendOpen(message),
     subscribe(observer) {
       observers.add(observer);
       observer.connected(opened);

@@ -8,6 +8,8 @@ export const caseDecls = [
   kase('cup-new', 'form', 'full-size', 'custom'),
   kase('cup-room-host', 'room', 'picked', 'start-early', 'too-few', 'away', 'reconnecting', 'editing'),
   kase('cup-room-guest', 'guest'),
+  kase('cup-invite', 'online', 'invited', 'in-match', 'error', 'nobody', 'room-button'),
+  kase('tour-offer', 'offer', 'offer-custom'),
   kase('cup-run-ready', 'ready', 'pressed', 'opponent-gone', 'again', 'starting', 'told', 'stranded', 'way-back', 'give-up'),
   kase('cup-run-wait', 'wait', 'out'),
   kase('cup-end', 'podium', 'prize', 'no-winner'),
@@ -15,6 +17,7 @@ export const caseDecls = [
 ];
 export const decl = caseDeclaration(caseDecls);
 
+const O = `${C}tour-offer.ts`, I = 'src/ui/contracts/tour-invites.ts';
 const S = `${U}cup.ts`, T = 'src/ui/contracts/online-tournament.ts', D = 'src/ui/screens/defs.ts', B = `${C}bracket.ts`;
 const ALL = ['cup-new', 'cup-room-host', 'cup-room-guest', 'cup-run-ready', 'cup-run-wait', 'cup-end', 'cup-ended'];
 const ALL_STATES = ['form', 'room', 'guest', 'ready', 'wait', 'podium', 'connecting', 'kicked'];
@@ -24,6 +27,10 @@ export const obligations: readonly Obligation[] = [
   ...([['ui-module', S], ['screen:m-cup', D]] as const).map(([id, file]) => at(file, id, 'tournament between devices', ALL_STATES, ALL)),
   at(`${U}cup-model.ts`, 'ui-module', 'what the tournament asks of the player', ['form', 'ready', 'wait', 'out', 'podium'], ['cup-new', 'cup-run-ready', 'cup-run-wait', 'cup-end']),
   at(S, 'control:button.btn', 'actions of the tournament', ['form', 'room', 'guest', 'ready', 'podium', 'kicked'], ['cup-new', 'cup-room-host', 'cup-room-guest', 'cup-run-ready', 'cup-end', 'cup-ended']),
+  at(S, 'control:button.btn@2', 'invite a friend', ['online', 'invited'], ['cup-invite']),
+  at(I, 'state:TourInviteFriend.state.online', 'friend in the list', ['online', 'invited'], ['cup-invite']), at(I, 'state:TourInviteFriend.state.match', 'friend in the list', ['in-match'], ['cup-invite']),
+  at(O, 'ui-module', 'a friend invites to a tournament', ['offer', 'offer-custom'], ['tour-offer']),
+  at(O, 'control:button#to-accept', 'join the tournament', ['offer'], ['tour-offer']), at(O, 'control:button#to-decline', 'decline the invitation', ['offer'], ['tour-offer']),
   at(S, 'control:button.cup-place', 'a player the host may choose', ['room', 'picked'], ['cup-room-host']),
   at(T, 'state:CupMatch.st.wait', 'state of a match', ['wait'], ['cup-run-wait']), at(T, 'state:CupMatch.st.ready', 'state of a match', ['ready'], ['cup-run-ready']),
   at(T, 'state:CupMatch.st.live', 'state of a match', ['ready', 'starting'], ['cup-run-ready']), at(T, 'state:CupMatch.st.done', 'state of a match', ['podium'], ['cup-end']),
