@@ -1,3 +1,5 @@
+import { teamPad } from '../team-load';
+import { teamMatch } from '../../game/team-match';
 import { ownBodyK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { matchLiveness } from '../../game/match-liveness';
@@ -51,7 +53,9 @@ export function buildInput(h: InputInputs): InputGroup {
   const { session } = h.match;
   const { menu } = h.menu;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
-  const inputEnv = { devs, isBot, twoHumans, selection: effectiveSelection };
+  // A team match (#3000) reads keys and gamepads by itself (`input/team.ts`); only touch or tilt of its one person comes in on side 0.
+  const seats = () => teamMatch(S)?.seats, body = () => (['touch', 'tilt'] as const).filter(d => seats()?.includes(d));
+  const inputEnv = { devs, isBot: (i: number) => seats() ? i === 1 || !body().length : isBot(i), twoHumans: () => !seats() && twoHumans(), selection: () => seats() ? body() : effectiveSelection() };
   const inputApi = attachInput({
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,
@@ -83,6 +87,7 @@ export function buildInput(h: InputInputs): InputGroup {
     padLostChanged: () => h.menuScreens.pauseMenu.render(),
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     // A pad press skips the result board's XP bar like a key or a tap (#2300); the press still does its own job.
+    padJump: pad => teamPad.take(pad),
     padPress: () => { h.userActed(); skipAwardAnimations(); },
     autoPause: inputActions.autoPause,
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
@@ -134,7 +139,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     seasons: h.match.seasons, reducedMotion: h.match.reducedMotion, reactionUi,
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
     botReactionRand: h.match.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),
-    hudObstruction: h.matchScreens.appControls.bounds, hudSize: h.matchScreens.hud.size, hudSafeTop: h.matchScreens.hud.safeTop,
+    hudObstruction: h.matchScreens.appControls.bounds, hudSize: h.matchScreens.hud.size, hudSafeTop: h.matchScreens.hud.safeTop, hudLine: h.matchScreens.hud.line,
     fxRng: h.match.fxRng, scenerySeed: sceneryFrom(h.match.debug.scenerySeed ?? h.match.fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
     zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,

@@ -1,3 +1,4 @@
+import { teamMatch } from './team-match';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
@@ -10,7 +11,8 @@ const copy = (s: SkinRef | undefined): SkinRef => s ? { id: s.id, parts: [...s.p
 /** Skin per side from the profile playing there; without a profile the default skin. */
 export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | null): void {
   if (app.session.mode === 'online') { assignOnlineSkins(app); return; }
-  for (const i of [0, 1] as const) app.session.skins[i] = localSkin(app, i, app.session.botIdentities, profileOf);
+  const looks = visibleFeatures(app.session).skins ? teamMatch(app.session)?.looks : undefined;
+  for (const i of [0, 1] as const) app.session.skins[i] = looks ? copy(looks[i].skin) : localSkin(app, i, app.session.botIdentities, profileOf);
 }
 
 /** The skin a side wears in a local match between `bots` and the seated profiles; Purist mode: the default skin for everyone. */

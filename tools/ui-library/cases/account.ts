@@ -5,6 +5,7 @@ import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminPlaytestNumbers, AdminStats } from '@wobble/shared';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import type { PlaytestSave } from '../../../src/ui/contracts/admin';
+import type { TrialNumbers } from '../../../src/ui/contracts/playtest';
 import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoAdminConnections, demoAdminPlaytest, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
@@ -361,6 +362,11 @@ const adminCases: LibraryCase[] = [
     { state: 'load-set', selector: '#admin-numbers-history [data-set="2"] [data-load]', text: key('admin.numbers.load'), act: () => { numbersPage(true); click('#admin-numbers-history [data-set="2"] [data-load]'); } },
     { state: 'load-set', selector: '#an-diveLength', value: '60' },
     { state: 'all-to-standard', selector: '#admin-numbers-all[hidden]', act: () => { numbersPage(true); click('#admin-numbers-all'); } },
+    { state: 'trial-refused', selector: '#admin-numbers-status.bad', text: key('admin.numbers.busy'), act: async () => {
+      numbersPage(false);
+      Object.assign(cur().ctx, { playtest: { trial: { start: () => Promise.resolve('busy'), leave() {}, watch() {} } } });
+      click('#admin-numbers-try'); await new Promise(done => { setTimeout(done); });
+    } },
     { state: 'loading', selector: '#admin-numbers-status', text: key('admin.numbers.loading'), act: () => { click('#admin-numbers-discard'); setAdmin({ playtestNumbers: null, playtestNumbersStatus: 'loading' })(); } },
     { state: 'not-loaded', selector: '#admin-numbers-status', text: key('admin.numbers.error'), act: setAdmin({ playtestNumbersStatus: 'error' }) },
     { state: 'rate-limited', selector: '#admin-numbers-status', text: key('admin.rate-limited'), act: setAdmin({ playtestNumbersStatus: 'rate-limited' }) },
@@ -369,8 +375,9 @@ const adminCases: LibraryCase[] = [
     sources: [src('trial-bar.ts', 'mountTrialBar', '#trial-bar')], capabilities: 'Real bar with a fixture port; no match.',
     async mount(fixture) {
       const { mountTrialBar } = await import('../../../src/ui/screens/trial-bar'), { MOVES_STANDARD } = await import('../../../src/config/moves');
-      const bar = mountTrialBar({ start: next => { fixture.emit({ name: 'trial.start', value: next.plays }); return Promise.resolve(true); }, leave: () => { fixture.emit({ name: 'trial.leave' }); } });
-      bar.show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
+      let show: (trial: TrialNumbers | null) => void = () => {};
+      mountTrialBar({ start: next => { fixture.emit({ name: 'trial.start', value: next.plays }); show(next); return Promise.resolve('started'); }, leave: () => { fixture.emit({ name: 'trial.leave' }); }, watch: fn => { show = fn; } });
+      show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
     },
     expectations: [
       { state: 'new-numbers', selector: '#trial-bar-name', text: key('admin.trial.typed') },

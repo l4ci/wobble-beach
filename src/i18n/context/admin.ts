@@ -123,6 +123,7 @@ export const ctxAdmin = {
   'admin.numbers.failed': 'Status text after a save that failed, also without a network, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
   'admin.numbers.loading': 'Status text while the active numbers load, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
   'admin.numbers.error': 'Status text when the active numbers could not be loaded; "try" is the button "Try it", on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
+  'admin.numbers.busy': 'Status text when "Try it" is pressed while a normal match is on court or paused, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
   'admin.numbers.history': 'Heading over the list of all changes, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
   'admin.numbers.load': 'Button in the history that puts an older set of numbers into the fields, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',
   'admin.numbers.active': 'Small mark behind the name of the set that is in use now, on the Numbers page in the Playtest tab of the admin screen (operators only, ui/screens/admin-numbers.ts).',

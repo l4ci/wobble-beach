@@ -121,6 +121,7 @@ export const enAdmin = {
   'admin.numbers.failed': 'Not saved: the server did not take the numbers. Your numbers are still here.',
   'admin.numbers.loading': 'Loading the current numbers …',
   'admin.numbers.error': 'The current numbers could not be loaded. You can try numbers, but not save them. Please refresh again.',
+  'admin.numbers.busy': 'The trial match did not start: another match is still open. End it first.',
   'admin.numbers.history': 'History',
   'admin.numbers.load': 'Load',
   'admin.numbers.active': 'active',

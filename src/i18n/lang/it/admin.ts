@@ -120,6 +120,7 @@ export const itAdmin = {
   'admin.numbers.failed': 'Non salvato: il server non ha accettato i numeri. I tuoi numeri sono ancora qui.',
   'admin.numbers.loading': 'Caricamento dei numeri attuali…',
   'admin.numbers.error': 'Impossibile caricare i numeri attuali. Puoi provare i numeri, ma non salvarli. Aggiorna di nuovo.',
+  'admin.numbers.busy': "La partita di prova non è iniziata: un'altra partita è ancora aperta. Terminala prima.",
   'admin.numbers.history': 'Cronologia',
   'admin.numbers.load': 'Carica',
   'admin.numbers.active': 'attivo',

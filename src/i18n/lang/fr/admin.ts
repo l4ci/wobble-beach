@@ -122,6 +122,7 @@ export const frAdmin = {
   'admin.numbers.failed': "Non enregistré : le serveur n'a pas accepté les valeurs. Vos valeurs sont toujours là.",
   'admin.numbers.loading': 'Chargement des valeurs actuelles…',
   'admin.numbers.error': 'Impossible de charger les valeurs actuelles. Vous pouvez essayer des valeurs, mais pas les enregistrer. Actualisez à nouveau.',
+  'admin.numbers.busy': 'Le match d’essai n’a pas commencé : un autre match est encore ouvert. Terminez-le d’abord.',
   'admin.numbers.history': 'Historique',
   'admin.numbers.load': 'Charger',
   'admin.numbers.active': 'actif',

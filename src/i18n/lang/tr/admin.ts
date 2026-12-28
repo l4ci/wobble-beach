@@ -122,6 +122,7 @@ export const trAdmin = {
   'admin.numbers.failed': 'Kaydedilmedi: sunucu sayıları kabul etmedi. Sayıların hâlâ burada.',
   'admin.numbers.loading': 'Güncel sayılar yükleniyor…',
   'admin.numbers.error': 'Güncel sayılar yüklenemedi. Sayıları deneyebilirsin ama kaydedemezsin. Lütfen yeniden yenile.',
+  'admin.numbers.busy': 'Deneme maçı başlamadı: başka bir maç hâlâ açık. Önce onu bitir.',
   'admin.numbers.history': 'Geçmiş',
   'admin.numbers.load': 'Yükle',
   'admin.numbers.active': 'etkin',

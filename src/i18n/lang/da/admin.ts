@@ -122,6 +122,7 @@ export const daAdmin = {
   'admin.numbers.failed': 'Ikke gemt: serveren tog ikke imod tallene. Dine tal er her stadig.',
   'admin.numbers.loading': 'Indlæser de aktuelle tal …',
   'admin.numbers.error': 'De aktuelle tal kunne ikke indlæses. Du kan prøve tal, men ikke gemme dem. Opdater igen.',
+  'admin.numbers.busy': 'Prøvekampen startede ikke: En anden kamp er stadig åben. Afslut den først.',
   'admin.numbers.history': 'Historik',
   'admin.numbers.load': 'Indlæs',
   'admin.numbers.active': 'aktivt',

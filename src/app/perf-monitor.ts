@@ -6,7 +6,8 @@ import type { AppState } from '../game/state';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { decodePerfHistory, encodePerfHistory, type PerfHistory } from '../storage/perf-history';
-import type { LinkScoreBox, LinkView } from '../ui/components/link-status';
+import type { LinkView } from '../ui/components/link-status';
+import type { PerfLinePorts } from '../ui/screens/perf-overlay';
 import { linkRunning } from './online-link';
 
 /** The link of the running online match, as `OnlineService` gives it. */
@@ -22,7 +23,7 @@ export interface PerfPorts {
   link(): PerfLink | null;
   /** Whether this screen has room for the display (`fpsOverlayVisible`). */
   visible(): boolean;
-  scoreBox(): LinkScoreBox | null;
+  line: PerfLinePorts;
 }
 type PerfUi = Pick<typeof import('../ui/screens/perf-overlay'), 'mountPerfOverlay' | 'createPerfEntry'>;
 
@@ -44,9 +45,7 @@ const UNKNOWN: LinkPath = { kind: 'unknown', transport: null };
  */
 export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): PerfMonitor {
   const { app } = d, S = app.session, o = S.online;
-  /** The result stands: its panel covers the score, so the display has its corner for itself. */
-  const over = (): boolean => S.match.phase === 'over' || (S.mode === 'online' && o.phase === 'ended');
-  const overlay = ui.mountPerfOverlay(root, () => over() ? null : d.scoreBox());
+  const overlay = ui.mountPerfOverlay(root, d.line);
   let on = true, history: PerfHistory | null = null;
   try { history = decodePerfHistory(d.kv.get(KEYS.perfHistory)); } catch { /* blocked site storage */ }
   const entry = ui.createPerfEntry(root, () => S.fx.fps ? history : null);
@@ -102,8 +101,8 @@ export function createPerfMonitor(d: PerfPorts, ui: PerfUi, root: HTMLElement): 
         if (painted) recorder!.frame(now, () => { fresh = true; return latest = reading(); });
       }
       const visible = d.visible();
-      // A new screen, the result or a turned phone moves the display at once; the values alone wait for their turn.
-      const state = [visible, over(), globalThis.innerWidth, globalThis.innerHeight].join();
+      // A new screen or a turned phone moves the display at once; the values alone wait for their turn.
+      const state = [visible, d.line.corner(), globalThis.innerWidth, globalThis.innerHeight].join();
       if (state === shown && !(running ? fresh : now - readAt >= READ_MS)) return;
       readAt = now; shown = state;
       overlay.render(visible ? { fps: fpsShown, frameMs, link: link(), path } : null);

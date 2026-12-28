@@ -67,7 +67,7 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     void import('./admin-numbers').then(m => {
       root.innerHTML = m.ADMIN_NUMBERS_HTML; applyI18n(root);
       numbers = m.mountAdminNumbers(admin, trial); numbers.show(shown === 'numbers');
-    }).catch(() => { root.innerHTML = `<p role="alert">${esc(t('admin.numbers.error'))}</p>`; }).finally(() => { loading = false; });
+    }).catch(() => { root.innerHTML = `<p role="alert">${esc(t('screens.common.loadFailed'))}</p>`; }).finally(() => { loading = false; });
   }
   let shown: typeof VIEWS[number] = 'numbers';
   const filter: Filter = { controls: 'all', match: 'all', set: 'all' };

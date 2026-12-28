@@ -121,6 +121,7 @@ export const plAdmin = {
   'admin.numbers.failed': 'Nie zapisano: serwer nie przyjął liczb. Twoje liczby nadal tu są.',
   'admin.numbers.loading': 'Wczytywanie aktualnych liczb…',
   'admin.numbers.error': 'Nie udało się wczytać aktualnych liczb. Możesz wypróbować liczby, ale nie możesz ich zapisać. Odśwież ponownie.',
+  'admin.numbers.busy': 'Mecz próbny się nie rozpoczął: inny mecz jest nadal otwarty. Najpierw go zakończ.',
   'admin.numbers.history': 'Historia',
   'admin.numbers.load': 'Wczytaj',
   'admin.numbers.active': 'aktywny',

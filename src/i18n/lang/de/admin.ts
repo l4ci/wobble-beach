@@ -120,6 +120,7 @@ export const deAdmin = {
   'admin.numbers.failed': 'Nicht gespeichert: Der Server hat die Zahlen nicht angenommen. Deine Zahlen sind noch da.',
   'admin.numbers.loading': 'Aktuelle Zahlen werden geladen …',
   'admin.numbers.error': 'Die aktuellen Zahlen konnten nicht geladen werden. Du kannst Zahlen ausprobieren, aber nicht speichern. Bitte erneut aktualisieren.',
+  'admin.numbers.busy': 'Das Probe-Match hat nicht begonnen: Ein anderes Match ist noch offen. Beende es zuerst.',
   'admin.numbers.history': 'Verlauf',
   'admin.numbers.load': 'Laden',
   'admin.numbers.active': 'aktiv',

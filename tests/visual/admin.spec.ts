@@ -496,3 +496,69 @@ test('3065 an admin saves numbers, sees who changed what, meets the change of an
   expect(state.hits.filter(h => h.startsWith('save'))).toEqual(['save 1', 'save 2', 'save 3', 'save 4']);
   expect(state.errors).toEqual([]);
 });
+test('3065 a trial given up shows its end, saves nothing and leads back to the numbers @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  // The tracker keeps its events for the last message of the page: `pagehide` sends them.
+  await page.addInitScript(() => { const sent: string[] = []; Object.assign(window, { sentVisits: sent }); navigator.sendBeacon = (_url, body) => { void (body as Blob).text().then(text => { sent.push(text); }); return true; }; });
+  const visits = async (): Promise<string> => { await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); await page.waitForTimeout(50); return page.evaluate(() => (window as unknown as { sentVisits: string[] }).sentVisits.join()); };
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => /stats|quest|playtest|history|match/.test(key)).sort()));
+  const before = await saved(), hits = state.hits.length;
+  await page.locator('#admin-numbers-try').click();
+  await expect(page.locator('#trial-bar')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
+  await page.evaluate(() => { window.__wbDebug!.session().match.score[1] = 1; });   // before the first point giving up is only leaving
+  await page.locator('#menubtn').click(); await page.locator('#p-main').click(); await page.locator('#m-pause [data-om-yes]').click();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase)).toBe('over');
+  await expect(page.locator('#trial-bar')).toBeVisible();
+  await page.locator('#trial-bar-back').click();
+  await expect(page.locator('#trial-bar')).toBeHidden(); await expect(page.locator('#admin-numbers')).toBeVisible();
+  expect(await saved()).toBe(before);
+  expect(state.hits.slice(hits).filter(h => /matches|votes/.test(h))).toEqual([]);
+  expect(await visits()).not.toMatch(/match-(start|end)/);
+  // The counter-check: a normal match against the bot is reported.
+  await page.goto('/dist-cloud/index.html?wbdebug=1&next'); await expectBooted(page);
+  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
+  expect(await visits()).toContain('match-start');
+  expect(state.errors).toEqual([]);
+});
+test('3065 "Try it" says that a match is still open @desktop', async ({ page }) => {
+  await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click(); await expect(page.locator('#admin-numbers-try')).toBeVisible();
+  await page.evaluate(() => { window.__wbDebug!.session().match.phase = 'paused'; });
+  await page.locator('#admin-numbers-try').click();
+  await expect(page.locator('#admin-numbers-status')).toHaveText('The trial match did not start: another match is still open. End it first.');
+  await expect(page.locator('#trial-bar')).toBeHidden();
+});
+test('3065 a trial whose code does not load says so @desktop', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const tryIt = page.locator('#admin-numbers-try'), phase = () => page.evaluate(() => window.__wbDebug!.session().match.phase), code = '**/assets/playtest-*.js';
+  await expect(tryIt).toBeVisible();
+  let asked = 0, release = () => {};
+  const released = new Promise<void>(resolve => { release = resolve; });
+  await page.route(code, async route => { asked++; await released; await route.abort(); });
+  await tryIt.click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  release();
+  await expect(page.locator('#admin-numbers-status')).toHaveText("Couldn't load this screen");
+  await expect(page.locator('#trial-bar')).toBeHidden(); expect(await phase()).toBe('menu');
+  expect(state.errors.filter(e => !/Failed to load|dynamically imported|ERR_FAILED|access control/i.test(e))).toEqual([]);
+});
+test('3065 a trial does not start when the page was left while its code loaded @desktop', async ({ page }) => {
+  await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const tryIt = page.locator('#admin-numbers-try'), phase = () => page.evaluate(() => window.__wbDebug!.session().match.phase), code = '**/assets/playtest-*.js';
+  await expect(tryIt).toBeVisible();
+  let late = 0, go = () => {}; const gone = new Promise<void>(resolve => { go = resolve; });
+  await page.route(code, async route => { late++; await gone; await route.continue(); });
+  await tryIt.click(); await expect.poll(() => late).toBeGreaterThan(0);
+  await page.locator('#admin-tab-home').click(); await expect(page.locator('#admin-numbers')).toBeHidden();
+  go(); await page.waitForLoadState('networkidle');
+  expect(await phase()).toBe('menu'); await expect(page.locator('#m-admin')).toBeVisible(); await expect(page.locator('#trial-bar')).toBeHidden();
+});

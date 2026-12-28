@@ -122,6 +122,7 @@ export const esAdmin = {
   'admin.numbers.failed': 'No guardado: el servidor no aceptó los números. Tus números siguen aquí.',
   'admin.numbers.loading': 'Cargando los números actuales…',
   'admin.numbers.error': 'No se pudieron cargar los números actuales. Puedes probar números, pero no guardarlos. Actualiza de nuevo.',
+  'admin.numbers.busy': 'El partido de prueba no empezó: otro partido sigue abierto. Termínalo primero.',
   'admin.numbers.history': 'Historial',
   'admin.numbers.load': 'Cargar',
   'admin.numbers.active': 'activo',

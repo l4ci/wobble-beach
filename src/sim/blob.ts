@@ -18,7 +18,7 @@ export function updateBlob(b: BlobState, place: Place, ctl: Control, cfg: MatchC
   const idx = sideOf(place), prevVx = b.vx, run = runOf(cfg);
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
   b.vx = ctl.dash ?? ax * BLOB_SPEED * ctl.speed * run.speed[idx];
-  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP * cfg.jumpK * run.jump[idx] * (ctl.lift ?? 1); b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', ...whoOf(place), x: b.x }); }
+  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP * cfg.jumpK * run.jump[idx]; b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', ...whoOf(place), x: b.x }); }
   b.vy += blobG(cfg, idx, ctl.jumpHold && b.vy < 0);
   b.x += b.vx; b.y += b.vy;
   if (b.y >= floor) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', ...whoOf(place), x: b.x }); b.cos.landT = frame; } b.y = floor; b.vy = 0; b.onGround = true; }

@@ -1,8 +1,9 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
 import { MOVES_STANDARD } from '../config/moves';
+import { peopleSide } from '../config/team';
 import { TEAM_VERSION } from '../sim/tower-port';
-import { teamMatch } from './team-match';
+import { teamMatch, teamName } from './team-match';
 import { configFromRules, type ReplayRules } from '../sim/replay';
 import { playtestLevel, playtestMoves } from './playtest';
 import { runMatch } from './run-match';
@@ -56,18 +57,21 @@ export function twoHumans(app: AppState): boolean { const m = app.session.mode; 
 export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
 /** A person on this device lost: the bot beat the player, or the online opponent won (#2162). Two people on one device and bot vs bot always cheer the winner. */
 export function deviceLost(app: AppState, winner: number): boolean {
-  const s = app.session;
+  const s = app.session, team = teamMatch(s);
+  if (team) { const own = peopleSide(team.bots); return own !== null && own !== winner; }
   return (s.mode === 'bot' && winner === 1) || (s.mode === 'online' && winner !== s.online.side);
 }
 /** `deviceLost` for a replay: two people at one device always cheer the winner, also when a tournament replay knows the player's side. */
 export function replayLost(doc: ReplayDoc, winner: Side): boolean {
   const { mode } = doc.rules, own = replayOwnSide(doc);
-  return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
+  return (mode === 'bot' || mode === 'online' || !!doc.rules.team) && own !== null && own !== winner;
 }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;
   if (mode === 'online') return online.cosmetics[i].name;
+  const looks = teamMatch(app.session)?.looks;
+  if (looks) return teamName(looks, i);
   if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }

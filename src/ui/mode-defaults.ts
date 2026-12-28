@@ -1,3 +1,4 @@
+import { teamDevice, type TeamSeats } from '../config/team';
 import { preferredInputs } from '../profile/input-selection';
 import { effectivePairing, resolveActiveRef } from '../profile/player-slots';
 import type { SessionView } from './context';
@@ -41,6 +42,8 @@ export interface HelpEnv {
   /** The device of each local human by side; `null` for a side nobody steers here (bot, remote player, tournament overview). */
   devices: readonly [Device | null, Device | null];
   tiltDenied: boolean; bindings: Readonly<Bindings>;
+  /** The control at each place of a team match (#3000), in place of `devices`. */
+  team?: TeamSeats;
 }
 
 const sameKeys = (a: Readonly<KeyBindings>, b: Readonly<KeyBindings>): boolean => (Object.keys(b) as (keyof KeyBindings)[]).every(k => a[k] === b[k]);
@@ -97,7 +100,10 @@ function localLine(e: HelpEnv, humans: readonly Device[]): string {
  */
 export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   if (e.mode === 'bots') return { kb: t('menu.help.kb.bots'), touch: t('menu.help.touch.bots') };
-  const humans = e.devices.filter((d): d is Device => d !== null).map(d => d === 'tilt' && e.tiltDenied ? 'touch' : d);
+  const people = e.team?.flatMap(c => c ? [teamDevice(c)] : []);
+  // Several people have a legend each on their side of the court; the line keeps the key they share.
+  if (people && people.length > 1) { const line = pausePart(people).join(SEP); return { kb: line, touch: line }; }
+  const humans = (people as readonly (Device | null)[] | undefined ?? e.devices).filter((d): d is Device => d !== null).map(d => d === 'tilt' && e.tiltDenied ? 'touch' : d);
   if (!humans.length || humans.includes('auto')) {
     return { kb: keyboardHelp(e), touch: t(e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two') : e.touchJump === 'stick' ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo') };
   }

@@ -1,8 +1,11 @@
+import { teamMatch } from '../game/team-match';
 import { arenaArt, homeArenaHeld, menuSceneChanged } from './arena-load';
 import { arenaOf, fixedDaytime, type Arena } from '../config/arenas';
 import { createImpactMotion } from '../fx/impact-motion';
 import { effectiveBotLevel } from '../game/weekly-event';
-import { BALL_R0, GROUND } from '../config/constants';
+import { BALL_R0, GROUND, W } from '../config/constants';
+import { defaultSkinRef } from '../config/skin';
+import { TEAM_W } from '../config/tower';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { shownSet } from './match-phase';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
@@ -102,6 +105,8 @@ export interface FrameDeps {
   hudObstruction?(): Scene['hudObstruction'];
   /** Browser safe-area top inset; render receives a number, never reads the DOM. */
   hudSafeTop?(): number;
+  /** Lower edge of the performance overlay's line above the score; 0 while it is off. */
+  hudLine?(): number;
   /** Desktop with mouse: compact HUD (#280). Without the hook, the full size stays. */
   hudSize?(): HudSize;
   ctx: CanvasRenderingContext2D;
@@ -137,7 +142,7 @@ export function createFrame(d: FrameDeps) {
   const nowMs = (): number => (d.now ?? (() => performance.now()))();
   const botReactions = d.botReactionRand ? createBotReactions({
     reactions: S.reactions, rand: d.botReactionRand, now: nowMs,
-    enabled: () => visibleFeatures(S).reactions && S.mode !== 'online' && !S.replayPlayer,
+    enabled: () => visibleFeatures(S).reactions && S.mode !== 'online' && !S.replayPlayer && !teamMatch(S),
     isBot: side => G.isBot(app, side),
   }) : null;
   let reactionMatch = -1;
@@ -161,7 +166,7 @@ export function createFrame(d: FrameDeps) {
     const source = confirmedSource();
     const cfg = S.replayPlayer?.doc ? configFromRules(S.replayPlayer.doc.rules, S.replayPlayer.doc.names) : G.matchConfig(app);
     impact.contact(e, source, cfg.netTop, e.kind === 'hit' ? sizeOf(cfg, e.idx) : cfg.blobK);
-    if (e.kind === 'hit') kickSwing(swings[e.idx], source.ball.vx);
+    if (e.kind === 'hit' && !e.place) kickSwing(swings[e.idx], source.ball.vx);
   };
   const hitSound: EffectSinks['hitSound'] = (idx, smash) => {
     const ball = confirmedSource().ball;
@@ -183,7 +188,7 @@ export function createFrame(d: FrameDeps) {
         for (const e of events) {
           if (e.kind === 'hit' || e.kind === 'wall' || e.kind === 'net' || e.kind === 'point') observeContact(e);
           switch (e.kind) {
-          case 'hit': hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.doc!.colors[e.idx][0], e.smash ? 12 : 6); break;
+          case 'hit': hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.match.blobs[e.place ?? e.idx]!.color, e.smash ? 12 : 6); break;
           case 'wall': d.sinks.wallSound(); break;
           case 'net': d.sinks.netSound(); break;
           case 'point': if (e.reason === 'ground') d.sinks.sandSound(); if (e.ends) d.sinks.matchEndSound(e.winner, e.ends); else d.sinks.pointSound(e.winner); break;
@@ -216,7 +221,7 @@ export function createFrame(d: FrameDeps) {
   /** What the small figure of the arena follows (#2943): the confirmed match, online too. Menus have none. */
   function extraMatch(): ExtraMatch | undefined {
     if (!isMatchPresent(match.phase)) return undefined;
-    return { identity: S.matchIdentity, points: match.score[0] + match.score[1], target: G.effTarget(app), over: match.phase === 'over', ballX: match.ball.x,
+    return { identity: S.matchIdentity, points: match.score[0] + match.score[1], target: G.effTarget(app), over: match.phase === 'over', ballX: teamMatch(S) ? match.ball.x * W / TEAM_W : match.ball.x,
       smashes: match.stats.smashes[0] + match.stats.smashes[1], setBreak: match.phase === 'setend' ? match.setScores.length : 0,
       scorer: match.score[0] + match.score[1] + match.setScores.length ? match.blobs[match.server].color : undefined };
   }
@@ -340,14 +345,15 @@ export function createFrame(d: FrameDeps) {
         view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(player.daytime ?? (doc.rules.custom.on ? fixedDaytime(doc.rules.custom.daytime) : undefined) ?? S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
-        rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
-        hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
+        rules: { mode: doc.rules.team ? '2p' : doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: !!doc.rules.team || (doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots'), levelName: t(diffKey(cfg.level)), level: cfg.level },
+        hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudLine: d.hudLine?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Recordings carry no level; the country is in the document since #1095, older ones show the neutral flag (#283).
-        names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
+        names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: !doc.rules.team, streak: { cur: 0, best: 0 },
         decor: shownDecor(alpha),
+        ...(doc.rules.team ? { team: { skins: [drawableSkin(doc.mates?.[0].skin ?? defaultSkinRef()), drawableSkin(doc.mates?.[1].skin ?? defaultSkinRef())], faces: [player.faces[2]!.kind, player.faces[3]!.kind] } } : {}),
       };
     }
-    const level = effectiveBotLevel(S);
+    const level = effectiveBotLevel(S), looks = teamMatch(S)?.looks;
     const screen = d.visibleScreen();
     const set = S.viewZoomPreview === null ? shownSet(match.phase, screen, lobby) : { figures: true, bounds: true, net: !lobby };
     const ballScreen = lobby ? 'm-step1' : screen;
@@ -360,10 +366,11 @@ export function createFrame(d: FrameDeps) {
       view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: !set.net, noFigures: !set.figures, noBounds: !set.bounds || !!S.attract,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
-      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)), ...liveRun() }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
+      rules: { mode: looks ? '2p' : S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)), ...liveRun() }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: !!looks || G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
-      hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
+      hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudLine: d.hudLine?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
+      ...(looks && match.phase !== 'menu' ? { levels: [null, null], countries: [null, null], team: { skins: [drawableSkin(looks[2].skin), drawableSkin(looks[3].skin)], faces: [S.mateFaces[0].kind, S.mateFaces[1].kind] } } : {}),
       decor: shownDecor(alpha),
     };
   }

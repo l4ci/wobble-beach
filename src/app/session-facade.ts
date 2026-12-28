@@ -1,5 +1,6 @@
 import { weekendBonusAt } from '@wobble/shared';
-import type { AppState } from '../game/state';
+import type { AppState, TrialMatch } from '../game/state';
+import type { TrialStart } from '../ui/contracts/playtest';
 import type * as Game from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { GameMode } from '../config/rules';
@@ -7,7 +8,8 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import type { MovesRules } from '../config/moves';
-import { isPlaytest, onlinePlaytest, playedMoves, renewPlaytest, trialMatch } from '../game/playtest';
+import { isPlaytest, onlinePlaytest, playedMoves, renewPlaytest, selectTrial, trialMatch } from '../game/playtest';
+import { teamMatch } from '../game/team-match';
 import { runMatch, runOutcome, type RunOutcome, type RunRival } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
@@ -30,6 +32,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
+  /** A match of two against two was left (#3000). */
+  afterTeam?(): void;
   /** A playtest match was left (#2982); `finished`: it was played to its end. */
   /** Asks for the active numbers of the moves when the last answer is old (#3065); settles soon and never rejects. */
   freshNumbers?(): Promise<void>;
@@ -147,27 +151,30 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * an account refresh or Purist mode may have changed an outfit meanwhile. A failed load starts nothing and offers a retry of
    * this same start, which does nothing once the session or a seat has changed (no second career climb). `cancel`: see `hold`.
    */
-  const withParts = (run: () => void, stored?: readonly SkinRef[], cancel?: () => void): void => {
+  const withParts = (run: () => void, stored?: readonly SkinRef[], cancel?: () => void, trial?: { parts(): Promise<unknown> | null; failed(): void; key(): string }): void => {
+    const key = trial?.key ?? seatedKey;
     if (waiting !== null) return;
-    const parts = d.skinParts?.(stored) ?? null;
+    const parts = trial ? trial.parts() : d.skinParts?.(stored) ?? null;
     if (!parts) { run(); return; }
-    hold(parts, () => withParts(run, stored, cancel), () => {
-      const key = seatedKey();
-      d.partsFailed?.(() => { if (seatedKey() === key) withParts(run, stored, cancel); });
-    }, cancel, seatedKey);
+    hold(parts, () => withParts(run, stored, cancel, trial), () => {
+      trial?.failed();
+      const at = key();
+      d.partsFailed?.(() => { if (key() === at) withParts(run, stored, cancel, trial); });
+    }, cancel, key);
   };
   /**
    * Runs `run` once the game-view code is there (#2088); at once when it is. A failed load starts nothing and offers
-   * `failed`'s retry of this same start (a second failure while online reloads the page).
+   * `failed`'s retry of this same start (a second failure while online reloads the page). `dropped`: the wait ended without a start.
    */
-  const withView = (run: () => void, tries = 0): void => {
+  const withView = (run: () => void, tries = 0, dropped?: () => void): void => {
     if (waiting !== null) return;
     const view = d.view;
     if (!view || view.ready()) { run(); return; }
     hold(view.load(), run, () => {
+      dropped?.();
       const key = sessionKey();
-      view.failed(() => { if (sessionKey() === key) withView(run, tries + 1); }, tries > 0);
-    });
+      view.failed(() => { if (sessionKey() === key) withView(run, tries + 1, dropped); }, tries > 0);
+    }, dropped);
   };
   const start = (run: (deps: SessionDeps) => void): void => withView(() => withParts(() => {
     const tickets = d.tickets, answer = tickets ? tickets.start(app.session, seat, () => !!d.live?.()) : null;
@@ -186,9 +193,9 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const after = (): void => withParts(() => proceed(answer.resume()), undefined, answer.cancel);
     hold(answer.until, after, after, answer.cancel);
   }));
-  /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. */
+  /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. A team match (#3000) counts nowhere and leaves the open match alone. */
   const openBlocks = (): boolean => {
-    if (app.session.mode !== 'bot' || !d.openMatch?.entry()) return false;
+    if (app.session.mode !== 'bot' || teamMatch(app.session) || !d.openMatch?.entry()) return false;
     d.openMatch.refused();
     return true;
   };
@@ -236,14 +243,56 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   let playtestDone: MovesRules | null = null;
   /** The online playtest the player just left, by its match identity: leaving clears the online state before the menu opens. */
   let leftOnline: number | null = null;
+  let trialWatch: ((trial: TrialMatch | null) => void) | undefined;
+  /** Tells the bar which trial is on court (#3065), or that none is: after every start of a match and on the way to the menu. */
+  const trialChanged = (): void => { trialWatch?.(trialMatch(app.session)); };
+  /**
+   * Starts a trial (#3065) from the menu, or the trial on court again with other numbers; in any other match it does nothing. The
+   * session becomes a trial only when the match starts, so a start that waits, fails or is cancelled leaves mode and variant alone.
+   * `load` brings the code of the moves, `wanted` says whether the page is still open. No ticket is asked for.
+   */
+  const startTrial = async (trial: TrialMatch, { load, wanted }: { load(): Promise<unknown>; wanted(): boolean }): Promise<TrialStart> => {
+    const s = app.session, from = trialMatch(s), before = sessionKey();
+    const goes = (): boolean => from ? trialMatch(s) === from : wanted();
+    const refused = (): TrialStart | null => waiting !== null ? 'dropped' : !from && s.match.phase !== 'menu' ? 'busy' : null;
+    const early = refused(); if (early) return early;
+    if (!from) await load();
+    const late = refused(); if (late) return late;
+    if (sessionKey() !== before || !goes()) return 'dropped';
+    if (d.openMatch?.entry()) { d.openMatch.refused(); return 'dropped'; }
+    /** The outfits of the trial's first frame, asked for as if it were selected. */
+    const parts = (): Promise<unknown> | null => {
+      const { mode, matchVariant } = s;
+      selectTrial(s, trial);
+      try { return d.skinParts?.() ?? null; } finally { s.mode = mode; s.matchVariant = matchVariant; }
+    };
+    /** The trial on court plays on while an outfit loads, so only another match ends the wait for the other numbers, and no new phase. */
+    const key = from ? (): string => `${s.mode}|${s.matchIdentity}|${seat(0)}|${seat(1)}` : seatedKey;
+    const play = (): TrialStart => {
+      if (!goes()) return 'dropped';
+      const { mode, matchVariant, matchIdentity } = s;
+      if (s.match.phase === 'paused') game.resumeGame(app, d.deps());   // a start would only go on with the paused match
+      selectTrial(s, trial);
+      tracked(() => game.startMatch(app, d.deps()));
+      if (s.matchIdentity === matchIdentity) { s.mode = mode; s.matchVariant = matchVariant; return 'dropped'; }
+      unpaidIdentity = null; announce(false);
+      return 'started';
+    };
+    return new Promise(resolve => {
+      const dropped = (): void => { resolve('dropped'); };
+      withView(() => withParts(() => { resolve(play()); }, undefined, dropped, { parts, failed: dropped, key }), 0, dropped);
+    });
+  };
   const toMainMenu = (): void => {
     const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), played = playtestDone ?? playedMoves(app.session), finished = playtestDone !== null || app.session.match.phase === 'over';
     playtestDone = null; leftOnline = null;
-    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null;
+    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null, team = teamMatch(app.session);
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
+    trialChanged();
     if (trial) d.afterTrial?.();
     else if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot', played);
     if (run) d.afterRun?.(run);
+    if (team) d.afterTeam?.();
   };
   return {
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */
@@ -296,11 +345,15 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       withView(() => { d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); });
     },
     toMainMenu,
+    startTrial, trialChanged,
+    /** Leaves the trial on court; in any other match it does nothing. */
+    leaveTrial(): void { if (trialMatch(app.session)) toMainMenu(); },
+    watchTrial(fn: (trial: TrialMatch | null) => void): void { trialWatch = fn; },
     /** Gives up the paused local match (#2410): ends it with the score now and settles it once; a second call does nothing. */
     giveUp(giver?: Side): void {
       endWait();
       // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
-      if (game.giveUpLeaves(app)) { const bot = app.session.mode === 'bot'; toMainMenu(); if (bot) d.openMatch?.close(); return; }
+      if (game.giveUpLeaves(app)) { const own = app.session.mode === 'bot' && !teamMatch(app.session); toMainMenu(); if (own) d.openMatch?.close(); return; }
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },

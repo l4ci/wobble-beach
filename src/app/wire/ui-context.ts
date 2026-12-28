@@ -1,3 +1,7 @@
+import { selectTeam } from '../../game/team-match';
+import { defaultSkinRef } from '../../config/skin';
+import { DEFAULT_COLOR } from '../../data/colors';
+import { connectedPads, loadTeamCode, teamPad } from '../team-load';
 import { t } from '../../i18n';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
@@ -6,7 +10,7 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { playtestRules, selectPlaytest, selectTrial, trialMatch } from '../../game/playtest';
+import { playtestRules, selectPlaytest } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
@@ -165,15 +169,9 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },
       trial: {
-        start: async trial => {
-          await loadPlaytestCode(h.input.inputApi, S);
-          if (h.match.session.openClosesStart()) return false;
-          if (S.match.phase === 'paused') h.match.session.resumeGame();   // a start would only go on with the paused match
-          selectTrial(S, trial);
-          h.match.session.startMatch();
-          return trialMatch(S) !== null;
-        },
-        leave: () => { h.match.session.toMainMenu(); },
+        start: (trial, wanted) => h.match.session.startTrial(trial, { load: () => loadPlaytestCode(h.input.inputApi, S), wanted }),
+        leave: () => { h.match.session.leaveTrial(); },
+        watch: show => { h.match.session.watchTrial(show); },
       },
       startBot: level => {
         void withActiveNumbers(() => {
@@ -181,6 +179,17 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
           selectPlaytest(S, level);
           h.match.session.startMatch();
         });
+      },
+    },
+    team: {
+      load: () => loadTeamCode(h.input.inputApi, S),
+      own: () => ({ name: S.profile?.name ?? S.playerNames[0], color: S.profile?.color ?? DEFAULT_COLOR, skin: S.profile?.skin ?? defaultSkinRef() }),
+      pads: () => connectedPads().map(p => p.index),
+      padsChanged: redraw => { addEventListener('gamepadconnected', redraw); addEventListener('gamepaddisconnected', redraw); },
+      padJump: take => { teamPad.take = take; },
+      start: ({ bots, level, ...players }) => {
+        selectTeam(S, bots, level, players);
+        h.match.session.startMatch();
       },
     },
     bonusRun: {

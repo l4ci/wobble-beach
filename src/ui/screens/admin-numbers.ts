@@ -132,15 +132,17 @@ export function mountAdminNumbers(admin: () => AdminUi | undefined, trial: () =>
       render();
     });
   });
-  let bar: ReturnType<typeof mountTrialBar> | null = null;
+  let bar = false;
   $('admin-numbers-try').addEventListener('click', () => {
     const ports = trial();
     if (draft.counts().refused || !ports) return;
     const numbers: TrialNumbers = { typed: { ...draft.draft, v: 2 }, now: { ...draft.now, v: 2 }, plays: 'typed' };
-    void ports.start(numbers).then(started => { if (started) (bar ??= mountTrialBar(ports)).show(numbers); });
+    if (!bar) { bar = true; mountTrialBar(ports); }
+    const say = (key: 'admin.numbers.busy' | 'screens.common.loadFailed'): void => { note = { bad: true, text: () => t(key) }; renderBar(); };
+    ports.start(numbers, () => !root.closest('[hidden]')).then(how => { if (how === 'busy') say('admin.numbers.busy'); }, () => { say('screens.common.loadFailed'); });
   });
   return {
     /** The player left the trial: the page is as before, with the typed numbers. */
-    trialLeft(): void { bar?.hide(); $('admin-numbers-try').focus(); },
+    trialLeft(): void { $('admin-numbers-try').focus(); },
     render, show(on: boolean): void { root.hidden = !on; if (on) render(); } };
 }

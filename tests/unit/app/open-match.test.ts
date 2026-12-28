@@ -1,3 +1,8 @@
+import { MOVES } from '../../../src/sim/moves';
+import { TEAM } from '../../../src/sim/team';
+import { installMoves } from '../../../src/sim/moves-port';
+import { installTeam } from '../../../src/sim/tower-port';
+import { selectTeam } from '../../../src/game/team-match';
 import { wireBonusRun } from '../../../src/app/bonus-run';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
@@ -141,6 +146,27 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(reports.map(current => current())).toEqual([false, false, true]);
     a.open.close();
     expect(reports.map(current => current())).toEqual([false, false, false]);
+  });
+
+  it('a team match (#3000) starts beside an open match and leaves it as it is, also after its end', async () => {
+    installMoves(MOVES); installTeam(TEAM);
+    const { kv, clock } = await started();
+    const before = page(kv, clock).open.entry()!.replay.id;
+    const ends: ((p: ReturnType<typeof page>) => void)[] = [
+      p => { G.gameOver(p.app, 0, p.s.match.stats, p.deps); },
+      p => { p.s.match.score = [1, 0]; p.s.pausedFrom = p.s.match.phase; p.s.match.phase = 'paused'; expect(G.giveUp(p.app, p.deps, null)).toBe(true); },
+      p => { p.facade.toMainMenu(); },
+      p => { p.s.match.score = [0, 0]; p.s.pausedFrom = p.s.match.phase; p.s.match.phase = 'paused'; p.facade.giveUp(); expect(p.s.match.phase).toBe('menu'); },   // before the first point
+    ];
+    for (const end of ends) {
+      const p = page(kv, clock);
+      selectTeam(p.s, [true, true, false, true], 1);
+      expect(p.facade.newGame()).not.toBe(false);
+      expect(p.calls.refused).toBe(0);
+      expect(p.s.match.blobs).toHaveLength(4);
+      end(p);
+      expect(p.open.entry()?.replay.id).toBe(before);
+    }
   });
 
   it('refuses a free bot start while a match is open and says why', async () => {

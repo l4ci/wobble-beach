@@ -2,21 +2,16 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './signaling';
 import { closeOpenedPages, openApp } from './online-player';
 import { playFirstMatch } from '../support/first-match';
+import { display, expectLine, SIZES, toggle } from './perf-line';
 import { decodePerfHistory } from '../../src/storage/perf-history';
 import { KEYS } from '../../src/storage/keys';
 
 // Performance overlay (#2967) in the built app: a real match over a real WebRTC link, switch on for Anna and off for Ben.
 test.afterEach(closeOpenedPages);
 
-const SIZES = [[390, 844], [844, 390], [568, 320], [320, 568], [1280, 800]] as const;
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
 const stored = (page: Page) => page.evaluate(key => localStorage.getItem(key), KEYS.perfHistory);
 
-async function display(page: Page): Promise<void> {
-  await page.click('#settings-button');
-  await page.click('#settings-tab-display');
-}
-async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
 
 test('shows the real connection to the player with the switch on, and keeps the match until the switch goes off', async ({ browser }, info) => {
   test.setTimeout(120_000);
@@ -30,6 +25,14 @@ test('shows the real connection to the player with the switch on, and keeps the 
   const overlay = a.page.locator('#perf-overlay');
   await expect(overlay).toBeVisible();
   await expect(overlay).not.toHaveAttribute('data-link');   // the menu has no connection
+  const shown = a.page.viewportSize()!;
+  for (const [width, height] of SIZES) {
+    await a.page.setViewportSize({ width, height });
+    await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(a.page, `main menu at ${width}x${height}`, true);
+    await a.page.screenshot({ path: info.outputPath(`menu-${width}x${height}.png`) });
+  }
+  await a.page.setViewportSize(shown);
 
   for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await page.click('#oc-quick'); }
   await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
@@ -47,11 +50,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   for (const [width, height] of SIZES) {
     await a.page.setViewportSize({ width, height });
     await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
-    const own = (await overlay.boundingBox())!;
-    for (const id of ['#menubtn', '#settings-button']) {
-      const other = await a.page.locator(id).boundingBox();
-      if (other) expect(own.x + own.width <= other.x || own.y >= other.y + other.height, `${id} at ${width}x${height}`).toBe(true);
-    }
+    await expectLine(a.page, `match at ${width}x${height}`);
     await a.page.screenshot({ path: info.outputPath(`match-${width}x${height}.png`) });
   }
   await b.page.screenshot({ path: info.outputPath('match-off.png') });
@@ -85,9 +84,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   for (const [width, height] of SIZES) {
     await a.page.setViewportSize({ width, height });
     await a.page.waitForTimeout(700);   // real wait: the arena of the new size is drawn
-    const own = (await overlay.boundingBox())!, panel = (await a.page.locator('#online-end .board').boundingBox())!;
-    expect([own.x, own.y], `top left at ${width}x${height}`).toEqual([8, 8]);
-    expect(own.x + own.width <= panel.x || own.y + own.height <= panel.y, `clear of the panel at ${width}x${height}`).toBe(true);
+    await expectLine(a.page, `result at ${width}x${height}`);
     await a.page.screenshot({ path: info.outputPath(`result-${width}x${height}.png`) });
     await open.click();
     await expect(a.page.locator('#perf-last li[data-event=lost]').first()).toHaveText(/^Verbindung \d+ Sekunden? weg bei 0:\d\d$/);
@@ -108,4 +105,43 @@ test('shows the real connection to the player with the switch on, and keeps the 
   await expect(a.page.locator('#settings-perf')).toBeHidden();
   expect(await stored(a.page)).toBeNull();
   expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('is one line clear of the controls in a bot match and on its pause card', async ({ browser }, info) => {
+  test.setTimeout(60_000);
+  const { page, errors } = await openApp(browser, 'Anna');
+  page.setDefaultTimeout(10_000);
+  await display(page); await toggle(page); await page.keyboard.press('Escape');
+  await expect(page.locator('#perf-overlay')).toHaveAttribute('data-corner', '');
+  await page.click('#m-playbig');   // a new player's first PLAY starts the match
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#perf-overlay')).not.toHaveAttribute('data-corner');
+  await expectLine(page, 'bot match');
+  await page.click('#menubtn');
+  await expect(page.locator('#p-main')).toBeVisible();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(page, `pause at ${width}x${height}`);
+    await page.screenshot({ path: info.outputPath(`pause-${width}x${height}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('stands above the score of a match of two against two, with its four names', async ({ browser }, info) => {
+  test.setTimeout(60_000);
+  const { page, errors } = await openApp(browser, 'Anna');
+  page.setDefaultTimeout(10_000);
+  await display(page); await toggle(page); await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = '#/play/2v2'; });
+  await page.click('#tm-go');
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.blobs.length)).toBe(4);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(page, `2v2 at ${width}x${height}`);
+    await page.screenshot({ path: info.outputPath(`team-${width}x${height}.png`) });
+  }
+  expect(errors).toEqual([]);
 });
