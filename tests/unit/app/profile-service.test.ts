@@ -140,7 +140,7 @@ describe('Screensaver watching through the host path', () => {
     expect(S.lastAwards).toEqual([null, null]);
     await afterToasts();
     // The first screensaver tier pays 20 gold (#1406): the toast names the reward ready to claim.
-    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min', note: 'Belohnung bereit: 20 Gold' }));
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min', note: 'Belohnung bereit: 10 Gold' }));
     S.profile = other;
     watchedMatch(12);
     expect(await repo.loadStats(other.id)).toMatchObject({ botWatchSeconds: 12, games: 0 });
@@ -1498,17 +1498,16 @@ describe('1406 achievement claim through the profile service', () => {
     expect(S.stats[p.id].gold).toBe(170);
   });
 
-  it('announces a lifetime-gold tier the payout crosses; goldearned itself pays nothing', async () => {
+  it('announces a lifetime-gold tier the payout crosses, which pays like any other (#2937)', async () => {
     const p = claimer(1, 490);
     expect(profileActions.claimAchievement('wins')).toBe(20);
     await afterToasts();
     expect(achToasts('goldearned')).toHaveLength(1);
     expect(achToasts('goldearned')[0]).toMatchObject({ merge: { kind: `achievement-unlock:${p.id}` } });
-    const rewardWord = t('screens.ach.rewardReady', { gold: 1 }).split(':')[0]!;
-    expect(achToasts('goldearned')[0]!.sub).not.toContain(rewardWord);
-    expect(achToasts('goldearned')[0]!.note).toBeUndefined();
+    expect(achToasts('goldearned')[0]!.note).toBe(t('screens.ach.rewardReady', { gold: 20 }));
+    expect(profileActions.claimAchievement('goldearned')).toBe(20);
     expect(profileActions.claimAchievement('goldearned')).toBe(0);
-    expect(S.stats[p.id].gold).toBe(510);
+    expect(S.stats[p.id].gold).toBe(530);
   });
 
   it('a paying unlock names its reward; purist mode drops the reward line', async () => {
@@ -1516,7 +1515,7 @@ describe('1406 achievement claim through the profile service', () => {
     profileService.secret('sun', 10);
     await afterToasts();
     const sun = () => vi.mocked(toast).mock.calls.map(([c]) => c).filter(c => typeof c !== 'string' && 'gain' in c && c.gain === ACH.find(a => a.id === 'sun')!.ic);
-    expect(sun().at(-1)).toMatchObject({ note: t('screens.ach.rewardReady', { gold: 50 }) });
+    expect(sun().at(-1)).toMatchObject({ note: t('screens.ach.rewardReady', { gold: 25 }) });
     vi.mocked(toast).mockClear();
     S.purist = true;
     try {

@@ -419,3 +419,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:tyre | 110 | Shell | – | ![ball:tyre](../item-images/ball%253Atyre.png) |
 | ball:haybale | 40 | Pebble | – | ![ball:haybale](../item-images/ball%253Ahaybale.png) |
 | ball:fossil | 110 | Shell | – | ![ball:fossil](../item-images/ball%253Afossil.png) |
+| ball:frogking | 110 | Shell | weekFairy | ![ball:frogking](../item-images/ball%253Afrogking.png) |

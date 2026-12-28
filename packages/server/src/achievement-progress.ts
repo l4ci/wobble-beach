@@ -1,5 +1,5 @@
 import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
-import { ARENAS, careerOpponent, matchArena, ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
+import { ARENAS, careerOpponent, matchArena, ACH_TIERS, achReported, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import { neverPlayable, type StoredTicket } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
@@ -10,9 +10,10 @@ import type { HeldSeats } from './ending-counts';
  *   at the same trust as the opening gold balance. Empty until then.
  * - counters of the verified tickets settled since (since the baseline once it exists), counted with the client's own rules
  *   (`settleVerified`), so a verified match moves each counter exactly as it moves the client's statistics.
- * An achievement the server counts (`COUNTED`) reaches baseline + counters; one it cannot count (rally, comebacks, clean,
- * tournaments, reactions, replays, the hidden scene clicks, ...) stays at its baseline tier. Wardrobe and sets read the baseline
- * inventory plus the items the ledger booked as purchases.
+ * An achievement the server counts (`COUNTED`) reaches baseline + counters. The seven of `CHECKED` (#2937) never read the baseline,
+ * for their count, because its numbers came from the game: rally, comebacks and clean count from the release on, the others from the
+ * server's own tables (`LookedUp`). A tier the server already paid on the frozen baseline stays claimable (`keptTier`). Wardrobe and sets read the baseline inventory plus the items the ledger booked as purchases. The
+ * achievements only the game can report (`achReported`) have no other server tier; `achievement-claims.ts` pays them on its word.
  */
 export type Stats = ReturnType<typeof newProfileStats>;
 export interface AchievementBaseline { stats: Stats; inventory: string[]; claims: Record<string, number>; at: number }
@@ -35,11 +36,36 @@ export const COUNTED: Readonly<Record<string, 'sum' | 'max' | 'union'>> = {
   shutouts: 'sum', turbo: 'sum', bo3: 'sum', onlinewins: 'sum', houserules: 'sum', zero: 'sum', time: 'sum',
 };
 
+/** What the server looks up of one profile for the achievements no counter holds (#2937). */
+export interface LookedUp {
+  /** Tournaments the profile won: brackets whose podium the server registered. */
+  tours: number;
+  /** Gold the ledger paid the profile, without what this achievement itself paid. The opening balance is not in it: that number came from the game. */
+  goldearned: number;
+  /** Players bound to the account's invitation. */
+  invites: number;
+  /** 1 once two settled online matches with the same other account exist, else 0. */
+  rematch: number;
+}
+export const NOTHING_LOOKED_UP: LookedUp = { tours: 0, goldearned: 0, invites: 0, rematch: 0 };
+
+/** The achievements whose value is only the server's own (#2937), with that value. */
+const CHECKED: Readonly<Record<string, (counted: Stats, found: LookedUp) => number>> = {
+  rally: st => st.longestRally, comebacks: st => st.comebacks, clean: st => st.cleanWins,
+  tours: (_, f) => f.tours, goldearned: (_, f) => f.goldearned, invites: (_, f) => f.invites, rematch: (_, f) => f.rematch,
+};
+/** The server's value of each achievement in `CHECKED`: what the list shows and what a claim is measured on. */
+export function checkedCounts(row: ProgressRow, found: LookedUp): Record<string, number> {
+  const counted = row.progress ? statsOf(row.progress.counters) : newProfileStats();
+  return Object.fromEntries(Object.entries(CHECKED).map(([id, of]) => [id, whole(of(counted, found))]));
+}
+
 /** The statistics fields the counters keep: what the counted achievements read, plus the running streak. */
 const countersOf = (st: Stats): Stats => ({
   ...newProfileStats(),
   games: st.games, wins: st.wins, points: st.points, touches: st.touches, smashes: st.smashes, maxSmashGame: st.maxSmashGame,
   streak: st.streak, bestStreak: st.bestStreak, botWins: [st.botWins[0], st.botWins[1], st.botWins[2]], shutouts: st.shutouts,
+  longestRally: st.longestRally, comebacks: st.comebacks, cleanWins: st.cleanWins,
   turboWins: st.turboWins, bo3Wins: st.bo3Wins, onlineWins: st.onlineWins ?? 0, seconds: st.seconds,
   secret: { ...Object.fromEntries(ARENAS.filter(id => st.secret?.[`arena_${id}`]).map(id => [`arena_${id}`, 1])), houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0 },
 });
@@ -55,6 +81,7 @@ export const statsOf = (body: unknown): Stats => decodeStats(body === null || bo
 export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, side: 0 | 1, result: VerifiedResult, idle: readonly [boolean, boolean] | null, broken: boolean): AchievementProgress | null {
   const st = p ? statsOf(p.counters) : newProfileStats();
   if (broken) st.streak = 0;
+  const { cleanWins } = st;
   // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
   if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
   if (!result.ending || result.ending === 'one-receipt') {
@@ -62,6 +89,8 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
     st.secret[`arena_${arena}`] = 1;
   }
   st.touches += result.touches?.[side] ?? 0;
+  // A result verified before #2937 does not say whether the side had a fault, so it is no clean win.
+  if (!result.faults) st.cleanWins = cleanWins;
   const key = { at: t.issuedAt, id: t.id };
   return { counters: countersOf(st), through: p?.through && before(key, p.through) ? p.through : key };
 }
@@ -92,24 +121,36 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
 }
 
 /**
- * The tier of achievement `id` the server's facts reach for one profile: `row` (baseline and counters) and `purchased`, the
- * items the ledger booked as the profile's purchases. 0 for an unknown id.
+ * The tier of achievement `id` the statistics of a frozen baseline reach, outside the counted ones: until #2937 the server paid these tiers on the
+ * baseline alone, so they stay claimable at the amounts of then. 0 for lifetime gold, which paid nothing.
  */
-export function reachedTier(row: ProgressRow, purchased: readonly string[], id: string): number {
+export function keptTier(frozen: Stats | undefined, id: string): number {
   const a = ACH_TIERS.find(x => x.id === id);
-  if (!a) return 0;
+  if (!a || !frozen || id === 'goldearned' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
+  const value = a.val(frozen);
+  return a.thresholds.filter(n => value >= n).length;
+}
+
+/**
+ * The tier of achievement `id` the server's facts reach for one profile: `row` (baseline and counters) and `purchased`, the
+ * items the ledger booked as the profile's purchases, and `found`. 0 for an unknown id; for one only the game can report, whose tiers the account decides (`reportedTiers`).
+ */
+export function reachedTier(row: ProgressRow, purchased: readonly string[], id: string, found: LookedUp): number {
+  const a = ACH_TIERS.find(x => x.id === id);
+  if (!a || achReported(id)) return 0;
   const base = row.baseline?.stats ?? newProfileStats();
   let value: number;
-  if (a.fromInventory) value = a.val(base, ownedCounts([...new Set([...(row.baseline?.inventory ?? []), ...purchased])]));
+  if (Object.hasOwn(CHECKED, id)) value = checkedCounts(row, found)[id]!;
+  else if (a.fromInventory) value = a.val(base, ownedCounts([...new Set([...(row.baseline?.inventory ?? []), ...purchased])]));
   else if (COUNTED[id] === 'union') {
     const played = row.progress?.counters.secret;
     value = a.val({ ...base, secret: { ...base.secret, ...played } });
   }
   else {
-    const join = COUNTED[a.id], own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
-    value = join === 'sum' ? own + counted : join === 'max' ? Math.max(own, counted) : own;
+    const own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
+    value = COUNTED[id] === 'max' ? Math.max(own, counted) : own + counted;
   }
-  return a.thresholds.filter(n => value >= n).length;
+  return Math.max(keptTier(row.baseline?.stats, id), a.thresholds.filter(n => value >= n).length);
 }
 
 /** A stored count as a whole number of at least 0: the public reply carries integers only. */
@@ -129,9 +170,6 @@ export function publicStatsOf(row: ProgressRow): PublicProfileStats {
     onlineWins: sum(st => st.onlineWins), smashes: sum(st => st.smashes), seconds: sum(st => st.seconds),
   };
 }
-
-/** Whether the client claimed tier `tier` of `id` before the cutover: its gold is part of the opening balance, so it is claimed. */
-export const baselineClaimed = (row: ProgressRow, id: string, tier: number): boolean => tier <= (row.baseline?.claims[id] ?? 0);
 
 /**
  * The baseline of `profileId` from the account's stored documents at `at`, as the cutover (#1347) freezes it: the statistics of
@@ -189,6 +227,8 @@ export function memoryAchievementProgress(startMarkSince = -Infinity, onError: (
   return {
     ...creditor,
     read,
+    /** The frozen baseline of each profile of the account. */
+    baselines: (a: string): AchievementBaseline[] => [...rows].flatMap(([k, r]) => (k.startsWith(`${a}\u0000`) && r.baseline ? [r.baseline] : [])),
     freeze(a: string, p: string, baseline: AchievementBaseline): boolean {
       if (rows.get(key(a, p))?.baseline) return false;
       rows.set(key(a, p), copyRow({ baseline, progress: null }));

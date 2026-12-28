@@ -104,7 +104,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career,
     // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
     referral:(ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);}},brackets,fenced);
-  const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
+  const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress,
+    // `referrals` is declared below; read only when a claim or the reward view asks.
+    (a,p)=>({tours:brackets.wonBy(a,p),invites:referrals.invited(a),rematch:matches.rematched(a)?1:0}));
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets,{live:economyOn,fenced},opts.startMarkSince);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.

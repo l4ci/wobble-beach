@@ -8,111 +8,113 @@ Wardrobe counts permanent non-starter cosmetics only. Seasonal/event items affec
 
 The list groups achievements by gold to claim, progress toward another tier, completed with nothing to claim, no progress, then hidden and undiscovered. Progress rows closest to the next tier come first, measured within the current tier interval; ties and other groups keep catalogue order. From pause, achievements reached this session come first. The order stays fixed through claims and refreshes until the list opens again; online, the first reward reply finalizes the opening order.
 
-| Achievement | Hidden | Tier | Threshold | Title |
-| --- | --- | --- | --- | --- |
-| Games | no | 1 | 10 | Warmed Up |
-|  |  | 2 | 50 | Regular |
-|  |  | 3 | 200 | Beach Runner |
-|  |  | 4 | 1000 | Sand Legend |
-| Wins | no | 1 | 1 | First Win |
-|  |  | 2 | 20 | Winner Type |
-|  |  | 3 | 100 | Dominator |
-|  |  | 4 | 500 | Beach King |
-| Points | no | 1 | 100 | Point Collector |
-|  |  | 2 | 1000 | Point Machine |
-|  |  | 3 | 5000 | Point Avalanche |
-| Ball touches | no | 1 | 100 | Soft Hands |
-|  |  | 2 | 1000 | Jack of All Trades |
-|  |  | 3 | 10000 | Ball Magnet |
-|  |  | 4 | 50000 | Ball Whisperer |
-| Smashes | no | 1 | 25 | Hammer Hand |
-|  |  | 2 | 100 | Sledgehammer |
-|  |  | 3 | 500 | Jackhammer |
-|  |  | 4 | 2000 | Thor |
-| Smashes in one match | no | 1 | 5 | Hot Day |
-|  |  | 2 | 10 | Thunderstorm |
-|  |  | 3 | 20 | Volcano |
-| Longest rally | no | 1 | 10 | Endurance |
-|  |  | 2 | 20 | Marathon |
-|  |  | 3 | 30 | Ultramarathon |
-|  |  | 4 | 50 | Infinite |
-| Wins in a row | no | 1 | 3 | On a Roll |
-|  |  | 2 | 5 | Hot Streak |
-|  |  | 3 | 10 | Unstoppable |
-|  |  | 4 | 20 | Immortal |
-| Wins against hard bot | no | 1 | 1 | Bot Beater |
-|  |  | 2 | 10 | Bot Terror |
-|  |  | 3 | 50 | Bot Whisperer |
-| Shutout wins | no | 1 | 1 | Shutout |
-|  |  | 2 | 5 | Wall |
-|  |  | 3 | 25 | Fortress |
-| Comebacks (5 points made up) | no | 1 | 1 | Comeback |
-|  |  | 2 | 5 | Bounce Back |
-|  |  | 3 | 20 | Never Give Up |
-| Turbo wins | no | 1 | 1 | Turbo Winner |
-|  |  | 2 | 10 | Lightning |
-|  |  | 3 | 50 | Warp Speed |
-| Best-of-3 wins | no | 1 | 1 | Set King |
-|  |  | 2 | 10 | Set Emperor |
-|  |  | 3 | 50 | Set God |
-| Wins without a four-touch fault | no | 1 | 1 | Cool Head |
-|  |  | 2 | 25 | Ice Cold |
-|  |  | 3 | 100 | Absolute Zero |
-| Tournament wins | no | 1 | 1 | Tournament Winner |
-|  |  | 2 | 5 | Serial Winner |
-|  |  | 3 | 20 | Dynasty |
-| Reactions sent | no | 1 | 10 | Chatterbox |
-|  |  | 2 | 100 | Emoji Enthusiast |
-|  |  | 3 | 500 | Wheel Spinner |
-|  |  | 4 | 2000 | Say It With Emojis |
-| Replays watched | no | 1 | 1 | Rewind |
-|  |  | 2 | 10 | Slow-Mo Fan |
-|  |  | 3 | 50 | Film Critic |
-|  |  | 4 | 200 | Director's Cut |
-| Online wins | no | 1 | 1 | First Blood Online |
-|  |  | 2 | 10 | Net Surfer |
-|  |  | 3 | 50 | Global Smasher |
-|  |  | 4 | 200 | Sand King of the Web |
-| Gold earned | no | 1 | 500 | Pocket Change |
-|  |  | 2 | 5000 | Beach Baron |
-|  |  | 3 | 25000 | Sand Tycoon |
-|  |  | 4 | 100000 | Scrooge McSandy |
-| Cosmetics owned | no | 1 | 5 | Window Shopper |
-|  |  | 2 | 15 | Fashionista |
-|  |  | 3 | 30 | Walk-In Closet |
-|  |  | 4 | 697 | Wardrobe Collector |
-| Complete cosmetic sets | no | 1 | 1 | Matching Outfit |
-|  |  | 2 | 2 | Full Ensemble |
-| Friends who joined through your link | no | 1 | 5 | Good Host |
-| Played an online rematch | no | 1 | 1 | Again, Again! |
-| Won with custom rules | no | 1 | 1 | Rule Bender |
-| Opened a news post | no | 1 | 1 | Beach Gazette Reader |
-| Arenas played to the finish | no | 1 | 3 | Day Tripper |
-|  |  | 2 | 6 | Frequent Flyer |
-|  |  | 3 | 9 | World Tour |
-| Coconuts dropped | no | 1 | 5 | Palm Reader |
-|  |  | 2 | 10 | Coconut Shaker |
-|  |  | 3 | 200 | Coconut Tycoon |
-| Lanterns released | no | 1 | 5 | First Light |
-|  |  | 2 | 25 | Lantern Parade |
-|  |  | 3 | 100 | Festival of Lights |
-| Clicked the sun ten times | yes | 1 | 10 | Sunburn |
-| Clicked the logo ball twelve times | yes | 1 | 1 | Ball Boy |
-| Tapped the turtle | yes | 1 | 1 | Slow and Steady |
-| Tapped the jumping fish | yes | 1 | 1 | Gone Fishing |
-| Knocked on the post five times | yes | 1 | 5 | Knock, Knock |
-| Tapped the rolling-out ball | yes | 1 | 1 | Still Rolling |
-| Played between midnight and 5 a.m. | yes | 1 | 1 | Night Owl |
-| Lost a match to zero | yes | 1 | 1 | Character Building |
-| Read the credits | yes | 1 | 1 | Credits Watcher |
-| Changed the language | yes | 1 | 1 | Sand Polyglot |
-| Turned the lighthouse beam | yes | 1 | 1 | Lighthouse Keeper |
-| Sent a signal from the Moon | yes | 1 | 1 | Calling Earth |
-| Flipped five cactus arms | yes | 1 | 5 | Prickly Business |
-| Toggled lights in windows 20 times | yes | 1 | 20 | Night Shift |
-| Play time | no | 1 | 1 h 0 min | One Hour of Sand |
-|  |  | 2 | 5 h 0 min | Beach Holiday |
-|  |  | 3 | 24 h 0 min | A Whole Day |
-| Screensaver | no | 1 | 10 min | Spectator Seat |
-|  |  | 2 | 30 min | Regular Viewer |
-|  |  | 3 | 1 h 0 min | Screensaver |
+Every tier pays its gold once, when the player claims it (#2937). With an account the server decides: it pays each tier once per account, whatever the profile or device. It counts the achievements marked "server" itself. Those marked "game" only the game can report, so they pay less: 10 gold per tier, 25 for a hidden one, and at most 505 gold in all per account. For "Longest rally", "Comebacks (5 points made up)", "Wins without a four-touch fault" the server started to count with version 0.38.0; signed-in players see that count.
+
+| Achievement | Hidden | Tier | Threshold | Title | Gold | Counted by |
+| --- | --- | --- | --- | --- | --- | --- |
+| Games | no | 1 | 10 | Warmed Up | 20 | server |
+|  |  | 2 | 50 | Regular | 50 |  |
+|  |  | 3 | 200 | Beach Runner | 100 |  |
+|  |  | 4 | 1000 | Sand Legend | 200 |  |
+| Wins | no | 1 | 1 | First Win | 20 | server |
+|  |  | 2 | 20 | Winner Type | 50 |  |
+|  |  | 3 | 100 | Dominator | 100 |  |
+|  |  | 4 | 500 | Beach King | 200 |  |
+| Points | no | 1 | 100 | Point Collector | 20 | server |
+|  |  | 2 | 1000 | Point Machine | 50 |  |
+|  |  | 3 | 5000 | Point Avalanche | 100 |  |
+| Ball touches | no | 1 | 100 | Soft Hands | 20 | server |
+|  |  | 2 | 1000 | Jack of All Trades | 50 |  |
+|  |  | 3 | 10000 | Ball Magnet | 100 |  |
+|  |  | 4 | 50000 | Ball Whisperer | 200 |  |
+| Smashes | no | 1 | 25 | Hammer Hand | 20 | server |
+|  |  | 2 | 100 | Sledgehammer | 50 |  |
+|  |  | 3 | 500 | Jackhammer | 100 |  |
+|  |  | 4 | 2000 | Thor | 200 |  |
+| Smashes in one match | no | 1 | 5 | Hot Day | 20 | server |
+|  |  | 2 | 10 | Thunderstorm | 50 |  |
+|  |  | 3 | 20 | Volcano | 100 |  |
+| Longest rally | no | 1 | 10 | Endurance | 20 | server |
+|  |  | 2 | 20 | Marathon | 50 |  |
+|  |  | 3 | 30 | Ultramarathon | 100 |  |
+|  |  | 4 | 50 | Infinite | 200 |  |
+| Wins in a row | no | 1 | 3 | On a Roll | 20 | server |
+|  |  | 2 | 5 | Hot Streak | 50 |  |
+|  |  | 3 | 10 | Unstoppable | 100 |  |
+|  |  | 4 | 20 | Immortal | 200 |  |
+| Wins against hard bot | no | 1 | 1 | Bot Beater | 20 | server |
+|  |  | 2 | 10 | Bot Terror | 50 |  |
+|  |  | 3 | 50 | Bot Whisperer | 100 |  |
+| Shutout wins | no | 1 | 1 | Shutout | 20 | server |
+|  |  | 2 | 5 | Wall | 50 |  |
+|  |  | 3 | 25 | Fortress | 100 |  |
+| Comebacks (5 points made up) | no | 1 | 1 | Comeback | 20 | server |
+|  |  | 2 | 5 | Bounce Back | 50 |  |
+|  |  | 3 | 20 | Never Give Up | 100 |  |
+| Turbo wins | no | 1 | 1 | Turbo Winner | 20 | server |
+|  |  | 2 | 10 | Lightning | 50 |  |
+|  |  | 3 | 50 | Warp Speed | 100 |  |
+| Best-of-3 wins | no | 1 | 1 | Set King | 20 | server |
+|  |  | 2 | 10 | Set Emperor | 50 |  |
+|  |  | 3 | 50 | Set God | 100 |  |
+| Wins without a four-touch fault | no | 1 | 1 | Cool Head | 20 | server |
+|  |  | 2 | 25 | Ice Cold | 50 |  |
+|  |  | 3 | 100 | Absolute Zero | 100 |  |
+| Tournament wins | no | 1 | 1 | Tournament Winner | 20 | server |
+|  |  | 2 | 5 | Serial Winner | 50 |  |
+|  |  | 3 | 20 | Dynasty | 100 |  |
+| Reactions sent | no | 1 | 10 | Chatterbox | 10 | game |
+|  |  | 2 | 100 | Emoji Enthusiast | 10 |  |
+|  |  | 3 | 500 | Wheel Spinner | 10 |  |
+|  |  | 4 | 2000 | Say It With Emojis | 10 |  |
+| Replays watched | no | 1 | 1 | Rewind | 10 | game |
+|  |  | 2 | 10 | Slow-Mo Fan | 10 |  |
+|  |  | 3 | 50 | Film Critic | 10 |  |
+|  |  | 4 | 200 | Director's Cut | 10 |  |
+| Online wins | no | 1 | 1 | First Blood Online | 20 | server |
+|  |  | 2 | 10 | Net Surfer | 50 |  |
+|  |  | 3 | 50 | Global Smasher | 100 |  |
+|  |  | 4 | 200 | Sand King of the Web | 200 |  |
+| Gold earned | no | 1 | 500 | Pocket Change | 20 | server |
+|  |  | 2 | 5000 | Beach Baron | 50 |  |
+|  |  | 3 | 25000 | Sand Tycoon | 100 |  |
+|  |  | 4 | 100000 | Scrooge McSandy | 200 |  |
+| Cosmetics owned | no | 1 | 5 | Window Shopper | 20 | server |
+|  |  | 2 | 15 | Fashionista | 50 |  |
+|  |  | 3 | 30 | Walk-In Closet | 100 |  |
+|  |  | 4 | 697 | Wardrobe Collector | 200 |  |
+| Complete cosmetic sets | no | 1 | 1 | Matching Outfit | 20 | server |
+|  |  | 2 | 2 | Full Ensemble | 50 |  |
+| Friends who joined through your link | no | 1 | 5 | Good Host | 20 | server |
+| Played an online rematch | no | 1 | 1 | Again, Again! | 20 | server |
+| Won with custom rules | no | 1 | 1 | Rule Bender | 20 | server |
+| Opened a news post | no | 1 | 1 | Beach Gazette Reader | 10 | game |
+| Arenas played to the finish | no | 1 | 3 | Day Tripper | 20 | server |
+|  |  | 2 | 6 | Frequent Flyer | 50 |  |
+|  |  | 3 | 9 | World Tour | 100 |  |
+| Coconuts dropped | no | 1 | 5 | Palm Reader | 10 | game |
+|  |  | 2 | 10 | Coconut Shaker | 10 |  |
+|  |  | 3 | 200 | Coconut Tycoon | 10 |  |
+| Lanterns released | no | 1 | 5 | First Light | 10 | game |
+|  |  | 2 | 25 | Lantern Parade | 10 |  |
+|  |  | 3 | 100 | Festival of Lights | 10 |  |
+| Clicked the sun ten times | yes | 1 | 10 | Sunburn | 25 | game |
+| Clicked the logo ball twelve times | yes | 1 | 1 | Ball Boy | 25 | game |
+| Tapped the turtle | yes | 1 | 1 | Slow and Steady | 25 | game |
+| Tapped the jumping fish | yes | 1 | 1 | Gone Fishing | 25 | game |
+| Knocked on the post five times | yes | 1 | 5 | Knock, Knock | 25 | game |
+| Tapped the rolling-out ball | yes | 1 | 1 | Still Rolling | 25 | game |
+| Played between midnight and 5 a.m. | yes | 1 | 1 | Night Owl | 25 | game |
+| Lost a match to zero | yes | 1 | 1 | Character Building | 50 | server |
+| Read the credits | yes | 1 | 1 | Credits Watcher | 25 | game |
+| Changed the language | yes | 1 | 1 | Sand Polyglot | 25 | game |
+| Turned the lighthouse beam | yes | 1 | 1 | Lighthouse Keeper | 25 | game |
+| Sent a signal from the Moon | yes | 1 | 1 | Calling Earth | 25 | game |
+| Flipped five cactus arms | yes | 1 | 5 | Prickly Business | 25 | game |
+| Toggled lights in windows 20 times | yes | 1 | 20 | Night Shift | 25 | game |
+| Play time | no | 1 | 1 h 0 min | One Hour of Sand | 20 | server |
+|  |  | 2 | 5 h 0 min | Beach Holiday | 50 |  |
+|  |  | 3 | 24 h 0 min | A Whole Day | 100 |  |
+| Screensaver | no | 1 | 10 min | Spectator Seat | 10 | game |
+|  |  | 2 | 30 min | Regular Viewer | 10 |  |
+|  |  | 3 | 1 h 0 min | Screensaver | 10 |  |
