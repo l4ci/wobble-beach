@@ -5,7 +5,7 @@ import type { FxFlags } from '../../config/types';
 import type { FxState } from '../../fx/state';
 import { inLayer, type Gimmick } from '../../fx/gimmicks';
 import { HEADLAND_FOOT } from '../../fx/sea-depth';
-import { drawKiteBoats } from '../gimmicks';
+import { drawKiteBoats } from '../gimmicks/kite';
 import { farToNear, scaleToDistance } from '../gimmicks/distance';
 import { drawCourtBounds, type BackgroundEnv } from '../background';
 import { drawShells } from '../shells';

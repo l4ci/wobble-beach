@@ -126,4 +126,3 @@
   }
 
   /* The provisional "?" mark; also the rating row of the ranked end screen (components/rating-change.css, #1424). */
-  .lb-prov{margin-left:3px;text-decoration:none;cursor:help;color:var(--text-hint);font-size:.85em}

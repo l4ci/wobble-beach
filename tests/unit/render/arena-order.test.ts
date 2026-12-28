@@ -17,7 +17,7 @@ vi.mock('../../../src/render/arenas/illustration', () => ({
 vi.mock('../../../src/render/arenas/visitors', () => ({ visitorPainter: () => (g: Gimmick) => log.push(`gimmick:${g.type}`) }));
 vi.mock('../../../src/render/background', () => ({ drawCourtBounds: () => log.push('court') }));
 vi.mock('../../../src/render/shells', () => ({ drawShells: () => log.push('shells') }));
-vi.mock('../../../src/render/gimmicks', () => ({ drawKiteBoats: () => log.push('kiteBoats') }));
+vi.mock('../../../src/render/gimmicks/kite', async original => ({ ...await original<object>(), drawKiteBoats: () => log.push('kiteBoats') }));
 
 const { drawArena } = await import('../../../src/render/arenas');
 

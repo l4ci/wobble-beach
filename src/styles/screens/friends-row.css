@@ -1,4 +1,6 @@
-/* One friend (#2987): wobble, flag, name, score over level, the main action with icon and text, and quiet dots. Loaded with the friends screen. */
+/* One friend (#2987): wobble, flag, name, score over level, the main action with icon and text, and quiet dots. Built on the rows of the leaderboard, so it stands behind them in late.css. */
+.lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto auto;padding:4px 10px}
+.fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
 .fr-row .lb-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 .fr-act:has(.fr-dots){gap:4px}
 .fr-act .fr-dots,.fr-act .fr-main{flex:none;height:44px;min-height:44px}

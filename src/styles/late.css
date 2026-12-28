@@ -1,0 +1,9 @@
+/* Styles that only late screens use (#3046). They load after the menu, behind index.css, and every late screen waits for them
+   (app/late-styles.ts). Keep the order: a later file may build on an earlier one. No rule here may touch the menu or a match. */
+@import './screens/leaderboard.css';
+@import './screens/friends-row.css';
+@import './screens/replays.css';
+@import './screens/admin.css';
+@import './screens/stats.css';
+@import './components/chart.css';
+@import './screens/replay-viewer.css';
