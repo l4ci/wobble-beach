@@ -70,7 +70,7 @@
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
   /* Flag of a theme week (#2950) under the profile chip. The notice of a match in progress takes the same place and goes first. */
-  .week-flag{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 12px);box-sizing:border-box;width:80px;height:auto;min-height:80px;padding:7px 4px 24px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#fff;cursor:pointer;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
+  .week-flag{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 12px);box-sizing:border-box;width:76px;height:auto;min-height:80px;padding:7px 3px 24px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#fff;cursor:pointer;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
   .week-flag[hidden],#m-step1:has(>.open-match:not([hidden]))>.week-flag{display:none}
   .week-flag::before,.week-flag::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 16px),0 100%)}
   .week-flag::after{inset:3px 3px 5px;background:linear-gradient(#7a5be0,#5a3cc0);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 15px),0 100%)}
@@ -81,7 +81,7 @@
   .week-flag:is(:active,.pressed){transform:translateY(3px)}
   @media (min-width:601px){.week-flag{width:100px}}
   @media (min-width:901px) and (min-height:501px){.week-flag{width:128px;padding:9px 8px 28px}.week-flag img{width:60px;height:60px}.week-flag b{font-size:18px}.week-flag small{font-size:14px}}
-  @media (max-width:389px),(max-height:374px){.week-flag{width:62px;padding:6px 4px 20px}.week-flag span{display:none}}
+  @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
 
   /* Quick-play row above the bar: the weekly event banner between the history chips; a narrow portrait puts the banner on its own row. */
   .home-quick{position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 26px);display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;align-items:center;justify-items:stretch}
