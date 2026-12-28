@@ -1,4 +1,4 @@
-import '../../styles/components/weekend-medal.css';
+import css from '../../styles/components/weekend-medal.css?inline';
 import { t } from '../../i18n';
 import { registry as achievements } from '../../render/icons/achievement-registry';
 import { registry as quests } from '../../render/icons/quest-registry';
@@ -18,6 +18,15 @@ const RAYS = Array.from({ length: 32 }, (_, i) => {
 const MEDAL = `<svg class="wk-burst" viewBox="0 0 96 96" aria-hidden="true" focusable="false"><polygon points="${RAYS}"/><circle cx="48" cy="48" r="35"/><circle class="wk-dots" cx="48" cy="48" r="30.5"/></svg>
   <span class="wk-shine"></span><span class="wk-x2"></span><span class="wk-pair">${STAR}${COIN}</span><span class="wk-ribbon" data-fit></span>`;
 
+/** The styles come as text in this file (as in `app/late-styles.ts`): Vite does not ask again for a stylesheet that failed once (#3061). */
+let sheet: HTMLStyleElement | undefined;
+function addStyles(): void {
+  if (sheet) return;
+  sheet = document.createElement('style');
+  sheet.textContent = css;
+  document.head.append(sheet);
+}
+
 const write = (root: HTMLElement, texts: readonly (readonly [selector: string, text: string])[]): void => {
   for (const [selector, text] of texts) {
     const node = root.querySelector<HTMLElement>(selector)!;
@@ -31,6 +40,7 @@ const write = (root: HTMLElement, texts: readonly (readonly [selector: string, t
  * without the ribbon. The popup exists only while it is open, so a closed screen carries no second board title or close X.
  */
 export function mountWeekendMedal(container: HTMLElement, popupHost: HTMLElement): { render(factor: number, endsAt: number | null, now: number): void } {
+  addStyles();
   const popId = `${popupHost.id}-weekend-details`;
   let medal: HTMLButtonElement | null = null;
   let open: { pop: HTMLElement; dispose(): void } | null = null;
