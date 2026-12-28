@@ -12,6 +12,7 @@ import type { RecentUnlocks } from '../profile/recent-unlocks';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { CloudPorts } from './contracts/cloud';
 import type { ChallengesUi } from './contracts/challenges';
+import type { TourInvitesUi } from './contracts/tour-invites';
 import type { QuestUi } from './contracts/quests';
 import type { ReplayViewerUi } from './contracts/replay';
 import type { LiveWatchUi } from './contracts/live-watch';
@@ -61,6 +62,8 @@ export interface UiContext extends DevicePorts {
   spectators?: SpectatorsUi;
   /** The tournament between devices (#2892). */
   cup?: CupUi;
+  /** Friends invited to its room; absent without accounts. */
+  invites?: TourInvitesUi;
   /** The way to the last online match of the performance overlay (#2967). */
   perf?: PerfEntryUi;
   /** In-game zoom-out (#1559); absent hides nothing but disables the zoom entry. */

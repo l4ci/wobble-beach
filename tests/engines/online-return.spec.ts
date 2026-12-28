@@ -139,7 +139,7 @@ test('a match of a tournament goes on after a reload and after a closed tab, and
   const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all(all.map(s => playFirstMatch(s.page)));
   const host = all[0]!.page, act = (page: Page, name: string) => page.locator(`#m-cup [data-act="${name}"]`);
-  await host.click('#m-playbig'); await host.click('#oc-cup');
+  await host.click('#m-playbig'); await host.click('#oc-cup'); await act(host, 'create').click();
   await host.locator('#cup-places button').first().click(); await act(host, 'open').click();
   await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
   const link = await host.evaluate(() => location.hash);

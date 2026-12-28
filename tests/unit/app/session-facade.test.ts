@@ -1,3 +1,4 @@
+import { QUICK_RULES } from '../../../src/config/rules';
 import { selectPlaytest } from '../../../src/game/playtest';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,6 +89,17 @@ describe('session facade', () => {
     s.match.phase = 'play'; facade.toMainMenu();
     s.match.phase = 'over'; facade.toMainMenu();
     expect(left).toEqual([true, false, true]);
+  });
+  it('asks after an online playtest too: leaving clears its state first, and a finished one before a rematch counts (#2982)', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), left: unknown[] = [], s = app.session;
+    const facade = createSessionFacade({ app, deps: () => ({} as never), navigation: () => ({ changed() {} }), game: { toMainMenu() {} } as unknown as SessionOps, rerollAfterQuit() {}, afterMainMenu() {}, afterPlaytest: (...a) => { left.push(a); } });
+    const online = (phase: string, endReason: string | null, moves?: number) => { s.mode = 'online'; s.matchIdentity++; Object.assign(s.online, { phase, endReason, rules: { ...QUICK_RULES, ...(moves ? { moves } : {}) } }); };
+    const leave = () => { facade.noteOnlinePlaytest(true); s.mode = 'bot'; Object.assign(s.online, { phase: 'idle', rules: { ...QUICK_RULES } }); facade.toMainMenu(); };
+    online('ended', 'over', 1); leave();
+    online('playing', null, 1); leave();
+    online('ended', 'over', 1); facade.noteOnlinePlaytest(false); online('playing', null, 1); leave();
+    online('ended', 'over'); leave();
+    expect(left).toEqual([[true, 'online'], [false, 'online'], [true, 'online']]);
   });
   it('leaves URL writes for the main menu and tournament exit to the router', () => {
     const f = setup();

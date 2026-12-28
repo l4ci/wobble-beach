@@ -4,7 +4,7 @@ import type { RunRules } from '../config/run-bonuses';
 import type { CareerOpponent } from '../data/career';
 import type { Daytime } from '../config/sky';
 import { botVariant } from './match-variant';
-import { playtestLevel } from './playtest';
+import { isPlaytest } from './playtest';
 import type { Session } from './state';
 
 /**
@@ -27,7 +27,7 @@ export function runMatch(session: Pick<Session, 'mode' | 'matchVariant'>): RunMa
   return v?.kind === 'run' ? v : null;
 }
 /** A match that leaves no trace: no history, quests, streak, replay or continuing. A playtest (#2982) and, until it is saved, a run match. */
-export const offRecord = (session: Pick<Session, 'mode' | 'matchVariant'>): boolean => playtestLevel(session) !== null || runMatch(session) !== null;
+export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null;
 
 /** What the run learns when its match is left; read before the session forgets it. */
 export function runOutcome(s: Pick<Session, 'match' | 'giveUp'>): RunOutcome {

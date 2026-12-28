@@ -113,3 +113,43 @@ test('a spectator follows the rematch, also when the player who sends the inputs
   for (const s of [host, guest]) expect(await phase(s.page)).toBe('playing');
   expect(viewer.errors).toEqual([]);
 });
+
+// #2895 AC-4: the third player of a tournament watches the match that decides the next opponent, and is back in the bracket when it is over.
+test('a player who waits in a tournament watches the running match and is called back for the own one', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]), pages = all.map(s => s.page), [host] = pages as [Page, Page, Page];
+  await Promise.all(pages.map(playFirstMatch));
+  await host.click('#m-playbig'); await host.click('#oc-cup'); await host.click('#m-cup [data-act="create"]');
+  await host.locator('#cup-places button').first().click(); await host.click('#m-cup [data-act="open"]');
+  await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
+  const link = await host.evaluate(() => location.hash);
+  for (const p of pages.slice(1)) await p.evaluate(hash => { location.hash = hash; }, link);
+  await expect(host.locator('.cup-place:not(.free)')).toHaveCount(3);
+  await host.click('#m-cup [data-act="start"]');
+  const ready = (p: Page) => p.locator('#m-cup [data-act="ready"]');
+  await expect.poll(async () => (await Promise.all(pages.map(p => ready(p).isVisible()))).filter(Boolean).length).toBe(2);
+  const pair: Page[] = [], rest: Page[] = [];
+  for (const p of pages) (await ready(p).isVisible() ? pair : rest).push(p);
+  const v = rest[0]!;
+  await expect(v.locator('#m-cup [data-watch]')).toHaveCount(0);
+  for (const p of pair) await ready(p).click();
+  for (const p of pair) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.phase), { timeout: 30_000 }).toBe('playing');
+  await play(pair[0]!, 0); await play(pair[1]!, 5);
+
+  await v.locator('#m-cup [data-watch]:enabled').click({ timeout: 15_000 });
+  await expect(v.locator('#m-watch-view')).toHaveJSProperty('hidden', false);
+  await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
+  for (const p of pair) await expect(p.locator('#match-viewers b')).toHaveText('1');
+  const from = (await watched(v))!.tick;
+  await expect.poll(async () => (await watched(v))!.tick - from, { timeout: 30_000 }).toBeGreaterThan(300);
+  expect((await watched(v))!.status).not.toBe('broken');
+
+  await pair[1]!.keyboard.press('Escape');
+  await expect(pair[1]!.locator('#p-main')).toHaveText('Aufgeben');
+  await pair[1]!.click('#p-main');
+  await expect(ready(v)).toBeEnabled({ timeout: 25_000 });
+  await expect(v.locator('#m-watch-view')).toBeHidden();
+  expect(await watched(v)).toBeNull();
+  for (const p of pages) await expect(p.locator('#m-cup [data-watch]')).toHaveCount(0);
+  for (const s of all) expect(s.errors).toEqual([]);
+});

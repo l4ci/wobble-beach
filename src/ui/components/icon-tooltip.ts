@@ -78,7 +78,7 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
   function show(): void {
     if (!enabled() || !trigger.getClientRects().length) return;
     // One label at a time: the push hides another open label. The label never uses up a Back: Back hides it and goes on.
-    leaveStack ??= dismissStack.push({ kind: 'icon-tooltip', close: () => { hide(); return false; } });
+    leaveStack ??= dismissStack.push({ kind: 'icon-tooltip', seen: () => false, close: () => { hide(); return false; } });
     if (!panel) {
       panel = document.createElement('div');
       panel.id = `icon-tooltip-${++sequence}`;

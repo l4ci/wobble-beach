@@ -9,6 +9,8 @@ export interface BracketView {
   next: Match | null;
   /** What stands at the right of a match's last line. Default: its score. */
   foot?(m: Match): string;
+  /** What stands beside both players of a match. Default: nothing. */
+  side?(m: Match): string;
 }
 
 /** One place of a match: the player, the match that fills it, or a dash when nobody comes. */
@@ -25,15 +27,15 @@ function pTag(tour: Tournament, m: Match, slot: 'a' | 'b', numbers: ReadonlyMap<
  * The bracket is one grid (#2816). Every match row is equally high and a match stands in the middle of its rows, so the height at
  * which a line starts and ends is a fixed share of the rows it spans: the lines need no measuring and scroll with their boxes.
  */
-export function bracketHtml(tour: Tournament, { next: nm, foot = m => (m.score ? `<span class="match-score">${esc(m.score)}</span>` : '') }: BracketView): string {
+export function bracketHtml(tour: Tournament, { next: nm, foot = m => (m.score ? `<span class="match-score">${esc(m.score)}</span>` : ''), side = () => '' }: BracketView): string {
   const W = tour.rounds.length, L = tour.lb.length, numbers = matchNumbers(tour);
   const rows = tour.rounds[0].length, lbRow = 3 + rows;   // row 1: titles; the row before the losers bracket holds its label and titles
   const at = new Map<Match, { col: number; row: number; span: number }>();
   const round = (title: string, matches: readonly Match[], col: number, row: number, span: number): string => {
     const boxes = matches.map((m, i) => {
-      const place = { col, row: row + i * span, span }, n = numbers.get(m);
+      const place = { col, row: row + i * span, span }, n = numbers.get(m), beside = side(m);
       at.set(m, place);
-      return `<div class="match ${m === nm ? 'next' : ''} ${m.done ? 'done' : ''}" style="grid-column:${2 * col - 1};grid-row:${place.row}/span ${span}">${pTag(tour, m, 'a', numbers)}${pTag(tour, m, 'b', numbers)}` +
+      return `<div class="match ${m === nm ? 'next' : ''} ${m.done ? 'done' : ''}${beside && ' beside'}" style="grid-column:${2 * col - 1};grid-row:${place.row}/span ${span}">${pTag(tour, m, 'a', numbers)}${pTag(tour, m, 'b', numbers)}${beside}` +
         `<div class="match-foot">${n ? `<span>${t('menu.tour.matchNo', { n })}</span>` : ''}${foot(m)}</div></div>`;
     });
     return `<div class="round"><h4 style="grid-column:${2 * col - 1};grid-row:${row - 1}">${title}</h4>${boxes.join('')}</div>`;

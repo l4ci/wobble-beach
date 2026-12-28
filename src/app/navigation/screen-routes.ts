@@ -56,8 +56,8 @@ interface RouteDeps {
   openReplays(): void;
   /** A match of others is on show (#2895). */
   watching(): boolean;
-  /** The tournament between devices (#2892): the room on show, and the way into another one. */
-  cup: { room(): string | null; join(room: string): void };
+  /** The tournament between devices (#2892): the room on show, the list of rooms, and the way into another room. */
+  cup: { room(): string | null; list(): void; join(room: string): void };
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
   /** Opener of the leaderboard card: Back from a player profile reopens the leaderboard with it. */
@@ -202,7 +202,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === screenPath('m-watch')) { show('m-watch'); return; }
     // A reload or an old address has no match any more: the list is where the next one is.
     if (path === screenPath('m-watch-view')) { show(d.watching() ? 'm-watch-view' : 'm-watch'); return; }
-    if (path === '/t') { show('m-cup'); return; }
+    if (path === '/t') { d.cup.list(); show('m-cup'); return; }
     if (path.startsWith('/t/')) {
       // The link of a tournament room (#2892). A place this tab holds already is not asked for again.
       const room = path.slice(3);

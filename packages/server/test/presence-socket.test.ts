@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WebSocket } from 'ws';
 import { initializeDeletionJournal } from '../src/deletion-journal';
-import { PRESENCE_CONNECTIONS_MAX, ROUTES, routePath, type PresenceServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, PRESENCE_CONNECTIONS_MAX, ROUTES, encodeChallengeRules, routePath, type PresenceServerMsg, type TourPass, type TourServerMsg } from '@wobble/shared';
 import { memoryWorld } from '../src/memory-world';
 import type { AppDeps } from '../src/app';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -57,7 +57,7 @@ async function world() {
     ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
     ws.on('close', code => { closed = code; });
     // Friend/challenge assertions retain their original scope; raw messages include own-account notifications.
-    const s = { ws, get messages() { return inbox.filter(m => m.t !== 'watch-pass'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+    const s = { ws, raw: inbox, get messages() { return inbox.filter(m => m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
     if (as) s.send({ t: 'hello', pass: await pass(as) });
     return s;
   };
@@ -175,6 +175,65 @@ describe('2327 presence socket', () => {
     expect(ann.inbox.filter(m => m.t === 'challenge-ended')).toEqual([{ t: 'challenge-ended', id: offer.id, reason: 'cancelled' }]);
     expect([...ann.inbox, ...ben.inbox].filter(m => m.t === 'challenge-accepted')).toHaveLength(0);
     store.presence = original;
+  });
+
+  describe('2892 invitations to a tournament', () => {
+    const RULES = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 })!;
+    /** A tournament page of the account `as`. */
+    const page = async (w: Awaited<ReturnType<typeof world>>, as: string, first: object) => {
+      const pass = (await w.call('POST', ROUTES.tournamentPass.path, as)).json<TourPass>().pass;
+      const ws = await w.app.injectWS('/tournament'), inbox: TourServerMsg[] = [];
+      ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as TourServerMsg); });
+      ws.send(JSON.stringify({ pass, look: { name: as, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } }, ...first }));
+      await until(() => inbox.some(m => m.t === 'room' || m.t === 'end'));
+      const joined = inbox.find(m => m.t === 'joined');
+      return { inbox, token: joined?.t === 'joined' ? joined.token : '' };
+    };
+    const errors = (s: { raw: PresenceServerMsg[] }) => s.raw.flatMap(m => (m.t === 'tour-invite-error' ? [[m.publicId, m.reason]] : []));
+
+    it('the server names the feature once after hello; an offer reaches the friend, who joins the room with it', async () => {
+      const w = await world(); await w.befriend('ann', 'ben');
+      const room = await page(w, 'ann', { t: 'create', places: 4, rules: RULES }), silent = await w.open();
+      const ann = await w.open('ann'), ben = await w.open('ben');
+      await until(() => [ann, ben].every(s => s.raw.some(m => m.t === 'tour-invites')));
+      ann.send({ t: 'tour-invite', publicId: w.ids.ben, room: room.token });
+      await until(() => ben.raw.some(m => m.t === 'tour-offer'));
+      const offer = ben.raw.find(m => m.t === 'tour-offer');
+      expect(offer).toEqual({ t: 'tour-offer', publicId: w.ids.ann, room: room.token, places: 4, taken: 1, rules: RULES });
+      expect(ben.raw.filter(m => m.t.startsWith('tour-')).map(m => m.t)).toEqual(['tour-invites', 'tour-offer']);
+      expect(silent.raw).toEqual([]);
+      const joined = await page(w, 'ben', { t: 'join', room: offer?.t === 'tour-offer' ? offer.room : '' });
+      expect(joined.inbox.find(m => m.t === 'room')).toMatchObject({ players: [{ guest: false }, { guest: false }] });
+      expect(JSON.stringify([ben.raw, ann.raw])).not.toContain(w.accounts.ann);
+    });
+    it('the store decides who is a friend, and an absent friend reads as a hidden one', async () => {
+      const w = await world(); await w.befriend('ann', 'ben');
+      const room = await page(w, 'ann', { t: 'create', places: 4, rules: RULES });
+      const ann = await w.open('ann'), cid = await w.open('cid');
+      await until(() => [ann, cid].every(s => s.raw.some(m => m.t === 'tour-invites')));
+      ann.send({ t: 'tour-invite', publicId: w.ids.ben, room: room.token });
+      await until(() => errors(ann).length === 1);
+      await w.call('PUT', ROUTES.presenceSettings.path, 'ben', { showStatus: false });
+      const ben = await w.open('ben'); await until(() => ben.raw.some(m => m.t === 'tour-invites'));
+      ann.send({ t: 'tour-invite', publicId: w.ids.ben, room: room.token });
+      await until(() => errors(ann).length === 2);
+      ann.send({ t: 'tour-invite', publicId: w.ids.cid, room: room.token });
+      await until(() => errors(ann).length === 3);
+      expect(errors(ann)).toEqual([[w.ids.ben, 'offline'], [w.ids.ben, 'offline'], [w.ids.cid, 'unavailable']]);
+      expect([...ben.raw, ...cid.raw].filter(m => m.t === 'tour-offer')).toEqual([]);
+    });
+    it('a "no" pauses the host without a word, and a malformed message closes the socket', async () => {
+      const w = await world(); await w.befriend('ann', 'ben');
+      const room = await page(w, 'ann', { t: 'create', places: 4, rules: RULES });
+      const ann = await w.open('ann'), ben = await w.open('ben');
+      await until(() => [ann, ben].every(s => s.raw.some(m => m.t === 'tour-invites')));
+      ben.send({ t: 'tour-decline', publicId: w.ids.ann });
+      await new Promise(r => setTimeout(r, 20));
+      expect(errors(ann)).toEqual([]);
+      ann.send({ t: 'tour-invite', publicId: w.ids.ben, room: room.token });
+      await until(() => errors(ann).length === 1); expect(errors(ann)[0]![1]).toBe('busy');
+      ann.send({ t: 'tour-invite', publicId: w.ids.ben, room: 'ABCDEF' }); await until(() => ann.closed() === 1008);
+    });
   });
 
   it('challenge requires hello and preserves the 60-message socket budget including hello', async () => {

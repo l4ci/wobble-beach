@@ -94,6 +94,8 @@ export interface QuickOptions {
   build: string;
   onSeat: (role: 'host' | 'guest', code: string) => void;
   pairedTimeoutMs: number;
+  /** Search among playtest players only (#2982). */
+  playtest?: true;
 }
 
 /**
@@ -124,7 +126,7 @@ type Without<K extends string> = { [P in K]?: undefined };
  */
 export type ConnectOptions = ConnectCommon & (
   | { role: 'host' | 'guest'; code: string; reserved: { seat: string } } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'playlist'>
-  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin' | 'reserved'>
+  | { role: 'host'; card?: { name: string; lang: SignalLang; playtest?: true }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin' | 'reserved'>
   | { role: 'guest'; code: string } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
   | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
   | { role: 'ranked'; ranked: RankedOptions } & Without<'code' | 'quick' | 'rejoin' | 'card' | 'onRoom' | 'playlist' | 'reserved'>
@@ -596,7 +598,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
       offs.push(signaling.onMessage(msg => { if (msg.t === 'ranked-other' && isCurrent()) onOtherMode?.(msg.waiting); }));
       signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
-    } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}), ...(options.quick.playtest ? { playtest: true } : {}) });
     else if (options.reserved) signaling.send({ t: 'join', code: options.code, seat: options.reserved.seat, ...reuseHint });
     else if (options.rejoin) {
       if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });

@@ -24,6 +24,7 @@ import type { RoutingGroup } from '../wire/routing';
 import type { UiContextGroup } from '../wire/ui-context';
 import type { InputGroup } from '../wire/input';
 import { addressRoom, replayViewerUrl, type Destinations, type NavEffect, type NavEvent, type NavFacts } from './destinations';
+import { cupAddress, cupInside } from '../wire/online-tournament';
 import type { AppCore } from '../core';
 
 export type { DestinationState, PendingDestination } from './destinations';
@@ -94,7 +95,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
     openReplays: h.screenNav.openReplays, watching: () => h.uiCtx.live?.match != null,
-    cup: { room: () => h.uiCtx.cup?.view().token ?? null, join: room => { h.uiCtx.cup?.join(room); } },
+    cup: { room: () => cupAddress(h.uiCtx.cup?.view()), list: () => { h.uiCtx.cup?.go('list'); }, join: room => { h.uiCtx.cup?.join(room); } },
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     rankedModes: () => hasRankedModes(h.uiCtx.cloud?.leaderboard.view()),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
@@ -113,7 +114,7 @@ function facts(h: NavigationContext): NavFacts {
   const { S } = h.core.host;
   return {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
-    conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
+    conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
     from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from() },
     initialReplay: h.replayLinksSlot.ref.waiting(),

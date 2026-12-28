@@ -48,7 +48,7 @@ export interface PlaytestScreenPorts {
 }
 
 /** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
-export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void; left(finished: boolean): void } {
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void; left(finished: boolean, mode: 'bot' | 'online'): void } {
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
@@ -63,7 +63,7 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
       for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
-    $('pt-quick').hidden = $('pt-friend').hidden = !port?.online;
+    $('pt-quick').hidden = $('pt-friend').hidden = !port?.online || !port.feedback?.playsOnline();
     $('pt-rate').hidden = !port?.feedback?.offers();
   }
   $('pt-bot').addEventListener('click', () => port?.startBot(level));
@@ -79,6 +79,6 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   return {
     el, def: PLAYTEST_DEF, render, open,
     /** Back from a playtest match: the card shows again, with the question when it is due. */
-    left(finished) { if (finished) port?.feedback?.finished('bot'); open(); },
+    left(finished, mode) { if (finished) port?.feedback?.finished(mode); open(); },
   };
 }

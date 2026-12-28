@@ -58,7 +58,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
     if (state.open && !was) {
       // Back dismisses the tip before it leaves the screen or closes the dialog around it. At most one tip is open per page:
       // this push closes the other (bindTip swallows the click that would otherwise close it as an outside click).
-      leaveStack = dismissStack.push({ kind: 'help-tip', close });
+      leaveStack = dismissStack.push({ kind: 'help-tip', seen, close });
       place();
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey, true);
       if (floating) {
@@ -67,8 +67,9 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
       }
     } else if (!state.open && was) { unbind(); leaveStack?.(); leaveStack = null; }
   }
+  function seen(): boolean { return trigger.isConnected && !trigger.closest('[hidden]'); }
   function close(): boolean {
-    const visible = trigger.isConnected && !trigger.closest('[hidden]');
+    const visible = seen();
     if (state.open) send('escape');
     return visible;
   }

@@ -29,6 +29,8 @@ export interface SeedMatch {
   status: 'open' | 'settled' | 'rejected' | 'void';
   winner: 0 | 1;
   ranked?: boolean;
+  /** An online playtest (#2982). */
+  playtest?: boolean;
   /** An early ending the server settled (the result carries it). */
   ending?: MatchEnding;
 }
@@ -37,6 +39,7 @@ export interface SeedMatch {
 export const seedTicket = (m: SeedMatch, at: number): StoredTicket => ({
   ...ticket(m.id, m.seat0, `prof-${m.id}`, at, m.seat1 === null ? null : [m.seat1, `prof2-${m.id}`]),
   checkpoints: [[], []], ends: [null, null], seen: [null, null], received: [[], []], mutual: null, diverged: null, closing: null, pending: null, detail: null, reason: null,
+  ...(m.playtest ? { rules: { ...ticket(m.id, m.seat0, 'p', at, null).rules, moves: 1 } } : {}),
   mode: m.mode, ranked: m.ranked ?? false, status: m.status, closedAt: m.status === 'open' ? null : at,
   result: m.status === 'settled' ? { ...result(m.id, m.ending), mode: m.mode, winner: m.winner } : null,
 });
@@ -213,6 +216,19 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await names(f, bare)).toMatchObject({ allowRequests: false });
     });
 
+    it('2892 hosts reads name, flag and status switch of published accounts, and who is a friend of the viewer now', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid'), bare = await account(f, 'bare', { publish: false });
+      const [a, b, c, d] = [ann, ben, cid, bare].map(s => s.proof.accountId) as [string, string, string, string];
+      await f.store.friends.send(a, ben.id, now(f)); await f.store.friends.accept(b, ann.id, now(f));
+      await f.store.friends.setShowStatus(c, false, now(f));
+      const row = (name: string, friend: boolean, showStatus = true) => ({ name, country: 'DE', showStatus, friend });
+      expect([...await f.store.friends.hosts(a, [b, c, d])].sort()).toEqual([[b, row('ben', true)], [c, row('cid', false, false)]].sort());
+      expect([...await f.store.friends.hosts(null, [a, d])]).toEqual([[a, row('ann', false)]]);
+      await f.store.friends.remove(a, ben.id);
+      expect((await f.store.friends.hosts(a, [b])).get(b)?.friend).toBe(false);
+      expect((await f.store.friends.hosts(a, [])).size).toBe(0);
+    });
     it('2327 presence reads the public id, the friends and the status switch; an unpublished account has none', async () => {
       const f = await make();
       const ann = await account(f, 'ann'), ben = await account(f, 'ben'), bare = await account(f, 'bare', { publish: false });
@@ -334,6 +350,8 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       await online('x-rejected', a, b, 0, { status: 'rejected' });
       await online('x-void', b, a, 1, { status: 'void' });
       await online('x-open', a, b, 0, { status: 'open' });
+      await seeds.match(f, { id: 'x-playtest', seat0: a, seat1: b, mode: 'online', status: 'settled', winner: 0, playtest: true });
+      await seeds.match(f, { id: 'x-playtest-2', seat0: b, seat1: a, mode: 'online', status: 'settled', winner: 0, playtest: true });
       await seeds.match(f, { id: 'x-bot', seat0: a, seat1: null, mode: 'bot', status: 'settled', winner: 0 });
       await online('x-dan', a, d, 0);
       await online('x-other', b, c, 0);

@@ -68,11 +68,14 @@ controls-compact per-state-atom
 credits composition
 cup-end composition
 cup-ended composition
+cup-invite composition
+cup-list composition
 cup-new composition
 cup-room-guest composition
 cup-room-host composition
 cup-run-ready composition
 cup-run-wait composition
+cup-run-watch composition
 device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom
@@ -370,6 +373,7 @@ tilt-hud per-state-atom
 time-left per-state-atom
 toggle-switch per-state-atom
 touch-sticks per-state-atom
+tour-offer composition
 tournament-abort-confirm composition
 tournament-conflict composition
 tournament-double composition

@@ -215,13 +215,15 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
       const f = await make();
       await withDocs(f);
       const guest = await opponent(f, 'gold-rival', 'q1');
-      const play = async (id: string): Promise<void> => {
-        expect(await f.store.matches.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits)).toMatchObject({ kind: 'ok' });
+      const play = async (id: string, playtest = false): Promise<void> => {
+        const t = ticket(id, 'online', 'p1');
+        expect(await f.store.matches.issue(f.proof, f.device, playtest ? { ...t, rules: { ...t.rules, moves: 1 } } : t, limits)).toMatchObject({ kind: 'ok' });
         expect(await f.store.matches.join(guest.proof, guest.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'q1', declared })).toMatchObject({ kind: 'ok' });
         await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id, 'online')));
         await f.store.matches.commit(guest.proof, guest.device, id, input(1, ok(id, 'online')));
       };
       await play('rival-1');
+      await play('rival-playtest', true);   // counts nowhere (#2982)
       expect(await send(f, claim('rematch'))).toEqual({ kind: 'unreached' });
       await play('rival-2');
       expect(await send(f, claim('rematch'))).toMatchObject({ kind: 'ok', claim: { gold: 20 } });
