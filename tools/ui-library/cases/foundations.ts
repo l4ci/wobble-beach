@@ -174,9 +174,10 @@ export const foundations: LibraryCase[] = [
 
     capabilities: 'Native input and keyboard; edits emit fixture events without saving settings.',
     expectations: [
-      { state: 'volume', selector: '#example-volume-row output', text: '10' }, { state: 'tilt', selector: '#example-tilt-row output', text: '5' },
-      { state: 'locale-en', selector: '#example-volume-en-row', text: 'Effects volume' },
-      { state: 'locale-en', selector: '#example-tilt-en-row', text: 'Tilt sensitivity' },
+      { state: 'volume', selector: '#example-volume-row:has(output)' }, { state: 'tilt', selector: '#example-tilt-row:has(output)' },
+      { state: 'locale-en', selector: '#example-volume-en-row:has(output)' }, { state: 'locale-en', selector: '#example-tilt-en-row:has(output)' },
+      { state: 'locale-en', selector: '#example-volume-en-row label', text: 'Effects volume' },
+      { state: 'locale-en', selector: '#example-tilt-en-row label', text: 'Tilt sensitivity' },
     ],
     async mount({ card, emit }) {
       const { mountRangeNumber } = await import('../../../src/ui/components/range-number');

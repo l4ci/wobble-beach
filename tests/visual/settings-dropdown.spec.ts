@@ -92,7 +92,7 @@ test('point sound: one preview per pick with sound on, none with sound off @desk
   await page.click('#settings-tab-sound');
   const pickSound = async (name: string): Promise<void> => { await page.locator('#c-point-sound').getByRole('button', { name, exact: true }).click(); };
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
-  await pickSound('Bell');
+  await page.locator(sound, { hasText: 'Bell' }).press('Enter');   // by keyboard: Safari does not focus a clicked button, and the redraw must keep the focus
   await page.waitForTimeout(400);   // negative: no preview may start with sound off, so the elapsed time is the assertion
   expect(await nodes(page)).toBe(0);
   await expect(page.locator(sound, { hasText: 'Bell' })).toBeFocused();
