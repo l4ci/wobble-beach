@@ -66,7 +66,8 @@ export function createDecorInterpolator(source: Decor) {
   const ripples = createListBlend<Decor['ripples'][number]>(['t']);
   const actors = createListBlend<Decor['actors'][number]>(['t']);
   /** A new turn, a new tap or a new match starts at its own value; blending from the old one would show a pose of neither. */
-  const extra = createTickBlend<NonNullable<Decor['extra']>>(['turn', 'tap', 'step', 'opened', 'ballX'], (a, b) => a.match === b.match && a.turns === b.turns && b.turn >= a.turn && b.tap >= a.tap && a.tap < 0 === b.tap < 0 && a.turn < 0 === b.turn < 0);
+  const extra = createTickBlend<NonNullable<Decor['extra']>>(['turn', 'tap', 'step', 'opened', 'ballX', 'smash', 'call', 'tint'],
+    (a, b) => a.match === b.match && a.turns === b.turns && (['turn', 'tap', 'smash', 'call', 'tint'] as const).every(k => b[k] >= a[k] && a[k] < 0 === b[k] < 0));
   const clouds = createListBlend<Decor['clouds'][number]>(['x', 'wob'], (a, b) => a.img === b.img && Math.abs(a.x - b.x) < 100);
   const drawn: Decor = { ...source, flagFlapT: [0, 0] };
   let flag0 = 0, flag1 = 0, sun = 0, captured = false;

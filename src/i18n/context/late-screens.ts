@@ -5,6 +5,8 @@ const CONFLICT = 'Inline error under the input pickers of the local two-player s
 const league = 'Heading of one of the four leagues of the career ladder: league number, colon, a plural noun for the players of that tier. Keep under 28 characters.';
 const STAT = 'Label of one value in the profile statistics tab (label left, number right). Short noun phrase, max ~24 characters.';
 
+const WEEK = 'Badge text on a shop card for an item sold only during one yearly theme week, Monday to Sunday. Short phrase like "Only in ...", max ~34 characters.';
+const WEEK_TAB = 'Wardrobe category button (54 px wide) of a yearly theme week. The theme in one word where possible, without "week", max ~11 characters.';
 export const ctxLateScreens = {
   'screens.replayViewer.title': 'Name of the replay viewer screen for screen readers; not shown. One word.',
   'screens.replayViewer.showControls': 'Accessible name of the small replay button that restores the hidden control bar. Verb phrase, max ~28 characters.',
@@ -403,4 +405,16 @@ export const ctxLateScreens = {
   'screens.input.conflict.pad-claim': CONFLICT + ' Cause: two players on gamepads in a local match have not chosen their sides yet; the left player presses a button on their pad.',
   'screens.input.conflict.pad-claim-idle': CONFLICT + ' Cause: as the pad-claim conflict, but no claim is running (it starts only from the button), so pressing a button does nothing; the text points to the "Choose sides" button (screens.padClaim.start). Keep the quoted button name identical to that string.',
   'screens.slot.removePlayer': 'Small button in the tournament player-card heading that removes that entrant. Plain text, no cross symbol. Max ~16 characters.',
+  'screens.shop.seasonName.weekFairy': WEEK_TAB + ' Week: Fairy Tale Week.',
+  'screens.shop.seasonName.weekSpace': WEEK_TAB + ' Week: Space Week.',
+  'screens.shop.seasonName.weekOcean': WEEK_TAB + ' Week: Ocean Week.',
+  'screens.shop.seasonName.weekChampions': WEEK_TAB + ' Week: Champions Week.',
+  'screens.shop.seasonName.weekHeroes': WEEK_TAB + ' Week: Superhero Week.',
+  'screens.shop.seasonName.weekTime': WEEK_TAB + ' Week: Time Travel Week (costumes of past and future ages).',
+  'screens.shop.season.weekFairy': WEEK + ' Week: Fairy Tale Week.',
+  'screens.shop.season.weekSpace': WEEK + ' Week: Space Week.',
+  'screens.shop.season.weekOcean': WEEK + ' Week: Ocean Week.',
+  'screens.shop.season.weekChampions': WEEK + ' Week: Champions Week.',
+  'screens.shop.season.weekHeroes': WEEK + ' Week: Superhero Week.',
+  'screens.shop.season.weekTime': WEEK + ' Week: Time Travel Week (costumes of past and future ages).',
 } satisfies Record<keyof typeof deLateScreens, string>;
