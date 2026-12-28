@@ -51,6 +51,7 @@ export const ctxCup = {
   'cup.byAbsence': "In place of a score: won without playing. Keep under 12 characters.",
   'cup.byLot': "In place of a score: decided by drawing lots. Keep under 12 characters.",
   'cup.wins': "Ribbon title at the end; {name} won the tournament.",
+  'cup.prize': "Yellow pill under the podium, shown only to the winner of the tournament; {n} is the gold the player got for first place (60). One line, max ~40 characters.",
   'cup.over': "Ribbon title at the end without a winner. Keep under 22 characters.",
   'cup.menu': "Button at the end: to the play menu. Keep under 10 characters.",
   'cup.new': "Yellow button at the end: open a new room. Keep under 18 characters.",

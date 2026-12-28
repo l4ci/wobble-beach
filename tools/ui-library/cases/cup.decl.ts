@@ -10,7 +10,7 @@ export const caseDecls = [
   kase('cup-room-guest', 'guest'),
   kase('cup-run-ready', 'ready', 'pressed', 'opponent-gone', 'again', 'starting', 'told', 'stranded', 'way-back', 'give-up'),
   kase('cup-run-wait', 'wait', 'out'),
-  kase('cup-end', 'podium', 'no-winner'),
+  kase('cup-end', 'podium', 'prize', 'no-winner'),
   kase('cup-ended', 'connecting', 'kicked', 'banned', 'offline'),
 ];
 export const decl = caseDeclaration(caseDecls);

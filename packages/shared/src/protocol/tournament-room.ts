@@ -77,6 +77,8 @@ export type TourServerMsg =
   | { t: 'log'; run: number }
   /** Does this page still play the match? */
   | { t: 'ask'; run: number }
+  /** To the winner only, after the end: the server booked this gold for first place. */
+  | { t: 'prize'; gold: number }
   | { t: 'end'; reason: TourEnd };
 
 /** `POST /tournament/pass`: a single-use pass for the socket, bound to the account or the guest device that asked. */
@@ -148,6 +150,7 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
     case 'score': return int(0, 31)(v.match) && points(v.score) && points(v.sets) ? { t: 'score', match: v.match, score: v.score, sets: v.sets } : null;
     case 'pair': return int(0, 31)(v.match) && run(v.run) && str(1, 16)(v.code) && str(16, 64)(v.seat) && lit('host', 'guest')(v.role) ? { t: 'pair', match: v.match, run: v.run, code: v.code, seat: v.seat, role: v.role } : null;
     case 'log': case 'ask': return run(v.run) ? { t: v.t, run: v.run } : null;
+    case 'prize': return int(1, 9999)(v.gold) ? { t: 'prize', gold: v.gold } : null;
     case 'end': return { t: 'end', reason: ENDS.find(r => r === v.reason) ?? 'closed' };
     default: return null;
   }

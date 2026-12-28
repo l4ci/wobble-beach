@@ -51,6 +51,7 @@ export const deCup = {
   'cup.byAbsence': "kampflos",
   'cup.byLot': "Los",
   'cup.wins': "{name} gewinnt!",
+  'cup.prize': "+{n} Gold für den Turniersieg",
   'cup.over': "Turnier beendet",
   'cup.menu': "Menü",
   'cup.new': "Neues Turnier",
