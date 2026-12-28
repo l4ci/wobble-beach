@@ -5,8 +5,8 @@
 /* Main menu and live view: at the left, under the top row. On a narrow screen the logo or the score leaves room for the frame rate only. */
 #perf-overlay[data-corner]{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 10px);left:max(12px,env(safe-area-inset-left));transform:none}
 @media (max-width:520px){#perf-overlay[data-corner] .po-frame{display:none}}
-/* The button for the tilt permission stands at the top centre of a match too (touch.css): under the line while that is there. */
-body:has(#perf-overlay:not([hidden],[data-corner])) #tilthud{top:calc(max(4px,env(safe-area-inset-top)) + 22px)}
+/* The button for the tilt permission stands at the top centre of a match too (touch.css): under the line while that is there. Beside the gear it stands lower already (app-controls.css). */
+body:has(#perf-overlay:not([hidden],[data-corner])):not(:has(#settings-button:not([hidden]))) #tilthud{top:calc(max(4px,env(safe-area-inset-top)) + 22px)}
 #perf-overlay [data-rate=good]{color:#9f9}
 #perf-overlay [data-rate=fair]{color:var(--sun)}
 #perf-overlay [data-rate=poor]{color:#ffa29b}

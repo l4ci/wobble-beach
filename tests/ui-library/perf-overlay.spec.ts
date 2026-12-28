@@ -112,10 +112,18 @@ test('performance overlay: the button for the tilt permission stands under the l
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, 'perf-overlay', 'good-same-network');
     await page.evaluate(() => window.__perfTilt!(true));
-    const own = await box(page, '#perf-overlay'), button = await box(page, '#tiltperm');
-    expect(button.y, `${width}x${height}`).toBeGreaterThanOrEqual(own.y + own.height);
-    await page.evaluate(() => window.__perfView!(null));
-    expect((await box(page, '#tiltperm')).y, `${width}x${height}, off`).toBe(10);
+    // With the gear the button stands under the toolbar; a real match has no gear.
+    for (const [gear, place] of [[true, 68], [false, 10]] as const) {
+      const label = `${width}x${height}, ${gear ? 'with' : 'without'} the gear`;
+      await page.evaluate(view => window.__perfView!(view), WIDE);
+      await page.evaluate(shown => { document.querySelector<HTMLElement>('#settings-button')!.hidden = !shown; }, gear);
+      const own = await box(page, '#perf-overlay'), button = await box(page, '#tiltperm');
+      expect(button.y, label).toBeGreaterThanOrEqual(own.y + own.height);
+      expect(apart(button, await box(page, '#menubtn')), label).toBe(true);
+      await page.evaluate(() => { document.querySelector<HTMLElement>('#perf-overlay')!.hidden = true; });
+      expect((await box(page, '#tiltperm')).y, `${label}, off`).toBe(place);
+      await page.evaluate(() => { document.querySelector<HTMLElement>('#perf-overlay')!.hidden = false; });
+    }
   }
 });
 
