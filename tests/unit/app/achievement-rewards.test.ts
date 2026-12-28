@@ -1,3 +1,4 @@
+import { joinReported } from '../../../src/profile/server-achievements';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { createAchievementRewards, type AchievementRewardSource } from '../../../src/app/achievement-rewards';
@@ -69,7 +70,7 @@ describe('1950 achievement reward tiers owner', () => {
     o.rewards.load('p');
     expect(o.rewards.tiers('p')).toBeNull();
     reply.resolve(paidWins); await settle();
-    expect(o.rewards.tiers('p')).toEqual(paidWins);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(paidWins));
     expect(o.changed).toHaveBeenCalledTimes(1);
   });
 
@@ -90,12 +91,12 @@ describe('1950 achievement reward tiers owner', () => {
     o.rewards.load('p'); await settle();
     next = none;
     o.rewards.load('p', 'refresh'); await settle();
-    expect(o.rewards.tiers('p')).toEqual(paidWins);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(paidWins));
     await vi.advanceTimersByTimeAsync(60_000);
     o.rewards.load('p', 'refresh');
-    expect(o.rewards.tiers('p')).toEqual(paidWins);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(paidWins));
     await settle();
-    expect(o.rewards.tiers('p')).toEqual(none);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(none));
   });
 
   it('forgets the reply on reset and drops the read it replaced', async () => {
@@ -107,7 +108,7 @@ describe('1950 achievement reward tiers owner', () => {
     expect(reads).toBe(2);
     second.resolve(none); await settle();
     first.resolve(paidWins); await settle();
-    expect(o.rewards.tiers('p')).toEqual(none);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(none));
     expect(o.changed).toHaveBeenCalledTimes(1);
   });
 
@@ -123,7 +124,7 @@ describe('1950 achievement reward tiers owner', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     o.rewards.load('p'); await settle();
     expect(read).toHaveBeenCalledTimes(2);
-    expect(o.rewards.tiers('p')).toEqual(paidWins);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(paidWins));
   });
 
   it('reads the server tiers once the economy turns live', async () => {
@@ -134,7 +135,7 @@ describe('1950 achievement reward tiers owner', () => {
     expect(o.rewards.tiers('p')).toBeNull();
     o.rewards.load('p'); await settle();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(o.rewards.tiers('p')).toEqual(paidWins);
+    expect(o.rewards.tiers('p')).toEqual(joinReported(paidWins));
   });
 
   for (const change of ['account', 'profile', 'local'] as const) {
@@ -151,7 +152,7 @@ describe('1950 achievement reward tiers owner', () => {
       o.rewards.load(id);
       current.resolve(none); await settle();
       old.resolve(paidWins); await settle();
-      expect(o.rewards.tiers(id)).toEqual(change === 'local' ? undefined : none);
+      expect(o.rewards.tiers(id)).toEqual(change === 'local' ? undefined : joinReported(none));
     });
   }
 });

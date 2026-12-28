@@ -107,6 +107,7 @@ export const frGame = {
   'ball.tyre': 'Pneu de course',
   'ball.haybale': 'Botte de foin',
   'ball.fossil': 'Fossile',
+  "ball.frogking": "Boule du Roi Grenouille",
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",

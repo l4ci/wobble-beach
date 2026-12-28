@@ -55,13 +55,17 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   };
 }
 
+/** The end state's facts the rally, comeback and clean-win achievements count (#2937). */
+const feats = ({ state: s }: CanonicalOutcome): Required<Pick<VerifiedResult, 'longest' | 'deficits' | 'faults'>> =>
+  ({ longest: s.stats.longest, deficits: [s.maxDeficit[0], s.maxDeficit[1]], faults: [s.stats.faults[0], s.stats.faults[1]] });
+
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
   const s = o.state;
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
   };
 }
 
@@ -83,7 +87,7 @@ function giveUpResultOf(t: StoredTicket, o: CanonicalOutcome, g: MatchGiveUp): V
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: g.seat === 0 ? 1 : 0,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
     ending: 'giveup', giver: g.seat,
   };
 }

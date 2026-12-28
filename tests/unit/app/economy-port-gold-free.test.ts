@@ -6,8 +6,8 @@ import { ACH } from '../../../src/data/achievements';
 import { achTier, achTierGold } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 
-// #1617: a tier that pays no gold is claimed like a paid one. No regular achievement has a gold-free tier today (only the
-// wholly unpaid `goldearned`), so this file prices the tiers of every achievement as paid, free, paid, free.
+// #1617: a tier that pays no gold is claimed like a paid one. No achievement has a gold-free tier today (#2937), so
+// this file prices the tiers of every achievement as paid, free, paid, free.
 vi.mock('../../../src/data/economy', async orig => ({ ...(await orig<typeof import('../../../src/data/economy')>()), ACH_TIER_GOLD: [20, 0, 100, 0] }));
 
 const GAMES = ACH.find(a => a.id === 'games')!;

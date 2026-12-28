@@ -296,6 +296,15 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'farmeroveralls', slot: 'body', rarity: 'starfish', release: '0.38.0' },
   { kind: 'part', id: 'hardhat', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
   { kind: 'part', id: 'buildervest', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  // #2947, first group: classic hero, moon owl, beetle hero and badger hero.
+  { kind: 'part', id: 'eyemask', slot: 'eye-line', rarity: 'shell', release: '0.38.0' },
+  { kind: 'part', id: 'owlmask', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
+  { kind: 'part', id: 'feathercape', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'beetlegoggles', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
+  { kind: 'part', id: 'wingcase', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'badgermask', slot: 'head-top', rarity: 'shell', release: '0.38.0' },
+  { kind: 'part', id: 'furcollar', slot: 'body', rarity: 'starfish', release: '0.38.0' },
+  { kind: 'part', id: 'knotscarf', slot: 'neck', rarity: 'pebble', release: '0.38.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },
@@ -351,6 +360,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'ball', id: 'ball:tyre', rarity: 'shell', release: '0.38.0' },
   { kind: 'ball', id: 'ball:haybale', rarity: 'pebble', release: '0.38.0' },
   { kind: 'ball', id: 'ball:fossil', rarity: 'shell', release: '0.38.0' },
+  { kind: 'ball', id: 'ball:frogking', rarity: 'shell', season: 'weekFairy', release: '0.38.0' },
   // Colours, in COLOR_NAMES order.
   { kind: 'color', id: 'color:Bordeaux', rarity: 'shell', release: '0.12.0' },
   { kind: 'color', id: 'color:Rot', release: '0.2.0' },

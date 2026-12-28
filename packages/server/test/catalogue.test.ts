@@ -58,6 +58,13 @@ describe('server sale catalogue', () => {
     expect(quoteSet('surfer', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
+  it('sells the ball of a theme week in its week only, with the time-zone span at the edges (#2950)', () => {
+    const on = (m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes('weekFairy');
+    expect(quote('ball:frogking', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 110, season: 'weekFairy' });
+    expect([on(4, 18, 9), on(4, 18, 10), on(4, 19), on(4, 25), on(4, 26, 11), on(4, 26, 12)]).toEqual([false, true, true, true, true, false]);
+    for (const set of ['unicorn', 'wizard', 'dragon']) expect(quoteSet(set, [], CATALOGUE_VERSION), set).toMatchObject({ kind: 'ok', seasons: [] });
+  });
+
   it('puts Halloween on sale from October 18 to 31 in server time, with the time-zone span at the edges (#1735)', () => {
     const noonUtc = (m: number, d: number) => Date.UTC(2026, m - 1, d, 12);
     expect(seasonsAt(noonUtc(10, 16))).not.toContain('halloween');

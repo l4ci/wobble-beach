@@ -25,8 +25,12 @@ export const GOLD_TOURNAMENT_WIN = 60;
 export const ACH_TIER_GOLD: readonly number[] = [20, 50, 100, 200];
 /** Gold of the one tier of a hidden achievement. */
 export const ACH_HIDDEN_GOLD = 50;
-/** Achievements that pay no gold: earning gold must not pay gold. */
-export const ACH_UNPAID: readonly string[] = ['goldearned'];
+/** Gold of every tier of an achievement only the game can report (`AchievementTiers.reported`, #2937), whatever its position. */
+export const ACH_REPORTED_TIER_GOLD = 10;
+/** Gold of the one tier of a reported hidden achievement. */
+export const ACH_REPORTED_HIDDEN_GOLD = 25;
+/** The most gold one account can get from the reported achievements: the sum of all their tiers. The server enforces it. */
+export const ACH_REPORTED_MAX = 505;
 /** Factor on gold and XP per bot level (index in DIFF: Easy, Medium, Hard). */
 export const BOT_FACTOR: readonly number[] = [0.5, 1, 1.5];
 /** Level L starts at LEVEL_STEP · (L−1)² XP. */
