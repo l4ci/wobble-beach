@@ -25,7 +25,7 @@
   /* Sizes: a column grows with the longest name in it. From 166px, the five columns and four 22px line tracks of eight players fit the board
      at 1280px. The 28px under the title of the losers bracket hold the round titles, which end in the same row. */
   /* The title of the losers bracket wraps within the visible width and stays there while a phone scrolls sideways. */
-  .bracket > .label{position:sticky;left:0;z-index:2;box-sizing:border-box;max-width:100cqw;align-self:end;justify-self:start;grid-column:1/var(--own)}
+  .bracket > .label{position:sticky;left:0;z-index:2;box-sizing:border-box;max-width:calc(100 * var(--cqw));align-self:end;justify-self:start;grid-column:1/var(--own)}
   @media (max-width:640px){.bracket > .label{grid-column:1/var(--all)}}
   #tour .bracket > .label{margin:var(--space-3) 0 28px}
   /* A line runs from the middle of a match to the match its winner enters; the lower of two lines ends 11px lower, the upper one 11px higher. */
