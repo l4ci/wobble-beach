@@ -21,11 +21,11 @@ for (const size of [[390, 844], [320, 568], [1280, 800]] as const) test(`3067 fo
     for (const r of rows) {
       expect(r.act.right, locale).toBeLessThanOrEqual(r.right + 0.5);
       expect(r.over, locale).toBeLessThanOrEqual(0);
-      expect(r.name.right - r.name.left, `${locale}: room for the name`).toBeGreaterThan(40);
+      expect(r.name.right - r.name.left, `${locale}: room for the name`).toBeGreaterThan(90);
       const apart = (a: typeof r.name, b: typeof r.name) => a.right <= b.left + 0.5 || a.bottom <= b.top + 0.5 || b.right <= a.left + 0.5 || b.bottom <= a.top + 0.5;
       expect(apart(r.name, r.act) && apart(r.level, r.act) && apart(r.name, r.level), locale).toBe(true);
     }
-    // The placeholder fits beside the loupe and the X.
+    // The placeholder fits beside the loupe.
     await page.locator('#fr-search-clear').click();
     expect(await field(page).evaluate((el: HTMLInputElement) => { const c = document.createElement('canvas').getContext('2d')!; const s = getComputedStyle(el); c.font = s.font; return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - c.measureText(el.placeholder).width; }), `${locale}: placeholder`).toBeGreaterThanOrEqual(0);
   }
