@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
-import { deScreens } from '../../../src/i18n/lang/de/screens';
-import { enScreens } from '../../../src/i18n/lang/en/screens';
+import { deCosmetics } from '../../../src/i18n/lang/de/cosmetics';
+import { enCosmetics } from '../../../src/i18n/lang/en/cosmetics';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import { recordingCanvas } from '../fx/recording-canvas';
 
@@ -23,8 +23,8 @@ describe.each(NEW)('part %s', (id, slot, variants) => {
     for (const v of vs) expect(partForItem(v.id)!.tint).toEqual(v.tint);
   });
   it('has a German and an English name', () => {
-    expect(deScreens[`screens.item.${id}` as keyof typeof deScreens]).toBeTruthy();
-    expect(enScreens[`screens.item.${id}` as keyof typeof enScreens]).toBeTruthy();
+    expect(deCosmetics[`screens.item.${id}` as keyof typeof deCosmetics]).toBeTruthy();
+    expect(enCosmetics[`screens.item.${id}` as keyof typeof enCosmetics]).toBeTruthy();
   });
 });
 
