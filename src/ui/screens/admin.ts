@@ -242,15 +242,15 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const page = allowed ? view.accounts : null;
     const accountStatus = allowed ? view.accountsStatus : 'denied';
     $('admin-accounts').hidden = tab !== 'accounts';
-    playtest.render(tab === 'playtest');
+    // A 429 waits out its Retry-After: Refresh stays off until the service ends the wait (#1655).
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus, view?.playtestStatus].some(st => st === 'loading' || st === 'rate-limited');
+    playtest.render(tab === 'playtest');   // after Refresh: it may move the focus there
     $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt>${accountName(a)}<dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
     $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
     $('admin-accounts-status').textContent = !allowed ? t('admin.denied') : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
     $('admin-accounts-asof').textContent = page ? t('admin.accountList.asOf', { time: new Date(page.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-accounts-next').hidden = !page?.nextCursor;
     $<HTMLButtonElement>('admin-accounts-next').disabled = !allowed || accountStatus === 'loading';
-    // A 429 waits out its Retry-After: Refresh stays off until the service ends the wait (#1655).
-    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus, view?.playtestStatus].some(st => st === 'loading' || st === 'rate-limited');
     $<HTMLButtonElement>('admin-accounts-next').disabled ||= accountStatus === 'rate-limited';
   }
   function mountCharts(charts: ChartSpec[]): void {

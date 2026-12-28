@@ -103,7 +103,10 @@ export function createAdminService(d: AdminDeps) {
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
     loadPlaytest: (query: PlaytestQuery) => {
       const q = new URLSearchParams({ ...query }).toString();
-      return load(playtest, ROUTES.adminPlaytest, q && `?${q}`, true);
+      // Only the next page of the same choice may stand beside the old one. Another choice clears it, also when the request must wait.
+      const nextPage = query.cursor !== undefined;
+      if (!nextPage) playtest.data = null;
+      return load(playtest, ROUTES.adminPlaytest, q && `?${q}`, nextPage);
     },
     syncAuth() { sync(); d.changed(); },
   };

@@ -83,3 +83,4 @@
 #m-admin .ap-text{font-size:15px}
 #m-admin #admin-playtest-status:empty{display:none}
 #admin-playtest-next{display:block;margin:12px auto 0}
+#admin-playtest-next[aria-disabled=true]{opacity:.45;cursor:default}

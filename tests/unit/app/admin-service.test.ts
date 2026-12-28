@@ -128,6 +128,16 @@ describe('2982 what players think of the playtest', () => {
     await next; expect(service.view.playtest?.players).toBe(2);
     await service.loadPlaytest({}); expect([service.view.playtestStatus, service.view.playtest]).toEqual(['error', null]);
   });
+  it('a new choice clears the old votes at once, also during the wait after too many requests', async () => {
+    const { service, queue } = setup(); queue.push(ok(votes), ok(votes), ok(votes), replyOf(429));
+    await service.loadPlaytest({});
+    const touch = service.loadPlaytest({ controls: 'touch' });
+    expect([service.view.playtestStatus, service.view.playtest]).toEqual(['loading', null]);
+    await touch; await service.loadPlaytest({}); await service.refresh();
+    expect(service.view.playtest).toEqual(votes);
+    await service.loadPlaytest({ controls: 'touch' });
+    expect([service.view.playtestStatus, service.view.playtest]).toEqual(['rate-limited', null]);
+  });
   it('takes no answer of another shape, and one 403 closes every part', async () => {
     const { service, queue } = setup();
     for (const bad of [{ ...votes, players: -1 }, { ...votes, moves: {} }, { ...votes, comments: [{ ...votes.comments[0], device: 'phone' }] }, { ...votes, nextCursor: '../x' }, null]) {

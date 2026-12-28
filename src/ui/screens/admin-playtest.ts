@@ -42,6 +42,9 @@ export function adminPlaytestFigures(p: AdminPlaytest): string {
     ${p.comments.length ? `<ol class="ap-comments">${p.comments.map(comment).join('')}</ol>` : `<p>${esc(t('admin.playtest.noComments'))}</p>`}`;
 }
 
+/** Whether the next page can be asked for: not during a load, and not while the server asks to wait. */
+const canPage = (status: AdminUi['view']['playtestStatus']): boolean => status === 'ready' || status === 'idle';
+
 /** Loads on the first look at the tab, on another choice and on Refresh; every one of them starts at the newest comment. */
 export function mountAdminPlaytest(admin: () => AdminUi | undefined): { render(active: boolean): void; open(): void; refresh(): void; reset(): void } {
   const filter: Filter = { controls: 'all', match: 'all' };
@@ -68,14 +71,15 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined): { render(a
     $('admin-playtest-body').setAttribute('aria-busy', String(status === 'loading'));
     const next = $('admin-playtest-next'), focused = document.activeElement === next;
     next.hidden = !data?.nextCursor;
-    next.setAttribute('aria-disabled', String(status !== 'ready'));   // `disabled` would take the keyboard focus away
-    if (focused && next.hidden) $(data ? 'admin-playtest-comments' : 'admin-refresh').focus();
+    next.setAttribute('aria-disabled', String(!canPage(status)));   // `disabled` would take the keyboard focus away
+    // Refresh is off while the server asks to wait; the tab itself always works.
+    if (focused && next.hidden) $(data ? 'admin-playtest-comments' : $<HTMLButtonElement>('admin-refresh').disabled ? 'admin-tab-playtest' : 'admin-refresh').focus();
   }
   for (const g of GROUPS) for (const chip of chips(g)) chip.addEventListener('click', () => {
     (filter as Record<string, string>)[g] = chip.dataset.choice!;
     load(); render(true);
   });
-  $('admin-playtest-next').addEventListener('click', () => { const view = admin()?.view; if (view?.playtestStatus === 'ready' && view.playtest?.nextCursor) load(view.playtest.nextCursor); });
+  $('admin-playtest-next').addEventListener('click', () => { const view = admin()?.view; if (view?.playtest?.nextCursor && canPage(view.playtestStatus)) load(view.playtest.nextCursor); });
   return {
     render,
     open() { if (!loaded && admin()?.view.allowed) load(); },

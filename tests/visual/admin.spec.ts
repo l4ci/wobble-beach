@@ -333,3 +333,22 @@ test('2982 five tabs keep their words whole on narrow phones @mobile', async ({ 
     }).map(tab => tab.textContent)), `${width}`).toEqual([]);
   }
 });
+
+for (const [status, target] of [[500, '#admin-refresh'], [429, '#admin-tab-playtest']] as const)
+  test(`2982 after a failed next page (${status}) the focus is on a button that works @desktop`, async ({ page }) => {
+    await setup(page, 'en');
+    await openAdmin(page);
+    await page.locator('#admin-tab-playtest').click();
+    const next = page.locator('#admin-playtest-next');
+    let release = (): void => {};
+    const held = new Promise<void>(done => { release = done; });
+    await page.route(/\/api\/admin\/playtest\?.*cursor=/, async route => { await held; await route.fulfill({ status, headers: { 'Retry-After': '60' }, json: { error: 'failed' } }); });
+    await expect(next).toBeVisible();
+    await next.focus(); await page.keyboard.press('Enter');
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect.soft(next).toHaveCSS('opacity', '0.45');
+    release();
+    await expect(next).toBeHidden();
+    await expect(page.locator(target)).toBeFocused();
+    await expect(page.locator(target)).toBeEnabled();
+  });
