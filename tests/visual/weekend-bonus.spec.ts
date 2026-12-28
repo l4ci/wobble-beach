@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
@@ -18,13 +18,13 @@ for (const active of [true, false]) {
     await page.evaluate(() => { window.__tick(1); });
     await finishAnimations(page);
     const home = page.locator('#m-step1 .weekend-bonus');
-    if (active) await expect(home).toHaveText('Weekend ×2');
+    if (active) await expect(home.locator('.wk-x2, .wk-ribbon')).toHaveText(['×2', 'Weekend']);
     else await expect(home).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`weekend-home-${active}.png`) });
     await openPlay(page);
     await finishAnimations(page);
     const play = page.locator('#m-sub .weekend-bonus');
-    if (active) await expect(play).toHaveText('Weekend ×2');
+    if (active) await expect(play.locator('.wk-x2')).toHaveText('×2');
     else await expect(play).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`weekend-play-${active}.png`) });
     expect(await page.locator('body').evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
@@ -52,4 +52,62 @@ test('Weekend Bonus badge: arrow focus, Enter opens, Escape returns the focus @d
     await expect(page.locator(`${screen} .weekend-pop`)).toHaveCount(0);
     await expect(badge).toBeFocused();
   }
+});
+
+/** The built app on a Sunday at `width`x`height`; the medal arrives a moment after the home screen. */
+async function openWeekend(page: Page, width: number, height: number): Promise<Locator> {
+  await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
+  await seedPage(page, { preset: PRESETS.player });
+  await page.setViewportSize({ width, height });
+  await page.goto('/dist/index.html');
+  const medal = page.locator('#m-step1 .weekend-bonus');
+  await expect(medal).toBeVisible();
+  return medal;
+}
+
+// #2992 AC-1: the medal and its place. `side` is the design's place: at the right edge on an upright phone, right of the wobble elsewhere.
+for (const [width, height, side] of [[390, 844, 'edge'], [320, 568, 'edge'], [844, 390, 'wobble'], [1280, 800, 'wobble']] as const) {
+  test(`Weekend medal at ${width}x${height}: factor, star, coin and ribbon beside the wobble @desktop`, async ({ page }) => {
+    const medal = await openWeekend(page, width, height);
+    await finishAnimations(page);
+    await expect(medal.locator('.wk-burst')).toBeVisible();
+    await expect(medal.locator('.wk-x2')).toHaveText('×2');
+    await expect(medal.locator('.wk-pair svg')).toHaveCount(2);
+    await expect(medal.locator('.wk-ribbon')).toHaveText('Weekend');
+    const place = await medal.evaluate(el => {
+      const m = el.getBoundingClientRect(), row = document.querySelector('.home-quick')!.getBoundingClientRect(), ribbon = el.querySelector('.wk-ribbon')!.getBoundingClientRect();
+      return { width: m.width, height: m.height, left: m.left - innerWidth / 2, right: innerWidth - m.right, above: row.top - m.bottom, ribbonRight: innerWidth - ribbon.right };
+    });
+    expect(Math.min(place.width, place.height), 'touch area').toBeGreaterThanOrEqual(44);
+    expect(place.above, 'above the quick row').toBeGreaterThanOrEqual(0);
+    expect(place.above).toBeLessThanOrEqual(10);
+    expect(place.ribbonRight, 'the ribbon is on the screen').toBeGreaterThanOrEqual(0);
+    if (side === 'edge') { expect(place.right).toBeGreaterThanOrEqual(8); expect(place.right).toBeLessThanOrEqual(24); }
+    else { expect(place.left, 'right of the wobble').toBeGreaterThanOrEqual(55); expect(place.left).toBeLessThanOrEqual(110); }
+  });
+}
+
+// #2992 AC-3: one calm shine in six seconds; reduced motion has none.
+for (const reduced of [false, true]) {
+  test(`Weekend medal ${reduced ? 'stands still with reduced motion' : 'shines every six seconds'} @desktop`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const medal = await openWeekend(page, 390, 844);
+    const running = await medal.evaluate(el => el.getAnimations({ subtree: true }).map(a => [(a as CSSAnimation).animationName, a.effect!.getComputedTiming().duration]));
+    expect(running).toEqual(reduced ? [] : [['wk-shine', 6000]]);
+  });
+}
+
+// #2992 AC-7: the first load holds only the date check. A medal that did not arrive comes with the next visit of the screen.
+test('Weekend medal loads after the home screen and is tried again when its file failed @desktop', async ({ page }) => {
+  let blocked = true, asked = 0;
+  await page.route(/weekend-medal-.*\.js/, route => { asked++; return blocked ? route.abort() : route.continue(); });
+  await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
+  await seedPage(page, { preset: PRESETS.player });
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expect(page.locator('.weekend-bonus')).toHaveCount(0);
+  blocked = false;
+  await openPlay(page);
+  await expect(page.locator('#m-sub .weekend-bonus')).toBeVisible();
 });

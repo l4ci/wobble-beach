@@ -10,6 +10,7 @@ export const itWeeklyEvent = {
   'event.remainingDays': 'Ancora {days} {days|giorno|giorni} e {hours} {hours|ora|ore}',
   'event.remainingHours': 'Ancora {hours} {hours|ora|ore} e {minutes} {minutes|minuto|minuti}',
   'event.remainingMinutes': 'Ancora {minutes} {minutes|minuto|minuti}',
+  'event.shortDays': '{days}g {hours}h', 'event.shortHours': '{hours}h {minutes}m', 'event.shortMinutes': '{minutes}m',
   'event.bannerDays': '{days} {days|giorno|giorni}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.format': '1 set a 15 · 2 punti di vantaggio · massimo 3 tocchi',
   'event.ends': 'Termina: {date}, {time}',
