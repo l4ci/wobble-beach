@@ -5,7 +5,7 @@ import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, EXTRA_POSES, EX
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
-import type { SeasonId } from '../../../src/data/seasons';
+import { HOLIDAY_IDS, type HolidayId } from '../../../src/config/sky';
 import type { FaceKind } from '../../../src/game/faces';
 import type { Decor, Scene } from '../../../src/render/draw';
 import type { Gimmick } from '../../../src/fx/gimmicks';
@@ -483,21 +483,20 @@ const canvasOctopus: LibraryCase = {
   },
 };
 
-const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 const canvasSeasons: LibraryCase = {
   ...decl('canvas-seasons'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
-  sources: [{ file: 'src/config/sky.ts', symbol: 'SeasonId / SEASON_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'HolidayId / HOLIDAY_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
   owners: ['backdrop'], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
   capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
-  expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
+  expectations: HOLIDAY_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
   async mount() {
     const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { isNight }, sand] = await Promise.all([
       import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
     ]);
     const grid = sheet('Seasons'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
-    const night = (season: SeasonId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
-    for (const season of SEASON_IDS) {
+    const night = (season: HolidayId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
+    for (const season of HOLIDAY_IDS) {
       const wanted = new Set(Object.values(gimmicks.SEASON_SWAP[season])), daytime = night(season);
       const state = createFxState();
       // The first seed whose natural draw is this season's festive gimmick; the search is deterministic.

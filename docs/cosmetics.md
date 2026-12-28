@@ -53,6 +53,24 @@ Selected holidays occasionally replace familiar decorations. The device's local 
 
 All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
 
+## Theme weeks
+
+Six theme weeks a year (#2950) fill gaps between the holidays. A week is a season of its own (`ThemeWeekId`), so shop and server use the same sale window code. It runs Monday to Sunday by the device's local calendar and changes no visitors.
+
+`src/data/theme-weeks.ts` holds both lists that decide what runs:
+
+- `THEME_WEEKS`: the Monday of each week per year. A year without a row has no weeks. For a new year, add one row; `tests/unit/data/theme-weeks.test.ts` checks for Mondays and for overlaps with a holiday (Easter moves) or another week.
+- `OPEN_WEEKS`: the weeks whose ball and sets are in the game. A week that is dated but not open shows nothing anywhere.
+
+| Week | 2027 | Open |
+| --- | --- | --- |
+| Fairy Tale | April 19 to 25 | no |
+| Space | May 17 to 23 | no |
+| Ocean | July 19 to 25 | no |
+| Champions | August 16 to 22 | no |
+| Superhero | September 13 to 19 | no |
+| Time Travel | November 8 to 14 | no |
+
 ## Contact sheet and quality checks
 
 `pnpm asset:sheet <part-id>` (default output `tmp/asset-sheets/<part-id>.png`, a gitignored scratch path) shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. Never commit the sheet (AGENTS.md, Verification); name its scratch path in the PR body. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.

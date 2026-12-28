@@ -5,7 +5,7 @@ import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
 import { GIMMICKS } from '../../../src/fx/gimmicks/table';
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { DAYTIMES as DAYS, SEASON_IDS as SEASONS } from '../../../src/config/sky';
+import { DAYTIMES as DAYS, HOLIDAY_IDS as HOLIDAYS } from '../../../src/config/sky';
 import { PATTERN_IDS, C, at, members } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
@@ -55,7 +55,7 @@ export const caseDecls = [
   kase('canvas-octopus', 'rising', 'waving', 'sinking', 'tapped'),
   kase('canvas-jellyfish', 'day', 'night'),
   kase('canvas-crabs', 'red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party'),
-  kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
+  kase('canvas-seasons', ...HOLIDAYS),
   kase('canvas-monocle', ...['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'].flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`))),
   kase('canvas-beards', 'beard-thumbnail', 'beard-court', 'beard-large'),
   kase('canvas-santa-beard', 'beard-thumbnail', 'beard-court', 'beard-large'),
@@ -77,6 +77,6 @@ export const obligations: readonly Obligation[] = [
   at('src/data/colors.ts', 'state:Palette.material.snow', 'body material', ['snowman', 'snowman-purist'], ['canvas-winter']),
   ...members('src/data/colors.ts', ['registry:PATTERN_IDS.*'], PATTERN_IDS, 'body pattern', 'canvas-patterns'),
   ...DAYS.flatMap(d => [at(SKY, `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at(SKY, `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
-  ...SEASONS.flatMap(id => [at(SKY, `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:SEASON_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
+  ...HOLIDAYS.flatMap(id => [at(SKY, `state:HolidayId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:HOLIDAY_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
   ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
 ];
