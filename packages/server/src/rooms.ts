@@ -1,7 +1,7 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, MATCH_LOG_TICKS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type RankedMode, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type Spectators, type WatchKind } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
-import { createRelayAccess, type RelayName } from './relay-access';
+import { createRelayAccess, type RelayName, type RelayStatus } from './relay-access';
 import type { TurnLimit, TurnRefusal } from './turn-credentials';
 import type { RelayMonthStore } from './relay-month-store';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
@@ -84,6 +84,8 @@ export interface Rooms {
   whenTurnReady(member: Member, then: () => void): void;
   /** Cloudflare's relay: whether it gives access. Undefined for our own relay. */
   relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | 'fallback' | undefined;
+  /** Both relays for the admin screen (#3007). */
+  relayStatus(): RelayStatus;
   /** Seats with access to Cloudflare's relay now. */
   relaySeats(): number;
   /** The relay players get now (`TURN_PROVIDER`); null: none is set up. */
@@ -356,6 +358,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     },
     whenTurnReady(member, then) { const seat = turnSeat(member); if (seat) credentials.whenReady(member.address, seatKey(seat.room, seat.role), then); else then(); },
     relayState() { return credentials.state(); },
+    relayStatus() { return credentials.status(); },
     relaySeats() { return credentials.seats(); },
     get relayProvider() { return credentials.provider(); },
     close() { return credentials.close(); },

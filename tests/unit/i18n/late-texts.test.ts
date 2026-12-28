@@ -81,7 +81,7 @@ describe('texts of the late screens', () => {
         const hit = late.find(key => key.startsWith(prefix));
         if (hit) found.push(`${file}: ${prefix}… reaches ${hit}`);
       }
-      if (/\b(adminFieldKey|visitModeKey)\b/.test(text)) found.push(`${file}: builds admin keys`);
+      if (/\b(adminFieldKey|visitModeKey|relayStateKey|connectFailureKey)\b/.test(text)) found.push(`${file}: builds admin keys`);
     }
     expect(found).toEqual([]);
   });

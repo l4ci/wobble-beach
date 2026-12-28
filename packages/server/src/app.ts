@@ -40,6 +40,7 @@ import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
 import { adminRoutes } from './routes/admin';
+import { adminConnectionRoutes } from './routes/admin-connections';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { economyLive } from './economy-cutover';
 import { createRoomMetrics } from './room-metrics';
@@ -47,7 +48,7 @@ import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-st
 import { memoryConnectOutcomeStore, type ConnectOutcomeStore } from './connect-outcome-store';
 import { withinMs } from './batch-writer';
 import { createVisitRecorder } from './visit-recorder';
-import type { RelayMonthStore } from './relay-month-store';
+import { memoryRelayMonthStore, type RelayMonthStore } from './relay-month-store';
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
 import { playtestRoutes } from './routes/playtest';
@@ -235,7 +236,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, account => deps.store.friends.presence(account), deps.watch);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths: deps.relayMonths }, metrics.observe, deps.turn, ranked, watch);
+  const relayMonths = deps.relayMonths ?? memoryRelayMonthStore();
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths }, metrics.observe, deps.turn, ranked, watch);
   const tours = tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
@@ -252,6 +254,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   tournamentRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits, (deps.auth?.policy ?? loadAuthPolicy({})).origin);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
+  adminConnectionRoutes(app, { relay: () => rooms.relayStatus(), months: relayMonths, outcomes });
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;
 }

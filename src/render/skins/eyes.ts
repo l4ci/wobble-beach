@@ -289,7 +289,29 @@ function lamp(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f:
   ctx.restore();
 }
 
+const ALIEN = { fill: INK, edge: '#b9f59a' };
+
+/** Alien eyes: big black almonds that lean outward, with a light rim and two reflections that follow the gaze. No brow; the lids show the expression. */
+function almond(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
+  const c = f.tint ?? ALIEN;
+  ctx.translate(side * 0.6, -0.4); ctx.rotate(kind === 'lost' || kind === 'smash' ? 0 : side * 0.42);
+  const ry = kind === 'jump' ? 9 : 8.2;
+  ctx.beginPath();
+  if (kind === 'cheer') { ctx.moveTo(-6.6, 4.6); ctx.bezierCurveTo(-7, -11, 7, -11, 6.6, 4.6); ctx.quadraticCurveTo(0, -1.4, -6.6, 4.6); }
+  else if (kind === 'lost') { ctx.moveTo(-6.4, -1); ctx.quadraticCurveTo(0, -4, 6.4, -1); ctx.bezierCurveTo(6.4, 9, -6.4, 9, -6.4, -1); }
+  else if (kind === 'smash') { ctx.moveTo(-side * 6.4, 0.6); ctx.lineTo(side * 7, -5.4); ctx.bezierCurveTo(side * 9, 6, -side * 3, 10.5, -side * 6.4, 0.6); }
+  else { ctx.moveTo(0, -ry); ctx.bezierCurveTo(8.4, -ry * 0.7, 7.6, ry * 0.8, 0, ry); ctx.bezierCurveTo(-7.6, ry * 0.8, -8.4, -ry * 0.7, 0, -ry); }
+  ctx.closePath(); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1.5);
+  if (kind !== 'lost' && kind !== 'smash') ctx.rotate(-side * 0.42);
+  const y = kind === 'cheer' ? -3.4 : kind === 'lost' || kind === 'smash' ? 1.2 : -2.6;
+  ctx.beginPath(); ctx.arc(gx * 0.8 + 1, gy * 0.5 + y, 2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+  if (kind === 'neutral' || kind === 'jump') { ctx.beginPath(); ctx.arc(gx * 0.8 - 1.6, gy * 0.5 + y + 4.4, 1, 0, TAU); ctx.fillStyle = c.edge; ctx.fill(); }
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
+  alieneyes: { id: 'alieneyes', swatch: ALIEN.fill, draw: almond },
   roboteyes: { id: 'roboteyes', swatch: LAMP.fill, draw: lamp },
   stareyes, hearteyes, pixeleyes,
   candyeyes: { id: 'candyeyes', swatch: CANDY.fill, draw: candy },
