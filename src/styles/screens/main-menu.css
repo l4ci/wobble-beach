@@ -35,6 +35,8 @@
   /* The level and the way to the next one (#3080). A narrow button gives up the length of the bar before the name. */
   .pf-level{flex:none;font-variant-numeric:tabular-nums}
   .pf-xp{flex:0 1000 auto;width:62px;min-width:26px;height:9px;box-sizing:border-box;overflow:hidden;border:2px solid var(--ink);border-radius:9px;background:#fff}
+  /* On an upright phone the button ends before the version number above the logo. */
+  @media (max-width:600px) and (orientation:portrait){.pf-xp{width:28px}}
   .pf-xp u{display:block;height:100%;background:var(--p)}
   .pfpill:is(:active,.pressed){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
@@ -116,6 +118,8 @@
   .home-nav-side:last-child{grid-column:3;justify-content:flex-start}
   .home-nav-side>button{position:relative;display:flex;flex:0 1 72px;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:0;min-height:48px;height:calc(var(--nav-h) - 14px);margin:0 2px;padding:0 2px;border:0;border-radius:14px;background:transparent;color:var(--ink);cursor:pointer;font:700 12.5px/1 Fredoka,"Fredoka Fallback",sans-serif;transition:background .12s,transform .08s}
   .home-nav-side>button[hidden]{display:none}
+  /* A narrow phone gives the longest label ("Achievements", "Præstationer") the side space and more of the shared width. */
+  @media (max-width:389px) and (orientation:portrait){.home-nav-side>button{margin:0;padding:0}#m-ach1{flex-shrink:.5}}
   .home-nav-side>button .dock-icon{width:26px;height:26px;flex:none}
   .nav-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media (hover:hover){.home-nav-side>button:hover{background:rgba(255,255,255,.5)}}

@@ -119,16 +119,18 @@ for (const viewport of ['800x600', '1280x800', '1920x1080', '2560x1440', '1600x1
 test('at factor 1.6 the icon tooltip, reaction wheel and arrow focus land on their element (#2724)', async ({ page }) => {
   await openHome(page, '1600x1200');
   expect(await menuScale(page)).toBeCloseTo(1.6, 3);
-  // Icon tooltip (body, unzoomed) beside the zoomed home rail icon.
+  // Icon tooltip (body, unzoomed) at the zoomed icon of the home's top row.
   await page.locator('#m-replays1').hover();
   const tip = await page.locator('#m-replays1').evaluate(el => {
     const panel = [...el.ownerDocument.querySelectorAll<HTMLElement>('.icon-tooltip')].find(p => !p.hidden)!;
     const b = el.getBoundingClientRect(), p = panel.getBoundingClientRect();
-    return { side: p.left >= b.right ? p.left - b.right : b.left - p.right, dy: (p.top + p.height / 2) - (b.top + b.height / 2), beside: panel.dataset.placement };
+    return { below: p.top - b.bottom, dx: (p.left + p.width / 2) - (b.left + b.width / 2), room: p.right < innerWidth - 9, beside: panel.dataset.placement };
   });
-  expect(tip.beside).toBe('beside');
-  expect(Math.abs(tip.side - 12), `12 px beside the icon (gap ${tip.side})`).toBeLessThanOrEqual(1);
-  expect(Math.abs(tip.dy), 'centred on the icon').toBeLessThanOrEqual(1);
+  // The icons sit in a row here (#3080), so the label opens below; beside the icon it would cover the next one.
+  expect(tip.beside).toBeUndefined();
+  expect(Math.abs(tip.below - 12), `12 px below the icon (gap ${tip.below})`).toBeLessThanOrEqual(1);
+  expect(tip.room, 'the screen edge does not push the label').toBe(true);
+  expect(Math.abs(tip.dx), 'centred on the icon').toBeLessThanOrEqual(1);
   // Reaction wheel (body, unzoomed) opened at a zoomed control: centred there, and each slot is found under its own centre.
   const wheel = await page.locator('#m-playbig').evaluate(async el => {
     const path = '/src/ui/components/reaction-wheel.ts';
