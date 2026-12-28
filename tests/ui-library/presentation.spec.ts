@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
 
 const cells = (page: Page) => page.locator('#preview figure[data-state]');
 const white = 'rgb(255, 255, 255)';
@@ -65,4 +66,15 @@ test('catalog fits offscreen wardrobe previews and verifies them without scrolli
   await expect(last.locator('iframe')).toHaveAttribute('width', '1280');
   await expect(page.locator('#check-summary')).toHaveAttribute('data-result', 'pass');
   expect(await page.locator('#preview').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+});
+
+// #2959: WebKit zooms container units twice, which the frame has to correct as the game does (app/viewport.ts).
+test('long numbers stay in their statistics tile where the menu is zoomed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openVerifiedFrame(page, 'stats-numbers', 'high', 'noon', { locale: 'en' });
+  await expect(page.locator('.stat[data-stat="touches"] b')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const over = await page.locator('.stat b').evaluateAll(all => all.map(b => { const run = document.createRange(); run.selectNodeContents(b); return Math.round(run.getBoundingClientRect().right - b.parentElement!.getBoundingClientRect().right); }));
+  expect(over.length).toBeGreaterThan(3);
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
 });

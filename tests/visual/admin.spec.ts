@@ -307,7 +307,7 @@ test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and ro
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await text.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
   const touch = page.locator('#admin-playtest-controls [data-choice="touch"]');
-  await touch.click();
+  await touch.focus(); await page.keyboard.press('Enter');   // Safari gives a clicked button no focus
   await expect(crouch.locator('dd')).toHaveText('100%');
   await expect(touch).toHaveAttribute('aria-pressed', 'true');
   await expect(touch).toBeFocused();
@@ -386,8 +386,8 @@ test('2982 the six tabs stand in two rows of three on phones, each 44 px high to
       const box = tabs.map(tab => tab.getBoundingClientRect()), row = tabs[0]!.parentElement!.getBoundingClientRect();
       return {
         tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), height: Math.min(...box.map(b => Math.round(b.height))), inside: box.every(b => b.left >= row.left && b.right <= row.right),
-        // 21 px above and below its middle a finger still meets the same tab; the browser rounds a point on the edge of two rows to the next one.
-        missed: tabs.flatMap((tab, i) => [-21, 21].map(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, (box[i]!.top + box[i]!.bottom) / 2 + dy))
+        // 21 px above and below its middle a finger still meets the same tab. Whole pixels: near the edge of two rows WebKit rounds a fraction up to the next one.
+        missed: tabs.flatMap((tab, i) => [-21, 21].map(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, Math.floor((box[i]!.top + box[i]!.bottom) / 2) + dy))
           .filter(hit => hit !== tab).map(hit => `${tab.id}: ${hit?.id || hit?.className} (${Math.round(box[i]!.top)}, ${Math.round(box[i]!.height)})`)),
       };
     });
