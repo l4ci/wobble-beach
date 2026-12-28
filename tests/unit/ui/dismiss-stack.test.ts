@@ -11,10 +11,14 @@ describe('createDismissStack: Back closes the topmost layer first (#2221 AC-1)',
     expect(stack.back()).toBe(true);
     expect(order).toEqual(['tip', 'popup']);
   });
+  it('counts the layers the player sees, not a label or a panel of a closed screen', () => {
+    const stack = createDismissStack(); let open = true;
+    const off = stack.push({ close: () => true });
+    stack.push({ close: () => false, seen: () => false }); stack.push({ close: () => open, seen: () => open });
+    expect(stack.seen).toBe(2); open = false; expect(stack.seen).toBe(1); off(); expect(stack.seen).toBe(0);
+  });
   it('an empty stack leaves Back to the screen', () => {
     expect(createDismissStack().back()).toBe(false);
-    const stack = createDismissStack(), off = stack.push({ close: () => true });
-    expect(stack.size).toBe(1); off(); expect(stack.size).toBe(0);
   });
   it('a layer that closes nothing visible passes Back on to the next one', () => {
     const stack = createDismissStack(), popup = vi.fn(() => true), gone = vi.fn(() => false);

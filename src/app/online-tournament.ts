@@ -236,7 +236,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     },
     join(room) {
       // After an end the same token asks again: the host may have invited a removed player back.
-      if ((token === room && (phase === 'connecting' || held())) || (phase === 'running' && !isOut())) return;
+      if ((token === room && phase !== 'ended') || (phase === 'running' && !isOut())) return;
       reset(); token = room;
       begin(rejoin(room));
     },

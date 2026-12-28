@@ -24,7 +24,8 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
     // Back (Escape through the menu, gamepad B, the X) closes the popup before it leaves the screen (ui/dismiss-stack.ts).
     // A popup the player cannot see (its screen hidden by a class, not the `hidden` the observer watches) closes without
     // taking the Back or the focus.
-    leaveStack = dismissStack.push({ close: () => { const seen = pop.getClientRects().length > 0; close(seen); return seen; } });
+    const seen = (): boolean => pop.getClientRects().length > 0;
+    leaveStack = dismissStack.push({ seen, close: () => { const was = seen(); close(was); return was; } });
     return true;
   }
   /** `restoreFocus` is false when the screen is left or the popup loses its reason: nothing there should take the focus. */

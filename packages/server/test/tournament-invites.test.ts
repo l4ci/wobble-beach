@@ -132,7 +132,14 @@ describe('an invitation', () => {
 });
 
 describe('a friend with a place in a tournament', () => {
-  it('reads as busy in a waiting room and between two matches, and is free again without the place', () => {
+  it('reads as busy in a tournament that runs, also before its next match, until it gives up', () => {
+    const w = setup(), own = w.create('b'), joined = own.got.find(m => m.t === 'joined')!, token = joined.t === 'joined' ? joined.token : '';
+    w.join('c', token); w.join('s', token); w.say(own, { t: 'start' });
+    expect(own.got.some(m => m.t === 'bracket')).toBe(true);
+    w.invite(); expect(w.offers('b')).toEqual([]); expect(w.reasons()).toEqual(['busy']);
+    w.say(own, { t: 'leave' }); w.invite(); expect(w.offers('b')).toHaveLength(1);
+  });
+  it('reads as busy in a waiting room, its own or this one, and is free again without the place', () => {
     const w = setup(), own = w.create('b');
     w.invite(); expect(w.offers('b')).toEqual([]); expect(w.reasons()).toEqual(['busy']);
     w.say(own, { t: 'leave' }); w.invite(); expect(w.offers('b')).toHaveLength(1);
