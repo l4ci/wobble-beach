@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARENA_EXTRAS, type ArenaExtra } from '../../../src/config/arena-extras';
+import { ARENA_EXTRAS, extraAtRest, type ArenaExtra } from '../../../src/config/arena-extras';
 import type { Arena } from '../../../src/config/arenas';
 import { createFxState } from '../../../src/fx/state';
 import { createDecorInterpolator } from '../../../src/render/interpolate-decor';
@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const PHONE = { scale: 1.298, css: 0.65 }, UPRIGHT = { scale: 0.8, css: 0.4875 };
-const state = (id: ArenaExtra['id'], more: Partial<ArenaExtra> = {}): ArenaExtra => ({ id, match: 1, turn: -1, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400, ...more });
+const state = (id: ArenaExtra['id'], more: Partial<ArenaExtra> = {}): ArenaExtra => ({ ...extraAtRest(id), ...more });
 function stage(arena: Arena, { gimmicks = true, scale = PHONE.scale } = {}) {
   const target = recordingCanvas({ width: 1000, height: 600 });
   const art = createIllustration(target.ctx, arena, 'noon', { ...FX, gimmicks }, 1000, scale);
@@ -74,11 +74,14 @@ describe('tap spots', () => {
 });
 
 describe('reduced motion', () => {
-  it('stands still: time, a turn and a tap change nothing', () => {
+  it('stands still: time and a turn change nothing', () => {
     for (const arena of ['city', 'moon'] as const) {
       const id = ARENA_EXTRAS[arena]!.id, { front } = stage(arena), rest = front(state(id), 1, true);
       expect(front(state(id), 9, true)).toBe(rest);
-      expect(front(state(id, { tap: 10, turn: 300 }), 9, true)).toBe(rest);
+      expect(front(state(id, { turn: 300 }), 9, true)).toBe(rest);
+      const answer = front(state(id, { tap: 10 }), 1, true);
+      expect(answer).not.toBe(rest);
+      expect(front(state(id, { tap: 90 }), 9, true)).toBe(answer);
       expect(front(null, 9, true)).toBe(rest);
     }
   });

@@ -1,5 +1,5 @@
 import type { Arena } from '../config/arenas';
-import { ARENA_EXTRAS, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, flowerStep, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
+import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, EXTRA_BREAK_SECONDS, EXTRA_FIRST_SECONDS, EXTRA_TICKS_PER_SECOND, extraAtRest, flowerStep, type ArenaExtra, type ArenaExtraDef, type ExtraMatch } from '../config/arena-extras';
 import type { Rng } from '../sim/rng';
 import { rnd, type FxState } from './state';
 
@@ -9,10 +9,14 @@ const defIn = (arena: Arena | undefined): ArenaExtraDef | undefined => arena && 
 /** The flower grows one step in a second. */
 const GROWTH = 1 / EXTRA_TICKS_PER_SECOND;
 
+const WALK_START = CAT_WALK[0] * EXTRA_TICKS_PER_SECOND, WALK_END = CAT_WALK[1] * EXTRA_TICKS_PER_SECOND;
+/** The cat hops where it is: the walk waits. */
+const stopped = (e: ArenaExtra): boolean => e.tap >= 0 && e.tap < CAT_HOP_SECONDS * EXTRA_TICKS_PER_SECOND && e.turn >= WALK_START && e.turn < WALK_END;
+
 /** A new match, or one that already runs when this device joins it: the flower has the size of that moment at once. */
 function begin(def: ArenaExtraDef, match: ExtraMatch): ArenaExtra {
   const step = flowerStep(match);
-  return { id: def.id, match: match.identity, turn: -1, turns: 0, wait: EXTRA_FIRST_SECONDS * EXTRA_TICKS_PER_SECOND, tap: -1, step, opened: step === 4 ? Infinity : -1, ballX: match.ballX };
+  return { ...extraAtRest(def.id), match: match.identity, wait: EXTRA_FIRST_SECONDS * EXTRA_TICKS_PER_SECOND, step, opened: step === 4 ? Infinity : -1, ballX: match.ballX };
 }
 
 /**
@@ -33,10 +37,17 @@ export function updateExtra(st: FxState, rng: Rng, { arena, reducedMotion, match
   if (!def.seconds) return;
   const length = def.seconds * EXTRA_TICKS_PER_SECOND;
   if (e.turn >= 0) {
-    if (!reducedMotion && ++e.turn < length) return;
-    e.turn = -1; e.turns++; e.wait = Math.round(EXTRA_TICKS_PER_SECOND * rnd(rng, ...EXTRA_BREAK_SECONDS));
+    if (!reducedMotion && (stopped(e) || ++e.turn < e.end)) return;
+    if (e.turn >= WALK_END) e.turns++;   // a cat that never walked lies down where it was
+    e.turn = -1; e.wait = Math.round(EXTRA_TICKS_PER_SECOND * rnd(rng, ...EXTRA_BREAK_SECONDS));
   } else if (e.wait > 0) e.wait--;
-  else if (!reducedMotion && free(length)) e.turn = 0;
+  else if (!reducedMotion && free(length)) { e.turn = 0; e.end = length; }
+}
+
+/** The plan brings something during a turn, which only a jump of the match tick can do: the turn ends now, after the walk at the latest. */
+export function leaveScene(st: FxState): void {
+  const e = st.extra;
+  if (e && e.turn >= 0) e.end = Math.min(e.end, e.turn < WALK_START ? e.turn : Math.max(e.turn, WALK_END));
 }
 
 /** A tap on the figure. False while the answer to the last one still runs. */

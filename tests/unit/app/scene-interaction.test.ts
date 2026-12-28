@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSceneInteraction, createWardrobeCamera } from '../../../src/app/scene-interaction';
 import { createCameraState, stepCamera, wardrobeTarget } from '../../../src/game/camera';
+import { extraAtRest } from '../../../src/config/arena-extras';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { GROUND, NET_X, NET_TOP, SEA_BOTTOM } from '../../../src/config/constants';
@@ -403,7 +404,7 @@ describe('home scene ground occlusion (#1574)', () => {
 });
 
 describe('2943 a tap on the figure of an arena', () => {
-  const extra = () => ({ id: 'cat' as const, match: 1, turn: -1, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400 });
+  const extra = () => extraAtRest('cat');
   function scene(under: 'cat' | null, menuOpen = false) {
     vi.mocked(catPurr).mockClear();
     const fxState = createFxState(), secret = vi.fn(), tap = vi.fn(() => 'window');
@@ -414,7 +415,7 @@ describe('2943 a tap on the figure of an arena', () => {
       session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false }, match: { phase: 'play', ball: { x: 700, y: 100 } },
       blobs: [], clouds: [], menuOpen: () => menuOpen, secret, postVisible: () => false, boundsVisible: () => false,
     });
-    return { fxState, secret, tap, click: () => s.sceneClick(30, 120, { ground: true }) };
+    return { fxState, secret, tap, press: (figure: boolean, ground = true) => s.sceneClick(30, 120, { ground, figure }), click: () => s.sceneClick(30, 120, { ground: true, figure: true })?.() };
   }
   it('makes one sound and leaves the older target and its counter alone', () => {
     const { fxState, secret, tap, click } = scene('cat');
@@ -425,6 +426,25 @@ describe('2943 a tap on the figure of an arena', () => {
     expect(catPurr).toHaveBeenCalledTimes(1);
     expect(tap).not.toHaveBeenCalled();
     expect(secret).not.toHaveBeenCalled();
+  });
+  it('answers only when the press turns out to be a tap, on the ground or not', () => {
+    for (const ground of [true, false]) {
+      const { fxState, tap, press } = scene('cat');
+      const answer = press(true, ground);
+      expect(catPurr).not.toHaveBeenCalled();
+      expect(fxState.extra!.tap).toBe(-1);
+      answer!();
+      expect(catPurr).toHaveBeenCalledTimes(1);
+      expect(tap).not.toHaveBeenCalled();
+    }
+  });
+  it('stays out of a press that steers the game, and of one with a menu open', () => {
+    for (const [menuOpen, figure] of [[false, false], [true, true]] as const) {
+      const { tap, press } = scene('cat', menuOpen);
+      expect(press(figure)).toBeUndefined();
+      expect(tap).toHaveBeenCalledTimes(1);
+      expect(catPurr).not.toHaveBeenCalled();
+    }
   });
   it('beside the figure is a tap on the arena, as before', () => {
     const { fxState, secret, click } = scene(null);

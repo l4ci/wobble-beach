@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA_EXTRAS, EXTRA_TICKS_PER_SECOND, flowerStep, type ExtraMatch } from '../../../src/config/arena-extras';
 import { ARENAS, type Arena } from '../../../src/config/arenas';
-import { tapExtra } from '../../../src/fx/arena-extras';
+import { leaveScene, tapExtra } from '../../../src/fx/arena-extras';
 import { updateGimmicks, type GimmickEnv } from '../../../src/fx/gimmicks';
 import { restartScenery } from '../../../src/fx/scenery-plan';
 import { createFxState } from '../../../src/fx/state';
@@ -16,7 +16,7 @@ function world(arena: Arena, seed = 7) {
   const st = createFxState(), rng = seededRng(seed);
   restartScenery(st, seed);
   const env: GimmickEnv = { arena, shown: arena, fx: FX, view: { x0: -150, x1: 950, y0: 0 }, match: { ...START } };
-  return { st, env, tick: (ticks = 1) => { for (let i = 0; i < ticks; i++) updateGimmicks(st, rng, env); } };
+  return { st, env, rng, tick: (ticks = 1) => { for (let i = 0; i < ticks; i++) updateGimmicks(st, rng, env); } };
 }
 /** Start and end of every turn in `minutes`, in ticks of the match. */
 function turns(arena: Arena, seed: number, minutes: number) {
@@ -31,13 +31,13 @@ function turns(arena: Arena, seed: number, minutes: number) {
   }
   return { list, crowded };
 }
-/** The planned scenery that one arena shows, tick by tick. */
-function shownPlan(match: ExtraMatch | undefined, seed: number) {
-  const { st, env, tick } = world('city', seed), seen: string[] = [];
+/** The planned scenery that one arena shows, tick by tick. `jump`: ticks that the match tick skips on every tick of a cat turn, as online after late inputs. */
+function shownPlan(match: ExtraMatch | undefined, seed: number, jump?: { at: Set<number>; ticks: number }) {
+  const { st, env, tick, rng } = world('city', seed), seen: string[] = [];
   env.match = match;
-  let before = '';
+  let before = '', now0 = 0;
   for (let i = 0; i < 10 * 60 * SECOND; i++) {
-    tick();
+    if (jump) { now0 += jump.at.has(i) ? jump.ticks : 1; updateGimmicks(st, rng, env, now0); } else tick();
     const now = [...st.actors.map(a => a.id), ...st.gimmicks.map(g => g.type)].join();
     if (now !== before) seen.push(`${i} ${now}`);
     before = now;
@@ -55,6 +55,11 @@ describe('a turn that starts by itself', () => {
       for (let i = 1; i < list.length; i++) expect(list[i]!.from - list[i - 1]!.to).toBeGreaterThanOrEqual(120 * SECOND);
     }
   });
+  it('runs its full length in local play: a planned entry that shows nothing does not end it', () => {
+    const lengths = runs.flatMap(({ list }) => list.filter(t => t.to < 12 * 60 * SECOND - 1).map(t => t.to - t.from + 1));
+    expect(lengths.length).toBeGreaterThan(100);
+    expect(new Set(lengths)).toEqual(new Set([756]));
+  });
   it('comes about every two to three minutes', () => {
     const gaps = runs.flatMap(({ list }) => list.slice(1).map((t, i) => t.from - list[i]!.to)).sort((a, b) => a - b);
     expect(gaps[Math.floor(gaps.length / 2)]! / SECOND).toBeLessThan(190);
@@ -64,6 +69,32 @@ describe('a turn that starts by itself', () => {
   });
   it('takes nothing away from the scenery plan, so both players of an online match keep the same scenery', () => {
     for (const seed of [1, 2, 3, 4, 5]) expect(shownPlan({ ...START }, seed)).toEqual(shownPlan(undefined, seed));
+  });
+  it('gives way to the plan when the match tick jumps during a turn', () => {
+    let met = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { st, env, rng } = world('city', seed), at = new Set<number>();
+      let now = 0;
+      for (let i = 0; i < 10 * 60 * SECOND; i++) {
+        const turning = (st.extra?.turn ?? -1) >= 0;
+        if (turning) at.add(i);
+        updateGimmicks(st, rng, env, now += turning ? 8 : 1);
+        if (turning && (st.gimmicks.length || st.actors.length)) met++;
+      }
+      expect(shownPlan({ ...START }, seed, { at, ticks: 8 })).toEqual(shownPlan(undefined, seed, { at, ticks: 8 }));
+    }
+    expect(met).toBeGreaterThan(0);
+  });
+  it('ends early without a jump of the cat: asleep where it lies, or after the walk', () => {
+    for (const [turn, end, turns] of [[100, 101, 0], [300, 480, 1], [600, 601, 1]] as const) {
+      const { st, tick } = world('city');
+      tick(); Object.assign(st.extra!, { turn, end: 756 });
+      leaveScene(st);
+      tick(end - turn - 1);
+      expect(st.extra!.turn).toBe(end - 1);
+      tick();
+      expect(st.extra).toMatchObject({ turn: -1, turns });
+    }
   });
 });
 
@@ -110,6 +141,14 @@ describe('a tap', () => {
     expect(tapExtra(st)).toBe(false);
     tick(SECOND);
     expect(tapExtra(st)).toBe(true);
+  });
+  it('stops the walk of the cat for its hop', () => {
+    const { st, tick } = world('city');
+    tick(); Object.assign(st.extra!, { turn: 300, end: 756 }); tapExtra(st);
+    tick(29);
+    expect(st.extra!.turn).toBe(300);
+    tick(2);
+    expect(st.extra!.turn).toBe(302);
   });
 });
 

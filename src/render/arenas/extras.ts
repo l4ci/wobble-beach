@@ -1,5 +1,5 @@
 import type { Arena } from '../../config/arenas';
-import { ARENA_EXTRAS, EXTRA_TICKS_PER_SECOND, type ArenaExtra } from '../../config/arena-extras';
+import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, EXTRA_TICKS_PER_SECOND, extraAtRest, type ArenaExtra } from '../../config/arena-extras';
 import { brushes } from './brushes';
 
 const { sin, cos, PI, min, max, floor } = Math;
@@ -14,9 +14,6 @@ const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 const hold = (t: number, a: number, b: number, r: number) => min(span(t, a, a + r), 1 - span(t, b - r, b));
 const ink = '#1d2340';
 
-/** The state of a figure at rest: menus, replays and the first frame of a match. */
-const REST: ArenaExtra = { id: 'cat', match: 0, turn: -1, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400 };
-
 /**
  * The small figure of one arena (#2943). It stands in the art, whose width follows the screen, but keeps its own proportions:
  * `sceneScale` is that stretch. All of it lies behind the net, the players and the ball.
@@ -24,22 +21,24 @@ const REST: ArenaExtra = { id: 'cat', match: 0, turn: -1, turns: 0, wait: 0, tap
 export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night: boolean, sceneScale: number) {
   const { local, alpha, rect, oval, dot, path, poly, line, glow, star } = brushes(ctx);
   const id = ARENA_EXTRAS[arena]?.id;
-  let shown = REST, still = true;
+  let shown = extraAtRest(id ?? 'cat'), still = true;
 
   /** Both ends of the walk on the left roof, which reaches x = 91. On a narrow screen the art shrinks and the cat does not. */
   const roof = [max(24, 20 * SIZE / sceneScale), min(69, 91 - 14 * SIZE / sceneScale)] as const;
   /** The flower stands left of the flag pole where the screen has room for that. The poles are 400 world units from the middle. */
   const bell = 21 * SIZE, beforePole = 500 * sceneScale - 400 - bell, flowerX = (beforePole < bell ? 59 * sceneScale : min(59 * sceneScale, beforePole)) / sceneScale;
+  /** With reduced motion a tap is answered by a picture that stands still as long as the answer runs. */
+  let answered = false;
   const seconds = (ticks: number) => ticks / EXTRA_TICKS_PER_SECOND;
   function catX(): number {
     const from = roof[shown.turns % 2]!, to = roof[1 - shown.turns % 2]!;
-    return shown.turn < 0 || still ? from : from + (to - from) * clamp((seconds(shown.turn) - 4) / 4);
+    return shown.turn < 0 || still ? from : from + (to - from) * clamp((seconds(shown.turn) - CAT_WALK[0]) / (CAT_WALK[1] - CAT_WALK[0]));
   }
 
   function cat(clock: number) {
     const fur = night ? '#e08a4e' : '#f79b45', dark = night ? '#a9583a' : '#cf6a2b', pale = night ? '#efd6c4' : '#fff0dc';
     const t = shown.turn < 0 || still ? -1 : seconds(shown.turn), tap = shown.tap < 0 || still ? 99 : seconds(shown.tap);
-    const hop = tap < 0.5 ? sin(tap / 0.5 * PI) * 11 : 0, look = clamp(shown.ballX / 800) * 4.8 - 2.4;
+    const hops = tap < CAT_HOP_SECONDS, hop = hops ? sin(tap / CAT_HOP_SECONDS * PI) * 11 : 0, look = clamp(shown.ballX / 800) * 4.8 - 2.4;
     function eye(x: number, y: number, open: boolean) {
       if (!open) { path(`M${x - 1.6} ${y}q1.6 1.6 3.2 0`, null, ink, 1); return; }
       if (night) glow(x, y, 5, '#d7ff6a90');
@@ -59,10 +58,10 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     /** A tail is one line in ink and a thinner one in fur over it. */
     const tail = (d: string) => { path(d, null, ink, 4.6); path(d, null, fur, 2.8); };
     if (tap > 2.5 && t < 1.6) sleeping();
-    else if (t > 4 && t < 8 && !hop) local(0, 0, 1.06 * (shown.turns % 2 ? -1 : 1), walking, 0, 1.06);
+    else if (t > CAT_WALK[0] && t < CAT_WALK[1] && !hops) local(0, 0, 1.06 * (shown.turns % 2 ? -1 : 1), walking, 0, 1.06);
     else local(0, -hop, 1.06, sitting);
-    if (tap >= 0.3 && tap < 2.6) for (let i = 0; i < 3; i++) {
-      const u = (tap - 0.3 - i * 0.35) / 1.4;
+    if (answered || tap >= 0.3 && tap < 2.6) for (let i = 0; i < 3; i++) {
+      const u = answered ? 0.5 : (tap - 0.3 - i * 0.35) / 1.4;
       if (u > 0 && u < 1) alpha(sin(u * PI), () => local((i - 1) * 9 + sin(u * 7) * 2, -32 - u * 22, 0.75, () => path('M0 5C-10 -2 -5 -9 0 -4C5 -9 10 -2 0 5Z', '#ff6b8d')));
     }
     function sleeping() {
@@ -113,7 +112,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     path('M-10.6 -14V-28Q-10 -36 -6 -39.6', null, '#ffffffc8', 2);
     dot(0, -48, 2.4, '#e6fbff');
     rect(-18, -3.4, 36, 5, '#aeb6e2', 2.4, ink, 1.3);
-    if (!still) for (const [from, n] of [[tap, 3], [shown.opened < 0 ? 99 : seconds(shown.opened), 5]] as const) if (from < 1.5) for (let i = 0; i < n; i++) {
+    for (const [from, n] of [[answered ? 0.75 : tap, 3], [still || shown.opened < 0 ? 99 : seconds(shown.opened), 5]] as const) if (from < 1.5) for (let i = 0; i < n; i++) {
       const u = from / 1.5, a = -PI / 2 + (i - (n - 1) / 2) * 0.55;
       alpha(sin(u * PI), () => star(cos(a) * (18 + u * 14), -28 + sin(a) * (18 + u * 14), 3.6, '#fff6c2'));
     }
@@ -146,11 +145,11 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     return id === 'cat' ? { x: catX(), y: 145, up: 12 } : { x: flowerX, y: 448, up: 21 };
   }
   return {
-    /** `extra` null: at rest. With reduced motion (`reduced`) the figure stands still and shows only what the match changed. */
+    /** `extra` null: at rest. With reduced motion (`reduced`) the figure stands still and shows only what the match or a tap changed. */
     draw(clock: number, extra: ArenaExtra | null | undefined, reduced: boolean) {
       if (!id) return;
-      shown = extra?.id === id ? extra : { ...REST, id };
-      still = reduced;
+      shown = extra?.id === id ? extra : extraAtRest(id);
+      still = reduced; answered = still && shown.tap >= 0;
       const { x, y } = place();
       local(x, y, SIZE / sceneScale, () => (id === 'cat' ? cat : flower)(clock), 0, SIZE);
     },

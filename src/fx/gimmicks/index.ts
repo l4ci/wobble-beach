@@ -1,7 +1,7 @@
 import { arenaAllows } from '../../config/arena-visitors';
 import { seededRng, type Rng } from '../../sim/rng';
 import { actorTurn, ageActors, startActor } from '../arena-actors';
-import { updateExtra } from '../arena-extras';
+import { leaveScene, updateExtra } from '../arena-extras';
 import { consumeScenery, peekScenery, resolveSceneryType, type SceneryDraw, type SceneryEntry } from '../scenery-plan';
 import { drawDepth, floatAt, setDepth } from '../sea-depth';
 import { createShells } from '../shells';
@@ -91,9 +91,12 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
   if (!src.hold) {
     for (let d = peekScenery(src); d.atTick <= now; d = peekScenery(src)) {
       consumeScenery(src);
-      if (now - d.atTick < STALE_TICKS && !((st.extra?.turn ?? -1) >= 0)) {   // one thing at a time: only a jump of the match tick meets a turn here
+      if (now - d.atTick < STALE_TICKS) {
+        const before = st.gimmicks.length + st.actors.length;
         spawnPlanned(st, env, planned(d, env));
         if (!env.reducedMotion) startActor(st, env.arena, d);   // reduced motion paints no actor, as before
+        // The plan is the same on both devices of an online match, so it wins over a turn. An entry that shows nothing here ends none.
+        if (st.gimmicks.length + st.actors.length > before) leaveScene(st);
       }
     }
   }

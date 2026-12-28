@@ -9,6 +9,9 @@ export interface ArenaExtraDef {
   /** How long the answer to a tap runs. Another tap in this time does nothing. */
   tapSeconds: number;
 }
+/** The walk of the cat across the roof, in seconds of its turn. A tap stops it for the length of a hop. */
+export const CAT_WALK = [4, 8] as const;
+export const CAT_HOP_SECONDS = 0.5;
 export const ARENA_EXTRAS: Partial<Record<Arena, ArenaExtraDef>> = {
   city: { id: 'cat', seconds: 12.6, tapSeconds: 2.6 },
   moon: { id: 'flower', tapSeconds: 1.8 },
@@ -38,6 +41,8 @@ export interface ArenaExtra {
   match: number;
   /** Decor ticks since the running turn began; -1 between turns. */
   turn: number;
+  /** Decor ticks at which the running turn is over; earlier than usual when the plan brings a visitor. */
+  end: number;
   /** Finished turns. The cat walks the other way on every second one. */
   turns: number;
   /** Decor ticks until the next turn may begin. */
@@ -51,6 +56,9 @@ export interface ArenaExtra {
   /** Where the ball is, in world units: the figure looks at it. */
   ballX: number;
 }
+
+/** A figure at rest: menus, replays and the first tick of a match. */
+export const extraAtRest = (id: ArenaExtraId): ArenaExtra => ({ id, match: 1, turn: -1, end: 0, turns: 0, wait: 0, tap: -1, step: 0, opened: -1, ballX: 400 });
 
 /** Shares of the points of a set, both sides together, at which the flower grows. For 15 points: 3, 8 and 14. */
 const FLOWER_PERCENT = [20, 55, 95];
