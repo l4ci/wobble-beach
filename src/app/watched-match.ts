@@ -12,7 +12,7 @@ const WAIT_MS = 2_000;
 type EndReason = Extract<LiveMatchPhase, 'over' | 'unavailable' | 'lost'>;
 interface Watched { id: string; socket: WatchSocket | null; player: LivePlayer | null; looks: LiveMatchView['looks']; kind: LiveMatchView['kind']; viewers: number; end: EndReason | null; /** The match is over, and the socket waits for the next one of the same players. */ rematch: boolean; stoppedAt: number | null }
 
-/** The one match this player watches (#2895). It loads with the spectator screen: nobody needs it before. `full`: the match had no place left. */
+/** The one match this player watches (#2895). It loads with the spectator screen: nobody needs it before. `full`: the match had no place left; leads away from the screen. */
 export function createWatchedMatch(d: LiveWatchDeps, host: { pass(): string | null; full(): void }): WatchedMatch {
   let watched: Watched | null = null;
 
@@ -41,7 +41,7 @@ export function createWatchedMatch(d: LiveWatchDeps, host: { pass(): string | nu
       case 'error':
         if (msg.code !== 'full') { end(w, 'unavailable'); return; }
         close(); host.full();
-        d.showList();
+        return;
     }
     d.changed();
   }

@@ -28,7 +28,7 @@ type Told = CupMatch & { winner: number | null };
 const WAIT: Told = { st: 'wait', ready: [false, false], until: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false };
 const done = (winner: number, score: [number, number], how: CupMatch['how'] = 'played'): Told => ({ ...WAIT, st: 'done', winner, score, sets: score[0] > score[1] ? [1, 0] : [0, 1], how });
 const ready = (mine = false, theirs = false, again = false): Told => ({ ...WAIT, st: 'ready', ready: [mine, theirs], until: LEFT, again });
-const live = (score: [number, number]): Told => ({ ...WAIT, st: 'live', score });
+const live = (score: [number, number], watch?: CupMatch['watch']): Told => ({ ...WAIT, st: 'live', score, ...(watch && { watch }) });
 /** A tournament of eight with these results, in the order of the matches: four quarter-finals, two semi-finals, third place, final. */
 function running(matches: Told[], me = 0, patch: Partial<CupView> = {}): CupView {
   const players = people(8, me), all = [...matches, ...Array.from({ length: 8 - matches.length }, () => WAIT)];
@@ -55,7 +55,7 @@ async function mount(fixture: FixtureContext, view: CupView): Promise<void> {
   let shown = view;
   const port: CupUi = {
     view: () => shown, now: () => 0, create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
-    ready: emit('ready'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
+    ready: emit('ready'), watch: emit('watch'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
   back = null;
@@ -121,6 +121,14 @@ export const catalogCases: LibraryCase[] = [
     { state: 'wait', selector: '.cup-turn p', text: () => `${t('cup.waitText', { n: 2 })} ${t('cup.waitScore', { score: '9:11' })}` },
     { state: 'out', selector: '.cup-turn h3', text: key('cup.out'), act: () => { const v = running(quarters()), loser = v.tour!.order[0]!.b as number; show(running(quarters(), loser)); } },
     { state: 'out', selector: '#cup-foot [data-act="menu"]', text: key('cup.menu') },
+  ]),
+  cupCase('cup-run-watch', 'watch the others', 'A player who waits, or who is out, watches the running matches of the others (#2895): Watch emits cup.watch with the match. A match without a free place says Full. The button is gone once the result is in. When the own next match is known, the bracket comes back by itself with the box that asks for Ready.', () => running([done(winners()[0]!, [15, 9]), live([9, 11], 'open'), live([4, 2], 'open'), live([0, 3])]), [
+    { state: 'running', selector: '.bracket [data-watch="1"]:enabled', text: key('watch.open') },
+    { state: 'running', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open'), absent: '[data-watch="3"]' },
+    { state: 'full', selector: '.bracket [data-watch="1"]:disabled', text: key('watch.full'), act: () => show(running([done(winners()[0]!, [15, 9]), live([9, 11], 'full'), live([4, 2], 'open')])) },
+    { state: 'ended', selector: '.bracket .match.done .match-score', absent: '[data-watch]', act: () => show(running([...quarters().slice(0, 1), done(winners()[1]!, [11, 15]), done(winners()[2]!, [15, 6])])) },
+    { state: 'own-match', selector: '#cup-foot [data-act="ready"].primary:enabled', text: key('cup.ready'), act: () => show(running([...quarters().slice(0, 2), live([4, 2], 'open'), live([0, 3], 'open'), ready()])) },
+    { state: 'own-match', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open') },
   ]),
   cupCase('cup-end', 'end', 'The winner in the ribbon, the podium, the numbers of every player and the whole bracket. New tournament opens the form again.', all, [
     { state: 'podium', selector: TITLE, text: key('cup.wins', { name: 'Marlin' }) },

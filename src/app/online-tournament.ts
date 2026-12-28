@@ -1,7 +1,8 @@
-import { TOUR_LOG_PART, TOUR_LOG_PARTS, TOUR_RETURN_MS, type ChallengeRules, type TourClientMsg, type TourMatchView, type TourPlayerView, type TourReport, type TourServerMsg, type WatchLook } from '@wobble/shared/protocol';
+import { TOUR_LOG_PART, TOUR_LOG_PARTS, TOUR_RETURN_MS, type ChallengeRules, type TourClientMsg, type TourMatchView, type TourPlayerView, type TourReport, type TourServerMsg, type TourWatch, type WatchLook } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS, DEFAULT_COLOR } from '../data/colors';
 import type { TourSocket } from '../net/tournament-room';
+import { SIM_VERSION } from '../sim/version';
 import { newTournament, type Tournament } from '../tournament/model';
 import { buildTree, resolveTree } from '../tournament/tree';
 import type { CupReturn } from './online/return';
@@ -46,6 +47,8 @@ export interface OnlineTournamentDeps {
     /** Leaves what is left of the match and closes its board. */
     quit(): void;
   };
+  /** Shows a running match of this tournament to the player, who names `pass` (#2895). */
+  watch(id: string, pass: string): void;
   changed(): void;
   /** Brings the tournament on screen, unless a match runs. */
   show(): void;
@@ -81,6 +84,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   let phase: CupPhase = 'new', linked = false, reason: CupView['reason'] = null, token: string | null = null;
   let settings = START, you: number | null = null, host: number | null = null, owner: number | null = null;
   let players: readonly TourPlayerView[] = [], seeds: number[] = [], raw: readonly TourMatchView[] = [], matches: readonly CupMatch[] = [], tour: Tournament | null = null;
+  /** The running matches this page can show, and what opens them. */
+  let live: readonly TourWatch[] = [], watchPass: string | null = null;
   let socket: TourSocket | null = null, attempt = 0, tries = 0, timer: unknown = null, hiddenAt: number | null = null;
   let entry: (() => TourClientMsg | null) | null = null, entryPass = '';
   /** `run`: the match on this page. `kept`: the same one until the server has settled it, because it may ask about it after its board is closed. */
@@ -102,7 +107,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   function reset(): void {
     stop(); dropRun(); kept = null;
     phase = 'new'; reason = null; token = null; you = host = owner = null;
-    players = []; seeds = []; raw = []; matches = []; tour = null; entry = null; tries = 0;
+    players = []; seeds = []; raw = []; matches = []; tour = null; live = []; watchPass = null; entry = null; tries = 0;
   }
   function begin(first: () => TourClientMsg | null): void {
     entry = first; tries = 0; phase = 'connecting'; reason = null;
@@ -138,7 +143,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   function receive(msg: TourServerMsg): void {
     switch (msg.t) {
       case 'joined':
-        linked = true; tries = 0; you = msg.you; token = msg.token;
+        linked = true; tries = 0; you = msg.you; token = msg.token; watchPass = msg.watch ?? null;
         d.seats.set(msg.token, msg.seat);
         entry = rejoin(msg.token);
         if (kept?.report) send({ t: 'result', ...kept.report });   // it may not have reached the server before the connection broke
@@ -155,7 +160,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         const before = ownTurn(), at = d.now();
         seeds = msg.seeds; raw = msg.matches;
         tour = treeOf(players, seeds, raw);
-        matches = raw.map(m => ({ ...m, until: at + m.left }));
+        live = (msg.watch ?? []).filter(w => w.sim === SIM_VERSION);
+        matches = raw.map((m, i) => { const w = live.find(x => x.match === i); return { ...m, until: at + m.left, ...(w && { watch: w.full ? 'full' as const : 'open' as const }) }; });
         if (kept && raw[kept.match]?.st !== 'live') kept = null;
         const started = phase !== 'running';
         phase = 'running';
@@ -232,6 +238,10 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     ban(id) { send({ t: 'ban', id }); },
     start() { send({ t: 'start' }); },
     ready(match) { send({ t: 'ready', match }); },
+    watch(match) {
+      const w = live.find(x => x.match === match && !x.full);
+      if (w && watchPass && !run) d.watch(w.id, watchPass);
+    },
     leave() {
       if (held()) send({ t: 'leave' });
       if (token) d.seats.set(token, null);

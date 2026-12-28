@@ -34,14 +34,14 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
       if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick();
     },
     showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.profileScreens.watchedMatch.use(m => { h.router().show('m-watch-view'); start(m.createWatchedMatch); h.profileScreens.watchView.render(); }); }); },
-    showList: () => { openWatchList(h); },
+    showList: () => { leaveWatched(h, () => { h.profileScreens.watchList.open(); }, screenMeta(WATCH_LIST_DEF.id).path); },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });
   return live;
 }
 
-/** The list from the play screen is a new entry; from a watched match it is the entry before that one, so no match that is over stays behind it. */
-export function openWatchList(h: { match: Pick<MatchGroup, 'navigation'>; profileScreens: Pick<ProfileScreens, 'watchList' | 'watchView'> }): void {
-  const open = (): void => { h.profileScreens.watchList.open(); };
-  if (h.profileScreens.watchView.el.hidden) open(); else h.match.navigation.back(open, screenMeta(WATCH_LIST_DEF.id).path);
+interface LeaveInputs { match: Pick<MatchGroup, 'navigation'>; profileScreens: Pick<ProfileScreens, 'watchView'> }
+/** Runs `open`. From a watched match the screen at `path` is the entry before that one, so no match that is over stays behind it. */
+export function leaveWatched(h: LeaveInputs, open: () => void, path: string | undefined): void {
+  if (h.profileScreens.watchView.el.hidden) open(); else h.match.navigation.back(open, path);
 }

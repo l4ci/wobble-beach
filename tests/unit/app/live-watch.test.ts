@@ -202,3 +202,25 @@ it('finds the watch addresses next to signaling', () => {
   expect(watchUrls('wss://x.test/api/signal')).toEqual({ socket: 'wss://x.test/api/watch', list: `https://x.test/api/watch/matches?sim=${SIM_VERSION}` });
   expect(watchUrls('ws://127.0.0.1:4000/signal').list).toBe(`http://127.0.0.1:4000/watch/matches?sim=${SIM_VERSION}`);
 });
+
+describe('a match picked in the bracket of a tournament (#2895)', () => {
+  const from = () => ({ pass: 'cup-pass', back: vi.fn(), full: vi.fn() });
+  it('opens with the pass of the tournament, also on Retry, and leads back to the bracket', () => {
+    const f = setup(), by = from(); f.watch.identify('own-pass');
+    f.watch.open('t1', by); expect(f.last()).toMatchObject({ id: 't1', pass: 'cup-pass' });
+    f.last().drop(); f.watch.again(); expect(f.last()).toMatchObject({ id: 't1', pass: 'cup-pass' });
+    f.watch.others(); expect(by.back).toHaveBeenCalledTimes(1); expect(f.d.showList).not.toHaveBeenCalled();
+  });
+  it('goes back to the bracket when the last place is gone, without a notice in the list', () => {
+    const f = setup(), by = from(); f.watch.open('t1', by);
+    f.last().say({ t: 'error', code: 'full' });
+    expect(by.full).toHaveBeenCalledTimes(1); expect(f.d.showList).not.toHaveBeenCalled();
+    expect(f.watch.list.full).toBe(false); expect(f.watch.match).toBeNull();
+  });
+  it('is nothing to the next match, which comes from the list', () => {
+    const f = setup(), by = from(); f.watch.identify('own-pass'); f.watch.open('t1', by); f.watch.close();
+    f.watch.others(); expect(f.d.showList).toHaveBeenCalledTimes(1);
+    f.watch.open('a'); expect(f.last()).toMatchObject({ id: 'a', pass: 'own-pass' });
+    f.watch.others(); expect(f.d.showList).toHaveBeenCalledTimes(2); expect(by.back).not.toHaveBeenCalled();
+  });
+});

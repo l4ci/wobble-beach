@@ -41,7 +41,11 @@ export interface LiveWatchDeps {
 /** What plays the watched match; `view` is null while there is none. */
 export interface WatchedMatch { readonly view: LiveMatchView | null; start(id: string): void; again(): void; close(): void }
 
+/** A match picked outside the list (#2895): in a tournament between devices. `pass`: who asks. */
+export interface WatchFrom { pass: string; /** Leads back to where it was picked. */ back(): void; /** The last place was gone. */ full(): void }
+
 export interface LiveWatch extends LiveWatchUi {
+  open(id: string, from?: WatchFrom): void;
   /** Another player asks from now on, or nobody who is signed in (null). */
   identify(pass: string | null): void;
 }
@@ -55,7 +59,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   /** Whether the server has live watching, as far as it answered. */
   let there = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
-  let watched: WatchedMatch | null = null, pass: string | null = null;
+  let watched: WatchedMatch | null = null, pass: string | null = null, from: WatchFrom | null = null;
 
   const setList = (next: Partial<LiveMatchesView>): void => { list = { ...list, ...next }; d.changed(); };
   function schedule(): void {
@@ -115,7 +119,18 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
       due();
     },
     retry() { setList({ state: 'loading' }); void load(); },
-    open(id) { list = { ...list, full: false }; d.showMatch(create => { (watched ??= create(d, { pass: () => pass, full() { list = { ...list, full: true }; loadedAt = -Infinity; } })).start(id); }); },
+    open(id, by) {
+      list = { ...list, full: false };
+      d.showMatch(create => {
+        from = by ?? null;
+        (watched ??= create(d, { pass: () => (from ? from.pass : pass), full() {
+          if (from) { from.full(); return; }
+          list = { ...list, full: true }; loadedAt = -Infinity;
+          d.showList();
+        } })).start(id);
+      });
+    },
+    others() { if (from && watched?.view) from.back(); else d.showList(); },
     noPlace() { setList({ full: true }); },
     again() { watched?.again(); },
     close() { watched?.close(); },

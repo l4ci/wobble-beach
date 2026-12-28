@@ -15,7 +15,9 @@ import { matchScoreOf } from '../match-overview';
 import { signalUrlFor } from '../online-service';
 import { createOnlineTournament, type CupLog, type CupPlay, type OnlineTournament } from '../online-tournament';
 import { createWakeLock } from '../wake-lock';
+import type { LiveWatch } from '../live-watch';
 import type { AccountGroup } from './account';
+import { leaveWatched } from './live-watch';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { OnlineGroup } from './online';
@@ -26,8 +28,9 @@ export interface CupInputs {
   account: Pick<AccountGroup, 'identity'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
+  live: Pick<LiveWatch, 'open'>;
   online(): Pick<OnlineGroup, 'onlineActions' | 'look' | 'returns'>;
-  profileScreens: Pick<ProfileScreens, 'cupScreen' | 'lazy'>;
+  profileScreens: Pick<ProfileScreens, 'cupScreen' | 'lazy' | 'watchView'>;
   router(): { show(id: 'm-cup'): void; visible(): string | null };
 }
 
@@ -84,6 +87,12 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
   });
   const seats = cupSeats(sessionStorage), awake = createWakeLock(document, navigator.wakeLock);
   const screen = () => h.profileScreens.cupScreen;
+  const open = (): void => { h.menu.menu.showContainer(); h.router().show('m-cup'); screen().render(); };
+  /** The bracket on screen; from a match that this player watches it is the entry before that one. */
+  const show = (): void => {
+    const { token } = cup.view();
+    h.profileScreens.lazy.when(CUP_DEF.id, () => { leaveWatched(h, open, `/t/${token}`); });
+  };
   const cup = createOnlineTournament({
     now: () => performance.now(),
     later: (run, ms) => setTimeout(run, ms), cancel: timer => { clearTimeout(timer as ReturnType<typeof setTimeout>); },
@@ -97,6 +106,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
       state: () => cupPlay(app), log: () => cupLog(app),
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },
+    watch: (id, pass) => { h.live.open(id, { pass, back: show, full: () => { toast(t('watch.fullText')); show(); } }); },
     changed: () => {
       awake.want(cup.view().phase === 'running');
       if (h.router().visible() !== CUP_DEF.id) return;
@@ -106,7 +116,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
     },
     show: () => {
       if (inMatch(app)) { toast(t('cup.waits')); return; }
-      h.profileScreens.lazy.when(CUP_DEF.id, () => { h.menu.menu.showContainer(); h.router().show('m-cup'); screen().render(); });
+      show();
     },
   });
   document.addEventListener('visibilitychange', () => { cup.visible(!document.hidden); awake.want(cup.view().phase === 'running'); });

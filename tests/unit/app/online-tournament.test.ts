@@ -4,6 +4,7 @@ import { createOnlineTournament, CUP_BACK_MS, type CupPlay } from '../../../src/
 import { SILENT_MS } from '../../../packages/server/src/tournament-rooms';
 import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { SIM_VERSION } from '../../../src/sim/version';
 
 const RULES = { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 as const }, CODE = encodeChallengeRules(RULES)!;
 const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } });
@@ -26,12 +27,12 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
     lose() { this.ended(); }
   }
   const match = { taken: vi.fn(() => false), play: vi.fn(() => { play.phase = 'busy'; }), state: () => play, log: vi.fn(() => ({ seed: 7, length: 9, sum: 3, body: 'x'.repeat(20_000) })), quit: vi.fn(() => { play.phase = 'idle'; }) };
-  const show = vi.fn();
+  const show = vi.fn(), watch = vi.fn();
   const cup = createOnlineTournament({
     now: () => now, later: (run, ms) => { const t = { at: now + ms, run }; timers.push(t); return t; }, cancel: t => { timers.splice(timers.indexOf(t as never), 1); },
     pass: () => Promise.resolve(passes.length ? passes.shift()! : `pass-${sockets.length}`), connect: () => { const s = new FakeSocket(); sockets.push(s); return s; },
     look: () => look('Anna'), seats: { get: t => seats.get(t) ?? null, set: (t, s) => { if (s) seats.set(t, s); else seats.delete(t); } },
-    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, match, changed: () => {}, show,
+    encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, match, watch, changed: () => {}, show,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
   const pass = async (ms: number): Promise<void> => {
@@ -41,13 +42,13 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   };
   const last = () => sockets.at(-1)!;
   const room = (): TourServerMsg => ({ t: 'room', host: 0, places: 4, rules: CODE, players: names.map((n, id) => ({ id, guest: true, on: true, look: look(n) })) });
-  const enter = async (): Promise<void> => {
+  const enter = async (pass?: string): Promise<void> => {
     await settle(); last().open();
-    last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF' }); last().say(room());
+    last().say({ t: 'joined', you: 0, seat: 'seat-seat-seat-seat', token: TOKEN, code: 'ABCDEF', ...(pass && { watch: pass }) }); last().say(room());
   };
   /** Semi-finals of the draw 0..3, both ready to play. */
   const bracket = (...over: Partial<TourMatchView>[]): TourServerMsg => ({ t: 'bracket', seeds: names.map((_, i) => i), matches: Array.from({ length: 4 }, (_, i) => ({ ...open, ...(i < 2 ? { st: 'ready' as const, left: 90_000 } : {}), ...over[i] })) });
-  return { cup, sockets, last, play, match, show, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
+  return { cup, sockets, last, play, match, show, watch, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
 }
 
 describe('the way into a room', () => {
@@ -230,5 +231,43 @@ describe('what the review of #2892 found', () => {
     won(w); await w.pass(CUP_BACK_MS);
     w.last().say(w.bracket(lost, lost, lost)); w.cup.join('other-room-other-room');
     expect(w.cup.view()).toMatchObject({ phase: 'connecting', token: 'other-room-other-room' });
+  });
+});
+
+describe('watching the matches of the others (#2895)', () => {
+  const PASS = 'watch-pass-watch-pass', live = { st: 'live' as const, left: 0 }, done = { st: 'done' as const, left: 0, winner: 0 };
+  const watch = (over: object = {}) => [{ match: 1, id: 'm1', sim: SIM_VERSION, full: false, ...over }];
+  const waiting = async (list?: object[], pass: string | undefined = PASS) => {
+    const w = world(); w.cup.create(settings); await w.enter(pass);
+    w.last().say({ ...w.bracket(done, live), ...(list && { watch: list }) } as TourServerMsg);
+    return w;
+  };
+  it('marks the running matches the server names, and opens one with the pass of this player', async () => {
+    const w = await waiting(watch());
+    expect(w.cup.view().matches.map(m => m.watch)).toEqual([undefined, 'open', undefined, undefined]);
+    w.last().say({ t: 'score', match: 1, score: [3, 1], sets: [0, 0] });
+    expect(w.cup.view().matches[1]).toMatchObject({ watch: 'open', score: [3, 1] });
+    w.cup.watch(1); expect(w.watch.mock.calls).toEqual([['m1', PASS]]);
+    w.cup.watch(0); expect(w.watch).toHaveBeenCalledTimes(1);
+  });
+  it('opens no match without a free place', async () => {
+    const w = await waiting(watch({ full: true }));
+    expect(w.cup.view().matches[1]!.watch).toBe('full');
+    w.cup.watch(1); expect(w.watch).not.toHaveBeenCalled();
+  });
+  it.each([['of another simulation', watch({ sim: SIM_VERSION + 1 })], ['of a server that names none', undefined]])('offers nothing %s', async (_, list) => {
+    const w = await waiting(list);
+    expect(w.cup.view().matches.every(m => m.watch === undefined)).toBe(true);
+    w.cup.watch(1); expect(w.watch).not.toHaveBeenCalled();
+  });
+  it('forgets a match whose result is in', async () => {
+    const w = await waiting(watch());
+    w.last().say(w.bracket(done, { ...done, winner: 2 }));
+    expect(w.cup.view().matches[1]!.watch).toBeUndefined();
+  });
+  it('calls the player back once the next opponent is known, with the full time to press Ready', async () => {
+    const w = await waiting(watch()); w.show.mockClear();
+    w.last().say(w.bracket(done, { ...done, winner: 2 }, {}, { st: 'ready', left: 90_000 }));
+    expect(w.show).toHaveBeenCalledTimes(1);
   });
 });

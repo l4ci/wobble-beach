@@ -16,6 +16,8 @@ export interface CupMatch {
   readonly how: TourHow | null;
   /** The repeat of a match without a clear result. */
   readonly again: boolean;
+  /** This running match can be watched (#2895), or has no place left; absent for every other one. */
+  readonly watch?: 'open' | 'full';
 }
 export interface CupView {
   readonly phase: CupPhase;
@@ -50,6 +52,8 @@ export interface CupUi {
   ban(id: number): void;
   start(): void;
   ready(match: number): void;
+  /** Watches a running match of the others; its close button leads back to the bracket. */
+  watch(match: number): void;
   /** Before the start: gives the place back. While it runs: gives up for good. After it: forgets it. */
   leave(): void;
   retry(): void;

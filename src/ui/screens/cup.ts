@@ -152,7 +152,16 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       // A free pass has a winner, but nobody played it.
       return m.winner === null || r.how === null ? '' : `<span class="match-score">${r.how === 'gone' ? esc(t('cup.byAbsence')) : r.how === 'drawn' ? esc(t('cup.byLot')) : score}</span>`;
     };
-    if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result })}</div>`, [])) return;
+    const watch = (m: Match): string => {
+      const i = tour.order.indexOf(m), may = v.matches[i]?.watch;
+      if (!may) return '';
+      const names = [m.a, m.b].map(p => tour.players[p!]!.name).join(` ${t('screens.replays.vs')} `), label = t(may === 'open' ? 'watch.open' : 'watch.full');
+      return `<button type="button" class="btn" data-watch="${i}" aria-label="${esc(`${label}: ${names}`)}"${may === 'open' ? '' : ' disabled'}>${esc(label)}</button>`;
+    };
+    // Every point draws the bracket again: the focus stays on its button.
+    const held = focusKey(main);
+    if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result, side: watch })}</div>`, [])) return;
+    refocus(main, held);
     const next = main.querySelector('.bracket')!;
     if (scroller) next.scrollLeft = left;
   }
@@ -185,7 +194,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   }
 
   /** The key of the focused control under `host`, so that new markup hands the focus on. */
-  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : '') : null; };
+  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
   function refocus(host: HTMLElement, key: string | null): void {
     if (key === null || host.contains(document.activeElement)) return;
     ((key && host.querySelector<HTMLElement>(key)) || $('cup-back')).focus({ preventScroll: true });
@@ -258,7 +267,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     retry: () => { cup.retry(); },
   };
   el.addEventListener('click', e => {
-    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player;
+    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, watch = closestTarget(e, '[data-watch]')?.dataset.watch;
+    if (watch !== undefined) { cup.watch(Number(watch)); return; }
     if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
   });
