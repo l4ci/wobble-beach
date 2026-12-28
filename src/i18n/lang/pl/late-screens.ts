@@ -405,7 +405,7 @@ export const plLateScreens = {
   "screens.shop.seasonName.weekSpace": "Kosmos",
   "screens.shop.seasonName.weekOcean": "Ocean",
   "screens.shop.seasonName.weekChampions": "Mistrzowie",
-  "screens.shop.seasonName.weekHeroes": "Bohaterowie",
+  "screens.shop.seasonName.weekHeroes": "Herosi",
   "screens.shop.seasonName.weekTime": "Epoki",
   "screens.shop.season.weekFairy": "Tylko w Tygodniu Baśni",
   "screens.shop.season.weekSpace": "Tylko w Tygodniu Kosmosu",
@@ -416,6 +416,6 @@ export const plLateScreens = {
   "screens.inv.week.only": "Tylko w tym tygodniu",
   "screens.inv.week.until": "do niedzieli",
   "screens.inv.week.lastDay": "ostatni dzień",
-  "screens.inv.week.note": "Wraca co roku. Po zakupie zostaje twoja na zawsze.",
+  "screens.inv.week.note": "Ta piłka wraca co roku. Po zakupie zostaje twoja na zawsze.",
   "screens.inv.week.sets": "Zestawy tygodnia",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

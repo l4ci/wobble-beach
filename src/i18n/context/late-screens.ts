@@ -420,6 +420,6 @@ export const ctxLateScreens = {
   'screens.inv.week.only': 'Wardrobe heading over the one ball that is sold only in this theme week. Shown in capitals, max ~24 characters.',
   'screens.inv.week.until': 'Beside that heading: the theme week ends on Sunday evening. Lower case, max ~18 characters.',
   'screens.inv.week.lastDay': 'In place of "until Sunday" on the last day of the theme week. Lower case, max ~18 characters.',
-  'screens.inv.week.note': 'Beside the ball of the theme week. "It" is the ball. Two short sentences, max ~75 characters.',
+  'screens.inv.week.note': 'Beside the ball of the theme week. Name it "the ball" where the grammar needs a gender: the names of the balls differ. Two short sentences, max ~75 characters.',
   'screens.inv.week.sets': 'Wardrobe heading over the costume sets that fit the theme week. Max ~24 characters.',
 } satisfies Record<keyof typeof deLateScreens, string>;

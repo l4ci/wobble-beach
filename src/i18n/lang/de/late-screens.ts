@@ -410,6 +410,6 @@ export const deLateScreens = {
   "screens.inv.week.only": "Nur diese Woche",
   "screens.inv.week.until": "bis Sonntag",
   "screens.inv.week.lastDay": "letzter Tag",
-  "screens.inv.week.note": "Er kommt jedes Jahr wieder. Gekauft bleibt er für immer deiner.",
+  "screens.inv.week.note": "Der Ball kommt jedes Jahr wieder. Gekauft bleibt er für immer deiner.",
   "screens.inv.week.sets": "Sets der Woche",
 } as const satisfies Record<string, Msg>;

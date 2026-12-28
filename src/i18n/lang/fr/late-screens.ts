@@ -416,6 +416,6 @@ export const frLateScreens = {
   "screens.inv.week.only": "Cette semaine seulement",
   "screens.inv.week.until": "jusqu’à dimanche",
   "screens.inv.week.lastDay": "dernier jour",
-  "screens.inv.week.note": "Il revient chaque année. Une fois acheté, il est à toi pour toujours.",
+  "screens.inv.week.note": "Ce ballon revient chaque année. Une fois acheté, il est à toi pour toujours.",
   "screens.inv.week.sets": "Ensembles de la semaine",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;
