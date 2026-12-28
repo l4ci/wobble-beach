@@ -100,7 +100,8 @@ for (const reduced of [false, true]) {
 // #2992 AC-7: the first load holds only the date check. A medal that did not arrive comes with the next visit of the screen.
 test('Weekend medal loads after the home screen and is tried again when its file failed @desktop', async ({ page }) => {
   let blocked = true, asked = 0;
-  await page.route(/weekend-medal-.*\.js/, route => { asked++; return blocked ? route.abort() : route.continue(); });
+  // Every file of the medal: its code and, if the build splits them off, its styles.
+  await page.route(/weekend-medal-/, route => { asked++; return blocked ? route.abort() : route.continue(); });
   await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
@@ -109,5 +110,7 @@ test('Weekend medal loads after the home screen and is tried again when its file
   await expect(page.locator('.weekend-bonus')).toHaveCount(0);
   blocked = false;
   await openPlay(page);
-  await expect(page.locator('#m-sub .weekend-bonus')).toBeVisible();
+  const medal = page.locator('#m-sub .weekend-bonus');
+  await expect(medal).toBeVisible();
+  await expect(medal, 'the medal arrives with its styles').toHaveCSS('position', 'absolute');
 });
