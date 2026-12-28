@@ -38,6 +38,7 @@ function setPlaces(m: MatchState, cfg: MatchConfig): void {
 const SERVE_AT = 0.35, MATE_AT = 0.72;
 
 export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void {
+  setPlaces(m, cfg);
   const { blobs, ball } = m;
   blobs[0].x = 200; blobs[1].x = 600;
   const server = serverOf(m);
@@ -55,7 +56,6 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
 
 /** MatchState part of legacy `newGame()` (host does applyCustomRules, colours, ball style, messages, zoomFx). */
 export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
-  setPlaces(m, cfg);
   const [left, right] = runOf(cfg).start;
   m.score = [left, right]; m.sets = [0, 0]; m.setScores = []; m.server = 0;
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];

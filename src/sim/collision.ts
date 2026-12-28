@@ -3,7 +3,7 @@ import { collideNet } from './ball';
 import { wobble } from './blob';
 import { STAND } from './moves-port';
 import { pickPlan } from './bot';
-import { mateOf, opp, rallyFactor, runOf, sideOf, sizeOf, touchLimit } from './side';
+import { mateCdOf, opp, rallyFactor, runOf, sideOf, sizeOf, touchLimit } from './side';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot } from './math';
@@ -30,7 +30,7 @@ function circleHit(ball: BallState, ballR: number, bounceK: number, rallyK: numb
 export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig, rng: Rng, out: SimEvent[]): void {
   const idx = sideOf(place), b = m.blobs[place]!, ball = m.ball, k = sizeOf(cfg, idx), powerK = cfg.bounceK * runOf(cfg).hit[idx];
   const fromX = ball.x, fromY = ball.y;
-  const mateCd = mateOf(m, place)?.cd ?? 0, fresh = b.cd === 0 && mateCd === 0;   // two teammates at one ball: one touch (#3000)
+  const mateCd = mateCdOf(m, place), fresh = b.cd === 0 && mateCd === 0;   // two teammates at one ball: one touch (#3000)
   // legacy used bitwise `|`: both circles are always tested, upper first
   // Speed-up rally (#1697): this hit is touch `rally + 1`; while the cool-down runs it is the touch already counted. Capped, so the ball never outruns the walls' and the net's reach.
   const rallyK = cfg.speedUp ? rallyFactor(m.stats.rally + (fresh ? 1 : 0)) : 1;
@@ -54,7 +54,7 @@ export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig,
     }
     if (b.x !== priorX) b.vx = 0; // blocked, as at the post; the hit impulse is already set
   }
-  if ((hitUp || hitLow) && b.cd === 0 && mateCd > 0) b.cd = mateCd;   // joins the teammate's touch
+  if ((hitUp || hitLow) && b.cd === 0 && mateCd > 0) b.cd = Math.max(mateCd, 3);   // joins the teammate's touch, and one long contact stays one touch
   if ((hitUp || hitLow) && fresh) {
     b.cd = 8;
     if (ball.lastHitBy !== idx) { m.touches[idx] = 0; m.touches[opp(idx)] = 0; }

@@ -3,7 +3,7 @@ import { GROUND, NET_W } from '../../../src/config/constants';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { blobBallCollision } from '../../../src/sim/collision';
 import type { SimEvent } from '../../../src/sim/events';
-import { restartMatch, stepMatch } from '../../../src/sim/match';
+import { resetPositions, restartMatch, stepMatch } from '../../../src/sim/match';
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { predict } from '../../../src/sim/predict';
@@ -137,10 +137,23 @@ describe('touches of a team (#3000)', () => {
     expect(m.touches).toEqual([2, 0]);
   });
 
-  it('keeps one long contact of both teammates one touch', () => {
+  it('counts a touch after one of the other team, however soon it comes', () => {
+    const { m, touch, wait } = rally();
+    m.touches = [2, 0]; m.ball.lastHitBy = 0;
+    touch(0); wait(2); touch(1); wait(2);
+    expect(touch(2)).toContainEqual(expect.objectContaining({ kind: 'hit', idx: 0, place: 2 }));
+    expect(m.touches).toEqual([1, 0]);
+    expect(m.ball.lastHitBy).toBe(0);
+    wait(8); touch(3); wait(8); touch(1); wait(8);
+    expect(faults(touch(3))).toEqual([]);
+    expect(m.touches).toEqual([0, 3]);
+  });
+
+  // The teammate joins with `left` ticks of the first touch still to run.
+  it.each([7, 2, 1])('keeps one long contact of both teammates one touch (%i ticks left)', left => {
     const cfg = teamConfig(PEOPLE, { moves: 1 }), { m, touch, wait } = rally(cfg);
     for (const b of m.blobs) b.mv!.low = 1;
-    touch(0, 60);
+    touch(0, 60); wait(7 - left);
     for (let i = 0; i < 20; i++) { wait(1); touch(2, 60); }
     expect(m.touches).toEqual([1, 0]);
   });
@@ -197,6 +210,15 @@ describe('a two-player match beside team matches (#3000)', () => {
     restartMatch(m, cfg, rng);
     expect([m.blobs.length, m.bots.length]).toEqual([2, 2]);
     expect(m.blobs.map(b => b.x)).toEqual([200, 600]);
+  });
+
+  it('serves for two when the rules of the menu follow a team match', () => {
+    const { m, rng } = start(teamConfig(BOTS)), cfg = soloConfig();
+    m.score = [1, 0];
+    resetPositions(m, cfg, rng);
+    m.phase = 'serve'; m.timer = 45;
+    expect(() => { for (let i = 0; i < 300; i++) stepMatch(m, cfg, IDLE_FOUR, rng); }).not.toThrow();
+    expect([m.blobs.length, m.bots.length]).toEqual([2, 2]);
   });
 
   it('survives every copy between two and four wobbles', () => {

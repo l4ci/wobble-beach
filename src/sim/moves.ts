@@ -5,7 +5,7 @@ import type { SimEvent } from './events';
 import { hypot } from './math';
 import { STAND, type MovesSim, type Shape } from './moves-port';
 import type { Rng } from './rng';
-import { mateOf, netXOf, sideOf, widthOf } from './side';
+import { mateCdOf, mateOf, netXOf, sideOf, widthOf } from './side';
 import type { BallState, BlobState, Control, InputFrame, MatchConfig, MatchState, MoveState, PerPlace, Place } from './types';
 
 /**
@@ -113,8 +113,8 @@ function passes(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, o
 function hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: number, ny: number, out: SimEvent[]): void {
   const idx = sideOf(place), b = m.blobs[place]!, s = b.mv, ball = m.ball;
   if (!s) return;
-  const mate = mateOf(m, place);   // a contact that joins the teammate's touch (#3000) goes back to the count before that touch
-  if (b.cd === 0) s.smashes = mate?.cd && mate.mv ? mate.mv.smashes : m.stats.smashes[idx];
+  const mate = mateCdOf(m, place) ? mateOf(m, place) : undefined;   // a contact that joins the teammate's touch (#3000) goes back to the count before that touch
+  if (b.cd === 0) s.smashes = mate?.mv ? mate.mv.smashes : m.stats.smashes[idx];
   if (s.spikeT > 0) { spike(m, place, cfg, rallyK, nx, out); return; }
   if (s.diveT > 0) {
     const speed = HIT_SPEED * DIVE_SAVE * cfg.bounceK * rallyK, dx = nx * 0.35, len = hypot(dx, 1);

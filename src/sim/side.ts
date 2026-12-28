@@ -10,10 +10,12 @@ export function opp(s: Side): Side { return s === 0 ? 1 : 0; }
 export const sideOf = (p: Place): Side => (p & 1) as Side;
 /** The teammate of place `p`; none in a match of two. */
 export const mateOf = (m: MatchState, p: Place): BlobState | undefined => m.blobs[p ^ 2];
+/** Ticks the teammate's touch still counts for `p` as well: 0 once the other side has touched the ball. */
+export const mateCdOf = (m: MatchState, p: Place): number => m.ball.lastHitBy === sideOf(p) ? mateOf(m, p)?.cd ?? 0 : 0;
 /** Width of the court and x of the net: wider in a team match (#3000). */
 export const widthOf = (cfg: MatchConfig): number => cfg.team?.w ?? W;
 export const netXOf = (cfg: MatchConfig): number => widthOf(cfg) / 2;
-/** The place that serves. In a team match the teammates take turns: a side scores once between two of its serves. */
+/** The place that serves. In a team match the teammates take turns: within a set, a side has one point more at each of its serves. */
 export const serverOf = (m: MatchState): Place => m.blobs[2] && m.score[m.server] & 1 ? (m.server + 2) as Place : m.server;
 
 /** Run speed factor of side `idx` under catch-up (#1696): 1 while it does not lead in the running set. */
