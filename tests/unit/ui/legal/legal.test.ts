@@ -1,4 +1,5 @@
 // Imprint and privacy pages (#1378): URLs per language, the safe markdown subset and German/English parity.
+import { PLAYTEST_COMMENT_MAX } from '@wobble/shared/protocol';
 import { describe, expect, it } from 'vitest';
 import { openPoints, renderLegal } from '../../../../src/ui/legal/render';
 import { LEGAL_PAGES, legalHref, legalPageHtml } from '../../../../src/ui/legal/pages';
@@ -78,7 +79,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('names the random player number and its unlinked retention in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const stored = section(5), deleted = section(10);
+    const stored = section(5), deleted = section(11);
     if (lang === 'de') {
       expect(stored).toContain('zufällig vergebene Spielernummer');
       expect(deleted).toMatch(/bloße Spielernummer[\s\S]*ohne Verknüpfung[\s\S]*nicht erneut vergeben/);
@@ -90,7 +91,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('2365 describes the public profile, how to make it private and what deletion removes in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const board = section(7), online = section(6), replays = section(8), deleted = section(10);
+    const board = section(7), online = section(6), replays = section(8), deleted = section(11);
     if (lang === 'de') {
       expect(board).toMatch(/öffentliches Profil/);
       for (const shown of ['Stufe', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
@@ -117,7 +118,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('2467 describes friends and the board everyone can read in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const stored = section(5), board = section(7), deleted = section(10);
+    const stored = section(5), board = section(7), deleted = section(11);
     if (lang === 'de') {
       expect(stored).toContain('Freundschaften');
       expect(board).toMatch(/ersten 100, sieht jeder[\s\S]*auch ohne Konto/);
@@ -148,6 +149,19 @@ describe('legal pages', () => {
       expect(board).not.toContain('stays stored until');
       expect(section(4)).toContain('unless your profile is set to “Friends” or “Private”');
       expect(deleted).toMatch(/friendships[\s\S]*friend requests/);
+    }
+  });
+
+  it.each(['de', 'en'] as const)('2982 describes the playtest votes, their limits and how to delete one in %s', lang => {
+    const source = LEGAL_PAGES[lang].privacy.source, section = (number: number) => source.split(`## ${number}. `)[1].split('\n## ')[0];
+    const votes = section(9), kept = section(10);
+    expect(votes).toContain(String(PLAYTEST_COMMENT_MAX));
+    if (lang === 'de') {
+      expect(votes).toMatch(/zufällige Nummer[\s\S]*Name, Konto und IP-Adresse speichere ich nicht dazu[\s\S]*90 Tage nach der letzten Änderung[\s\S]*leere den Kommentar/);
+      expect(kept).toContain('Bewertungen aus dem Playtest: 90 Tage nach der letzten Änderung.');
+    } else {
+      expect(votes).toMatch(/random number[\s\S]*I do not store your name, account or IP address with it[\s\S]*90 days after the last change[\s\S]*clear the comment/);
+      expect(kept).toContain('Playtest ratings: 90 days after the last change.');
     }
   });
 

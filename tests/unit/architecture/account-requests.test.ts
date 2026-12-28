@@ -20,6 +20,8 @@ const EXCEPTIONS: Record<string, { allows: RegExp[]; reason: string }> = {
   'cloud.ts': { allows: [FETCH], reason: 'guest sync: wraps the fetch it hands to cloud-transport.ts (410 fence, pause); adds no header or mode' },
   'online/connect-report.ts': { allows: REQUEST_BUILDING, reason: 'anonymous connect-failure report: no account, credentials omit' },
   'wire/visits.ts': { allows: REQUEST_BUILDING, reason: 'anonymous visit report: no account, credentials omit' },
+  'playtest-votes.ts': { allows: REQUEST_BUILDING, reason: 'anonymous playtest votes (#2982): no account may be tied to them, credentials omit' },
+  'playtest.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to playtest-votes.ts' },
   'host.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the guest cloud and the account cloud adapter' },
   'wire/online-tournament.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the account adapter that asks the match server for a tournament pass' },
   'wire/account.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the account adapters' },

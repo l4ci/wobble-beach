@@ -4,7 +4,7 @@ import { startDeviceExpiry } from './device-expiry';
 import { startDeclinePurge } from './friend-decline-purge';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
+import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -17,6 +17,8 @@ import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
 import { pgConnectOutcomeStore } from './pg-connect-outcome-store';
+import { pgPlaytestStore } from './pg-playtest-store';
+import { startPlaytestPurge } from './playtest-store';
 import { economyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
@@ -50,6 +52,7 @@ if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'che
 // The API must not serve with an epoch open and the switch missing; the restart policy retries until the env is fixed.
 else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|check) failed|^economy switch missing/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
 const limits = loadLimits(process.env);
+const playtestStore = pgPlaytestStore(pool);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
   ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
@@ -61,6 +64,7 @@ const app = await buildApp({
   metrics: { store: pgRoomMetricsStore(pool) },
   visits: { store: pgVisitStore(pool) },
   connectOutcomes: { store: pgConnectOutcomeStore(pool) },
+  playtest: { store: playtestStore, enabled: loadPlaytestVotes(process.env) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,
@@ -80,7 +84,8 @@ await purgeOnStart(store.replays);
 const stopReplayPurge=startReplayPurge(store.replays);
 const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
 const stopDeclinePurge=startDeclinePurge(store.friends);
-app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
+const stopPlaytestPurge=startPlaytestPurge(playtestStore);
+app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); stopPlaytestPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });

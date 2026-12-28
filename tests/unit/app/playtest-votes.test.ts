@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { createPlaytestVotes } from '../../../src/app/playtest-votes';
+import { KEYS } from '../../../src/storage/keys';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+function make(over: { state?: unknown; status?: number; kv?: Map<string, string>; blocked?: boolean; offline?: boolean; newId?: string } = {}) {
+  const kv = over.kv ?? new Map<string, string>(), sent: { url: string; body: { id: string }; credentials: unknown }[] = [];
+  let status = over.status ?? 204, device: 'mouse' | 'tilt' | 'gamepad' = 'mouse';
+  const votes = createPlaytestVotes({
+    origin: 'https://api.test', newId: () => over.newId ?? ID, device: () => device, offline: () => over.offline ?? false,
+    kv: { get: k => { if (over.blocked) throw new Error('blocked'); return kv.get(k) ?? null; }, set: (k, v) => { if (over.blocked) throw new Error('blocked'); kv.set(k, v); } },
+    fetch: (url, init) => {
+      if (init?.method === 'GET') return Promise.resolve(new Response(JSON.stringify('state' in over ? over.state : { votes: true }), { status: 200 }));
+      sent.push({ url: String(url), body: JSON.parse(init!.body as string) as { id: string }, credentials: init!.credentials });
+      return Promise.resolve(new Response(null, { status }));
+    },
+  });
+  return { votes, kv, sent, answer: (s: number) => { status = s; }, steer: (d: typeof device) => { device = d; } };
+}
+const opinion = { votes: { crouch: 'up' as const }, comment: 'Good' };
+
+describe('playtest votes (#2982)', () => {
+  it('offers a vote only when the server takes them', async () => {
+    const offers = async (over: Parameters<typeof make>[0]) => { const { votes } = make(over); await votes.refresh(); return votes.offers(); };
+    expect(await offers({})).toBe('vote');
+    for (const state of [{ votes: false }, {}, null]) expect(await offers({ state })).toBeNull();
+  });
+  it('asks the server again at the next visit when no answer came, and not after one', async () => {
+    let up = false, asked = 0;
+    const votes = createPlaytestVotes({ origin: '', newId: () => ID, device: () => 'mouse', offline: () => false, kv: { get: () => null, set: () => {} },
+      fetch: () => { asked++; return up ? Promise.resolve(new Response('{"votes":true}')) : Promise.reject(new Error('offline')); } });
+    votes.finished('bot'); await votes.refresh();
+    expect([votes.offers(), votes.due()]).toEqual([null, false]);
+    up = true; await votes.refresh(); await votes.refresh();
+    expect([asked, votes.offers(), votes.due(), votes.due()]).toEqual([2, 'vote', true, false]);
+  });
+  it('lets a player who voted delete while the votes are switched off, asks nothing, and offers nothing to others', async () => {
+    const kv = new Map<string, string>();
+    await make({ kv }).votes.send(opinion);
+    const { votes, sent } = make({ kv, state: { votes: false } });
+    await votes.refresh(); votes.finished('bot');
+    expect([votes.offers(), votes.due()]).toEqual(['delete', false]);
+    await votes.send({ votes: {}, comment: '' });
+    expect(sent[0]!.body).toMatchObject({ id: ID, votes: {}, comment: '' });
+    expect(votes.offers()).toBeNull();
+  });
+  it('two tabs share one number: a match left in one tab keeps the vote of the other', async () => {
+    const kv = new Map<string, string>(), a = make({ kv }), b = make({ kv });
+    await b.votes.refresh();
+    await a.votes.send(opinion);
+    b.votes.finished('bot');
+    expect([b.votes.due(), b.votes.last()]).toEqual([false, opinion]);
+    const reloaded = make({ kv, newId: 'another-id' });
+    expect(reloaded.votes.last()).toEqual(opinion);
+    await b.votes.send({ votes: { dive: 'up' }, comment: '' });
+    await reloaded.votes.send({ votes: {}, comment: '' });
+    expect([...b.sent, ...reloaded.sent].map(s => s.body.id)).toEqual([ID, ID]);
+    expect(a.votes.last()).toEqual({ votes: {}, comment: '' });
+  });
+  it('a refusal in one tab does not take back what another tab sent since', async () => {
+    const kv = new Map<string, string>(), a = make({ kv, status: 429 }), b = make({ kv });
+    const refused = a.votes.send({ votes: { dive: 'down' }, comment: '' });
+    await b.votes.send(opinion);
+    await expect(refused).rejects.toThrow();
+    expect(b.votes.last()).toEqual(opinion);
+    expect(b.sent[0]!.body.id).toBe(a.sent[0]!.body.id);
+  });
+  it('a first vote that never left, offline or refused, lets the question come again', async () => {
+    for (const over of [{ offline: true }, { status: 429 }]) {
+      const { votes, sent } = make(over);
+      await votes.refresh(); votes.finished('bot'); expect(votes.due()).toBe(true);
+      await expect(votes.send(opinion)).rejects.toThrow();
+      expect(sent).toHaveLength(over.offline ? 0 : 1);
+      expect(votes.last()).toEqual({ votes: {}, comment: '' });
+      expect([1, 2, 3].map(() => { votes.finished('bot'); return votes.due(); })).toEqual([false, false, true]);
+    }
+  });
+  it('a lost answer leaves one row: the second try and the deletion use the same number', async () => {
+    const rows = new Map<string, unknown>(), kv = new Map<string, string>();
+    let n = 0, lose = true;
+    const device = () => createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', offline: () => false, kv: { get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); } },
+      fetch: (_url, init) => {
+        const { id, votes, comment } = JSON.parse(init!.body as string) as { id: string; votes: object; comment: string };
+        if (Object.keys(votes).length || comment) rows.set(id, votes); else rows.delete(id);
+        return lose ? Promise.reject(new Error('lost')) : Promise.resolve(new Response(null, { status: 204 }));
+      } });
+    await expect(device().send(opinion)).rejects.toThrow();
+    lose = false;
+    const reloaded = device();
+    expect(reloaded.last()).toEqual(opinion);
+    await reloaded.send({ votes: { dive: 'up' }, comment: '' });
+    expect([...rows.keys()]).toEqual(['id-1']);
+    await reloaded.send({ votes: {}, comment: '' });
+    expect(rows.size).toBe(0);
+  });
+  it('asks after the first finished match, then after every third, and never again once voted', async () => {
+    const { votes } = make(), asked: boolean[] = [];
+    await votes.refresh();
+    expect(votes.due()).toBe(false);
+    for (let i = 0; i < 7; i++) { votes.finished('bot'); asked.push(votes.due()); expect(votes.due(), 'once per match').toBe(false); }
+    expect(asked).toEqual([true, false, false, true, false, false, true]);
+    await votes.send(opinion);
+    for (let i = 0; i < 6; i++) { votes.finished('bot'); expect(votes.due()).toBe(false); }
+  });
+  it('sends the thumbs, the comment, the kind of device, bot or online and one random number, and nothing else', async () => {
+    const { votes, sent, steer } = make();
+    steer('tilt'); votes.finished('online');
+    await votes.send({ votes: { crouch: 'up' }, comment: ' a\tb\r\nc ' });
+    expect(sent).toEqual([{ url: 'https://api.test/playtest/votes', credentials: 'omit', body: { id: ID, device: 'touch', mode: 'online', votes: { crouch: 'up' }, comment: 'a b\nc' } }]);
+  });
+  it('remembers the last opinion on this device, and forgets it when it is taken back', async () => {
+    const kv = new Map<string, string>();
+    await make({ kv }).votes.send(opinion);
+    const later = make({ kv });
+    expect(later.votes.last()).toEqual(opinion);
+    await later.votes.send({ votes: {}, comment: '' });
+    expect((later.sent[0]!.body as { id: string }).id).toBe(ID);
+    expect(make({ kv }).votes.last()).toEqual({ votes: {}, comment: '' });
+    expect(kv.get(KEYS.playtest)).not.toContain(ID);
+  });
+  it('fails when the server refuses, and keeps the earlier opinion', async () => {
+    const { votes, answer } = make();
+    await votes.send(opinion);
+    answer(429);
+    await expect(votes.send({ votes: { dive: 'down' }, comment: '' })).rejects.toThrow();
+    expect(votes.last()).toEqual(opinion);
+  });
+  it('keeps its own copy when the storage can be read but not written', async () => {
+    const ids: string[] = [];
+    let n = 0;
+    const votes = createPlaytestVotes({ origin: '', newId: () => `id-${++n}`, device: () => 'mouse', offline: () => false, kv: { get: () => '{"played":2}', set: () => { throw new Error('full'); } },
+      fetch: (_url, init) => { ids.push((JSON.parse(init!.body as string) as { id: string }).id); return Promise.resolve(new Response(null, { status: 204 })); } });
+    await votes.send(opinion); expect(votes.last()).toEqual(opinion);
+    await votes.send({ votes: {}, comment: '' });
+    expect(ids).toEqual(['id-1', 'id-1']);
+  });
+  it('works without storage and with broken storage', async () => {
+    const { votes, sent } = make({ blocked: true });
+    await votes.refresh();
+    votes.finished('bot'); expect(votes.due()).toBe(true);
+    await votes.send(opinion); expect(sent).toHaveLength(1);
+    expect(make({ kv: new Map([[KEYS.playtest, '{"id":5,"votes":{"x":1}}']]) }).votes.last()).toEqual({ votes: {}, comment: '' });
+  });
+});

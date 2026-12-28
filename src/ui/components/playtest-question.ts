@@ -30,7 +30,7 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
   const $ = <E extends HTMLElement = HTMLElement>(s: string): E => dialog.querySelector<E>(s)!;
   const later = $<HTMLButtonElement>('#pq-later'), send = $<HTMLButtonElement>('#pq-send'), ok = $<HTMLButtonElement>('#pq-ok'), text = $<HTMLTextAreaElement>('#pq-text');
   const modal = nativeDialog(dialog, { dismiss: () => modal.close(), dimTap: true });
-  let votes: PlaytestVotes = {};
+  let votes: PlaytestVotes = {}, sent = false;
   function draw(thanks: boolean): void {
     $('.pq-ask').hidden = later.hidden = send.hidden = thanks;
     $('.pq-thanks').hidden = ok.hidden = !thanks;
@@ -40,7 +40,10 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
       b.setAttribute('aria-pressed', String(votes[move] === b.dataset.vote));
       b.setAttribute('aria-label', t(up ? 'playtest.up' : 'playtest.down', { move: t(`playtest.${move}`) }));
     }
-    send.disabled = Object.keys(votes).length === 0 && !text.value.trim();
+    // Sending nothing takes back what the server holds, so it is possible only when there is something.
+    // While the votes are switched off the server only deletes.
+    const empty = Object.keys(votes).length === 0 && !text.value.trim();
+    send.disabled = empty ? !sent : port.offers() !== 'vote';
   }
   dialog.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.pq-thumb');
@@ -54,13 +57,13 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
   ok.addEventListener('click', () => modal.close());
   send.addEventListener('click', () => {
     send.disabled = true; $('.pq-error').hidden = true;
-    void port.send({ votes: { ...votes }, comment: text.value.trim() }).then(() => { draw(true); ok.focus(); }, () => { draw(false); $('.pq-error').hidden = false; });
+    void port.send({ votes: { ...votes }, comment: text.value.trim() }).then(() => { draw(true); ok.focus(); }, () => { sent = true; draw(false); $('.pq-error').hidden = false; });   // the server may hold it now: an empty answer must go out too
   });
   return {
     open(): void {
       if (dialog.open) return;
       const last = port.last();
-      votes = { ...last.votes }; text.value = last.comment;
+      votes = { ...last.votes }; text.value = last.comment; sent = Object.keys(votes).length > 0 || last.comment !== '';
       applyI18n(dialog); $('.pq-error').hidden = true; draw(false);
       paintModeScenes(dialog, null);
       modal.show($('.pq-thumb'));
