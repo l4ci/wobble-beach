@@ -49,19 +49,19 @@ it('leaves the visitors of the old beach out of the start and of the arenas', ()
   expect(drawings(reached(['src/render/arenas/index.ts']))).toEqual([]);
 });
 
-// The styles of late screens stay out of the first load too (#3046): the menu must not need a rule of them.
-it('keeps the styles of late screens out of the start, and no start code uses them', () => {
+// The styles of late screens stay out of the first load too (#3046): neither the menu nor a match, whose code loads later without waiting for them, may need a rule of them.
+it('keeps the styles of late screens out of the start, and no code without a wait uses them', () => {
   const sheets = (file: string): string[] => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').matchAll(/^@import '\.\/([^']+)';/gm)].map(m => m[1]);
   const late = sheets('late.css');
   expect(late).toContain('screens/leaderboard.css');
   expect(sheets('index.css').filter(file => late.includes(file))).toEqual([]);
-  const code = [...START].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
-  const inStart = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
+  const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
+  const inUse = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
   const shown = late.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
     .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer)\b/.test(selector))
     // `you` marks the own row of a ranking; the start names it for other things. `#replay-toggle` stands in the replay viewer.
     .filter(selector => selector !== '.you small' && !selector.startsWith('#replay-toggle'))
-    .filter(selector => (selector.match(/[.#][a-z][\w-]*/gi) ?? []).every(inStart)).map(selector => `${file}: ${selector}`));
+    .filter(selector => (selector.match(/[.#][a-z][\w-]*/gi) ?? []).every(inUse)).map(selector => `${file}: ${selector}`));
   expect(shown).toEqual([]);
 });
 
