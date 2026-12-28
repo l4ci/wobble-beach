@@ -7,7 +7,7 @@ import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as HAIR_TINT_TABLE, PATTERN_IDS } 
 import { COUNTRY_CODES } from '../../src/data/countries';
 import { ITEMS as ITEM_DEFS, ITEM_SLOT_ORDER } from '../../src/data/items';
 import { THEME_WEEK_IDS } from '../../src/config/sky';
-import { THEME_WEEKS } from '../../src/data/theme-weeks';
+import { OPEN_WEEKS, THEME_WEEKS } from '../../src/data/theme-weeks';
 import { INPUT_ORDER } from '../../src/profile/input-selection';
 import { STAT_ICON_IDS } from '../../src/config/icon-ids';
 import { QUEST_ICONS } from '../../src/render/icons/quest-registry';
@@ -88,7 +88,7 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/data/economy.ts#registry:BOT_FACTOR.*computed', 'Gold multiplier per bot level read by profile/economy.ts; the UI renders only the computed award totals of the game-over screen, never this table.'),
   exclusion('src/config/sky.ts#registry:SEASON_IDS.*computed', 'Joins HOLIDAY_IDS and THEME_WEEK_IDS for the wire and save codecs; the members of both lists are mapped one by one.'),
   ...Object.keys(THEME_WEEKS).map(year => exclusion(`src/data/theme-weeks.ts#registry:THEME_WEEKS.${year}`, 'Calendar row: the Mondays of the theme weeks of one year. It has no markup; tests/unit/data/theme-weeks.test.ts checks every row.')),
-  // A theme week draws nothing until its ball and sets are in the game (`OPEN_WEEKS`); the step that opens a week moves its two lines to the wardrobe case that shows it.
-  ...THEME_WEEK_IDS.flatMap(id => ['state:ThemeWeekId', 'registry:THEME_WEEK_IDS'].map(domain => exclusion(`src/config/sky.ts#${domain}.${id}`, 'Dated theme week that is not open yet (OPEN_WEEKS in data/theme-weeks.ts): activeSeasons never returns it, so no screen shows it. It swaps no scenery (tests/unit/fx/scenery-plan.test.ts).'))),
+  // An open week is shown by `wardrobe-theme-week` (cases/wardrobe.decl.ts); a week draws nothing until its ball and sets are in the game (`OPEN_WEEKS`).
+  ...THEME_WEEK_IDS.filter(id => !OPEN_WEEKS.includes(id)).flatMap(id => ['state:ThemeWeekId', 'registry:THEME_WEEK_IDS'].map(domain => exclusion(`src/config/sky.ts#${domain}.${id}`, 'Dated theme week that is not open yet (OPEN_WEEKS in data/theme-weeks.ts): activeSeasons never returns it, so no screen shows it. It swaps no scenery (tests/unit/fx/scenery-plan.test.ts).'))),
   exclusion('src/ui/components/logo.ts#registry:SPIN.stop', 'Logo spin physics constant (rest threshold); changes motion speed only, no distinct visual state.'),
 ];

@@ -18,7 +18,7 @@ export const BALL_IDS = [
   'ball:robot',
   'ball:hearts', 'ball:fireworks', 'ball:luckycoin', 'ball:sushi', 'ball:dragonfruit', 'ball:lollipop',
   'ball:stitched', 'ball:bowling', 'ball:marble', 'ball:vinyl', 'ball:yarn', 'ball:turtle', 'ball:ladybird',
-  'ball:hedgehog', 'ball:galaxy', 'ball:ringedplanet', 'ball:saucer', 'ball:honeycomb', 'ball:dragonegg', 'ball:tyre', 'ball:haybale', 'ball:fossil',
+  'ball:hedgehog', 'ball:galaxy', 'ball:ringedplanet', 'ball:saucer', 'ball:honeycomb', 'ball:dragonegg', 'ball:tyre', 'ball:haybale', 'ball:fossil', 'ball:frogking',
 ] as const;
 /** Frozen numeric choices of the historical save format; appended skins use owned string IDs. */
 export const LEGACY_BALL_COUNT = 19;

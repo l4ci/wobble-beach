@@ -108,6 +108,7 @@ export const ctxGame = {
   'ball.tyre': ballName + ' The wheel of a racing car, with its tyre.',
   'ball.haybale': ballName + ' A round bale of straw, seen from the side.',
   'ball.fossil': ballName + ' A spiral shell (ammonite) turned to stone.',
+  'ball.frogking': 'Ball sold only in Fairy Tale Week: the golden ball of the tale "The Frog King", with a green crown. Max ~24 characters.',
   "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
   "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
   "hud.speedup": "HUD line: how much faster the ball flies in the running rally (speed-up rally). {n} is a percentage. Keep under 14 characters.",

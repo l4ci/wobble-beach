@@ -352,6 +352,11 @@
   .inv-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
   .inv-setsec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
   .inv-setsec:first-child{margin-top:0}
+  /* Theme week (#2950): the end in words beside the heading, a note beside the one ball. */
+  .inv-week-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .inv-week-head small{font-size:.8em;font-weight:600;text-transform:none;letter-spacing:0}
+  .inv-week-note{grid-column:2/-1;align-self:center;margin:0;font-size:.875rem;line-height:1.35;font-weight:600;color:var(--ink)}
+  .inv-scaled .inv-week-note{font-size:1.0625rem}
   .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
   .inv-set-prices s{color:var(--text-hint)}
   /* Each price stays whole; a narrow card puts the old price on its own line instead of splitting "190 / Gold" (#2512). */

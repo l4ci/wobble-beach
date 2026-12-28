@@ -106,6 +106,7 @@ export const itGame = {
   'ball.tyre': 'Pneumatico da corsa',
   'ball.haybale': 'Balla di fieno',
   'ball.fossil': 'Fossile',
+  "ball.frogking": "Palla del Re Ranocchio",
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",
