@@ -27,7 +27,7 @@ export interface SignalLifecycle {
   /** A new socket: nothing was announced on it yet, and the match flag is watched while it is open. */
   open(): Signaling;
   close(): void;
-  /** The player leaves the room: the server hears it, then the socket closes. A socket that closes without it may belong to a match that goes on. */
+  /** The player leaves the room: the server hears it, then the socket closes. */
   leave(): void;
   /**
    * Tries a new socket beside `old`, which may be dead, and changes to it only when it opens (`replaced` runs first). Until then

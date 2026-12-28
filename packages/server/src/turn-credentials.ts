@@ -11,10 +11,7 @@ export type TurnRefusal = 'address' | 'global';
 export type TurnLimit = 'requests' | 'network' | 'budget' | 'seats';
 /** `heldAt`: when a seat last used it; read only for Cloudflare. */
 interface Issued extends RelayAccess { address: string; heldAt: number }
-/**
- * A seat with relay access. A socket that went without a `leave` says nothing about the match between the two players, so such a seat has two ends:
- * `countUntil`, when it stops counting for the limits and the month, and `until`, when its access may be ended.
- */
+/** A seat with relay access. `countUntil` and `until`: set when a player of its room disconnects. */
 interface Seat { address: string; countUntil?: number; until?: number }
 
 /** Requests per address within the rolling window. One queue in time order holds all of them, so dropping the old ones reads only those and the oldest one that stays. */
@@ -105,9 +102,9 @@ export function createTurnCredentials(config: TurnConfig | undefined, now: () =>
     prepare(): void { cloudflare?.refill(); },
     /** A player left the room of these seats. */
     leave(...keys: string[]): void { for (const key of keys) seats.delete(key); },
-    /** The room of these seats is gone; a lost seat keeps its access and stops counting soon. */
+    /** The room of these seats is gone. */
     drop(...keys: string[]): void { for (const key of keys) { const seat = seats.get(key); if (seat?.until === undefined) seats.delete(key); else seat.countUntil ??= now() + SEAT_HOLD_MS; } },
-    /** A socket of these seats is gone and the match may go on, for `longestMs` at most. They count while a player is still `connected`, or for `SEAT_HOLD_MS`. */
+    /** A player of these seats disconnected; `connected`: the other one is still there. */
     lost(connected: boolean, longestMs: number, ...keys: string[]): void {
       const time = now();
       for (const key of keys) { const seat = seats.get(key); if (seat) { seat.until = time + longestMs; seat.countUntil = connected ? undefined : time + SEAT_HOLD_MS; } }

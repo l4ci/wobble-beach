@@ -154,7 +154,7 @@ export const CLOUDFLARE_SPARES = 4;
 export const TURN_SEATS_TOTAL = 200;
 export const TURN_SEATS_PER_ADDRESS = 20;
 export const TURN_SEATS_PER_NETWORK = 28;
-/** How long a seat still counts after the last player of its room lost the connection without leaving. */
+/** Hold time of a seat after its room lost both players. */
 export const SEAT_HOLD_MS = 15 * 60_000;
 
 /**
