@@ -50,14 +50,14 @@ const wardrobeNew: LibraryCase = {
   },
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
-async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; ownSets?: ScreenOptions['ownSets']; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
+async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; ownSets?: ScreenOptions['ownSets']; owned?: readonly string[]; gold?: number; xp?: number; remaining?: number }): Promise<void> {
   const [{ mountInventory }, { wearItem }, model] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
     screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], ownSets: options.ownSets, gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
   // The default buy and set ports read the seasons from the model's query.
-  Object.assign(model.ctx.query, { itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 });
+  Object.assign(model.ctx.query, { itemSeasons: () => options.seasons, itemSeasonRemaining: () => options.remaining ?? 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 });
   const { live } = options;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
@@ -147,6 +147,32 @@ const wardrobeShowcases: LibraryCase[] = [
       { state: 'season-items', selector: '#inv-grid .inv-tile [data-part="heartantennae"]' },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['valentine'], tab: 'seasonal:valentine' }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-theme-week'), title: 'Wardrobe · Fairy Tale Week · new player',
+    description: `A theme week (#2950) stands first in the categories, with its ball as the picture. It shows the ball that is sold only now, then every set of the week. This player is at level 1: the ball costs 110 gold and needs no level, the sets show the level they need. ${NOTE}`,
+    expectations: [
+      { state: 'week-first', selector: '#inv-cats > [data-chip="seasons"]:first-child.on img.cat-art', absent: '#inv-subcats:not([hidden])' },
+      { state: 'until-sunday', selector: '#inv-grid > .inv-week-head #inv-countdown[data-season="weekFairy"]', text: () => t('screens.inv.week.until') },
+      { state: 'week-ball', selector: '#inv-grid > .inv-week-head + .inv-tile.locked:has([data-part="ball:frogking"]) + .inv-week-note' },
+      { state: 'week-sets', selector: '#inv-grid > #inv-season-sets + [data-set="unicorn"] + [data-set="wizard"] + [data-set="dragon"]:last-child' },
+      { state: 'set-level', selector: '#inv-grid [data-set="dragon"] .inv-lock' },
+      { state: 'week-ball-bought', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:frogking"])', act: () => {
+        if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="ball:frogking"])')) { click('#inv-grid [data-part="ball:frogking"]'); click('#inv-buy'); }
+      } },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekFairy'], tab: 'seasonal:weekFairy', gold: 640, xp: 0 }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-theme-week-last-day'), title: 'Wardrobe · Fairy Tale Week · last day, owned',
+    description: `The Sunday of a theme week (#2950): "last day" in place of "until Sunday". The player owns the ball and the wizard set and has the level for the others. ${NOTE}`,
+    expectations: [
+      { state: 'last-day', selector: '#inv-countdown', text: () => t('screens.inv.week.lastDay') },
+      { state: 'week-ball-owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:frogking"])' },
+      { state: 'week-set-owned', selector: '#inv-grid [data-set="wizard"].complete [data-wear-set="wizard"]' },
+      { state: 'week-set-buyable', selector: '#inv-grid [data-set="unicorn"] .inv-set-prices', absent: '#inv-grid .inv-set .inv-lock' },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekFairy'], tab: 'seasonal:weekFairy', remaining: 5 * 3600000, owned: ['ball:frogking', 'wizard', 'wizardbeard', 'wizardrobe'] }),
   },
 ];
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }, seasons?: readonly import('../../../src/data/seasons').SeasonId[]): Promise<void> {

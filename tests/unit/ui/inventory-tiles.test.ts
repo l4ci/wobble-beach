@@ -585,6 +585,27 @@ it('season expiry clears its trial, falls through to the next active season, and
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('a theme week shows its ball first with the end in words, then its sets with their locks (#2950)', () => {
+  vi.useFakeTimers();
+  let remaining = 2 * 86_400_000;
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['weekFairy'], itemSeasonRemaining: () => remaining },
+  });
+  m.screen.show({ tab: 'seasonal:weekFairy' });
+  const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
+  const order = ['Nur diese Woche', 'bis Sonntag', 'data-part="ball:frogking"', 'Sets der Woche', 'data-set="unicorn"', 'data-set="wizard"', 'data-set="dragon"'].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(html.slice(at('data-set="dragon"'))).toContain('inv-lock');
+  expect(m.cats.innerHTML).toContain('Märchen');
+  remaining = 86_400_000 - 1000;
+  vi.advanceTimersByTime(1000);
+  expect(m.get('inv-countdown').textContent).toBe('letzter Tag');
+  m.screen.el.hidden = true;
+  vi.advanceTimersByTime(1000);
+});
+
 it('Sets selects an incomplete set in the canonical purchase bar and keeps complete sets wearable (#2296)', () => {
   const chef = COSMETIC_SETS.find(s => s.id === 'chef')!;
   const buySet = vi.fn(() => true), equipSet = vi.fn();

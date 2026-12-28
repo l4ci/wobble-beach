@@ -107,6 +107,7 @@ export const daGame = {
   'ball.tyre': 'Racerdæk',
   'ball.haybale': 'Høballe',
   'ball.fossil': 'Fossil',
+  "ball.frogking": "Frøkongens kugle",
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",
