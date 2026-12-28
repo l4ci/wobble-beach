@@ -56,7 +56,7 @@ function fakeLink() {
     onClose(cb: () => void) { cbs.push(cb); return () => {}; },
     pairType: (): Promise<'host'> => Promise.resolve('host'),
     path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }),
-    onWeak: () => () => {}, silentMs: () => 0, remoteFingerprint: 'sha-256 PEER',
+    onWeak: () => () => {}, heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: 'sha-256 PEER',
   };
 }
 

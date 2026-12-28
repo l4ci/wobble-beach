@@ -31,7 +31,7 @@ Mode selection shows the event name, fixed rules and remaining time. Events chan
 
 The versioned `@wobble/shared` catalogue, week calculation and test vectors define six presets: Jupiter (gravity 1.4), Moon (0.7), small ball (0.7), large Moon ball (gravity 0.7, size 1.6), small ball at speed 0.75 and Jupiter at speed 0.75. Each plays one set to 15, win by two, maximum three contacts. Deterministic shuffling uses each preset once per six-week block without adjacent repeats across blocks. Published catalogue versions are immutable: version 1 had Moon and the large Moon ball at gravity 0.55; version 2 (#2492) plays them at 0.7 and keeps the schedule. A week has exactly one version (`isEventPlaylist` checks the identity against its week): every week before Monday 2026-12-28 00:00 UTC (`EVENT_SWITCH_MS`) is version 2; from that Monday on, version 3 draws from fourteen presets, the six above plus Heat-up, Blitz, Giants, Ants, Trampoline, Moon wall (gravity 0.7, net 1.3), Smash court and Rubber ball (#2441), in shuffled blocks of fourteen weeks that show each mode once; the switch week shows one of the new modes. Version 2 weeks stay byte for byte, so stored identities and quest boards of past weeks stay valid. A client and a server of different versions cannot read each other's event identity. Online, `event-info` fails to parse and event play is unavailable. A signed-in released tab still shows its own local event; its bot ticket request after the switch carries the identity of the old schedule (version 2 for a version 3 week), which the new server refuses as an invalid ticket (`isMatchTicketRequest` checks `isEventPlaylist`), so that player gets the start-refusal notice. A new client against an old server loses online event play the same way. Quick match and ranked queues are keyed by build and the handshake refuses mixed builds, so two builds never play one match. The ticket route still stores the old Moon gravity 0.55 from a released client (it simulated that value); saved Custom settings and stored Moon quests with 0.55 read as 0.7. Rules also support net height, bounce, Wobble size, Golden Point, time limit, catch-up help, rally speed and jump strength; version 1 presets use none.
 
-After match end, disconnected event-room seats remain reserved for 60 seconds for reconnection/result agreement; other players receive "Room full".
+After match end, disconnected event-room seats remain reserved for 60 seconds for reconnection/result agreement, except when a player leaves on purpose; other players receive "Room full".
 
 Event matchmaking never silently switches to standard quick match: an empty queue offers bots or an explicit switch. Before offering online play, `event-info` confirms server support and the current event. Old/unreachable servers show an error; bots remain available. Code rooms receive server rules. Both peers validate week, catalogue version, event ID and every rule during handshake; an event must never silently become an ordinary match.
 
@@ -86,11 +86,12 @@ Results stay local to profiles; signalling stores none. Departure scoring requir
 
 The match keeps its link until another one works. A second connection is prepared, beside the old one, when
 
+- play has stood still for 800 ms because inputs of the other side are missing, about 1 second after the last one (`EARLY_WAIT_MS`, [below](#an-early-second-connection-2970));
 - ICE says `disconnected` for 1 second (`ICE_WEAK_MS`). Chromium says so about 5.5 seconds after the path died on one side and 7.5 seconds on the other;
 - the other player asks for it (`ready` on the signalling socket), so the first side that notices starts it on both, as long as both signalling sockets work;
 - the signalling socket dies during play and nothing arrives from the other player for 1 second, as when a phone leaves its Wi-Fi.
 
-The match changes over when the new connection is open; both sides then `sync`. If the old path comes back first, a side that had seen the loss ends its attempt and stays on the old link. A side that was only asked listens on until its attempt runs out (15 seconds at most), and the match changes over if a new connection opens in that time. After 4 seconds of `disconnected` a side gives the old link up: it closes it, the 60 seconds start, and the same attempt goes on. The other side cannot go back to a closed link, so both meet on the new one, also when the old path returns just then. A path that is away for 1 to 3 seconds starts no connection. The match can still stand longer than the gap, because the browser waits longer before each resend (3 seconds away: about 5.7 seconds).
+The match changes over when the new connection is open and has carried a message: each side sends a `netPing` with `n: 0`, which asks for no answer, as soon as its end is open. Both sides then `sync`. If the old path comes back first, a side that had seen the loss ends its attempt and stays on the old link. Once its end of the new connection is open it no longer ends the attempt, because the other side may have changed over already. A side that was only asked listens on until its attempt runs out (15 seconds at most), and the match changes over if a new connection opens in that time. After 4 seconds of `disconnected` a side gives the old link up: it closes it, the 60 seconds start, and the same attempt goes on. The other side cannot go back to a closed link, so both meet on the new one, also when the old path returns just then. A path that is away for less than 1 second starts no connection.
 
 A player who joins with the token of its own seat gets that seat at once, also while the server still holds the dead socket (up to 20 seconds, two pings). This holds only for a room with both players. If a socket looks open but the server does not answer within 3 seconds, the client opens another one beside it, one at a time, and changes over when that one opens.
 
@@ -102,7 +103,29 @@ Measured in Chromium with a cut UDP path, `tests/engines/network-gap.spec.ts`, s
 | Path gone, both signalling sockets alive | 10.5 s | 7.3 s |
 | One player left the network, the server still holds the old socket | 17.8 to 18.0 s | 1.7 s |
 
-A real change of networks can only be measured on a phone.
+A real change of networks can only be measured on a phone. The first row is from before #2970.
+
+### An early second connection (#2970)
+
+When data is lost, the browser sends it again after a wait that doubles up to 3 seconds. The path can be back for that long before the match goes on. A message on the same channel, or a second channel on the same connection, waits too. A new connection does not, so one is prepared before ICE notices the loss (`src/app/online/early-link.ts`). It needs no new message type.
+
+- It reads the wait of the match for inputs, not the silence of the link: when only one direction is lost, a ping still arrives every second.
+- One try at a time, and at least 10 seconds from the end of one to the start of the next (`EARLY_PAUSE_MS`). All early tries of a device together ask for at most 5 connections in a match (`EARLY_MAX`), and a repeat after a failure counts. After that only the other reasons above start a connection.
+- That limit covers only what a device starts itself here. A search that the other player asks for (`ready`) or that ICE starts is not counted. As before, it lasts 15 seconds at most and tries again 0.5 seconds after a failure, so about 30 connections, one after the other.
+- When play goes on over the old link, the try ends, unless ICE still says `disconnected`.
+- A device has at most two connections at once, the old one and one try, as before #2970. Each asks for one relay allocation per TURN address, so with the two in `deploy/.env.example` (UDP and TCP) that is at most 4 requests per device. coturn grants 2 per address identity and refuses the rest. A try that gets no relay can still open a direct connection; if it opens none, the match stays on the old link. A relayed match may therefore gain nothing, because both relay places of the address can be in use already. This was not measured.
+
+Measured in Chromium with a 50 ms round trip (`tests/engines/network-gap.spec.ts`), time from the return of the path until play runs again, the slowest side and direction:
+
+| Path away for | Before | After |
+| --- | ---: | ---: |
+| 2 s | 0.99 s | 0.38 s |
+| 3 s | 2.98 s | 0.49 s |
+| 5 s | 0.98 s | 0.36 s |
+| 6 s | 3.02 s | 0.36 s |
+| 2 / 3 / 5 / 6 s, one player without any network | 0.91 / 2.92 / 0.92 / 2.96 s | 0.98 / 1.61 / 0.35 / 0.37 s |
+
+The gain needs signalling. A phone without any network loses that too, and its TCP connection also waits before it sends again. In the last row the test holds the signalling socket back for a modelled TCP wait, so on a phone it can take longer. The match goes on over whichever connection comes first.
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
 ### When a page is closed or crashes (#2964)
@@ -194,9 +217,9 @@ What the client does:
 
 ## TURN relay and shared addresses
 
-The server names its own STUN server in the first message of every signalling socket (`stun`). It needs no login and no relay place ([deploy.md](deploy.md#stun-for-direct-connections-2935)).
+The server names a STUN server in the first message of every signalling socket (`stun`). It needs no login and no relay place. One setting decides whether STUN and relay are our own or Cloudflare's; [deploy.md](deploy.md#cloudflare-relay-3004) lists the limits of each.
 
-Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests, one live credential and two relay allocations. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).
+Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address may make at most 240 credential requests/hour, enough for two players behind it to play 15 matches with reconnects and reloads. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those requests and one live credential. On our own relay they also share two relay allocations; on Cloudflare's, five players per address can have relay access at the same time. One IPv6 /56 network has at most 20 addresses with a live credential. Beyond the limit, connections use STUN only and may fail on restrictive networks; the game then says that no relay is free for this network, and says "Relay full" only when the relay is full. Operations: [docs/deploy.md](deploy.md).
 
 ## Online inactivity (AFK)
 

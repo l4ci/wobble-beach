@@ -84,6 +84,10 @@ services:
     environment:
       DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
       TRUST_PROXY: "loopback,uniquelocal"
+      # Which relay and STUN server players use (#3004): empty or own = coturn below, cloudflare = Cloudflare (docs/deploy.md, "Cloudflare relay").
+      TURN_PROVIDER: ${TURN_PROVIDER:-}
+      CLOUDFLARE_TURN_KEY_ID: ${CLOUDFLARE_TURN_KEY_ID:-}
+      CLOUDFLARE_TURN_KEY_SECRET: ${CLOUDFLARE_TURN_KEY_SECRET:-}
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
       # STUN for direct connections (#2935). Empty = the host and port of TURN_URLS: coturn answers STUN there without a login.

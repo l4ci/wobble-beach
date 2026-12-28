@@ -3,10 +3,11 @@ import type { Msg } from '../../types';
 
 export const enScreens = {
   'screens.weekend.title': 'Weekend Bonus',
-  'screens.weekend.rewards': '×{factor} XP + Gold',
-  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} Gold',
+  'screens.weekend.badge': 'Weekend',
   'screens.weekend.open': 'Show the Weekend Bonus details',
-  'screens.weekend.rule': 'Saturday and Sunday (UTC), every match pays ×{factor} XP and gold.',
+  'screens.weekend.rule': 'Every match, Saturday and Sunday (UTC).',
   "screens.fullscreen.homeHint": "Add this page to your home screen to play without the browser bars.",
   "screens.settings.fullscreen": "Fullscreen",
   "screens.fullscreen.title": "Play in fullscreen?",

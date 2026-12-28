@@ -3,10 +3,11 @@ import type { Msg } from '../../types';
 
 export const trScreens = {
   'screens.weekend.title': 'Hafta sonu bonusu',
-  'screens.weekend.rewards': '×{factor} XP + altın',
-  'screens.weekend.badge': 'Hafta sonu ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} altın',
+  'screens.weekend.badge': 'Hafta sonu',
   'screens.weekend.open': 'Hafta sonu bonusu ayrıntılarını göster',
-  'screens.weekend.rule': 'Cumartesi ve pazar (UTC) her maç ×{factor} XP ve altın kazandırır.',
+  'screens.weekend.rule': 'Her maç, cumartesi ve pazar (UTC).',
   "screens.fullscreen.homeHint": "Tarayıcı çubukları olmadan oynamak için bu sayfayı ana ekranına ekle.",
   "screens.settings.fullscreen": "Tam ekran",
   "screens.fullscreen.title": "Tam ekranda oyna?",

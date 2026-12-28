@@ -1,6 +1,22 @@
 import { openCase as navigateCase } from './open-case';
+import { LANGS } from '../../src/i18n/registry';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { collectPageErrors } from '../support/page-errors';
+
+/** The ids of the other controls that a control's box touches. */
+const covered = (el: Locator): Promise<string[]> => el.evaluate(node => {
+  const b = node.getBoundingClientRect();
+  return [...document.querySelectorAll<HTMLElement>('button, a, [tabindex="0"]')].filter(c => c !== node && c.offsetParent !== null && !c.closest('[hidden]')).filter(c => {
+    const r = c.getBoundingClientRect();
+    return r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
+  }).map(c => c.id || c.className);
+});
+/** True when the text is wider than its own box. Not scrollWidth: the drawn ends of the ribbon count in it. */
+const cut = (el: Locator): Promise<boolean> => el.evaluate(node => {
+  const range = document.createRange(); range.selectNodeContents(node);
+  const text = range.getBoundingClientRect(), box = node.getBoundingClientRect();
+  return text.left < box.left - 0.5 || text.right > box.right + 0.5;
+});
 
 /** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
 async function settledBox(el: Locator): Promise<{ x: number; width: number }> {
@@ -13,41 +29,73 @@ async function settledBox(el: Locator): Promise<{ x: number; width: number }> {
   });
 }
 
+/** Title, ribbon word, gold tile and the short time 12 hours before the end, per language. */
 const weekendTranslations = [
-  ['de', 'Wochenendbonus', 'Wochenende ×2', '×2 XP + Gold'],
-  ['en', 'Weekend Bonus', 'Weekend ×2', '×2 XP + Gold'],
-  ['es', 'Bono de fin de semana', 'Fin de semana ×2', '×2 XP + oro'],
-  ['it', 'Bonus del fine settimana', 'Weekend ×2', '×2 XP + oro'],
-  ['pl', 'Bonus weekendowy', 'Weekend ×2', '×2 XP + złoto'],
-  ['fr', 'Bonus du week-end', 'Week-end ×2', '×2 XP + or'],
-  ['tr', 'Hafta sonu bonusu', 'Hafta sonu ×2', '×2 XP + altın'],
-  ['da', 'Weekendbonus', 'Weekend ×2', '×2 XP + guld'],
+  ['de', 'Wochenendbonus', 'Wochenende', '×2 Gold', '12h 0m'],
+  ['en', 'Weekend Bonus', 'Weekend', '×2 Gold', '12h 0m'],
+  ['es', 'Bono de fin de semana', 'Fin de semana', '×2 oro', '12h 0m'],
+  ['it', 'Bonus del fine settimana', 'Weekend', '×2 oro', '12h 0m'],
+  ['pl', 'Bonus weekendowy', 'Weekend', '×2 złoto', '12h 0m'],
+  ['fr', 'Bonus du week-end', 'Week-end', '×2 or', '12h 0min'],
+  ['tr', 'Hafta sonu bonusu', 'Hafta sonu', '×2 altın', '12sa 0dk'],
+  ['da', 'Weekendbonus', 'Weekend', '×2 guld', '12t 0m'],
 ] as const;
 
 type Frame = ReturnType<Page['frameLocator']>;
 const advance = (frame: Frame, ms: number) => frame.locator('body').evaluate((_, step) => (window as unknown as { __weekendBonusFixture: { advance(ms: number): void } }).__weekendBonusFixture.advance(step), ms);
 
-for (const [locale, title, badgeText, rewards] of weekendTranslations) {
+for (const [locale, title, ribbon, gold, time] of weekendTranslations) {
   test(`Weekend Bonus translations in ${locale}`, async ({ page }) => {
     for (const id of ['home-active', 'play-active', 'summary-with']) {
-      await navigateCase(page, `weekend-bonus-${id}`, { query: `&locale=${locale}&viewport=390x844` });
+      // The narrowest phone: the long words must fit there (#2992 AC-2).
+      await navigateCase(page, `weekend-bonus-${id}`, { query: `&locale=${locale}&viewport=320x568` });
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
       const frame = page.frameLocator('iframe[title="Production UI preview"]');
       if (id === 'summary-with') {
         await expect(frame.locator('.awline.weekend b')).toHaveText(title);
         continue;
       }
-      const badge = frame.locator('.weekend-bonus');
-      await expect(badge).toHaveText(badgeText);
-      const box = await settledBox(badge);
+      const medal = frame.locator('.weekend-bonus');
+      await expect(medal.locator('.wk-x2')).toHaveText('×2');
+      const box = await settledBox(medal);
       expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(391);
-      await badge.click();
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect.poll(() => covered(medal)).toEqual([]);
+      if (id === 'home-active') {
+        const word = medal.locator('.wk-ribbon');
+        await expect(word).toHaveText(ribbon);
+        await expect.poll(() => cut(word), 'the ribbon holds its word').toBe(false);
+        const ends = await word.evaluate(el => { const r = el.getBoundingClientRect(); return [r.left - 11, innerWidth - r.right - 11]; });
+        expect(Math.min(...ends), 'both ribbon ends are on the screen').toBeGreaterThanOrEqual(0);
+      }
+      await medal.click();
       const pop = frame.locator('.weekend-pop');
       await expect(pop.locator('h1')).toHaveText(title);
-      await expect(pop.locator('[data-weekend-rewards]')).toHaveText(rewards);
+      await expect.poll(() => cut(pop.locator('h1')), 'the title is whole').toBe(false);
+      await expect(pop.locator('[data-weekend-xp]')).toHaveText('×2 XP');
+      await expect(pop.locator('[data-weekend-gold]')).toHaveText(gold);
+      await expect(pop.locator('[data-weekend-countdown]')).toHaveText(time);
       await pop.screenshot({ path: test.info().outputPath(`${id}-${locale}.png`) });
     }
+  });
+}
+
+// #2989 AC-2: the event strip keeps its name and the short time on one line each on the narrowest phone.
+for (const locale of LANGS) {
+  test(`home event strip: name and short time are whole at 320x568 (${locale})`, async ({ page }) => {
+    await navigateCase(page, 'home-event', { query: `&locale=${locale}&viewport=320x568&verify=off` });
+    const chip = page.frameLocator('iframe[title="Production UI preview"]').locator('#m-event');
+    await expect(chip.locator('.time-left svg')).toBeVisible();
+    // Every event name of the language with the longest times.
+    const facts = await chip.evaluate(async el => {
+      const [{ EVENT_PRESETS_V3 }, { t }, { eventTimeLeft }] = await Promise.all(['/packages/shared/src/protocol/index.ts', '/src/i18n/index.ts', '/src/ui/components/weekly-event-entry.ts'].map(path => import(path)));
+      const name = el.querySelector<HTMLElement>('#m-event-name')!, time = el.querySelector<HTMLElement>('#m-event-time')!, line = time.closest('small')!;
+      const cutNames = (EVENT_PRESETS_V3 as { nameKey: string }[]).map(p => { name.textContent = t(p.nameKey); return name.scrollWidth > name.clientWidth ? name.textContent : null; }).filter(Boolean);
+      const cutTimes = [6 * 1440 + 23 * 60, 23 * 60 + 59, 59].map(minutes => { time.textContent = eventTimeLeft(minutes * 60000, 0); return line.scrollWidth > line.clientWidth || line.getClientRects().length > 1 ? time.textContent : null; }).filter(Boolean);
+      return { cutNames, cutTimes };
+    });
+    expect(facts).toEqual({ cutNames: [], cutTimes: [] });
   });
 }
 
@@ -63,31 +111,19 @@ for (const screen of ['home', 'play']) {
         if (state === 'inactive') {
           // Leave Monday's screen open through Saturday without a navigation/render call.
           await advance(frame, 5 * 24 * 60 * 60 * 1000);
-          await expect(badge).toHaveText('Weekend ×2');
+          await expect(badge.locator('.wk-x2')).toHaveText('×2');
         }
         return;
       }
-      // AC-1: a compact, slightly rotated sticker in place of the full-width notice.
-      await expect(badge).toHaveText('Weekend ×2');
+      // #2992: the whole medal on the home screen, the small form without the ribbon on the play screen.
+      await expect(badge.locator('.wk-x2')).toHaveText('×2');
+      await expect(badge.locator('.wk-pair svg')).toHaveCount(2);
+      await expect(badge.locator('.wk-ribbon')).toBeVisible({ visible: screen === 'home' });
       await expect(badge).toHaveAttribute('aria-haspopup', 'dialog');
       await expect(badge).toHaveAccessibleName('Show the Weekend Bonus details');
-      const look = await badge.evaluate(el => {
-        const m = new DOMMatrix(getComputedStyle(el).transform);
-        const r = el.getBoundingClientRect(), hostWidth = el.parentElement!.getBoundingClientRect().width;
-        return { angle: Math.abs(Math.atan2(m.b, m.a) * 180 / Math.PI), width: r.width, hostWidth };
-      });
-      expect(look.angle).toBeGreaterThan(1);
-      expect(look.angle).toBeLessThan(10);
-      expect(look.width).toBeLessThan(look.hostWidth / 2);
-      // AC-5: the badge covers no other control.
-      const overlaps = await badge.evaluate(el => {
-        const b = el.getBoundingClientRect();
-        return [...document.querySelectorAll<HTMLElement>('button, a, [tabindex="0"]')].filter(c => c !== el && c.offsetParent !== null && !c.closest('[hidden]')).filter(c => {
-          const r = c.getBoundingClientRect();
-          return r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
-        }).map(c => c.id || c.className);
-      });
-      expect(overlaps).toEqual([]);
+      const size = await badge.evaluate(el => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight]);
+      expect(size).toEqual(screen === 'home' ? [100, 108] : [56, 56]);
+      await expect.poll(() => covered(badge), 'the medal covers no other control, once the event strip has moved in').toEqual([]);
       await frame.locator('#menu').screenshot({ path: test.info().outputPath(`weekend-${screen}.png`) });
       const pop = frame.locator('.weekend-pop');
       await expect(pop).toBeHidden();
@@ -96,9 +132,9 @@ for (const screen of ['home', 'play']) {
       await expect(pop).toBeVisible();
       await expect(badge).toHaveAttribute('aria-expanded', 'true');
       await expect(pop.locator('h1')).toHaveText('Weekend Bonus');
-      await expect(pop.locator('[data-weekend-rewards]')).toHaveText('×2 XP + Gold');
-      await expect(pop.locator('[data-weekend-rule]')).toHaveText('Saturday and Sunday (UTC), every match pays ×2 XP and gold.');
-      await expect(pop.locator('[data-weekend-countdown]')).toHaveText('12 hours and 0 minutes left');
+      await expect(pop.locator('[data-weekend-gold]')).toHaveText('×2 Gold');
+      await expect(pop.locator('[data-weekend-rule]')).toHaveText('Every match, Saturday and Sunday (UTC).');
+      await expect(pop.locator('.time-left svg + [data-weekend-countdown]')).toHaveText('12h 0m');
       await frame.locator('#menu').screenshot({ path: test.info().outputPath(`weekend-${screen}-popup.png`) });
       await page.keyboard.press('Escape');
       await expect(pop).toHaveCount(0);
@@ -117,7 +153,7 @@ for (const screen of ['home', 'play']) {
       // The countdown runs while the popup is open.
       await badge.click();
       await advance(frame, 60 * 60 * 1000);
-      await expect(pop.locator('[data-weekend-countdown]')).toHaveText('11 hours and 0 minutes left');
+      await expect(pop.locator('[data-weekend-countdown]')).toHaveText('11h 0m');
       // AC-4: the bonus ends with the popup open: badge and popup go, nothing breaks.
       await advance(frame, 11 * 60 * 60 * 1000);
       await expect(badge).toHaveCount(0);
@@ -142,9 +178,25 @@ for (const state of ['with', 'without', 'purist']) {
   });
 }
 
+// #2992 AC-3 and AC-6: the atom and the open popup with and without reduced motion.
+test('Weekend medal: the shine runs in every form and stops with reduced motion', async ({ page }) => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    for (const state of ['home', 'play', 'reduced-motion']) {
+      await page.goto(`/tools/ui-library/frame.html?case=weekend-medal&state=${state}&locale=en`);
+      const medal = page.locator('#weekend-medal .weekend-bonus');
+      await expect(medal).toBeVisible();
+      const shines = await medal.evaluate(el => el.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName));
+      expect(shines, `${state}, ${reducedMotion}`).toEqual(reducedMotion === 'reduce' ? [] : ['wk-shine']);
+      await medal.click();
+      await expect(page.locator('#weekend-medal .weekend-pop [data-weekend-countdown]')).toHaveText('12h 0m');
+    }
+  }
+});
+
 test('Weekend Bonus canonical catalog cases verify all states', async ({ page }) => {
-  for (const id of ['home-active', 'home-open', 'home-inactive', 'home-purist', 'play-active', 'play-open', 'play-inactive', 'play-purist', 'summary-with', 'summary-without', 'summary-purist']) {
-    await navigateCase(page, `weekend-bonus-${id}`);
+  for (const id of ['home-active', 'home-open', 'home-inactive', 'home-purist', 'play-active', 'play-open', 'play-inactive', 'play-purist', 'summary-with', 'summary-without', 'summary-purist'].map(id => `weekend-bonus-${id}`).concat('weekend-medal', 'time-left')) {
+    await navigateCase(page, id);
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await expect(page.locator('#diagnostics')).toHaveText('');
   }

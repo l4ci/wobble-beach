@@ -39,6 +39,37 @@ describe('a new page offers the match of the closed one (#2964)', () => {
     for (const d of Object.values(w.devs)) expect([d.kv.size, d.key, d.locked]).toEqual([0, null, null]);   // nothing outlives the match
   }, 15_000);   // a whole match, tick by tick
 
+  it.each(['host', 'guest'] as const)('%s, back so fast that the other side still has the old link: the request for the inputs is not lost (#2970)', async s => {
+    const w = await world();
+    await w.until(() => w.score('host').some(n => n > 0));
+    await w.run(3_000);
+    const old = w.net.pair!;
+    old.host.severed = old.guest.severed = true;   // no close reaches the player who stays
+    w.close(s, 'crash');
+    await w.run(200);
+    const p = await w.reopen(s);
+    p.returns.go();
+    await w.until(w.playing, 3_000);
+    expect(old[w.other(s)].readyState).toBe('closed');
+    await w.run(2_000);
+    expect(w.playing()).toBe(true);
+  }, 15_000);
+
+  it('a playtest keeps its moves over the second link that is made as soon as play stands still (#2970, #2982)', async () => {
+    const w = await world({}, 'code', PLAYTEST_RULES);
+    await w.run(3_000);
+    const old = w.net.pair!;
+    old.host.severed = old.guest.severed = true;   // the old link carries nothing, and no side hears that it ended
+    await w.until(() => w.net.pair !== old && w.net.pair!.host.readyState === 'open' && old.host.readyState === 'closed', 5_000);
+    await w.until(w.playing, 1_000);
+    const crouches = (s: 'host' | 'guest') => (w.pages[s].app.session.match.blobs[1].mv?.low ?? 0) > 0;
+    expect([crouches('host'), crouches('guest')]).toEqual([false, false]);
+    w.devs.guest.low = true;
+    await w.until(() => crouches('host') && crouches('guest'), 2_000);
+    await w.run(3_000);
+    expect(w.playing()).toBe(true);   // checksums still agree
+  }, 15_000);
+
   // A search takes other steps than a code match to the same seat (`game/online-conn.ts`).
   it.each([['host', false], ['guest', false], ['host', true], ['guest', true]] as const)('%s of a searched match (Ranked: %s) joins its room again', async (s, ranked) => {
     const w = await world();

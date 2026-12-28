@@ -21,6 +21,7 @@ export const esWeeklyEvent = {
   'event.remainingDays': 'Quedan {days} {days|día|días} y {hours} {hours|hora|horas}',
   'event.remainingHours': 'Quedan {hours} {hours|hora|horas} y {minutes} {minutes|minuto|minutos}',
   'event.remainingMinutes': '{minutes} {minutes|minuto restante|minutos restantes}',
+  'event.shortDays': '{days}d {hours}h', 'event.shortHours': '{hours}h {minutes}m', 'event.shortMinutes': '{minutes}m',
   'event.bannerDays': '{days} {days|día|días}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.format': '1 set a 15 · 2 puntos de ventaja · máximo 3 toques',
   'event.ends': 'Termina: {date}, {time}',

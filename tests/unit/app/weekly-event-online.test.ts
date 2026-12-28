@@ -28,7 +28,7 @@ function setup(tickets?: TicketClient, spectators?: () => 'friends' | 'none') {
 function link() {
   const channel = handChannel(), closeCallbacks = new Set<() => void>();
   return { channel, close() { for (const cb of [...closeCallbacks]) cb(); }, onClose(cb: () => void) { closeCallbacks.add(cb); return () => closeCallbacks.delete(cb); },
-    pairType: async () => 'host' as const, onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), silentMs: () => 0, remoteFingerprint: 'peer' };
+    pairType: async () => 'host' as const, onWeak: () => () => {}, path: async () => ({ kind: 'lan' as const, transport: 'udp' as const }), heard: Promise.resolve(), silentMs: () => 0, remoteFingerprint: 'peer' };
 }
 function hello(playlist = event) {
   return { t: 'hello' as const, build: 'b', seed: 3, daytime: 'noon' as const, seasons: [], cosmetics: cos, rules: eventRuleInputs(playlist, 'online'), playlist };

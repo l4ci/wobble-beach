@@ -47,6 +47,7 @@ import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-st
 import { memoryConnectOutcomeStore, type ConnectOutcomeStore } from './connect-outcome-store';
 import { withinMs } from './batch-writer';
 import { createVisitRecorder } from './visit-recorder';
+import type { RelayMonthStore } from './relay-month-store';
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
 import { playtestRoutes } from './routes/playtest';
@@ -65,6 +66,8 @@ export interface AppDeps {
   /** Diagnostic client allowance for multi-peer harnesses; absent: 2 reports/minute. The global cap stays 10/minute. */
   connectFailures?: { perMinutePerIp: number };
   turn?: TurnConfig;
+  /** The monthly traffic estimate of Cloudflare's relay (#3004). Absent: in memory. */
+  relayMonths?: RelayMonthStore;
   /** STUN addresses for every client (#2935, `loadStunUrls`). Absent or empty: none. */
   stunUrls?: readonly string[];
   /** The ranked board's activity window (#1699). Absent: the defaults. */
@@ -176,7 +179,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, relay: () => rooms.relayState(), ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   const outcomes = deps.connectOutcomes?.store ?? memoryConnectOutcomeStore(), outcomeWaitMs = deps.connectOutcomes?.waitMs ?? 1000;
   /** Counting is best effort: a failing or slow store never changes the answer, and never holds a reply longer than `outcomeWaitMs`. */
   const countOutcome = async (kind: 'failure' | 'success', key: string, elapsedMs: number): Promise<void> => {
@@ -233,7 +236,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
   const ranked = matchesRoutes(app, deps, deviceOf);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, account => deps.store.friends.presence(account), deps.watch);
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, playtest: deps.playtest?.on, align: deps.clockAlign, stunUrls: deps.stunUrls }, metrics.observe, deps.turn, ranked, watch);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, playtest: deps.playtest?.on, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths: deps.relayMonths }, metrics.observe, deps.turn, ranked, watch);
   tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);

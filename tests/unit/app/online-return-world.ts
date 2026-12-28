@@ -32,7 +32,7 @@ export const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as cons
 export const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TICK = 1000 / 60;
 
-export interface Device { /** Loads the moves of a playtest (#2982). */ moves?: () => Promise<unknown>; side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number; /** What the server says about a ticket; undefined: no account. */ ticketEnd?: OnlineReturnsDeps['result'] }
+export interface Device { /** Crouches from now on (#2982). */ low?: boolean; /** Loads the moves of a playtest (#2982). */ moves?: () => Promise<unknown>; side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number; /** What the server says about a ticket; undefined: no account. */ ticketEnd?: OnlineReturnsDeps['result'] }
 export interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string; cup: OnlineTournament | null }
 
 /** Builds the tournament of a page in another way than the plain client. */
@@ -41,7 +41,7 @@ function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | n
   const app = createAppState({ createFxState, rng: seededRng(seed) }), opened: boolean[] = [];
   let hide = (): void => {}, sampled = 0;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5, blobColor: () => '#fff', nameOf: () => '' } as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => undefined) }) as unknown as EffectSinks;
-  const deps: TickDeps = { rng: seededRng(5), updateDecor() {}, sinks, controls: () => { const right = (sampled++ + seed * 7) % 90 < 45; return [{ ...IDLE, right, left: !right, axis: right ? 1 : -1, jump: sampled % 70 === 0, jumpPressed: sampled % 70 === 0 }, IDLE]; } };
+  const deps: TickDeps = { rng: seededRng(5), updateDecor() {}, sinks, controls: () => { const right = (sampled++ + seed * 7) % 90 < 45; return [{ ...IDLE, right, left: !right, axis: right ? 1 : -1, jump: sampled % 70 === 0, jumpPressed: sampled % 70 === 0, ...(dev.low ? { crouch: true } : {}) }, IDLE]; } };
   if (dev.held !== undefined) { app.session.profile = { id: 'p' } as Profile; app.session.stats = { p: { ...newProfileStats(), rewardStreak: 0 } }; }   // the store holds the streak as lost while the match runs
   const cert = { print: dev.side === 'host' ? `01:${seed}` : `02:${seed}` } as unknown as RTCCertificate;
   let own = cert;

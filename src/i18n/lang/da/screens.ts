@@ -3,10 +3,11 @@ import type { Msg } from '../../types';
 
 export const daScreens = {
   'screens.weekend.title': 'Weekendbonus',
-  'screens.weekend.rewards': '×{factor} XP + guld',
-  'screens.weekend.badge': 'Weekend ×{factor}',
+  'screens.weekend.xp': '×{factor} XP',
+  'screens.weekend.gold': '×{factor} guld',
+  'screens.weekend.badge': 'Weekend',
   'screens.weekend.open': 'Vis detaljer om weekendbonussen',
-  'screens.weekend.rule': 'Lørdag og søndag (UTC) giver hver kamp ×{factor} XP og guld.',
+  'screens.weekend.rule': 'Hver kamp, lørdag og søndag (UTC).',
   "screens.fullscreen.homeHint": "Føj denne side til din hjemmeskærm for at spille uden browserens værktøjslinjer.",
   "screens.settings.fullscreen": "Fuld skærm",
   "screens.fullscreen.title": "Spil i fuld skærm?",

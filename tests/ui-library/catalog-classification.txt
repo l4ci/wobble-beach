@@ -364,6 +364,7 @@ stats-seasonal-wardrobe composition
 stats-stats composition
 tab-row per-state-atom
 tilt-hud per-state-atom
+time-left per-state-atom
 toggle-switch per-state-atom
 touch-sticks per-state-atom
 tournament-abort-confirm composition
@@ -425,6 +426,7 @@ weekend-bonus-play-purist composition
 weekend-bonus-summary-purist composition
 weekend-bonus-summary-with composition
 weekend-bonus-summary-without composition
+weekend-medal per-state-atom
 weekly-event-blitz composition
 weekly-event-boundary composition
 weekly-event-compound composition
