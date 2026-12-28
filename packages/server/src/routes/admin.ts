@@ -31,18 +31,23 @@ export function adminRoutes(app: FastifyInstance, deps: DepsOf<'auth', 'admin'>,
     reply.header('Cache-Control', 'no-store');
     const session = await app.accountGuard.requireSession(req);
     if (!session.isAdmin) throw new AuthError(403, 'forbidden');
-    const { controls, match, cursor = '0' } = req.query;
+    const { controls, match, cursor } = req.query;
     if ((controls !== undefined && !(PLAYTEST_DEVICES as readonly unknown[]).includes(controls)) || (match !== undefined && !(PLAYTEST_MATCHES as readonly unknown[]).includes(match))
-      || typeof cursor !== 'string' || !/^\d{1,6}$/.test(cursor)) return reply.code(400).send({ error: 'invalid-query' });
+      || (cursor !== undefined && (typeof cursor !== 'string' || !/^\d{1,15}-\d{1,6}$/.test(cursor)))) return reply.code(400).send({ error: 'invalid-query' });
     try {
       const [rows, matches] = await Promise.all([playtest.store.all(), playtest.matches()]);
       // The same count as the report command, over the asked part of the votes.
-      const { players, moves, comments } = summarizePlaytest(rows.filter(r => (controls === undefined || r.device === controls) && (match === undefined || r.mode === match)), matches);
-      const from = Number(cursor), next = from + ADMIN_PLAYTEST_COMMENTS;
+      const asked = rows.filter(r => (controls === undefined || r.device === controls) && (match === undefined || r.mode === match));
+      const { players, moves } = summarizePlaytest(asked, matches);
+      // The cursor is the time of the last shown comment and how many of exactly that time were shown. A position in the list would move with every new or deleted vote.
+      const [time, shown] = cursor === undefined ? [Infinity, 0] : cursor.split('-').map(Number) as [number, number];
+      let skip = shown;
+      const left = asked.filter(r => r.comment.trim() && (r.at < time || (r.at === time && skip-- <= 0))), page = left.slice(0, ADMIN_PLAYTEST_COMMENTS), last = page.at(-1)?.at;
       return {
         asOf: new Date(app.now()).toISOString(), votesOn: playtest.votesOn, players, matches,
         moves: Object.fromEntries(PLAYTEST_VOTE_MOVES.map(m => [m, moves[m].all])) as AdminPlaytest['moves'],
-        comments: comments.slice(from, next), nextCursor: next < comments.length ? String(next) : null,
+        comments: summarizePlaytest(page, matches).comments,
+        nextCursor: left.length > page.length ? `${last}-${page.filter(r => r.at === last).length + (last === time ? shown : 0)}` : null,
       } satisfies AdminPlaytest;
     } catch {
       return reply.code(503).send({ error: 'playtest-unavailable' });

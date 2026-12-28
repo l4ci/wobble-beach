@@ -72,11 +72,12 @@ export function createAdminService(d: AdminDeps) {
     get status() { return allowed() ? stats.status : 'denied'; },
   };
   /** The one request lifecycle of all reads: guard, stale-drop, denial, 429, reply check. */
-  async function load<T>(read: AdminRead<T>, route: { method: string; path: string; res(v: unknown): v is T }, query = ''): Promise<void> {
+  async function load<T>(read: AdminRead<T>, route: { method: string; path: string; res(v: unknown): v is T }, query = '', keep = false): Promise<void> {
     if (!allowed()) { read.data = null; d.changed(); return; }
     if (waiting()) { read.status = 'rate-limited'; d.changed(); return; }
     const auth = generation, current = ++read.request;
-    read.data = null; read.status = 'loading'; d.changed();
+    if (!keep) read.data = null;   // `keep`: the old data stay on the screen until the new ones are there
+    read.status = 'loading'; d.changed();
     const currentRequest = () => { sync(); return auth === generation && current === read.request && allowed(); };
     try {
       const reply = await d.api!.send(route, { auth: SESSION_ONLY, query });
@@ -102,7 +103,7 @@ export function createAdminService(d: AdminDeps) {
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
     loadPlaytest: (query: PlaytestQuery) => {
       const q = new URLSearchParams({ ...query }).toString();
-      return load(playtest, ROUTES.adminPlaytest, q && `?${q}`);
+      return load(playtest, ROUTES.adminPlaytest, q && `?${q}`, true);
     },
     syncAuth() { sync(); d.changed(); },
   };

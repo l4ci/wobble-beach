@@ -26,11 +26,11 @@ function moveTile(move: AdminPlaytestName, { up, down }: { up: number; down: num
   return `<div class="admin-tile" data-move="${move}"><dt>${esc(name(move))}</dt><dd>${votes ? esc((up / votes).toLocaleString(getLang(), { style: 'percent' })) : '–'}</dd>
     <small>${thumb('up', count(up))} ${thumb('down', count(down))}</small><small>${esc(t('admin.playtest.votes', { count: count(votes) }))}</small></div>`;
 }
-/** A comment is text of a stranger: escaped, never a link, and its writing direction stays inside its own paragraph. */
+/** A comment is text of a stranger: escaped, never a link, without its line breaks (300 of them would fill several screens), and its writing direction stays inside its own paragraph. */
 function comment(c: AdminPlaytest['comments'][number]): string {
   const day = new Date(`${c.day}T00:00:00Z`).toLocaleDateString(getLang(), { dateStyle: 'medium', timeZone: 'UTC' });
   const votes = PLAYTEST_VOTE_MOVES.flatMap(m => c.votes[m] ? [thumb(c.votes[m], name(m))] : []).join(' ');
-  return `<li><p class="ap-meta">${esc([day, name(c.device), name(c.mode)].join(' · '))}</p>${votes ? `<p class="ap-votes">${votes}</p>` : ''}<p class="ap-text" dir="auto">${esc(c.comment)}</p></li>`;
+  return `<li><p class="ap-meta">${esc([day, name(c.device), name(c.mode)].join(' · '))}</p>${votes ? `<p class="ap-votes">${votes}</p>` : ''}<p class="ap-text" dir="auto">${esc(c.comment.replace(/\s+/g, ' '))}</p></li>`;
 }
 export function adminPlaytestFigures(p: AdminPlaytest): string {
   return `${p.votesOn ? '' : `<p class="ap-off">${esc(t('admin.playtest.off'))}</p>`}
@@ -38,7 +38,7 @@ export function adminPlaytestFigures(p: AdminPlaytest): string {
     <h3>${esc(t('admin.playtest.matches'))}</h3>
     <dl class="admin-tiles">${PLAYTEST_MATCHES.map(m => `<div class="admin-tile" data-match="${m}"><dt>${esc(name(m))}</dt><dd>${esc(count(p.matches[m]))}</dd></div>`).join('')}</dl>
     <p>${esc(t('admin.playtest.matchesHint'))}</p>
-    <h3>${esc(t('admin.playtest.comments'))}</h3>
+    <h3 id="admin-playtest-comments" tabindex="-1">${esc(t('admin.playtest.comments'))}</h3>
     ${p.comments.length ? `<ol class="ap-comments">${p.comments.map(comment).join('')}</ol>` : `<p>${esc(t('admin.playtest.noComments'))}</p>`}`;
 }
 
@@ -66,14 +66,16 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined): { render(a
     $('admin-playtest-status').textContent = status === 'ready' ? '' : t(status === 'rate-limited' ? 'admin.rate-limited' : status === 'error' ? 'admin.playtest.error' : status === 'denied' ? 'admin.denied' : status === 'idle' ? 'admin.idle' : 'admin.playtest.loading');
     $('admin-playtest-body').innerHTML = data ? adminPlaytestFigures(data) : '';
     $('admin-playtest-body').setAttribute('aria-busy', String(status === 'loading'));
-    $('admin-playtest-next').hidden = !data?.nextCursor;
-    $<HTMLButtonElement>('admin-playtest-next').disabled = status !== 'ready';
+    const next = $('admin-playtest-next'), focused = document.activeElement === next;
+    next.hidden = !data?.nextCursor;
+    next.setAttribute('aria-disabled', String(status !== 'ready'));   // `disabled` would take the keyboard focus away
+    if (focused && next.hidden) $(data ? 'admin-playtest-comments' : 'admin-refresh').focus();
   }
   for (const g of GROUPS) for (const chip of chips(g)) chip.addEventListener('click', () => {
     (filter as Record<string, string>)[g] = chip.dataset.choice!;
     load(); render(true);
   });
-  $('admin-playtest-next').addEventListener('click', () => { const next = admin()?.view.playtest?.nextCursor; if (next) load(next); });
+  $('admin-playtest-next').addEventListener('click', () => { const view = admin()?.view; if (view?.playtestStatus === 'ready' && view.playtest?.nextCursor) load(view.playtest.nextCursor); });
   return {
     render,
     open() { if (!loaded && admin()?.view.allowed) load(); },

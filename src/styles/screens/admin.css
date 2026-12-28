@@ -80,6 +80,6 @@
 .ap-comments li{padding:10px 0;border-bottom:1px solid var(--ink)}
 #m-admin .ap-comments p{margin:0 0 4px}
 #m-admin .ap-meta{font-weight:600}
-#m-admin .ap-text{font-size:15px;white-space:pre-line}
+#m-admin .ap-text{font-size:15px}
 #m-admin #admin-playtest-status:empty{display:none}
 #admin-playtest-next{display:block;margin:12px auto 0}

@@ -266,7 +266,8 @@ const adminCases: LibraryCase[] = [
   adminCase('admin-playtest', 'Admin · what players think of the playtest', 'Thumbs per move, the two choices, finished matches and the comments of players, which are always plain text.', [
     { state: 'ready', selector: '#admin-playtest-body [data-move="spike"] dd', act: setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready' }) },
     { state: 'ready', selector: '#admin-playtest-next:not([hidden])', text: key('admin.playtest.next') },
-    { state: 'last-page', selector: '#admin-playtest-next[hidden]', act: setAdmin({ playtest: { ...demoAdminPlaytest(), nextCursor: null } }) },
+    { state: 'loading-more', selector: '#admin-playtest-next[aria-disabled="true"]', act: setAdmin({ playtestStatus: 'loading' }) },
+    { state: 'last-page', selector: '#admin-playtest-next[hidden]', act: setAdmin({ playtest: { ...demoAdminPlaytest(), nextCursor: null }, playtestStatus: 'ready' }) },
     { state: 'filtered', selector: '#admin-playtest-controls [data-choice="touch"][aria-pressed="true"]', act: () => { click('#admin-playtest-controls [data-choice="touch"]'); } },
     { state: 'long-comments', selector: '.ap-comments li:nth-child(12)', act: setAdmin({ playtest: { ...demoAdminPlaytest(), comments: Array.from({ length: 12 }, (_, i) => ({ ...demoAdminPlaytest().comments[i % 3]!, comment: i % 2 ? 'x'.repeat(300) : 'The dive is good. '.repeat(16).trim() })) } }) },
     { state: 'no-comments', selector: '#admin-playtest-body:not(:has(li))', text: key('admin.playtest.noComments'), act: setAdmin({ playtest: { ...demoAdminPlaytest(), comments: [], nextCursor: null } }) },

@@ -43,7 +43,7 @@ async function setup(page: Page, lang: 'de' | 'en' | 'es', initialAdmin: boolean
       hits.push(`playtest?${q}`);
       return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, votesOn: true, players: touch ? 1 : 3, matches: { bot: 7, online: 2 },
         moves: { crouch: { up: touch ? 1 : 3, down: touch ? 0 : 1 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } },
-        comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '50' } });
+        comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '1793577600000-1' } });
     }
     if (path === '/api/account/logout') { admin = null; return route.fulfill({ status: 204 }); }
     if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
@@ -300,10 +300,20 @@ test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and ro
   await expect(crouch.locator('dd')).toHaveText('100%');
   await expect(touch).toHaveAttribute('aria-pressed', 'true');
   await expect(touch).toBeFocused();
-  await page.locator('#admin-playtest-next').click();
+  const next = page.locator('#admin-playtest-next');
+  let release = (): void => {};
+  const held = new Promise<void>(done => { release = done; });
+  await page.route(/\/api\/admin\/playtest\?.*cursor=/, async route => { await held; await route.fallback(); });
+  await next.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#admin-playtest-body')).toHaveAttribute('aria-busy', 'true');
+  await expect(text).toContainText('https://example.com');   // the old list stays until the new one is there
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');   // no second request
+  release();
   await expect(text).toHaveText('Second page');
+  await expect(page.locator('#admin-playtest-comments')).toBeFocused();   // the last page has no button to go back to
   await expect(page.locator('#admin-playtest-next')).toBeHidden();
-  expect(state.hits.filter(h => h.startsWith('playtest?'))).toEqual(['playtest?', 'playtest?controls=touch', 'playtest?controls=touch&cursor=50']);
+  expect(state.hits.filter(h => h.startsWith('playtest?'))).toEqual(['playtest?', 'playtest?controls=touch', 'playtest?controls=touch&cursor=1793577600000-1']);
   state.fail(); await page.locator('#admin-refresh').click();
   await expect(page.locator('#admin-playtest-status')).toHaveText('The votes could not be loaded. Please refresh again.');
   state.revoke(); await page.locator('#admin-refresh').click();

@@ -75,7 +75,7 @@ export const demoAdminPlaytest = (): AdminPlaytest => ({
     { day: '2026-12-27', device: 'keyboard', mode: 'online', votes: { spike: 'up' }, comment: 'Mehr davon!\nDie Pause nach dem Schmettern darf kürzer sein.' },
     { day: '2026-12-27', device: 'gamepad', mode: 'bot', votes: {}, comment: '<b>Not bold</b> https://example.com' },
   ],
-  nextCursor: '50',
+  nextCursor: '1798329600000-1',
 });
 export const demoAdminAccounts = (): AdminAccounts => ({
   asOf: '2026-11-07T10:00:00.000Z',

@@ -29,3 +29,7 @@ it('2982 says that nobody voted, that nobody wrote, and that the votes are off',
   expect(empty).not.toContain('data-move');
   expect(adminPlaytestFigures(votes())).not.toContain(t('admin.playtest.off'));
 });
+it('2982 a comment of line breaks stays as short as its words', () => {
+  const html = adminPlaytestFigures(votes({ comments: [{ day: '2026-12-27', device: 'touch', mode: 'bot', votes: {}, comment: `a${'\n'.repeat(200)}b\u2028\u2029c\r\n\td` }] }));
+  expect(html).toContain('>a b c d</p>');
+});

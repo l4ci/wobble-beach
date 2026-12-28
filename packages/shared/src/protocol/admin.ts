@@ -54,5 +54,5 @@ export const isAdminPlaytest = (v: unknown): v is AdminPlaytest => {
     && Array.isArray(s.comments) && s.comments.length <= ADMIN_PLAYTEST_COMMENTS
     && s.comments.every(c => !!c && typeof c.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(c.day) && PLAYTEST_DEVICES.includes(c.device) && PLAYTEST_MATCHES.includes(c.mode)
       && isPlaytestVotes(c.votes) && typeof c.comment === 'string' && c.comment.length <= PLAYTEST_COMMENT_MAX)
-    && (s.nextCursor === null || (typeof s.nextCursor === 'string' && /^\d{1,6}$/.test(s.nextCursor)));
+    && (s.nextCursor === null || (typeof s.nextCursor === 'string' && /^\d{1,15}-\d{1,6}$/.test(s.nextCursor)));
 };

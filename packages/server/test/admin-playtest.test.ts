@@ -32,18 +32,46 @@ it('2982 narrows votes and comments by controls and by bot or online, both at on
   const touch = (await get('?controls=touch')).json<AdminPlaytest>(), both = (await get('?controls=touch&match=bot')).json<AdminPlaytest>();
   expect([touch.players, touch.moves.crouch, touch.matches]).toEqual([4, { up: 3, down: 1 }, MATCHES]);
   expect([both.players, both.comments.map(c => [c.device, c.mode])]).toEqual([2, [['touch', 'bot'], ['touch', 'bot']]]);
-  for (const bad of ['?controls=phone', '?match=ranked', '?cursor=-1', '?cursor=x', '?cursor=1&cursor=2']) expect((await get(bad)).statusCode, bad).toBe(400);
+  for (const bad of ['?controls=phone', '?match=ranked', '?cursor=50', '?cursor=-1', '?cursor=x', '?cursor=1-', '?cursor=1-1&cursor=2-1']) expect((await get(bad)).statusCode, bad).toBe(400);
   await app.close();
 });
 it('2982 sends the comments in pages of 50', async () => {
   const { app, get } = await make(240), seen: string[] = [];
-  let cursor: string | null = '0', pages = 0;
+  let cursor: string | null = '', pages = 0;
   while (cursor !== null) {
-    const page: AdminPlaytest = (await get(`?cursor=${cursor}`)).json();
+    const page: AdminPlaytest = (await get(cursor && `?cursor=${cursor}`)).json();
     expect(page.comments.length).toBeLessThanOrEqual(50); expect(page.players).toBe(240);
     seen.push(...page.comments.map(c => c.comment)); cursor = page.nextCursor; pages++;
   }
   expect([pages, seen.length, new Set(seen).size]).toEqual([3, 120, 120]);
+  await app.close();
+});
+const texts = (page: AdminPlaytest) => page.comments.map(c => c.comment);
+const vote = (n: number, comment: string): PlaytestVoteMessage => ({ id: id(n), device: 'touch', mode: 'bot', votes: { dive: 'up' }, comment });
+it('2982 a new vote between two pages shows no comment twice', async () => {
+  const { app, store, get } = await make(120), all = texts((await get()).json()), first: AdminPlaytest = (await get()).json();
+  await store.save(vote(900, 'New'), START);
+  const second: AdminPlaytest = (await get(`?cursor=${first.nextCursor}`)).json();
+  expect(texts(second)).toHaveLength(10);
+  expect(texts(second).filter(c => all.includes(c) || c === 'New')).toEqual([]);
+  await app.close();
+});
+it('2982 a deleted vote between two pages hides no other comment', async () => {
+  const { app, store, get } = await make(120), first: AdminPlaytest = (await get()).json(), rest = texts((await get(`?cursor=${first.nextCursor}`)).json());
+  await store.save({ ...vote(118, ''), votes: {} }, START);   // an empty vote deletes: here the newest comment
+  expect(texts((await get(`?cursor=${first.nextCursor}`)).json())).toEqual(rest);
+  await app.close();
+});
+it('2982 comments of the same time are neither lost nor doubled, and the cursor holds no vote number', async () => {
+  const { app, store, get } = await make(0), seen: string[] = [];
+  for (let n = 0; n < 130; n++) await store.save(vote(n, `Same ${n}`), START - 5000);
+  let cursor: string | null = '';
+  while (cursor !== null) {
+    const page: AdminPlaytest = (await get(cursor && `?cursor=${cursor}`)).json();
+    seen.push(...texts(page)); cursor = page.nextCursor;
+    if (cursor) expect(cursor).toMatch(new RegExp(`^${START - 5000}-(50|100)$`));
+  }
+  expect([seen.length, new Set(seen).size]).toEqual([130, 130]);
   await app.close();
 });
 it('2982 gives nothing to a player, a guest and a signed-out request', async () => {
