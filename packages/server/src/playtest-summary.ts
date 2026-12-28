@@ -8,7 +8,7 @@ export interface PlaytestSummary {
   /** Finished matches the server settled, so of signed-in players only. A ticket does not know the device. */
   matches: Record<PlaytestMatch, number>;
   moves: Record<PlaytestVoteMove, Record<Split, Thumbs>>;
-  comments: { day: string; device: PlaytestDevice; mode: PlaytestMatch; comment: string }[];
+  comments: { day: string; device: PlaytestDevice; mode: PlaytestMatch; votes: PlaytestRow['votes']; comment: string }[];
 }
 
 /** Thumbs per move, in all and split by device and by bot or online, and the comments in the order of `rows`. */
@@ -22,7 +22,7 @@ export function summarizePlaytest(rows: readonly PlaytestRow[], matches: Playtes
   return {
     players: rows.length, matches,
     moves: Object.fromEntries(PLAYTEST_VOTE_MOVES.map(m => [m, splits(m)])) as PlaytestSummary['moves'],
-    comments: rows.filter(r => r.comment.trim()).map(r => ({ day: new Date(r.at).toISOString().slice(0, 10), device: r.device, mode: r.mode, comment: r.comment })),
+    comments: rows.filter(r => r.comment.trim()).map(r => ({ day: new Date(r.at).toISOString().slice(0, 10), device: r.device, mode: r.mode, votes: r.votes, comment: r.comment })),
   };
 }
 

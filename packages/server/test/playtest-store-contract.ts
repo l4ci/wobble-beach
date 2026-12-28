@@ -35,7 +35,7 @@ export function playtestStoreContract(name: string, make: (maxRows?: number) => 
       await store.save(vote(1), NOW - 90 * DAY - 1); await store.save(vote(2), NOW - 90 * DAY); await store.save(vote(3), NOW - 100 * DAY);
       await store.save(vote(3, { comment: 'again' }), NOW);
       expect(await store.purge(NOW)).toBe(1);
-      expect((await store.all()).map(r => r.at).sort()).toEqual([NOW - 90 * DAY, NOW]);
+      expect((await store.all()).map(r => r.at)).toEqual([NOW, NOW - 90 * DAY]);
     });
   });
 }

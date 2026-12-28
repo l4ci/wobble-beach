@@ -91,3 +91,7 @@ describe('the match a spectator sees (#2895)', () => {
     expect(p.winner).toBe(winner);
   });
 });
+
+it('takes no part with the moves of the playtest, which nobody can watch (#2982)', () => {
+  for (const body of ['Fg*60', 'Fw*60', '/Fg*60']) expect(new LivePlayer({ ...doc, body: '', length: 0 }, 60).append({ from: 0, n: 60, body }), body).toBe(false);
+});

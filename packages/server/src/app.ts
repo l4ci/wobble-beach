@@ -39,7 +39,7 @@ import { tournamentRoomRoutes, type TourSocketLimits } from './routes/tournament
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
 import type { EndingLimits } from './match-endings';
-import { adminRoutes } from './routes/admin';
+import { adminRoutes, type AdminPlaytestSource } from './routes/admin';
 import { adminConnectionRoutes } from './routes/admin-connections';
 import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { economyLive } from './economy-cutover';
@@ -107,7 +107,7 @@ export interface AppDeps {
   /** Anonymous daily counts of connection outcomes (`POST /connect-failures`, `POST /connect-successes`, #2581). Absent: an in-memory store. `waitMs`: the longest a reply waits for the write (default 1 s). */
   connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
   /** The playtest (#2982): `on` for all of it, `enabled` for the votes. Absent: an in-memory store, both on. */
-  playtest?: { store: PlaytestStore; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
+  playtest?: { store: PlaytestStore; /** Finished playtest matches, for the admin screen. */ matches?: AdminPlaytestSource['matches']; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
@@ -225,7 +225,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const visitStore = deps.visits?.store ?? memoryVisitStore();
   const visits = createVisitRecorder(visitStore, now, deps.visits);
   visitRoutes(app, visits, now);
-  playtestRoutes(app, deps.playtest?.store ?? memoryPlaytestStore(), now, { on: deps.playtest?.on ?? true, votes: deps.playtest?.enabled ?? true }, deps.playtest?.perMinute);
+  const playtestStore = deps.playtest?.store ?? memoryPlaytestStore(), playtestOpen = { on: deps.playtest?.on ?? true, votes: deps.playtest?.enabled ?? true };
+  playtestRoutes(app, playtestStore, now, playtestOpen, deps.playtest?.perMinute);
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
@@ -253,7 +254,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   questClaimRoutes(app, deps, deviceOf);
   tournamentRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms, limits, (deps.auth?.policy ?? loadAuthPolicy({})).origin);
-  adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
+  adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now),
+    { store: playtestStore, matches: deps.playtest?.matches ?? (() => Promise.resolve({ bot: 0, online: 0 })), votesOn: playtestOpen.on && playtestOpen.votes });
   adminConnectionRoutes(app, { relay: () => rooms.relayStatus(), months: relayMonths, outcomes });
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;

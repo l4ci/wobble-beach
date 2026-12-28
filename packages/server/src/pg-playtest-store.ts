@@ -22,7 +22,7 @@ export function pgPlaytestStore(pool: pg.Pool, maxRows = PLAYTEST_MAX_ROWS): Pla
       });
     },
     async all() {
-      const r = await pool.query<Row>('SELECT device,mode,crouch,spike,dive,comment,at FROM playtest_votes ORDER BY at DESC');
+      const r = await pool.query<Row>('SELECT device,mode,crouch,spike,dive,comment,at FROM playtest_votes ORDER BY at DESC,id');
       return r.rows.map(({ crouch, spike, dive, at, ...x }) => ({ ...x, votes: { ...(crouch && { crouch }), ...(spike && { spike }), ...(dive && { dive }) }, at: at.getTime() }));
     },
     purge: async now => (await pool.query('DELETE FROM playtest_votes WHERE at < $1', [new Date(playtestCutoff(now))])).rowCount ?? 0,

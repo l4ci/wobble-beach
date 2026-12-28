@@ -1,3 +1,4 @@
+import type { PlaytestDevice, PlaytestMatch, PlaytestThumbs, PlaytestVoteMove } from './src/protocol/playtest';
 import type { MatchBotPersonality } from './src/protocol/match';
 import type { VisitMode } from './src/protocol/visit';
 
@@ -93,5 +94,20 @@ export interface AdminAccounts {
     /** Published leaderboard fields, present together; absent before first publication or on older servers. */
     name?: string; publicId?: string; hidden?: boolean;
   }>;
+  nextCursor: string | null;
+}
+
+/** What players think of the playtest (#2982), for admins only. Never holds the number of a device. */
+export interface AdminPlaytest {
+  asOf: string;
+  /** False: the server takes no votes now; the old ones stay readable. */
+  votesOn: boolean;
+  /** Devices that voted, and their thumbs per move, within the asked controls and matches. */
+  players: number;
+  moves: Record<PlaytestVoteMove, { up: number; down: number }>;
+  /** Finished matches of signed-in players, whatever was asked: a ticket does not know the controls. */
+  matches: Record<PlaytestMatch, number>;
+  /** Newest first. Text of strangers. */
+  comments: { day: string; device: PlaytestDevice; mode: PlaytestMatch; votes: PlaytestThumbs; comment: string }[];
   nextCursor: string | null;
 }

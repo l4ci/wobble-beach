@@ -2,7 +2,7 @@ import { checksumMatch } from '../sim/checksum';
 import type { SimEvent } from '../sim/events';
 import type { FramePair } from '../sim/replay';
 import type { Side } from '../sim/types';
-import { inputFrames, LIVE_INPUT_BOUNDS, scanInputBody } from '../storage/input-body';
+import { inputFrames, PLAIN_INPUT_BOUNDS, scanInputBody } from '../storage/input-body';
 import type { ReplayDoc } from '../storage/replay-codec';
 import { MatchPlayer } from './replay-player';
 
@@ -39,7 +39,7 @@ export class LivePlayer extends MatchPlayer {
 
   /** False for a part that does not follow the one before or that nobody can play. */
   append({ from, n, body, sum }: LivePart): boolean {
-    if (from !== this.length || !scanInputBody(body, n, LIVE_INPUT_BOUNDS)) return false;
+    if (from !== this.length || !scanInputBody(body, n, PLAIN_INPUT_BOUNDS)) return false;
     for (const pair of inputFrames(body, n)) this.frames.push(pair);
     if (sum !== undefined) this.sums.set(this.length, sum);
     return true;

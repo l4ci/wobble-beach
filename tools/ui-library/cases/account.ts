@@ -4,7 +4,7 @@ import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminStats } from '@wobble/shared';
 import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
-import { cur, collection, demoAdminAccounts, demoAdminConnections, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
+import { cur, collection, demoAdminAccounts, demoAdminConnections, demoAdminPlaytest, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CONNECT_FAILURE_REASONS } from '@wobble/shared/protocol';
@@ -223,9 +223,9 @@ const setConnections = ({ relay, month, outcomes }: { relay?: Partial<Connection
 };
 const relayState = (state: RelayStateName) => (): string => t(relayStateKey(state), { date: new Date('2027-01-01').toLocaleDateString(getLang(), { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
-  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-playtest' ? [...adminSources, src('admin-playtest.ts', 'adminPlaytestFigures / mountAdminPlaytest', '#admin-playtest')] : id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
-  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : id === 'admin-connections' ? 'connections' : 'home'),
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : id === 'admin-connections' ? 'connections' : id === 'admin-playtest' ? 'playtest' : 'home'),
 });
 const adminCases: LibraryCase[] = [
   {
@@ -300,6 +300,22 @@ const adminCases: LibraryCase[] = [
     { state: 'rate-limited', selector: '#admin-connections-status', text: key('admin.rate-limited'), act: setAdmin({ connections: null, connectionsStatus: 'rate-limited' }) },
     { state: 'rate-limited', selector: '#admin-refresh:disabled' },
     { state: 'denied', selector: '#admin-connections[hidden]', act: setAdmin({ allowed: false }) },
+  ]),
+  adminCase('admin-playtest', 'Admin · what players think of the playtest', 'Thumbs per move, the two choices, finished matches and the comments of players, which are always plain text.', [
+    { state: 'ready', selector: '#admin-playtest-body [data-move="spike"] dd', act: setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready' }) },
+    { state: 'ready', selector: '#admin-playtest-next:not([hidden])', text: key('admin.playtest.next') },
+    { state: 'loading-more', selector: '#admin-playtest-next[aria-disabled="true"]', act: setAdmin({ playtestStatus: 'loading' }) },
+    { state: 'last-page', selector: '#admin-playtest-next[hidden]', act: setAdmin({ playtest: { ...demoAdminPlaytest(), nextCursor: null }, playtestStatus: 'ready' }) },
+    { state: 'filtered', selector: '#admin-playtest-controls [data-choice="touch"][aria-pressed="true"]', act: () => { click('#admin-playtest-controls [data-choice="touch"]'); } },
+    { state: 'long-comments', selector: '.ap-comments li:nth-child(12)', act: setAdmin({ playtest: { ...demoAdminPlaytest(), comments: Array.from({ length: 12 }, (_, i) => ({ ...demoAdminPlaytest().comments[i % 3]!, comment: i % 2 ? 'x'.repeat(300) : 'The dive is good. '.repeat(16).trim() })) } }) },
+    { state: 'no-comments', selector: '#admin-playtest-body:not(:has(li))', text: key('admin.playtest.noComments'), act: setAdmin({ playtest: { ...demoAdminPlaytest(), comments: [], nextCursor: null } }) },
+    { state: 'empty', selector: '.ap-empty', text: key('admin.playtest.empty'), act: setAdmin({ playtest: { ...demoAdminPlaytest(), players: 0, moves: { crouch: { up: 0, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 0 } }, matches: { bot: 0, online: 0 }, comments: [], nextCursor: null } }) },
+    { state: 'votes-off', selector: '.ap-off', text: key('admin.playtest.off'), act: setAdmin({ playtest: { ...demoAdminPlaytest(), votesOn: false } }) },
+    { state: 'idle', selector: '#admin-playtest-status', text: key('admin.idle'), act: setAdmin({ playtest: null, playtestStatus: 'idle' }) },
+    { state: 'loading', selector: '#admin-playtest-status', text: key('admin.playtest.loading'), act: setAdmin({ playtest: null, playtestStatus: 'loading' }) },
+    { state: 'error', selector: '#admin-playtest-status', text: key('admin.playtest.error'), act: setAdmin({ playtest: null, playtestStatus: 'error' }) },
+    { state: 'rate-limited', selector: '#admin-playtest-status', text: key('admin.rate-limited'), act: setAdmin({ playtest: null, playtestStatus: 'rate-limited' }) },
+    { state: 'denied', selector: '#admin-playtest[hidden]', act: setAdmin({ allowed: false }) },
   ]),
   adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error, denied (role loss) and rate-limited (429: Refresh off until Retry-After).', [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
