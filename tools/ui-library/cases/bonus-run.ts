@@ -6,6 +6,7 @@ import type { RunRivalView, RunView } from '../../../src/ui/contracts/bonus-run'
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { serviceModel } from '../net-fixture';
 import type { LibraryCase } from '../types';
+import { bonusRunPorts } from '../screen-fixture';
 import { decl } from './bonus-run.decl';
 export { order } from './bonus-run.decl';
 
@@ -17,8 +18,9 @@ const VIEWS: Readonly<Record<string, () => RunView>> = {
   cards: () => ({ kind: 'cards', beaten: rivals(6)[5]!.name, score: '5 : 3', next: rivals(7)[6]!.name, offer: ['body', 'dizzy', 'feather'], picks: PICKS }),
   again: () => ({ kind: 'due', again: '3 : 5', next: rivals(7)[6]!, picks: [...PICKS, 'second'] }),
   left: () => ({ kind: 'due', again: null, next: rivals(7)[6]!, picks: PICKS }),
-  result: () => ({ kind: 'result', best: 11, newBest: true, wins: 8, beaten: rivals(8), last: rivals(9)[8]!, gaveUp: false, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
-  'gave-up': () => ({ kind: 'result', best: 6, newBest: false, wins: 0, beaten: [], last: rivals(1)[0]!, gaveUp: true, score: '1 : 2', picks: [] }),
+  result: () => ({ kind: 'result', best: 11, newBest: true, wins: 8, beaten: rivals(8), last: rivals(9)[8]!, end: 'lost', gold: 42, xp: 104, before: 6, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
+  'gave-up': () => ({ kind: 'result', best: 6, newBest: false, wins: 0, beaten: [], last: rivals(1)[0]!, end: 'gaveUp', gold: 1, xp: 3, before: 6, score: '1 : 2', picks: [] }),
+  stopped: () => ({ kind: 'result', best: 6, newBest: false, wins: 5, beaten: rivals(5), last: rivals(6)[5]!, end: 'stopped', gold: 21, xp: 66, before: 6, score: '0 : 0', picks: PICKS }),
 };
 let show: ((state: string) => void) | null = null;
 const act = (state: string) => (): void => { if (!show) throw new Error('No Bonus Run fixture is mounted'); show(state); };
@@ -34,13 +36,15 @@ const cardCase: LibraryCase = {
     { state: 'again', selector: '#br-go', text: key('bonusRun.playAgain'), act: act('again') },
     { state: 'left', selector: '#br-go', text: key('bonusRun.resume'), act: act('left') },
     { state: 'result', selector: '.br-wins b', text: () => '8', act: act('result') },
+    { state: 'result', selector: '.br-pay .gold', text: key('screens.go.gold', { n: 42 }) },
     { state: 'gave-up', selector: '.br-wins b', text: () => '0', act: act('gave-up') },
+    { state: 'stopped', selector: '.br-stop', text: key('bonusRun.ended'), act: act('stopped') },
   ],
   mount: async fixture => {
     const [{ mountBonusRun }, svc] = await Promise.all([import('../../../src/ui/screens/bonus-run'), serviceModel(fixture, { account: 'signed-in', profile: true, board: {} })]);
     let state = 'start';
     svc.ctx.bonusRun = {
-      load: () => Promise.resolve(), playing: () => false,
+      ...bonusRunPorts(fixture),
       course: { view: () => VIEWS[state]!(), start: () => fixture.emit({ name: 'run.start' }), take: id => fixture.emit({ name: 'run.take', value: id }), play: () => fixture.emit({ name: 'run.play' }), match: () => ({ step: 7, picks: PICKS }), left: () => false },
     };
     const handle = mountBonusRun(cardRoot(), svc.ctx);

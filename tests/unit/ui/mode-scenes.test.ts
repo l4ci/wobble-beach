@@ -12,9 +12,9 @@ const scenes = (doc: { getElementById(id: string): Node | null }) =>
   doc.getElementById('m-sub')!.querySelectorAll('canvas').map(cv => cv.getAttribute('data-scene'));
 
 describe('play tile pictures (#2812)', () => {
-  it('gives each of the nine tiles its own picture, in the tile order', () => {
+  it('gives each of the ten tiles its own picture, in the tile order', () => {
     const { doc } = playScreen();
-    expect(scenes(doc)).toEqual(['online', 'ranked', 'friend', 'cup', 'bot', 'bots', 'career', '2p', 'tournament']);
+    expect(scenes(doc)).toEqual(['online', 'ranked', 'friend', 'cup', 'bot', 'run', 'career', 'bots', '2p', 'tournament']);
   });
   it('loads and draws nothing until the Play screen opens, then each picture once', async () => {
     const { router } = playScreen(undefined, { closed: true });

@@ -1,7 +1,7 @@
 import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
-import { mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
+import { bonusRunReason, mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
 import type { CupUi } from '../contracts/online-tournament';
 import type { OpenMatchPorts } from '../contracts/open-match';
 import type { LiveWatchUi } from '../contracts/live-watch';
@@ -23,6 +23,7 @@ import { mountOnlineCard } from '../components/online-card';
 import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
+import type { BonusRunPorts } from '../contracts/bonus-run';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
 /** One tile: picture and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
@@ -36,6 +37,9 @@ const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
  */
 const careerEntryHtml = `<button type="button" class="mode-career" id="mode-career" data-mode="career">${modeScene('career')}<span class="mode-name" data-i18n="screens.career.title" data-fit></span><span class="mode-sub" id="mode-career-next"></span></button>`;
 
+/** The Bonus Run (#2976): opens its card. Under the name: the wins of the run that goes on, else the best one. Purist keeps it. */
+const runEntryHtml = `<button type="button" class="mode-career mode-run" id="mode-run" data-mode="run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span><span class="mode-sub" id="mode-run-sub"></span></button>`;
+
 /** One group of the play menu (#1439): a visible heading that names the group, then its content. */
 const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
   `<div class="mode-group" id="${id}" role="group" aria-labelledby="${heading}"><h2 class="mode-group-title" id="${heading}" data-i18n="${title}"></h2>${body}</div>`;
@@ -48,7 +52,7 @@ const HTML = `<div id="m-sub" class="xhost" hidden>
     </div>
     <div class="cards">
       ${group('mg-online', 'menu.online.title', '', 'oc-title')}
-      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}${careerEntryHtml}</div>`)}
+      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${runEntryHtml}${careerEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>`)}
       ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
       <button type="button" class="live-strip" id="playtest-strip"><span class="live-strip-eye">!</span><strong data-i18n="menu.mode.playtest"></strong><small data-i18n="menu.mode.playtestSub"></small><span class="live-strip-go" aria-hidden="true"></span></button>
     </div>
@@ -79,6 +83,7 @@ export interface ModeSelectPorts {
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
+  bonusRun?: Pick<BonusRunPorts, 'now' | 'open'>;
   /** The match in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
   /** The strip to the running matches of others (#2895). Absent: none. */
@@ -179,6 +184,16 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const playtest = $('playtest-strip');
   playtest.hidden = !ctx.playtest;
   playtest.addEventListener('click', () => { returnFocus('playtest-strip'); ctx.actions.openPlaytest(); });
+  const run = $('mode-run'), runSub = $('mode-run-sub');
+  run.addEventListener('click', () => { const closed = bonusRunReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
+  function renderRun(): void {
+    run.hidden = !ctx.bonusRun;
+    if (!ctx.bonusRun) return;
+    const now = ctx.bonusRun.now(), best = s.profile ? s.stats[s.profile.id]?.runBest ?? 0 : 0, closed = bonusRunReason(ctx.openMatch);
+    runSub.textContent = now ? t('menu.mode.runNow', { n: now.wins }) : best ? t('menu.mode.runBest', { n: best }) : t('menu.mode.runSub');
+    run.classList.toggle('locked', closed !== null); run.setAttribute('aria-disabled', String(closed !== null));
+    run.title = closed ?? '';
+  }
   const career = $('mode-career'), careerNext = $('mode-career-next');
   /** The next opponent's look for the career picture; null while the card is hidden. */
   let careerLook: SceneLook | null = null;
@@ -198,7 +213,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
   function render(): void {
-    openMatch?.render();
+    openMatch?.render(); renderRun();
     weeklyEvent?.render();
     weekend.render();
     onlineCard.render();

@@ -16,10 +16,13 @@ export interface RunState {
 export interface StoredRun {
   /** Never a finished one: that run is gone, its wins are in `runBest`. */
   readonly run: RunState;
-  /** How its last match ended, the player's points first; null before the first one. */
-  readonly last: { readonly end: 'won' | 'lost' | 'gaveUp'; readonly score: readonly [number, number] } | null;
+  /** How its last match ended, the player's points first; null before the first one. `stopped`: the run ended between two matches. */
+  readonly last: { readonly end: 'won' | 'lost' | 'gaveUp' | 'stopped'; readonly score: readonly [number, number] } | null;
   /** The best run of the profile when this one started. */
   readonly before: number;
+  /** What its matches paid so far, for the result only: the profile already has it. */
+  readonly gold: number;
+  readonly xp: number;
 }
 /** The running Bonus Run of each profile, on this device only. The match being played is the open match (`storage/open-match`). */
 export interface BonusRunStore {
@@ -43,7 +46,9 @@ function runOf(v: Record<string, unknown>): StoredRun | null {
   if (offer !== null && !(Array.isArray(offer) && offer.length > 0 && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
   if (picks.length + (offer ? 1 : 0) > wins) return null;
   if (last !== null && !(isObj(last) && (last.end === 'won' || last.end === 'lost') && Array.isArray(last.score) && last.score.length === 2 && last.score.every(natural))) return null;
-  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before };
+  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before,
+    // Only shown, never paid from: a missing or damaged sum counts as 0 and never costs the run.
+    gold: natural(v.gold) ? v.gold : 0, xp: natural(v.xp) ? v.xp : 0 };
 }
 
 export function createBonusRunStore(kv: KeyValueStore): BonusRunStore {
@@ -61,7 +66,7 @@ export function createBonusRunStore(kv: KeyValueStore): BonusRunStore {
   const write = (runs: ReadonlyMap<string, StoredRun>): boolean => {
     try {
       if (!runs.size) kv.remove(KEYS.bonusRun);
-      else kv.set(KEYS.bonusRun, JSON.stringify({ version: 1, runs: [...runs].map(([profileId, { run: { over: _, ...run }, last, before }]) => ({ profileId, ...run, last, before })) }));
+      else kv.set(KEYS.bonusRun, JSON.stringify({ version: 1, runs: [...runs].map(([profileId, { run: { over: _, ...run }, ...rest }]) => ({ profileId, ...run, ...rest })) }));
       return true;
     } catch { return false; }
   };
