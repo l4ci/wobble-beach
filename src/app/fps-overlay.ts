@@ -12,6 +12,11 @@ export function fpsOverlayVisible(menuOpen: boolean, screen: ScreenId | null): b
   return !menuOpen || FPS_SCREENS.includes(screen);
 }
 
+/** The main menu has its logo at the top centre, and in the live view the LIVE mark reaches it: there the line stands at the left, under the top row (#3068). */
+export function fpsOverlayCorner(menuOpen: boolean, screen: ScreenId | null): boolean {
+  return menuOpen && (screen === 'm-step1' || screen === 'm-watch-view');
+}
+
 const RETRY_MS = 10_000;
 const loadMonitor = (d: PerfPorts): Promise<PerfMonitor> =>
   Promise.all([import('./perf-monitor'), import('../ui/screens/perf-overlay'), loadLateTexts()]).then(([m, ui]) => m.createPerfMonitor(d, ui, document.body));

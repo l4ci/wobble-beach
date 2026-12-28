@@ -73,6 +73,8 @@ export interface MatchOverview {
   readonly customRules: CustomRules | null;
   /** Whether a point was played: before the first one Give up leaves to the menu and counts nothing (#2410). */
   readonly pointPlayed: boolean;
+  /** A team match (#3000): it counts nowhere, so Give up asks nothing. */
+  readonly team?: boolean;
 }
 /** How the match ended (#2410): `givenUp` with the side that gave up (null: two players on one device); `winner` null when nobody won. */
 export interface MatchEnding {

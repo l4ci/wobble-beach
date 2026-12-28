@@ -7,6 +7,8 @@ declare global {
   interface Window {
     __perfView?: (view: PerfView | null, offline?: boolean) => void;
     __perfLanguage?: (lang: Lang) => Promise<void>;
+    /** The button for the tilt permission, as a match with tilt shows it. */
+    __perfTilt?: (show: boolean) => void;
     __perfScore?: () => { left: number; right: number; top: number; bottom: number };
   }
 }

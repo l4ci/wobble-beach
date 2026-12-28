@@ -95,7 +95,7 @@ export interface MatchConfig {
 }
 
 /** Human control (`axis`) or bot control (`left`/`right`); updateBlob prefers `axis` when defined. */
-export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number; /** Share of the take-off speed, 1 if absent. */ lift?: number }
+export interface Control { axis?: number; left?: boolean; right?: boolean; jump: boolean; jumpHold: boolean; speed: number; /** Speed in px per tick that replaces the run (dive). */ dash?: number }
 
 export type Side = 0 | 1;
 /** One player on the court. Place `p` plays for side `p & 1`; places 2 and 3 exist only in a team match (#3000). */

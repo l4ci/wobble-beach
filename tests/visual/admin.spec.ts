@@ -451,3 +451,51 @@ test('3065 the Numbers page: a value out of range, a trial match with both sets,
   expect(state.hits.slice(hits).filter(h => /matches|votes/.test(h))).toEqual([]);
   expect(state.errors).toEqual([]);
 });
+test('3065 a trial given up shows its end, saves nothing and leads back to the numbers @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => /stats|quest|playtest|history|match/.test(key)).sort()));
+  const before = await saved(), hits = state.hits.length;
+  await page.locator('#admin-numbers-try').click();
+  await expect(page.locator('#trial-bar')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
+  await page.evaluate(() => { window.__wbDebug!.session().match.score[1] = 1; });   // before the first point giving up is only leaving
+  await page.locator('#menubtn').click(); await page.locator('#p-main').click(); await page.locator('#m-pause [data-om-yes]').click();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase)).toBe('over');
+  await expect(page.locator('#trial-bar')).toBeVisible();
+  await page.locator('#trial-bar-back').click();
+  await expect(page.locator('#trial-bar')).toBeHidden(); await expect(page.locator('#admin-numbers')).toBeVisible();
+  expect(await saved()).toBe(before);
+  expect(state.hits.slice(hits).filter(h => /matches|votes/.test(h))).toEqual([]);
+  expect(state.errors).toEqual([]);
+});
+test('3065 a trial whose code does not load says so @desktop', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const tryIt = page.locator('#admin-numbers-try'), phase = () => page.evaluate(() => window.__wbDebug!.session().match.phase), code = '**/assets/playtest-*.js';
+  await expect(tryIt).toBeVisible();
+  let asked = 0, release = () => {};
+  const released = new Promise<void>(resolve => { release = resolve; });
+  await page.route(code, async route => { asked++; await released; await route.abort(); });
+  await tryIt.click();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  release();
+  await expect(page.locator('#admin-numbers-status')).toHaveText("Couldn't load this screen");
+  await expect(page.locator('#trial-bar')).toBeHidden(); expect(await phase()).toBe('menu');
+  expect(state.errors.filter(e => !/Failed to load|dynamically imported|ERR_FAILED|access control/i.test(e))).toEqual([]);
+});
+test('3065 a trial does not start when the page was left while its code loaded @desktop', async ({ page }) => {
+  await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click();
+  const tryIt = page.locator('#admin-numbers-try'), phase = () => page.evaluate(() => window.__wbDebug!.session().match.phase), code = '**/assets/playtest-*.js';
+  await expect(tryIt).toBeVisible();
+  let late = 0, go = () => {}; const gone = new Promise<void>(resolve => { go = resolve; });
+  await page.route(code, async route => { late++; await gone; await route.continue(); });
+  await tryIt.click(); await expect.poll(() => late).toBeGreaterThan(0);
+  await page.locator('#admin-tab-home').click(); await expect(page.locator('#admin-numbers')).toBeHidden();
+  go(); await page.waitForLoadState('networkidle');
+  expect(await phase()).toBe('menu'); await expect(page.locator('#m-admin')).toBeVisible(); await expect(page.locator('#trial-bar')).toBeHidden();
+});

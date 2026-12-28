@@ -17,6 +17,8 @@ import type { SeasonId } from '../data/seasons';
 import type { FxState } from '../config/fx-state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
+import type { TeamLooks } from '../profile/team-look';
+import type { TeamSeats } from '../config/team';
 import type { ReplayRules } from '../sim/replay';
 import { newMatchState } from '../sim/match';
 import type { SimEvent } from '../sim/events';
@@ -245,7 +247,7 @@ export type MatchVariant =
   | { readonly kind: 'career'; readonly opponent: string }
   | { readonly kind: 'playtest'; readonly level: number; readonly trial?: TrialMatch }
   | ({ readonly kind: 'run' } & RunMatch)
-  | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number };
+  | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number; readonly looks?: TeamLooks; readonly seats?: TeamSeats };
 
 /** #2715: a side whose saved pad was absent at the start plays `played`; `chosen` is the saved device it stands in for. */
 export interface PadStandIn { chosen: Device; played: Device }
@@ -351,6 +353,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   hud: HudState;
   /** Blob face per side, derived from sim events (effects-bridge). Mutated in place. */
   faces: [FaceState, FaceState];
+  /** Faces of places 2 and 3; only a team match (#3000) shows them. */
+  mateFaces: [FaceState, FaceState];
   /** Skin per side, assigned at game start from the side's profile (game/skins). Mutated in place. */
   skins: [SkinRef, SkinRef];
   /** Camera (target, current, tween); the loop advances it, `app/` copies the current value to `view` before drawing. Only the menu uses it. */
@@ -367,6 +371,7 @@ export interface AppInit {
   createFxState: () => FxState;
 }
 
+const neutralFace = (): FaceState => ({ kind: 'neutral', framesLeft: 0 });
 export function createAppState({ rng, createFxState }: AppInit): AppState {
   const rand = () => rng.next();
   const { muted: _muted, volume: _volume, ambienceVolume: _ambienceVolume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
@@ -397,7 +402,8 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     match: newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']),
     fxState: createFxState(),
     hud: createHud(),
-    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
+    faces: [neutralFace(), neutralFace()],
+    mateFaces: [neutralFace(), neutralFace()],
     skins: [defaultSkinRef(), defaultSkinRef()],
     camera: createCameraState(),
     online: createOnlineState(),

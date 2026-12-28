@@ -61,6 +61,8 @@ const SCREEN_META = {
   // Classic or Turbo before a ranked search (#2926), opened by the Ranked tile while the server has both modes.
   'm-ranked': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play/ranked', backButton: 'rk-back', zoom: true, emptyBeach: true, rerender: true },
   'm-playtest': { group: 'menu', primary: 'pt-bot', path: '/play/playtest', backButton: 'pt-back', zoom: true, emptyBeach: true, rerender: true },
+  // Two against two on one device (#3000): only in a build with the debug hook until it is finished.
+  'm-team': { group: 'menu', primary: 'tm-go', path: '/play/2v2', backButton: 'tm-back', zoom: true, emptyBeach: true, rerender: true },
   // The solo run with bonuses (#2976): by its address only until it is finished.
   'm-bonus-run': { group: 'menu', primary: 'br-go', path: '/play/bonus-run', backButton: 'br-back', zoom: true, emptyBeach: true, rerender: true },
   // Tournaments between devices (#2892): `route()` writes `/t`, or `/t/<token>` in a room; that address is the link friends get.

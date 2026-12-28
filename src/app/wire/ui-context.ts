@@ -1,3 +1,7 @@
+import { selectTeam } from '../../game/team-match';
+import { defaultSkinRef } from '../../config/skin';
+import { DEFAULT_COLOR } from '../../data/colors';
+import { connectedPads, loadTeamCode, teamPad } from '../team-load';
 import { t } from '../../i18n';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
@@ -164,6 +168,17 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       startBot: level => {
         if (h.match.session.openClosesStart()) return;
         selectPlaytest(S, level);
+        h.match.session.startMatch();
+      },
+    },
+    team: {
+      load: () => loadTeamCode(h.input.inputApi, S),
+      own: () => ({ name: S.profile?.name ?? S.playerNames[0], color: S.profile?.color ?? DEFAULT_COLOR, skin: S.profile?.skin ?? defaultSkinRef() }),
+      pads: () => connectedPads().map(p => p.index),
+      padsChanged: redraw => { addEventListener('gamepadconnected', redraw); addEventListener('gamepaddisconnected', redraw); },
+      padJump: take => { teamPad.take = take; },
+      start: ({ bots, level, ...players }) => {
+        selectTeam(S, bots, level, players);
         h.match.session.startMatch();
       },
     },

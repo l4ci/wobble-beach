@@ -7,10 +7,10 @@ import { decodeReplay, type ReplayDoc, type ReplayVerdict } from '../storage/rep
 import { ReplayRequestError, isPermanentReplayRejection, type ReplayCloudPort, type ReplayIdentity } from './replay-cloud';
 import { isReplay, type ReplayStore } from '../storage/replay-store';
 
-/** Match completion is the only recording entry point; listing never mutates match or profile state. */
 /** A match of two against two (#3000) stays on the device: the server knows two players. */
 const onDeviceOnly = (doc: ReplayDoc): boolean => doc.rules.team !== undefined;
 
+/** Match completion is the only recording entry point; listing never mutates match or profile state. */
 export class ReplayService {
   /** True while the latest finished match was refused by the store; the replay list tells the player. */
   refused = false;

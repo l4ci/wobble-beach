@@ -28,6 +28,14 @@ function fixture() {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('cached HUD presentation (#1873)', () => {
+  it('holds the lower edge of the performance overlay without a read of the page (#3068)', () => {
+    const f = fixture(), hud = createHudPresentation(), before = f.reads();
+    expect(hud.line()).toBe(0);
+    hud.setLine(20); expect(hud.line()).toBe(20);
+    hud.setLine(0); expect(hud.line()).toBe(0);
+    expect(f.reads()).toBe(before);
+  });
+
   it('asks the browser nothing on later frames while nothing changes', () => {
     const f = fixture(), hud = createHudPresentation();
     expect(hud.size()).toBe('compact'); expect(hud.safeTop()).toBe(0);

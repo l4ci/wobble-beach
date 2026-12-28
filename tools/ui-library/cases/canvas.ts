@@ -53,7 +53,7 @@ const RESTING_BALL: BallState = { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -
  * A settled production match on #c: drawFrame() with drawHUD() (score 8:6, best of 3, sets 1:1), the in-match toolbar and the
  * accessible score mirror. Shared by canvas-hud and the overlays that keep clear of the score (online-quick-bar, #1719).
  */
-export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number; scene: Scene }> {
+export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number; scene: Scene; line(bottom: number): void }> {
   const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
     { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
     { settingsFixture }] = await Promise.all([
@@ -91,7 +91,9 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
   // A native ResizeObserver delivers separately from fake clocks and may adjust toolbar bounds.
   const observer = new ResizeObserver(render); observer.observe(document.body);
   requestAnimationFrame(render);
-  return { toolbar, sets: scene.rules.sets, scene };
+  /** The lower edge of the performance overlay moves the score, as in the app (#3068). */
+  const line = (bottom: number): void => { scene.hudLine = bottom; render(); };
+  return { toolbar, sets: scene.rules.sets, scene, line };
 }
 
 const hudBase: LibraryCase[] = [{

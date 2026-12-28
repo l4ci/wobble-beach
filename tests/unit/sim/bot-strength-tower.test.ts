@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { towerWins } from './support/strength-tower';
 
 /**
- * #3000: guards the take-off from a head (`HEAD_JUMP`) against a return to full power, and a tower against being worth nothing.
- * It does not prove that 0.6 is fair: a script plays here, not a person. 400 matches gave 61 % at 0.6 and 91 % at full power; the
- * script and bots of the trial gave 69 % at 0.6 on the rules of `sim/tower.ts`. Opt-in like the other strength tests (AGENTS.md, Bot rule).
+ * #3000: what a tower at the net is worth with a jump of normal height from a head, which the maintainer chose for the fun of it. The
+ * bounds report a change of the rules; they do not say that a tower is fair. A script plays here, not a person. 1,000 matches each gave
+ * 91 % against the same script without a tower, and against two Medium bots 27 % with a tower and 4 % without one.
+ * Opt-in like the other strength tests (AGENTS.md, Bot rule).
  */
 describe.runIf(process.env.BOT_STRENGTH)('a scripted tower at the net', () => {
-  it('wins between 50 % and 85 % of 200 matches against the same team without one', () => {
+  it('wins more than 80 % of 200 matches against the same team without one', () => {
     const { wins, stood } = towerWins(200, 1000);
     expect(stood).toBeGreaterThan(0.4);
-    expect(wins).toBeGreaterThan(0.5);
-    expect(wins).toBeLessThan(0.85);
+    expect(wins).toBeGreaterThan(0.8);
+  }, 180_000);
+  it('wins between 15 % and 40 % of 200 matches against two Medium bots', () => {
+    const { wins, stood } = towerWins(200, 1000, { bots: true });
+    expect(stood).toBeGreaterThan(0.4);
+    expect(wins).toBeGreaterThan(0.15);
+    expect(wins).toBeLessThan(0.4);
   }, 180_000);
 });

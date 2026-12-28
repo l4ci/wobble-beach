@@ -7,6 +7,7 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import { isPlaytest, onlinePlaytest, selectTrial, trialMatch } from '../game/playtest';
+import { teamMatch } from '../game/team-match';
 import { runMatch, runOutcome, type RunOutcome, type RunRival } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
@@ -29,6 +30,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
+  /** A match of two against two was left (#3000). */
+  afterTeam?(): void;
   /** A playtest match was left (#2982); `finished`: it was played to its end. */
   afterPlaytest?(finished: boolean, mode: 'bot' | 'online'): void;
   /** A trial match of the admin was left (#3065): it asks for no vote and leads back to the numbers. */
@@ -184,9 +187,9 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const after = (): void => withParts(() => proceed(answer.resume()), undefined, answer.cancel);
     hold(answer.until, after, after, answer.cancel);
   }));
-  /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. */
+  /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. A team match (#3000) counts nowhere and leaves the open match alone. */
   const openBlocks = (): boolean => {
-    if (app.session.mode !== 'bot' || !d.openMatch?.entry()) return false;
+    if (app.session.mode !== 'bot' || teamMatch(app.session) || !d.openMatch?.entry()) return false;
     d.openMatch.refused();
     return true;
   };
@@ -273,12 +276,13 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const toMainMenu = (): void => {
     const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), finished = playtestDone || app.session.match.phase === 'over';
     playtestDone = false; leftOnline = null;
-    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null;
+    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null, team = teamMatch(app.session);
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     trialChanged();
     if (trial) d.afterTrial?.();
     else if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot');
     if (run) d.afterRun?.(run);
+    if (team) d.afterTeam?.();
   };
   return {
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */
@@ -332,7 +336,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     giveUp(giver?: Side): void {
       endWait();
       // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
-      if (game.giveUpLeaves(app)) { const bot = app.session.mode === 'bot'; toMainMenu(); if (bot) d.openMatch?.close(); return; }
+      if (game.giveUpLeaves(app)) { const own = app.session.mode === 'bot' && !teamMatch(app.session); toMainMenu(); if (own) d.openMatch?.close(); return; }
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },
