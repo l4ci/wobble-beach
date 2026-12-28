@@ -3,6 +3,7 @@ import { configFromRules, type FramePair, type InputLog, type ReplayHead } from 
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import { matchPointSides } from '../sim/rules';
+import { touchLimit } from '../sim/side';
 import { snapshotMatch, restoreMatch, type MatchSnapshot } from '../sim/snapshot';
 import type { MatchConfig } from '../sim/types';
 import type { SimEvent } from '../sim/events';
@@ -61,7 +62,7 @@ export abstract class MatchPlayer {
     const noop = () => {};
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
     const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0, lost: winner => replayLost(this.lossDoc(doc), winner),
-      maxTouches: () => this.config!.maxTouches, nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
+      maxTouches: side => touchLimit(this.config!, side), nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
       hitSound: noop, wallSound: noop, netSound: noop, jumpSound: noop, landSound: noop, sandSound: noop, pointSound: noop, matchEndSound: noop, matchPointSound: matchPoint, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };

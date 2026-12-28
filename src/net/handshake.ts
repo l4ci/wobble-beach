@@ -40,9 +40,9 @@ export function delayFor(rttMs: number, tickMs: number, variationMs = 0): number
 const rejectReason = (v: unknown): RejectReason => (v === 'version' ? 'version' : 'invalid');
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
-/** Online rules from a hello, strict: every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
+/** Online rules from a hello, strict (a Bonus Run is never online): every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
 export function parseRules(v: unknown): RuleInputs | null {
-  if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom)) return null;
+  if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom) || v.run !== undefined) return null;
   if (v.moves !== undefined && v.moves !== MOVES_VERSION) return null;   // the playtest moves (#2982), only as this build plays them
   const custom = pickCustomRules(v.custom, false);
   return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: MOVES_VERSION }) };

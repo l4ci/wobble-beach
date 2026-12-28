@@ -62,6 +62,11 @@ describe('replay codec', () => {
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow('Invalid replay data');
     }
   });
+  it('2976 refuses a Bonus Run match: an older client would play it by other rules', () => {
+    const log = replayLog(), doc = codec.encodeReplay!(log, replayMeta()), run = { v: 1 as const, step: 2, picks: ['feet'] };
+    expect(codec.validateReplayDoc!({ ...doc, rules: { ...doc.rules, run } })).toBe(false);
+    expect(() => codec.encodeReplay!({ ...log, rules: { ...log.rules, run } }, replayMeta())).toThrow('Invalid replay data');
+  });
   it('rejects malformed metadata, rules and incomplete or oversized runs', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());
     expect(codec.validateReplayDoc!(doc)).toBe(true);

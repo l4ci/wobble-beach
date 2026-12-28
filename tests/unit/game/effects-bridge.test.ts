@@ -116,6 +116,14 @@ describe('handleSimEvents', () => {
         expect(callouts(own, other, true)).toEqual(QUIPS.botGreedy);
       });
     }
+    it('2976 asks for the touch limit of the side that played too often', () => {
+      const asked: number[] = [];
+      for (const winner of [0, 1] as const) {
+        const { sinks } = setup('bot', () => 0, 0);
+        handleSimEvents([{ ...point, winner }], { ...sinks, maxTouches: side => { asked.push(side); return 3; } });
+      }
+      expect(asked).toEqual([1, 0]);
+    });
     it.each(['online', 'bot', '2p'] as const)('%s: a touch limit other than 3 leaves out the texts that name it, with one draw per callout', async mode => {
       const texts = (own: 0 | 1 | null, winner: 0 | 1, limit: number): (string | undefined)[] => [...new Set(Array.from({ length: 40 }, (_, i) => {
         const rand = vi.fn(() => i / 40), { hud, sinks } = setup(mode, rand, own);

@@ -31,6 +31,7 @@ import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
+import { touchLimit } from '../../sim/side';
 import { createBotStream, type BotStream } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
 import { equippedBall } from '../../data/balls';
@@ -231,7 +232,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
   return {
-    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: () => G.matchConfig(app).maxTouches, blobColor: i => blobs[i].color, nameOf,
+    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), lost: winner => G.deviceLost(app, winner), maxTouches: side => touchLimit(G.matchConfig(app), side), blobColor: i => blobs[i].color, nameOf,
     matchPoint: () => matchPointSides(S.match, G.matchConfig(app)).length > 0,   // the post-tick (online: confirmed) match
     ...gameSounds, ...createMatchAudio(app, gameSounds, crowd), buzz,
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),

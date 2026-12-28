@@ -37,7 +37,7 @@ describe('point callouts of a replay (#2887)', () => {
   });
   it('uses the touch limit of the recorded rules', async () => {
     const { doc } = replayFixture(300, { mode: 'online' }), limits: (number | undefined)[] = [];
-    const bridge = vi.spyOn(effects, 'handleSimEvents').mockImplementation((_, s) => { limits.push(s.maxTouches?.()); });
+    const bridge = vi.spyOn(effects, 'handleSimEvents').mockImplementation((_, s) => { limits.push(s.maxTouches?.(0)); });
     await new ReplayPlayer().load({ ...doc, rules: { ...doc.rules, maxTouches: 5 } });
     bridge.mockRestore();
     expect(new Set(limits)).toEqual(new Set([5]));

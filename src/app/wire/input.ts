@@ -1,4 +1,4 @@
-import { blobK } from '../../config/rules';
+import { ownBodyK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { matchLiveness } from '../../game/match-liveness';
 import { createFrame } from '../frame';
@@ -66,7 +66,7 @@ export function buildInput(h: InputInputs): InputGroup {
     phase: () => match.phase,
     mode: () => S.mode,
     blobX: i => blobs[i].x,
-    blobSize: () => blobK(ruleInputs(S)),
+    blobSize: () => ownBodyK(ruleInputs(S)),
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,
