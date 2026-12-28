@@ -20,7 +20,11 @@ export interface PlaytestVoteMessage {
   mode: PlaytestMatch;
   votes: PlaytestThumbs;
   comment: string;
+  /** The set of numbers the player rates (#3065), as `GET /playtest` names it. Absent: version 1 of the moves, from before the sets. */
+  set?: number;
 }
+/** The number of a set, as the server counts them. */
+export const isPlaytestSetNo = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 2 ** 31;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // eslint-disable-next-line no-control-regex
@@ -32,7 +36,8 @@ const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 
 /** The exact shape and nothing else, so no other data can come along. A comment may hold line breaks and no other control character. */
 export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
-  return plain(v) && Object.keys(v).length === KEYS.length && KEYS.every(k => Object.hasOwn(v, k))
+  return plain(v) && Object.keys(v).length === KEYS.length + (Object.hasOwn(v, 'set') ? 1 : 0) && KEYS.every(k => Object.hasOwn(v, k))
+    && (!Object.hasOwn(v, 'set') || isPlaytestSetNo(v.set))
     && typeof v.id === 'string' && UUID.test(v.id)
     && (PLAYTEST_DEVICES as readonly unknown[]).includes(v.device) && (PLAYTEST_MATCHES as readonly unknown[]).includes(v.mode)
     && isPlaytestVotes(v.votes)
