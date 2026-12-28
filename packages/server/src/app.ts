@@ -50,6 +50,8 @@ import { createVisitRecorder } from './visit-recorder';
 import type { RelayMonthStore } from './relay-month-store';
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
+import { playtestRoutes } from './routes/playtest';
+import { memoryPlaytestStore, type PlaytestStore } from './playtest-store';
 
 export interface AppDeps {
   store: DocStore;
@@ -103,6 +105,8 @@ export interface AppDeps {
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous daily counts of connection outcomes (`POST /connect-failures`, `POST /connect-successes`, #2581). Absent: an in-memory store. `waitMs`: the longest a reply waits for the write (default 1 s). */
   connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
+  /** Votes on the playtest (#2982). Absent: an in-memory store, on. */
+  playtest?: { store: PlaytestStore; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
@@ -145,7 +149,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path){
+    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path){
       // Anonymous reports and visit messages (sendBeacon preflights a JSON body) may come from another origin than the page (dev, tests): open these routes, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
@@ -220,6 +224,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const visitStore = deps.visits?.store ?? memoryVisitStore();
   const visits = createVisitRecorder(visitStore, now, deps.visits);
   visitRoutes(app, visits, now);
+  playtestRoutes(app, deps.playtest?.store ?? memoryPlaytestStore(), now, deps.playtest?.enabled ?? true, deps.playtest?.perMinute);
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;

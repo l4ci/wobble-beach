@@ -95,7 +95,7 @@ An account is optional. If you create one, I store:
 - your invite code and, if you came through an invite link or invited others, the link between the accounts with the time of the invitation and of the payout (section 4),
 - your friendships and friend requests with their times (section 7).
 
-This data is deleted with the account; the player number is kept without a link to the account (section 10).
+This data is deleted with the account; the player number is kept without a link to the account (section 11).
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
 
@@ -125,7 +125,7 @@ For ranked matches your game sends the server the log of your inputs. The server
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
-For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 15). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
+For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 16). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
 
 ## 7. Leaderboard, profile name and public profile
 
@@ -147,11 +147,11 @@ Friends: if you are signed in and your entry has a name, you can send other play
 
 In your friends list and in requests you see of the other person the public ID, name and flag of their entry, their level and the look of their profile. They see the same details of you. This also applies if a profile is set to “Friends” or “Private”. They do not see your e-mail address or your account ID.
 
-In the profile settings you switch “Allow friend requests” on or off; at the start the switch is on. If it is off, nobody can send you a request, and the sender gets the same answer as for an unknown ID. Existing friendships stay, and requests that are already open you can still accept. The server stores the switch and the visibility of your profile with your entry. Friendships and requests are deleted with the account (section 10).
+In the profile settings you switch “Allow friend requests” on or off; at the start the switch is on. If it is off, nobody can send you a request, and the sender gets the same answer as for an unknown ID. Existing friendships stay, and requests that are already open you can still accept. The server stores the switch and the visibility of your profile with your entry. Friendships and requests are deleted with the account (section 11).
 
 Online status: while you are signed in, your entry has a name and the game is open and visible, the game keeps a connection to the server. Over it, your friends see whether you are online and whether you are in a match, also in matches on your device, such as against bots, in the career or in a tournament. They do not see the mode, the opponent or the score. Nobody else sees your status: not players whose request is open or was declined, and no public address returns it. Over the same connection the game learns when your friends or requests change. For the connection the game first fetches a single-use key, which the server holds in memory for at most 60 seconds. The server holds your status only in memory, while you are connected and for 15 seconds after your last connection closed, so that a reload does not show you as offline. It stores no history of your online times.
 
-In the profile settings you switch “Show my status to friends” on or off; at the start the switch is on. If it is off, all your friends see you as offline. The server stores this switch with your entry; it is deleted with the account (section 10).
+In the profile settings you switch “Show my status to friends” on or off; at the start the switch is on. If it is off, all your friends see you as offline. The server stores this switch with your entry; it is deleted with the account (section 11).
 
 Legal basis: Art. 6 (1) (b) GDPR.
 
@@ -163,14 +163,31 @@ Newly recorded replays also contain the public ID of each player who plays signe
 
 If you are signed in, the server also stores up to 20 replays in your account. They are deleted with the account.
 
-## 9. Retention
+## 9. Playtest: your opinion on new moves
+
+In the playtest you can try new moves and rate them. This is voluntary. When you tap "Send", my server stores:
+
+- your thumb (up or down) for each move,
+- your comment, if you write one (at most 300 characters),
+- the type of device (keyboard or mouse, touch or gamepad),
+- whether you played against the bot or online,
+- a random number and the time of the last change.
+
+The game creates the number in your browser storage (local storage), only for this rating. With it each device counts once, and you can change your vote. I do not store your name, account or IP address with it. The server uses the IP address only in memory, to limit requests. Please do not write personal details in the comment.
+
+The server deletes your rating 90 days after the last change. You can delete it earlier yourself: take back all thumbs, clear the comment and tap "Send". If you clear your browser storage, I can no longer match the rating to your device.
+
+Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve new moves with the opinion of the players.
+
+## 10. Retention
 
 - Account data: until you delete the account.
 - Sign-in links and expired sessions: cleaned up technically after they expire.
+- Playtest ratings: 90 days after the last change.
 - Server logs: there is no access log; the application logs contain no addresses and are overwritten continuously.
-- Backups: database backups made before updates are deleted after 14 days. The host keeps daily backups of the server for 7 days. The deletion log (section 10) makes sure that a restored backup does not bring a deleted account back.
+- Backups: database backups made before updates are deleted after 14 days. The host keeps daily backups of the server for 7 days. The deletion log (section 11) makes sure that a restored backup does not bring a deleted account back.
 
-## 10. Deleting your account
+## 11. Deleting your account
 
 You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
 
@@ -178,11 +195,11 @@ Your leaderboard entry and your public profile are deleted with the account, inc
 
 After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data, so that it is not issued again.
 
-## 11. Recipients
+## 12. Recipients
 
 Your data goes only to the processors named above (hosting, e-mail sending, connection for online matches) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
 
-## 12. Your rights
+## 13. Your rights
 
 You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18) and data portability (Art. 20).
 
@@ -192,19 +209,19 @@ To do so, write to [admin@volkerotto.net](mailto:admin@volkerotto.net).
 
 You can also lodge a complaint with a supervisory authority (Art. 77 GDPR). The authority responsible for me is the Unabhängiges Landeszentrum für Datenschutz Schleswig-Holstein (ULD), Holstenstraße 98, 24103 Kiel, Germany.
 
-## 13. Obligation to provide data
+## 14. Obligation to provide data
 
 You do not have to provide any data to play. An account needs an e-mail address; without it I cannot create an account.
 
-## 14. Children
+## 15. Children
 
 Wobble Beach is not aimed at children under 16. If you are younger, ask your parents before you create an account. You can always play without an account.
 
-## 15. Automated decisions
+## 16. Automated decisions
 
 A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
 
-## 16. Changes
+## 17. Changes
 
 I adapt this policy when the game or the law changes. The version on this page applies. As of: 27 December 2026.
 `;

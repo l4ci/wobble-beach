@@ -341,6 +341,21 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 - To turn it off, for example because phones get hot: set `LIVE_WATCH=off` in `deploy/.env` and recreate `api` (`docker compose up -d --no-deps --force-recreate api`). The recreate drops the signalling, presence and watch sockets; matches that run keep their WebRTC link.
 - `/api/watch` is a WebSocket like `/api/signal` and needs no proxy change. Limits are fixed: 100 spectators per match, 500 in total, 20 per client address. They count toward the API's open files beside the signalling and presence sockets. Measured load: [online.md](online.md#live-watching-2895).
 
+### Playtest votes (#2982)
+
+After a playtest match a player can rate the new moves and leave a comment of up to 300 characters, also without an account. The API stores one row per device in `playtest_votes`: a random number the browser made, the thumbs, the comment, the kind of controls and whether the last match was against the bot or online. It stores no account and no address. A row goes 90 days after its last change, or when the player sends an empty opinion. The table takes 50,000 rows; after that new devices get a 503 and known ones can still change theirs. An address may send 6 votes a minute and 40 an hour, and all addresses together have a total limit an hour. All limits are counted in memory only.
+
+`PLAYTEST_VOTES=off` in `deploy/.env` stops the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
+
+Read the result (read-only):
+
+```sh
+docker compose -f deploy/docker-compose.yml exec api node dist/playtest-report.mjs
+docker compose -f deploy/docker-compose.yml exec -T api node dist/playtest-report.mjs --json
+```
+
+The report lists the thumbs per move, in all and split by controls and by bot or online, then the comments. The number of matches covers only finished matches of signed-in players, split by bot or online, because a match ticket does not hold the device.
+
 ### Presence sockets (#2327)
 
 - `/api/presence` is a WebSocket like `/api/signal`. The edge snippet and the web Caddyfile forward every `/api/*` path to the API with the prefix dropped, WebSocket upgrades included, so the presence socket needs no proxy change.

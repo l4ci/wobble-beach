@@ -97,7 +97,7 @@ Ein Konto ist freiwillig. Wenn du eines anlegst, speichere ich:
 - deinen Einladungscode und, wenn du über einen Einladungslink gekommen bist oder andere eingeladen hast, die Verknüpfung der Konten mit dem Zeitpunkt der Einladung und der Auszahlung (Abschnitt 4),
 - deine Freundschaften und Freundschaftsanfragen mit ihren Zeitpunkten (Abschnitt 7).
 
-Diese Daten werden mit dem Konto gelöscht; die Spielernummer bleibt ohne Verbindung zum Konto erhalten (Abschnitt 10).
+Diese Daten werden mit dem Konto gelöscht; die Spielernummer bleibt ohne Verbindung zum Konto erhalten (Abschnitt 11).
 
 Zur Anmeldung schicke ich dir eine E-Mail mit einem Link und einem Code. Beide gelten 15 Minuten und nur einmal. Die E-Mail-Adresse nutze ich nur für die Anmeldung und für Nachrichten, die dein Konto betreffen. Einen Newsletter gibt es nicht.
 
@@ -127,7 +127,7 @@ Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingab
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
 
-Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien enden. Er führt Zähler je Konto und je Paar von Konten: wie oft die beiden gegeneinander gespielt haben, wie die Partien endeten (regulär oder auffällig, zum Beispiel weil ein Spieler die Partie verlassen oder kein vollständiges Eingabeprotokoll geschickt hat) und wie viele auffällige gewertete Ergebnisse gegen jeden der beiden zählen. Die Zähler dienen dazu, abgesprochene oder manipulierte Ergebnisse zu erkennen, damit die Wertungen fair bleiben (Abschnitt 15). Die Zähler eines Kontos werden mit dem Konto gelöscht, die Zähler eines Paares, sobald eines der beiden Konten gelöscht wird. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist eine faire Wertung ohne Betrug.
+Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien enden. Er führt Zähler je Konto und je Paar von Konten: wie oft die beiden gegeneinander gespielt haben, wie die Partien endeten (regulär oder auffällig, zum Beispiel weil ein Spieler die Partie verlassen oder kein vollständiges Eingabeprotokoll geschickt hat) und wie viele auffällige gewertete Ergebnisse gegen jeden der beiden zählen. Die Zähler dienen dazu, abgesprochene oder manipulierte Ergebnisse zu erkennen, damit die Wertungen fair bleiben (Abschnitt 16). Die Zähler eines Kontos werden mit dem Konto gelöscht, die Zähler eines Paares, sobald eines der beiden Konten gelöscht wird. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist eine faire Wertung ohne Betrug.
 
 ## 7. Rangliste, Profilname und öffentliches Profil
 
@@ -149,11 +149,11 @@ Freunde: Bist du angemeldet und hat dein Eintrag einen Namen, kannst du anderen 
 
 In deiner Freundesliste und bei Anfragen siehst du von der anderen Person die öffentliche ID, Name und Flagge ihres Eintrags, ihre Stufe und das Aussehen ihres Profils. Sie sieht dieselben Angaben von dir. Das gilt auch, wenn ein Profil auf „Freunde“ oder „Privat“ steht. Deine E-Mail-Adresse und deine Konto-ID sieht sie nicht.
 
-In den Profileinstellungen schaltest du „Freundschaftsanfragen erlauben“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, kann dir niemand eine Anfrage schicken, und der Absender bekommt dieselbe Antwort wie für eine unbekannte ID. Bestehende Freundschaften bleiben, und Anfragen, die schon offen sind, kannst du weiter annehmen. Den Schalter und die Sichtbarkeit deines Profils speichert der Server bei deinem Eintrag. Freundschaften und Anfragen werden mit dem Konto gelöscht (Abschnitt 10).
+In den Profileinstellungen schaltest du „Freundschaftsanfragen erlauben“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, kann dir niemand eine Anfrage schicken, und der Absender bekommt dieselbe Antwort wie für eine unbekannte ID. Bestehende Freundschaften bleiben, und Anfragen, die schon offen sind, kannst du weiter annehmen. Den Schalter und die Sichtbarkeit deines Profils speichert der Server bei deinem Eintrag. Freundschaften und Anfragen werden mit dem Konto gelöscht (Abschnitt 11).
 
 Online-Status: Bist du angemeldet, hat dein Eintrag einen Namen und ist das Spiel offen und sichtbar, hält das Spiel eine Verbindung zum Server. Darüber sehen deine Freunde, ob du online bist und ob du gerade eine Partie spielst, auch bei Partien auf deinem Gerät, etwa gegen Bots, in der Karriere oder im Turnier. Den Modus, den Gegner und den Spielstand sehen sie nicht. Niemand sonst sieht deinen Status: weder Spieler, deren Anfrage offen ist oder abgelehnt wurde, noch eine öffentliche Adresse. Über dieselbe Verbindung erfährt das Spiel, wenn sich deine Freunde oder Anfragen ändern. Für die Verbindung holt das Spiel zuerst einen einmal gültigen Schlüssel, den der Server höchstens 60 Sekunden im Arbeitsspeicher hält. Deinen Status hält der Server nur im Arbeitsspeicher, solange du verbunden bist, und noch 15 Sekunden nach dem Ende deiner letzten Verbindung, damit dich ein Neuladen nicht als offline zeigt. Einen Verlauf deiner Online-Zeiten speichert er nicht.
 
-In den Profileinstellungen schaltest du „Meinen Status Freunden zeigen“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, sehen dich alle deine Freunde als offline. Den Schalter speichert der Server bei deinem Eintrag; er wird mit dem Konto gelöscht (Abschnitt 10).
+In den Profileinstellungen schaltest du „Meinen Status Freunden zeigen“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, sehen dich alle deine Freunde als offline. Den Schalter speichert der Server bei deinem Eintrag; er wird mit dem Konto gelöscht (Abschnitt 11).
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
@@ -165,14 +165,31 @@ Neu aufgenommene Wiederholungen enthalten außerdem die öffentliche ID jedes Sp
 
 Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in deinem Konto. Sie werden mit dem Konto gelöscht.
 
-## 9. Speicherdauer
+## 9. Playtest: deine Meinung zu neuen Spielzügen
+
+Im Playtest kannst du neue Spielzüge ausprobieren und bewerten. Das ist freiwillig. Wenn du auf „Senden“ tippst, speichert mein Server:
+
+- deinen Daumen (hoch oder runter) je Spielzug,
+- deinen Kommentar, wenn du einen schreibst (höchstens 300 Zeichen),
+- die Geräteart (Tastatur oder Maus, Touch oder Gamepad),
+- ob du gegen den Bot oder online gespielt hast,
+- eine zufällige Nummer und den Zeitpunkt der letzten Änderung.
+
+Die Nummer erzeugt das Spiel in deinem Browser-Speicher (Local Storage), nur für diese Bewertung. Damit zählt jedes Gerät einmal, und du kannst deine Stimme ändern. Name, Konto und IP-Adresse speichere ich nicht dazu. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen. Bitte schreibe keine persönlichen Angaben in den Kommentar.
+
+Der Server löscht deine Bewertung 90 Tage nach der letzten Änderung. Du kannst sie vorher selbst löschen: Nimm alle Daumen zurück, leere den Kommentar und tippe auf „Senden“. Wenn du deinen Browser-Speicher leerst, kann ich die Bewertung deinem Gerät nicht mehr zuordnen.
+
+Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, neue Spielzüge anhand der Meinung der Spieler zu verbessern.
+
+## 10. Speicherdauer
 
 - Kontodaten: bis du das Konto löschst.
 - Anmeldelinks und abgelaufene Sitzungen: werden nach Ablauf technisch bereinigt.
+- Bewertungen aus dem Playtest: 90 Tage nach der letzten Änderung.
 - Server-Logs: Es gibt kein Zugriffsprotokoll; die Protokolle der Anwendung enthalten keine Adressen und werden laufend überschrieben.
-- Sicherungen: Datenbank-Sicherungen vor Updates werden nach 14 Tagen gelöscht. Der Hoster bewahrt tägliche Sicherungen des Servers 7 Tage auf. Das Löschprotokoll (Abschnitt 10) sorgt dafür, dass eine eingespielte Sicherung ein gelöschtes Konto nicht zurückbringt.
+- Sicherungen: Datenbank-Sicherungen vor Updates werden nach 14 Tagen gelöscht. Der Hoster bewahrt tägliche Sicherungen des Servers 7 Tage auf. Das Löschprotokoll (Abschnitt 11) sorgt dafür, dass eine eingespielte Sicherung ein gelöschtes Konto nicht zurückbringt.
 
-## 10. Konto löschen
+## 11. Konto löschen
 
 Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Die Wiederholungen in deinem Konto werden mit gelöscht. Ein geteilter Link hängt an keinem Konto. Er bleibt bis zum Ende seiner 30 Tage abrufbar, auch nach der Kontolöschung. Auf Anfrage entferne ich ihn früher. Ich führe ein Löschprotokoll, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. Es enthält die interne Konto-ID und Hashwerte der Geräteschlüssel, keine E-Mail-Adresse und keine Spieldaten. Außerdem behält die Datenbank ohne Frist die Hashwerte gesperrter Geräteschlüssel, damit ein gelöschtes Gerät nicht zurückkommt. Auch darin stehen keine E-Mail-Adresse und keine Spieldaten.
 
@@ -180,11 +197,11 @@ Mit dem Konto werden auch dein Ranglisteneintrag und dein öffentliches Profil g
 
 Nach der Löschung bleibt die bloße Spielernummer ohne Verknüpfung zu einem Konto oder anderen Daten ohne Frist in der Datenbank, damit sie nicht erneut vergeben wird.
 
-## 11. Empfänger
+## 12. Empfänger
 
 Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand, Verbindung bei Online-Partien) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
 
-## 12. Deine Rechte
+## 13. Deine Rechte
 
 Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18) und Datenübertragbarkeit (Art. 20).
 
@@ -194,19 +211,19 @@ Schreib dafür an [admin@volkerotto.net](mailto:admin@volkerotto.net).
 
 Du kannst dich außerdem bei einer Aufsichtsbehörde beschweren (Art. 77 DSGVO). Für mich zuständig ist das Unabhängige Landeszentrum für Datenschutz Schleswig-Holstein (ULD), Holstenstraße 98, 24103 Kiel.
 
-## 13. Pflicht zur Angabe
+## 14. Pflicht zur Angabe
 
 Du musst keine Daten angeben, um zu spielen. Für ein Konto ist eine E-Mail-Adresse nötig; ohne sie kann ich kein Konto anlegen.
 
-## 14. Kinder
+## 15. Kinder
 
 Wobble Beach richtet sich nicht an Kinder unter 16 Jahren. Bist du jünger, frag deine Eltern, bevor du ein Konto anlegst. Ohne Konto kannst du immer spielen.
 
-## 15. Automatisierte Entscheidungen
+## 16. Automatisierte Entscheidungen
 
 Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gewertetes Ergebnis deine Wertung ändert. Grundlage sind die Zähler aus Abschnitt 6. Zählen gegen ein Konto in den gewerteten Partien gegen denselben Gegner viele auffällige Ergebnisse, und machen sie einen großen Teil dieser Partien aus, gilt das Konto für dieses Paar als auffällig. Gewinnt es eine gewertete Partie gegen diesen Gegner, ändert sich die Wertung keines der beiden Spieler. Die Regel sperrt kein Konto und schränkt sonst nichts ein. Hältst du eine solche Entscheidung für falsch, schreib an [admin@volkerotto.net](mailto:admin@volkerotto.net). Eine Entscheidung mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO ist das nicht.
 
-## 16. Änderungen
+## 17. Änderungen
 
 Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 27. Dezember 2026.
 `;

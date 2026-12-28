@@ -1,3 +1,4 @@
+import { isPlaytestState, isPlaytestVoteMessage } from './playtest';
 import { isAdminAccounts, isAdminStats } from './admin';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
@@ -160,6 +161,10 @@ export const ROUTES = {
   connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
   visit: { method: 'POST', path: '/visit', req: isVisitMessage },
+  /** Whether the server takes votes on the playtest now (#2982). A server without it answers 404: no votes. Public: not a cloud path. */
+  playtest: { method: 'GET', path: '/playtest', res: isPlaytestState },
+  /** One device's opinion on the moves; replaces its last one, and an empty one deletes it. 204. Public: not a cloud path. */
+  playtestVote: { method: 'POST', path: '/playtest/votes', req: isPlaytestVoteMessage },
 } as const;
 
 /** A route path with its `:name` parameters filled in (URL-encoded). Throws for `.` and `..`, which encoding leaves as dot segments. */
