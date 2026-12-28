@@ -107,6 +107,43 @@ for (const [width, height] of SIZES) test(`last online match: fits ${width}x${he
   }
 });
 
+test('performance overlay: the button for the tilt permission stands under the line, and at its own place without it', async ({ page }) => {
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await openVerifiedFrame(page, 'perf-overlay', 'good-same-network');
+    await page.evaluate(() => window.__perfTilt!(true));
+    const own = await box(page, '#perf-overlay'), button = await box(page, '#tiltperm');
+    expect(button.y, `${width}x${height}`).toBeGreaterThanOrEqual(own.y + own.height);
+    await page.evaluate(() => window.__perfView!(null));
+    expect((await box(page, '#tiltperm')).y, `${width}x${height}, off`).toBe(10);
+  }
+});
+
+/** The touch controls at their fixed places, with the styles of the match; the round stick is the one of "jump with the stick". */
+const touchControls = (page: Page, names: readonly string[]) => page.evaluate(names => names.map(name => {
+  const el = document.createElement('div');
+  el.className = name; el.style.display = 'block'; document.body.append(el);
+  const { x, y, width, height } = el.getBoundingClientRect();
+  el.remove();
+  return { x, y, width, height };
+}), names);
+
+test('performance overlay: the waiting notice stays clear of the touch controls on the smallest phone', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [568, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await openVerifiedFrame(page, 'perf-overlay', 'good-same-network');
+    // On its side, the round stick reaches the notice with and without the line.
+    const controls = await touchControls(page, ['stickbox fixed', 'jumpbtn fixed', ...(height > width ? ['stickbox fixed tj-stick'] : [])]);
+    for (const lang of LANGS) {
+      await page.evaluate(l => window.__perfLanguage!(l), lang);
+      await stall(page);
+      const notice = await box(page, '#link-wait');
+      for (const control of controls) expect(control.width).toBeGreaterThan(80);
+      for (const control of controls) expect(apart(notice, control), `${lang} at ${width}x${height}`).toBe(true);
+    }
+  }
+});
+
 for (const [width, height, insets] of [[320, 568, { top: 47, bottom: 34 }], [390, 844, { top: 47, bottom: 34 }], [568, 320, { left: 47, right: 47, bottom: 21 }], [844, 390, { left: 47, right: 47, bottom: 21 }]] as const) {
   test(`performance overlay: one line clear of the notch, score and notice in every language at ${width}x${height}`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'the insets come from Chromium DevTools');

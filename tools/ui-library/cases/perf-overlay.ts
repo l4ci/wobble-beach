@@ -46,9 +46,10 @@ export const catalogCases: LibraryCase[] = [{
     let offline = false, view: PerfView | null = GOOD;
     cloudOf(svc.ctx).economy = economyPorts(svc.ctx.session, { mode: () => (offline ? 'offline' : 'live') });
     const backdrop = await (await import('./canvas')).mountMatchBackdrop(fixture, svc.ctx);
-    const [{ mountPerfOverlay }, { mountLinkStatus }, { scoreBlockBox }, { view: fitView }] = await Promise.all([
-      import('../../../src/ui/screens/perf-overlay'), import('../../../src/ui/components/link-status'), import('../../../src/render/hud'), import('../../../src/render/view'),
+    const [{ mountPerfOverlay }, { mountLinkStatus }, { scoreBlockBox }, { view: fitView }, { mountTiltHud }] = await Promise.all([
+      import('../../../src/ui/screens/perf-overlay'), import('../../../src/ui/components/link-status'), import('../../../src/render/hud'), import('../../../src/render/view'), import('../../../src/ui/screens/tilt-hud'),
     ]);
+    const tilt = mountTiltHud(() => {});
     let bottom = 0;
     const score = () => scoreBlockBox(fitView, undefined, backdrop.sets, backdrop.toolbar.bounds(), false, bottom);
     const link = mountLinkStatus(document.body, () => view?.link ?? FRAMES.link, score), overlay = mountPerfOverlay(document.body, {
@@ -60,6 +61,7 @@ export const catalogCases: LibraryCase[] = [{
     };
     window.__perfView = show;
     window.__perfScore = score;
+    window.__perfTilt = on => tilt.update(on, on);
     window.__perfLanguage = async lang => {
       const { loadLang, loadLateTexts, setLang } = await import('../../../src/i18n');
       await loadLang(lang); setLang(lang); await loadLateTexts(); show(view, offline);

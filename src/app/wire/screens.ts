@@ -189,7 +189,6 @@ export interface MatchScreens {
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
-  /** Where the canvas draws the score block, in CSS pixels; null without a match. */
   /** What the line of the performance overlay needs from the match screen. */
   perfLine: Omit<PerfLinePorts, 'corner'>;
   /** The eye with the number of spectators, for the two players (#2895). */

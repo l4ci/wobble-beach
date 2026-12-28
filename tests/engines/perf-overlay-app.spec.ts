@@ -2,37 +2,16 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './signaling';
 import { closeOpenedPages, openApp } from './online-player';
 import { playFirstMatch } from '../support/first-match';
+import { display, expectLine, SIZES, toggle } from './perf-line';
 import { decodePerfHistory } from '../../src/storage/perf-history';
 import { KEYS } from '../../src/storage/keys';
 
 // Performance overlay (#2967) in the built app: a real match over a real WebRTC link, switch on for Anna and off for Ben.
 test.afterEach(closeOpenedPages);
 
-const SIZES = [[390, 844], [844, 390], [568, 320], [320, 568], [1280, 800]] as const;
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
 const stored = (page: Page) => page.evaluate(key => localStorage.getItem(key), KEYS.perfHistory);
 
-async function display(page: Page): Promise<void> {
-  await page.click('#settings-button');
-  await page.click('#settings-tab-display');
-}
-/** One line at the top centre that touches no control on screen (#3068). */
-async function expectLine(page: Page, label: string, corner = false): Promise<void> {
-  const seen = await page.evaluate(() => {
-    const rect = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
-    const own = rect(document.querySelector('#perf-overlay')!);
-    const hit = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,[role=button]')].filter(e => {
-      if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
-      const r = rect(e);
-      return r.left < own.right && r.right > own.left && r.top < own.bottom && r.bottom > own.top;
-    });
-    return { own, hit: hit.map(e => e.id || e.className), middle: innerWidth / 2 };
-  });
-  expect(seen.hit, label).toEqual([]);
-  expect(seen.own.bottom - seen.own.top, `${label}: one line`).toBeLessThanOrEqual(18);
-  if (!corner) expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
-}
-async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
 
 test('shows the real connection to the player with the switch on, and keeps the match until the switch goes off', async ({ browser }, info) => {
   test.setTimeout(120_000);
@@ -145,6 +124,24 @@ test('is one line clear of the controls in a bot match and on its pause card', a
     await page.waitForTimeout(700);   // real wait: the display reads twice a second
     await expectLine(page, `pause at ${width}x${height}`);
     await page.screenshot({ path: info.outputPath(`pause-${width}x${height}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('stands above the score of a match of two against two, with its four names', async ({ browser }, info) => {
+  test.setTimeout(60_000);
+  const { page, errors } = await openApp(browser, 'Anna');
+  page.setDefaultTimeout(10_000);
+  await display(page); await toggle(page); await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = '#/play/2v2'; });
+  await page.click('#tm-go');
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.blobs.length)).toBe(4);
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(page, `2v2 at ${width}x${height}`);
+    await page.screenshot({ path: info.outputPath(`team-${width}x${height}.png`) });
   }
   expect(errors).toEqual([]);
 });
