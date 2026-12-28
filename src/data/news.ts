@@ -86,6 +86,11 @@ export function unreadCount(entries: readonly NewsEntry[], read: readonly string
   return entries.filter(e => !seen.has(e.id) && (since === null ? isRecent(e, now) : Date.parse(`${e.date}T00:00:00Z`) >= since)).length;
 }
 
+/** Read mark of the running playtest (#3082), kept beside the post ids. A new playtest gets a new id, so it is unread again. */
+export const PLAYTEST_NEWS_ID = 'playtest-moves';
+/** The playtest entry above the posts counts as one unread item until the player has opened the news. */
+export const playtestUnread = (running: boolean, read: readonly string[]): number => (running && !read.includes(PLAYTEST_NEWS_ID) ? 1 : 0);
+
 /** Ids a new player never needs as unread (#2161): every post except the newest. */
 export const newsBacklog = (entries: readonly NewsEntry[]): string[] => newestFirst(entries).slice(1).map(e => e.id);
 

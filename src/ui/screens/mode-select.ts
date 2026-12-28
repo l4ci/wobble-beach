@@ -54,7 +54,6 @@ const HTML = `<div id="m-sub" class="xhost" hidden>
       ${group('mg-online', 'menu.online.title', '', 'oc-title')}
       ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${runEntryHtml}${careerEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>`)}
       ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
-      <button type="button" class="live-strip" id="playtest-strip"><span class="live-strip-eye">!</span><strong data-i18n="menu.mode.playtest"></strong><small data-i18n="menu.mode.playtestSub"></small><span class="live-strip-go" aria-hidden="true"></span></button>
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -74,11 +73,9 @@ export interface ModeSelectHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
-  /** Present while a playtest runs (#2982). */
-  playtest?: object;
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest' | 'openWatchList'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openWatchList'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
@@ -181,9 +178,6 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
-  const playtest = $('playtest-strip');
-  playtest.hidden = !ctx.playtest;
-  playtest.addEventListener('click', () => { returnFocus('playtest-strip'); ctx.actions.openPlaytest(); });
   const run = $('mode-run'), runSub = $('mode-run-sub');
   run.addEventListener('click', () => { const closed = bonusRunReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
   function renderRun(): void {

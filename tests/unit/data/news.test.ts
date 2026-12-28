@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
-import { NEWS, newsLang, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
+import { NEWS, newsLang, neighbours, newestFirst, newsIdFromPath, PLAYTEST_NEWS_ID, playtestUnread, unreadCount, type NewsEntry } from '../../../src/data/news';
 import { loadNewsText, newsTextPath } from '../../../src/data/news-text';
 import { DEFAULT_LANG, FALLBACK_LANG } from '../../../src/i18n/registry';
 import { NEWS_POSTS } from '../../news-posts';
@@ -21,6 +21,10 @@ describe('newestFirst', () => {
   });
 });
 
+it('the playtest counts as one unread item while it runs, until the news was opened (#3082)', () => {
+  expect([playtestUnread(false, []), playtestUnread(true, ['v0-38-0']), playtestUnread(true, [PLAYTEST_NEWS_ID])]).toEqual([0, 1, 0]);
+  expect(NEWS.map(e => e.id)).not.toContain(PLAYTEST_NEWS_ID);
+});
 describe('unreadCount', () => {
   const list = [entry('old', '2026-01-01'), entry('mid', '2026-02-05'), entry('new', '2026-02-09')];
   it('uses the previous visit day inclusively instead of the guest window', () => {

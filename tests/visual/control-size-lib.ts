@@ -36,7 +36,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '#inv-cats.cat-nav > .chip', reason: 'category row or column of the wardrobe (#2934): icon-over-label buttons of at least 44px like the home bottom bar; sizes and spacing checked by wardrobe-upright.spec.ts and wardrobe-side.spec.ts' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },
-  { selector: '#playtest-strip', reason: 'the way into the playtest (#2982) is one wide banner like the event, a card and not a control' },
+  { selector: '#m-news-playtest', reason: 'the way into the playtest (#2982) is one wide banner above the news posts, a card and not a control' },
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
   { selector: '.modebtn, .mode-career, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist, .rp-round', reason: 'card, tile and display-type buttons: layout, not menu controls (.rp-round is a 34px disc in a 44px touch target on a replay card, #2883) (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
   { selector: '.slot.add', reason: 'display-type call-to-action button (Luckiest Guy, 26px): not drawn in the mockup, maintainer decision pending' },

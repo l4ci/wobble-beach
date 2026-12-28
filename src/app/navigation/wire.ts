@@ -40,7 +40,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'playtestScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
@@ -116,7 +116,7 @@ function facts(h: NavigationContext): NavFacts {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
-    from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from() },
+    from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: h.playtestScreen.from() },
     initialReplay: h.replayLinksSlot.ref.waiting(),
   };
 }

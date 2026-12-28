@@ -3,10 +3,11 @@ import { installMenuPad } from '../support/menu-pad';
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
+import { NEWS } from '../../src/data/news';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
-// #2982: the playtest from the play screen to a match with crouch, spike and dive, on each device, and back to a match without them.
+// #2982, #3082: the playtest from the news to a match with crouch, spike and dive, on each device, and back to a match without them.
 
 interface Seen { low: number; dive: boolean; spike: boolean; moves: boolean; phase: string }
 const seen = (page: Page): Promise<Seen> => page.evaluate(() => {
@@ -20,11 +21,24 @@ async function boot(page: Page, settings: Record<string, unknown> = {}, build = 
   await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings });
-  await page.goto(`/${build}/en/index.html?wbdebug=1#/play`);
+  await page.goto(`/${build}/en/index.html?wbdebug=1`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
 }
+/** Home, news, the entry above the post. */
+async function openCard(page: Page): Promise<void> {
+  await page.locator('#m-news-icon').click();
+  await page.locator('#m-news-playtest').click();
+}
 async function startPlaytest(page: Page): Promise<void> {
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
+  await play(page);
+}
+/** From the entry on show to the running match. */
+async function startPlaytestFrom(page: Page): Promise<void> {
+  await page.locator('#m-news-playtest').click();
+  await play(page);
+}
+async function play(page: Page): Promise<void> {
   await expect(page.locator('#m-playtest')).toBeVisible();
   await page.locator('#pt-bot').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
@@ -106,6 +120,53 @@ test('@mobile the crouch button shows with the jump button and crouches while he
   await expect.poll(async () => (await seen(page)).low).toBe(0);
 });
 
+/** Every post read and the news not opened since the playtest started. */
+const UNREAD = { newsRead: NEWS.map(e => e.id) };
+const headline = (page: Page) => page.locator('#m-news-headline');
+
+// #3082: the entry in the news, by click and by touch.
+test('@desktop @mobile the entry is unread until the news was opened, and Back returns to the post that opened the playtest, also after a match', async ({ page }) => {
+  await boot(page, UNREAD);
+  await expect(page.locator('#m-news-badge')).toBeVisible();
+  await page.locator('#m-news-icon').click();
+  await expect(page.locator('#m-news > :first-child')).toHaveId('m-news-playtest');
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-next')).toBeEnabled();
+  const post = await headline(page).textContent(), address = page.url();
+  await page.locator('#m-news-playtest').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await page.locator('#pt-back').click();
+  await expect(headline(page)).toHaveText(post!); expect(page.url()).toBe(address);
+  await startPlaytestFrom(page); await leave(page);
+  await page.locator('#pt-back').click();
+  await expect(headline(page)).toHaveText(post!); expect(page.url()).toBe(address);
+  await page.locator('#m-news-back').click();
+  await expect(page.locator('#m-step1')).toBeVisible();
+  await expect(page.locator('#m-news-badge')).toBeHidden();
+});
+test('@desktop a direct address of the playtest leads back to the play screen, which has no entry', async ({ page }) => {
+  await boot(page);
+  await page.goto('/dist/en/index.html?wbdebug=1#/play/playtest');
+  await page.reload();
+  await page.locator('#pt-back').click();
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect(page.locator('#m-sub').getByText('Playtest')).toHaveCount(0);
+});
+for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: the entry opens the playtest, and Back lands on it`, async ({ page }) => {
+  const pad = input === 'gamepad' ? await installMenuPad(page) : null;
+  await boot(page);
+  const entry = page.locator('#m-news-playtest'), press = async (key: string, button: number) => { if (pad) await pad.tap(button); else await page.keyboard.press(key); };
+  await page.locator('#m-news-icon').focus();
+  await press('Enter', 0);
+  await expect(page.locator('#m-news')).toBeVisible();
+  for (let i = 0; i < 6 && !await entry.evaluate(e => e === document.activeElement); i++) await press('ArrowDown', 13);
+  await expect(entry).toBeFocused();
+  await press('Enter', 0);
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await press('Escape', 1);
+  await expect(entry).toBeFocused();
+});
+
 /** One finger on the left half: down, the moves in px from there within one frame each, and it stays. */
 const finger = (page: Page, moves: readonly (readonly [number, number])[]) => page.evaluate(async moves => {
   const x = innerWidth * 0.25, y = innerHeight * 0.6, el = document.elementFromPoint(x, y)!;
@@ -117,7 +178,7 @@ const lift = (page: Page) => page.evaluate(() => { dispatchEvent(new PointerEven
 
 test('@mobile with the stick alone down crouches, a quick push into a corner dives and up twice spikes; there is no crouch button', async ({ page }) => {
   await boot(page, { touchJump: 'stick' });
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   for (const move of ['crouch', 'spike', 'dive']) await expect(page.locator(`#pt-${move} [data-device="touch"]`)).toContainText('stick');
   await page.locator('#pt-bot').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
@@ -161,7 +222,7 @@ async function finishPlaytest(page: Page): Promise<void> {
 test('@desktop the question comes after the first finished match, sends once and can be taken back', async ({ page }) => {
   const got = await votesServer(page);
   await boot(page, plays('wasd'), 'dist-cloud');
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   await expect(page.locator('#pt-rate')).toBeVisible();
   await finishPlaytest(page);
   await expect(page.locator('#playtest-question')).toBeVisible();
@@ -183,7 +244,7 @@ test('@desktop the question comes after the first finished match, sends once and
 test('@desktop no question and no link while the server takes no votes', async ({ page }) => {
   const got = await votesServer(page, false);
   await boot(page, plays('wasd'), 'dist-cloud');
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   await expect(page.locator('#pt-bot')).toBeVisible();
   await expect(page.locator('#pt-rate')).toBeHidden();
   await finishPlaytest(page);
@@ -195,7 +256,7 @@ test('@desktop a player who voted can still delete the vote while the votes are 
   const got = await votesServer(page, false), id = '11111111-1111-4111-8111-111111111111';
   await page.addInitScript(kept => { if (!localStorage.getItem('bv.playtest.v1')) localStorage.setItem('bv.playtest.v1', kept); }, JSON.stringify({ id, votes: { dive: 'down' }, comment: '', played: 1, mode: 'bot' }));
   await boot(page, plays('wasd'), 'dist-cloud');
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   await page.locator('#pt-rate').click();
   await expect(page.locator('#pq-send')).toBeDisabled();
   await page.locator('.pq-thumb[data-move="dive"][data-vote="down"]').click();
@@ -204,7 +265,7 @@ test('@desktop a player who voted can still delete the vote while the votes are 
   expect(got).toEqual([{ id, device: 'keyboard', mode: 'bot', votes: {}, comment: '' }]);
   await page.locator('#pq-ok').click();
   await page.locator('#pt-back').click();
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   await expect(page.locator('#pt-rate')).toBeHidden();
 });
 
@@ -217,7 +278,7 @@ test('@desktop after an error an emptied opinion can be sent at once', async ({ 
     return got.length === 1 ? route.abort() : route.fulfill({ status: 204 });
   } });
   await boot(page, plays('wasd'), 'dist-cloud');
-  await page.locator('#playtest-strip').click();
+  await openCard(page);
   await page.locator('#pt-rate').click();
   const thumb = page.locator('.pq-thumb[data-move="dive"][data-vote="down"]'), send = page.locator('#pq-send');
   await thumb.click(); await send.click();

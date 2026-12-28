@@ -9,7 +9,7 @@ const waiting = (code = 'ABCD', quick = false) => ({ phase: 'waiting', code, qui
 const base: NavFacts = {
   href: at(), hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: idle, runnerLive: false,
   visible: 'm-step1', route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
-  from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
+  from: { stats: 'home', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
 };
 const doc = { version: 1 } as unknown as ReplayDoc;
 const state = (over: { -readonly [K in keyof DestinationState]?: DestinationState[K] } = {}): DestinationState => ({ ...initDestinations(NONE), ...over });
@@ -245,6 +245,7 @@ describe('Back', () => {
     expect(parentOf('cup-back')).toBe('/play');
     expect(parentOf('cup-back', { cupInside: true }), 'the form and a room that waits lead to the list').toBe('/t');
     expect(parentOf('pt-back'), 'over the playtest matches (#2982)').toBe('/play');
+    expect(parentOf('pt-back', { from: { ...base.from, playtest: 'v0-38-0' } }), 'opened from a post (#3082)').toBe('/news/v0-38-0');
   });
   it('a match of a tournament keeps its connection while the player looks around; another one does not (#2892)', () => {
     const leaves = (bracketMatch: boolean) => kinds(step(state(), apply(at('#/profile')), { conn: waiting(), bracketMatch }).effects).includes('leave-room');

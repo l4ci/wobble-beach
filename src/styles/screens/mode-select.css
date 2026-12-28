@@ -24,10 +24,9 @@
   .mode-run{background:linear-gradient(#fff0a8,#ffd95c)}
   /* Four Solo tiles (#2976): two by two on a phone; three (Purist) let the last one take the row. */
   @media (max-width:639px){#mg-solo .tiles{flex-wrap:wrap}#mg-solo .tiles > *{flex-basis:calc(50% - var(--space-3))}
-    /* Five rows of tiles share the height that the banner, the headings and the gaps leave (393 px, with the playtest entry and the shadow under it 467). */
+    /* Five rows of tiles share the height that the banner, the headings and the gaps leave (393 px). */
     #m-sub{--rows:var(--app-height,calc(100 * var(--vh)))}
-    #m-sub :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 393px) / 5),84px)}
-    #m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 467px) / 5),84px)}}
+    #m-sub :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 393px) / 5),84px)}}
   #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Return: shorter and without offset */
   @keyframes cardIn{from{transform:translateY(calc(60px / var(--ui-scale,1))) rotate(2deg);opacity:0}}
@@ -65,7 +64,7 @@
   .online-card .oc-status{margin:0;font-size:14px;font-weight:700}
   /* Low screens (375x667, 320x568, landscape): shorter tiles and gaps keep the banner, the groups and the card on one screen at 375x667. */
   @media (max-height:700px){#m-sub > .cards{gap:var(--space-3)}:is(.modebtn,.mode-career){height:72px}}
-  /* 375x667: every tile stays in view; the playtest entry below them may need a scroll. */
+  /* 375x667: every tile stays in view. */
   @media (max-height:700px) and (max-width:639px){#m-sub > .cards{gap:var(--space-2)}#m-sub :is(.modebtn,.mode-career){height:64px}#mg-solo .tiles{row-gap:var(--space-2)}}
   /* Short portrait (320x568): the content may scroll here (#1439 Q3); the gaps and the 64 px tiles are those of the rule above. */
   @media (max-height:600px) and (max-width:639px){.online-card{row-gap:4px}}
@@ -152,9 +151,6 @@
     #m-sub > .cards{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:var(--space-2);padding-inline:max(var(--space-3),calc((100% - 820px) / 2))}
     #m-sub > .cards > *{width:auto;flex:1 1 30%}
     #m-sub > .cards > :is(.weekly-event,#mg-online){flex-basis:100%}
-    /* The playtest entry (#2982) shares the row of the weekly event, so the groups keep their two rows and the tiles their size. */
-    #m-sub > .cards:has(> #playtest-strip:not([hidden])) > .weekly-event{order:-2;flex:2 1 0;min-width:0}
-    #m-sub > .cards > #playtest-strip{order:-1;flex:1 1 0;align-self:stretch;height:auto;min-height:44px}
     /* Solo has four tiles, Two on one device two (#1818, #2976): the groups share the row 4:2, so every tile has the same width (3:2 when Purist hides the career card). */
     #m-sub > .cards > #mg-solo{flex:4 1 0}
     #m-sub > .cards > #mg-local{flex:2 1 0}

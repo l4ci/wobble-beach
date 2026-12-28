@@ -360,8 +360,8 @@ for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ob-lang')).toBeHidden();
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
-      const badge = page.locator('#m-news-badge');
-      if (await badge.isVisible()) await expect(badge).toHaveText('1');
+      // The newest post while it is recent, and the running playtest (#3082).
+      await expect(page.locator('#m-news-badge')).toHaveText(/^[12]$/);
     });
   });
 }

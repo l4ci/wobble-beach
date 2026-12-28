@@ -9,6 +9,12 @@ const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLEleme
     const firstTile = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].find(tile => !tile.hidden && !tile.disabled);
     return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? firstTile ?? null;
   },
+  // One-shot focus on return from the playtest (#3082), else the X.
+  news: root => {
+    const id = root.dataset.returnFocus;
+    delete root.dataset.returnFocus;
+    return root.querySelector<HTMLElement>(`#${id ?? screenMeta('m-news').backButton}`);
+  },
   onboarding: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
   career: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>(`#${screenMeta('m-career').backButton}`),
 };

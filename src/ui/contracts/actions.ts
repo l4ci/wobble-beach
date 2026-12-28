@@ -51,8 +51,8 @@ export interface UiActions {
   openReplays(): void;
   /** The choice between Ranked Classic and Turbo (#2926). */
   openRankedChoice(): void;
-  /** Opens the card of the running playtest (#2982). */
-  openPlaytest(): void;
+  /** Opens the card of the running playtest (#2982) from the news post `news`; its Back returns there (#3082). */
+  openPlaytest(news: string): void;
   /** The running matches a player may watch (#2895). */
   openWatchList(): void;
   /** Opens the inventory; in purist mode back to the main menu. */

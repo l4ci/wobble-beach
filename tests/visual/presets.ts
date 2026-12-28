@@ -1,7 +1,7 @@
 // localStorage presets seed the current save schema through `seedSave` (keys from `src/storage/keys.ts`, values from the codecs).
 // Legacy global ballChoice values are retained as input and ignored by current equipment.
 
-import { NEWS, type NewsEntry } from '../../src/data/news';
+import { NEWS, PLAYTEST_NEWS_ID, type NewsEntry } from '../../src/data/news';
 import { COSMETIC_SETS } from '../../src/data/cosmetic-sets';
 import { editProfiles, seedSave, type SeedProfile } from './seed-save';
 
@@ -15,7 +15,8 @@ export const NEWS_UNREAD = 8;
 /** Ids the presets store as read for a news list: everything but its newest `NEWS_UNREAD` posts. */
 export const presetNewsRead = (entries: readonly NewsEntry[]): string[] =>
   entries.slice(0, Math.max(0, entries.length - NEWS_UNREAD)).map(e => e.id);
-export const PRESET_NEWS_READ = presetNewsRead(NEWS);
+/** The playtest entry (#3082) counts as read too, so a playtest that starts or ends moves no reference. */
+export const PRESET_NEWS_READ = [...presetNewsRead(NEWS), PLAYTEST_NEWS_ID];
 
 /** Fully unlocked wardrobe for behavior specs whose subject is buying or browsing the whole catalogue. */
 export function unlockedWardrobe(preset: Readonly<Record<string, string>>): Record<string, string> {

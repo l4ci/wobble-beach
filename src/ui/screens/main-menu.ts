@@ -39,7 +39,7 @@ import { applyI18n } from '../i18n-dom';
 import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
-import { NEWS, unreadCount } from '../../data/news';
+import { NEWS, playtestUnread, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
@@ -155,6 +155,8 @@ export interface MainMenuPorts {
   weeklyEvent?: UiContext['weeklyEvent'];
   /** The match in progress (#2407): the notice, and the quick entries it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
+  /** Present while a playtest runs: its entry in the news counts as unread (#3082). */
+  playtest?: object;
   deviceEnv: UiContext['deviceEnv'];
   profileActions: Pick<ProfileActions, 'switchTo'>;
 }
@@ -323,7 +325,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   function renderNews(): void {
     const account = ctx.cloud?.account;
     const pending = account?.view.enabled && !account.ready && !account.view.session;
-    const unread = pending ? 0 : unreadCount(NEWS, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit);
+    const unread = pending ? 0 : unreadCount(NEWS, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit) + playtestUnread(!!ctx.playtest, ctx.session.newsRead);
     const badge = $('m-news-badge'), icon = $('m-news-icon');
     badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread);
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
