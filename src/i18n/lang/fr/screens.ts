@@ -155,7 +155,7 @@ export const frScreens = {
   "screens.ach.progress": "{pct} pour cent vers le prochain palier",
   "screens.ach.markDone": "atteint",
   "screens.ach.markLocked": "verrouillé",
-  'screens.ach.awaitingGold': 'Tu reçois l’or dès que le serveur a compté jusqu’ici',
+  'screens.ach.awaitingGold': 'Ton or arrive dès que le serveur a compté jusqu’ici',
   'screens.ach.noGold': 'Pas d’or',
   "screens.ach.claimAria": "Prendre {gold} or pour {name}",
   "screens.ach.claimedTitle": "+{gold} or",

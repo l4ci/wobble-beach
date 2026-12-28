@@ -155,7 +155,7 @@ export const trScreens = {
   "screens.ach.progress": "Sonraki kademeye yüzde {pct}",
   "screens.ach.markDone": "tamam",
   "screens.ach.markLocked": "kilitli",
-  'screens.ach.awaitingGold': 'Sunucu da bu kadar sayınca altını alırsın',
+  'screens.ach.awaitingGold': 'Sunucu da bu kadar sayınca altının gelir',
   'screens.ach.noGold': 'Altın yok',
   "screens.ach.claimAria": "{name} için {gold} altın al",
   "screens.ach.claimedTitle": "+{gold} altın",

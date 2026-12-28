@@ -165,7 +165,7 @@ export const enScreens = {
   'screens.ach.progress': '{pct} percent to the next tier',
   'screens.ach.markDone': 'reached',
   'screens.ach.markLocked': 'locked',
-  'screens.ach.awaitingGold': 'You get the gold once the server has counted this far',
+  'screens.ach.awaitingGold': 'Your gold comes once the server has counted this far',
   'screens.ach.noGold': 'No gold',
   'screens.ach.claimAria': "Claim {gold} gold for {name}",
   'screens.ach.claimedTitle': "+{gold} gold",

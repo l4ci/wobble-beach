@@ -154,7 +154,7 @@ export const itScreens = {
   'screens.ach.progress': '{pct} per cento al prossimo grado',
   'screens.ach.markDone': 'raggiunto',
   'screens.ach.markLocked': 'bloccato',
-  'screens.ach.awaitingGold': 'Ricevi l’oro quando anche il server ha contato fin qui',
+  'screens.ach.awaitingGold': 'Il tuo oro arriva quando il server conta fin qui',
   'screens.ach.noGold': 'Nessun oro',
   'screens.ach.claimAria': "Riscuoti {gold} oro per {name}",
   'screens.ach.claimedTitle': "+{gold} oro",
