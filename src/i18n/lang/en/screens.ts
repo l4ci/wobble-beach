@@ -39,6 +39,7 @@ export const enScreens = {
   "screens.menu.ticketRefused": "Match not verified: no reward",
   "screens.menu.ticketStartRefused": "Match start refused: not verified",
   "screens.menu.openMatchTitle": "Match in progress",
+  "screens.menu.openRunTitle": "Bonus Run · Match {n}",
   "screens.menu.openMatchScore": "Against {name} · Sets {sets} · Points {points}",
   "screens.menu.openMatchSure": "Giving up counts as a loss.",
   "screens.menu.openMatchExpired": "Time ran out. The match ends as a give-up.",

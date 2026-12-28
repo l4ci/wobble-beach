@@ -29,6 +29,8 @@ export const daBonusRun = {
   'bonusRun.you': 'Kun dig',
   'bonusRun.rival': 'Kun modstandere',
   'bonusRun.both': 'Begge sider',
+  'bonusRun.best': 'Din rekord: {n}',
+  'bonusRun.newBest': 'Ny rekord!',
   'bonusRun.name.feet': 'Hurtige fødder',
   'bonusRun.name.jump': 'Højt hop',
   'bonusRun.name.body': 'Stor mave',

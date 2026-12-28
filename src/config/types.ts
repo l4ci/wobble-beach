@@ -137,6 +137,8 @@ export interface ProfileStats {
   achOwnGold?: number;
   /** Career opponents beaten in ladder order (#1725), 0..20 (`data/career`); absent until the first career win, read as 0. Merged by "highest wins". */
   careerStep?: number;
+  /** Most wins in one Bonus Run (#2976); absent until the first win, read as 0. Merged by "highest wins". */
+  runBest?: number;
   /** Optional quest payload; preserve opaque future or malformed data and parse before use. */
   quests?: unknown;
 }

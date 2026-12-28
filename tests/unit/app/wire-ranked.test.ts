@@ -14,13 +14,14 @@ vi.mock('../../../src/app/online-reach', () => ({ watchReach: () => ({ retry() {
 beforeEach(() => { captured.ports = null; vi.stubGlobal('window', {}); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function wired(statusHidden = false) {
+function wired(statusHidden = false, interrupted = () => {}) {
   const calls: string[] = [], handOver = vi.fn();
   const h = {
     core: { host: { S: {}, app: {} }, profiles: { inviteToken: () => null, recordLinkJoin() {}, secret() {}, recordLocalDeparture() {} } },
-    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasonCalendar: { local: () => ['weekFairy'], current: () => [] }, navigation: { changed: (replace: boolean) => { calls.push(`address:${replace}`); } } },
+    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, lifecycle: { started() {} }, deps: { replay: null }, seasonCalendar: { local: () => ['weekFairy'], current: () => [] }, navigation: { changed: (replace: boolean) => { calls.push(`address:${replace}`); } } },
     menuScreens: { onlineStatus: { el: { hidden: statusHidden } } },
-    profileScreens: { lazy: { when: (id: string, then: () => void) => { calls.push(`when:${id}`); then(); } }, rankedChoice: { open: () => { calls.push('open'); } } },
+    live: { close() {} }, input: { settingsUi: { matchStarted: () => true } },
+    profileScreens: { bonusRunScreen: { interrupted }, lazy: { when: (id: string, then: () => void) => { calls.push(`when:${id}`); then(); } }, rankedChoice: { open: () => { calls.push('open'); } } },
     account: { identity: { view: { session: null } }, board: { publicIdOf: () => null }, rating: { handOver } },
   };
   buildOnline(h as never).onlineActions.retry();
@@ -47,4 +48,12 @@ describe('2926 the ranked mode in the online wiring', () => {
 
 it('2950 hands the host the seasons of now for the handshake, not those of the last match', () => {
   expect(wired().ports.seasons!()).toEqual(['weekFairy']);
+});
+
+it('2976 takes the Bonus Run off the screen when an online match opens, and not before', () => {
+  vi.stubGlobal('__WB_DEBUG_HOOK__', false);
+  const interrupted = vi.fn(), ports = wired(false, interrupted).ports;
+  expect(interrupted).not.toHaveBeenCalled();
+  ports.openMatch(false);
+  expect(interrupted).toHaveBeenCalledOnce();
 });

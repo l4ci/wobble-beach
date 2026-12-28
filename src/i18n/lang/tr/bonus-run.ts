@@ -29,6 +29,8 @@ export const trBonusRun = {
   'bonusRun.you': 'Sadece sen',
   'bonusRun.rival': 'Sadece rakip',
   'bonusRun.both': 'İki taraf',
+  'bonusRun.best': 'Rekorun: {n}',
+  'bonusRun.newBest': 'Yeni rekor!',
   'bonusRun.name.feet': 'Hızlı Ayaklar',
   'bonusRun.name.jump': 'Yüksek Zıplama',
   'bonusRun.name.body': 'Koca Göbek',

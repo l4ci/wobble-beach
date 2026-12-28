@@ -44,6 +44,7 @@ export const ctxScreens = {
   'screens.menu.ticketRefused': 'Toast when a final server refusal leaves this match unverified and unpaid. Do not call it offline or suggest retrying. Max ~50 characters.',
   'screens.menu.ticketStartRefused': 'Toast when the server refused the ticket and the match did NOT start. Say the start was refused; do not mention a reward or suggest retrying. Max ~50 characters.',
   'screens.menu.openMatchTitle': "Heading of the notice on the home and play screens for a bot match the player started and has not finished. Max ~24 characters.",
+  'screens.menu.openRunTitle': "The same heading when that match belongs to a Bonus Run: name of the mode, then which match of the run, {n} is a number. Max ~28 characters.",
   'screens.menu.openMatchScore': "Line under the heading. {name} is the bot opponent, {sets} and {points} are scores such as 1:0 and 7:5, the player first. Keep the order name, sets, points. Max ~60 characters.",
   'screens.menu.openMatchSure': "Warning line shown after the player presses Give up on the match-in-progress notice or on the pause screen of a match against a bot, above the confirm and cancel buttons. A plain statement, not a question. Max ~45 characters.",
   'screens.menu.openMatchExpired': "Notice text when the time limit to finish the match ran out; the unfinished match ends as a give-up. Max ~60 characters.",

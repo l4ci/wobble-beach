@@ -1,3 +1,4 @@
+import { RUN_MAX_STEP } from '../config/run-bonuses';
 import { newProfileStats } from '../profile/model';
 import type { ProfileStats } from '../config/types';
 import { clampStats } from './save-sanity';
@@ -59,6 +60,8 @@ export function normStats(raw: unknown, clamp = true): ProfileStats {
   // Optional career step (#1725): absent until the first career win, so old documents keep their bytes; a stored number outside
   // the ladder or not whole reads as the nearest valid step, anything else is dropped (read as 0).
   if (typeof st.careerStep === 'number' && !Number.isNaN(st.careerStep)) st.careerStep = clampCareerStep(st.careerStep); else delete st.careerStep;
+  // The best Bonus Run (#2976): whole wins, no more than a run can have.
+  if (typeof st.runBest === 'number' && st.runBest >= 1) st.runBest = Math.min(RUN_MAX_STEP, Math.floor(st.runBest)); else delete st.runBest;
   // Edited saves: plausibility bounds clamp instead of rejecting, so an honest save is never lost (config/save-limits).
   if (clamp) clampStats(st);
   return st;

@@ -1,6 +1,7 @@
 import { customOn, effSets, effTarget, endsSetsEarly, goldenOn, targetScore, timeLimitTicks, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
-import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { runValue, type RunRules } from '../config/run-bonuses';
+import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, RUN_XP_PER_POINT, RUN_XP_PER_SMASH, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_GOLD_START, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { levelFor, thresholdFor } from './level';
@@ -61,6 +62,8 @@ export interface GameResult {
   mode: GameMode;
   /** Index in `DIFF`; counts only in bot mode. */
   botLevel: number;
+  /** The match belongs to a Bonus Run: it pays by `runAward`. */
+  run?: RunRules;
 }
 
 const NONE: Award = { gold: 0, xp: 0 };
@@ -68,11 +71,21 @@ const NONE: Award = { gold: 0, xp: 0 };
 /** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up or a departure counts nothing (#2410, #2411), on the client and on the server. */
 export const pointPlayed = (m: { score: readonly number[]; sets: readonly number[]; setScores: readonly unknown[] }): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
 
+/**
+ * A match of a Bonus Run (#2976), finished or given up, won or lost: own points and smashes times the bot factor. Nothing for a set,
+ * a win or taking part, so short matches pay no more than long ones. Points a bonus gave at the start were not played.
+ */
+function runAward(run: RunRules, points: number, smashes: number, botLevel: number): Award {
+  const f = BOT_FACTOR[botLevel] ?? 1, own = Math.max(0, points - runValue(run, 'start', 0)), goldPoints = own * GOLD_PER_POINT;
+  return { gold: Math.round(goldPoints * f), xp: Math.round((own * RUN_XP_PER_POINT + smashes * RUN_XP_PER_SMASH) * f), goldPoints, goldSets: 0, goldGame: 0 };
+}
+
 /** Gold and XP of one side for a finished game. Bot vs. bot pays nothing. */
 export function awardFor(r: GameResult): Award {
   if (r.mode === 'bots') return { ...NONE };
   const f = r.mode === 'bot' ? (BOT_FACTOR[r.botLevel] ?? 1) : 1, won = r.winner === r.side;
   const points = r.setScores.reduce((n, s) => n + s[r.side], 0);
+  if (r.run) return runAward(r.run, points, r.smashes[r.side], r.botLevel);
   const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + (XP_PER_GAME + (won ? XP_WIN_BONUS : 0)) * matchScale(r.pointsToWin, r.target);
   const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
   const goldSets = r.sets[r.side] * (r.setExtra ?? setExtraFor(r.pointsToWin)), goldGame = won ? GAME_EXTRA : 0;
@@ -142,6 +155,7 @@ export function giveUpBase(e: EarlyEnd, side: 0 | 1, rules: RuleInputs, mode: Ga
   const f = mode === 'bot' ? (BOT_FACTOR[botLevel] ?? 1) : 1, scores = [...e.setScores, openScore], target = targetScore(!customOn(rules) && rules.turbo);
   const { setExtra } = payTerms(rules, scores);
   const points = scores.reduce((n, s) => n + s[side], 0);
+  if (rules.run) return runAward(rules.run, points, e.smashes[side], botLevel);
   const goldPoints = scores.reduce((n, s) => n + Math.min(s[side], target), 0) * GOLD_PER_POINT, goldSets = e.sets[side] * setExtra;
   return { gold: Math.round((goldPoints + goldSets) * f), xp: Math.round((points * XP_PER_POINT + e.smashes[side] * XP_PER_SMASH) * f), goldPoints, goldSets, goldGame: 0 };
 }

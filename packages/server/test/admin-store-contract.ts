@@ -38,7 +38,7 @@ export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:num
 
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 /** One finished bot-ticket fixture: the bot's personality pair (absent: none stored), level, winner side and verification time. */
-interface BotSeed { id:string; at:number; winner:0|1; level?:number; personality?:[MatchBotPersonality,MatchBotPersonality]; mode?:MatchTicketMode; moves?:number; extra?:Partial<NewTicket> }
+interface BotSeed { id:string; at:number; winner:0|1; level?:number; personality?:[MatchBotPersonality,MatchBotPersonality]; mode?:MatchTicketMode; moves?:number;run?:boolean; extra?:Partial<NewTicket> }
 const verifiedAs=(id:string,mode:MatchTicketMode,winner:0|1):Outcome=>{const o=ok(id,mode) as Extract<Outcome,{ok:true}>;return {...o,result:{...o.result!,winner}};};
 /**
  * Settles verified tickets through the real issue and commit path (#2159), plus tickets the bot series must leave out; the
@@ -48,7 +48,7 @@ export async function seedBotMatches(f:Harness):Promise<AdminBotDay[]> {
  await withProfile(f,f.proof,f.device,'pa');
  const issue=async(s:BotSeed)=>{
   const base=ticket(s.id,s.mode??'bot','pa');
-  const rules={...base.rules,level:s.level??1,...(s.personality?{personality:s.personality}:{}),...(s.moves?{moves:s.moves}:{})};
+  const rules={...base.rules,level:s.level??1,...(s.personality?{personality:s.personality}:{}),...(s.moves?{moves:s.moves}:{}),...(s.run?{run:{v:1 as const,step:1,picks:[]}}:{})};
   expect(await f.store.matches.issue(f.proof,f.device,{...base,rules,issuedAt:s.at-100,expiresAt:s.at-100+MATCH_TICKET_TTL_MS,...s.extra},maxOpen)).toMatchObject({kind:'ok'});
  };
  const settle=async(s:BotSeed)=>{
@@ -64,6 +64,7 @@ export async function seedBotMatches(f:Harness):Promise<AdminBotDay[]> {
  await settle({id:'event',at:start,winner:0,level:1,personality:['classic','smasher'],extra:{event:{kind:'event',catalogVersion:2,weekId:'2026-W40',eventId:'moon'}}});
  // Not counted: outside the series, another mode, rejected, void and open tickets.
  await settle({id:'playtest',at:NOW-1,winner:0,level:1,moves:1});
+ await settle({id:'bonus-run',at:NOW-1,winner:0,level:0,run:true});
  await settle({id:'before',at:start-1,winner:0,personality:['classic','wall']});
  await settle({id:'future',at:NOW+1,winner:0,personality:['classic','wall']});
  await settle({id:'two-player',at:NOW-1,winner:0,mode:'2p'});

@@ -54,6 +54,16 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
     model.ctx.router.show(handle.def.id); handle.render();
   },
 })));
+cases.push({
+  ...cases[0]!, ...decl('open-match-home-run'), title: 'Bonus Run match in progress · home', description: 'The same notice for a match of a Bonus Run: its heading names the mode and the match.',
+  expectations: [{ state: 'run', selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.openRunTitle', { n: 7 }) }],
+  async mount(fixture) {
+    const { ctx } = await screenModel(fixture, { profile: true });
+    ctx.openMatch = { ...ports('open'), view: () => ({ ...view('open'), sets: [0, 0], score: [2, 3], run: 7 }) };
+    const { def, render } = mountHomeMenu(ctx, document.getElementById('menu')!);
+    ctx.router.show(def.id); render();
+  },
+});
 
 /** An online match of a closed page, with the words of the game. */
 const BASE = { opponent: 'Mia', sets: [1, 0], score: [7, 5] } as const;

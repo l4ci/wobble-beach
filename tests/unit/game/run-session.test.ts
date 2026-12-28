@@ -9,13 +9,12 @@ import { createSessionFacade, type SessionOps } from '../../../src/app/session-f
 import { newRun, runRivalAt } from '../../../src/game/run';
 import { effTarget, matchConfig, matchReplayRules, ruleInputs } from '../../../src/game/match-rules';
 import { clearMatchVariant } from '../../../src/game/match-variant';
-import { keepOpenMatch } from '../../../src/game/open-match';
 import { runMatch, runOutcome, selectRunMatch, type RunOutcome } from '../../../src/game/run-match';
 import { gameOver, newGame, type GameOverDeps, type MatchStartDeps } from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { effectiveBotLevel } from '../../../src/game/weekly-event';
 import { seededRng } from '../../../src/sim/rng';
-import type { MatchTicketRequest } from '@wobble/shared/protocol';
+import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { createLocalTickets } from '../../../src/app/local-tickets';
 import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -30,7 +29,7 @@ const deps = () => ({ rng: seededRng(5), profileOf: () => null, pickPersonality:
 function due(step = 4, mine: 'Blau' | 'random' = 'random') {
   const app = createAppState({ rng: seededRng(1), createFxState }), s = app.session, rival = runRivalAt(newRun(9).seed, step, mine);
   s.turbo = true; s.setsMode = 5; s.level = 2; s.custom = { ...s.custom, on: true, target: 21 } as typeof s.custom;
-  selectRunMatch(s, { rules: { v: 1, step, picks: ['feet', 'start'] }, rival });
+  selectRunMatch(s, { seed: 9, rules: { v: 1, step, picks: ['feet', 'start'] }, rival });
   return { app, s, rival };
 }
 
@@ -50,13 +49,11 @@ describe('#2976 a run match in the session', () => {
     expect(() => matchConfig(app)).not.toThrow();
     expect(s.match.score).toEqual([1, 0]);
   });
-  it('leaves no trace: no replay, nothing to continue, no quests, history or streak', () => {
+  it('counts nowhere, saves no replay, and is kept to go on after a reload', () => {
     const { app, s } = due(), d = deps(), save = vi.fn(), saveStreak = vi.fn();
     s.streaks[1] = { cur: 4, best: 6 };
     newGame(app, d);
-    expect(s.replayRecorder).toBeNull();
-    keepOpenMatch(app, d.openMatch);
-    expect(d.openMatch!.write).not.toHaveBeenCalled();
+    expect(vi.mocked(d.openMatch!.write).mock.lastCall![0]).toMatchObject({ variant: { kind: 'run', seed: 9, step: 4 }, ticketId: null });
     expect(questParticipants(s, () => { throw new Error('no profile is read'); })).toEqual([]);
     recordStartedPlay(s, save);
     expect(save).not.toHaveBeenCalled();
@@ -103,8 +100,8 @@ describe('#2976 leaving a run match', () => {
   });
 });
 
-describe('#2976 a run match asks for no server ticket', () => {
-  it('and leaves the spare ticket of an ordinary match alone', async () => {
+describe('#2976 the server ticket of a run match', () => {
+  it('names the run, and the spare ticket of an ordinary match does not serve it', async () => {
     const { s } = due(), requests: MatchTicketRequest[] = [];
     clearMatchVariant(s);
     s.turbo = false; s.setsMode = 1; s.custom = { ...CUSTOM_DEFAULT };
@@ -124,9 +121,16 @@ describe('#2976 a run match asks for no server ticket', () => {
     expect(ordinary.resume().ticket).not.toBeNull();
     const asked = requests.length;
     expect(asked).toBeGreaterThan(0);
-    selectRunMatch(s, { rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1, 'random') });
-    expect(tickets.start(s, () => 'p0', () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    expect(requests).toHaveLength(asked);
+    selectRunMatch(s, { seed: 9, rules: { v: 1, step: 1, picks: [] }, rival: runRivalAt(1, 1, 'random') });
+    s.level = 0;
+    const own = tickets.start(s, () => 'p0', () => true);
+    if (own.kind !== 'wait') throw new Error('the ticket of another match was taken');
+    await own.until;
+    expect(own.resume().ticket).not.toBeNull();
+    const asks = requests.slice(asked);
+    expect(asks).toHaveLength(1);   // no spare one: the next match of a run has other rules
+    expect(isMatchTicketRequest(asks[0])).toBe(true);
+    expect(asks[0]).toMatchObject({ mode: 'bot', profileId: 'p0', level: 0, rules: { turbo: false, setsMode: 1, run: { v: 1, step: 1, picks: [] } } });
   });
 });
 

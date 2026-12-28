@@ -7,6 +7,8 @@ export interface OpenMatchView {
   score: readonly [number, number];
   /** When the player can no longer continue (ms since the epoch). */
   expiresAt: number;
+  /** Which match of a Bonus Run it is (#2976); absent for any other match. */
+  run?: number;
 }
 
 /**

@@ -2,7 +2,7 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { effSets } from '../config/rules';
 import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
-import { offRecord, runMatch } from '../game/run-match';
+import { offRecord } from '../game/run-match';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -425,6 +425,14 @@ export function createProfileService(d: ProfileServiceDeps) {
     return true;
   }
 
+  /** Wins of a Bonus Run (#2976), noted after each of them: the most in one run stays. */
+  function recordRunBest(wins: number): void {
+    const p = S.profile;
+    if (!p) return;
+    const st = statsOf(p);
+    if (wins > (st.runBest ?? 0)) { st.runBest = wins; saveStatsOf(p.id); }
+  }
+
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
   function careerOf(): CareerContext | undefined {
     const o = careerMatch(S);
@@ -432,7 +440,6 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   function recordProfileGame(winIdx: number, ms: MatchStats, unpaid = false): void {
-    if (runMatch(S)) { S.lastAwards = [null, null]; return; }   // no single match of a run counts (#2976)
     if (S.mode === 'bots') {
       recordBotWatchTime();
       S.lastAwards = [null, null];
@@ -443,7 +450,6 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** A local give-up settles like a played finish, once per match (#2410); `unpaid` as for a played bot match. */
   function recordGiveUp(giver: Side | null, ms: MatchStats, unpaid = false): void {
-    if (runMatch(S)) { S.lastAwards = [null, null]; return; }
     void matchSettlement.end({ kind: 'giveup', giver, stats: ms, unpaid });
   }
 
@@ -506,6 +512,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
-    recordVerifiedCareerWin, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
+    recordVerifiedCareerWin, recordRunBest, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

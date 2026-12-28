@@ -13,7 +13,7 @@ import type { Session } from './state';
  * already decided. The course of the run (`game/run`) stays out of here, so the first load does not carry it.
  */
 export interface RunRival { /** Name and clothes only; the run never touches the career. */ readonly person: CareerOpponent; readonly color: ColorName; readonly style: BotPersonalityId; readonly level: number; readonly arena: Arena; readonly daytime: Daytime }
-export interface RunMatch { readonly rules: RunRules; readonly rival: RunRival }
+export interface RunMatch { /** Of the run, which is not the seed of the match. */ readonly seed: number; /** The Second Chance was used before this match: the lost match and its repeat have the same step and picks. */ readonly again?: boolean; readonly rules: RunRules; readonly rival: RunRival }
 /** How a run match was left: played to its end, given up, or closed before anything counted. */
 export interface RunOutcome { readonly end: 'won' | 'lost' | 'gaveUp' | 'left'; readonly score: readonly [number, number] }
 
@@ -27,7 +27,7 @@ export function runMatch(session: Pick<Session, 'mode' | 'matchVariant'>): RunMa
   const v = botVariant(session);
   return v?.kind === 'run' ? v : null;
 }
-/** A match that leaves no trace: no history, quests, streak, replay or continuing. A playtest (#2982) and, until it is saved, a run match. */
+/** A match that counts nowhere by itself: no history, quests or streak. A playtest (#2982) or a match of a run. */
 export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null;
 
 /** What the run learns when its match is left; read before the session forgets it. */

@@ -7,7 +7,7 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import { isPlaytest, onlinePlaytest } from '../game/playtest';
-import { runMatch, runOutcome, type RunOutcome } from '../game/run-match';
+import { runMatch, runOutcome, type RunOutcome, type RunRival } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
 import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
@@ -72,6 +72,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   skinParts?(stored?: readonly SkinRef[]): Promise<void> | null;
   /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
   partsFailed?(retry: () => void): void;
+  /** The rival of a stored match of a Bonus Run (#2976), with the code of the run loaded; null when the run is not at that match. */
+  runRival?(open: OpenMatch): Promise<RunRival | null>;
   /**
    * The open bot match of the shown profile (#2407). While one exists, a free bot, career or weekly event match cannot start
    * (`refused` says why); `continueOpenMatch` and `giveUpOpenMatch` rebuild it from its stored inputs.
@@ -196,23 +198,28 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const entry = open.claim();
     if (!entry) { open.unusable(); return; }
     const expired = open.now() >= entry.expiresAt;
-    let rebuilt: RebuiltMatch | null = null;
+    let rebuilt: RebuiltMatch | null = null, rival: RunRival | null = null, noCode = false;
     const rebuild = async (): Promise<void> => {
+      if (entry.variant?.kind === 'run') {
+        try { rival = await d.runRival!(entry); } catch { noCode = true; }
+        if (!rival) return;
+      }
       try { rebuilt = await rebuildMatch(entry.replay, () => new Promise<void>(resolve => { setTimeout(resolve, 0); })); } catch { rebuilt = null; }
     };
     withView(() => withParts(() => hold(rebuild(), () => {
+      if (noCode) { d.partsFailed?.(() => reopen(settle)); announce(); return; }   // the match stays open
       if (!rebuilt) { open.close(); open.unusable(); announce(); return; }
       const ticket = entry.ticket, deps = d.deps();
       // A late give-up is booked with the weekend factor of the ticket's expiry, whenever its log arrives (`bookingsOf`): the card shows the same.
       const weekendFactor = expired && ticket ? weekendBonusAt(ticket.expiresAt).factor : entry.weekendFactor;
       adoptOpenMatch(app, { profileOf: deps.profileOf, serverEconomy: deps.serverEconomy, records: !!deps.replay, openMenu: deps.openMenu }, entry.replay, rebuilt, entry.variant,
-        { daytime: entry.daytime, weekendFactor, bot: entry.bot, ticketId: ticket?.id ?? null });
+        { daytime: entry.daytime, weekendFactor, bot: entry.bot, rival, ticketId: ticket?.id ?? null });
       if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}) });
       unpaidIdentity = entry.unpaid ? app.session.matchIdentity : null;
       d.matchStarted?.('bot', 'resume');
       if (settle || expired) {
         // Before the first played point nothing counts: the match just closes, as a give-up of today leaves.
-        if (game.giveUpLeaves(app)) { game.toMainMenu(app, deps); open.close(); d.afterMainMenu(); announce(); return; }
+        if (game.giveUpLeaves(app)) { toMainMenu(); open.close(); announce(); return; }   // a run match stays open on leaving: close it after
         if (game.giveUp(app, deps, 0)) { d.afterGiveUp?.('bot'); announce(); }
         return;
       }

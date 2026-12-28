@@ -37,6 +37,7 @@ export const frScreens = {
   "screens.menu.ticketRefused": "Match non vérifié : aucune récompense",
   "screens.menu.ticketStartRefused": "Début du match refusé : non vérifié",
   "screens.menu.openMatchTitle": "Match en cours",
+  "screens.menu.openRunTitle": "Course aux bonus · Match {n}",
   "screens.menu.openMatchScore": "Contre {name} · Sets {sets} · Points {points}",
   "screens.menu.openMatchSure": "Abandonner compte comme une défaite.",
   "screens.menu.openMatchExpired": "Le temps est écoulé. Le match se termine par un abandon.",

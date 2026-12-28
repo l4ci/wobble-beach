@@ -36,6 +36,17 @@ Gold = own points (cap 15/set, Turbo 10) × 1 + set extra per won set (5 at 15 p
 
 Eligible bot/online wins multiply all gold (points, sets, match) by the streak after the bot factor. Losses have no streak bonus and reset the streak. Only full matches qualify: at least 15 points/set, with Turbo 10 counted as full. Tournament matches use factor 1; place 1 also earns the fixed tournament prize when the champion won at least 2 matches; a bye and a match won by the other player's give-up do not count. A give-up after the first played point pays both sides the points, won sets and smashes played, with the bot factor, but no participation XP, win bonus or match gold; before the first point it pays nothing. Online, the player who stays is paid the match so far as a played game. Existing gold remains.
 
+## Bonus Run
+
+A match of a Bonus Run has its own pay. A lost or given-up match pays by the same table.
+
+| Source | Gold | XP |
+| --- | --- | --- |
+| Own point | 1 | 3 |
+| Smash | 0 | 1 |
+
+Both are multiplied by the bot factor of the match and rounded once. Points given by the Head Start bonus are not paid, and neither is a set, the win or taking part. There is no streak factor and no first-win bonus. The Weekend Bonus and the level rewards apply as usual. The match changes no statistics, streak or quest. Its gold counts for the achievement for earned gold.
+
 ## First-win bonus
 
 A profile earns 100 extra gold once, on its first completed win against a bot (including career) or online. Any difficulty and ruleset counts. Local two-player, local tournaments, bot-versus-bot, losses, AFK, departure and forfeit endings do not. This flat bonus is separate from difficulty, streak, Weekend Bonus and career-opponent rewards. The result card labels it separately.
