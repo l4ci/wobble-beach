@@ -30,8 +30,8 @@ export interface BonusRunDeps {
 export interface BonusRun extends BonusRunCourse {
   /** The match of the run ended: stored at once, before the open match goes, so a reload can neither repeat nor lose it. */
   ended(outcome: RunOutcome): void;
-  /** What that match paid: the result shows the sum of the run. */
-  paid(award: { readonly gold: number; readonly xp: number } | null): void;
+  /** What that match paid, with the gold of a new level: the result shows the sum of the run. */
+  paid(award: { readonly gold: number; readonly xp: number; readonly levelGold?: number } | null): void;
   /** The run that goes on, or null. */
   running(): RunState | null;
   /** The player ends the run between two matches. */
@@ -115,7 +115,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       if (end === 'won') d.noteBest(run.wins);
       save({ ...s, run, last: { end, score } });
     },
-    paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold, xp: s.xp + award.xp }); },
+    paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold + (award.levelGold ?? 0), xp: s.xp + award.xp }); },
     running() { const r = own()?.run; return r && !r.over ? r : null; },
     stop() { const s = own(); if (s && !s.run.over && !d.openRun()) save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },

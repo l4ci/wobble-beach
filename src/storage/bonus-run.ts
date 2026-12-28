@@ -40,13 +40,15 @@ const known = (v: unknown): v is RunBonusId => RUN_BONUS_IDS.includes(v as RunBo
 
 /** Null for anything this build cannot play on, such as a bonus it does not know: such a run is over, and its wins already count. */
 function runOf(v: Record<string, unknown>): StoredRun | null {
-  const { seed, wins, picks, offer, lastOffer, usedSecondChance, last, before, gold = 0, xp = 0 } = v;
-  if (!natural(seed) || seed > 0xffffffff || !natural(wins) || wins > RUN_MAX_STEP || !natural(before) || !natural(gold) || !natural(xp) || typeof usedSecondChance !== 'boolean') return null;
+  const { seed, wins, picks, offer, lastOffer, usedSecondChance, last, before } = v;
+  if (!natural(seed) || seed > 0xffffffff || !natural(wins) || wins > RUN_MAX_STEP || !natural(before) || typeof usedSecondChance !== 'boolean') return null;
   if (!Array.isArray(picks) || !picks.every(known) || !runPicksAllowed(picks) || !Array.isArray(lastOffer) || !lastOffer.every(known)) return null;
   if (offer !== null && !(Array.isArray(offer) && offer.length > 0 && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
   if (picks.length + (offer ? 1 : 0) > wins) return null;
   if (last !== null && !(isObj(last) && (last.end === 'won' || last.end === 'lost') && Array.isArray(last.score) && last.score.length === 2 && last.score.every(natural))) return null;
-  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before, gold, xp };
+  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before,
+    // Only shown, never paid from: a missing or damaged sum counts as 0 and never costs the run.
+    gold: natural(v.gold) ? v.gold : 0, xp: natural(v.xp) ? v.xp : 0 };
 }
 
 export function createBonusRunStore(kv: KeyValueStore): BonusRunStore {

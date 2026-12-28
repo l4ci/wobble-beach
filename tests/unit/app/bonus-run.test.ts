@@ -53,6 +53,11 @@ describe('#2976 the run on the screen', () => {
     g.run.start(); pay(g, 'lost', 1, 3);
     expect(g.run.view()).toMatchObject({ gold: 1, xp: 3 });
   });
+  it('counts the gold of a new level in the sum: the match shows it nowhere else', () => {
+    const f = setup();
+    f.run.start(); f.run.ended({ end: 'lost', score: [3, 5] }); f.run.paid({ gold: 2, xp: 9, levelGold: 40 });
+    expect(f.run.view()).toMatchObject({ kind: 'result', gold: 42, xp: 9 });
+  });
   it('ends between two matches when the player says so: the wins stay, no rival stopped it', () => {
     const f = setup();
     f.run.start(); win(f);
