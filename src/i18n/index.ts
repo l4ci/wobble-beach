@@ -26,6 +26,11 @@ type Part = 'start' | 'late' | 'playtest';
 const loaded: Partial<Record<Lang, Partial<Record<Part, Table>>>> = {};
 const pending = new Map<string, Promise<void>>();
 const retried = new Set<string>();
+/** Parts a missed text waits for: their arrival redraws, whoever fetched them. */
+const missed = new Set<string>();
+let arrivals = 0;
+/** Counts the text files that arrived. A view that draws once compares it, so it never looks a missing text up in every frame. */
+export const textArrivals = (): number => arrivals;
 /** The parts asked for so far: a language counts as loaded only with all of them. */
 const wanted = new Set<Part>(['start']);
 
@@ -44,7 +49,7 @@ function loadPart(l: Lang, part: Part): Promise<void> {
       retried.add(id);
       return LOADERS[l][part]();
     };
-    run = LOADERS[l][part]().catch(retryOnce).then(table => { (loaded[l] ??= {})[part] = table; }, (e: unknown) => { pending.delete(id); throw e; });
+    run = LOADERS[l][part]().catch(retryOnce).then(table => { (loaded[l] ??= {})[part] = table; arrivals++; }, (e: unknown) => { pending.delete(id); throw e; });
     pending.set(id, run);
   }
   return run;
@@ -102,8 +107,10 @@ export function onLangChange(cb: (l: Lang) => void): () => void {
 function loadMissing(): void {
   if (!hasPart(current, 'start')) return;
   const fetchOnce = (l: Lang, parts: readonly Part[]): void => {
-    if (parts.every(part => pending.has(`${l}.${part}`))) return;
-    Promise.all(parts.map(part => loadPart(l, part))).then(() => { for (const cb of [...listeners]) cb(current); }, () => undefined);
+    const id = `${l}.${parts.join()}`;
+    if (missed.has(id) || parts.every(part => hasPart(l, part))) return;
+    missed.add(id);
+    Promise.all(parts.map(part => loadPart(l, part))).then(() => { for (const cb of [...listeners]) cb(current); }, () => { missed.delete(id); });
   };
   if (!hasPart(current, 'late')) { fetchOnce(current, ['late']); return; }
   for (const code of [FALLBACK_LANG, DEFAULT_LANG] as const) fetchOnce(code, ['start', 'late']);
