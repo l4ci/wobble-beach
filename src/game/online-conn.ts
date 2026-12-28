@@ -11,6 +11,7 @@ export type OnlineConnEvent =
   | { type: 'roomCode'; code: string }
   | { type: 'quick'; policy?: MatchPolicy; since?: number; rankedMode?: RankedMode | null }
   | { type: 'rankedMode'; mode: RankedMode | null }
+  | { type: 'otherWaits'; on: boolean }
   | { type: 'seated'; role: 'host' | 'guest'; code: string }
   | { type: 'pairType'; value: string | null }
   | { type: 'failed' | 'rematchFailed'; error: OnlineFailure }
@@ -34,6 +35,7 @@ const transitions: Record<OnlineConnEvent['type'], Transition> = {
   joining: { from: ['idle'], accepts: c => !c.quick },
   quick: { from: ['idle'] },
   rankedMode: { from: ['waiting'], accepts: c => c.policy.rated },
+  otherWaits: { from: ['waiting'], accepts: c => c.policy.rated && c.rankedMode !== null },
   searching: { from: ['idle', 'waiting', 'connecting', 'found'], accepts: c => c.quick },
   seated: { from: ['waiting'], accepts: c => c.quick && c.role === null },
   roomCode: { from: ['waiting'], accepts: c => c.role === 'host' && !c.quick },
@@ -69,9 +71,10 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'searching': c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; break;
         case 'quick': c.quick = true; c.policy = e.policy ?? UNRATED; c.rankedMode = e.rankedMode ?? null; c.searchSince = e.since ?? 0; break;
         case 'rankedMode': c.rankedMode = e.mode; break;
-        case 'seated': c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
+        case 'otherWaits': c.otherWaits = e.on; break;
+        case 'seated': c.otherWaits = false; c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
-        case 'connecting': c.phase = 'connecting'; break;
+        case 'connecting': c.otherWaits = false; c.phase = 'connecting'; break;
         case 'found': c.phase = 'found'; break;
         case 'turnUnavailable': c.turnUnavailable = e.reason; break;
         case 'pairType': c.pairType = e.value; break;

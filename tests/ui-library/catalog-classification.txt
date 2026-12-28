@@ -24,6 +24,7 @@ admin-tracking composition
 back-control per-state-atom
 boot-error per-state-atom
 canvas-arena-actors single-sheet-atom
+canvas-arena-extras single-sheet-atom
 canvas-arena-edges single-sheet-atom
 canvas-arena-screens single-sheet-atom
 canvas-arenas single-sheet-atom

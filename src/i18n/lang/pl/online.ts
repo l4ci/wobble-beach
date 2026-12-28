@@ -29,6 +29,8 @@ export const plOnline = {
   'online.status.rankedSearchingIn': 'Szukanie rywala w Ranked {mode} …',
   'online.status.quickInstead': 'WOLĘ SZYBKI MECZ',
   'online.status.classicInstead': 'Zagraj w Classic',
+  'online.status.otherWaiting': 'Ktoś czeka teraz w {mode}.',
+  'online.status.switchMode': 'Przejdź do {mode}',
   'online.rating.rated': 'Twoja ocena: {rating}',
   'online.rating.ratedIn': 'Twoja ocena {mode}: {rating}',
   'online.rating.provisional': 'Twoja tymczasowa ocena: {rating}',

@@ -992,3 +992,22 @@ it('2302 quitting a paused match shows the menu figure and the wardrobe preview 
     expect(bent(), `${shown}: the figure draws its rest pose`).toBe(false);
   }
 });
+
+describe('2943 the figure of the arena', () => {
+  it('follows the match, starts afresh in a rematch and rests in a replay', async () => {
+    const { ReplayPlayer } = await import('../../../src/game/replay-player');
+    const { replayFixture } = await import('../../support/replay-fixture');
+    const { app, frame } = impactFrameFixture(), s = app.session;
+    s.arena = 'moon'; s.fx.gimmicks = true; s.match.phase = 'play'; s.match.score = [5, 3];
+    const shown = () => frame.buildScene().decor.extra;
+    frame.step();
+    expect(shown()).toMatchObject({ id: 'flower', match: s.matchIdentity, step: 2 });
+    s.matchIdentity++; s.match.score = [0, 0];
+    frame.step();
+    expect(shown()).toMatchObject({ match: s.matchIdentity, step: 0 });
+    const player = new ReplayPlayer(); await player.load(replayFixture().doc);
+    s.replayPlayer = player;
+    frame.step();
+    expect(shown()).toBeNull();
+  });
+});

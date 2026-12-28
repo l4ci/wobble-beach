@@ -529,7 +529,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'> {
     return {
       signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
-      onNegotiating: () => { g.run(r => { if (r.report) r.report.negotiated = d.now(); }); },
+      onNegotiating: () => {
+        g.run(r => {
+          if (r.report) r.report.negotiated = d.now();
+          // A ranked opponent is there: no offer on the card may drop them while the link opens, and a rated search has no second try.
+          if (c.quick && c.policy.rated) { stopSearchTicker(); match.conn.apply({ type: 'connecting' }); }
+        });
+      },
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
   }
@@ -654,14 +660,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const search = {
         build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
         onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
-          if (c.policy.rated || role === 'guest') stopSearchTicker();
+          if (role === 'guest') stopSearchTicker();   // a host still waits for somebody: its clock and the later offers need the redraw
           match.conn.apply({ type: 'seated', role, code });
           announceMatch();
         }),
       };
       // A pass is a ranked search (the server's queue and ticket); a ranked socket names no playlist.
       return d.net.connectPeer(pass !== undefined
-        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); } } }
+        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); }, onOtherMode: on => { g.run(() => match.conn.apply({ type: 'otherWaits', on })); } } }
         : { ...common, role: 'quick', playlist: event ?? undefined, quick: search });
     }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : searchRules(c.rankedMode)) : guestLink(g, l))).catch(e => fail(g, e));
   }

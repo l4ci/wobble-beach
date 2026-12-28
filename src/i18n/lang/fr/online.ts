@@ -27,6 +27,8 @@ export const frOnline = {
   "online.status.rankedSearchingIn": "Recherche d’un adversaire Ranked {mode} …",
   "online.status.quickInstead": "PLUTÔT UN MATCH RAPIDE",
   "online.status.classicInstead": "Jouer en Classic",
+  "online.status.otherWaiting": "Quelqu’un attend en ce moment en {mode}.",
+  "online.status.switchMode": "Passer en {mode}",
   "online.rating.rated": "Ton score : {rating}",
   "online.rating.ratedIn": "Ton score {mode} : {rating}",
   "online.rating.provisional": "Ton score provisoire : {rating}",
