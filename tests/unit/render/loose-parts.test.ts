@@ -15,14 +15,17 @@ const LOOSE = [
   'boardshorts', 'bucketspadebelt', 'checkedcoat', 'chickenbody',
   'mummybody', 'samuraiarmor', 'tongue', 'ninjasuit',
   'avengercape', 'musketeerhat', 'dogtags', 'wizardbeard',
+  // Animal bodies: tails, arms, wings, claws and raised tentacles (#2997)
+  'catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody', 'octopusbody',
+  'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody',
 ] as const;
 
 /** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */
 const RIGID = [
   'lionmane', 'bowtie', 'partyhat', 'batwings', 'earmuffs',
   'deerstalker', 'kabuto', 'soldierhelmet', 'strawsunhat', 'catears', 'pandahood', 'giraffehorns', 'combover',
-  'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'pandabody', 'fangs', 'icecreamcone',
-  'octopusbody', 'piratebelt', 'toga',
+  'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'fangs', 'icecreamcone',
+  'piratebelt', 'toga', 'sharkbody',
 ] as const;
 
 const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0) / pts.length;
@@ -45,7 +48,11 @@ describe.each(LOOSE)('loose part %s', (id) => {
   it('trails behind the movement on both court sides', () => {
     // A positive world angle turns the loose tips toward −x (the character moves to +x), a negative one toward +x.
     // Each side is compared with a tiny swing of the same sign: a bent piece may split straight edges into more points.
-    const x = (idx: 0 | 1, k: number) => meanX(draw(id, frame(id, idx, { a: 0.4 * k, b: 0.52 * k })).pts);
+    // Only points that leave their rest place count, so still feathers or feet of the same part cannot thin the movement out.
+    const x = (idx: 0 | 1, k: number) => {
+      const still = new Set(draw(id, frame(id, idx)).pts.map(String));
+      return meanX(draw(id, frame(id, idx, { a: 0.4 * k, b: 0.52 * k })).pts.filter(p => !still.has(String(p))));
+    };
     for (const idx of [0, 1] as const) {
       expect(x(idx, 1), `idx ${idx}: positive swing moves the piece to −x`).toBeLessThan(x(idx, 0.005) - 0.05);
       expect(x(idx, -1), `idx ${idx}: negative swing moves the piece to +x`).toBeGreaterThan(x(idx, -0.005) + 0.05);

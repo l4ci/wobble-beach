@@ -915,37 +915,54 @@ const canvasReactionBubbles: LibraryCase = {
 };
 
 /** Loose-part swing (#2302); each state steps the swing with [ticks, dx, dy] runs, dx multiplied by the blob's facing. */
-const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'] as const;
+const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'hit', 'settled'] as const;
+/** Animal bodies whose tails, arms, wings, claws or raised tentacles swing (#2997), as 7 columns. */
+const LOOSE_ANIMALS = ['catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody',
+  'octopusbody', 'chickenbody', 'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody'] as const;
+const ANIMAL_STATES = ['rest', 'run-forward', 'run-back', 'fall', 'hit'] as const;
 const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
-  description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; settled is a run followed by 30 still ticks.',
-  sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; hit is 4 ticks after a ball hit to the front; settled is a run followed by 30 still ticks. The animals states show tails, arms, wings, claws and raised tentacles of all animal bodies, each facing right (upper row) and left (lower row).',
+  sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/skins/swing.ts', symbol: 'tailSwing' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
   owners: ['blob'], capabilities: 'Frozen production blobs and fixed-tick swing samples; no simulation or transport.',
-  expectations: LOOSE_STATES.map(state => ({ state, selector: `canvas[data-loose="${state}"][data-drawn="true"]` })),
+  expectations: [...LOOSE_STATES, ...ANIMAL_STATES.map(state => `animals-${state}`)].map(state => ({ state, selector: `canvas[data-loose="${state}"][data-drawn="true"]` })),
   async mount() {
-    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin, DEFAULT_SKIN_REF }, { newSwing, stepSwing, swingAt }, { BLOB_SPEED, BLOB_JUMP }] = await Promise.all([
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin, DEFAULT_SKIN_REF }, { kickSwing, newSwing, stepSwing, swingAt }, { BLOB_SPEED, BLOB_JUMP }] = await Promise.all([
       import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'),
       import('../../../src/render/skins/registry'), import('../../../src/render/skins/swing-spring'), import('../../../src/config/constants'),
     ]);
     const steps: Record<typeof LOOSE_STATES[number], [number, number, number][]> = {
       rest: [], 'run-forward': [[12, BLOB_SPEED, 0]], 'run-back': [[12, -BLOB_SPEED, 0]],
-      rise: [[4, 0, BLOB_JUMP]], fall: [[12, 0, 8]], settled: [[12, BLOB_SPEED, 0], [30, 0, 0]],
+      rise: [[4, 0, BLOB_JUMP]], fall: [[12, 0, 8]], hit: [[4, 0, 0]], settled: [[12, BLOB_SPEED, 0], [30, 0, 0]],
     };
-    const grid = sheet('Loose parts · scarf swing, facing right / left');
-    const skin = resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, 'scarf'] });
     const palette = PALETTES.Orange;
+    /** One figure with its feet at (x, y) after the state's ticks. */
+    const pose = (paint: CanvasRenderingContext2D, state: typeof LOOSE_STATES[number], skin: ReturnType<typeof resolveSkin>, idx: 0 | 1, scale: number, x: number, y: number) => {
+      const facing = idx === 0 ? 1 : -1;
+      const s = newSwing();
+      if (state === 'hit') kickSwing(s, facing);
+      for (const [ticks, dx, dy] of steps[state]) for (let t = 0; t < ticks; t++) stepSwing(s, facing * dx, dy, facing);
+      const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+      paint.setTransform(scale, 0, 0, scale, x, y);
+      drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+        look: { x: facing * 150, y: -70 }, ball: RESTING_BALL,
+        skin, ...(state === 'rest' ? {} : { swing: swingAt(s, 1) }) });
+    };
+    const scarfGrid = sheet('Loose parts · scarf swing, facing right / left');
+    const scarf = resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, 'scarf'] });
     for (const state of LOOSE_STATES) {
-      const { canvas, paint } = figure(grid, 'loose', state, 320, 220);
-      for (const idx of [0, 1] as const) {
-        const facing = idx === 0 ? 1 : -1;
-        const s = newSwing();
-        for (const [ticks, dx, dy] of steps[state]) for (let t = 0; t < ticks; t++) stepSwing(s, facing * dx, dy, facing);
-        const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
-        paint.setTransform(1.4, 0, 0, 1.4, idx === 0 ? 90 : 230, 200);
-        drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
-          look: { x: facing * 150, y: -70 }, ball: RESTING_BALL,
-          skin, ...(state === 'rest' ? {} : { swing: swingAt(s, 1) }) });
-      }
+      const { canvas, paint } = figure(scarfGrid, 'loose', state, 320, 220);
+      for (const idx of [0, 1] as const) pose(paint, state, scarf, idx, 1.4, idx === 0 ? 90 : 230, 200);
+      paint.setTransform(1, 0, 0, 1, 0, 0);
+      drawn(canvas);
+    }
+    const animalGrid = sheet('Loose parts · animal bodies, facing right / left');
+    const animals = LOOSE_ANIMALS.map(id => resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, id] }));
+    for (const state of ANIMAL_STATES) {
+      const { canvas, paint } = figure(animalGrid, 'loose', `animals-${state}`, 840, 600);
+      animals.forEach((skin, i) => {
+        for (const idx of [0, 1] as const) pose(paint, state, skin, idx, 1.25, 60 + 120 * (i % 7), 138 + 148 * (2 * Math.floor(i / 7) + idx));
+      });
       paint.setTransform(1, 0, 0, 1, 0, 0);
       drawn(canvas);
     }

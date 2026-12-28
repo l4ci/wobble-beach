@@ -1,5 +1,5 @@
 import { applyBodyTransform } from '../body-transform';
-import { bend, tracePiece, type PieceVertex } from '../swing';
+import { bend, tracePiece, type PieceVertex } from '../swing-bend';
 import type { SkinPart } from '../types';
 import { edgesAt } from '../wrap-band';
 

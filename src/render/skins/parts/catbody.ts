@@ -1,19 +1,29 @@
-import { applyBodyTransform } from '../body-transform';
+import { beginBody } from '../body-transform';
+import { swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
+import { arm, pawFeet, tentacle } from './limbs';
 
-const FILL = '#2a2630', EDGE = '#0d0b12', CHEST = '#8a8494', CHEST_EDGE = '#55505e', FUR = '#4a4454';
+const FILL = '#2a2630', EDGE = '#0d0b12', CHEST = '#8a8494', CHEST_EDGE = '#55505e', FUR = '#4a4454', LIMB_EDGE = '#5f586c';
+/** Swing strength of the tail: long and soft, but low enough to stay in sight below the arm. */
+const TAIL = 0.7;
 
 /**
  * Cat costume: black fur suit with a light grey chest bib below the neck toward the facing side, shaggy at the bottom
- * (`facing`, +x = front); fine lighter fur strokes keep the dark suit readable. The neckline stays below the
- * face.
+ * (`facing`, +x = front); fine lighter fur strokes keep the dark suit readable. The tail curls low behind the back arm, the arms
+ * and feet end in light grey paws. The neckline stays below the face.
  */
 export const catbody: SkinPart = {
-  id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: TAIL,
+  drawBehind(ctx, f) {
+    beginBody(ctx, f);
+    tentacle(ctx, [[-12, 34], [-20, 40], [-28, 40.2], [-34, 39.6], [-38, 39.2], [-39.5, 37.5], [-39.3, 34.6]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE,
+      swingPath(ctx, tailSwing(f), [-16, 37], [-30, 40], TAIL, f.facing));
+    arm(ctx, f, 'front', f.tint?.fill ?? FILL, LIMB_EDGE, CHEST, true);
+    ctx.restore();
+  },
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
-    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    beginBody(ctx, f);
     ctx.fillStyle = fill; ctx.fillRect(-42, -2, 84, 46);
     // fur strokes on back and flank
     ctx.strokeStyle = FUR; ctx.lineWidth = 1.3;
@@ -29,6 +39,13 @@ export const catbody: SkinPart = {
     // neckline
     ctx.strokeStyle = edge; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    const fill = f.tint?.fill ?? FILL;
+    beginBody(ctx, f);
+    pawFeet(ctx, CHEST, CHEST_EDGE);
+    arm(ctx, f, 'back', fill, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
 };

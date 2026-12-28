@@ -1,4 +1,5 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 import { line } from '../../drawing-primitives';
@@ -59,16 +60,19 @@ export const unicornmane: SkinPart = {
   },
 };
 
+/** Swing strength of the wavy hair tail (medium). */
+const TAIL = 0.8;
 /** White coat with a pink belly at the front and pink hooves; a small wavy tail stands out behind the body. */
 export const unicornbody: SkinPart = {
-  id: 'unicornbody', anchor: 'body', swatch: COAT, clipToBody: true,
+  id: 'unicornbody', anchor: 'body', swatch: COAT, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(-24, 14); ctx.bezierCurveTo(-34, 6, -41, 12, -38, 20);
-    ctx.quadraticCurveTo(-42, 27, -39, 35); ctx.quadraticCurveTo(-33, 34, -32, 28); ctx.lineTo(-24, 28); ctx.closePath();
+    const tail = swingPath(ctx, f, [-27, 19], [-37, 27], TAIL, f.facing);
+    ctx.beginPath(); tail.moveTo(-24, 14); tail.bezierCurveTo(-34, 6, -41, 12, -38, 20);
+    tail.quadraticCurveTo(-42, 27, -39, 35); tail.quadraticCurveTo(-33, 34, -32, 28); tail.lineTo(-24, 28); ctx.closePath();
     fillStroke(ctx, PINK, PINK_EDGE);
     ctx.strokeStyle = PALE; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-31, 13); ctx.quadraticCurveTo(-37, 17, -35, 23); ctx.stroke();
+    ctx.beginPath(); tail.moveTo(-31, 13); tail.quadraticCurveTo(-37, 17, -35, 23); ctx.stroke();
     ctx.restore();
   },
   draw(ctx, f) {

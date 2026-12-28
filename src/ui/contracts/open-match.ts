@@ -13,10 +13,10 @@ export interface OpenMatchView {
  * An online match of a page that was closed or crashed (#2964), the player's side first. `away`: the other player still waits;
  * `joining`: this page looks for them; `over`: the time is over.
  */
-export type OnlineReturnState = { opponent: string; sets: readonly [number, number]; score: readonly [number, number] } & (
+export type OnlineReturnState = { opponent: string; sets: readonly [number, number]; score: readonly [number, number]; /** It belongs to a tournament between devices. */ cup?: boolean } & (
   | { state: 'away'; seconds: number; /** Leaving now counts as a loss. */ counts: boolean }
   | { state: 'joining' }
-  | { state: 'over' });
+  | { state: 'over'; /** How it ended for this player; `unknown`: nobody can say it here. */ end: 'lost' | 'won' | 'void' | 'unknown' });
 
 /** `sure`: what giving up means. */
 export interface OnlineReturnTexts { title: string; line: string; go: string; sure?: string }

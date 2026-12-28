@@ -32,7 +32,7 @@ The numbers envelop existing parts; the body frame also reserves room for clothi
 - Colors: `f.tint?.fill ?? <default color>`, `f.tint?.edge ?? <default edge>`. No `globalAlpha`.
 - `swatch`: base-variant dot color in the Wardrobe, from the same constant as the `draw` default (`const FILL = '#…'`, then `swatch: FILL`); `tests/unit/ui/cosmetic-swatch.test.ts` checks the part draws it. Eyes set `swatch` in `EYE_STYLES`.
 - Directional parts mirror with `f.facing` (+1 right, −1 left); symmetric parts skip it.
-- Costume bodies are `clipToBody`: the suit goes in `draw`, tails in `drawBehind`, and arms, wings and feet that end outside the body in `drawOver` (helpers in `parts/limbs.ts`). Ink ends at most 2 px below the foot point (local y 44), or the result board cuts it.
+- Costume bodies are `clipToBody`: the suit goes in `draw`, tails in `drawBehind`, and arms, wings and feet that end outside the body in `drawOver` (helpers in `parts/limbs.ts`; a part and its helpers together have a 3,000-byte limit). Ink ends at most 2 px below the foot point (local y 44), or the result board cuts it.
 - Parts may extend past the collision circles; import nothing from `sim` or `game` (skins are render data, see `AGENTS.md`).
 
 Eyes: an `EyeStyle.draw` draws one eye in local coordinates; `drawFace` sets position, scale, head tilt and the existing gaze offset `gx/gy`. Design `neutral`, `jump`, `smash`, `lost`, `cheer` explicitly. Shape stays recognizable when cheering; closed eyes get no invented pupil. Change only the eye drawing, never the mouth or the default path without `Skin.eyes`. Colors from `f.tint`; the base color must differ from every sold variant.

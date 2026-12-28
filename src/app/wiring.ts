@@ -88,7 +88,7 @@ export function wire(core: AppCore): Wired {
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref });
   const live = buildLiveWatch({ core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const online = onlineSlot.bind(buildOnline({
-    core, match, live, input: inputSlot.ref, menu: menuSlot.ref,
+    core, match, live, cup: () => cup, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     navigation: navigationCallbacksSlot.ref, destination: { dest }, account,
   }));

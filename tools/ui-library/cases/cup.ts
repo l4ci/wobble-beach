@@ -3,6 +3,8 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t, type TextKey } from '../../../src/i18n';
 import { treeOf } from '../../../src/app/online-tournament';
 import type { CupMatch, CupPlayer, CupUi, CupView } from '../../../src/ui/contracts/online-tournament';
+import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
+import type { OnlineReturnState } from '../../../src/ui/contracts/open-match';
 import { click } from '../acts';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { serviceModel } from '../net-fixture';
@@ -41,6 +43,9 @@ const all = (last: Partial<Told> = {}): CupView => {
   return running(matches, 0, { phase: 'over' });
 };
 
+/** The own match after its page was closed: the card of the menu stands in the place of the box. */
+const AWAY: OnlineReturnState = { opponent: 'Skipper', sets: [0, 0], score: [3, 5], cup: true, state: 'away', seconds: 42, counts: true };
+let back: OnlineReturnState | null = null;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
 /** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
@@ -53,6 +58,8 @@ async function mount(fixture: FixtureContext, view: CupView): Promise<void> {
     ready: emit('ready'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
+  back = null;
+  svc.ctx.openMatch = { view: () => null, now: () => 0, continue() {}, giveUp() {}, online: () => ({ view: () => back && { ...back, texts: onlineReturnTexts(back) }, go: emit('back-in-match'), dismiss: emit('give-match-up') }) };
   const handle = mountCup(cardRoot(), svc.ctx);
   show = next => { shown = next; handle.render(); };
   svc.ctx.router.register(handle.def, handle.el); handle.open();
@@ -105,7 +112,9 @@ export const catalogCases: LibraryCase[] = [
     { state: 'starting', selector: '.cup-turn h3', text: key('cup.starting'), act: () => show(running([live([0, 0])], 0, { playing: true })) },
     { state: 'told', selector: '.cup-turn h3', text: key('cup.told'), act: () => show(running([live([15, 9])], 0, { told: true })) },
     { state: 'stranded', selector: '.cup-turn h3', text: key('cup.cannot'), act: () => show(running([live([3, 5])])) },
-    { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger', text: key('cup.giveUpGo'), act: () => { show(running([ready()])); click('[data-act="ask"]'); } },
+    { state: 'way-back', selector: '#cup-return [data-om-continue].primary:enabled', text: key('screens.return.back'), act: () => { back = AWAY; show(running([live([3, 5])])); } },
+    { state: 'way-back', selector: '#cup-top[hidden]' },
+    { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger', text: key('cup.giveUpGo'), act: () => { back = null; show(running([ready()])); click('[data-act="ask"]'); } },
   ]),
   cupCase('cup-run-wait', 'between matches', 'After a win the box names the match that decides the next opponent, with its score. After a loss the player can follow the bracket and leave for the menu.', () => running([...quarters().slice(0, 1), live([9, 11])]), [
     { state: 'wait', selector: '.cup-turn h3', text: () => t('cup.wait', { round: t('tour.round.semi') }) },

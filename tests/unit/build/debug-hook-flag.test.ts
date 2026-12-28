@@ -19,9 +19,10 @@ function bundle(dir: string): string {
   return files.map(f => readFileSync(join(dir, f), 'utf8')).join('\n');
 }
 
+/** Builds the form players load (`VITE_API_ORIGIN=/api`, as deploy/Dockerfile.web gets it): the size limits are set for it. */
 function build(name: string, flag: string | undefined): string {
   const dir = join(out, name);
-  const env = { ...process.env, NODE_ENV: 'production', WB_DEBUG_HOOK: flag };
+  const env = { ...process.env, NODE_ENV: 'production', VITE_API_ORIGIN: '/api', WB_DEBUG_HOOK: flag };
   if (flag === undefined) delete env.WB_DEBUG_HOOK;
   execFileSync('node_modules/.bin/vite', ['build', '--outDir', dir, '--emptyOutDir'], { env, stdio: 'pipe' });
   return bundle(dir);
