@@ -7,6 +7,8 @@ import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
 import { playtestLevel, selectPlaytest } from '../../game/playtest';
+import { runMatch } from '../../game/run-match';
+import { mathRng } from '../../sim/rng';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -148,6 +150,14 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         selectPlaytest(S, level);
         h.match.session.startMatch();
       },
+    },
+    bonusRun: {
+      load: async () => {
+        if (uiCtx.bonusRun!.course) return;
+        const { createBonusRun } = await import('../bonus-run');
+        uiCtx.bonusRun!.course = createBonusRun({ session: S, seed: () => Math.floor(mathRng.next() * 0x100000000), closed: () => h.match.session.openClosesStart(), startMatch: () => { h.match.session.startMatch(); } });
+      },
+      playing: () => runMatch(S) !== null,
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,

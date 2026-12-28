@@ -41,6 +41,7 @@ import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import type { mountWatchList } from '../../ui/screens/watch-list';
 import type { mountWatchView } from '../../ui/screens/watch-view';
 import type { mountCup } from '../../ui/screens/cup';
+import type { mountBonusRun } from '../../ui/screens/bonus-run';
 import type { mountPlaytest } from '../../ui/screens/playtest';
 import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
@@ -66,7 +67,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -145,6 +146,7 @@ export interface ProfileScreens {
   cupScreen: ReturnType<typeof mountCup>;
   rankedChoice: ReturnType<typeof mountRankedChoice>;
   playtestScreen: ReturnType<typeof mountPlaytest>;
+  bonusRunScreen: ReturnType<typeof mountBonusRun>;
   zoomBar: ReturnType<typeof mountZoomBar>;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
@@ -279,6 +281,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
+  const bonusRunScreen = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
@@ -300,7 +303,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, bonusRunScreen, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

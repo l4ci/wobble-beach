@@ -1,0 +1,74 @@
+import { RUN_BONUS_IDS, type RunBonusId } from '../../../src/config/run-bonuses';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
+import { t, type TextKey } from '../../../src/i18n';
+import type { RunRivalView, RunView } from '../../../src/ui/contracts/bonus-run';
+import { cardRoot, screenSrc as src } from '../case-setup';
+import { serviceModel } from '../net-fixture';
+import type { LibraryCase } from '../types';
+import { decl } from './bonus-run.decl';
+export { order } from './bonus-run.decl';
+
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const rivals = (n: number): RunRivalView[] => CAREER_OPPONENTS.slice(0, n).map(o => ({ name: t(o.nameKey), skin: o.skin }));
+const PICKS: readonly RunBonusId[] = ['feet', 'net', 'feet', 'slow', 'boots'];
+const VIEWS: Readonly<Record<string, () => RunView>> = {
+  start: () => ({ kind: 'start', rivals: rivals(10) }),
+  cards: () => ({ kind: 'cards', beaten: rivals(6)[5]!.name, score: '5 : 3', next: rivals(7)[6]!.name, offer: ['body', 'dizzy', 'feather'], picks: PICKS }),
+  again: () => ({ kind: 'due', again: '3 : 5', next: rivals(7)[6]!, picks: [...PICKS, 'second'] }),
+  left: () => ({ kind: 'due', again: null, next: rivals(7)[6]!, picks: PICKS }),
+  result: () => ({ kind: 'result', wins: 8, beaten: rivals(8), last: rivals(9)[8]!, gaveUp: false, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
+  'gave-up': () => ({ kind: 'result', wins: 0, beaten: [], last: rivals(1)[0]!, gaveUp: true, score: '1 : 2', picks: [] }),
+};
+let show: ((state: string) => void) | null = null;
+const act = (state: string) => (): void => { if (!show) throw new Error('No Bonus Run fixture is mounted'); show(state); };
+
+const cardCase: LibraryCase = {
+  ...decl('bonus-run-card'), title: 'Bonus Run · Card', group: 'Screens', owners: ['m-bonus-run'],
+  description: 'The solo run with bonuses (#2976): how it works, three cards after a win, the match that is due or played again, the result. View fixture: no match starts.',
+  sources: [src('bonus-run.ts', 'mountBonusRun', '#m-bonus-run')], obligations: ['The way through a match is covered by tests/visual/bonus-run.spec.ts.'], capabilities: 'Real screen factory; controlled course of a run.',
+  expectations: [
+    { state: 'start', selector: '#br-go', text: key('bonusRun.start'), act: act('start') },
+    { state: 'cards', selector: '#br-go[aria-disabled]', text: key('bonusRun.tap'), act: act('cards') },
+    { state: 'chosen', selector: '.br-card[aria-pressed=true] strong', text: key('bonusRun.name.body'), act: act('chosen') },
+    { state: 'again', selector: '#br-go', text: key('bonusRun.playAgain'), act: act('again') },
+    { state: 'left', selector: '#br-go', text: key('bonusRun.resume'), act: act('left') },
+    { state: 'result', selector: '.br-wins b', text: () => '8', act: act('result') },
+    { state: 'gave-up', selector: '.br-wins b', text: () => '0', act: act('gave-up') },
+  ],
+  mount: async fixture => {
+    const [{ mountBonusRun }, svc] = await Promise.all([import('../../../src/ui/screens/bonus-run'), serviceModel(fixture, { account: 'signed-in', profile: true, board: {} })]);
+    let state = 'start';
+    svc.ctx.bonusRun = {
+      load: () => Promise.resolve(), playing: () => false,
+      course: { view: () => VIEWS[state]!(), start: () => fixture.emit({ name: 'run.start' }), take: id => fixture.emit({ name: 'run.take', value: id }), play: () => fixture.emit({ name: 'run.play' }), match: () => ({ step: 7, picks: PICKS }), left: () => false },
+    };
+    const handle = mountBonusRun(cardRoot(), svc.ctx);
+    svc.ctx.router.register(handle.def, handle.el);
+    show = next => { state = next === 'chosen' ? 'cards' : next; handle.open(); if (next === 'chosen') handle.el.querySelector<HTMLButtonElement>('.br-card')!.click(); };
+    show('start');
+  },
+};
+
+const marksCase: LibraryCase = {
+  ...decl('bonus-run-marks'), title: 'Bonus Run · Pictures and marks', group: 'Foundations', owners: ['m-bonus-run'],
+  description: 'Each of the 14 bonuses as a card picture and as a round mark, the strip beside the court during a match and the list on the pause card (#2976). Blue counts for the player, orange for the rivals, green for both.',
+  sources: [{ file: 'src/ui/components/run-marks.ts', symbol: 'marksHtml', selector: '.br-marks' }, { file: 'src/ui/components/bonus-art.ts', symbol: 'bonusPictureSvg', selector: '.br-pic' }], obligations: ['The strip in a match is covered by tests/visual/bonus-run.spec.ts.'], capabilities: 'Real markup and styles.',
+  expectations: [
+    { state: 'pictures', selector: '.br-mark.you .sr-only', text: key('bonusRun.name.feet'), act: act('pictures') },
+    { state: 'strip', selector: '.br-count', text: key('bonusRun.match', { n: 7, points: 5 }), act: act('strip') },
+    { state: 'pause-list', selector: '#p-run strong', text: key('bonusRun.name.feet'), act: act('pause-list') },
+  ],
+  mount: async () => {
+    const [{ marksHtml, stripHtml, bonusListHtml }, { bonusPictureSvg }] = await Promise.all([import('../../../src/ui/components/run-marks'), import('../../../src/ui/components/bonus-art'), import('../../../src/styles/screens/bonus-run.css')]);
+    const root = document.createElement('div');
+    root.style.cssText = 'padding:20px;background:#fff';
+    document.body.append(root);
+    show = state => {
+      root.innerHTML = state === 'strip' ? `<div id="run-strip" style="position:static;max-width:none">${stripHtml(7, PICKS)}</div>`
+        : state === 'pause-list' ? `<ul id="p-run">${bonusListHtml(PICKS)}</ul>`
+          : `<div id="m-bonus-run">${marksHtml(RUN_BONUS_IDS)}<div style="display:grid;grid-template-columns:repeat(auto-fill,150px);gap:14px;margin-top:20px">${RUN_BONUS_IDS.map(bonusPictureSvg).join('')}</div></div>`;
+    };
+    show('pictures');
+  },
+};
+export const catalogCases: LibraryCase[] = [cardCase, marksCase];

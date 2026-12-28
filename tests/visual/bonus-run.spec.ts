@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test';
+import { collectPageErrors } from '../support/page-errors';
+import { seedPage } from './boot-page';
+import { PRESETS } from './presets';
+import { BOOT_TIMEOUT_MS } from './wait-for-state';
+
+// #2976: a run from its address: a match, the cards, the bonus in the next match, and the result after a loss.
+
+async function boot(page: Page): Promise<void> {
+  await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
+  }, { settings: { turbo: true, setsMode: 5 } });
+  await page.goto('/dist/en/index.html?wbdebug=1#/play/bonus-run');
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+  await expect(page.locator('#m-bonus-run')).toBeVisible();
+}
+const state = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(), m = s.match; return { phase: m.phase, score: [...m.score], target: s.setsMode, games: Object.values(s.stats).map(x => x.games) }; });
+const playing = (page: Page) => expect.poll(async () => (await state(page)).phase, { timeout: 15_000 }).toBe('play');
+/** The next point decides: the ball drops on the side of the one who loses. */
+async function finish(page: Page, winner: 'me' | 'rival'): Promise<void> {
+  await playing(page);
+  await page.evaluate(won => {
+    const m = window.__wbDebug!.session().match;
+    m.score = won ? [4, 1] : [1, 4];
+    const drop = (): void => { if (m.phase !== 'play') return; Object.assign(m.ball, { x: won ? 780 : 20, y: 470, vx: 0, vy: 9 }); requestAnimationFrame(drop); };
+    drop();
+  }, winner === 'me');
+}
+
+test('@desktop @mobile a win leads to three cards, the taken bonus counts in the next match, a loss ends the run', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await expect(page.locator('.br-ladder canvas[data-ready]')).toHaveCount(10);
+  await go.click();
+  await expect(page.locator('#run-strip')).toContainText('Match 1');
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  await expect(page.locator('#gameover')).toBeHidden();
+  await expect(page.locator('#run-strip')).toBeHidden();
+  await expect(page.locator('.br-card')).toHaveCount(3);
+  await go.click();   // nothing chosen yet: the button only says what to do
+  await expect(page.locator('.br-card')).toHaveCount(3);
+  const chosen = page.locator('.br-card').first(), name = await chosen.locator('strong').innerText();
+  await chosen.click();
+  await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  await expect(page.locator('#run-strip .br-mark')).toHaveCount(1);
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#p-run li')).toHaveCount(1);
+  expect((await page.locator('#p-run strong').innerText()).toLowerCase()).toBe(name.toLowerCase());
+  await page.locator('#p-resume').click();
+  await finish(page, 'rival');
+  await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+  await expect(page.locator('.br-wins b')).toHaveText('1');
+  expect((await state(page)).games.every(n => !n)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('@desktop Back at the cards keeps the run, giving up ends it', async ({ page }) => {
+  const card = page.locator('#m-bonus-run');
+  await boot(page);
+  await page.locator('#br-go').click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  const names = await page.locator('.br-card strong').allInnerTexts();
+  await page.locator('#br-back').click();
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/play/bonus-run'; });
+  await expect(card).toBeVisible();
+  expect(await page.locator('.br-card strong').allInnerTexts()).toEqual(names);
+  await page.locator('.br-card').nth(1).click(); await page.locator('#br-go').click();
+  await playing(page);
+  await page.evaluate(() => { window.__wbDebug!.session().match.score = [2, 1]; });
+  await page.locator('#menubtn').click(); await page.locator('#p-main').click();
+  await page.locator('#p-sure button').filter({ hasText: /give up/i }).click();
+  await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+});
