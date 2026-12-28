@@ -1,7 +1,8 @@
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, MATCH_LOG_TICKS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type RankedMode, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole, type Spectators, type WatchKind } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
-import { createTurnCredentials, type TurnLimit, type TurnRefusal } from './turn-credentials';
+import { createRelayAccess } from './relay-access';
+import type { TurnLimit, TurnRefusal } from './turn-credentials';
 import type { RelayMonthStore } from './relay-month-store';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
 
@@ -82,7 +83,7 @@ export interface Rooms {
   /** Runs `then` when `turn` can answer `member`: at once, or while new access is on its way from Cloudflare within half a second (#3004). */
   whenTurnReady(member: Member, then: () => void): void;
   /** Cloudflare's relay: whether it gives access. Undefined for our own relay. */
-  relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | undefined;
+  relayState(): 'starting' | 'ok' | 'failing' | 'used-up' | 'fallback' | undefined;
   /** Seats with access to Cloudflare's relay now. */
   relaySeats(): number;
   /** The relay players get now (`TURN_PROVIDER`); null: none is set up. */
@@ -124,9 +125,10 @@ const sameToken = (given: string | undefined, expected: string | undefined): boo
 };
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, relayMonths, onTurnRefused, onRoom }: RoomsOptions): Rooms {
-  const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
+  const own = turn?.cloudflare ? turn.fallback : turn;
+  const relay = own?.secret && own.urls.length && own.metricsUrl ? createRelayOccupancy({ url: own.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
   relay?.start();
-  const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()), relayMonths);
+  const credentials = createRelayAccess(turn, now, onTurnRefused, relay && (() => relay.read()), relayMonths);
   const rooms = new Map<string, Room>();
   /** Codes of challenge rooms by account, so the reservation check reads two short lists, not every room. A listed code may be stale; `hasChallengeReservation` re-checks the room. */
   const challengeCodes = new Map<string, Set<string>>();
@@ -355,7 +357,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     whenTurnReady(member, then) { const seat = turnSeat(member); if (seat) credentials.whenReady(member.address, seatKey(seat.room, seat.role), then); else then(); },
     relayState() { return credentials.state(); },
     relaySeats() { return credentials.seats(); },
-    relayProvider: turn?.cloudflare ? 'cloudflare' : turn?.secret && turn.urls.length ? 'own' : null,
+    get relayProvider() { return credentials.provider(); },
     close() { return credentials.close(); },
     card(code) {
       self.sweep();

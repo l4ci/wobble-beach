@@ -18,8 +18,10 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
   let write: Promise<void> | undefined;
 
   const sum = () => (known ?? 0) + writing + open;
-  function update(): void {
-    const next = sum() >= RELAY_BUDGET_BYTES;
+  /** `held`: a stop holds until the month ends, also over a restart, so the sum does not go below the limit again. */
+  function update(held = stopped): void {
+    if (held) open += Math.max(0, RELAY_BUDGET_BYTES - sum());
+    const next = held || sum() >= RELAY_BUDGET_BYTES;
     if (next !== stopped) console[next ? 'error' : 'info'](JSON.stringify({ event: 'relay-budget', state: next ? 'used-up' : 'ok', estimateGb: Math.round(sum() / 1e9) }));
     stopped = next;
   }
@@ -50,12 +52,13 @@ export function createRelayBudget(now: () => number, store: RelayMonthStore) {
     count(seats: number, reserve: number): void {
       const time = now();
       // A month that turns while bytes wait puts them into the new one. A new month starts at zero without a read.
-      if (relayMonthOf(time) !== month) { month = relayMonthOf(time); open = Math.max(0, open); if (known !== undefined) known = 0; reserved = 0; }
+      const turned = relayMonthOf(time) !== month;
+      if (turned) { month = relayMonthOf(time); open = stopped ? 0 : Math.max(0, open); if (known !== undefined) known = 0; reserved = 0; }
       if (reserve > reserved) soon = true;
       open += seats * Math.max(0, time - countedAt) / 1000 * RELAY_BYTES_PER_SECOND + reserve - reserved;
       reserved = reserve;
       countedAt = time;
-      update();
+      update(stopped && !turned);
       if (time - wroteAt >= (soon ? WRITE_SOON_MS : WRITE_EVERY_MS)) void flush();
     },
     /** The last write, when the server stops. */

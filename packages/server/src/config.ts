@@ -129,7 +129,7 @@ export const ECONOMY_RATE_WINDOW = '1 minute';
 
 /** `endpoint`: tests name a local double; there is no setting for it. */
 export interface CloudflareTurnKey { keyId: string; keySecret: string; endpoint?: string }
-export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string; /** Set: Cloudflare is the relay (#3004), `secret` is empty. */ cloudflare?: CloudflareTurnKey }
+export interface TurnConfig { urls: readonly string[]; secret: string; /** coturn Prometheus endpoint (`--prometheus`); unset = ledger only. */ metricsUrl?: string; /** Set: Cloudflare is the relay (#3004), `secret` is empty. */ cloudflare?: CloudflareTurnKey; /** With Cloudflare: our own relay, when it is set up too. */ fallback?: TurnConfig }
 
 /**
  * Cloudflare's relay (#3004): UDP first, and TLS on 443 for networks that block UDP. Only two of the addresses it offers, because a browser
@@ -189,7 +189,12 @@ function isIceAddress(url: string, scheme: 'stun' | 'turn'): boolean {
 
 /** TURN is optional. Partial configuration disables it; a supplied weak secret or malformed enabled URLs fail at startup. */
 export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
-  if (usesCloudflare(env)) return { urls: CLOUDFLARE_TURN_URLS, secret: '', cloudflare: loadCloudflareKey(env) };
+  const own = loadOwnRelay(env);
+  if (!usesCloudflare(env)) return own;
+  return { urls: CLOUDFLARE_TURN_URLS, secret: '', cloudflare: loadCloudflareKey(env), ...(own.secret ? { fallback: own } : {}) };
+}
+
+function loadOwnRelay(env: Readonly<Record<string, string | undefined>>): TurnConfig {
   const secret = env.TURN_SECRET ?? '';
   // Checked before the URLs so a weak key never starts silently; the message never echoes the key.
   if (secret && !/^[0-9a-f]{32,}$/i.test(secret)) throw new Error('TURN_SECRET must be at least 32 hexadecimal characters');

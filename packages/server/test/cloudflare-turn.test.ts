@@ -469,6 +469,83 @@ describe('limits per address and in total (#3004)', () => {
   });
 });
 
+describe('our own relay takes over (#3004)', () => {
+  const at = Date.UTC(2027, 0, 15, 8);
+  const OWN = { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(32) };
+  const both = () => ({ ...turnConfig(), fallback: OWN });
+  const urls = (ice?: IceServerEntry[]) => ice?.[0]?.urls;
+  const full = async () => { const months = memoryRelayMonthStore(); await months.add(at, RELAY_BUDGET_BYTES, RELAY_BUDGET_BYTES); return months; };
+  const relays = () => lines.filter(l => l.includes('relay-provider'));
+
+  it('loads our own relay beside Cloudflare, when it is set up', () => {
+    expect(loadTurnConfig({ ...env, TURN_URLS: OWN.urls[0], TURN_SECRET: OWN.secret }).fallback).toEqual(OWN);
+    expect(loadTurnConfig(env).fallback).toBeUndefined();
+  });
+  it('at the limit of the month: new access comes from our own relay, running matches keep theirs', async () => {
+    const months = memoryRelayMonthStore(); await months.add(at, RELAY_BUDGET_BYTES - 1.5 * CLOUDFLARE_TTL_SECONDS * RELAY_BYTES_PER_SECOND, RELAY_BUDGET_BYTES);
+    const { rooms, refused, pair, ask, pass, live } = await setup({ turn: both(), relayMonths: months });
+    const a = member('a'), b = member('b'), c = member('c'), d = member('d'); pair(a, b); pair(c, d);
+    expect(urls(await ask(a))![0]).toContain('turn.cloudflare.com'); await ask(b); pass(20_000);
+    expect(rooms.relayState()).toBe('fallback');
+    expect(rooms.relayProvider).toBe('own');
+    expect(urls(await ask(c))).toEqual(OWN.urls); expect(urls(await ask(d))).toEqual(OWN.urls);
+    await live(600_000);
+    expect(double.revoked).toEqual([]);
+    expect(refused).not.toHaveBeenCalled();
+    expect(relays()).toEqual([JSON.stringify({ event: 'relay-provider', relay: 'own' })]);
+  });
+  it('stays with our own relay for the rest of the month, also when matches end and after a restart', async () => {
+    const months = memoryRelayMonthStore(); await months.add(at, RELAY_BUDGET_BYTES - 1.5 * CLOUDFLARE_TTL_SECONDS * RELAY_BYTES_PER_SECOND, RELAY_BUDGET_BYTES);
+    const first = await setup({ turn: both(), relayMonths: months });
+    const a = member('a'), b = member('b'); first.pair(a, b); await first.ask(a); await first.ask(b); first.pass(20_000);
+    first.rooms.leave(a); first.rooms.leave(b); await first.live(1200_000);
+    expect(first.rooms.relayState()).toBe('fallback');
+    await first.rooms.close();
+    const second = await setup({ turn: both(), relayMonths: months }); second.pass(10_000);
+    expect(second.rooms.relayState()).toBe('fallback');
+    const c = member('c'); second.pair(c, member('d'));
+    expect(urls(await second.ask(c))).toEqual(OWN.urls);
+  });
+  it('goes back to Cloudflare with the new month', async () => {
+    const { rooms, pair, ask, pass, live } = await setup({ turn: both(), relayMonths: await full() });
+    pass(10_000); expect(rooms.relayState()).toBe('fallback');
+    pass(17 * 24 * 3600_000); await live(120_000);
+    expect(rooms.relayState()).toBe('ok');
+    const a = member('a'); pair(a, member('b'));
+    expect(urls(await ask(a))![0]).toContain('turn.cloudflare.com');
+    expect(relays().at(-1)).toBe(JSON.stringify({ event: 'relay-provider', relay: 'cloudflare' }));
+  });
+  it('counts no access of our own relay for the month', async () => {
+    const months = await full();
+    const { rooms, pair, ask, live } = await setup({ turn: both(), relayMonths: months });
+    const a = member('a'), b = member('b'); pair(a, b); rooms.setMatch(a, true);
+    await ask(a); await ask(b); await live(1200_000);
+    expect(rooms.relaySeats()).toBe(0);
+    await rooms.close();
+    expect((await months.read(at))!.bytes).toBe(RELAY_BUDGET_BYTES);
+  });
+  it('takes over when Cloudflare gives no access, asks it again only after a pause, and goes back', async () => {
+    double.mode = 'refuse';
+    const { rooms, pair, ask, pass, live } = await setup({ turn: both() }, false);
+    await quiet();
+    expect(rooms.relayState()).toBe('fallback');
+    const a = member('a'), b = member('b'); pair(a, b);
+    const before = vi.mocked(globalThis.fetch).mock.calls.length;
+    for (let n = 0; n < 10; n++) expect(urls(await ask(a))).toEqual(OWN.urls);
+    pass(20_000); await quiet();
+    expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(before);
+    double.mode = 'ok'; await live(20_000, 10_000);
+    expect(rooms.relayState()).toBe('ok');
+    expect(urls(await ask(b))![0]).toContain('turn.cloudflare.com');
+  });
+  it('serves from our own relay while the stored sum is unknown', async () => {
+    const { rooms, pair, ask } = await setup({ turn: both(), relayMonths: { ...memoryRelayMonthStore(), add: () => new Promise(() => {}) } }, false);
+    const a = member('a'); pair(a, member('b'));
+    expect(urls(await ask(a))).toEqual(OWN.urls);
+    expect(rooms.relayState()).toBe('starting');
+  });
+});
+
 describe('Cloudflare over signaling (#3004)', () => {
   it('names the STUN server, hands out access and shows the state in the health check', async () => {
     const app = await testApp({ turn: turnConfig(), stunUrls: loadStunUrls(env) });
