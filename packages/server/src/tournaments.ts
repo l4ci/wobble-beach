@@ -3,8 +3,9 @@ import { issuedBeforeOpening } from './issued-before-opening';
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
 import { ECONOMY_VERSION, PODIUM_MIN_WINS, podiumCounts, podiumWinsEnough, tournamentAward } from '@wobble/shared/match';
+import type { PrizeResult } from './online-podium';
 import type { AccountProof } from './account-save-store';
-import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
+import { economyOf, postEntries, type LedgerBalance, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './account-save-view';
 import { neverPlayable, type MatchStore, type StoredTicket } from './match-store';
 
@@ -34,9 +35,13 @@ export interface TournamentStore {
   openBracket(proof: AccountProof, device: string, input: OpenBracketInput): Promise<{ kind: 'ok'; bracket: StoredBracket }>;
   /** Books the podium once per bracket (receipt `tournament:<bracket id>`); every refusal books nothing. */
   register(proof: AccountProof, device: string, input: RegisterInput): Promise<RegisterResult>;
+  /** Books the first place of a tournament between devices, once per account and UTC day; only while the economy is live, because no client pays this gold. */
+  bookOnline(input: OnlinePrizeInput): Promise<PrizeResult>;
   /** Called inside the account-deletion purge (memory only: on PostgreSQL the rows go with the account). */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
+
+export interface OnlinePrizeInput { accountId: string; profileId: string; /** The start of the tournament. */ since: number; /** Its end, which names the day. */ at: number }
 
 /** Won matches a winner's path needs before its podium pays (maintainer decision on #1497): one won match, after a bye, farms. */
 export { PODIUM_MIN_WINS };
@@ -109,6 +114,13 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
 export const registrationEntry = (accountId: string, profileId: string, bracketId: string, at: number, economyVersion: number, preopen = false): LedgerEntry =>
   ({ ticketId: tournamentReceipt(bracketId), accountId, profileId, source: preopen ? 'preopen' : 'tournament', gold: tournamentAward(1).gold, xp: 0, economyVersion, bookedAt: at });
 
+/** The ledger key of an online first place: one per day, whatever tournament it was. */
+export const onlinePrizeReceipt = (at: number): string => `online-tournament:${new Date(at).toISOString().slice(0, 10)}`;
+export const onlinePrizeEntry = ({ accountId, profileId, at }: OnlinePrizeInput, economyVersion: number): LedgerEntry =>
+  ({ ticketId: onlinePrizeReceipt(at), accountId, profileId, source: 'tournament', gold: tournamentAward(1).gold, xp: 0, economyVersion, bookedAt: at });
+/** What the day's booking means for the tournament that ended at `at`: its own one is paid, also when the first answer got lost. */
+export const priorPrize = (prior: { gold: number; bookedAt: number }, at: number): PrizeResult => (prior.bookedAt === at ? { kind: 'paid', gold: prior.gold } : { kind: 'none' });
+
 /** The brackets of the memory store: the ticket issue reads them too (`memoryMatchStore`), so they live outside the tournament store. */
 export interface BracketBook {
   get(id: string): StoredBracket | undefined;
@@ -138,6 +150,8 @@ export function memoryTournamentStore(
   ledger: { post: LedgerPost; cutover: Pick<MemoryCutoverBook, 'epoch'> },
   economyVersion: number,
   brackets: BracketBook,
+  /** The gold only the server books: whether the switch is on, and whether an account is being deleted. */
+  online: { live(): boolean; fenced(accountId: string): boolean },
   startMarkSince = -Infinity,
 ): TournamentStore {
   return {
@@ -163,6 +177,16 @@ export function memoryTournamentStore(
           // A `preopen` row books and moves nothing (the posting step's unpaid rule).
           return postEntries({ kind: 'booked' as const }, entries, balance, [entry]);
         });
+      });
+    },
+    async bookOnline(input) {
+      const { accountId, profileId, since, at } = input, epoch = ledger.cutover.epoch();
+      if (!online.live() || !epoch || issuedBeforeOpening(since, epoch.openedAt) || online.fenced(accountId) || !holdsProfile(collectionOf(accountId), profileId)) return { kind: 'none' };
+      return ledger.post(accountId, profileId, (entries, balance): { result: PrizeResult; entries?: LedgerEntry[]; balance?: LedgerBalance } => {
+        const prior = entries.find(e => e.source === 'tournament' && e.ticketId === onlinePrizeReceipt(at));
+        if (prior) return { result: priorPrize(prior, at) };
+        const entry = onlinePrizeEntry(input, economyVersion);
+        return postEntries<PrizeResult>({ kind: 'paid', gold: entry.gold }, entries, balance, [entry]);
       });
     },
     async deleteAllForAccount(accountId) { brackets.deleteAllForAccount(accountId); },

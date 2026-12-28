@@ -1,6 +1,7 @@
 import { artworkGroup } from './registry';
+import { extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -315,6 +316,26 @@ const canvasArenaActors: LibraryCase = {
       paint.setTransform(.32,0,0,.32,32,0);
       const t=Math.round(actor.seconds*ACTOR_TICKS_PER_SECOND*(actor.id==='lanterns'?.3:actor.id==='monkey'?.5:.5));
       drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[{id:actor.id,t}],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+      drawn(canvas);
+    }
+    forgetArena(owner);
+  },
+};
+
+const canvasArenaExtras: LibraryCase = {
+  ...decl('canvas-arena-extras'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena extras', group: artworkGroup,
+  description: 'The small figure of an arena in each of its poses, by day and by night. The city cat sleeps on the roof, wakes up by itself every two to three minutes and watches the ball. The moon flower grows with the points and opens at the end of the match. Both answer a tap.',
+  sources: [{ file: 'src/render/arenas/extras.ts', symbol: 'extraPainter' }, { file: 'src/fx/arena-extras.ts', symbol: 'updateExtra' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers with the figure held in one pose.',
+  expectations: EXTRA_STATES.map(state=>({state,selector:`canvas[data-arena-extra="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
+    const grid=sheet('Arena extras'),owner=createFxState();
+    // The arenas change least often: each one is built once by day and once by night.
+    for(const arena of ['city','moon'] as const)for(const light of ['day','night'] as const)for(const {id,pose,at,state} of EXTRA_POSES.filter(p=>p.arena===arena)){
+      const {canvas,paint}=figure(grid,'arenaExtra',`${id}-${pose}-${light}`,200,160),x0=-249,x1=1049,ox=100-(x0+at[0]*(x1-x0)/1000),oy=80-at[1];
+      paint.setTransform(1,0,0,1,ox,oy);
+      drawArena(paint,{id:arena,owner,identity:0,reduced:false},{view:{s:1,ox,oy,dpr:1,x0,x1,y0:0,y1:600},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:60,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],extra:{...extraAtRest(id),...state},sandTex:canvas,rng:seededRng(490),daytime:light==='day'?'noon':'night'});
       drawn(canvas);
     }
     forgetArena(owner);
@@ -969,7 +990,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

@@ -75,7 +75,7 @@ export interface InputHost {
   gamepadActive?(active: boolean): void;   // a gamepad steers a side (or no longer does): switch the controls hint
   tiltPermission?(state: TiltPermission): void;   // tilt permission changed (iOS: granted/denied)
   /** One click into the scene, in canvas-local CSS pixels: secrets, Random rerolls and click effects in a single call. */
-  sceneClick(x: number, y: number, click: SceneClick): void;
+  sceneClick(x: number, y: number, click: SceneClick): (() => void) | void;
 }
 
 /** How a scene click came in. */
@@ -83,6 +83,8 @@ export interface SceneClick {
   /** Sand and water may react (puffs, splashes). */
   ground: boolean;
   pointerType?: string;
+  /** The press may turn out to be a tap on the figure of the arena (#2943): `sceneClick` then returns its answer, to be called at the end of the tap. */
+  figure?: boolean;
   /** Free main menu (#577): a click on the menu ball or blob 0 rerolls a Random pick; no secrets count. */
   menu?: boolean;
 }

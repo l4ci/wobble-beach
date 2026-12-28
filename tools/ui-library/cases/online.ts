@@ -30,7 +30,7 @@ const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'v
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 /** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
 const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };
-const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, searchSince: 0 };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -180,13 +180,23 @@ const inMode = (rankedMode: RankedMode, r: RatingRead) => (): void => {
   cur().setRating(r); setConn({})();
   setConn({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, searchSince: performance.now() - 5_000 })();
 };
+/** That search while the server says that somebody waits in the other mode. */
+const otherWaits = (rankedMode: RankedMode, ms: number) => (): void => {
+  cur().setRating({ state: 'rated', rating: 1031, provisional: false }); setConn({})();
+  setConn({ phase: 'waiting', quick: true, policy: RANKED, rankedMode, otherWaits: true, searchSince: performance.now() - ms })();
+};
 const named = (path: TextKey, mode: 'Classic' | 'Turbo', params: Record<string, string> = {}) => () => t(path, { mode: t(`menu.online.ranked${mode}`), ...params });
-const rankedModeCase = status('online-status-ranked-mode', 'Online status · Ranked Classic and Turbo', 'While the server has two ranked modes (#2926), the search names its mode and shows the rating of that mode only. A server that has no Turbo any more says so and offers Classic (online-status-failures, ranked-turbo).', [
+const rankedModeCase = status('online-status-ranked-mode', 'Online status · Ranked Classic and Turbo', 'While the server has two ranked modes (#2926), the search names its mode and shows the rating of that mode only. From 10 s it says when somebody waits in the other mode and offers the change; from 30 s Quick match stands beside it. A server that has no Turbo any more says so and offers Classic (online-status-failures, ranked-turbo).', [
   { state: 'search-classic', selector: '#os-title', text: named('online.status.rankedSearchingIn', 'Classic'), act: inMode('classic', { state: 'rated', rating: 1204, provisional: false }) },
   { state: 'search-classic', selector: '#os-rating:not([hidden])', text: named('online.rating.ratedIn', 'Classic', { rating: '1204' }) },
   { state: 'search-turbo', selector: '#os-title', text: named('online.status.rankedSearchingIn', 'Turbo'), act: inMode('turbo', { state: 'rated', rating: 1031, provisional: true }) },
   { state: 'search-turbo', selector: '#os-rating:not([hidden])', text: named('online.rating.provisionalIn', 'Turbo', { rating: '1031' }) },
   { state: 'turbo-unrated', selector: '#os-rating:not([hidden])', text: named('online.rating.unratedIn', 'Turbo'), act: inMode('turbo', { state: 'unrated' }) },
+  ...([['classic-waits', 'turbo', 'Classic', 14_000], ['turbo-waits', 'classic', 'Turbo', 14_000], ['classic-waits-30', 'turbo', 'Classic', 41_000]] as const).flatMap(([state, rankedMode, other, ms]): StateExpectation[] => [
+    { state, selector: '#os-other:not([hidden])', text: named('online.status.otherWaiting', other), act: otherWaits(rankedMode, ms) },
+    { state, selector: '#os-switch.primary:not([hidden])', text: named('online.status.switchMode', other) },
+    { state, selector: ms < 30_000 ? '#os-quick-instead[hidden]' : '#os-quick-instead:not(.primary):not([hidden])' },
+  ]),
   { state: 'found-turbo', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', quick: true, policy: RANKED, rankedMode: 'turbo' }) },
   { state: 'found-turbo', selector: '#os-detail', text: () => `${t('menu.online.ranked')} ${t('menu.online.rankedTurbo')}` },
 ]);

@@ -47,6 +47,7 @@ import { createScreenCamera } from './camera-policy';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
+import type { ExtraMatch } from '../config/arena-extras';
 import type { FxFlags } from '../config/types';
 
 const TICK_MS = 1000 / 60;
@@ -173,7 +174,7 @@ export function createFrame(d: FrameDeps) {
       d.pollReplayMenu?.();
       if (S.replayPlayer !== player) return; // Back may dispose the player during the menu action.
       updateParticles(fxState);
-      fxState.actors.length = 0;   // a replay runs no scenery plan, so no actor of the last live match stays frozen in it
+      fxState.actors.length = 0; fxState.extra = null;   // a replay runs no scenery plan, so no actor of the last live match stays frozen in it
       player.advance(events => {
         // Explicit allowlist: playback never enters live match/result/progression callbacks.
         for (const e of events) {
@@ -203,11 +204,16 @@ export function createFrame(d: FrameDeps) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) restartScenery(fxState, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(clouds, fxRng, view);
-        updateGimmicks(fxState, fxRng, { arena: S.arena, shown: shownArena, fx: shownFlags(), view: sceneryView.current ?? view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
+        updateGimmicks(fxState, fxRng, { arena: S.arena, shown: shownArena, fx: shownFlags(), view: sceneryView.current ?? view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false, match: extraMatch() }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces, celebrates: side => !G.deviceLost(app, side) });
       },
     });
+  }
+  /** What the small figure of the arena follows (#2943): the confirmed match, online too. Menus have none. */
+  function extraMatch(): ExtraMatch | undefined {
+    if (!isMatchPresent(match.phase)) return undefined;
+    return { identity: S.matchIdentity, points: match.score[0] + match.score[1], target: G.effTarget(app), over: match.phase === 'over', ballX: match.ball.x };
   }
   /** The match the screen shows right now: replay player, online prediction preview or the live match. */
   function shownSource(): MatchState {
@@ -233,7 +239,7 @@ export function createFrame(d: FrameDeps) {
     return drawn;
   }
   function shownDecor(alpha: number): Scene['decor'] {
-    decorState.sunFlash = fxState.sunFlash; decorState.shells = fxState.shells;
+    decorState.sunFlash = fxState.sunFlash; decorState.shells = fxState.shells; decorState.extra = fxState.extra;
     return decorInterp.view(alpha);
   }
   const corrections = (): number => S.mode === 'online' ? S.online.runner?.netStats().corrections ?? 0 : 0;

@@ -24,7 +24,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 const BUILD = 'a'.repeat(12);
 
 async function setup(rankedTurbo?: boolean) {
-  const now = 10_000_000;
+  let now = 10_000_000;
   let n = 0;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
@@ -52,7 +52,7 @@ async function setup(rankedTurbo?: boolean) {
     return { ...a, publicId: (store.boardEntries as BoardEntryStore & MemoryBoardEntries).publicIdOf(id)! };
   };
   const get = async (path: string, a?: Account) => (await app.inject({ method: 'GET', url: path, ...(a ? { headers: a.headers } : {}) })).json<Record<string, unknown>>();
-  return { pass, queue, account, player, get };
+  return { pass, queue, account, player, get, advance: (ms: number) => { now += ms; } };
 }
 /** Both seats' tickets of a host that waits and a guest that joins it. */
 async function tickets(host: { next(): Promise<ServerMsg> }, guest: { next(): Promise<ServerMsg> }) {
@@ -156,5 +156,91 @@ describe('2926 the switch is on', () => {
     const board = { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] };
     expect(isLeaderboardReply({ ...board, mode: 'turbo', modes: { classic: { state: 'unrated' }, turbo: { state: 'unrated' } } })).toBe(true);
     for (const bad of [{ mode: 'blitz' }, { modes: { classic: { state: 'unrated' } } }, { modes: { classic: { state: 'unrated' }, turbo: { state: 'gone' } } }]) expect(isLeaderboardReply({ ...board, ...bad }), JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe('2926 the hint that somebody waits in the other mode', () => {
+  /** A queue whose clock the test moves; `told` is what each player heard about the other queue, in order. */
+  function queues() {
+    let now = 0;
+    const rooms = createRooms({ now: () => now, idleMs: 300_000 });
+    const wait = (account: string, mode: RankedMode, build = BUILD) => {
+      const told: boolean[] = [], member = { send: (m: ServerMsg) => { if (m.t === 'ranked-other') told.push(m.waiting); } };
+      rooms.ranked(member, build, account, undefined, mode);
+      return { told, leave: () => { rooms.leave(member); } };
+    };
+    /** Moves to `at` second by second, as the server's timer does. */
+    const until = (at: number) => { for (; now < at; now += 1000) rooms.hintOtherMode(); rooms.hintOtherMode(); };
+    return { wait, until };
+  }
+
+  it.each([['classic', 'turbo'], ['turbo', 'classic']] as const)('tells the longer waiting %s player after 10 s, and 20 s later the other one instead', (first, second) => {
+    const q = queues(), long = q.wait('long', first);
+    q.until(4_000);
+    const short = q.wait('short', second);
+    q.until(9_000);
+    expect([long.told, short.told]).toEqual([[], []]);
+    q.until(10_000);
+    expect([long.told, short.told]).toEqual([[true], []]);
+    q.until(29_000);
+    expect([long.told, short.told]).toEqual([[true], []]);
+    q.until(30_000);
+    expect([long.told, short.told]).toEqual([[true, false], [true]]);
+    q.until(120_000);
+    expect([long.told, short.told]).toEqual([[true, false], [true]]);
+  });
+
+  it('counts the 20 s from the moment both wait, when the second player comes late', () => {
+    const q = queues(), long = q.wait('long', 'turbo');
+    q.until(50_000);
+    expect(long.told).toEqual([]);
+    const short = q.wait('short', 'classic');
+    q.until(69_000);
+    expect([long.told, short.told]).toEqual([[true], []]);
+    q.until(70_000);
+    expect([long.told, short.told]).toEqual([[true, false], [true]]);
+  });
+
+  it('takes the hint back when the other player leaves or finds an opponent', () => {
+    for (const end of ['leaves', 'pairs']) {
+      const q = queues(), long = q.wait('long', 'turbo');
+      q.until(1_000);
+      const other = q.wait('other', 'classic');
+      q.until(10_000);
+      expect(long.told, end).toEqual([true]);
+      if (end === 'leaves') other.leave(); else q.wait('opponent', 'classic');
+      q.until(11_000);
+      expect(long.told, end).toEqual([true, false]);
+    }
+  });
+
+  it('says nothing more to a hinted player who was paired, and the other one waits on without a hint', () => {
+    const q = queues(), long = q.wait('long', 'turbo');
+    q.until(1_000);
+    const other = q.wait('other', 'classic');
+    q.until(10_000);
+    expect(long.told).toEqual([true]);
+    q.wait('opponent', 'turbo');
+    q.until(60_000);
+    expect([long.told, other.told]).toEqual([[true], []]);
+  });
+
+  it('says nothing about a player on another build, and nothing to a player alone', () => {
+    const q = queues(), a = q.wait('a', 'turbo'), b = q.wait('b', 'classic', 'b'.repeat(12));
+    q.until(60_000);
+    expect([a.told, b.told]).toEqual([[], []]);
+  });
+
+  it('reaches the waiting game over its socket', async () => {
+    const r = await setup(true), turbo = await r.queue(await r.account('hint-turbo'), 'turbo');
+    expect(await turbo.next()).toMatchObject({ t: 'room' });
+    r.advance(1_000);
+    const classic = await r.queue(await r.account('hint-classic'), 'classic');
+    expect(await classic.next()).toMatchObject({ t: 'room' });
+    r.advance(9_000);
+    expect(await turbo.next()).toEqual({ t: 'ranked-other', waiting: true });
+    r.advance(20_000);
+    expect(await turbo.next()).toEqual({ t: 'ranked-other', waiting: false });
+    expect(await classic.next()).toEqual({ t: 'ranked-other', waiting: true });
   });
 });
