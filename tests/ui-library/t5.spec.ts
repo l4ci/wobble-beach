@@ -1,7 +1,7 @@
 import { openCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
-import { DAYTIME_IDS, FACE_KINDS, SEASON_IDS } from './t5-contract';
+import { DAYTIME_IDS, FACE_KINDS, HOLIDAY_IDS } from './t5-contract';
 import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -183,7 +183,7 @@ test('online AFK: the live region holds words only; the ticking count is silent'
 });
 
 test('canvas: every daytime, season and face is a distinct real render', async ({ page }) => {
-  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', DAYTIME_IDS], ['canvas-seasons', 'data-season', SEASON_IDS], ['canvas-faces', 'data-face', FACE_KINDS]] as const) {
+  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', DAYTIME_IDS], ['canvas-seasons', 'data-season', HOLIDAY_IDS], ['canvas-faces', 'data-face', FACE_KINDS]] as const) {
     const frame = await openCase(page, id, { query: pristine });
     const prints = new Map<string, number>();
     for (const member of ids) {

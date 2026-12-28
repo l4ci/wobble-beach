@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { DAYTIME_IDS, FACE_KINDS, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
+import { DAYTIME_IDS, FACE_KINDS, HOLIDAY_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
 
 const candidates = discover(process.cwd(), scanCandidates);
 const report = evaluateCoverage({ candidates, obligations, cases: caseDecls });
@@ -34,7 +34,7 @@ describe('Chrome owners are scanned and mapped with no open static gap', () => {
 });
 
 describe('Canvas cases declare every daytime, season and face as a state', () => {
-  it.each([['canvas-daytimes', DAYTIME_IDS], ['canvas-seasons', SEASON_IDS], ['canvas-faces', FACE_KINDS]] as const)('%s', (id, members) => {
+  it.each([['canvas-daytimes', DAYTIME_IDS], ['canvas-seasons', HOLIDAY_IDS], ['canvas-faces', FACE_KINDS]] as const)('%s', (id, members) => {
     expect(statesOf(id)).toEqual(expect.arrayContaining([...members]));
   });
 });
@@ -42,7 +42,7 @@ describe('Canvas cases declare every daytime, season and face as a state', () =>
 describe('Canvas cases replace the canvas-only exclusions with real canvas cases', () => {
   it('lists every daytime, season and face as a state of a canvas case', () => {
     for (const d of DAYTIME_IDS) expect(exclusionOf(`src/data/daytime.ts#state:Daytime.${d}`), d).toBeUndefined();
-    for (const s of SEASON_IDS) expect(exclusionOf(`src/data/seasons.ts#state:SeasonId.${s}`), s).toBeUndefined();
+    for (const s of HOLIDAY_IDS) expect(exclusionOf(`src/config/sky.ts#state:HolidayId.${s}`), s).toBeUndefined();
     for (const f of FACE_KINDS) expect(exclusionOf(`src/storage/replay-codec.ts#state:ReplayFace.kind.${f}`), f).toBeUndefined();
   });
 });

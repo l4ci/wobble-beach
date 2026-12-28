@@ -223,6 +223,8 @@ export function itemContexts<T extends object>(source: T, records: typeof COSMET
 // Shared texts for other keys with an identical role.
 const SEASON = 'Badge text on a shop card for an item sold only during a seasonal event. Short phrase starting like "Only at ...", max ~24 characters; the event name is the last word.';
 const SEASON_TAB = 'Shop tab named after the active season. Short event name, max ~18 characters.';
+const WEEK = 'Badge text on a shop card for an item sold only during one yearly theme week, Monday to Sunday. Short phrase like "Only in ...", max ~34 characters.';
+const WEEK_TAB = 'Wardrobe category button (54 px wide) of a yearly theme week. The theme in one word where possible, without "week", max ~11 characters.';
 const COLOR = 'Name of a colour variant of a cosmetic, shown under the swatch in the wardrobe and shop. One word, a common colour name, max ~14 characters. The key is a stable save id, never translated.';
 const FX = 'Label of a visual-effect control on the Settings Display tab: a Graphics chip or the separate Gimmicks switch. One word or short noun, max ~16 characters.';
 const CAT = 'Category tab label in the wardrobe above the item grid. One word, max ~12 characters; the key names the slot, not the wording.';
@@ -413,6 +415,12 @@ export const ctxScreens = {
   'screens.shop.seasonName.halloween': SEASON_TAB,
   'screens.shop.seasonName.christmas': SEASON_TAB,
   'screens.shop.seasonName.winter': SEASON_TAB,
+  'screens.shop.seasonName.weekFairy': WEEK_TAB + ' Week: Fairy Tale Week.',
+  'screens.shop.seasonName.weekSpace': WEEK_TAB + ' Week: Space Week.',
+  'screens.shop.seasonName.weekOcean': WEEK_TAB + ' Week: Ocean Week.',
+  'screens.shop.seasonName.weekChampions': WEEK_TAB + ' Week: Champions Week.',
+  'screens.shop.seasonName.weekHeroes': WEEK_TAB + ' Week: Superhero Week.',
+  'screens.shop.seasonName.weekTime': WEEK_TAB + ' Week: Time Travel Week (costumes of past and future ages).',
   'screens.shop.season.valentine': SEASON + ' Event: Valentine\'s Day.',
   'screens.shop.season.stPatrick': SEASON + ' Event: St. Patrick\'s Day.',
   'screens.shop.season.easter': SEASON + ' Event: Easter.',
@@ -420,6 +428,12 @@ export const ctxScreens = {
   'screens.shop.season.halloween': SEASON + ' Event: Halloween.',
   'screens.shop.season.christmas': SEASON + ' Event: Christmas.',
   'screens.shop.season.winter': SEASON + ' Period: winter season (not a single day).',
+  'screens.shop.season.weekFairy': WEEK + ' Week: Fairy Tale Week.',
+  'screens.shop.season.weekSpace': WEEK + ' Week: Space Week.',
+  'screens.shop.season.weekOcean': WEEK + ' Week: Ocean Week.',
+  'screens.shop.season.weekChampions': WEEK + ' Week: Champions Week.',
+  'screens.shop.season.weekHeroes': WEEK + ' Week: Superhero Week.',
+  'screens.shop.season.weekTime': WEEK + ' Week: Time Travel Week (costumes of past and future ages).',
   'screens.shop.owned': 'Badge on a shop card the player already owns. Max ~14 characters.',
   'screens.shop.notOwned': 'Screen-reader state of one part of a cosmetic set the player does not own yet, read after the part name ("Santa hat: Not owned"). Counterpart of screens.shop.owned.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
