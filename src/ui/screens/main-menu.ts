@@ -2,7 +2,7 @@ import { screenDef } from './defs';
 import { wardrobeStartTab, weekEndKey } from './inventory-model';
 import { seasonTab } from '../../profile/shop';
 import { weekBall } from '../../data/balls';
-import { themeWeekOf } from '../../data/theme-weeks';
+import { runningWeek } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
@@ -352,7 +352,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }
   /** The theme week of today; none while the wardrobe is closed to the player (Purist, no profile). */
   function shownWeek(): ThemeWeekId | undefined {
-    return ctx.session.profile && ctx.query.features.inventory ? (ctx.query.itemSeasons?.() ?? []).map(themeWeekOf).find(week => week) : undefined;
+    return ctx.session.profile && ctx.query.features.inventory ? runningWeek(ctx.query.itemSeasons?.()) : undefined;
   }
   /** The flag of the theme week (#2950): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {
