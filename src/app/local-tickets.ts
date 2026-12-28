@@ -5,6 +5,7 @@ import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
 import { createTicketIssuer, LOCAL_BACKOFF, ticketFailureKind, type TicketFailure } from './ticket-issuer';
 import { matchSubmission, registrationOutcome, transientStatus, uploadOutcome, verifiedCareerWin } from './match-upload';
 import type { Session } from '../game/state';
+import { trialMatch } from '../game/playtest';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
@@ -66,10 +67,13 @@ export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid
 /** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
+/** Whether a start takes part in the tickets: a trial of numbers nobody saved (#3065) never does, so the server never hears of it. */
+const ticketing = (s: Session): boolean => isTicketMode(s.mode) && !s.attract && !trialMatch(s);
+
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
 function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): LocalTicketRequest | null {
   const mode = s.mode, personality = startPersonality(s, draw);
-  if (!isTicketMode(mode) || s.attract) return null;
+  if (!isTicketMode(mode) || !ticketing(s)) return null;
   const profiles: SideProfiles = mode === 'bot' ? [seat(0), null] : [seat(0), seat(1)];
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
@@ -85,9 +89,8 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
   return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality, bracketId };
 }
 /** The ticket side of the match the session would start now. `live` is read only for a ticket mode outside the attract match. */
-function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
-  const ticketing = isTicketMode(s.mode) && !s.attract;
-  return ticketing ? { ticketing, req: startRequest(s, seat), next: startRequest(s, seat, s.personalityDraws[1]), live: live() } : { ticketing, req: null, next: null, live: false };
+export function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
+  return ticketing(s) ? { ticketing: true, req: startRequest(s, seat), next: startRequest(s, seat, s.personalityDraws[1]), live: live() } : { ticketing: false, req: null, next: null, live: false };
 }
 
 /** Waits before the retries of a tournament registration that the server could not take yet (unsettled ticket, network, busy). */

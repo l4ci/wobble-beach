@@ -6,7 +6,7 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { PLAYTEST_RULES, selectPlaytest } from '../../game/playtest';
+import { PLAYTEST_RULES, selectPlaytest, selectTrial, trialMatch } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
@@ -155,6 +155,17 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         const m = await loadPlaytestCode(h.input.inputApi, S);
         const feedback = m.playtestFeedback(S);
         if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
+      },
+      trial: {
+        start: async trial => {
+          await loadPlaytestCode(h.input.inputApi, S);
+          if (h.match.session.openClosesStart()) return false;
+          if (S.match.phase === 'paused') h.match.session.resumeGame();   // a start would only go on with the paused match
+          selectTrial(S, trial);
+          h.match.session.startMatch();
+          return trialMatch(S) !== null;
+        },
+        leave: () => { h.match.session.toMainMenu(); },
       },
       startBot: level => {
         if (h.match.session.openClosesStart()) return;

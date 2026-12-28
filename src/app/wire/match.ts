@@ -106,7 +106,7 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen' | 'bonusRunScreen'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'career' | 'lazy' | 'playtestScreen' | 'bonusRunScreen'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -181,7 +181,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterTrial: () => { h.profileScreens.adminScreen.trialLeft(); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => { lifecycle.started(mode, how); if (runMatch(S)) h.profileScreens.bonusRunScreen.started(); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),

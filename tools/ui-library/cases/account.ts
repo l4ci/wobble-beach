@@ -222,6 +222,8 @@ const setConnections = ({ relay, month, outcomes }: { relay?: Partial<Connection
   setAdmin({ allowed: true, connectionsStatus: 'ready', connections: { ...demo, relay: { ...demo.relay, ...relay }, month: month === undefined ? demo.month : month, outcomes: { ...demo.outcomes, ...outcomes } } })();
 };
 const relayState = (state: RelayStateName) => (): string => t(relayStateKey(state), { date: new Date('2027-01-01').toLocaleDateString(getLang(), { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
+/** Types into the field of a number, as an admin does. */
+const typeNumber = (id: string, value: string): void => { const field = document.querySelector<HTMLInputElement>(`#an-${id}`)!; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-playtest' ? [...adminSources, src('admin-playtest.ts', 'adminPlaytestFigures / mountAdminPlaytest', '#admin-playtest')] : id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
@@ -302,7 +304,7 @@ const adminCases: LibraryCase[] = [
     { state: 'denied', selector: '#admin-connections[hidden]', act: setAdmin({ allowed: false }) },
   ]),
   adminCase('admin-playtest', 'Admin · what players think of the playtest', 'Thumbs per move, the two choices, finished matches and the comments of players, which are always plain text.', [
-    { state: 'ready', selector: '#admin-playtest-body [data-move="spike"] dd', act: setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready' }) },
+    { state: 'ready', selector: '#admin-playtest-body [data-move="spike"] dd', act: () => { setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready' })(); click('#admin-playtest-view [data-view="votes"]'); } },
     { state: 'ready', selector: '#admin-playtest-next:not([hidden])', text: key('admin.playtest.next') },
     { state: 'loading-more', selector: '#admin-playtest-next[aria-disabled="true"]', act: setAdmin({ playtestStatus: 'loading' }) },
     { state: 'last-page', selector: '#admin-playtest-next[hidden]', act: setAdmin({ playtest: { ...demoAdminPlaytest(), nextCursor: null }, playtestStatus: 'ready' }) },
@@ -317,6 +319,27 @@ const adminCases: LibraryCase[] = [
     { state: 'rate-limited', selector: '#admin-playtest-status', text: key('admin.rate-limited'), act: setAdmin({ playtest: null, playtestStatus: 'rate-limited' }) },
     { state: 'denied', selector: '#admin-playtest[hidden]', act: setAdmin({ allowed: false }) },
   ]),
+  adminCase('admin-numbers', 'Admin · numbers of the playtest moves', 'Every number as a slider and a field. A value out of range stays in its field with a message and stops the trial match.', [
+    { state: 'ready', selector: '[data-number="spikePower"] .an-foot span', text: () => t('admin.numbers.standardIs', { value: '160' }), act: () => { setAdmin({ allowed: true })(); click('#admin-playtest-view [data-view="numbers"]'); } },
+    { state: 'ready', selector: '#admin-numbers-discard[hidden]' },
+    { state: 'changed', selector: '[data-number="spikePower"].new .an-new', text: key('admin.numbers.new'), act: () => { typeNumber('spikePower', '180'); typeNumber('diveTicks', (0.5).toLocaleString(getLang())); } },
+    { state: 'changed', selector: '#admin-numbers-status', text: () => t('admin.numbers.changed', { count: 2 }) },
+    { state: 'out-of-range', selector: '[data-number="spikePower"].bad .an-foot span', text: () => t('admin.numbers.range', { min: '100', max: '200\u00a0%' }), act: () => { typeNumber('spikePower', '250'); } },
+    { state: 'out-of-range', selector: '#admin-numbers-try[aria-disabled="true"]' },
+    { state: 'one-to-standard', selector: '[data-number="spikePower"]:not(.new) .an-reset[hidden]', act: () => { click('[data-number="spikePower"] .an-reset'); } },
+    { state: 'discarded', selector: '#admin-numbers-status', text: key('admin.numbers.none'), act: () => { click('#admin-numbers-discard'); } },
+  ]),
+  { ...decl('trial-bar'), title: 'Admin · bar over a trial match', group: 'Screens', description: `Which numbers play, the restart with the other ones, and the way back to the page. ${NOTE}`,
+    sources: [src('trial-bar.ts', 'mountTrialBar', '#trial-bar')], capabilities: 'Real bar with a fixture port; no match.',
+    async mount(fixture) {
+      const { mountTrialBar } = await import('../../../src/ui/screens/trial-bar'), { MOVES_STANDARD } = await import('../../../src/config/moves');
+      const bar = mountTrialBar({ start: next => { fixture.emit('trial.start', next.plays); return Promise.resolve(true); }, leave: () => { fixture.emit('trial.leave'); } });
+      bar.show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
+    },
+    expectations: [
+      { state: 'new-numbers', selector: '#trial-bar-name', text: key('admin.trial.typed') },
+      { state: 'current-numbers', selector: '#trial-bar-name', text: key('admin.trial.now'), act: async () => { click('#trial-bar-swap'); await Promise.resolve(); } },
+    ] },
   adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error, denied (role loss) and rate-limited (429: Refresh off until Retry-After).', [
     { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
     { state: 'loading', selector: '#admin-figures[aria-busy="true"]', act: setAdmin({ allowed: true, status: 'loading' }) },

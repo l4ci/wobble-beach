@@ -1,13 +1,32 @@
 import { botVariant } from './match-variant';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import { MOVES_STANDARD } from '../config/moves';
-import type { Session } from './state';
+import { isMovesRules, MOVES_STANDARD, type MovesRules } from '../config/moves';
+import type { Session, TrialMatch } from './state';
 
 /** A playtest match against the bot (#2982): like a career match a transient choice of this match; the saved settings stay untouched. */
 export function selectPlaytest(session: Session, level: number): void {
   if (!Number.isInteger(level) || level < 0 || level > 2) throw new RangeError('Invalid playtest bot level');
   session.matchVariant = { kind: 'playtest', level };   // replaces a career match or a weekly event
   session.mode = 'bot';
+}
+
+/** The bot of a trial: the middle one. */
+export const TRIAL_LEVEL = 1;
+/** An admin tries numbers before they are saved (#3065): a playtest match on this device only. It asks for no ticket and settles nothing. */
+export function selectTrial(session: Session, trial: TrialMatch): void {
+  if (!isMovesRules(trial.typed) || !isMovesRules(trial.now)) throw new RangeError('Invalid numbers of the moves');
+  selectPlaytest(session, TRIAL_LEVEL);
+  session.matchVariant = { kind: 'playtest', level: TRIAL_LEVEL, trial };
+}
+/** The trial now playing, or null in every other match. */
+export function trialMatch(session: Pick<Session, 'mode' | 'matchVariant'>): TrialMatch | null {
+  const v = botVariant(session);
+  return v?.kind === 'playtest' ? v.trial ?? null : null;
+}
+/** The numbers of a playtest match against the bot. */
+export function playtestMoves(session: Pick<Session, 'mode' | 'matchVariant'>): MovesRules {
+  const trial = trialMatch(session);
+  return trial ? trial[trial.plays] : MOVES_STANDARD;
 }
 
 /** The rules of an online playtest (#2982): those of the quick match, with the moves. */

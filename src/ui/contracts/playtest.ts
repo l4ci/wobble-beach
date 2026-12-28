@@ -1,8 +1,19 @@
+import type { MovesRules } from '../../config/moves';
+
 /** The moves the running playtest asks about (#2982), in the order the screens show them. */
 export const PLAYTEST_MOVES = ['crouch', 'spike', 'dive'] as const;
 export type PlaytestMove = typeof PLAYTEST_MOVES[number];
 export type PlaytestVotes = Partial<Record<PlaytestMove, 'up' | 'down'>>;
 export interface PlaytestFeedback { votes: PlaytestVotes; comment: string }
+
+/** A trial match of the admin (#3065): it `plays` the typed numbers or the active ones. */
+export interface TrialNumbers { typed: MovesRules; now: MovesRules; plays: 'typed' | 'now' }
+export interface TrialPorts {
+  /** Starts the match against the bot, or starts it again with the other numbers. False: it did not start. */
+  start(trial: TrialNumbers): Promise<boolean>;
+  /** Leaves the match. The admin screen comes back, also when the player leaves in another way (`AdminScreen.trialLeft`). */
+  leave(): void;
+}
 
 /** What the playtest screen and its question need from the app. */
 export interface PlaytestPorts {
@@ -12,6 +23,8 @@ export interface PlaytestPorts {
   startBot(level: number): void;
   /** Online among playtest players only; the card shows it once the server says it has the playtest (`playsOnline`). */
   online?: { quick(): void; friend(): void };
+  /** Trial matches of an admin (#3065). */
+  trial?: TrialPorts;
   /** Votes, comment and what the server has; absent without a server. */
   feedback?: PlaytestFeedbackPort;
 }
