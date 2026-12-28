@@ -275,6 +275,8 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | squadscarf | neck | 40 | Pebble | ![squadscarf](../item-images/squadscarf.png) | – | – |
 | sheriffhat | head-top | 130 | Shell | ![sheriffhat](../item-images/sheriffhat.png) | – | – |
 | sheriffcoat | body | 240 | Starfish | ![sheriffcoat](../item-images/sheriffcoat.png) | – | – |
+| foambeard | mouth | 20 | Pebble | ![foambeard](../item-images/foambeard.png) | – | – |
+| duckring | body | 130 | Shell | ![duckring](../item-images/duckring.png) | – | – |
 
 ## Level rewards
 

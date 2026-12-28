@@ -27,7 +27,7 @@ const RIGID = [
   'lionmane', 'bowtie', 'partyhat', 'batwings', 'earmuffs',
   'deerstalker', 'kabuto', 'soldierhelmet', 'strawsunhat', 'catears', 'pandahood', 'giraffehorns', 'combover',
   'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'fangs', 'icecreamcone',
-  'piratebelt', 'toga', 'sharkbody', 'wingcase', 'eyemask', 'furcollar', 'squadhelmet', 'squadsuit', 'sheriffhat',
+  'piratebelt', 'toga', 'sharkbody', 'wingcase', 'eyemask', 'furcollar', 'squadhelmet', 'squadsuit', 'sheriffhat', 'foambeard', 'duckring',
 ] as const;
 
 const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0) / pts.length;
