@@ -33,7 +33,7 @@ const act = () => { if (!patch) throw new Error('No live fixture is mounted'); r
 function livePort(fixture: FixtureContext, list: LiveMatchesView, watched: LiveMatchView | null, render: () => void): LiveWatchUi {
   const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
   const port = {
-    list, match: watched, want: () => {}, refresh: () => {}, retry: () => emit('watch.retry'), open: (id: string) => emit('watch.open', id),
+    list, match: watched, want: () => {}, refresh: () => {}, retry: () => emit('watch.retry'), open: (id: string) => emit('watch.open', id), others: () => emit('watch.list'),
     noPlace: () => { port.list = { ...port.list, full: true }; emit('watch.noPlace'); }, again: () => emit('watch.again'), close: () => emit('watch.close'),
   };
   patch = {

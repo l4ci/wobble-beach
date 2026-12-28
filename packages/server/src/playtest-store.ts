@@ -12,6 +12,7 @@ export type PlaytestRow = Omit<PlaytestVoteMessage, 'id'> & { at: number };
 export interface PlaytestStore {
   /** Replaces what this number stored; an empty opinion deletes it. False: the table is full and the number is new. */
   save(vote: PlaytestVoteMessage, now: number): Promise<boolean>;
+  /** Newest first, in the same order each time. */
   all(): Promise<PlaytestRow[]>;
   /** Deletes votes past their days; answers how many. */
   purge(now: number): Promise<number>;
@@ -27,7 +28,7 @@ export function memoryPlaytestStore(maxRows = PLAYTEST_MAX_ROWS): PlaytestStore 
       rows.set(id, { ...vote, votes: { ...vote.votes }, at: now });
       return Promise.resolve(true);
     },
-    all: () => Promise.resolve([...rows.values()]),
+    all: () => Promise.resolve([...rows.values()].sort((a, b) => b.at - a.at)),
     purge(now) {
       const before = rows.size;
       for (const [id, r] of rows) if (r.at < playtestCutoff(now)) rows.delete(id);

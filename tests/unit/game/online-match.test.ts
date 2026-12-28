@@ -513,6 +513,13 @@ describe('OnlineMatch', () => {
     expect(fresh.sent.some(msg => msg.t === 'pause-sync' && msg.result?.reason === 'forfeit')).toBe(true);   // the result goes out again on the new link
   });
 
+  it('2950 an online start drops the rules and seasons of a continued local match', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+    s.resumedRules = { ...HS.rules, mode: 'bot' } as never; s.resumedSeasons = ['weekFairy'];
+    onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b' });
+    expect([s.resumedRules, s.resumedSeasons]).toEqual([null, null]);
+  });
+
   it('2109 AC-2 a new start keeps no per-match field of the last match', () => {
     const clock = () => 0, present = () => true, peerGone = () => false;
     const start = (app: AppState) => onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b', now: clock, present, peerGone });

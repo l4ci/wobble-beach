@@ -3,7 +3,7 @@ import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X, W } from '../config/constants';
 import { ballG } from './ball';
 import { predict } from './predict';
 import type { Rng } from './rng';
-import { difficultyOf, opp } from './side';
+import { difficultyOf, opp, runOf, sizeOf } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 import { SIM_VERSION } from './version';
 
@@ -11,11 +11,11 @@ import { SIM_VERSION } from './version';
 export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; timedJump: readonly [boolean, boolean, boolean]; noAttackJump: boolean; feint: boolean; lobMisread: number; flatMisread: number }
 
 export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
-  const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
+  const d = difficultyOf(cfg, idx), p = BOT_PERSONALITIES[cfg.personality[idx]];
   if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
   const errK = (cfg.simVersion ?? SIM_VERSION) >= 6 && cfg.level === 0 ? p.easyErrK ?? p.errK : p.errK;
   return {
-    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * errK + p.errAdd, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
+    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * errK + p.errAdd + runOf(cfg).err[idx], jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
     planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
   };
 }
@@ -50,7 +50,7 @@ function rollIdle(bt: BotState, mood: Mood, rng: Rng): boolean {
 }
 
 export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
-  const d = botProfileOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = cfg.blobK;
+  const d = botProfileOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR, k = sizeOf(cfg, idx), jumpK = cfg.jumpK * runOf(cfg).jump[idx];
   const reach = (BLOB_R_UP * k + BALL_R) / (BLOB_R_UP + BALL_R);   // 1 at the default size: offsets follow the wobble (#1693)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
@@ -73,7 +73,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
   if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
     // A timed jump meets the ball higher up: aim the stand-off at the ball where it will be at that height
-    const lift = timed ? JUMP_LIFT * cfg.jumpK : 0;
+    const lift = timed ? JUMP_LIFT * jumpK : 0;
     const p = predict(m, cfg, GROUND - BLOB_UP_Y * k - BLOB_R_UP * k - BALL_R + 10 - lift);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
     bt.waiting = !comingToMe;
@@ -104,8 +104,8 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
   if (timed) {
     // Timed jump: no random draw; jump once the ball is in a fixed band above, so the contact comes while the wobble still rises and the ball leaves fast
-    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * cfg.jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
-  } else if (!d.noAttackJump && !afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * cfg.jumpK && b.onGround) {
+    if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -JUMP_BAND[0] * k && by > -JUMP_BAND[1] * jumpK && b.onGround && bt.hitCd <= 0) { ctl.jump = true; bt.hitCd = 25; }
+  } else if (!d.noAttackJump && !afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 * reach && by < -40 * k && by > -230 * jumpK && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }

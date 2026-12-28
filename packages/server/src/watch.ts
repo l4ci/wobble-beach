@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { WATCH_DELAY_MS, WATCH_LIST_MAX, WATCH_PART_TICKS, type FriendMatch, type RankedMode, type Spectators, type WatchHead, type WatchInputs, type WatchList, type WatchPlayerMsg, type WatchRole, type WatchServerMsg } from '@wobble/shared';
-import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
+import { encodeInputBody, FRAME_RECORD_BYTES, inputFrames, PLAIN_INPUT_BOUNDS, scanInputBody, writeFrameRecord } from '@wobble/shared/match';
 import type { Member, RoomView } from './rooms';
 
 const PAIR_BYTES = 2 * FRAME_RECORD_BYTES;
@@ -28,7 +28,9 @@ const COUNT_MS = 5_000;
 export interface Viewer { send(raw: string): void; readonly buffered: number; close(): void }
 export type OpenResult = 'ok' | 'not-found' | 'full';
 /** Who asks: a signed-in account and the session (its hash) it signed in with. The account is null once that session ended. */
-export interface Watcher { account: string | null; readonly session: string }
+export interface Watcher { account: string | null; readonly session: string; /** The tournament between devices this player is in (#2895). */ tour?: string }
+/** A running match of a tournament that its players may watch. `code`: its room, for the server alone. */
+export interface TourLive { code: string; id: string; sim: number; full: boolean }
 
 export interface WatchHubOptions {
   now(): number;
@@ -53,6 +55,12 @@ export interface WatchHub {
   pass(account: string, session: string): string;
   /** Ends a pass. Who watches already goes on. */
   retire(pass: string): void;
+  /** A pass for one player of the tournament `tour`: `open` takes it for the matches of that tournament. */
+  tourPass(tour: string): string;
+  /** Ends such a pass and what is watched with it. */
+  revoke(pass: string): void;
+  /** The running matches of a tournament its players may watch. */
+  tourMatches(tour: string): TourLive[];
   /** These people are signed out: their passes end, what they watch goes on only as far as it may without an account, and nobody watches a private match they play. */
   signOut(who: (watcher: Watcher) => boolean): void;
   /** The match of each account that its friends may watch. */
@@ -83,6 +91,8 @@ interface Stream {
   mode: RankedMode | undefined;
   /** The host's word on who may watch, from the room, so it outlives connections and matches. */
   spectators: Spectators | undefined;
+  /** The tournament between devices it belongs to; from the room. */
+  tour: string | undefined;
   /** Points as the host counted them, oldest first; the list shows the last one that is old enough. */
   scores: { score: [number, number]; at: number }[];
   /** Inputs up to tick `logged`, and how far each side has said what they were. `records` are the frame records of the ticks that only one side has said. */
@@ -105,15 +115,16 @@ interface Stream {
  * Whether `viewer` (an account, or null without one) may watch this match: the one place that decides it, for the list, for opening,
  * while somebody watches, for a rematch and for what friends are told. A public match unless its host chose `none`; a private one (no
  * `kind`) only for a friend of one of the players, and only when its host said `friends`, so never that of a client that does not know
- * the choice, nor once a player signed out of the account they play with. A seat without an account may be watched; a seat with one only while the account shows its online status.
+ * the choice, nor once a player signed out of the account they play with. A match of a tournament between devices is private too, but
+ * for the players of that tournament (`tour`) and for nobody else, friends included. A seat without an account may be watched; a seat with one only while the account shows its online status.
  */
-export const mayWatch = ({ kind, seats, spectators }: Pick<Stream, 'spectators' | 'kind'> & { seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends' | 'out'>> }, viewer: string | null): boolean =>
-  (kind === null ? spectators === 'friends' && viewer !== null && ROLES.every(role => !seats[role].out) && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+export const mayWatch = ({ kind, seats, spectators, tour }: Pick<Stream, 'spectators' | 'kind'> & { tour?: string; seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends' | 'out'>> }, viewer: string | null, of?: string): boolean =>
+  (tour !== undefined ? tour === of && spectators === 'friends' && ROLES.every(role => !seats[role].out) : kind === null ? spectators === 'friends' && viewer !== null && ROLES.every(role => !seats[role].out) && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
 
 /** One friend of the player on this seat, or null: what one may watch, all of them may. */
 const friendOf = ({ friends }: Pick<Seat, 'friends'>): string | null => { for (const id of friends ?? []) return id; return null; };
 /** Whether there is anybody at all who may watch it. */
-const watchable = (s: Stream): boolean => mayWatch(s, friendOf(s.seats.host) ?? friendOf(s.seats.guest));
+const watchable = (s: Stream): boolean => mayWatch(s, friendOf(s.seats.host) ?? friendOf(s.seats.guest), s.tour);
 
 const other = (role: Role): Role => (role === 'host' ? 'guest' : 'host');
 /** Nobody can confirm the inputs, because the connection of the one who does is away. They count without that then, and are compared when it is back. */
@@ -168,7 +179,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     for (const [viewer, v] of s.viewers) if (v.head) say(viewer, { t: 'viewers', n });
   }
   function dismiss(s: Stream, reason: 'over' | 'unavailable'): void {
-    const stay = reason === 'over' && s.kind !== 'ranked' && paired.has(s.code);
+    const stay = reason === 'over' && s.kind !== 'ranked' && s.tour === undefined && paired.has(s.code);
     for (const [viewer, { who }] of s.viewers) {
       if (stay) { waiting.set(viewer, { code: s.code, until: now() + REMATCH_MS, who }); say(viewer, { t: 'end', reason, rematch: true }); }
       else { say(viewer, { t: 'end', reason }); viewer.close(); }
@@ -191,7 +202,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     if (old.shows === null || !old.friends) take(next, old.account); else Object.assign(next, { account: old.account, shows: old.shows, friends: old.friends });
     return next;
   }
-  function create(of: Pick<Stream, 'code' | 'kind' | 'mode' | 'spectators' | 'seats'>): Stream {
+  function create(of: Pick<Stream, 'code' | 'kind' | 'mode' | 'spectators' | 'tour' | 'seats'>): Stream {
     const s: Stream = { id: randomUUID(), ...of, sender: 'host', scores: [], parts: [], logged: 0, said: { host: 0, guest: 0 }, records: Buffer.alloc(0), checks: [], on: false, idle: null, live: null, viewers: new Map(), counted: { n: 0, at: 0 }, bytes: 0, closing: null, heard: 0, total: null, stopped: false };
     streams.add(s);
     return s;
@@ -209,8 +220,12 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
   const agreed = ({ seats: { host, guest } }: Stream): WatchHead | null => (host.head && isDeepStrictEqual(host.head, guest.head) ? host.head : null);
   /** A player has been away for as long as the game waits for one. */
   const gone = (s: Stream): boolean => ROLES.some(role => now() - (s.seats[role].gone ?? now()) >= GONE_MS);
-  const listed = (s: Stream, viewer: string | null): boolean => s.closing === null && !gone(s) && agreed(s) !== null && mayWatch(s, viewer);
-  const full = (s: Stream): boolean => s.viewers.size >= perMatch || [...streams].reduce((n, x) => n + x.viewers.size, 0) >= total;
+  const listed = (s: Stream, viewer: string | null, tour?: string): boolean => s.closing === null && !gone(s) && agreed(s) !== null && mayWatch(s, viewer, tour);
+  /** Whether no place is left. The view that `who` has already does not count: it ends when the new one opens. */
+  const full = (s: Stream, who: Watcher | null = null): boolean => {
+    const taken = (x: Stream): number => who ? [...x.viewers.values()].filter(v => v.who !== who).length : x.viewers.size;
+    return taken(s) >= perMatch || [...streams].reduce((n, x) => n + taken(x), 0) >= total;
+  };
   function scoreOf(s: Stream): [number, number] {
     const old = s.scores.filter(x => x.at + WATCH_DELAY_MS <= now()).length;
     if (old > 1) s.scores.splice(0, old - 1);
@@ -221,7 +236,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     const { seed } = s.seats[role];
     if (seed !== undefined && seed !== head.seed) {
       if (s.stopped) return;
-      const { host, guest } = s.seats, asked = s.on, next = create({ code, kind: s.kind, mode: s.mode, spectators: s.spectators, seats: { host: again(host), guest: again(guest) } });
+      const { host, guest } = s.seats, asked = s.on, next = create({ code, kind: s.kind, mode: s.mode, spectators: s.spectators, tour: s.tour, seats: { host: again(host), guest: again(guest) } });
       byRoom.set(code, next);
       // An ended match shows its last ticks to who watches; its players speak of the next one now.
       if (s.closing === null) drop(s, 'over'); else if (asked) for (const side of ROLES) ask(next, side);
@@ -249,7 +264,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
   /** Inputs from their sender. After a takeover the first of them are here already and count as its confirmation. True when the match got further by them. */
   function add(s: Stream, { from, n, body, sum }: WatchInputs): boolean {
     if (from !== s.said[s.sender]) return false;   // sent before the last `watch`
-    if (!scanInputBody(body, n, LIVE_INPUT_BOUNDS)) { drop(s, 'unavailable'); return false; }
+    if (!scanInputBody(body, n, PLAIN_INPUT_BOUNDS)) { drop(s, 'unavailable'); return false; }
     const frames = [...inputFrames(body, n)], records = Buffer.alloc(n * PAIR_BYTES), view = new DataView(records.buffer, records.byteOffset, records.length);
     let at = 0;
     for (const pair of frames) for (const f of pair) { writeFrameRecord(view, at, f); at += FRAME_RECORD_BYTES; }
@@ -280,7 +295,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     // The direct link of the players can outlive the connection of one of them: what still comes from the other one shows that they play.
     if (s.closing === null && gone(s) && !(s.viewers.size && alone(s) && at - s.heard < GONE_MS)) s.closing = at;
     if ((s.viewers.size || s.on) && !watchable(s)) dismiss(s, 'unavailable');   // the players stop at once too
-    for (const [viewer, { who }] of s.viewers) if (!mayWatch(s, who?.account ?? null)) { s.viewers.delete(viewer); say(viewer, { t: 'end', reason: 'unavailable' }); viewer.close(); }
+    for (const [viewer, { who }] of s.viewers) if (!mayWatch(s, who?.account ?? null, who?.tour)) { s.viewers.delete(viewer); say(viewer, { t: 'end', reason: 'unavailable' }); viewer.close(); }
     if (s.viewers.size) s.idle = null;
     else if (s.closing !== null) { drop(s, 'over'); return; }
     else if (s.on && at - (s.idle ??= at) >= lingerMs) { s.idle = null; turn(s, false); }
@@ -308,11 +323,18 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     s.viewers.set(viewer, { next: 0, stuck: null, head: false, who });
     turn(s, true);
   }
+  /** A pass has one view at a time, and the newest counts: a page that loads again does not wait for its old connection to end. */
+  function replace(who: Watcher): void {
+    for (const views of [waiting, ...[...streams].map(s => s.viewers)]) for (const [viewer, v] of views) {
+      if (v.who !== who) continue;
+      views.delete(viewer); say(viewer, { t: 'end', reason: 'unavailable' }); viewer.close();
+    }
+  }
   /** Who waits for a rematch gets it once it may be watched, or hears that none comes. */
   function follow(at: number): void {
     const joined = new Set<Stream>();
     for (const [viewer, { code, until, who }] of waiting) {
-      const s = byRoom.get(code), next = s && listed(s, who?.account ?? null) && streams.has(s) ? s : null;
+      const s = byRoom.get(code), next = s && listed(s, who?.account ?? null, who?.tour) && streams.has(s) ? s : null;
       if (!next && paired.has(code) && at < until) continue;
       waiting.delete(viewer);
       try {
@@ -335,7 +357,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
         if (!room) byRoom.delete(code);
         return;
       }
-      const s = old && !old.stopped ? old : create({ code, kind: room.kind, mode: room.mode, spectators: room.spectators, seats: { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) } });
+      const s = old && !old.stopped ? old : create({ code, kind: room.kind, mode: room.mode, spectators: room.spectators, tour: room.tour, seats: { host: seat(null, room.seats.host), guest: seat(null, room.seats.guest) } });
       byRoom.set(code, s);
       const fresh: Role[] = [];
       for (const role of ROLES) {
@@ -386,6 +408,9 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     },
     pass(account, session) { const pass = randomBytes(16).toString('base64url'); passes.set(pass, { account, session }); return pass; },
     retire(pass) { passes.delete(pass); },
+    tourPass(tour) { const pass = randomBytes(16).toString('base64url'); passes.set(pass, { account: null, session: '', tour }); return pass; },
+    revoke(pass) { const watcher = passes.get(pass); if (watcher) watcher.tour = undefined; passes.delete(pass); },
+    tourMatches(tour) { return [...streams].filter(s => listed(s, null, tour) && s.tour === tour).map(s => ({ code: s.code, id: s.id, sim: agreed(s)!.sim, full: full(s) })); },
     signOut(who) {
       for (const [pass, watcher] of passes) if (who(watcher)) { watcher.account = null; passes.delete(pass); }
       // Those whose pass ended before, with the presence socket of a hidden page.
@@ -402,8 +427,9 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     },
     open(id, viewer, pass) {
       const s = [...streams].find(x => x.id === id), who = passes.get(pass ?? '') ?? null;
-      if (!s || !listed(s, who?.account ?? null)) return 'not-found';
-      if (full(s)) return 'full';
+      if (!s || !listed(s, who?.account ?? null, who?.tour)) return 'not-found';
+      if (full(s, who)) return 'full';
+      if (who) replace(who);
       admit(s, viewer, who);
       count(s);
       return 'ok';

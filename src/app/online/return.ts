@@ -114,7 +114,7 @@ async function verify({ frames: [host, guest] }: LockstepPast, room: OnlineRetur
 }
 
 function askPast(l: PeerLink, side: 0 | 1, room: OnlineReturnRoom): Promise<LockstepPast> {
-  const { seed, delay } = room.result, reader = createHistoryReader(seed, delay, { side, ticks: room.ticks });
+  const { seed, delay, rules } = room.result, reader = createHistoryReader(seed, delay, { side, ticks: room.ticks }, rules.moves !== undefined);
   return new Promise<LockstepPast>((resolve, reject) => {
     const end = (run: () => void) => { clearTimeout(timer); off(); run(); };
     const timer = setTimeout(() => end(() => reject(new Error('no answer'))), ANSWER_MS);

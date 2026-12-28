@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_VERSION, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, pointPlayed, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, MOVES_VERSION, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -46,14 +46,18 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   // A bot personality (#1724) must be one the boundary knows, like the level; none plays `classic`. Online has no bot: not stored.
   const personality = req.mode === 'online' ? undefined : req.personality;
   if (personality && !personality.every(isBotPersonality)) return null;
-  // A playtest (#2982) is a match against the bot with the moves this server plays; any other request for moves gets no ticket.
+  // A playtest (#2982) is a match against the bot or online with the moves this server plays; any other request for moves gets no ticket.
   const { moves } = req.rules;
-  if (moves !== undefined && (moves !== MOVES_VERSION || req.mode !== 'bot')) return null;
+  if (moves !== undefined && (moves !== MOVES_VERSION || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
     custom, ...(moves === undefined ? {} : { moves }),
   };
 }
+
+/** The end state's facts the rally, comeback and clean-win achievements count (#2937). */
+const feats = ({ state: s }: CanonicalOutcome): Required<Pick<VerifiedResult, 'longest' | 'deficits' | 'faults'>> =>
+  ({ longest: s.stats.longest, deficits: [s.maxDeficit[0], s.maxDeficit[1]], faults: [s.stats.faults[0], s.stats.faults[1]] });
 
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
@@ -61,7 +65,7 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
   };
 }
 
@@ -83,7 +87,7 @@ function giveUpResultOf(t: StoredTicket, o: CanonicalOutcome, g: MatchGiveUp): V
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: g.seat === 0 ? 1 : 0,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
     ending: 'giveup', giver: g.seat,
   };
 }
@@ -115,7 +119,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
 
 export type SubmitLogResult =
   | { kind: 'verdict'; verdict: MatchVerdict }
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' | 'invalid-log' }
   | { kind: 'void'; reason: MatchVoidReason };
 
 /**
@@ -142,6 +146,7 @@ export async function submitLog(
       if (step.kind !== 'verify') res = step;
       else {
         const t = step.ticket;
+        if (t.rules.moves === undefined && !scanInputBody(body, length, PLAIN_INPUT_BOUNDS)) return { kind: 'invalid-log' };   // moves of the playtest (#2982) in a match without them
         const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
         const seat = t.accountId === proof.accountId ? 0 : 1;
         const received = t.mode === 'online' ? t.received[seat].find(m => m.id === receipt)?.at : arrivedAt;

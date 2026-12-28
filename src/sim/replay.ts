@@ -1,6 +1,7 @@
 import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
+import { runConfig } from '../config/run-bonuses';
 import { movesOf } from './moves-port';
 import { newMatchState, restartMatch, stepMatch } from './match';
 import { seededRng, type SeededRng } from './rng';
@@ -32,7 +33,7 @@ export function configFromRules(r: ReplayRules, names: [string, string] = ['P1',
     ballR: r.ballR ?? R.effBallR(r), maxTouches: r.maxTouches ?? R.effMaxTouches(r),
     netTop: R.netTop(r), bounceK: R.bounceK(r), blobK: R.blobK(r), timeLimit: R.timeLimitTicks(r), catchUp: R.catchUpOn(r), speedUp: R.speedUpOn(r), jumpK: R.jumpK(r),
     isBot: [isBot(0), isBot(1)], difficulty: DIFF, names, personality: r.personality ? [r.personality[0], r.personality[1]] : CLASSIC_PAIR,
-    ...(r.moves ? { moves: movesOf(r.moves) } : {}),
+    ...(r.moves ? { moves: movesOf(r.moves) } : {}), ...(r.run ? { run: runConfig(r.run) } : {}),
   };
 }
 

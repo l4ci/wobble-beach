@@ -1,3 +1,4 @@
+import { PLAYTEST_RULES } from '../../../src/game/playtest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
@@ -78,6 +79,13 @@ const endCases = {
 } satisfies Record<OnlineEndReason, { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> }[]>;
 
 describe('one counted result for the end board and streak tracking', () => {
+  it('an online playtest leaves the stored win streak alone, also when the page closes during it (#2982)', async () => {
+    const { S, repo, mine, settlement } = fixture();
+    S.stats[mine.id].rewardStreak = 7; await repo.saveStats(mine.id, S.stats[mine.id]);
+    S.online.rules = PLAYTEST_RULES; S.online.phase = 'playing'; S.match.score = [0, 1];
+    expect(await settlement.observe()).toBe(false);
+    expect([S.stats[mine.id].rewardStreak, (await repo.loadStats(mine.id))?.rewardStreak]).toEqual([7, 7]);
+  });
   for (const [reason, cases] of Object.entries(endCases)) for (const [index, entry] of cases.entries()) {
     const c: { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> } = entry;
     it.each([0, 1] as const)(`${reason} outcome ${index}, local side %i`, async side => {

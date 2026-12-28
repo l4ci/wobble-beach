@@ -8,7 +8,7 @@ import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml, lockSpoken, tileLockHtml } from '../cosmetic-tiles';
-import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
+import { ballById, weekBall, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, OutfitUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -16,6 +16,7 @@ import { ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../..
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import { themeWeekOf } from '../../data/theme-weeks';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
 import type { CosmeticCategory } from '../../profile/categories';
@@ -23,7 +24,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -183,16 +184,16 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** A season tab's sets (#2491): the same entries and cards as the Sets tab. */
   const seasonSets = (season: SeasonId | undefined) => season && ctx.sets && s.profile ? wardrobeSeasonSets(s.profile, ctx.sets.list, season, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
-   * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
-  function setCardHtml(w: WardrobeSet): string {
+   * `lock`: the level the player still needs, in a theme week, which shows every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
+  function setCardHtml(w: WardrobeSet, lock?: Parameters<typeof tileLockHtml>[0]): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
     const saving = w.fullPrice - w.price;
     const price = t('screens.common.gold', { n: w.price }), full = t('screens.common.gold', { n: w.fullPrice });
     const note = w.complete ? t('screens.inv.setComplete') : w.offered ? saving > 0 ? t('screens.shop.setPrice', { price, full }) : price : null;
-    const spoken = [...setPartsSpoken(w.parts), ...note ? [note] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
+    const spoken = [...setPartsSpoken(w.parts), ...note ? [note] : [], ...lock ? [lockSpoken(lock)] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
     const items = w.parts.map(p => p.id), rarityItem = setRarityItem(items);
     const prices = !w.complete && w.offered ? `<span class="inv-set-prices"><span>${esc(price)}</span>${saving > 0 ? ` <s>${esc(full)}</s>` : ''}</span>` : '';
-    const body = `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>${prices}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}`;
+    const body = `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>${prices}${lock ? tileLockHtml(lock) : ''}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}`;
     const main = w.complete || w.offered
       ? `<button type="button" class="inv-main${w.complete ? ' inv-set-wear' : ''}" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc((w.complete ? t('screens.inv.wearSet') : t('screens.shop.buy')) + ': ' + name)}">${body}</button>`
       : `<div class="inv-main">${body}</div>`;
@@ -214,8 +215,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     return color ? `<span class="cat-art cat-color" style="background:${colorBackground(color)}"></span>`
       : ball ? `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas class="cat-art" width="54" height="54" data-thumb="${esc(item!)}"></canvas>`;
   }
+  /** The button of a theme week (#2950) shows its name and its ball, in the place of Seasons. */
+  function weekChip(): ChipSpec | null {
+    const week = themeWeekOf(shopTabSeason(shownTabs[0] ?? '')), ball = week && weekBall(week);
+    return week ? { id: 'seasons', icon: 'achievement:clock', label: t(seasonNameKey(week)), art: ball && `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` } : null;
+  }
   const categorySpec = (id: WardrobeCategory): ChipSpec => id === 'featured' ? { id, icon: 'achievement:star', label: t('screens.shop.new') }
-    : id === 'seasons' ? { id, icon: 'achievement:clock', label: t('screens.inv.seasons') }
+    : id === 'seasons' ? weekChip() ?? { id, icon: 'achievement:clock', label: t('screens.inv.seasons') }
       : id === 'sets' ? { id, icon: SETS_ICON, label: t('screens.shop.sets') } : { ...tabChip(id), art: wornArt(id) };
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $($('inv-subcats').hidden ? 'inv-cats' : 'inv-subcats').querySelector('[data-chip][aria-selected="true"]');
@@ -267,7 +273,20 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
-  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  /** A theme week (#2950): the ball that is sold only now, then the sets of the week, each with the level it still needs. */
+  function weekHtml(week: SeasonId, ball: string, sets: readonly WardrobeSet[]): string {
+    const p = s.profile, own = p && s.stats[p.id];
+    const lockOf = (set: WardrobeSet) => {
+      const definition = ctx.sets?.list.find(entry => entry.id === set.id); if (!p || !own || !definition || set.complete) return undefined;
+      const { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
+      const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
+      return status.kind === 'level' ? { status, price: set.price } : undefined;
+    };
+    return `<h2 class="inv-setsec inv-week-head">${esc(t('screens.inv.week.only'))} <small id="inv-countdown" data-season="${esc(week)}">${esc(countdownLabel(week))}</small></h2>` +
+      `${ball}<p class="inv-week-note">${esc(t('screens.inv.week.note'))}</p>` +
+      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(set => setCardHtml(set, lockOf(set))).join('')}`;
+  }
   let ticker: ReturnType<typeof setInterval> | undefined;
   let disposed = false;
   function stopCountdown(): void { if (ticker !== undefined) { clearInterval(ticker); ticker = undefined; } }
@@ -312,7 +331,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       legend.render();
       renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
-      $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
+      $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
       // Signing in or out swaps the invitation and the slots: the focus stays in the section.
@@ -348,8 +367,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
-    const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(setCardHtml).join('') + sectionHead('items', 'screens.inv.items') : '';
-    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked)).join('');
+    const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
+    const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked)).join('');
+    if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
+    else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml;
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));

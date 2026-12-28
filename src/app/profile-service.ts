@@ -2,7 +2,7 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { effSets } from '../config/rules';
 import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
-import { playtestLevel } from '../game/playtest';
+import { isPlaytest } from '../game/playtest';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -281,7 +281,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     });
     announceUnlocks(p.id, unlocks);
   }
-  const feedback = createProfileFeedback(S, recentUnlocks, d.ui);
+  const feedback = createProfileFeedback(S, recentUnlocks, d.ui, (id, u) => d.economy.unlockGold(id, u));
   const { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection } = feedback;
 
   /** Claim button (#1406): pays every open tier of `id` through the economy port and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
@@ -407,7 +407,7 @@ export function createProfileService(d: ProfileServiceDeps) {
    * and online this side is in `paused-local`; a pause over the result is not live.
    */
   function runningStats(profileId: string): ProfileStats | null {
-    if (!matchLiveness(S).live || matchSettlement.settled() || playtestLevel(S) !== null) return null;   // a playtest counts nowhere (#2982)
+    if (!matchLiveness(S).live || matchSettlement.settled() || isPlaytest(S)) return null;   // a playtest counts nowhere (#2982)
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;

@@ -17,7 +17,7 @@ it('lets friends watch unless the host saved that nobody may, and follows a chan
   const S: { noSpectators?: true } = {};
   buildOnline({
     core: { host: { S, app: {} }, profiles: { inviteToken: () => null, recordLinkJoin() {}, secret() {}, recordLocalDeparture() {} } },
-    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasons: null },
+    match: { debug: { profileChannel: null, stunOnlyIce: false, signalUrl: 'wss://signal.test', build: 'test', fixture: () => null }, deps: { replay: null }, seasonCalendar: {} },
     account: { economy: null, identity: { view: { session: null } }, board: { publicIdOf: () => null }, rating: { handOver() {} } },
   } as never).onlineActions.retry();
   const who = captured.ports!.spectators!;

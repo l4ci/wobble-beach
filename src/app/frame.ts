@@ -8,6 +8,8 @@ import { shownSet } from './match-phase';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
 import { equippedBall, legacyReplayBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
+import { sizeOf } from '../sim/side';
+import { runConfig } from '../config/run-bonuses';
 import { blobK, netTop, ruleFlags } from '../config/rules';
 import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
@@ -20,6 +22,7 @@ import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
+import { runningWeek } from '../data/theme-weeks';
 import { COLORS, type ColorName } from '../data/colors';
 import { visibleFeatures, shownDaytime, shownFx } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
@@ -157,7 +160,7 @@ export function createFrame(d: FrameDeps) {
   const observeContact: NonNullable<EffectSinks['onBallContact']> = e => {
     const source = confirmedSource();
     const cfg = S.replayPlayer?.doc ? configFromRules(S.replayPlayer.doc.rules, S.replayPlayer.doc.names) : G.matchConfig(app);
-    impact.contact(e, source, cfg.netTop, cfg.blobK);
+    impact.contact(e, source, cfg.netTop, e.kind === 'hit' ? sizeOf(cfg, e.idx) : cfg.blobK);
     if (e.kind === 'hit') kickSwing(swings[e.idx], source.ball.vx);
   };
   const hitSound: EffectSinks['hitSound'] = (idx, smash) => {
@@ -275,7 +278,7 @@ export function createFrame(d: FrameDeps) {
     const opened = board ? 'tour' : screen === 'm-inventory' || screen && screenMeta(screen).emptyBeach ? screen : scene.lobby ? 'm-step1' : null;
     if (opened !== menuScene) { if (menuScene !== undefined) menuSceneChanged(); menuScene = opened; }
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
-      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
+      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false, week: runningWeek(doc ? doc.scenery?.seasons : d.seasons?.()) };
     } else if (opened && art && !homeArenaHeld()) {
       // The menus show one beach in the menu's own time of day. Art that came late waits for the next of them.
       scene.backdrop = beachView(board);
@@ -314,6 +317,8 @@ export function createFrame(d: FrameDeps) {
   function shownSwing(phase: string, alpha: number): Scene['swing'] {
     return isMatchPresent(phase) ? [swingAt(swings[0], alpha), swingAt(swings[1], alpha)] : undefined;
   }
+  /** The per-side values of a Bonus Run (#2976) for the drawing. */
+  function liveRun(): Pick<Scene['rules'], 'run'> { const { run } = G.ruleInputs(S); return run ? { run: runConfig(run) } : {}; }
   function buildScene(alpha = 1): Scene {
     syncImpactSource();
     let shownMatch = interp.view(shownSource(), alpha);
@@ -355,7 +360,7 @@ export function createFrame(d: FrameDeps) {
       view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: shownShake(), menuBall, lobby, noNet: !set.net, noFigures: !set.figures, noBounds: !set.bounds || !!S.attract,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
-      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
+      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)), ...liveRun() }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],

@@ -41,6 +41,8 @@ export interface LiveWatchUi {
   refresh(): void;
   retry(): void;
   open(id: string): void;
+  /** Leaves the match for where it was picked: the list, or the bracket of its tournament. From elsewhere: opens the list. */
+  others(): void;
   /** The player tapped a match without a free place. */
   noPlace(): void;
   /** Connects to the same match again. */

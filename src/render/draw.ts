@@ -91,18 +91,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; const d = 4 * (p.scale ?? 1); const dot = () => ctx.fillRect(p.x - d / 2, p.y - d / 2, d, d); if (p.scenery) inBackdrop(dot); else dot(); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
+  const sizeOf = (i: 0 | 1) => (rules.blobK ?? 1) * (rules.run?.size[i] ?? 1);
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
-    colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i], swing: scene.swing?.[i] });
+    colorEffects: scene.colorEffects, size: sizeOf(i), palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i], swing: scene.swing?.[i] });
   if (!scene.noFigures) drawBlob(ctx, blobs[0], 0, blobEnv(0));
   if (!menuScene && !scene.noFigures) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Touch indicator below each figure (follows the blob)
   if (isMatchRunning(match.phase)) {
-    for (let s2 = 0; s2 < 2; s2++) {
-      const b = blobs[s2];
-      for (let i = 0; i < rules.maxTouches && rules.maxTouches <= 5; i++) {
-        const x = b.x - 7 * (rules.maxTouches - 1) + i * 14, y = GROUND + 16;
+    for (const s2 of [0, 1] as const) {
+      const b = blobs[s2], limit = rules.maxTouches + (rules.run?.touches[s2] ?? 0);
+      for (let i = 0; i < limit && limit <= 5; i++) {
+        const x = b.x - 7 * (limit - 1) + i * 14, y = GROUND + 16;
         const on = i < match.touches[s2];
-        ctx.fillStyle = on ? (match.touches[s2] >= rules.maxTouches ? '#ff3b3b' : '#fff') : 'rgba(255,255,255,.35)';
+        ctx.fillStyle = on ? (match.touches[s2] >= limit ? '#ff3b3b' : '#fff') : 'rgba(255,255,255,.35)';
         ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
@@ -116,7 +117,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
       }
     }
   }
-  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, rules.blobK, view); }
+  if (!menuScene && scene.reactions) for (const i of [0, 1] as const) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b, sizeOf(i), view); }
   // Motion trail: opacity follows the ball speed (smoothed by the host); the trail ends at the drawn ball
   if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
     for (let i = 0; i < trail.length; i++) {

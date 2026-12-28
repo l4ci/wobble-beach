@@ -118,7 +118,8 @@ describe('the stream of a watched match (#2895)', () => {
     for (let i = 0; i < 8; i++) d.hub.open(d.id(), spectator().viewer);
     await d.play(620);   // a little more than 10 s: the last ticks are confirmed a few ticks late
     expect(kinds(d.sent[0]!).filter(t => t !== 'watch-score')).toEqual(['watch-head', ...Array<string>(10).fill('watch-inputs')]);
-    expect(kinds(d.sent[1]!)).toEqual(['watch-head', ...Array<string>(5).fill('watch-check')]);
+    // The digest of the last ticks comes from another thread.
+    await vi.waitFor(() => expect(kinds(d.sent[1]!)).toEqual(['watch-head', ...Array<string>(5).fill('watch-check')]));
   });
 
   it('catches up in full parts, ten a second and never more', async () => {

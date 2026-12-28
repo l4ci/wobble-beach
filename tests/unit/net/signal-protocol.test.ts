@@ -6,6 +6,8 @@ import { parseWatchServerMsg } from '../../../packages/shared/src/protocol/watch
 describe('parseClientMsg create', () => {
   it('keeps a bare create working for old clients', () => {
     expect(parseClientMsg('{"t":"create"}')).toEqual({ t: 'create' });
+    expect(parseClientMsg('{"t":"create","playtest":true}')).toEqual({ t: 'create', playtest: true });
+    expect(parseClientMsg('{"t":"create","playtest":1}')).toBeNull();
   });
   it('carries the host name and language', () => {
     expect(parseClientMsg('{"t":"create","name":"Volker","lang":"de"}')).toEqual({ t: 'create', name: 'Volker', lang: 'de' });
@@ -115,6 +117,12 @@ describe('weekly event wire contract', () => {
     expect(parseClientMsg('{"t":"event-info"}')).toEqual({ t: 'event-info' });
     expect(parseClientMsg(JSON.stringify({ t: 'playlist', playlist: event }))).toEqual({ t: 'playlist', playlist: identity });
     expect(parseClientMsg('{"t":"playlist"}')).toBeNull();
+  });
+  it('a playtest search names itself, never beside an event and only as true (#2982)', () => {
+    const quick = (over: object) => parseClientMsg(JSON.stringify({ t: 'quick', build: 'a', ...over }));
+    expect(quick({ playtest: true })).toEqual({ t: 'quick', build: 'a', playtest: true });
+    expect(quick({})).toEqual({ t: 'quick', build: 'a' });
+    for (const bad of [{ playtest: false }, { playtest: 1 }, { playtest: true, playlist: event }]) expect(quick(bad), JSON.stringify(bad)).toBeNull();
   });
   it('keeps only canonical selector fields on create and quick', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'create', playlist: event }))).toEqual({ t: 'create', playlist: identity });

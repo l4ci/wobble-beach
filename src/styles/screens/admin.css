@@ -34,9 +34,12 @@
 #admin-account-list [data-account-name]{font-weight:600;overflow-wrap:anywhere}
 #admin-account-list [data-account-name] a{color:inherit;text-underline-offset:3px}
 #admin-account-list [data-account-hidden]{font-weight:400}
+/* Six tabs in one row need up to 581 px (French). Below that: two rows of three, each tab high enough for a finger. */
+@container (max-width:600px){
+  #m-admin .tabrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;height:auto;border-radius:16px}
+  #m-admin .tabrow [role=tab]{height:auto;min-height:44px;padding:2px;font-size:12px;border-radius:12px}
+}
 @container (max-width:420px){
-  #m-admin .tabrow{flex-wrap:wrap;row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w));width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
-  #m-admin .tabrow [role=tab]{flex:1 1 auto;height:auto;padding:8px 2px;font-size:12px;border-radius:12px}
   #m-admin .admin-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   [data-connections] .admin-tile:last-child:nth-child(odd){grid-column:1/-1}
   #admin-account-list dt{font-size:clamp(10px,3.7cqi,13px)}
@@ -75,3 +78,17 @@
 .admin-rooms-table tbody{text-align:center}
 .admin-rooms-table tbody th{font-weight:normal}
 .admin-rooms-table td:last-child{overflow-wrap:anywhere}
+.ap-thumb{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+.ap-thumb svg{width:18px;height:18px;flex:none;fill:var(--ok-fill);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.ap-thumb.down svg{fill:#ff8a7a;transform:rotate(180deg)}
+#m-admin .ap-off{padding:8px 12px;border:var(--edge-w) solid var(--ink);border-radius:12px;background:var(--sun)}
+.ap-name{flex-basis:100%;text-align:center;font-size:14px;font-weight:600}
+#m-admin #admin-playtest .admin-periods{margin:0 0 12px}
+.ap-comments{margin:0;padding:0;list-style:none}
+.ap-comments li{padding:10px 0;border-bottom:1px solid var(--ink)}
+#m-admin .ap-comments p{margin:0 0 4px}
+#m-admin .ap-meta{font-weight:600}
+#m-admin .ap-text{font-size:15px}
+#m-admin #admin-playtest-status:empty{display:none}
+#admin-playtest-next{display:block;margin:12px auto 0}
+#admin-playtest-next[aria-disabled=true]{opacity:.45;cursor:default}

@@ -6,7 +6,8 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { playtestLevel, selectPlaytest } from '../../game/playtest';
+import { PLAYTEST_RULES, selectPlaytest } from '../../game/playtest';
+import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
 import { assignSkins } from '../../game/skins';
@@ -23,9 +24,9 @@ import { FRIENDS_CAN_WATCH } from '../../config/net';
 import { spectatorChoice } from '../../ui/components/spectator-choice';
 import type { CupUi } from '../../ui/contracts/online-tournament';
 import type { PerfEntryUi } from '../../ui/contracts/perf';
-import { openWatchList } from './live-watch';
 import type { OutfitUi } from '../../ui/contracts/cosmetic-sets';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
+import type { TourInvitesUi } from '../../ui/contracts/tour-invites';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
@@ -47,12 +48,13 @@ export interface UiContextGroup {
 interface UiContextInputs {
   live: LiveWatchUi;
   cup: CupUi;
+  invites?: TourInvitesUi;
   perf: PerfEntryUi;
   challenges?: ChallengesUi;
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'openMatches'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchDay' | 'matchAdmissionSlot' | 'openMatches'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
@@ -94,7 +96,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
   // economy needs an account API.
   const cloud: CloudPorts = {
-    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), open: () => h.profileScreens.adminScreen.show() },
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), loadPlaytest: query => h.account.adminService.loadPlaytest(query), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
     leaderboard: {
@@ -137,9 +139,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: from => h.profileScreens.career.open(from),
     },
     playtest: {
+      // The board opens as from the lobby: both lead back to the play screens.
+      online: {
+        quick: () => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); },
+        friend: () => { h.online.onlineActions.host(PLAYTEST_RULES); h.menuScreens.onlineStatus.open('lobby'); },
+      },
       load: async () => {
-        const m = await import('../playtest');
-        m.installPlaytest(h.input.inputApi, () => playtestLevel(S) !== null);
+        const m = await loadPlaytestCode(h.input.inputApi, S);
         const feedback = m.playtestFeedback(S);
         if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },
@@ -151,7 +157,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
-    replayViewer, live: h.live, cup: h.cup, perf: h.perf,
+    replayViewer, live: h.live, cup: h.cup, invites: h.invites, perf: h.perf,
     viewZoom: {
       stored: () => S.viewZoom ?? 1, floor: currentCourtZoomFloor,
       preview: zoom => { S.viewZoomPreview = zoom; },
@@ -260,9 +266,9 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
     h.menu.menu.refreshHelp();
     return (await saveSettings()).ok;
   };
-  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); h.match.matchDay.begin(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: from => h.profileScreens.profileScreen.show(from), openNewProfile: () => h.profileScreens.newProfileScreen.open(), showOwnProfile: () => h.profileScreens.ownProfileScreen.open(), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
-    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openPlayer: id => h.profileScreens.playerScreen.open(id), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, openRankedChoice: () => { h.profileScreens.rankedChoice.open(); }, openPlaytest: () => { h.profileScreens.playtestScreen.open(); }, openWatchList: () => { openWatchList({ match: h.navigation, profileScreens: h.profileScreens }); }, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openPlayer: id => h.profileScreens.playerScreen.open(id), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, openRankedChoice: () => { h.profileScreens.rankedChoice.open(); }, openPlaytest: () => { h.profileScreens.playtestScreen.open(); }, openWatchList: () => { h.live.others(); }, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, giveUp, online: h.online.onlineActions };
 }

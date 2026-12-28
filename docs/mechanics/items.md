@@ -262,6 +262,21 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | farmeroveralls | body | 240 | Starfish | ![farmeroveralls](../item-images/farmeroveralls.png) | – | – |
 | hardhat | head-top | 130 | Shell | ![hardhat](../item-images/hardhat.png) | – | – |
 | buildervest | body | 240 | Starfish | ![buildervest](../item-images/buildervest.png) | – | – |
+| eyemask | eye-line | 90 | Shell | ![eyemask](../item-images/eyemask.png) | – | – |
+| owlmask | head-top | 130 | Shell | ![owlmask](../item-images/owlmask.png) | – | – |
+| feathercape | body | 240 | Starfish | ![feathercape](../item-images/feathercape.png) | – | – |
+| beetlegoggles | head-top | 130 | Shell | ![beetlegoggles](../item-images/beetlegoggles.png) | – | – |
+| wingcase | body | 240 | Starfish | ![wingcase](../item-images/wingcase.png) | – | – |
+| badgermask | head-top | 130 | Shell | ![badgermask](../item-images/badgermask.png) | – | – |
+| furcollar | body | 240 | Starfish | ![furcollar](../item-images/furcollar.png) | – | – |
+| knotscarf | neck | 40 | Pebble | ![knotscarf](../item-images/knotscarf.png) | – | – |
+| squadhelmet | head-top | 240 | Starfish | ![squadhelmet](../item-images/squadhelmet.png) | – | – |
+| squadsuit | body | 240 | Starfish | ![squadsuit](../item-images/squadsuit.png) | – | – |
+| squadscarf | neck | 40 | Pebble | ![squadscarf](../item-images/squadscarf.png) | – | – |
+| sheriffhat | head-top | 130 | Shell | ![sheriffhat](../item-images/sheriffhat.png) | – | – |
+| sheriffcoat | body | 240 | Starfish | ![sheriffcoat](../item-images/sheriffcoat.png) | – | – |
+| foambeard | mouth | 20 | Pebble | ![foambeard](../item-images/foambeard.png) | – | – |
+| duckring | body | 130 | Shell | ![duckring](../item-images/duckring.png) | – | – |
 
 ## Level rewards
 
@@ -404,3 +419,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:tyre | 110 | Shell | – | ![ball:tyre](../item-images/ball%253Atyre.png) |
 | ball:haybale | 40 | Pebble | – | ![ball:haybale](../item-images/ball%253Ahaybale.png) |
 | ball:fossil | 110 | Shell | – | ![ball:fossil](../item-images/ball%253Afossil.png) |
+| ball:frogking | 110 | Shell | weekFairy | ![ball:frogking](../item-images/ball%253Afrogking.png) |

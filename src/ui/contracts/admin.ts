@@ -1,5 +1,5 @@
-import type { AdminAccounts, AdminStats } from '@wobble/shared';
-import type { AdminConnections } from '@wobble/shared/protocol';
+import type { AdminAccounts, AdminPlaytest, AdminStats } from '@wobble/shared';
+import type { AdminConnections, PlaytestDevice, PlaytestMatch } from '@wobble/shared/protocol';
 
 export interface AdminView {
   readonly allowed: boolean;
@@ -10,11 +10,16 @@ export interface AdminView {
   readonly accountsStatus: 'idle' | 'loading' | 'ready' | 'error' | 'denied' | 'rate-limited';
   readonly connections: AdminConnections | null;
   readonly connectionsStatus: 'idle' | 'loading' | 'ready' | 'error' | 'denied' | 'rate-limited';
+  readonly playtest: AdminPlaytest | null;
+  readonly playtestStatus: 'idle' | 'loading' | 'ready' | 'error' | 'denied' | 'rate-limited';
 }
+/** Which votes and comments of the playtest (#2982) to load; an absent field means all. */
+export interface PlaytestQuery { controls?: PlaytestDevice; match?: PlaytestMatch; cursor?: string }
 export interface AdminUi {
   readonly view: AdminView;
   refresh(): Promise<void>;
   loadAccounts(cursor?: string): Promise<void>;
   loadConnections(): Promise<void>;
+  loadPlaytest(query: PlaytestQuery): Promise<void>;
   open(): void;
 }

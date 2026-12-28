@@ -471,12 +471,13 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
   s.mode = 'online';
+  s.resumedRules = null; s.resumedSeasons = null;   // the local match that went on after a reload is over (#2407)
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   const rng = seededRng(result.seed), line = switchChannel(channel);
-  const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
+  const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY, moves: result.rules.moves !== undefined });
   // Every per-match field starts from its one definition; only the handshake's values differ from it.
   Object.assign(o, freshOnlineMatch(), {
     phase: 'playing', rng, now, present, peerGone, channel: line, lockstep,

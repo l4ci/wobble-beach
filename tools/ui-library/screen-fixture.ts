@@ -16,6 +16,7 @@ import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
 import { twoHumans } from '../../src/game/match-rules';
 import type { AppState } from '../../src/game/state';
 import { weeklyEventAt } from '@wobble/shared/protocol';
+import type { SeasonId } from '../../src/data/seasons';
 import type { EconomyPorts } from '../../src/ui/contracts/economy';
 import type { WeeklyEventPorts } from '../../src/ui/contracts/weekly-event';
 import type { CareerPorts } from '../../src/ui/screens/career-model';
@@ -50,6 +51,9 @@ export interface ScreenOptions {
   lastRankedMode?: RankedMode;
   /** The friends port (#2326): `view()` returns this object, so a case may mutate it and re-render; reads and actions emit `friends.*` events and change nothing (a request answers `sent`). */
   friends?: FriendsView;
+  /** Seasons of the day (#2950) and the hours left of each. */
+  seasons?: readonly SeasonId[];
+  seasonHours?: number;
   /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh`, `freshen()` (#2524) `referrals.freshen`; neither changes it. */
   referral?: ReferralView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
@@ -275,6 +279,8 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const view = options.referral;
     cloudOf(ctx).referrals = { view: () => view, refresh: async () => emit('referrals.refresh'), freshen: async () => emit('referrals.freshen') };
   }
+  const { seasons, seasonHours = 0 } = options;
+  if (seasons) Object.assign(ctx.query, { itemSeasons: () => seasons, itemSeasonRemaining: () => seasonHours * 3_600_000 });
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);

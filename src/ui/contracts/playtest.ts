@@ -10,9 +10,9 @@ export interface PlaytestPorts {
   load(): Promise<void>;
   /** Starts a match against the bot of this level with the moves. */
   startBot(level: number): void;
-  /** Online among playtest players only; absent while the server has no online playtest. */
+  /** Online among playtest players only; the card shows it once the server says it has the playtest (`playsOnline`). */
   online?: { quick(): void; friend(): void };
-  /** Votes and comment; absent while the server takes none. */
+  /** Votes, comment and what the server has; absent without a server. */
   feedback?: PlaytestFeedbackPort;
 }
 export interface PlaytestFeedbackPort {
@@ -25,6 +25,8 @@ export interface PlaytestFeedbackPort {
   refresh(): Promise<void>;
   /** What the player can do now: give and change an opinion, only delete the stored one (the votes are switched off), or nothing. */
   offers(): 'vote' | 'delete' | null;
+  /** Whether the server pairs playtest players with each other; an older one would mix them into the normal quick match. */
+  playsOnline(): boolean;
   /** Whether the question may come up by itself now; asking it counts. */
   due(): boolean;
 }

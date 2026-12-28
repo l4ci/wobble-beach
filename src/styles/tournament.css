@@ -41,6 +41,10 @@
   .match{align-self:center;box-sizing:border-box;min-width:166px;margin:5px 0;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
   .match.next{background:#fff4cc;box-shadow:0 3px 0 var(--ink),0 0 0 4px var(--sun)}
   .match.done{opacity:.8}
+  /* A button beside both players, over the line with the number and the score. */
+  .match.beside{display:grid;grid-template-columns:1fr auto;column-gap:10px}
+  .match.beside > .btn{grid-column:2;grid-row:1/span 2;align-self:center}
+  .match.beside > .match-foot{grid-column:1/-1}
   .match .p{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-weight:600;gap:8px}
   .match .p.win{font-weight:800}
   .match .p.lose{opacity:.5;text-decoration:line-through}

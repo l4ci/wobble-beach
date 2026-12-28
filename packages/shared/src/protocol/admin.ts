@@ -1,6 +1,7 @@
 import { boardName } from './board';
 import { isPublicId } from './profile';
-import type { AdminAccounts, AdminBotDay, AdminStats } from '../../admin';
+import { isPlaytestVotes, PLAYTEST_COMMENT_MAX, PLAYTEST_DEVICES, PLAYTEST_MATCHES, PLAYTEST_VOTE_MOVES } from './playtest';
+import type { AdminAccounts, AdminBotDay, AdminPlaytest, AdminStats } from '../../admin';
 
 /** The fields the admin screen reads unconditionally; `rooms` is optional on the wire. */
 export const isAdminStats = (v: unknown): v is AdminStats => {
@@ -41,4 +42,17 @@ export const isAdminAccounts = (v: unknown): v is AdminAccounts => {
       && ((a.name === undefined && a.publicId === undefined && a.hidden === undefined)
         || (boardName(a.name) !== null && isPublicId(a.publicId) && typeof a.hidden === 'boolean')))
     && (s.nextCursor === null || (typeof s.nextCursor === 'string' && s.nextCursor.length > 0 && s.nextCursor.length <= 100));
+};
+
+export const ADMIN_PLAYTEST_COMMENTS = 50;
+const isCount = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+export const isAdminPlaytest = (v: unknown): v is AdminPlaytest => {
+  const s = v as Partial<AdminPlaytest> | null;
+  return !!s && isAdminTimestamp(s.asOf) && typeof s.votesOn === 'boolean' && isCount(s.players)
+    && !!s.moves && PLAYTEST_VOTE_MOVES.every(m => isCount(s.moves![m]?.up) && isCount(s.moves![m]?.down))
+    && !!s.matches && PLAYTEST_MATCHES.every(m => isCount(s.matches![m]))
+    && Array.isArray(s.comments) && s.comments.length <= ADMIN_PLAYTEST_COMMENTS
+    && s.comments.every(c => !!c && typeof c.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(c.day) && PLAYTEST_DEVICES.includes(c.device) && PLAYTEST_MATCHES.includes(c.mode)
+      && isPlaytestVotes(c.votes) && typeof c.comment === 'string' && c.comment.length <= PLAYTEST_COMMENT_MAX)
+    && (s.nextCursor === null || (typeof s.nextCursor === 'string' && /^\d{1,15}-\d{1,6}$/.test(s.nextCursor)));
 };

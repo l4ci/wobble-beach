@@ -32,9 +32,9 @@ const ROOTS = ['src/main.ts', 'src/app/bootstrap.ts', 'src/app/wiring.ts'];
 const START = reached(ROOTS);
 /** The start, and the code that loads later without being a late screen: nothing makes it wait for the late texts. */
 const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
-/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`). */
-const WAITS = 'src/ui/components/online-return-texts.ts';
-const NO_WAIT = reached([...ROOTS, ...LATER], file => file !== WAITS && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
+/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`). */
+const WAITS = ['src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts'];
+const NO_WAIT = reached([...ROOTS, ...LATER], file => !WAITS.includes(file) && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
 
 it('leaves the Settings, Account and match setup cards, the tournament and the connection code out of the start', () => {
   expect(START.size).toBeGreaterThan(300);
@@ -93,6 +93,8 @@ describe('texts of the late screens', () => {
     for (const [file, text] of [...NO_WAIT, ['index.html', readFileSync(join(ROOT, 'index.html'), 'utf8')] as const]) {
       if (file.startsWith('src/i18n/lang/')) continue;
       for (const [, key] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)+)['"`]/gi)) if (keys.has(key)) found.push(`${file}: ${key}`);
+      // `cosmetic-tiles` names the season on wardrobe tiles only.
+      if (file !== 'src/ui/text-keys.ts' && file !== 'src/ui/cosmetic-tiles.ts' && /\b(seasonKey|seasonNameKey)\(/.test(text)) found.push(`${file}: builds the late keys of the theme weeks`);
       if (file === 'src/ui/text-keys.ts') continue;   // its builders are checked by their users below
       for (const [, prefix] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)*\.[\w-]*)(?:\$\{|['"`]\s*\+)/gi)) {
         const hit = late.find(key => key.startsWith(prefix));

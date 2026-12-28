@@ -6,7 +6,7 @@ export type { CanonicalOutcome, Mark } from '../../src/profile/canonical-match';
 export { decideAfk, untouched } from '../../src/sim/afk-decision';
 export type { AfkEvidence } from '../../src/sim/afk-decision';
 export type { FramePair, ReplayHead, ReplayRules } from '../../src/sim/replay';
-export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
+export { LIVE_INPUT_BOUNDS, PLAIN_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
 export { ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
 // The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.
@@ -46,7 +46,8 @@ export { activeSeasons } from '../../src/data/seasons';
 export type { SeasonId } from '../../src/data/seasons';
 // Achievement claims (#1409): the client's tier table, reached tier and tier gold, so the server books a claim with the same numbers.
 export { ARENAS, matchArena } from '../../src/config/arenas';
-export { ACH_TIERS, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
+export { ACH_TIERS, achReported, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
+export { ACH_REPORTED_MAX } from '../../src/data/economy';
 // The tournament podium (#1346 T6): the server books the winner's award with the client's own rule.
 export { levelRewards, tournamentAward } from '../../src/profile/economy';
 export { atSetBreak, pointPlayed } from '../../src/profile/settle';

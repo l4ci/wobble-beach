@@ -1,4 +1,4 @@
-import { playtestLevel } from './playtest';
+import { isPlaytest, playtestLevel } from './playtest';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -54,6 +54,8 @@ export interface SessionDeps {
   padFallbackNotice?(notices: readonly PadFallbackNotice[]): void;
   rng: Rng;
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
+  /** The seasons the scenery shows; a replay keeps those of its start (#2950). */
+  seasons?(): readonly SeasonId[];
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
   generateBot?(): BotIdentity;
   /** App-owned draw of a bot personality (#1724); absent (headless hosts, tests), the queued draws are not renewed. */
@@ -101,7 +103,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords' | 'openMatch'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'seasons' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords' | 'openMatch'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -201,6 +203,9 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
   return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.daytime, seasons: s.online.seasons } : null;
 }
 
+/** The seasons the running match brings along: the host's online, those of its start when it goes on after a reload (#2950). */
+export const matchSeasons = (s: Session): readonly SeasonId[] | undefined => onlineSky(s)?.seasons ?? s.resumedSeasons ?? undefined;
+
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   restoreDeviceChoice(s);   // #2715: a stand-in of the last start is no choice; this start runs the fallback again
@@ -217,6 +222,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     padNotices = fallback.notices;
     padDevices = fallback.devices;
   }
+  s.resumedSeasons = null;
   s.resumedRules = null;   // a new match plays by the live settings, never by the rules of a continued one (#2407)
   // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
@@ -267,7 +273,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   pickSetDaytime(app);
   s.replayRecorder = null;
   if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
+    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       ...tournamentOwnSide(s, deps.profileOf),
@@ -296,7 +302,7 @@ function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void
   if (career && words.length) showReason(app.session.hud, [t(career.nameKey), ...words].join(' · '));
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */
-export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'weekendFactor' | 'ruleWords' | 'openMatch'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng' | 'generateBot' | 'profileOf' | 'serverEconomy' | 'replay' | 'seasons' | 'weekendFactor' | 'ruleWords' | 'openMatch'>): void {
   prepareBotIdentities(app, deps.generateBot);
   newGame(app, deps);
 }
@@ -338,7 +344,7 @@ function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
   const s = app.session, level = effectiveBotLevel(s), st = s.streaks[level];
-  if (playtestLevel(s) !== null) return;   // a playtest win is no record (#2982)
+  if (isPlaytest(s)) return;   // a playtest win is no record (#2982)
   if (winner === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
   deps.saveStreak(level, st);
 }
@@ -491,7 +497,7 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
   // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
   if (!attract && app.session.mode === 'bot' && app.session.localRng) deps.openMatch?.clear();
-  app.session.resumedRules = null;
+  app.session.resumedRules = null; app.session.resumedSeasons = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;

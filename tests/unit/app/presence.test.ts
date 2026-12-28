@@ -47,6 +47,22 @@ function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', e
   return { svc, m, sockets, timers, friends, flush, fire, at, hide: () => { visible = false; }, show: () => { visible = true; }, signOut: () => { signedIn = false; }, publish: () => { published = true; } };
 }
 
+describe('2892 invitations to a tournament over the presence socket', () => {
+  const invite = { t: 'tour-invite', publicId: ID, room: 'RoomToken0000000000001' } as const;
+  it('sends none before the server names the feature, and asks again after a reconnect', async () => {
+    const w = setup(), heard: string[] = [];
+    w.svc.subscribe({ challenge: () => { heard.push('challenge'); }, connected() {}, invite: m => { heard.push(m.t); } });
+    w.svc.update(); await w.flush(); w.sockets[0]!.open();
+    expect(w.svc.sendInvite(invite)).toBe(false); expect(w.sockets[0]!.sent.map(m => m.t)).toEqual(['hello']);
+    w.sockets[0]!.server({ t: 'tour-invites' });
+    expect(w.svc.sendInvite(invite)).toBe(true); expect(w.sockets[0]!.sent.at(-1)).toEqual(invite);
+    w.sockets[0]!.server({ t: 'tour-invite-error', publicId: ID, reason: 'busy' }); expect(heard).toEqual(['tour-invites', 'tour-invite-error']);
+    w.sockets[0]!.drop(); expect(w.svc.sendInvite(invite)).toBe(false);
+    w.fire(); await w.flush(); w.sockets[1]!.open();
+    expect(w.svc.sendInvite(invite)).toBe(false);
+  });
+});
+
 describe('2327 presence service', () => {
   it('updates and clears the real own-account store without another friends read or stale socket writes', async () => {
     const api = memoryAccount(() => reply(200, { friends: [], incoming: [], outgoing: [], allowRequests: true, showStatus: true }));

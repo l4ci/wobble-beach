@@ -36,7 +36,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
   return {
     ending: endingOf(t, p),
     effects(pair: PairRow | null): ClosingEffect[] {
-      const rating = ratingDecision(t, p, heldPair(pair, t, p, lim)), effects: ClosingEffect[] = [];
+      const rating = t.rules?.moves !== undefined ? null : ratingDecision(t, p, heldPair(pair, t, p, lim)), effects: ClosingEffect[] = [];
       if (rating?.kind === 'rate') effects.push({ kind: 'rate', result: rating.result });
       else if (rating?.kind === 'hold') effects.push({ kind: 'hold' });
       effects.push({ kind: 'write-ticket' });

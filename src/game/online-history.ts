@@ -4,7 +4,7 @@ import type { Lockstep, LockstepPast } from '../net/lockstep';
 import { HISTORY_BODY_CHARS, type NetMsg } from '../net/protocol';
 import { IDLE } from '../sim/input-frame';
 import type { FramePair } from '../sim/replay';
-import { encodeInputBody, inputFrames, LIVE_INPUT_BOUNDS, scanInputBody } from '../storage/input-body';
+import { encodeInputBody, inputFrames, LIVE_INPUT_BOUNDS, PLAIN_INPUT_BOUNDS, scanInputBody } from '../storage/input-body';
 
 /**
  * The inputs of a running match for a player whose page was closed or crashed (#2964). The match is its seed, its rules and its
@@ -43,8 +43,8 @@ export interface HistoryReader {
 const AFTER_WRITE_TICKS = 300;
 /** Ticks one side can be ahead of the other, besides the input delay: both stop some ticks after the last input they heard. */
 const AHEAD_TICKS = 60;
-/** `known`: how many ticks the page of `side` had played by its own record. The answer can hold little more than that. */
-export function createHistoryReader(match: number, delay: number, known?: { side: 0 | 1; ticks: number }): HistoryReader {
+/** `known`: how many ticks the page of `side` had played by its own record. The answer can hold little more than that. `moves`: the match has the moves of the playtest (#2982). */
+export function createHistoryReader(match: number, delay: number, known?: { side: 0 | 1; ticks: number }, moves = false): HistoryReader {
   const frames: LockstepPast['frames'] = [[], []];
   let next = 0, first: HistoryMsg | null = null;
   const bad = (why: string): never => { throw new Error(`history: ${why}`); };
@@ -58,7 +58,7 @@ export function createHistoryReader(match: number, delay: number, known?: { side
       // A checkpoint both sides verified lies inside the inputs both sides have.
       if ((verified + 1) % MATCH_CHECKPOINT_STRIDE !== 0 || verified >= Math.min(host, guest) + delay) bad('no such checkpoint');
       if (msg.from !== next || msg.from + msg.n > total || (msg.n === 0 && total > 0)) bad('a part is missing');
-      if (!scanInputBody(msg.body, msg.n, LIVE_INPUT_BOUNDS)) bad('unreadable inputs');
+      if (!scanInputBody(msg.body, msg.n, moves ? LIVE_INPUT_BOUNDS : PLAIN_INPUT_BOUNDS)) bad('unreadable inputs');
       for (const [a, b] of inputFrames(msg.body, msg.n)) {
         if (next < host) frames[0].push(a);
         if (next < guest) frames[1].push(b);

@@ -651,16 +651,18 @@ export const underLock = <T extends { now: number; clock?: () => number }>(input
 /**
  * Whether a ticket counts in the score of its two accounts (#2329): a settled online ticket, whose result names the winning seat
  * (an early ending too, as the server settled it), with both seats still set. Ranked, quick, room and challenge matches are all
- * online; bot, local and tournament tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
+ * online; bot, local, tournament and playtest (#2982) tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
  */
 export const countsInScore = (t: StoredTicket): t is StoredTicket & { accountId: string; opponentAccountId: string; result: VerifiedResult } =>
-  t.mode === 'online' && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
+  t.mode === 'online' && t.rules.moves === undefined && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
 
 /** The memory match store with its memory-only reads. */
 export interface MemoryMatches extends MatchStore {
   botMatchesPerDay(now: number): Promise<AdminBotDay[]>;
   /** The score of `accountId` against each of `others` (#2329, `countsInScore`); a pair that never played is absent. */
   headToHead(accountId: string, others: readonly string[]): Map<string, HeadToHead>;
+  /** Whether the account settled two online matches with one other account (`countsInScore`). */
+  rematched(accountId: string): boolean;
   /** Test seed, as the PostgreSQL tests insert rows: stores a copy of `ticket` as given, past every rule. */
   seed(ticket: StoredTicket): void;
 }
@@ -759,6 +761,16 @@ export function memoryMatchStore(
         out.set(other, score);
       }
       return out;
+    },
+    rematched(accountId) {
+      const met = new Set<string>();
+      for (const t of tickets.values()) {
+        if (!countsInScore(t) || (t.accountId !== accountId && t.opponentAccountId !== accountId)) continue;
+        const other = t.accountId === accountId ? t.opponentAccountId : t.accountId;
+        if (met.has(other)) return true;
+        met.add(other);
+      }
+      return false;
     },
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {

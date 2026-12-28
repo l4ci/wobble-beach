@@ -2,10 +2,11 @@ import { BALL_G0, GROUND, MAX_FALL, NET_W, NET_X, W } from '../config/constants'
 import type { SimEvent } from './events';
 import { hypot } from './math';
 import { pointFor } from './rules';
+import { runOf } from './side';
 import type { MatchConfig, MatchState } from './types';
 import { SIM_VERSION } from './version';
 
-export function ballG(cfg: MatchConfig): number { return BALL_G0 * cfg.gravityK; }
+export function ballG(cfg: MatchConfig): number { return BALL_G0 * cfg.gravityK * runOf(cfg).ballFall; }
 
 export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): void {
   const ball = m.ball, BALL_R = cfg.ballR;

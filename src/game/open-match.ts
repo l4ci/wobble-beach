@@ -116,6 +116,7 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
     : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level } : null;
   s.resumedRules = structuredClone(doc.rules);
+  s.resumedSeasons = [...(doc.scenery?.seasons ?? [])];
   s.personality = doc.rules.personality ?? CLASSIC_PAIR;
   copyMatch(s.match, rebuilt.state);
   for (const i of [0, 1] as const) {

@@ -103,6 +103,15 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'clown', category: 'jobs', items: ['clownwig', 'clownnose', 'clownsuit'] },
   { id: 'farmer', category: 'jobs', items: ['farmerhat', 'farmerstraw', 'farmeroveralls', 'ball:haybale'] },
   { id: 'builder', category: 'jobs', items: ['hardhat', 'buildervest'] },
+  // #2947: own hero sets; permanent. The superhero suit is the existing item. The hero cape shares the body slot with the suit, so it stays out.
+  { id: 'classichero', category: 'heroes', items: ['eyemask', 'superherosuit'] },
+  { id: 'moonowl', category: 'heroes', items: ['owlmask', 'feathercape'] },
+  { id: 'beetlehero', category: 'heroes', items: ['beetlegoggles', 'wingcase'] },
+  { id: 'badgerhero', category: 'heroes', items: ['badgermask', 'furcollar', 'knotscarf'] },
+  { id: 'coloursquad', category: 'heroes', items: ['squadhelmet', 'squadsuit', 'squadscarf'] },
+  // The walrus moustache is the existing item; the cowboy hat belongs to the cowboy set.
+  { id: 'sheriff', category: 'heroes', items: ['sheriffhat', 'walrus', 'sheriffcoat'] },
+  { id: 'bathtime', category: 'style', items: ['showercap', 'foambeard', 'duckring'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

@@ -3,6 +3,7 @@ import { createPersistence, type Persistence } from './persistence';
 import { createQuests, type Quests } from './quests';
 import { createProfileService, type ProfileService } from './profile-service';
 import { createEconomyPort, type ServerEconomy } from './economy-port';
+import type { AchievementRewardsUi } from '../ui/context';
 import type { ResultQueue } from './result-queue';
 import { statsIn } from '../profile/model';
 import { toast } from '../ui/components/toast';
@@ -24,7 +25,7 @@ export interface AppCore {
    */
   /** Runs after a profile is deleted, with its id (the open match of that profile goes with it, #2407). */
   onProfileDeleted(listener: (profileId: string) => void): void;
-  connectServer(server: { economy: ServerEconomy; queue: Pick<ResultQueue, 'dropProfile'> }): void;
+  connectServer(server: { economy: ServerEconomy; rewards?: Pick<AchievementRewardsUi, 'tiers'>; queue: Pick<ResultQueue, 'dropProfile'> }): void;
 }
 
 /** Builds the services on a host. Construction only: nothing loads, saves or listens here. */
@@ -42,5 +43,5 @@ export function createCore(host: Host): AppCore {
     host, persistence, quests, boardChanged: () => boardHook.run?.(), economy: economy.port, profileDeleted: id => { queue?.dropProfile(id); for (const listener of deleted) listener(id); },
     ui: { toast, profileButton: updateProfileButton, resultNotSaved: toastResultNotSaved, inputCapabilities: localInputCapabilities },
   });
-  return { host, persistence, quests, profiles, boardHook, onProfileDeleted: listener => { deleted.push(listener); }, connectServer(server) { economy.connect(server.economy); queue = server.queue; } };
+  return { host, persistence, quests, profiles, boardHook, onProfileDeleted: listener => { deleted.push(listener); }, connectServer(server) { economy.connect(server.economy, server.rewards); queue = server.queue; } };
 }

@@ -1,5 +1,9 @@
 import { screenDef } from './defs';
-import { wardrobeStartTab } from './inventory-model';
+import { wardrobeStartTab, weekEndKey } from './inventory-model';
+import { seasonTab } from '../../profile/shop';
+import { weekBall } from '../../data/balls';
+import { runningWeek } from '../../data/theme-weeks';
+import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
 import type { EconomyPorts } from '../contracts/economy';
@@ -8,6 +12,7 @@ import { firstMatchDue, quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
 import type { CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
+import { serverClaimCount } from '../../profile/server-achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
 import type { TextKey } from '../../i18n';
@@ -26,6 +31,7 @@ import type { OpenMatchPorts } from '../contracts/open-match';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
+import type { ThemeWeekId } from '../../config/sky';
 import { t } from '../../i18n';
 import { accountLine } from '../components/account-line';
 import { mountProfileMenu } from '../components/profile-menu';
@@ -39,6 +45,9 @@ import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekl
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 import { escapeHtml as esc } from '@wobble/shared/text';
+
+/** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
+export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy' };
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -75,6 +84,7 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
     </div>
+    <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
       <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
@@ -133,7 +143,7 @@ export interface MainMenuPorts {
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
-  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
+  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
   /** Opens the career screen from the quick play row (#1839, #2408) and starts the first match; absent, the row never offers Career. */
@@ -207,8 +217,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
     if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
     const reply = profile ? ctx.achievementRewards?.tiers(profile.id) : undefined;
-    const tiers = reply === undefined ? undefined : reply?.tiers ?? null;
-    const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory), tiers) : 0;
+    const n = profile && st && ctx.query.features.progression ? reply === null ? 0 : reply ? serverClaimCount(st, ownedCounts(profile.inventory), reply) : openClaimCount(st, ownedCounts(profile.inventory)) : 0;
     const badge = $('m-ach1-badge'), entry = $('m-ach1');
     badge.hidden = n === 0;
     if (badge.textContent !== String(n)) badge.textContent = String(n);
@@ -299,6 +308,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }));
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
+  $('m-week').addEventListener('click', () => { const week = shownWeek(); if (week) { el.dataset.returnFocus = 'm-week'; ctx.actions.openWardrobe({ tab: seasonTab(week) }); } });
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
@@ -339,6 +349,20 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       button.setAttribute('aria-disabled', String(locked));
       button.title = reason ?? '';
     });
+  }
+  /** The theme week of today; none while the wardrobe is closed to the player (Purist, no profile). */
+  function shownWeek(): ThemeWeekId | undefined {
+    return ctx.session.profile && ctx.query.features.inventory ? runningWeek(ctx.query.itemSeasons?.()) : undefined;
+  }
+  /** The flag of the theme week (#2950): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
+  function renderWeek(): void {
+    const flag = $('m-week'), week = shownWeek(), key = week && WEEK_NAMES[week], ball = week && weekBall(week);
+    flag.hidden = !key || !ball;
+    if (!week || !key || !ball) return;
+    if (flag.dataset.week !== week) { $<HTMLImageElement>('m-week-ball').src = ballThumb(BALL_STYLES[ball.id], 128); flag.dataset.week = week; }
+    const name = t(key), end = t(weekEndKey(ctx.query.itemSeasonRemaining?.(week)));
+    $('m-week-name').textContent = name; $('m-week-end').textContent = end;
+    flag.setAttribute('aria-label', `${name.replaceAll('\u00ad', '')}, ${end}, ${t('menu.main.wardrobe')}`);   // small screens show only the ball
   }
   /** Name and remaining time of this week's event; hidden when the app gives no clock (library fixtures without it). */
   function renderEvent(): void {
@@ -391,6 +415,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     openMatch?.render();
     renderQuickPlay();
     renderEvent();
+    renderWeek();
     weekend.render();
     const { locked, title } = inventoryTile(ctx.session.profile);
     const wardrobe = $('m-inv1');
@@ -454,6 +479,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-inv1').addEventListener('click', openWardrobe);
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
+  // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
+  el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) renderWeek(); }, 1000);
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;
 }

@@ -1,5 +1,5 @@
 import { isPlaytestState, isPlaytestVoteMessage } from './playtest';
-import { isAdminAccounts, isAdminStats } from './admin';
+import { isAdminAccounts, isAdminPlaytest, isAdminStats } from './admin';
 import { isAdminConnections } from './admin-connections';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
@@ -68,6 +68,7 @@ export const ROUTES = {
   adminAccounts: { method: 'GET', path: '/admin/accounts', res: isAdminAccounts },
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
   adminConnections: { method: 'GET', path: '/admin/connections', res: isAdminConnections },
+  adminPlaytest: { method: 'GET', path: '/admin/playtest', res: isAdminPlaytest },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
@@ -158,6 +159,8 @@ export const ROUTES = {
   watchMatches: { method: 'GET', path: '/watch/matches' },
   /** A single-use pass for the tournament socket (#2892, `/tournament`), for an account or a guest device; the socket redeems it with its first message. 201. Public: not a cloud path. */
   tournamentPass: { method: 'POST', path: '/tournament/pass', res: isTourPass },
+  /** The tournament rooms that wait for players (#2892, `TourRoomsReply`): the public ones, and with a session the private ones of friends. A server without it answers 404. Public: not a cloud path. */
+  tournamentRooms: { method: 'GET', path: '/tournament/rooms' },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous success report of a link that opened (#2581): path and time to link only; answers 204. A server without it answers 404, which the client ignores. */
   connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },
@@ -183,7 +186,7 @@ const INVITATIONS = ROUTES.referralInvitation.path.slice(0, -':code'.length);
 const PROFILES = ROUTES.publicProfile.path.slice(0, -':publicId'.length);
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
-  ROUTES.adminConnections.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
+  ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
 export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);

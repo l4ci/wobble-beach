@@ -134,3 +134,44 @@ describe('3007 how players connect', () => {
     queue.push(replyOf(403)); await service.loadConnections(); expect(service.view.allowed).toBe(false);
   });
 });
+
+describe('2982 what players think of the playtest', () => {
+  const votes = { asOf: '2026-12-28T00:00:00.000Z', votesOn: true, players: 1, moves: { crouch: { up: 1, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } }, matches: { bot: 3, online: 1 },
+    comments: [{ day: '2026-12-27', device: 'touch', mode: 'bot', votes: { crouch: 'up', dive: 'down' }, comment: 'Good' }], nextCursor: '1798329600000-1' };
+  const ok = (body: unknown): AccountReply => ({ kind: 'ok', status: 200, body }) as AccountReply;
+  it('asks for the choice and the page, as an admin only', async () => {
+    const { service, queue, requests, account } = setup(); queue.push(ok(votes), ok(votes));
+    await service.loadPlaytest({}); expect(service.view.playtest).toEqual(votes);
+    await service.loadPlaytest({ controls: 'touch', match: 'online', cursor: '1798329600000-1' });
+    expect(requests.map(r => r.path)).toEqual(['/admin/playtest', '/admin/playtest?controls=touch&match=online&cursor=1798329600000-1']);
+    account.value = { ...account.value, session: { ...account.value.session!, isAdmin: false } };
+    await service.loadPlaytest({}); expect(requests).toHaveLength(2);
+    expect([service.view.playtest, service.view.playtestStatus]).toEqual([null, 'denied']);
+  });
+  it('keeps the old votes until the new ones are there, but not after a failure', async () => {
+    const { service, queue } = setup(); queue.push(ok(votes), ok({ ...votes, players: 2 }), replyOf(500));
+    await service.loadPlaytest({});
+    const next = service.loadPlaytest({ cursor: votes.nextCursor });
+    expect([service.view.playtestStatus, service.view.playtest]).toEqual(['loading', votes]);
+    await next; expect(service.view.playtest?.players).toBe(2);
+    await service.loadPlaytest({}); expect([service.view.playtestStatus, service.view.playtest]).toEqual(['error', null]);
+  });
+  it('a new choice clears the old votes at once, also during the wait after too many requests', async () => {
+    const { service, queue } = setup(); queue.push(ok(votes), ok(votes), ok(votes), replyOf(429));
+    await service.loadPlaytest({});
+    const touch = service.loadPlaytest({ controls: 'touch' });
+    expect([service.view.playtestStatus, service.view.playtest]).toEqual(['loading', null]);
+    await touch; await service.loadPlaytest({}); await service.refresh();
+    expect(service.view.playtest).toEqual(votes);
+    await service.loadPlaytest({ controls: 'touch' });
+    expect([service.view.playtestStatus, service.view.playtest]).toEqual(['rate-limited', null]);
+  });
+  it('takes no answer of another shape, and one 403 closes every part', async () => {
+    const { service, queue } = setup();
+    for (const bad of [{ ...votes, players: -1 }, { ...votes, moves: {} }, { ...votes, comments: [{ ...votes.comments[0], device: 'phone' }] }, { ...votes, nextCursor: '../x' }, null]) {
+      queue.push(ok(bad)); await service.loadPlaytest({});
+      expect([service.view.playtest, service.view.playtestStatus], JSON.stringify(bad)).toEqual([null, 'error']);
+    }
+    queue.push(replyOf(403)); await service.loadPlaytest({}); expect(service.view.allowed).toBe(false);
+  });
+});

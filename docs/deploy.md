@@ -345,9 +345,11 @@ Boundary: the host declares match state, and a signal relay does not prove a wor
 
 After a playtest match a player can rate the new moves and leave a comment of up to 300 characters, also without an account. The API stores one row per device in `playtest_votes`: a random number the browser made, the thumbs, the comment, the kind of controls and whether the last match was against the bot or online. It stores no account and no address. A row goes 90 days after its last change, or when the player sends an empty opinion. The table takes 50,000 rows; after that new devices get a 503 and known ones can still change theirs. An address may send 6 votes a minute and 40 an hour, and all addresses together have a total limit an hour. All limits are counted in memory only.
 
-`PLAYTEST_VOTES=off` in `deploy/.env` stops the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
+`PLAYTEST=off` in `deploy/.env` ends the playtest on the server; recreate the `api` container. The game then no longer offers Quick match and a room with a code on the playtest card, and the server refuses such a search or room, also from a page that was open before. It takes no votes, as with `PLAYTEST_VOTES=off`. A match that runs goes on. The playtest against the bot runs in the browser and stays.
 
-Read the result (read-only):
+`PLAYTEST_VOTES=off` in `deploy/.env` stops only the votes; recreate the `api` container. The game then asks nothing and takes no vote and no change. A player who has voted still sees the link and can delete the vote; the server accepts a deletion at any time. Other stored votes stay until their 90 days are over.
+
+Admins read the result in the game: Admin, tab Playtest. It shows the thumbs per move, the finished matches of signed-in players and the comments, 50 per page, and filters votes and comments by controls and by bot or online. The same figures on the server (read-only):
 
 ```sh
 docker compose -f deploy/docker-compose.yml exec api node dist/playtest-report.mjs

@@ -22,8 +22,11 @@ export const TOUR_CODE_LENGTH = 6;
 export const TOUR_LOG_PART = 16_384, TOUR_LOG_PARTS = 64;
 export const TOUR_MAX_BYTES = TOUR_LOG_PART + 1024;
 
-/** `rules`: the code of `encodeChallengeRules`. */
-export interface TourSettings { places: TourPlaces; rules: string }
+/**
+ * `rules`: the code of `encodeChallengeRules`. `open`: anybody finds the room in the list; absent or false: a private room. An older server closes
+ * the socket on this field, so a client sends it only when it is true and the server has answered `GET /tournament/rooms`.
+ */
+export interface TourSettings { places: TourPlaces; rules: string; open?: boolean }
 
 /** Whether a room may play by these settings: best of three only with fewer than 16 places, longer matches never. Custom rules bring their own number of sets. */
 export function tourSettingsOk({ places, rules }: { places: number; rules: string }): boolean {
@@ -65,12 +68,15 @@ export type TourHow = 'played' | 'gone' | 'drawn';
 
 /** Why a socket ends: the client shows it, except `moved` (another page of this player took the place). */
 export type TourEnd = 'kicked' | 'banned' | 'closed' | 'not-found' | 'full' | 'started' | 'limit' | 'bad-request' | 'moved' | 'pass' | 'left';
+/** A running match this player may watch (#2895): `match` in the order of the bracket, `id` for the `open` of `/watch`, `sim`: the simulation version that plays it, `full`: no place left. */
+export interface TourWatch { match: number; id: string; sim: number; full: boolean }
 export type TourServerMsg =
-  | { t: 'joined'; you: number; seat: string; token: string; code: string }
+  /** `watch`: the pass that `open` of `/watch` needs for the matches of this tournament; absent where nobody can watch. */
+  | { t: 'joined'; you: number; seat: string; token: string; code: string; watch?: string }
   /** The room; after the start only `on` changes. `host`: a player's id, null after the start. */
   | ({ t: 'room'; host: number | null; players: TourPlayerView[] } & TourSettings)
   /** `seeds`: indices into `players` in drawing order. Not sent to a player whose match runs. */
-  | { t: 'bracket'; seeds: number[]; matches: TourMatchView[] }
+  | { t: 'bracket'; seeds: number[]; matches: TourMatchView[]; watch?: TourWatch[] }
   | { t: 'score'; match: number; score: [number, number]; sets: [number, number] }
   /** Both are ready: the seat in the match room. */
   | { t: 'pair'; match: number; run: number; code: string; seat: string; role: 'host' | 'guest' }
@@ -83,6 +89,13 @@ export type TourServerMsg =
 
 /** `POST /tournament/pass`: a single-use pass for the socket, bound to the account or the guest device that asked. */
 export interface TourPass { pass: string }
+
+/**
+ * One room of `GET /tournament/rooms` that has not started. `room`: the join token. `look`: the host now; the name and the flag are those of the
+ * account's profile on the server. `friend`: the host is a friend of the player who asked; a private room is only told to such a player.
+ */
+export interface TourRoomRow { room: string; look: WatchLook; friend: boolean; open: boolean; places: TourPlaces; taken: number; rules: string }
+export interface TourRoomsReply { rooms: TourRoomRow[] }
 
 const id = int(0, 0xffff), run = int(1, 0x7fffffff), u32 = int(0, 0xffffffff), points = pair(int(0, 9999));
 const secret = pattern(/^[A-Za-z0-9_-]{16,64}$/);
@@ -98,9 +111,9 @@ export const isTourPass: Check<TourPass> = (v): v is TourPass => isObj(v) && sec
 const anyLook = ((v: unknown): v is WatchLook => isObj(v));
 type Client<T extends TourClientMsg['t']> = Extract<TourClientMsg, { t: T }>;
 const CLIENT: Check<TourClientMsg> = tagged<TourClientMsg, 't'>('t', {
-  create: exact<Client<'create'>>({ t: lit('create'), pass: secret, look: anyLook, places, rules: rulesCode }),
+  create: exact<Client<'create'>>({ t: lit('create'), pass: secret, look: anyLook, places, rules: rulesCode, open: opt(bool) }),
   join: exact<Client<'join'>>({ t: lit('join'), pass: secret, look: anyLook, room, seat: opt(secret) }),
-  settings: exact<Client<'settings'>>({ t: lit('settings'), places, rules: rulesCode }),
+  settings: exact<Client<'settings'>>({ t: lit('settings'), places, rules: rulesCode, open: opt(bool) }),
   kick: exact<Client<'kick'>>({ t: lit('kick'), id }),
   ban: exact<Client<'ban'>>({ t: lit('ban'), id }),
   start: exact<Client<'start'>>({ t: lit('start') }),
@@ -123,9 +136,20 @@ export function parseTourClientMsg(raw: string): TourClientMsg | null {
   return look?.name ? { ...v, look } : null;
 }
 
+/** The rooms of an answer with cleaned looks, or null when it is no answer of the list; a room this build cannot read is left out. */
+export function readTourRooms(v: unknown): TourRoomRow[] | null {
+  if (!isObj(v) || !Array.isArray(v.rooms)) return null;
+  return v.rooms.flatMap((r: unknown): TourRoomRow[] => {
+    if (!isObj(r) || !secret(r.room) || !bool(r.friend) || !bool(r.open) || !places(r.places) || !int(1, r.places)(r.taken) || !rulesCode(r.rules) || !tourSettingsOk({ places: r.places, rules: r.rules })) return [];
+    const look = cleanWatchLook(r.look);
+    return look?.name ? [{ room: r.room, look, friend: r.friend, open: r.open, places: r.places, taken: r.taken, rules: r.rules }] : [];
+  });
+}
+
 const matchView: Check<TourMatchView> = exact<TourMatchView>({
   st: lit('wait', 'ready', 'live', 'done'), ready: pair(bool), left: int(0), score: points, sets: points, winner: nullable(int(0, 15)), how: nullable(lit('played', 'gone', 'drawn')), again: bool,
 });
+const watchView: Check<TourWatch> = exact<TourWatch>({ match: int(0, 31), id: str(1, 64), sim: int(0, 999_999), full: bool });
 const ENDS: readonly TourEnd[] = ['kicked', 'banned', 'closed', 'not-found', 'full', 'started', 'limit', 'bad-request', 'moved', 'pass', 'left'];
 
 /** What the server says, or null for a message this build cannot read. */
@@ -134,18 +158,18 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObj(v)) return null;
   switch (v.t) {
-    case 'joined': return id(v.you) && secret(v.seat) && secret(v.token) && room(v.code) ? { t: 'joined', you: v.you, seat: v.seat, token: v.token, code: v.code } : null;
+    case 'joined': return id(v.you) && secret(v.seat) && secret(v.token) && room(v.code) ? { t: 'joined', you: v.you, seat: v.seat, token: v.token, code: v.code, ...(secret(v.watch) ? { watch: v.watch } : {}) } : null;
     case 'room': {
       if (!nullable(id)(v.host) || !places(v.places) || !rulesCode(v.rules) || !tourSettingsOk({ places: v.places, rules: v.rules }) || !Array.isArray(v.players) || v.players.length > v.places) return null;
       const players = v.players.flatMap((p: unknown): TourPlayerView[] => {
         const look = isObj(p) ? cleanWatchLook(p.look) : null;
         return look && isObj(p) && id(p.id) && bool(p.guest) && bool(p.on) ? [{ id: p.id, guest: p.guest, on: p.on, look }] : [];
       });
-      return players.length === v.players.length ? { t: 'room', host: v.host, places: v.places, rules: v.rules, players } : null;
+      return players.length === v.players.length ? { t: 'room', host: v.host, places: v.places, rules: v.rules, ...(v.open === true ? { open: true } : {}), players } : null;
     }
     case 'bracket': {
-      const { seeds, matches } = v;
-      return list(int(0, 15), 16)(seeds) && new Set(seeds).size === seeds.length && seeds.every(s => s < seeds.length) && list(matchView, 16)(matches) ? { t: 'bracket', seeds, matches } : null;
+      const { seeds, matches, watch } = v;
+      return list(int(0, 15), 16)(seeds) && new Set(seeds).size === seeds.length && seeds.every(s => s < seeds.length) && list(matchView, 16)(matches) ? { t: 'bracket', seeds, matches, ...(list(watchView, 16)(watch) ? { watch } : {}) } : null;
     }
     case 'score': return int(0, 31)(v.match) && points(v.score) && points(v.sets) ? { t: 'score', match: v.match, score: v.score, sets: v.sets } : null;
     case 'pair': return int(0, 31)(v.match) && run(v.run) && str(1, 16)(v.code) && str(16, 64)(v.seat) && lit('host', 'guest')(v.role) ? { t: 'pair', match: v.match, run: v.run, code: v.code, seat: v.seat, role: v.role } : null;

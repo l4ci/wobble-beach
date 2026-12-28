@@ -115,6 +115,10 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 - `snapshotMatch`/`restoreMatch` cover only the `MatchState`. The Rng runs alongside: to resume bit-identically, also save `rng.state()` and call `rng.seek()` after the restore. `rally-2p` draws no randomness between tick 300 and 600 and would not show the gap; the bots run draws 11 times.
 - JSON turns `-0` into `0` and `NaN`/`±Infinity` into `null`. The snapshot therefore wraps these values as `{ float: '-0' }`. `-0` never occurs in `rally-2p` or the bots run; only the dedicated test in `snapshot.test.ts` covers it.
 
+### Bonus Run rules (`config/run-bonuses.ts`, #2976)
+
+A Bonus Run match carries only `rules.run`: version, step and picked bonuses. `configFromRules` turns it into `MatchConfig.run`, the values per side and the numbers of the rival. The sim reads them through `runOf` in `sim/side.ts`, which is neutral in every other match, so `SIM_VERSION` and the golden files do not change. Unknown bonuses, too high levels and forbidden pairs throw. The online handshake and the replay codec refuse `run`. A changed value in the bonus table changes how a match already played replays.
+
 ## Lockstep (`src/net`)
 
 `src/net` is browser-free like `sim/`; only the adapter `channel-broadcast.ts` touches the browser. The import rules are in the architecture test (section `net layer`).

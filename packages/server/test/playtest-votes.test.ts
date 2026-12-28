@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { loadPlaytestVotes } from '../src/config';
+import { loadPlaytest, loadPlaytestVotes } from '../src/config';
 import { memoryPlaytestStore, type PlaytestStore } from '../src/playtest-store';
 import { PLAYTEST_TOTAL_PER_HOUR, PLAYTEST_TOTAL_REPEATS, PLAYTEST_VOTES_PER_HOUR, PLAYTEST_VOTES_PER_MINUTE } from '../src/routes/playtest';
 import { formatPlaytest, summarizePlaytest } from '../src/playtest-summary';
@@ -21,7 +21,7 @@ async function make(over: { enabled?: boolean; store?: PlaytestStore; requestLog
 describe('2982 playtest votes over http', () => {
   it('stores a vote without an account and answers 204', async () => {
     const { app, store, post } = await make();
-    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: true });
+    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: true, online: true });
     const r = await post(vote(1, { comment: 'Good' }));
     expect([r.statusCode, r.body]).toEqual([204, '']);
     expect(await store.all()).toEqual([{ device: 'touch', mode: 'bot', votes: { crouch: 'up', dive: 'down' }, comment: 'Good', at: clock }]);
@@ -67,7 +67,7 @@ describe('2982 playtest votes over http', () => {
     expect((await post(vote(1))).statusCode).toBe(204);
     expect((await post(vote(2))).statusCode).toBe(503);
   });
-  it('keeps the total limit for many addresses of one network', async () => {
+  it('keeps the total limit', async () => {
     const { post } = await make({ minute: 1000 });
     for (let i = 0; i < PLAYTEST_TOTAL_REPEATS; i++) expect((await post(vote(i), `2001:db8:1:${i.toString(16)}::1`)).statusCode).toBe(204);
     expect((await post(vote(9998), '2001:db8:1:ffff::1')).statusCode).toBe(429);
@@ -83,11 +83,12 @@ describe('2982 playtest votes over http', () => {
   });
   it('takes nothing while the switch is off', async () => {
     const { app, store, post } = await make({ enabled: false });
-    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: false });
+    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: false, online: true });
     expect((await post(vote(1))).statusCode).toBe(404);
     expect(await store.all()).toEqual([]);
     expect([loadPlaytestVotes({}), loadPlaytestVotes({ PLAYTEST_VOTES: 'off' })]).toEqual([true, false]);
     expect(() => loadPlaytestVotes({ PLAYTEST_VOTES: 'maybe' })).toThrow();
+    expect([loadPlaytest({}), loadPlaytest({ PLAYTEST: 'off' })]).toEqual([true, false]);
   });
   it('writes neither the comment nor the number nor the address to the request log', async () => {
     const lines: string[] = [], { post } = await make({ requestLog: l => { lines.push(l); } });
@@ -109,7 +110,7 @@ describe('2982 what the maintainer reads', () => {
     expect(s.moves.crouch).toEqual({ all: { up: 2, down: 0 }, touch: { up: 1, down: 0 }, keyboard: { up: 1, down: 0 }, gamepad: { up: 0, down: 0 }, bot: { up: 1, down: 0 }, online: { up: 1, down: 0 } });
     expect(s.moves.spike.all).toEqual({ up: 0, down: 1 });
     expect(s.moves.dive.all).toEqual({ up: 0, down: 0 });
-    expect(s.comments).toEqual([{ day: '2026-12-27', device: 'touch', mode: 'bot', comment: rows[0]!.comment }]);
+    expect(s.comments).toEqual([{ day: '2026-12-27', device: 'touch', mode: 'bot', votes: rows[0]!.votes, comment: rows[0]!.comment }]);
   });
   it('prints comments on one line without control characters', () => {
     const text = formatPlaytest(summarizePlaytest(rows, { bot: 7, online: 3 }));

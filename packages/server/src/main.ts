@@ -4,7 +4,7 @@ import { startDeviceExpiry } from './device-expiry';
 import { startDeclinePurge } from './friend-decline-purge';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
+import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -18,7 +18,7 @@ import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
 import { pgConnectOutcomeStore } from './pg-connect-outcome-store';
 import { pgRelayMonthStore } from './relay-month-store';
-import { pgPlaytestStore } from './pg-playtest-store';
+import { pgPlaytestStore, playtestMatches } from './pg-playtest-store';
 import { startPlaytestPurge } from './playtest-store';
 import { economyAtBoot } from './economy-cutover';
 
@@ -65,7 +65,7 @@ const app = await buildApp({
   metrics: { store: pgRoomMetricsStore(pool) },
   visits: { store: pgVisitStore(pool) },
   connectOutcomes: { store: pgConnectOutcomeStore(pool) },
-  playtest: { store: playtestStore, enabled: loadPlaytestVotes(process.env) },
+  playtest: { store: playtestStore, matches: () => playtestMatches(pool), on: loadPlaytest(process.env), enabled: loadPlaytestVotes(process.env) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,

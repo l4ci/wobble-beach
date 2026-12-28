@@ -18,7 +18,7 @@ export function decidePrize(claim: PrizeClaim, tickets: readonly (StoredTicket |
   let wins = 0, open = false, profileId: string | null = null;
   claim.matches.forEach((m, i) => {
     const t = tickets[i];
-    if (!t || !podiumCounts(t.rules.custom)) return;
+    if (!t || t.rules.moves !== undefined || !podiumCounts(t.rules.custom)) return;   // a playtest match (#2982) counts for no tournament
     if (t.status === 'open') { open = true; return; }
     if (t.status !== 'settled' || t.result?.winner !== m.winner) return;
     // Only a match that the server has verified to the end counts, for the wins and for the accounts.
