@@ -77,7 +77,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * (`refused` says why); `continueOpenMatch` and `giveUpOpenMatch` rebuild it from its stored inputs.
    */
   /** The rival of a stored match of a Bonus Run (#2976), with the code of the run loaded; null when the run is not at that match. */
-  runRival?(open: { seed: number; step: number; picks: readonly string[] }): Promise<RunRival | null>;
+  runRival?(open: OpenMatch): Promise<RunRival | null>;
   openMatch?: {
     entry(): OpenMatch | null;
     /** The match for this tab to continue; null when another tab plays it: the notice of this tab then says the match cannot be continued. */
@@ -200,9 +200,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const expired = open.now() >= entry.expiresAt;
     let rebuilt: RebuiltMatch | null = null, rival: RunRival | null = null, noCode = false;
     const rebuild = async (): Promise<void> => {
-      const v = entry.variant;
-      if (v?.kind === 'run') {
-        try { rival = await d.runRival?.({ seed: v.seed, step: v.step, picks: entry.replay.rules.run?.picks ?? [] }) ?? null; } catch { noCode = true; }
+      if (entry.variant?.kind === 'run') {
+        try { rival = await d.runRival!(entry); } catch { noCode = true; }
         if (!rival) return;
       }
       try { rebuilt = await rebuildMatch(entry.replay, () => new Promise<void>(resolve => { setTimeout(resolve, 0); })); } catch { rebuilt = null; }

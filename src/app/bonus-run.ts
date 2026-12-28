@@ -5,10 +5,10 @@ import type { Session } from '../game/state';
 import { t } from '../i18n';
 import { createBonusRunStore, type StoredRun } from '../storage/bonus-run';
 import type { KeyValueStore } from '../storage/kv-repository';
+import type { OpenMatch } from '../storage/open-match';
+import type { Rng } from '../sim/rng';
 import type { BonusRunCourse, RunRivalView, RunView } from '../ui/contracts/bonus-run';
 
-/** Which match of which run a stored open match is. */
-export interface OpenRunMatch { readonly seed: number; readonly step: number; readonly picks: readonly string[] }
 export interface BonusRunDeps {
   session: Session;
   kv: KeyValueStore;
@@ -19,7 +19,7 @@ export interface BonusRunDeps {
   closed(): boolean;
   startMatch(): void;
   /** The open match of the shown profile, when it is one of a run. */
-  openRun(): OpenRunMatch | null;
+  openRun(): OpenMatch | null;
   /** Goes on with that match, or forgets it. */
   continueOpen(): void;
   closeOpen(): void;
@@ -31,11 +31,25 @@ export interface BonusRun extends BonusRunCourse {
   /** The match of the run ended: stored at once, before the open match goes, so a reload can neither repeat nor lose it. */
   ended(outcome: RunOutcome): void;
   /** The rival of a stored match, or null when the run is not at this match. */
-  rivalOf(open: OpenRunMatch): RunRival | null;
+  rivalOf(open: OpenMatch): RunRival | null;
 }
+/** The parts of the app the run works with, handed over as they are: this module is loaded late, the start screen pays for each line there. */
+export interface BonusRunHost {
+  S: Session; kv: KeyValueStore; rng: Rng;
+  openMatches: { entry(): OpenMatch | null; close(): void };
+  profiles: { recordRunBest(wins: number): void };
+  session: { openClosesStart(): boolean; startMatch(): unknown; continueOpenMatch(): void };
+}
+export const wireBonusRun = ({ S, kv, rng, openMatches, profiles, session }: BonusRunHost): BonusRun => createBonusRun({
+  session: S, kv, profileIds: () => S.profiles.map(p => p.id), seed: () => Math.floor(rng.next() * 0x100000000),
+  closed: () => session.openClosesStart(), startMatch: () => { session.startMatch(); },
+  openRun: () => { const m = openMatches.entry(); return m?.variant?.kind === 'run' ? m : null; },
+  continueOpen: () => { session.continueOpenMatch(); }, closeOpen: () => { openMatches.close(); },
+  best: () => (S.profile && S.stats[S.profile.id]?.runBest) ?? 0, noteBest: wins => { profiles.recordRunBest(wins); },
+});
 
 const step = (r: RunState): number => Math.min(runStep(r), RUN_MAX_STEP);
-const fits = (r: RunState, o: OpenRunMatch): boolean => !r.over && !r.offer && o.seed === r.seed && o.step === step(r) && o.picks.join() === r.picks.join();
+const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => !r.over && !r.offer && v?.kind === 'run' && v.seed === r.seed && v.step === step(r) && replay.rules.run?.picks.join() === r.picks.join();
 
 /** The course of a Bonus Run (#2976): which match is due, what was picked, what the screen shows. Each step is stored on the device. */
 export function createBonusRun(d: BonusRunDeps): BonusRun {
@@ -89,7 +103,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       if (end === 'won') d.noteBest(run.wins);
       save({ ...s, run, last: { end, score } });
     },
-    rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, open.step) : null; },
+    rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },
     left({ end }) {
       if (end !== 'won' || own()?.run.offer !== null) return false;
       play();

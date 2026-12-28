@@ -163,15 +163,9 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
-  const bonusRun = bonusRunLoader(() => ({
-    session: S, kv: localStorageKv(), profileIds: () => S.profiles.map(p => p.id), seed: () => Math.floor(mathRng.next() * 0x100000000),
-    closed: () => session.openClosesStart(), startMatch: () => { session.startMatch(); },
-    openRun: () => { const m = openMatches.entry(), v = m?.variant; return v?.kind === 'run' ? { seed: v.seed, step: v.step, picks: m!.replay.rules.run?.picks ?? [] } : null; },
-    continueOpen: () => { session.continueOpenMatch(); }, closeOpen: openMatches.close,
-    best: () => (S.profile && S.stats[S.profile.id]?.runBest) ?? 0, noteBest: h.core.profiles.recordRunBest,
-  }));
+  const bonusRun = bonusRunLoader(() => ({ S, kv: localStorageKv(), rng: mathRng, openMatches, profiles: h.core.profiles, session }));
   const session = createSessionFacade({
-    runRival: async open => (await bonusRun.load()).rivalOf(open),
+    runRival: bonusRun.rival,
     openMatch: { entry: openMatches.entry, claim: openMatches.claim, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
       refused: () => toast(t('screens.menu.openMatchBlocked')), unusable: () => toast(t('screens.menu.openMatchLost')) },
     tickets, seatProfile, live: liveSeat,

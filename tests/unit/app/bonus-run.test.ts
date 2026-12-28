@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBonusRun, type OpenRunMatch } from '../../../src/app/bonus-run';
+import { createBonusRun } from '../../../src/app/bonus-run';
 import { createFxState } from '../../../src/fx/state';
 import { runMatch, type RunOutcome } from '../../../src/game/run-match';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import type { Profile } from '../../../src/config/types';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import type { OpenMatch } from '../../../src/storage/open-match';
 
 function setup(map = new Map<string, string>()) {
   const session = createAppState({ rng: seededRng(1), createFxState }).session, startMatch = vi.fn(), continueOpen = vi.fn();
-  const f = { closed: false, open: null as OpenRunMatch | null, best: 0 };
+  const f = { closed: false, open: null as OpenMatch | null, best: 0 };
   session.profile = { id: 'p1', color: 'Blau' } as Profile;
   const kv = { get: (k: string) => map.get(k) ?? null, set: (k: string, v: string) => { map.set(k, v); }, remove: (k: string) => { map.delete(k); } } as unknown as KeyValueStore;
   let seed = 40;
@@ -19,6 +20,7 @@ function setup(map = new Map<string, string>()) {
 }
 /** The match ends, then it is left: what the session does. */
 const end = (f: Setup, outcome: RunOutcome) => { f.run.ended(outcome); return f.run.left(outcome); };
+const stored = (at: { seed: number; step: number; picks: readonly string[] }) => ({ variant: { kind: 'run', seed: at.seed, step: at.step }, replay: { rules: { run: { v: 1, step: at.step, picks: at.picks } } } }) as unknown as OpenMatch;
 type Setup = ReturnType<typeof setup>;
 const win = (f: Setup) => end(f, { end: 'won', score: [5, 3] });
 const cards = (f: Setup) => { const v = f.run.view(); if (v.kind !== 'cards') throw new Error(`expected cards, got ${v.kind}`); return v; };
@@ -112,7 +114,7 @@ describe('the stored run after a reload (#2976)', () => {
     const a = setup();
     a.run.start();
     const { seed, rules } = runMatch(a.session)!, b = setup(a.map);
-    b.f.open = { seed, step: rules.step, picks: rules.picks }; b.close(true);
+    b.f.open = stored({ seed, step: rules.step, picks: rules.picks }); b.close(true);
     expect(b.run.view().kind).toBe('due');
     expect(b.run.rivalOf(b.f.open)).toEqual(runMatch(a.session)!.rival);
     b.run.play();
@@ -123,7 +125,7 @@ describe('the stored run after a reload (#2976)', () => {
     const a = setup();
     a.run.start();
     const { seed, rules } = runMatch(a.session)!, b = setup(a.map);
-    b.f.open = { seed, step: rules.step, picks: rules.picks, ...other };
+    b.f.open = stored({ seed, step: rules.step, picks: rules.picks, ...other });
     expect(b.run.rivalOf(b.f.open)).toBeNull();
     b.run.play();
     expect(b.closeOpen).toHaveBeenCalledOnce();

@@ -1,4 +1,4 @@
-import { createBonusRun } from '../../../src/app/bonus-run';
+import { wireBonusRun } from '../../../src/app/bonus-run';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
@@ -63,9 +63,8 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
     openMenu: kind => { calls.menus.push(kind); }, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink, ticketEnded: e => { ended.push(e); }, weekendFactor: () => opt.weekendFactor ?? 1 };
-  const run = createBonusRun({ session: s, kv, profileIds: () => owners, seed: () => 77, closed: () => facade.openClosesStart(), startMatch: () => { facade.startMatch(); },
-    openRun: () => { const m = open.entry(), v = m?.variant; return v?.kind === 'run' ? { seed: v.seed, step: v.step, picks: m!.replay.rules.run!.picks } : null; },
-    continueOpen: () => { facade.continueOpenMatch(); }, closeOpen: open.close, best: () => 0, noteBest: noop });
+  const run = wireBonusRun({ S: s, kv, rng: { ...rng, next: () => 77 / 0x100000000 }, openMatches: open, profiles: { recordRunBest: noop },
+    session: { openClosesStart: () => facade.openClosesStart(), startMatch: () => facade.startMatch(), continueOpenMatch: () => { facade.continueOpenMatch(); } } });
   deps.runEnded = run.ended;
   const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { run.left(o); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
     tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
