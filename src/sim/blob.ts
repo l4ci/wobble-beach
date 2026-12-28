@@ -1,7 +1,7 @@
 import { BLOB_G0, BLOB_G_HOLD0, BLOB_JUMP, BLOB_R_LOW, BLOB_SPEED, GROUND, NET_W } from '../config/constants';
 import type { SimEvent } from './events';
-import { netXOf, runOf, sizeOf, widthOf } from './side';
-import type { BlobState, Control, MatchConfig, Side } from './types';
+import { netXOf, runOf, sideOf, sizeOf, whoOf, widthOf } from './side';
+import type { BlobState, Control, MatchConfig, Place, Side } from './types';
 
 export function mkBlob(x: number, color: string, light: string, name: string): BlobState {
   return { x, y: GROUND, vx: 0, vy: 0, onGround: true, color, light, name, cd: 0,
@@ -13,15 +13,15 @@ export function wobble(b: BlobState, amount: number): void { b.wobV += amount; }
 
 export function blobG(cfg: MatchConfig, idx: Side, hold: boolean): number { return (hold ? BLOB_G_HOLD0 * runOf(cfg).float[idx] : BLOB_G0) * cfg.gravityK; }
 
-/** Legacy `updateBlob(b, ctl)`; `idx` replaces the `b === blobs[0]` side test. */
-export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConfig, frame: number, out: SimEvent[], floor = GROUND): void {
-  const prevVx = b.vx, run = runOf(cfg);
+/** Legacy `updateBlob(b, ctl)`; `place` replaces the `b === blobs[0]` side test. */
+export function updateBlob(b: BlobState, place: Place, ctl: Control, cfg: MatchConfig, frame: number, out: SimEvent[], floor = GROUND): void {
+  const idx = sideOf(place), prevVx = b.vx, run = runOf(cfg);
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
   b.vx = ctl.dash ?? ax * BLOB_SPEED * ctl.speed * run.speed[idx];
-  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP * cfg.jumpK * run.jump[idx] * (ctl.lift ?? 1); b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', idx, x: b.x }); }
+  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP * cfg.jumpK * run.jump[idx] * (ctl.lift ?? 1); b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', ...whoOf(place), x: b.x }); }
   b.vy += blobG(cfg, idx, ctl.jumpHold && b.vy < 0);
   b.x += b.vx; b.y += b.vy;
-  if (b.y >= floor) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.cos.landT = frame; } b.y = floor; b.vy = 0; b.onGround = true; }
+  if (b.y >= floor) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', ...whoOf(place), x: b.x }); b.cos.landT = frame; } b.y = floor; b.vy = 0; b.onGround = true; }
   const shape = cfg.moves?.shape(b), r = (shape?.half ? shape.lowR + shape.half : BLOB_R_LOW) * sizeOf(cfg, idx);
   const NET_X = netXOf(cfg);
   const minX = idx === 0 ? r : NET_X + NET_W / 2 + r;

@@ -1,0 +1,98 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { createFxState } from '../../../src/fx/state';
+import { matchConfig, ruleInputs } from '../../../src/game/match-rules';
+import { snapshotOpenMatch } from '../../../src/game/open-match';
+import { gameOver, giveUp, newGame, pauseGame, tickGame, toMainMenu } from '../../../src/game/session';
+import { createAppState } from '../../../src/game/state';
+import { offRecord } from '../../../src/game/run-match';
+import { selectTeam, teamMatch } from '../../../src/game/team-match';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
+import { replayMatch, type PlaceFrames } from '../../../src/sim/replay';
+import { seededRng } from '../../../src/sim/rng';
+import { TEAM } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
+import type { InputFrame } from '../../../src/sim/types';
+import { decodeReplay } from '../../../src/storage/replay-codec';
+
+const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const LINE_UPS = [[false, true, true, true], [false, true, false, true], [false, false, true, true], [false, false, false, false]] as const;
+
+function setup() {
+  const rng = seededRng(1), app = createAppState({ createFxState, rng });
+  const deps = { rng, profileOf: () => null, openMenu() {}, closeMenu() {}, flashControlHint() {}, showTournamentUi() {},
+    replay: { meta: () => ({ id: 'r', createdAt: 1, build: 'test' }), save: () => true } };
+  return { app, s: app.session, deps: deps as unknown as Parameters<typeof newGame>[1] & Parameters<typeof toMainMenu>[1] & Parameters<typeof tickGame>[1] };
+}
+
+// Runs first: the code of a team match is not installed yet.
+it('does not start a team match while its code is not loaded (#3000)', () => {
+  installMoves(MOVES);
+  const { app, s, deps } = setup(), before = s.match.phase;
+  selectTeam(s, LINE_UPS[0], 1);
+  expect(newGame(app, deps)).toBe(false);
+  expect([s.match.phase, s.match.blobs.length, s.replayRecorder]).toEqual([before, 2, null]);
+});
+
+beforeEach(() => { installMoves(MOVES); });
+
+it.each(LINE_UPS)('starts the line-up %s %s %s %s with standard rules', (...bots) => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  s.turbo = true; s.setsMode = 5;
+  selectTeam(s, bots, 2);
+  expect(newGame(app, deps)).toBe(true);
+  expect(ruleInputs(s)).toMatchObject({ turbo: false, setsMode: 1, moves: 1, team: { v: 1, bots }, custom: { on: false } });
+  expect(matchConfig(app)).toMatchObject({ level: 2, isBot: [...bots] });
+  expect(s.match.blobs.length).toBe(4);
+  expect(snapshotOpenMatch(app)).toBeNull();   // a reload does not bring it back
+});
+
+it('takes no server ticket, which knows two players only', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  selectTeam(s, LINE_UPS[0], 1);
+  newGame(app, { ...deps, ticket: { id: 't', seed: 7, initialFrame: 3 } } as unknown as typeof deps);
+  expect(s.ticketLog).toBeNull();
+});
+
+it('records the inputs of all four places', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  selectTeam(s, LINE_UPS[3], 1);
+  newGame(app, deps);
+  const recorder = s.replayRecorder!;
+  for (let t = 0; t < 400; t++) tickGame(app, { ...deps, updateDecor() {}, controls: () => [IDLE, IDLE, { ...IDLE, axis: t % 60 < 30 ? 1 : -1 }, IDLE], sinks: new Proxy({ hud: s.hud, faces: s.faces } as Record<string | symbol, unknown>, { get: (o, k) => o[k] ?? (() => 0) }) } as unknown as typeof deps);
+  const doc = recorder.snapshot(s.match);
+  expect(new Set(decodeReplay<PlaceFrames>(doc).frames.map(f => f[2]!.axis))).toEqual(new Set([1, -1]));
+  expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(doc.finalChecksum);
+});
+
+it('leaves two plain wobbles behind in the menu', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  selectTeam(s, LINE_UPS[1], 1);
+  newGame(app, deps);
+  s.match.blobs[2]!.tw!.on = 1; s.match.blobs[0].tw!.hold = 1; s.match.blobs[1].x = 1000;
+  toMainMenu(app, deps);
+  expect(teamMatch(s)).toBeNull();
+  expect([s.match.blobs.length, s.match.bots.length]).toEqual([2, 2]);
+  for (const b of s.match.blobs) { expect(b.tw).toBeUndefined(); expect(b.mv).toBeUndefined(); expect(b.x).toBeLessThan(800); }
+  expect(ruleInputs(s)).not.toHaveProperty('team');
+});
+
+it('pays nothing and counts for nothing, played to the end or given up', () => {
+  installTeam(TEAM);
+  const calls = { recordProfileGame: vi.fn(), recordGiveUp: vi.fn(), saveStreak: vi.fn(), tourRecord() {}, burstConfetti() {}, buzz() {} };
+  for (const end of ['played', 'given up']) {
+    const { app, s, deps } = setup(), all = { ...deps, ...calls } as unknown as Parameters<typeof gameOver>[3] & Parameters<typeof giveUp>[1] & Parameters<typeof pauseGame>[1];
+    selectTeam(s, LINE_UPS[0], 1);
+    newGame(app, deps);
+    expect(offRecord(s)).toBe(true);
+    s.match.phase = 'play'; s.match.score = [3, 2];
+    if (end === 'played') { s.replayRecorder = null; s.match.phase = 'over'; gameOver(app, 0, s.match.stats, all); }
+    else { pauseGame(app, all); expect(giveUp(app, all, null)).toBe(true); }
+  }
+  for (const f of [calls.recordProfileGame, calls.recordGiveUp, calls.saveStreak]) expect(f).not.toHaveBeenCalled();
+});

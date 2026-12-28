@@ -1,3 +1,4 @@
+import { teamMatch } from './team-match';
 import type { ColorName } from '../data/colors';
 import type { Arena } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
@@ -27,8 +28,8 @@ export function runMatch(session: Pick<Session, 'mode' | 'matchVariant'>): RunMa
   const v = botVariant(session);
   return v?.kind === 'run' ? v : null;
 }
-/** A match that counts nowhere by itself: no history, quests or streak. A playtest (#2982) or a match of a run. */
-export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null;
+/** A match that counts nowhere by itself: no history, quests or streak. A playtest (#2982), a match of a run or a team match (#3000). */
+export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null || teamMatch(session) !== null;
 
 /** What the run learns when its match is left; read before the session forgets it. */
 export function runOutcome(s: Pick<Session, 'match' | 'giveUp' | 'pausedFrom'>): RunOutcome {

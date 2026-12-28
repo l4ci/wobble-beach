@@ -5,7 +5,7 @@ import type { SimEvent } from './events';
 import { hypot } from './math';
 import { STAND, type MovesSim, type Shape } from './moves-port';
 import type { Rng } from './rng';
-import { mateCdOf, mateOf, netXOf, sideOf, widthOf } from './side';
+import { mateCdOf, mateOf, netXOf, sideOf, whoOf, widthOf } from './side';
 import type { BallState, BlobState, Control, InputFrame, MatchConfig, MatchState, MoveState, PerPlace, Place } from './types';
 
 /**
@@ -52,7 +52,7 @@ interface Ask { crouch: boolean; press: boolean; dive: boolean }
 const canSpike = (b: BlobState, s: MoveState): boolean => !b.onGround && !s.spent && s.cool === 0 && s.air >= SPIKE_MIN_AIR;
 
 function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, input: InputFrame, rng: Rng, out: SimEvent[]): Control {
-  const idx = sideOf(place), b = m.blobs[place]!, s = b.mv ??= mkMoves();
+  const b = m.blobs[place]!, s = b.mv ??= mkMoves();
   const ask: Ask = { crouch: !!input.crouch, press: input.jumpPressed || !!s.press, dive: !!input.dive || !!s.push };
   if (cfg.isBot[place]) ctl = botAsk(m, place, cfg, ctl, rng, s, ask);
   const loaded = !!mateOf(m, place)?.tw?.on, tw = b.tw;
@@ -62,7 +62,7 @@ function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, in
   }
   s.press = s.push = s.late = 0;
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
-  const cue = (move: 'swing' | 'dive' | 'slide' | 'down'): void => { out.push({ kind: 'move', move, idx, x: b.x, y: b.y }); };
+  const cue = (move: 'swing' | 'dive' | 'slide' | 'down'): void => { out.push({ kind: 'move', move, ...whoOf(place), x: b.x, y: b.y }); };
   if (s.passT > 0) s.passT--;
   if (s.spikeT > 0) s.spikeT--;
   if (s.cool > 0) s.cool--;
@@ -100,7 +100,7 @@ function spike(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx
   const a = sg * nx, dy = 0.04 + (a > 0 ? 0.42 * a : 0.3 * a), len = hypot(1, dy);
   ball.vx = sg * speed / len; ball.vy = speed * dy / len;
   s.passT = PASS_TICKS; s.spikeT = 0; b.wobV += 0.2;
-  out.push({ kind: 'move', move: 'spike', idx, x: ball.x, y: ball.y });
+  out.push({ kind: 'move', move: 'spike', ...whoOf(place), x: ball.x, y: ball.y });
 }
 
 /** A press up to three ticks after the contact counts as well. No second touch: the contact is already counted. */
@@ -124,7 +124,7 @@ function hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: 
   if (s.diveT > 0) {
     const speed = HIT_SPEED * DIVE_SAVE * cfg.bounceK * rallyK, dx = nx * 0.35, len = hypot(dx, 1);
     ball.vx = dx / len * speed; ball.vy = -speed / len; s.passT = PASS_TICKS;
-    out.push({ kind: 'move', move: 'save', idx, x: ball.x, y: ball.y });
+    out.push({ kind: 'move', move: 'save', ...whoOf(place), x: ball.x, y: ball.y });
     return;
   }
   const weak = !!s.spent && !b.onGround;
@@ -133,7 +133,7 @@ function hit(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, nx: 
   ball.vx *= k; ball.vy *= k;
   const lack = b.vx * nx + b.vy * ny + SEPARATE - (ball.vx * nx + ball.vy * ny);
   if (lack > 0) { ball.vx += nx * lack; ball.vy += ny * lack; }
-  if (b.cd === 0) out.push({ kind: 'move', move: weak ? 'weak' : 'soft', idx, x: ball.x, y: ball.y });
+  if (b.cd === 0) out.push({ kind: 'move', move: weak ? 'weak' : 'soft', ...whoOf(place), x: ball.x, y: ball.y });
   else b.cd = Math.max(b.cd, 3);   // one long contact stays one touch
 }
 
