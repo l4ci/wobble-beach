@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import {
   PLAYER_NAME_MAX, ROOM_CODE_ALPHABET, TOUR_CODE_LENGTH, TOUR_LOG_PARTS, TOUR_MIN_PLAYERS, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, clipPlayerName,
-  type TourClientMsg, type TourEnd, type TourHow, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg, type TourSettings, type WatchLook,
+  type TourClientMsg, type TourEnd, type TourHow, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg, type TourSettings, type TourWatch, type WatchLook,
 } from '@wobble/shared';
 import type { PlayedMatch, PrizeClaim, PrizeResult } from './online-podium';
 import { buildTree, newTournament, podium, resolveTree, type TourTreeMatch, type Tournament } from '@wobble/shared/match';
+import type { WatchHub } from './watch';
 
 /** One player's `/tournament` socket. */
 export interface TourConn { send(msg: TourServerMsg): void; close(): void }
@@ -32,10 +33,12 @@ export interface TournamentRoomsOptions {
   now(): number;
   /** Uniform integer in [0, max). */
   randomInt(max: number): number;
-  /** Two one-time seats in a match room; the keys name the players. */
-  reserve(players: readonly [string, string]): { code: string; hostSeat: string; guestSeat: string } | { error: string };
+  /** Two one-time seats in a match room; the keys name the players, `tour` the tournament. */
+  reserve(players: readonly [string, string], tour: string): { code: string; hostSeat: string; guestSeat: string } | { error: string };
   /** Plays the log again: the winner it shows, or null for a log that does not hold. */
   verify(log: TourLog): Promise<0 | 1 | null>;
+  /** Live watching of the matches (#2895), by the players of the same tournament; absent when it is off. */
+  watch?: Pick<WatchHub, 'tourPass' | 'revoke' | 'tourMatches'>;
   /** Books the gold for first place; absent where the server books no gold. */
   prize?(claim: PrizeClaim): Promise<PrizeResult>;
 }
@@ -58,11 +61,11 @@ export interface TournamentRooms {
   readonly size: number;
 }
 
-interface Player { id: number; who: TourWho; seat: string; look: WatchLook; conn: TourConn | null; /** When the connection broke; null while it stands. */ goneAt: number | null; /** Gave up. */ out: boolean }
+interface Player { id: number; who: TourWho; seat: string; look: WatchLook; conn: TourConn | null; /** When the connection broke; null while it stands. */ goneAt: number | null; /** Gave up. */ out: boolean; /** Opens the matches of this tournament to watch. */ watch?: string }
 /** A match both of whose players are known. */
 interface Duel {
   st: 'ready' | 'live'; ready: [boolean, boolean]; until: number; again: boolean;
-  run: number; score: [number, number]; sets: [number, number]; began: number; heard: number; /** When both pages were last asked whether they still play. */ checked: number;
+  run: number; /** Its match room. */ code: string; score: [number, number]; sets: [number, number]; began: number; heard: number; /** When both pages were last asked whether they still play. */ checked: number;
   reports: [Told | null, Told | null];
   /** The seed each device named for this match; a log counts only for the seed both named. */ seeds: [number | null, number | null];
   /** The page of this side does not have the match any more. */ lost: [boolean, boolean];
@@ -75,7 +78,7 @@ interface Result { how: TourHow; score: [number, number]; sets: [number, number]
 interface Room {
   token: string; code: string; owner: string; openedAt: number; settings: TourSettings; players: Player[]; nextId: number; host: number | null;
   /** Accounts, devices and guest addresses that may not come back. */ banned: Set<string>;
-  tour: Tournament | null; seeds: number[]; duels: Map<TourTreeMatch, Duel>; results: Map<TourTreeMatch, Result>; doneAt: number | null;
+  tour: Tournament | null; seeds: number[]; duels: Map<TourTreeMatch, Duel>; results: Map<TourTreeMatch, Result>; doneAt: number | null; /** What the players last heard they can watch. */ watched: string;
   startedAt: number; /** The matches two accounts played to their end. */ played: PlayedMatch[];
   /** The gold for first place, once the bracket is done: `ask` is the time of the next question, Infinity while one runs, null when the answer is final. */
   prize: { winner: Player; claim: PrizeClaim; ask: number | null; gold: number | null; failed: boolean } | null;
@@ -105,7 +108,7 @@ function mayJoin(room: Room, who: TourWho): TourEnd | null {
 }
 
 /** Rooms and brackets of online tournaments (#2892), in memory. Every decision is the server's; the matches run between the two devices. */
-export function createTournamentRooms({ now, randomInt, reserve, verify, prize }: TournamentRoomsOptions): TournamentRooms {
+export function createTournamentRooms({ now, randomInt, reserve, verify, watch, prize }: TournamentRoomsOptions): TournamentRooms {
   const rooms = new Map<string, Room>();
   const seats = new Map<TourConn, { room: Room; player: Player }>();
   let runs = 0;
@@ -122,15 +125,26 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     if (d) return { st: d.st, ready: d.ready, left: d.st === 'ready' ? Math.max(0, deadline(room, m, d) - now()) : 0, score: d.score, sets: d.sets, winner: null, how: null, again: d.again };
     return { st: m.done ? 'done' : 'wait', ready: [false, false], left: 0, score: r?.score ?? [0, 0], sets: r?.sets ?? [0, 0], winner: m.done ? m.winner : null, how: r?.how ?? null, again: r?.again ?? false };
   }
-  const bracketMsg = (room: Room): TourServerMsg => ({ t: 'bracket', seeds: room.seeds, matches: room.tour!.order.map(m => view(room, m)) });
+  /** The matches that run now and can be watched. */
+  function watchable(room: Room): TourWatch[] {
+    const live = new Map([...room.duels].flatMap(([m, d]) => (d.st === 'live' ? [[d.code, room.tour!.order.indexOf(m)] as const] : [])));
+    return (live.size && watch?.tourMatches(room.token) || []).flatMap(({ code, ...rest }) => { const match = live.get(code); return match === undefined ? [] : [{ match, ...rest }]; });
+  }
+  function bracketMsg(room: Room): TourServerMsg {
+    const now = watchable(room);
+    return { t: 'bracket', seeds: room.seeds, matches: room.tour!.order.map(m => view(room, m)), ...(now.length ? { watch: now } : {}) };
+  }
   const show = (room: Room): void => { tell(room, roomMsg(room)); if (room.tour) tell(room, bracketMsg(room)); };
 
+  /** Out of the tournament: this player watches nothing of it any more. */
+  function revoke(p: Player): void { if (p.watch) watch?.revoke(p.watch); }
   function close(room: Room, reason: TourEnd): void {
     rooms.delete(room.token);
-    for (const p of room.players) end(p.conn, reason);
+    for (const p of room.players) { revoke(p); end(p.conn, reason); }
   }
   /** Before the start: the place is free again; the host's part goes to whoever joined next. That player has not chosen a public room, so the room is private then. */
   function remove(room: Room, p: Player): void {
+    revoke(p);
     if (p.conn) seats.delete(p.conn);
     room.players = room.players.filter(q => q !== p);
     if (!room.players.length) { rooms.delete(room.token); return; }
@@ -142,7 +156,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     if (p.conn && p.conn !== conn) end(p.conn, 'moved');
     p.conn = conn; p.goneAt = null;
     seats.set(conn, { room, player: p });
-    conn.send({ t: 'joined', you: p.id, seat: p.seat, token: room.token, code: room.code });
+    conn.send({ t: 'joined', you: p.id, seat: p.seat, token: room.token, code: room.code, ...(p.watch ? { watch: p.watch } : {}) });
     show(room);
     tellPrize(room);
     // A page that comes back during its own match learns the bracket too: without a match of its own it knows nothing else.
@@ -155,7 +169,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     for (const [m, waiting] of [...room.duels]) if (sideOf(room, m, p) !== null) begin(room, m, waiting);
   }
   function enter(room: Room, who: TourWho, look: WatchLook, conn: TourConn): Player {
-    const p: Player = { id: room.nextId++, who, seat: secret(), look: { ...look, name: freeName(look.name, room.players.map(q => q.look.name)) }, conn: null, goneAt: null, out: false };
+    const p: Player = { id: room.nextId++, who, seat: secret(), look: { ...look, name: freeName(look.name, room.players.map(q => q.look.name)) }, conn: null, goneAt: null, out: false, watch: watch?.tourPass(room.token) };
     room.players.push(p);
     room.host ??= p.id;
     seat(room, p, conn);
@@ -171,7 +185,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
     for (const { room, p } of held) {
       const conn = p.conn;
       if (room.tour) {
-        p.out = true; p.conn = null; p.goneAt ??= now();
+        p.out = true; revoke(p); p.conn = null; p.goneAt ??= now();
         end(conn, 'left'); show(room);
         continue;
       }
@@ -247,7 +261,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
       if (got.kind === 'paid') { p.gold = got.gold; tellPrize(room); }
     });
   }
-  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
+  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, code: '', score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
   /** No result both devices stand for: one repeat, then the lot decides. */
   function repeat(room: Room, m: TourTreeMatch, d: Duel): void {
     if (d.again) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
@@ -256,9 +270,9 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
   }
   function pair(room: Room, m: TourTreeMatch, d: Duel): void {
     const players = pairOf(room, m), run = ++runs;
-    const got = reserve([`tour:${run}:0`, `tour:${run}:1`]);
+    const got = reserve([`tour:${run}:0`, `tour:${run}:1`], room.token);
     if ('error' in got) { d.ready = [false, false]; show(room); return; }   // no free match room now: both press again
-    d.st = 'live'; d.run = run; d.began = d.heard = d.checked = now(); d.score = [0, 0]; d.sets = [0, 0];
+    d.st = 'live'; d.run = run; d.code = got.code; d.began = d.heard = d.checked = now(); d.score = [0, 0]; d.sets = [0, 0];
     const match = room.tour!.order.indexOf(m);
     players[0].conn?.send({ t: 'pair', match, run, code: got.code, seat: got.hostSeat, role: 'host' });
     players[1].conn?.send({ t: 'pair', match, run, code: got.code, seat: got.guestSeat, role: 'guest' });
@@ -350,7 +364,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
       const newCode = (): string => Array.from(randomBytes(TOUR_CODE_LENGTH), b => ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]!).join('');
       let code = newCode();
       while ([...rooms.values()].some(r => r.code === code)) code = newCode();
-      const room: Room = { token: secret(), code, owner: who.address, openedAt: now(), settings, players: [], nextId: 1, host: null, banned: new Set(), tour: null, seeds: [], duels: new Map(), results: new Map(), doneAt: null, startedAt: 0, played: [], prize: null };
+      const room: Room = { token: secret(), code, owner: who.address, openedAt: now(), settings, players: [], nextId: 1, host: null, banned: new Set(), tour: null, seeds: [], duels: new Map(), results: new Map(), doneAt: null, watched: '[]', startedAt: 0, played: [], prize: null };
       rooms.set(room.token, room);
       enter(room, who, look, conn);
     },
@@ -370,7 +384,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
       if (msg.t === 'leave') {
         seats.delete(conn); player.conn = null; conn.close();
         if (!tour) { remove(room, player); return; }
-        player.out = true; player.goneAt ??= now();
+        player.out = true; revoke(player); player.goneAt ??= now();
         advance(room); return;
       }
       if (!tour) {
@@ -447,6 +461,9 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, prize }
           settle(room, m, present(room, m, d), 'gone');
           advance(room);
         }
+        // A match can be watched a moment after its start, and may fill up or close while it runs.
+        const watched = JSON.stringify(watchable(room));
+        if (watched !== room.watched) { room.watched = watched; tell(room, bracketMsg(room)); }
       }
     },
   };

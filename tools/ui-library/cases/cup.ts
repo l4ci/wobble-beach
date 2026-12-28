@@ -21,7 +21,7 @@ const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ 
 const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
 const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
-const BASE: CupView = { phase: 'new', page: 'room', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null };
+const BASE: CupView = { phase: 'new', page: 'room', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null, watchable: true };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
@@ -30,7 +30,7 @@ type Told = CupMatch & { winner: number | null };
 const WAIT: Told = { st: 'wait', ready: [false, false], until: 0, score: [0, 0], sets: [0, 0], winner: null, how: null, again: false };
 const done = (winner: number, score: [number, number], how: CupMatch['how'] = 'played'): Told => ({ ...WAIT, st: 'done', winner, score, sets: score[0] > score[1] ? [1, 0] : [0, 1], how });
 const ready = (mine = false, theirs = false, again = false): Told => ({ ...WAIT, st: 'ready', ready: [mine, theirs], until: LEFT, again });
-const live = (score: [number, number]): Told => ({ ...WAIT, st: 'live', score });
+const live = (score: [number, number], watch?: CupMatch['watch']): Told => ({ ...WAIT, st: 'live', score, ...(watch && { watch }) });
 /** A tournament of eight with these results, in the order of the matches: four quarter-finals, two semi-finals, third place, final. */
 function running(matches: Told[], me = 0, patch: Partial<CupView> = {}): CupView {
   const players = people(8, me), all = [...matches, ...Array.from({ length: 8 - matches.length }, () => WAIT)];
@@ -60,7 +60,7 @@ async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvit
   rooms = list;
   const port: CupUi = {
     view: () => shown, now: () => 0, list: () => rooms, refresh: force => { if (force) emit('refresh')(); }, go: emit('go'), create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
-    ready: emit('ready'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
+    ready: emit('ready'), watch: emit('watch'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
   if (invites) svc.ctx.invites = { ...invites, invite: emit('invite') };
@@ -186,6 +186,7 @@ export const catalogCases: LibraryCase[] = [
   cupCase('cup-room-host', 'room of the host', 'The host sees every place, changes the rules, shares the link and starts with the players who are there. A tap on a player shows Remove and Ban (emit cup.kick and cup.ban).', () => room(5), [
     { state: 'room', selector: TITLE, text: key('cup.mine') },
     { state: 'room', selector: '.cup-head b', text: key('cup.filled', { n: 5, m: 8 }) },
+    { state: 'room', selector: '#cup-top > .cup-watch', text: key('cup.watchNote') },
     { state: 'room', selector: '.cup-grid > .cup-place.free:nth-child(8)' },
     { state: 'room', selector: '.cup-place .beach-figure > canvas[data-ready]' },
     { state: 'start-early', selector: '#cup-foot [data-act="start"].primary:enabled', text: key('cup.start', { n: 5 }) },
@@ -199,9 +200,11 @@ export const catalogCases: LibraryCase[] = [
     { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
   ]),
   cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [
+    { state: 'guest', selector: '#cup-top > .cup-watch', text: key('cup.watchNote') },
     { state: 'guest', selector: TITLE, text: key('cup.of', { name: 'Marlin' }) },
     { state: 'guest', selector: '#cup-main > .cup-note', text: key('cup.waitHost', { name: 'Marlin' }), absent: '#m-cup :is([data-act="start"],[data-act="change"],[data-player])' },
     { state: 'guest', selector: '#cup-foot [data-act="leave"]', text: key('cup.leave') },
+    { state: 'no-watching', selector: '.cup-grid', absent: '.cup-watch', act: () => show({ ...room(6, 3), watchable: false }) },
   ]),
   inviteCase,
   offerCase,
@@ -226,6 +229,17 @@ export const catalogCases: LibraryCase[] = [
     { state: 'wait', selector: '.cup-turn p', text: () => `${t('cup.waitText', { n: 2 })} ${t('cup.waitScore', { score: '9:11' })}` },
     { state: 'out', selector: '.cup-turn h3', text: key('cup.out'), act: () => { const v = running(quarters()), loser = v.tour!.order[0]!.b as number; show(running(quarters(), loser)); } },
     { state: 'out', selector: '#cup-foot [data-act="menu"]', text: key('cup.menu') },
+  ]),
+  cupCase('cup-run-watch', 'watch the others', 'A player who waits, or who is out, watches the running matches of the others (#2895): Watch emits cup.watch with the match. A match whose host lets nobody watch has its score and no button. A match without a free place says Full. The button is gone once the result is in. When the own next match is known, the bracket comes back by itself with the box that asks for Ready, and offers nothing to watch until the player has pressed it.', () => running([done(winners()[0]!, [15, 9]), live([9, 11], 'open'), live([4, 2], 'open'), live([0, 3])]), [
+    { state: 'running', selector: '.bracket [data-watch="1"]:enabled', text: key('watch.open') },
+    { state: 'running', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open'), absent: '[data-watch="3"]' },
+    { state: 'none', selector: '.bracket .cup-live', absent: '[data-watch="1"]', act: () => show(running([done(winners()[0]!, [15, 9]), live([9, 11]), live([4, 2], 'open')])) },
+    { state: 'none', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open') },
+    { state: 'full', selector: '.bracket [data-watch="1"]:disabled', text: key('watch.full'), act: () => show(running([done(winners()[0]!, [15, 9]), live([9, 11], 'full'), live([4, 2], 'open')])) },
+    { state: 'ended', selector: '.bracket .match.done .match-score', absent: '[data-watch]', act: () => show(running([...quarters().slice(0, 1), done(winners()[1]!, [11, 15]), done(winners()[2]!, [15, 6])])) },
+    { state: 'own-match', selector: '#cup-foot [data-act="ready"].primary:enabled', text: key('cup.ready'), act: () => show(running([...quarters().slice(0, 2), live([4, 2]), live([0, 3]), ready()])) },
+    { state: 'own-match', selector: '.bracket .cup-live', absent: '[data-watch]' },
+    { state: 'own-ready', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open'), absent: '#cup-foot [data-act="ready"]', act: () => show(running([...quarters().slice(0, 2), live([4, 2], 'open'), live([0, 3], 'open'), ready(true)])) },
   ]),
   cupCase('cup-end', 'end', 'The winner in the ribbon, the podium, the numbers of every player and the whole bracket. New tournament opens the form again.', all, [
     { state: 'podium', selector: TITLE, text: key('cup.wins', { name: 'Marlin' }) },

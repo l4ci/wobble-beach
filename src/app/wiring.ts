@@ -119,7 +119,7 @@ export function wire(core: AppCore): Wired {
       menuScreensSlot.ref.onlineStatus.open('lobby');
     },
   });
-  const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
+  const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, live, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   let offerDialog: ReturnType<typeof mountTourOffer> | 'loading' | undefined;
   const invites = createTournamentInvites({
     friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,

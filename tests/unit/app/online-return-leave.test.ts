@@ -18,7 +18,7 @@ const wired: Wire = (page, connect) => {
   vi.stubGlobal('sessionStorage', { getItem: (k: string) => tab.get(k) ?? null, setItem: (k: string, v: string) => { tab.set(k, v); }, removeItem: (k: string) => { tab.delete(k); } });
   const look = { name: 'guest', country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } };
   return buildOnlineTournament({
-    core: { host: { app: page.app } }, account: { identity: { view: {} } }, menu: {},
+    core: { host: { app: page.app } }, account: { identity: { view: {} } }, menu: {}, live: { open() {}, cancel() {} },
     match: { debug: { signalUrl: `${host}/signal`, build: () => 'b' }, navigation: { changed() {} }, session: { toMainMenu() {} } },
     online: () => ({ look: () => look, returns: { at: page.returns }, onlineActions: { challenge: (room: Parameters<Page['svc']['challenge']>[0]) => { page.svc.challenge(room); }, leave: () => { page.svc.leave(); } } }),
     profileScreens: { cupScreen: { render() {} }, lazy: { when() {} } }, router: () => ({ show() {}, visible: () => null }),

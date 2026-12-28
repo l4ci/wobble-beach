@@ -80,7 +80,7 @@ const INVITE_ERRORS: Record<TourInviteReason, TextKey> = { offline: 'screens.cha
 const NO_RETRY: readonly CupView['reason'][] = ['banned', 'closed', 'not-found', 'started', 'left'];
 
 /** A tournament between devices (#2892): the rooms that wait for players, the form that opens one, the room, the bracket while it runs, and the end. */
-export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void } {
+export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { open(): void; /** The match the player tapped has no place left (#2895). */ noPlace(): void } {
   const el = insertCard(root, CUP_DEF.id, HTML), cup = ctx.cup!;
   const $ = (id: string): HTMLElement => el.querySelector<HTMLElement>(`#${id}`)!;
   const form = $('cup-new'), top = $('cup-top'), main = $('cup-main'), foot = $('cup-foot');
@@ -146,7 +146,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
 
   function drawRoom(v: CupView): void {
     const host = v.players.some(p => p.me && p.host), chosen = host ? v.players.find(p => p.id === picked && !p.me) : undefined;
-    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t(v.settings.open && !v.players.some(p => p.host && p.guest) ? 'cup.public' : 'cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${tourRulePills(v.settings.rules)}</span>${host ? button('change', 'cup.edit') : ''}</div>`, []);
+    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t(v.settings.open && !v.players.some(p => p.host && p.guest) ? 'cup.public' : 'cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${tourRulePills(v.settings.rules)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
     const place = (p: CupView['players'][number]): string => {
       const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
       const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic' })}<b>${esc(p.look.name)}</b>${badge}`;
@@ -209,7 +209,16 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       // A free pass has a winner, but nobody played it.
       return m.winner === null || r.how === null ? '' : `<span class="match-score">${r.how === 'gone' ? esc(t('cup.byAbsence')) : r.how === 'drawn' ? esc(t('cup.byLot')) : score}</span>`;
     };
-    if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result })}</div>`, [])) return;
+    const watch = (m: Match): string => {
+      const i = tour.order.indexOf(m), may = v.matches[i]?.watch;
+      if (!may) return '';
+      const names = [m.a, m.b].map(p => tour.players[p!]!.name).join(` ${t('screens.replays.vs')} `), label = t(may === 'open' ? 'watch.open' : 'watch.full');
+      return `<button type="button" class="btn" data-watch="${i}" aria-label="${esc(`${label}: ${names}`)}"${may === 'open' ? '' : ' disabled'}>${esc(label)}</button>`;
+    };
+    // Every point draws the bracket again: the focus stays on its button.
+    const held = focusKey(main);
+    if (!writeMain(`<div class="cup-bracket">${bracketHtml(tour, { next: own, foot: result, side: watch })}</div>`, [])) return;
+    refocus(main, held);
     const next = main.querySelector('.bracket')!;
     if (scroller) next.scrollLeft = left;
   }
@@ -248,7 +257,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   }
 
   /** The key of the focused control under `host`, so that new markup hands the focus on. */
-  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.room ? `[data-room="${a.dataset.room}"]` : a.dataset.friend ? `[data-friend="${a.dataset.friend}"]:enabled` : '') : null; };
+  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.room ? `[data-room="${a.dataset.room}"]` : a.dataset.friend ? `[data-friend="${a.dataset.friend}"]:enabled` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
   function refocus(host: HTMLElement, key: string | null): void {
     if (key === null || host.contains(document.activeElement)) return;
     ((key && host.querySelector<HTMLElement>(key)) || $('cup-back')).focus({ preventScroll: true });
@@ -334,7 +343,9 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     invited: () => { inviting = false; },
   };
   el.addEventListener('click', e => {
-    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend, room = closestTarget(e, '[data-room]')?.dataset.room;
+    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend, room = closestTarget(e, '[data-room]')?.dataset.room,
+      watch = closestTarget(e, '[data-watch]')?.dataset.watch;
+    if (watch !== undefined) { cup.watch(Number(watch)); return; }
     if (friend !== undefined) ctx.invites?.invite(friend); else if (room !== undefined) cup.join(room); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
   });
@@ -346,5 +357,5 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     else { cup.go('list'); render(); }
   });
   setInterval(() => { if (el.hidden) return; tick(); if (cup.view().page === 'list') cup.refresh(); }, 250);
-  return { el, def: CUP_DEF, render, open: () => { inviting = false; ctx.router.show(CUP_DEF.id); render(); } };
+  return { el, def: CUP_DEF, render, open: () => { inviting = false; ctx.router.show(CUP_DEF.id); render(); }, noPlace: () => { toast(t('watch.fullText')); } };
 }

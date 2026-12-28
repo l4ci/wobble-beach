@@ -161,7 +161,7 @@ test('a player who does not come back in time loses the match, and the opponent 
 });
 
 // The match of a tournament reconnects as every online match does: over a new link, with the same seats, and its result counts for both.
-test('a tournament match goes on over a new link when the direct one breaks, and nobody can watch it', async ({ browser }) => {
+test('a tournament match goes on over a new link when the direct one breaks', async ({ browser }) => {
   test.setTimeout(120_000);
   const all = await Promise.all([player(browser, 'Anna', 0), player(browser, 'Ben', 3), player(browser, 'Cleo', 1)]);
   await openRoom(all); await act(all[0]!, 'start').click();

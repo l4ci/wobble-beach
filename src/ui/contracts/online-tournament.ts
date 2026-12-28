@@ -31,6 +31,8 @@ export interface CupMatch {
   readonly how: TourHow | null;
   /** The repeat of a match without a clear result. */
   readonly again: boolean;
+  /** This running match can be watched (#2895), or has no place left; absent for every other one. */
+  readonly watch?: 'open' | 'full';
 }
 export interface CupView {
   readonly phase: CupPhase;
@@ -55,6 +57,8 @@ export interface CupView {
   readonly told: boolean;
   /** Gold the server booked for this player's first place; null until it says so. */
   readonly prize: number | null;
+  /** The players of this tournament can watch its matches (#2895); false where the server does not offer it. */
+  readonly watchable: boolean;
 }
 
 /** A tournament between devices (#2892). One at a time; it lives on while the player looks at other screens. */
@@ -74,6 +78,8 @@ export interface CupUi {
   ban(id: number): void;
   start(): void;
   ready(match: number): void;
+  /** Watches a running match of the others; its close button leads back to the bracket. */
+  watch(match: number): void;
   /** Before the start: gives the place back. While it runs: gives up for good. After it: forgets it. */
   leave(): void;
   retry(): void;
